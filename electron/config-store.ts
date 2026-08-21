@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { v4 as uuidv4 } from 'uuid'
-import { NexusConfig, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api'
+import { NexusConfig, NexusConfigUpdate, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 
 const PROJECT_COLORS = [
@@ -24,31 +24,38 @@ const PROJECT_COLORS = [
  * @param source The source object.
  * @returns A new merged object.
  */
-function deepMerge<T = unknown>(target: unknown, source: unknown): T {
-  if (target === null || target === undefined) return source as T
-  if (source === null || source === undefined) return target as T
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
-  if (typeof target !== 'object' || typeof source !== 'object') {
-    return (source !== undefined ? source : target) as T
+function cloneValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneValue(item)) as T
   }
 
-  if (Array.isArray(target) && Array.isArray(source)) {
-    return source as unknown as T // Replace arrays
-  }
-
-  const targetObj = target as Record<string, unknown>
-  const sourceObj = source as Record<string, unknown>
-  const result: Record<string, unknown> = { ...targetObj }
-  for (const key of Object.keys(sourceObj)) {
-    if (
-      sourceObj[key] instanceof Object &&
-      !Array.isArray(sourceObj[key]) &&
-      targetObj[key] !== undefined
-    ) {
-      result[key] = deepMerge(targetObj[key], sourceObj[key])
-    } else {
-      result[key] = sourceObj[key]
+  if (isRecord(value)) {
+    const clone: Record<string, unknown> = {}
+    for (const [key, nestedValue] of Object.entries(value)) {
+      clone[key] = cloneValue(nestedValue)
     }
+    return clone as T
+  }
+
+  return value
+}
+
+function deepMerge<T = unknown>(target: unknown, source: unknown): T {
+  if (!isRecord(target) || !isRecord(source)) {
+    return cloneValue(source) as T
+  }
+
+  const result = cloneValue(target) as Record<string, unknown>
+  for (const [key, sourceValue] of Object.entries(source)) {
+    const targetValue = result[key]
+    result[key] =
+      isRecord(targetValue) && isRecord(sourceValue)
+        ? deepMerge(targetValue, sourceValue)
+        : cloneValue(sourceValue)
   }
   return result as T
 }
@@ -137,7 +144,7 @@ export class ConfigStore {
    * @param updates The updates to apply.
    * @returns The newly updated NexusConfig.
    */
-  public update(updates: Partial<NexusConfig>): NexusConfig {
+  public update(updates: NexusConfigUpdate): NexusConfig {
     const nextConfig = deepMerge<NexusConfig>(this.config, updates)
     this.save(nextConfig)
     this.config = nextConfig

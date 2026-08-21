@@ -1,7 +1,12 @@
 import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { EventQuery, ExportOptions, WatchedProject } from '@shared/nexus-api'
+import type {
+  EventQuery,
+  ExportOptions,
+  NexusConfigUpdate,
+  WatchedProject
+} from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
 import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
@@ -530,7 +535,7 @@ function registerHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.UPDATE_CONFIG, async (_event, updates: Record<string, unknown>) => {
+  ipcMain.handle(IPC_CHANNELS.UPDATE_CONFIG, async (_event, updates: NexusConfigUpdate) => {
     try {
       const config = configStore.update(updates)
       return { ok: true, value: config }

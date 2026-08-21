@@ -248,6 +248,17 @@ export interface NexusConfig {
   }
 }
 
+/** Partial nested configuration update used by the settings UI. */
+export type NexusConfigUpdate = {
+  projects?: NexusConfig['projects']
+  ai?: Partial<NexusConfig['ai']>
+  watcher?: Partial<NexusConfig['watcher']>
+  ui?: Partial<NexusConfig['ui']>
+  notifications?: Partial<NexusConfig['notifications']>
+  git?: Partial<NexusConfig['git']>
+  harness?: Partial<NexusConfig['harness']>
+}
+
 // ─── Notification Types ─────────────────────────────────────────────────────
 
 export type NotificationType =
@@ -412,7 +423,7 @@ export interface NexusAPI {
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>
-  updateConfig(updates: Partial<NexusConfig>): Promise<Result<NexusConfig>>
+  updateConfig(updates: NexusConfigUpdate): Promise<Result<NexusConfig>>
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>

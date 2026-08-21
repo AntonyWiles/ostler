@@ -1,6 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import './SettingsView.css'
-import type { WatchedProject, NexusConfig, AIProvider, DatabaseStats } from '@shared/nexus-api'
+import type {
+  WatchedProject,
+  NexusConfig,
+  NexusConfigUpdate,
+  AIProvider,
+  DatabaseStats
+} from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 
 const DEFAULT_SYSTEM_PROMPT = `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
@@ -19,6 +25,7 @@ export function SettingsView() {
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
   const [pendingProjectName, setPendingProjectName] = useState('')
   const [isAddingProject, setIsAddingProject] = useState(false)
+  const configSaveQueue = useRef(Promise.resolve())
 
   const loadData = useCallback(async () => {
     try {
@@ -38,14 +45,20 @@ export function SettingsView() {
     loadData()
   }, [loadData])
 
-  const saveConfig = async (newConfig: NexusConfig) => {
-    setConfigError(null)
-    const result = await window.nexusAPI.updateConfig(newConfig)
-    if (result.ok) {
-      setConfig(result.value)
-    } else {
-      setConfigError(result.error)
+  const saveConfig = (updates: NexusConfigUpdate) => {
+    const save = async () => {
+      setConfigError(null)
+      const result = await window.nexusAPI.updateConfig(updates)
+      if (result.ok) {
+        setConfig(result.value)
+      } else {
+        setConfigError(result.error)
+      }
     }
+
+    const queuedSave = configSaveQueue.current.then(save, save)
+    configSaveQueue.current = queuedSave.catch(() => undefined)
+    return queuedSave
   }
 
   const handleAddProject = async () => {
@@ -155,10 +168,7 @@ export function SettingsView() {
       defaultModel = 'gemini-1.5-pro'
     }
 
-    saveConfig({
-      ...config,
-      ai: { ...config.ai, provider, baseUrl, model: defaultModel }
-    })
+    void saveConfig({ ai: { provider, baseUrl, model: defaultModel } })
   }
 
   const formatBytes = (bytes: number) => {
@@ -312,12 +322,14 @@ export function SettingsView() {
                 <input
                   type="password"
                   value={config.ai?.apiKey || ''}
-                  onChange={(e) =>
-                    saveConfig({ ...config, ai: { ...config.ai, apiKey: e.target.value } })
-                  }
-                  placeholder="Enter API Key (Encrypted via safeStorage)"
+                  onChange={(e) => void saveConfig({ ai: { apiKey: e.target.value } })}
+                  placeholder="Stored securely, or use NEXUS_AI_API_KEY for dev"
                 />
               </div>
+              <p className="nexus-settings-help-text">
+                Development override: set <code>NEXUS_AI_API_KEY</code> before launching Nexus. It
+                is used in memory and never written to config.json.
+              </p>
             </div>
 
             <div className="nexus-settings-form-group">
@@ -325,9 +337,7 @@ export function SettingsView() {
               <input
                 type="text"
                 value={config.ai?.baseUrl || ''}
-                onChange={(e) =>
-                  saveConfig({ ...config, ai: { ...config.ai, baseUrl: e.target.value } })
-                }
+                onChange={(e) => void saveConfig({ ai: { baseUrl: e.target.value } })}
                 disabled={config.ai?.provider !== 'custom'}
               />
             </div>
@@ -337,9 +347,7 @@ export function SettingsView() {
               <input
                 type="text"
                 value={config.ai?.model || ''}
-                onChange={(e) =>
-                  saveConfig({ ...config, ai: { ...config.ai, model: e.target.value } })
-                }
+                onChange={(e) => void saveConfig({ ai: { model: e.target.value } })}
                 placeholder="e.g. gpt-4o"
               />
             </div>
@@ -354,9 +362,8 @@ export function SettingsView() {
                   step="0.1"
                   value={config.ai?.temperature ?? 0.7}
                   onChange={(e) =>
-                    saveConfig({
-                      ...config,
-                      ai: { ...config.ai, temperature: parseFloat(e.target.value) }
+                    void saveConfig({
+                      ai: { temperature: parseFloat(e.target.value) }
                     })
                   }
                 />
@@ -368,9 +375,8 @@ export function SettingsView() {
                   type="number"
                   value={config.ai?.maxTokens || 4096}
                   onChange={(e) =>
-                    saveConfig({
-                      ...config,
-                      ai: { ...config.ai, maxTokens: parseInt(e.target.value, 10) }
+                    void saveConfig({
+                      ai: { maxTokens: parseInt(e.target.value, 10) }
                     })
                   }
                 />
@@ -382,9 +388,7 @@ export function SettingsView() {
               <textarea
                 className="nexus-settings-textarea-large"
                 value={config.ai?.systemPrompt || ''}
-                onChange={(e) =>
-                  saveConfig({ ...config, ai: { ...config.ai, systemPrompt: e.target.value } })
-                }
+                onChange={(e) => void saveConfig({ ai: { systemPrompt: e.target.value } })}
                 placeholder={DEFAULT_SYSTEM_PROMPT}
               />
             </div>
@@ -407,10 +411,7 @@ export function SettingsView() {
               <textarea
                 value={config.watcher?.ignorePatterns?.join('\n') || ''}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    watcher: { ...config.watcher, ignorePatterns: e.target.value.split('\n') }
-                  })
+                  void saveConfig({ watcher: { ignorePatterns: e.target.value.split('\n') } })
                 }
               />
             </div>
@@ -424,12 +425,8 @@ export function SettingsView() {
                 step="100"
                 value={config.watcher?.pollingIntervalMs || 2000}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    watcher: {
-                      ...config.watcher,
-                      pollingIntervalMs: parseInt(e.target.value, 10)
-                    }
+                  void saveConfig({
+                    watcher: { pollingIntervalMs: parseInt(e.target.value, 10) }
                   })
                 }
               />
@@ -444,10 +441,7 @@ export function SettingsView() {
                 step="100"
                 value={config.watcher?.debounceMs || 500}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    watcher: { ...config.watcher, debounceMs: parseInt(e.target.value, 10) }
-                  })
+                  void saveConfig({ watcher: { debounceMs: parseInt(e.target.value, 10) } })
                 }
               />
             </div>
@@ -458,10 +452,7 @@ export function SettingsView() {
                 type="number"
                 value={config.watcher?.maxFileSize || 10485760}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    watcher: { ...config.watcher, maxFileSize: parseInt(e.target.value, 10) }
-                  })
+                  void saveConfig({ watcher: { maxFileSize: parseInt(e.target.value, 10) } })
                 }
               />
             </div>
@@ -479,10 +470,7 @@ export function SettingsView() {
                   type="checkbox"
                   checked={config.notifications?.enabled ?? true}
                   onChange={(e) =>
-                    saveConfig({
-                      ...config,
-                      notifications: { ...config.notifications, enabled: e.target.checked }
-                    })
+                    void saveConfig({ notifications: { enabled: e.target.checked } })
                   }
                 />
                 <span className="nexus-settings-slider"></span>
@@ -496,13 +484,7 @@ export function SettingsView() {
                   type="checkbox"
                   checked={config.notifications?.onBuildFailure ?? true}
                   onChange={(e) =>
-                    saveConfig({
-                      ...config,
-                      notifications: {
-                        ...config.notifications,
-                        onBuildFailure: e.target.checked
-                      }
-                    })
+                    void saveConfig({ notifications: { onBuildFailure: e.target.checked } })
                   }
                   disabled={!config.notifications?.enabled}
                 />
@@ -517,13 +499,7 @@ export function SettingsView() {
                   type="checkbox"
                   checked={config.notifications?.onLargeChangeset ?? true}
                   onChange={(e) =>
-                    saveConfig({
-                      ...config,
-                      notifications: {
-                        ...config.notifications,
-                        onLargeChangeset: e.target.checked
-                      }
-                    })
+                    void saveConfig({ notifications: { onLargeChangeset: e.target.checked } })
                   }
                   disabled={!config.notifications?.enabled}
                 />
@@ -543,12 +519,8 @@ export function SettingsView() {
                 step="5"
                 value={config.notifications?.largeChangesetThreshold || 20}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    notifications: {
-                      ...config.notifications,
-                      largeChangesetThreshold: parseInt(e.target.value, 10)
-                    }
+                  void saveConfig({
+                    notifications: { largeChangesetThreshold: parseInt(e.target.value, 10) }
                   })
                 }
                 disabled={!config.notifications?.enabled}
@@ -562,13 +534,7 @@ export function SettingsView() {
                   type="checkbox"
                   checked={config.notifications?.onAgentSessionChange ?? true}
                   onChange={(e) =>
-                    saveConfig({
-                      ...config,
-                      notifications: {
-                        ...config.notifications,
-                        onAgentSessionChange: e.target.checked
-                      }
-                    })
+                    void saveConfig({ notifications: { onAgentSessionChange: e.target.checked } })
                   }
                   disabled={!config.notifications?.enabled}
                 />
@@ -588,9 +554,7 @@ export function SettingsView() {
                 <input
                   type="checkbox"
                   checked={config.git?.enabled ?? true}
-                  onChange={(e) =>
-                    saveConfig({ ...config, git: { ...config.git, enabled: e.target.checked } })
-                  }
+                  onChange={(e) => void saveConfig({ git: { enabled: e.target.checked } })}
                 />
                 <span className="nexus-settings-slider"></span>
               </label>
@@ -605,9 +569,8 @@ export function SettingsView() {
                 step="5000"
                 value={config.git?.pollIntervalMs || 30000}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    git: { ...config.git, pollIntervalMs: parseInt(e.target.value, 10) }
+                  void saveConfig({
+                    git: { pollIntervalMs: parseInt(e.target.value, 10) }
                   })
                 }
                 disabled={!config.git?.enabled}
@@ -623,9 +586,8 @@ export function SettingsView() {
                 step="10"
                 value={config.git?.maxCommitsToFetch || 50}
                 onChange={(e) =>
-                  saveConfig({
-                    ...config,
-                    git: { ...config.git, maxCommitsToFetch: parseInt(e.target.value, 10) }
+                  void saveConfig({
+                    git: { maxCommitsToFetch: parseInt(e.target.value, 10) }
                   })
                 }
                 disabled={!config.git?.enabled}

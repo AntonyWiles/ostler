@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { NexusConfig } from '@shared/nexus-api'
+import type { NexusConfig, NexusConfigUpdate } from '@shared/nexus-api'
 
 export function useConfig() {
   const [config, setConfig] = useState<NexusConfig | null>(null)
@@ -25,7 +25,7 @@ export function useConfig() {
     loadConfig()
   }, [])
 
-  const updateConfig = useCallback(async (updates: Partial<NexusConfig>) => {
+  const updateConfig = useCallback(async (updates: NexusConfigUpdate) => {
     setLoading(true)
     try {
       const result = await window.nexusAPI.updateConfig(updates)

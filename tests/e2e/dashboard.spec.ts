@@ -4,7 +4,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { createRequire } from 'module'
-import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
@@ -115,4 +115,24 @@ test('adds a selected project to the shared dashboard state', async () => {
   await window.getByRole('link', { name: 'Dashboard' }).click()
   await expect(window.getByRole('link', { name: 'Selected project' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
+})
+
+test('preserves the API key while changing another AI setting', async () => {
+  await launchApp()
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('button', { name: 'Ai' }).click()
+
+  const readApiKey = () =>
+    window.evaluate(async () => {
+      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const result = await api.getConfig()
+      return result.ok ? result.value.ai.apiKey : null
+    })
+
+  await window.locator('input[type="password"]').fill('temporary-test-key')
+  await expect.poll(readApiKey).toBe('temporary-test-key')
+
+  await window.locator('select').first().selectOption('custom')
+  await window.locator('input[type="text"]').first().fill('https://example.test/v1')
+  await expect.poll(readApiKey).toBe('temporary-test-key')
 })

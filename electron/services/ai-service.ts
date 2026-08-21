@@ -11,6 +11,7 @@ import { IPC_CHANNELS } from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
+import { getRuntimeApiKey } from './runtime-credentials'
 
 export class AIService {
   private contextBuilder: AIContextBuilder
@@ -37,7 +38,8 @@ export class AIService {
       if (!conv) throw new Error('Conversation not found')
 
       const config = this.getConfig()
-      if (!config.ai.provider || !config.ai.apiKey) {
+      const apiKey = getRuntimeApiKey(config)
+      if (!config.ai.provider || !apiKey) {
         throw new Error('AI Provider or API Key not configured')
       }
 
@@ -50,12 +52,7 @@ export class AIService {
       this.database.updateConversationMessages(conversationId, conv.messages)
 
       const model = config.ai.model || 'gpt-4o'
-      const provider = createProvider(
-        config.ai.provider,
-        config.ai.baseUrl || '',
-        config.ai.apiKey,
-        model
-      )
+      const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
 
       const filteredProjects = projectScope
         ? config.projects.filter((p) => p.id === projectScope)
@@ -129,14 +126,15 @@ export class AIService {
 
   async testConnection(): Promise<AIConnectionTest> {
     const config = this.getConfig()
-    if (!config.ai.apiKey) {
+    const apiKey = getRuntimeApiKey(config)
+    if (!apiKey) {
       throw new Error('API Key is missing')
     }
     const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(
       config.ai.provider || 'openai',
       config.ai.baseUrl || '',
-      config.ai.apiKey,
+      apiKey,
       model
     )
     return provider.testConnection(model)

@@ -52,6 +52,16 @@ describe('config-store.ts', () => {
     expect(reloadedStore.get().ui.theme).toBe('light')
   })
 
+  it('merges nested updates without replacing unrelated AI settings', () => {
+    const store = new ConfigStore(configFilePath)
+
+    store.update({ ai: { baseUrl: 'https://example.test/v1' } })
+
+    expect(store.get().ai.baseUrl).toBe('https://example.test/v1')
+    expect(store.get().ai.model).toBe(DEFAULT_CONFIG.ai.model)
+    expect(store.get().ai.apiKey).toBe(DEFAULT_CONFIG.ai.apiKey)
+  })
+
   it('adds, retrieves, updates, and removes watched projects', () => {
     const store = new ConfigStore(configFilePath)
     const testProjectPath = path.join(tempDir, 'my-project')
