@@ -16,6 +16,9 @@ export function SettingsView() {
   const [testResult, setTestResult] = useState<string | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
+  const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
+  const [pendingProjectName, setPendingProjectName] = useState('')
+  const [isAddingProject, setIsAddingProject] = useState(false)
 
   const loadData = useCallback(async () => {
     try {
@@ -49,17 +52,48 @@ export function SettingsView() {
     setConfigError(null)
     const res = await window.nexusAPI.browseForFolder()
     if (res.ok && res.value) {
-      const name = prompt('Enter a display name for this project:')
-      if (name) {
-        const addResult = await window.nexusAPI.addProject(res.value, name)
-        if (addResult.ok) {
-          await loadData()
-        } else {
-          setConfigError(addResult.error)
-        }
-      }
+      const folderName =
+        res.value
+          .replace(/[\\/]+$/, '')
+          .split(/[\\/]/)
+          .pop() || ''
+      setPendingProjectPath(res.value)
+      setPendingProjectName(folderName)
     } else if (!res.ok) {
       setConfigError(res.error)
+    }
+  }
+
+  const cancelAddProject = () => {
+    if (isAddingProject) return
+    setPendingProjectPath(null)
+    setPendingProjectName('')
+  }
+
+  const confirmAddProject = async () => {
+    if (!pendingProjectPath) return
+
+    const name = pendingProjectName.trim()
+    if (!name) {
+      setConfigError('A display name is required.')
+      return
+    }
+
+    setConfigError(null)
+    setIsAddingProject(true)
+    try {
+      const addResult = await window.nexusAPI.addProject(pendingProjectPath, name)
+      if (addResult.ok) {
+        setPendingProjectPath(null)
+        setPendingProjectName('')
+        await loadData()
+      } else {
+        setConfigError(addResult.error)
+      }
+    } catch (error) {
+      setConfigError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setIsAddingProject(false)
     }
   }
 
@@ -667,6 +701,51 @@ export function SettingsView() {
           </div>
         )}
       </main>
+
+      {pendingProjectPath && (
+        <div className="nexus-settings-modal-backdrop">
+          <div
+            className="nexus-settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="nexus-add-project-title"
+          >
+            <h2 id="nexus-add-project-title">Name project</h2>
+            <p className="nexus-settings-modal-path">{pendingProjectPath}</p>
+            <div className="nexus-settings-form-group">
+              <label htmlFor="nexus-project-name">Display name</label>
+              <input
+                id="nexus-project-name"
+                type="text"
+                value={pendingProjectName}
+                onChange={(event) => setPendingProjectName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void confirmAddProject()
+                  if (event.key === 'Escape') cancelAddProject()
+                }}
+                autoFocus
+                disabled={isAddingProject}
+              />
+            </div>
+            <div className="nexus-settings-modal-actions">
+              <button
+                className="nexus-settings-btn-secondary"
+                onClick={cancelAddProject}
+                disabled={isAddingProject}
+              >
+                Cancel
+              </button>
+              <button
+                className="nexus-settings-btn-primary"
+                onClick={() => void confirmAddProject()}
+                disabled={isAddingProject}
+              >
+                {isAddingProject ? 'Adding...' : 'Add Project'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -420,6 +420,52 @@ input:checked + .nexus-settings-slider:before {
   margin-top: 24px;
 }
 
+/* Add project dialog */
+.nexus-settings-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.nexus-settings-modal {
+  width: min(100%, 520px);
+  padding: 24px;
+  background: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #444);
+  border-radius: 8px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.nexus-settings-modal h2 {
+  margin: 0 0 8px;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.nexus-settings-modal-path {
+  margin: 0 0 20px;
+  color: var(--text-secondary, #a0a0a0);
+  font-family: monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.nexus-settings-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.nexus-settings-modal button:disabled,
+.nexus-settings-modal input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 /* About Section */
 .nexus-settings-about-content {
   background-color: var(--bg-secondary, #252526);

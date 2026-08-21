@@ -104,14 +104,12 @@ test('adds a selected project to the shared dashboard state', async () => {
 
   await window.getByRole('link', { name: 'Settings' }).click()
 
-  await window.evaluate(() => {
-    Object.defineProperty(globalThis, 'prompt', {
-      configurable: true,
-      value: () => 'Selected project'
-    })
-  })
   await window.getByRole('button', { name: 'Add Project' }).click()
 
+  const addProjectDialog = window.getByRole('dialog', { name: 'Name project' })
+  await expect(addProjectDialog).toBeVisible()
+  await addProjectDialog.getByLabel('Display name').fill('Selected project')
+  await addProjectDialog.getByRole('button', { name: 'Add Project' }).click()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
 
   await window.getByRole('link', { name: 'Dashboard' }).click()
