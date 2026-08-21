@@ -502,6 +502,17 @@
   letter-spacing: 0.02em;
 }
 
+.nexus-project-detail-session-prompt {
+  background-color: var(--bg-input, #3c3c3c);
+  border-radius: 5px;
+  padding: 10px;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 .nexus-harness-questions {
   background: rgba(239, 68, 68, 0.08);
   border: 1px solid rgba(239, 68, 68, 0.35);

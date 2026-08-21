@@ -36,6 +36,10 @@ export function ProjectDetailView() {
   const [harnessBusy, setHarnessBusy] = useState(false)
   const [sessionDiffs, setSessionDiffs] = useState<Record<string, HarnessSessionDiff>>({})
   const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
+  const [newSessionTitle, setNewSessionTitle] = useState('')
+  const [newSessionOverview, setNewSessionOverview] = useState('')
+  const [startedSessionPrompt, setStartedSessionPrompt] = useState<string | null>(null)
+  const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
 
   const loadProjectData = useCallback(async () => {
     if (!id) return
@@ -144,6 +148,64 @@ export function ProjectDetailView() {
       setHarnessError(error instanceof Error ? error.message : 'Failed to load diff')
     } finally {
       setDiffLoadingFor(null)
+    }
+  }
+
+  /**
+   * OS enforcement only means anything if the agent's own process is BORN
+   * at Low integrity - a running Medium-integrity process can't be demoted
+   * retroactively just because it later cd's into a Low-labeled folder. So
+   * unlike "Connect an agent" above (which assumes the agent is already
+   * running somewhere by the time it calls in), this creates the session
+   * and opens its sandboxed terminal FIRST, then hands back a prompt meant
+   * to be pasted into that terminal - the agent's process starts inside the
+   * boundary instead of trying to enter it after the fact.
+   */
+  const startSandboxedSession = async () => {
+    setHarnessBusy(true)
+    setHarnessError(null)
+    setStartedSessionPrompt(null)
+    try {
+      const startResult = await window.nexusAPI.startHarnessSession(
+        id!,
+        newSessionTitle || 'Agent session',
+        newSessionOverview
+      )
+      if (!startResult.ok) {
+        setHarnessError(startResult.error)
+        return
+      }
+      const session = startResult.value
+      if (!session.workspace) {
+        setHarnessError(
+          'This project is not a Git repo, so there is no isolated workspace to sandbox. The session was started anyway - use "Connect an agent" above instead.'
+        )
+        await loadProjectData()
+        return
+      }
+      const terminalResult = await window.nexusAPI.openHarnessSessionTerminal(id!, session.id)
+      if (!terminalResult.ok) {
+        // Don't leave an unused workspace behind if the terminal never opened.
+        await window.nexusAPI.discardHarnessSessionWorkspace(id!, session.id)
+        setHarnessError(`Failed to open a sandboxed terminal: ${terminalResult.error}`)
+        await loadProjectData()
+        return
+      }
+      setStartedSessionPrompt(
+        `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${id}\n` +
+          `Authorization: Bearer ${project?.harnessToken ?? ''}\n\n` +
+          `This session is already registered - do NOT call POST /session/start, that would create a second, unused workspace.\n` +
+          `Your session id is: ${session.id}\n` +
+          `Call GET /session/${session.id} to see your state, and GET /help for the rest of the routes.\n\n` +
+          `You are already in your working directory. Do all your work here - it is your own isolated branch, not the real project.`
+      )
+      setNewSessionTitle('')
+      setNewSessionOverview('')
+      await loadProjectData()
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to start sandboxed session')
+    } finally {
+      setHarnessBusy(false)
     }
   }
 
@@ -345,6 +407,51 @@ export function ProjectDetailView() {
                     Regenerate token
                   </button>
                 </div>
+              </div>
+
+              <div className="nexus-project-detail-agent-section">
+                <h3>New sandboxed session</h3>
+                <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
+                  Opens a real, visible terminal at Low integrity, cwd already set to a fresh
+                  worktree/branch — it can only write inside that folder, not the real project or
+                  another session's workspace (Windows only). Paste the prompt this generates into
+                  that terminal, not your own. Unlike "Connect an agent" above, this is the only
+                  flow where the OS write boundary is actually active — starting an agent in your
+                  own terminal and having it connect later cannot apply this restriction
+                  retroactively.
+                </p>
+                <div className="nexus-harness-form">
+                  <input
+                    value={newSessionTitle}
+                    onChange={(event) => setNewSessionTitle(event.target.value)}
+                    placeholder="Session title"
+                    aria-label="New sandboxed session title"
+                  />
+                  <input
+                    value={newSessionOverview}
+                    onChange={(event) => setNewSessionOverview(event.target.value)}
+                    placeholder="What should this session do?"
+                    aria-label="New sandboxed session overview"
+                  />
+                  <button type="button" disabled={harnessBusy} onClick={startSandboxedSession}>
+                    Open sandboxed session
+                  </button>
+                </div>
+                {startedSessionPrompt && (
+                  <div className="nexus-harness-connect">
+                    <pre className="nexus-project-detail-session-prompt">{startedSessionPrompt}</pre>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(startedSessionPrompt)
+                        setStartedSessionPromptCopied(true)
+                        setTimeout(() => setStartedSessionPromptCopied(false), 2000)
+                      }}
+                    >
+                      {startedSessionPromptCopied ? 'Copied' : 'Copy prompt'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {harnessState.questions.some((q) => q.status === 'pending') && (
