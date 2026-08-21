@@ -272,6 +272,95 @@
   color: var(--text-primary, #e0e0e0);
 }
 
+.nexus-project-detail-harness-help {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin: -8px 0 18px;
+}
+
+.nexus-project-detail-harness-error {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.nexus-harness-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.nexus-harness-form input,
+.nexus-harness-form select {
+  min-width: 150px;
+  flex: 1;
+  border: 1px solid var(--border-color, #444);
+  background: var(--bg-input, #3c3c3c);
+  color: var(--text-primary, #e0e0e0);
+  border-radius: 5px;
+  padding: 8px;
+}
+
+.nexus-harness-form button,
+.nexus-harness-task-actions button,
+.nexus-harness-small-button,
+.nexus-harness-snapshot-list button {
+  border: 0;
+  border-radius: 5px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+  padding: 7px 10px;
+  white-space: nowrap;
+}
+
+.nexus-harness-form button:disabled,
+.nexus-harness-task-actions button:disabled,
+.nexus-harness-snapshot-list button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.nexus-harness-task-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: 10px;
+}
+
+.nexus-harness-task-actions button:last-child {
+  background: #4b5563;
+}
+
+.nexus-harness-snapshot-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.nexus-harness-snapshot-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border-color, #333);
+  padding: 8px 0;
+  font-size: 0.85rem;
+}
+
+.nexus-harness-snapshot-list li span:first-child {
+  flex: 1;
+  font-family: monospace;
+}
+
+.nexus-harness-snapshot-list li span:nth-child(2),
+.nexus-harness-recovery-note {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.8rem;
+}
+
 .nexus-project-detail-session-list,
 .nexus-project-detail-task-list,
 .nexus-project-detail-file-list {

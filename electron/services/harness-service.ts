@@ -54,7 +54,10 @@ export class HarnessService {
   private readonly root: string
   private readonly projects = new Map<string, MonitorState>()
 
-  constructor(dataDir: string, private readonly database: EventDatabase) {
+  constructor(
+    dataDir: string,
+    private readonly database: EventDatabase
+  ) {
     this.root = path.join(dataDir, 'harness')
     fs.mkdirSync(this.root, { recursive: true })
   }
@@ -65,18 +68,22 @@ export class HarnessService {
     onStateChange: (projectId: string, state: HarnessProjectState) => void
   ): void {
     this.stopMonitoring(project.id)
+    const stored = this.loadState(project.id) ?? this.emptyState()
+    stored.watcherRunning = true
+    this.saveState(project.id, stored)
     const state = this.getState(project)
-    state.watcherRunning = true
-    this.saveState(project.id, this.toStoredState(state))
     const monitor: MonitorState = { interval: null, lastState: state }
     this.projects.set(project.id, monitor)
-    monitor.interval = setInterval(() => {
-      const current = this.getState(project)
-      if (JSON.stringify(current) !== JSON.stringify(monitor.lastState)) {
-        monitor.lastState = current
-        onStateChange(project.id, current)
-      }
-    }, Math.max(250, pollIntervalMs))
+    monitor.interval = setInterval(
+      () => {
+        const current = this.getState(project)
+        if (JSON.stringify(current) !== JSON.stringify(monitor.lastState)) {
+          monitor.lastState = current
+          onStateChange(project.id, current)
+        }
+      },
+      Math.max(250, pollIntervalMs)
+    )
     onStateChange(project.id, state)
   }
 
@@ -199,7 +206,12 @@ export class HarnessService {
     if (!updated) throw new Error('Task update failed')
     const eventType: HarnessEventType =
       action === 'claim' ? 'task_claimed' : action === 'complete' ? 'task_complete' : 'task_claimed'
-    this.recordEvent(project, eventType, { id: sessionId, title: sessionId }, `${action} task ${taskId}`)
+    this.recordEvent(
+      project,
+      eventType,
+      { id: sessionId, title: sessionId },
+      `${action} task ${taskId}`
+    )
     return updated
   }
 
@@ -345,19 +357,6 @@ export class HarnessService {
     }
   }
 
-  private toStoredState(state: HarnessProjectState): StoredHarnessState {
-    return {
-      ...this.emptyState(),
-      ...state,
-      sessions: state.activeSessions.map((session) => ({ ...session, status: 'active', overview: '' })),
-      tasks: state.taskQueue,
-      filePresence: state.filePresence,
-      snapshots: state.snapshots,
-      recoveryRecords: state.recoveryRecords,
-      watcherRunning: state.watcherRunning
-    }
-  }
-
   private requireSession(state: StoredHarnessState, sessionId: string): StoredSession {
     const session = state.sessions.find((item) => item.id === sessionId)
     if (!session) throw new Error(`Session ${sessionId} not found`)
@@ -365,8 +364,13 @@ export class HarnessService {
   }
 
   private toSession(session: StoredSession): HarnessSession {
-    const { status: _status, overview: _overview, ...publicSession } = session
-    return publicSession
+    return {
+      id: session.id,
+      title: session.title,
+      startedAt: session.startedAt,
+      lastUpdate: session.lastUpdate,
+      statusNote: session.statusNote
+    }
   }
 
   private recordEvent(
@@ -389,7 +393,12 @@ export class HarnessService {
 
 export function normalizeRelativePath(relativePath: string): string {
   const normalized = path.normalize(relativePath.trim()).replaceAll('\\', '/')
-  if (!normalized || normalized === '.' || path.isAbsolute(relativePath) || normalized.startsWith('../')) {
+  if (
+    !normalized ||
+    normalized === '.' ||
+    path.isAbsolute(relativePath) ||
+    normalized.startsWith('../')
+  ) {
     throw new Error('A relative project file path is required')
   }
   return normalized

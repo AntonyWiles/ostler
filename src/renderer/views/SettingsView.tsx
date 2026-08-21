@@ -13,6 +13,7 @@ export function SettingsView() {
   const [editingProject, setEditingProject] = useState<string | null>(null)
   const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
   const [testResult, setTestResult] = useState<string | null>(null)
+  const [configError, setConfigError] = useState<string | null>(null)
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
 
   const loadData = useCallback(async () => {
@@ -35,8 +36,13 @@ export function SettingsView() {
   }, [loadData])
 
   const saveConfig = async (newConfig: NexusConfig) => {
-    setConfig(newConfig)
-    await window.nexusAPI.updateConfig(newConfig)
+    setConfigError(null)
+    const result = await window.nexusAPI.updateConfig(newConfig)
+    if (result.ok) {
+      setConfig(result.value)
+    } else {
+      setConfigError(result.error)
+    }
   }
 
   const handleAddProject = async () => {
@@ -128,6 +134,7 @@ export function SettingsView() {
     <div className="nexus-settings-container">
       <header className="nexus-settings-header">
         <h1>Settings</h1>
+        {configError && <p className="nexus-settings-config-error">{configError}</p>}
       </header>
 
       <nav className="nexus-settings-tabs">

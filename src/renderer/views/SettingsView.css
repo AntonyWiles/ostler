@@ -12,6 +12,12 @@
   border-bottom: 1px solid var(--border-color, #333);
 }
 
+.nexus-settings-config-error {
+  color: #fca5a5;
+  font-size: 0.85rem;
+  margin: 6px 0 0;
+}
+
 .nexus-settings-header h1 {
   margin: 0;
   font-size: 1.5rem;

@@ -7,16 +7,12 @@ describe('safe-storage.ts', () => {
     expect(decryptApiKey('')).toBe('')
   })
 
-  it('falls back gracefully when safeStorage is unavailable in test environment', () => {
-    // In node environment without Electron app running, isEncryptionAvailable returns false
+  it('refuses to persist plaintext when safeStorage is unavailable', () => {
     const available = isEncryptionAvailable()
     if (!available) {
       const rawKey = 'sk-test-secret-key-12345'
-      const encrypted = encryptApiKey(rawKey)
-      expect(encrypted).toBe(rawKey)
-
-      const decrypted = decryptApiKey(encrypted)
-      expect(decrypted).toBe(rawKey)
+      expect(() => encryptApiKey(rawKey)).toThrow(/Secure credential storage is unavailable/)
+      expect(() => decryptApiKey(rawKey)).toThrow(/Secure credential storage is unavailable/)
     }
   })
 })

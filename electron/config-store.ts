@@ -100,9 +100,9 @@ export class ConfigStore {
   /**
    * Saves the configuration to disk atomically, encrypting the API key.
    */
-  private save(): void {
+  private save(config: NexusConfig = this.config): void {
     try {
-      const configToSave = deepMerge<NexusConfig>({}, this.config)
+      const configToSave = deepMerge<NexusConfig>({}, config)
 
       // Encrypt API key before saving
       if (configToSave.ai?.apiKey) {
@@ -138,9 +138,10 @@ export class ConfigStore {
    * @returns The newly updated NexusConfig.
    */
   public update(updates: Partial<NexusConfig>): NexusConfig {
-    this.config = deepMerge<NexusConfig>(this.config, updates)
-    this.save()
-    return this.config
+    const nextConfig = deepMerge<NexusConfig>(this.config, updates)
+    this.save(nextConfig)
+    this.config = nextConfig
+    return nextConfig
   }
 
   /**

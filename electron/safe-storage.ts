@@ -12,38 +12,30 @@ export function isEncryptionAvailable(): boolean {
   }
 }
 
-/**
- * Encrypts an API key for secure storage.
- * If safeStorage is not available, it logs a warning and returns the original key.
- * @param {string} key - The raw API key.
- * @returns {string} The encrypted API key encoded as base64, or the original key if encryption is unavailable.
- */
+const ENCRYPTED_PREFIX = 'nexus-secure:v1:'
+
+/** Encrypts an API key. Plaintext persistence is intentionally unsupported. */
 export function encryptApiKey(key: string): string {
   if (!key) return key
   if (!isEncryptionAvailable()) {
-    console.warn('safeStorage is not available. API key will be stored in plain text.')
-    return key
+    throw new Error('Secure credential storage is unavailable; API keys cannot be saved.')
   }
-  return safeStorage.encryptString(key).toString('base64')
+  return `${ENCRYPTED_PREFIX}${safeStorage.encryptString(key).toString('base64')}`
 }
 
-/**
- * Decrypts an encrypted API key.
- * If safeStorage is not available, it assumes the key is in plain text and returns it.
- * @param {string} encrypted - The base64-encoded encrypted API key, or plain text key.
- * @returns {string} The decrypted API key.
- */
+/** Decrypts an API key; plaintext and unavailable secure storage are errors. */
 export function decryptApiKey(encrypted: string): string {
   if (!encrypted) return encrypted
   if (!isEncryptionAvailable()) {
-    console.warn('safeStorage is not available. Assuming API key is in plain text.')
-    return encrypted
+    throw new Error('Secure credential storage is unavailable; stored API key cannot be opened.')
   }
   try {
-    const buffer = Buffer.from(encrypted, 'base64')
+    const encoded = encrypted.startsWith(ENCRYPTED_PREFIX)
+      ? encrypted.slice(ENCRYPTED_PREFIX.length)
+      : encrypted
+    const buffer = Buffer.from(encoded, 'base64')
     return safeStorage.decryptString(buffer)
-  } catch (err) {
-    console.error('Failed to decrypt API key, returning original string', err)
-    return encrypted
+  } catch {
+    throw new Error('Stored API key is not a valid Nexus encrypted credential.')
   }
 }

@@ -4,6 +4,7 @@ import * as path from 'path'
 import * as os from 'os'
 import { ConfigStore } from '../../electron/config-store'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import { isEncryptionAvailable } from '../../electron/safe-storage'
 
 describe('config-store.ts', () => {
   let tempDir: string
@@ -86,5 +87,19 @@ describe('config-store.ts', () => {
     expect(() => store.updateProject('unknown-id', { notes: 'test' })).toThrow(
       /Project with ID unknown-id not found/
     )
+  })
+
+  it('does not mutate or persist an API key when secure storage is unavailable', () => {
+    if (isEncryptionAvailable()) return
+    const store = new ConfigStore(configFilePath)
+    const rawKey = 'sk-test-secret-key-12345'
+
+    expect(() =>
+      store.update({
+        ai: { ...store.get().ai, apiKey: rawKey }
+      })
+    ).toThrow(/Secure credential storage is unavailable/)
+    expect(store.get().ai.apiKey).toBe('')
+    expect(fs.readFileSync(configFilePath, 'utf8')).not.toContain(rawKey)
   })
 })

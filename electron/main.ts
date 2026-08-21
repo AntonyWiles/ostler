@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
-import { join } from 'path'
+import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { EventQuery, ExportOptions } from '@shared/nexus-api'
+import type { EventQuery, ExportOptions, WatchedProject } from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
 import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
@@ -341,6 +341,118 @@ function registerHandlers(): void {
     }
   })
 
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_START_SESSION,
+    async (_event, projectId: string, title: string, overview: string) => {
+      try {
+        const project = getProject(projectId)
+        const session = harnessService.startSession(project, title, overview)
+        notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_UPDATE_SESSION,
+    async (_event, projectId: string, sessionId: string, note: string, done: boolean) => {
+      try {
+        const project = getProject(projectId)
+        const session = harnessService.updateSession(project, sessionId, note, done)
+        notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_ADD_TASK,
+    async (_event, projectId: string, title: string, details: string) => {
+      try {
+        const project = getProject(projectId)
+        const task = harnessService.addTask(project, title, details)
+        notifyHarnessState(project)
+        return { ok: true, value: task }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_UPDATE_TASK,
+    async (
+      _event,
+      projectId: string,
+      taskId: string,
+      action: 'claim' | 'release' | 'complete',
+      sessionId: string
+    ) => {
+      try {
+        const project = getProject(projectId)
+        const task = harnessService.updateTask(project, taskId, action, sessionId)
+        notifyHarnessState(project)
+        return { ok: true, value: task }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_SET_FILE_PRESENCE,
+    async (
+      _event,
+      projectId: string,
+      relativePath: string,
+      sessionId: string,
+      type: 'checkout' | 'lock' | 'clear'
+    ) => {
+      try {
+        const project = getProject(projectId)
+        const safeRelativePath = validateProjectRelativePath(project, relativePath)
+        harnessService.setFilePresence(project, safeRelativePath, sessionId, type)
+        notifyHarnessState(project)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_CREATE_SNAPSHOT,
+    async (_event, projectId: string, relativePath: string) => {
+      try {
+        const project = getProject(projectId)
+        const safeRelativePath = validateProjectRelativePath(project, relativePath)
+        const snapshot = harnessService.createSnapshot(project, safeRelativePath)
+        notifyHarnessState(project)
+        return { ok: true, value: snapshot }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_RESTORE_SNAPSHOT,
+    async (_event, projectId: string, snapshotId: string, confirmed: boolean) => {
+      try {
+        const project = getProject(projectId)
+        const recovery = harnessService.restoreSnapshot(project, snapshotId, confirmed)
+        notifyHarnessState(project)
+        return { ok: true, value: recovery }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- AI Chat ---
   ipcMain.handle(
     IPC_CHANNELS.SEND_MESSAGE,
@@ -458,12 +570,49 @@ function registerHandlers(): void {
   })
 }
 
+function getProject(projectId: string): WatchedProject {
+  const project = configStore.getProjects().find((item) => item.id === projectId)
+  if (!project) throw new Error('Project not found')
+  return project
+}
+
+function validateProjectRelativePath(project: WatchedProject, relativePath: string): string {
+  const safeRelativePath = normalizeRelativePath(relativePath)
+  if (!isWatchedProject(resolve(project.path, safeRelativePath), [project.path])) {
+    throw new Error('Path is outside the watched project')
+  }
+  return safeRelativePath
+}
+
+function notifyHarnessState(project: WatchedProject): void {
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: project.id,
+    field: 'harness',
+    data: harnessService.getState(project)
+  })
+}
+
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  dataDir = process.env.NEXUS_USER_DATA || app.getPath('userData')
+  fs.mkdirSync(dataDir, { recursive: true })
+  app.setPath('userData', dataDir)
+
+  configStore = new ConfigStore(join(dataDir, 'config.json'))
+  database = new EventDatabase(join(dataDir, 'nexus.db'))
+  fileWatcher = new FileWatcherService()
+  gitReader = new GitReaderService()
+  harnessService = new HarnessService(dataDir, database)
+
   registerHandlers()
   mainWindow = createWindow()
   startServices()
+
+  if (isSmokeTest) {
+    console.log('NEXUS_READY')
+    setTimeout(() => app.quit(), 100)
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

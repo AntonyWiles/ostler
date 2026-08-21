@@ -1,0 +1,79 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { EventDatabase } from '../../electron/services/event-database'
+import { HarnessService } from '../../electron/services/harness-service'
+import type { WatchedProject } from '../../src/shared/nexus-api'
+
+describe('harness-service.ts', () => {
+  let tempDir: string
+  let projectDir: string
+  let database: EventDatabase
+  let service: HarnessService
+  let project: WatchedProject
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-'))
+    projectDir = path.join(tempDir, 'project')
+    fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')
+    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    service = new HarnessService(path.join(tempDir, 'data'), database)
+    project = {
+      id: 'project-1',
+      name: 'Test project',
+      path: projectDir,
+      color: '#fff',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null
+    }
+  })
+
+  afterEach(() => {
+    database.close()
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('stores coordination state outside the watched project', () => {
+    const session = service.startSession(project, 'Agent one', 'Inspect the app')
+    const task = service.addTask(project, 'Review app', 'Check the current behavior')
+    service.updateTask(project, task.id, 'claim', session.id)
+    service.setFilePresence(project, 'src/app.ts', session.id, 'lock')
+
+    const state = service.getState(project)
+    expect(state.hasHarness).toBe(true)
+    expect(state.activeSessions[0].id).toBe(session.id)
+    expect(state.taskQueue[0].status).toBe('claimed')
+    expect(state.filePresence[0].type).toBe('lock')
+    expect(fs.existsSync(path.join(projectDir, '.agent-harness'))).toBe(false)
+    expect(fs.existsSync(path.join(tempDir, 'data', 'harness'))).toBe(true)
+  })
+
+  it('creates snapshots and only recovers after explicit confirmation', () => {
+    const snapshot = service.createSnapshot(project, 'src/app.ts')
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'changed\n')
+
+    expect(() => service.restoreSnapshot(project, snapshot.id, false)).toThrow(
+      /confirmation is required/
+    )
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe('changed\n')
+
+    const recovery = service.restoreSnapshot(project, snapshot.id, true)
+    expect(recovery.confirmedByUser).toBe(true)
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+  })
+
+  it('rejects traversal paths before touching the project', () => {
+    expect(() => service.createSnapshot(project, '../outside.txt')).toThrow(
+      /relative project file path/
+    )
+    expect(() => service.setFilePresence(project, '../outside.txt', 'session', 'checkout')).toThrow(
+      /relative project file path/
+    )
+  })
+})

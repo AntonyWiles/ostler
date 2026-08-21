@@ -1,0 +1,61 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { EventDatabase } from '../../electron/services/event-database'
+import { HarnessService } from '../../electron/services/harness-service'
+import type { WatchedProject } from '../../src/shared/nexus-api'
+
+describe('Nexus harness workflow', () => {
+  let root: string
+  let project: WatchedProject
+  let database: EventDatabase
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-workflow-'))
+    const projectPath = path.join(root, 'project')
+    fs.mkdirSync(path.join(projectPath, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(projectPath, 'src', 'index.ts'), 'before\n')
+    project = {
+      id: 'workflow-project',
+      name: 'Workflow project',
+      path: projectPath,
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null
+    }
+    database = new EventDatabase(path.join(root, 'nexus.db'))
+  })
+
+  afterEach(() => {
+    database.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  it('persists the complete coordination and confirmed recovery workflow', () => {
+    const dataRoot = path.join(root, 'nexus-data')
+    const service = new HarnessService(dataRoot, database)
+    const session = service.startSession(project, 'Implement feature', 'Work on the feature')
+    const task = service.addTask(project, 'Implement feature', 'Use the shared control board')
+
+    service.updateTask(project, task.id, 'claim', session.id)
+    service.setFilePresence(project, 'src/index.ts', session.id, 'lock')
+    const snapshot = service.createSnapshot(project, 'src/index.ts')
+    fs.writeFileSync(path.join(project.path, 'src', 'index.ts'), 'after\n')
+    service.updateTask(project, task.id, 'complete', session.id)
+    service.updateSession(project, session.id, 'Finished', true)
+    service.restoreSnapshot(project, snapshot.id, true)
+
+    const reloaded = new HarnessService(dataRoot, database).getState(project)
+    expect(reloaded.activeSessions).toHaveLength(0)
+    expect(reloaded.taskQueue[0].status).toBe('complete')
+    expect(reloaded.snapshots[0].relativePath).toBe('src/index.ts')
+    expect(reloaded.recoveryRecords[0].confirmedByUser).toBe(true)
+    expect(fs.readFileSync(path.join(project.path, 'src', 'index.ts'), 'utf8')).toBe('before\n')
+    expect(database.getHarnessEvents(project.id, 20).length).toBeGreaterThanOrEqual(4)
+  })
+})

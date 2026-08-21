@@ -2,19 +2,29 @@
   "name": "nexus-dashboard",
   "version": "0.1.0",
   "private": true,
+  "description": "A secure Electron control board for local project monitoring and AI coordination.",
+  "author": "Nexus Dashboard",
+  "main": "out/main/main.js",
+  "postinstall": "npm run rebuild:native",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "npm run rebuild:native && electron-vite dev",
     "build": "electron-vite build",
+    "rebuild:native": "electron-rebuild --force --only better-sqlite3",
+    "rebuild:test": "npm rebuild better-sqlite3",
+    "package:dir": "npm run build && electron-builder --dir --publish never",
+    "package:win": "npm run build && electron-builder --win --x64 --publish never",
     "build:harness": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/agent-harness/packaging/build-portable.ps1",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "npm run rebuild:test && vitest run tests/unit",
+    "test:integration": "npm run rebuild:test && vitest run tests/integration/harness-workflow.test.ts",
+    "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
     "preview": "electron-vite preview"
   },
   "dependencies": {
-    "better-sqlite3": "^11.9.0",
+    "better-sqlite3": "12.11.1",
     "chokidar": "^4.0.0",
     "date-fns": "^4.4.0",
     "react": "^19.1.0",
@@ -27,7 +37,55 @@
     "simple-git": "^3.27.0",
     "uuid": "^11.1.0"
   },
+  "build": {
+    "appId": "com.nexus.dashboard",
+    "productName": "Nexus Dashboard",
+    "asar": true,
+    "npmRebuild": true,
+    "directories": {
+      "output": "dist/nexus-dashboard"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Nexus-Dashboard-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    }
+  },
   "devDependencies": {
+    "@electron/rebuild": "^4.2.0",
     "@eslint/js": "^9.0.0",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.3.0",
