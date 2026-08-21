@@ -1,4 +1,5 @@
 import simpleGit, { SimpleGit } from 'simple-git'
+import * as fs from 'fs'
 import type { GitProjectState, GitCommit, WatchedProject } from '@shared/nexus-api'
 
 interface ProjectState {
@@ -36,6 +37,18 @@ export class GitReaderService {
 
   constructor() {}
 
+  private createGit(projectPath: string): SimpleGit | null {
+    try {
+      if (!fs.statSync(projectPath).isDirectory()) {
+        return null
+      }
+
+      return simpleGit(projectPath)
+    } catch {
+      return null
+    }
+  }
+
   /**
    * Starts monitoring a Git repository for new commits.
    */
@@ -44,7 +57,13 @@ export class GitReaderService {
     pollIntervalMs: number,
     onNewCommits: (projectId: string, commits: GitCommit[]) => void
   ): Promise<void> {
-    const git = simpleGit(project.path)
+    this.stopMonitoring(project.id)
+
+    const git = this.createGit(project.path)
+    if (!git) {
+      return
+    }
+
     let isRepo = false
     try {
       isRepo = await git.checkIsRepo()
@@ -129,7 +148,19 @@ export class GitReaderService {
   ): Promise<GitProjectState> {
     let state = this.projects.get(projectId)
     if (!state) {
-      const git = simpleGit(projectPath)
+      const git = this.createGit(projectPath)
+      if (!git) {
+        return {
+          projectId,
+          isGitRepo: false,
+          currentBranch: null,
+          lastCommit: null,
+          workingTreeStatus: { modified: 0, untracked: 0, staged: 0, conflicted: 0 },
+          recentCommits: [],
+          remoteUrl: null
+        }
+      }
+
       state = { git, lastKnownHash: null, interval: null }
       this.projects.set(projectId, state)
     }

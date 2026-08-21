@@ -1,0 +1,89 @@
+import { expect, test } from '@playwright/test'
+import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { createRequire } from 'module'
+import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/nexus-api'
+
+const moduleRequire = createRequire(__filename)
+const root = path.resolve(__dirname, '../..')
+
+let app: ElectronApplication
+let window: Page
+let dataDir: string
+let projectDir: string | null = null
+
+async function launchApp(project?: WatchedProject) {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
+  if (project) {
+    fs.writeFileSync(
+      path.join(dataDir, 'config.json'),
+      JSON.stringify({ ...DEFAULT_CONFIG, projects: [project] }, null, 2)
+    )
+  }
+  app = await electron.launch({
+    executablePath: moduleRequire('electron') as string,
+    args: ['--no-sandbox', root],
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      NEXUS_USER_DATA: dataDir,
+      ELECTRON_DISABLE_GPU: '1'
+    }
+  })
+  window = await app.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+}
+
+test.afterEach(async () => {
+  await app.close()
+  fs.rmSync(dataDir, { recursive: true, force: true })
+  if (projectDir) fs.rmSync(projectDir, { recursive: true, force: true })
+  projectDir = null
+})
+
+test('opens the dashboard and navigates to AI settings', async () => {
+  await launchApp()
+  await expect(window.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(
+    window.getByText('No projects monitored yet. Add one from the Settings.')
+  ).toBeVisible()
+
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await expect(window.getByRole('heading', { name: 'Settings' })).toBeVisible()
+
+  await window.getByRole('button', { name: 'Ai' }).click()
+  await expect(window.getByRole('heading', { name: 'AI Provider Settings' })).toBeVisible()
+})
+
+test('starts a managed harness session and creates a task', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-project-'))
+  fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
+  fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const value = 1\n')
+  const project: WatchedProject = {
+    id: 'e2e-project',
+    name: 'E2E project',
+    path: projectDir,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null
+  }
+  await launchApp(project)
+
+  await window.getByRole('link', { name: 'E2E project' }).click()
+  await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
+
+  await window.getByPlaceholder('Session title').fill('E2E session')
+  await window.getByRole('button', { name: 'Start session' }).click()
+  await expect(window.getByText('E2E session')).toBeVisible()
+
+  await window.getByRole('button', { name: 'Use session' }).click()
+  await window.getByPlaceholder('New task').fill('E2E task')
+  await window.getByRole('button', { name: 'Add task' }).click()
+  await expect(window.getByText('E2E task')).toBeVisible()
+})

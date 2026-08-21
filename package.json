@@ -21,6 +21,8 @@
     "test": "npm run rebuild:test && vitest run tests/unit",
     "test:integration": "npm run rebuild:test && vitest run tests/integration/harness-workflow.test.ts",
     "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
     "preview": "electron-vite preview"
   },
   "dependencies": {
@@ -87,6 +89,7 @@
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",
     "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.62.1",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.3.0",
     "@types/better-sqlite3": "^7.6.0",
@@ -101,6 +104,7 @@
     "electron-vite": "^3.1.0",
     "eslint": "^9.0.0",
     "jsdom": "^26.1.0",
+    "playwright": "^1.62.1",
     "prettier": "^3.4.0",
     "typescript": "~5.8.0",
     "typescript-eslint": "^8.18.0",
