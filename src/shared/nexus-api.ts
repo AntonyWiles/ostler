@@ -1,0 +1,437 @@
+/**
+ * Nexus Dashboard — IPC Contract
+ *
+ * This file is the SINGLE SOURCE OF TRUTH for all communication between the
+ * Electron main process and the sandboxed renderer. Both sides import these types.
+ *
+ * Rules:
+ * - Every IPC method returns Result<T> — never raw exceptions across the bridge.
+ * - Event subscriptions return an unsubscribe function.
+ * - The renderer has NO direct Node.js or filesystem access.
+ */
+
+// ─── Result Type ────────────────────────────────────────────────────────────
+
+/** Structured result — no raw exceptions cross the IPC bridge. */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
+
+// ─── Project Types ──────────────────────────────────────────────────────────
+
+export interface WatchedProject {
+  id: string
+  name: string
+  path: string
+  color: string
+  enabled: boolean
+  customIgnorePatterns: string[]
+  notes: string
+  tags: string[]
+  addedAt: number
+  lastActivity: number | null
+}
+
+// ─── Watcher Types ──────────────────────────────────────────────────────────
+
+export type FileChangeType = 'add' | 'change' | 'unlink' | 'addDir' | 'unlinkDir'
+
+export type FileCategory =
+  | 'source'
+  | 'style'
+  | 'markup'
+  | 'config'
+  | 'documentation'
+  | 'build'
+  | 'test'
+  | 'media'
+  | 'dependency'
+  | 'other'
+
+export interface WatchEvent {
+  id: string
+  projectId: string
+  timestamp: number
+  type: FileChangeType
+  relativePath: string
+  extension: string
+  sizeBytes: number | null
+  category: FileCategory
+}
+
+export interface WatcherStatus {
+  running: boolean
+  projects: {
+    projectId: string
+    watching: boolean
+    eventCount: number
+    lastEvent: number | null
+    error: string | null
+  }[]
+}
+
+export interface EventQuery {
+  projectId?: string
+  category?: FileCategory
+  type?: FileChangeType
+  since?: number
+  until?: number
+  search?: string
+  limit?: number
+  offset?: number
+}
+
+export interface EventStats {
+  totalEvents: number
+  eventsByCategory: Record<FileCategory, number>
+  eventsByType: Record<FileChangeType, number>
+  hotFiles: { path: string; count: number }[]
+  eventsPerHour: { hour: number; count: number }[]
+}
+
+export interface ExportOptions {
+  projectId?: string
+  since?: number
+  until?: number
+  format: 'json' | 'csv'
+}
+
+// ─── Git Types ──────────────────────────────────────────────────────────────
+
+export interface GitCommit {
+  hash: string
+  abbreviatedHash: string
+  message: string
+  author: string
+  date: string
+  filesChanged: number
+  insertions: number
+  deletions: number
+}
+
+export interface GitProjectState {
+  projectId: string
+  isGitRepo: boolean
+  currentBranch: string | null
+  lastCommit: GitCommit | null
+  workingTreeStatus: {
+    modified: number
+    untracked: number
+    staged: number
+    conflicted: number
+  }
+  recentCommits: GitCommit[]
+  remoteUrl: string | null
+}
+
+// ─── Harness Types ──────────────────────────────────────────────────────────
+
+export interface HarnessSession {
+  id: string
+  title: string
+  startedAt: string
+  lastUpdate: string
+  statusNote: string
+}
+
+export interface HarnessTask {
+  id: string
+  title: string
+  status: 'pending' | 'claimed' | 'complete'
+  claimedBy: string | null
+  details: string
+}
+
+export interface HarnessFilePresence {
+  path: string
+  agentSession: string
+  type: 'checkout' | 'lock'
+}
+
+export interface HarnessProjectState {
+  projectId: string
+  hasHarness: boolean
+  activeSessions: HarnessSession[]
+  taskQueue: HarnessTask[]
+  filePresence: HarnessFilePresence[]
+  watcherRunning: boolean
+}
+
+export type HarnessEventType =
+  | 'session_start'
+  | 'session_end'
+  | 'task_claimed'
+  | 'task_complete'
+  | 'file_checkout'
+  | 'file_lock'
+
+// ─── AI Types ───────────────────────────────────────────────────────────────
+
+export type AIProvider = 'openai' | 'anthropic' | 'google' | 'custom'
+
+export interface AIMessage {
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  timestamp: number
+}
+
+export interface AIConversation {
+  id: string
+  timestamp: number
+  projectId: string | null
+  title: string
+  messages: AIMessage[]
+}
+
+export interface AIStreamChunk {
+  conversationId: string
+  content: string
+  done: boolean
+}
+
+export interface AIConnectionTest {
+  model: string
+  responseMs: number
+}
+
+// ─── Config Types ───────────────────────────────────────────────────────────
+
+export interface NexusConfig {
+  projects: WatchedProject[]
+  ai: {
+    provider: AIProvider
+    apiKey: string
+    baseUrl: string
+    model: string
+    maxTokens: number
+    temperature: number
+    systemPrompt: string
+  }
+  watcher: {
+    pollingIntervalMs: number
+    ignorePatterns: string[]
+    maxFileSize: number
+    debounceMs: number
+  }
+  ui: {
+    theme: 'light' | 'dark' | 'system'
+    sidebarWidth: number
+    refreshIntervalMs: number
+    timelineMaxEvents: number
+  }
+  notifications: {
+    enabled: boolean
+    onBuildFailure: boolean
+    onLargeChangeset: boolean
+    onAgentSessionChange: boolean
+    largeChangesetThreshold: number
+  }
+  git: {
+    enabled: boolean
+    pollIntervalMs: number
+    maxCommitsToFetch: number
+  }
+  harness: {
+    enabled: boolean
+    pollIntervalMs: number
+  }
+}
+
+// ─── Notification Types ─────────────────────────────────────────────────────
+
+export type NotificationType =
+  | 'build_failure'
+  | 'large_changeset'
+  | 'agent_session_start'
+  | 'agent_session_end'
+  | 'info'
+
+export interface NexusNotification {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  projectId: string | null
+  timestamp: number
+}
+
+// ─── System Types ───────────────────────────────────────────────────────────
+
+export interface DatabaseStats {
+  sizeBytes: number
+  watchEventCount: number
+  gitEventCount: number
+  harnessEventCount: number
+  conversationCount: number
+  oldestEvent: number | null
+}
+
+export interface ProjectStateUpdate {
+  projectId: string
+  field: 'git' | 'harness' | 'watcher' | 'activity'
+  data: unknown
+}
+
+// ─── IPC Channel Names ─────────────────────────────────────────────────────
+
+export const IPC_CHANNELS = {
+  // Projects
+  GET_PROJECTS: 'nexus:get-projects',
+  ADD_PROJECT: 'nexus:add-project',
+  REMOVE_PROJECT: 'nexus:remove-project',
+  UPDATE_PROJECT: 'nexus:update-project',
+  BROWSE_FOR_FOLDER: 'nexus:browse-for-folder',
+
+  // Watcher
+  GET_WATCHER_STATUS: 'nexus:get-watcher-status',
+  PAUSE_WATCHER: 'nexus:pause-watcher',
+  RESUME_WATCHER: 'nexus:resume-watcher',
+
+  // Events
+  GET_RECENT_EVENTS: 'nexus:get-recent-events',
+  GET_EVENT_STATS: 'nexus:get-event-stats',
+  EXPORT_EVENTS: 'nexus:export-events',
+
+  // Git
+  GET_GIT_STATE: 'nexus:get-git-state',
+  GET_GIT_LOG: 'nexus:get-git-log',
+
+  // Harness
+  GET_HARNESS_STATE: 'nexus:get-harness-state',
+
+  // AI Chat
+  SEND_MESSAGE: 'nexus:send-message',
+  GET_CONVERSATIONS: 'nexus:get-conversations',
+  GET_CONVERSATION: 'nexus:get-conversation',
+  CREATE_CONVERSATION: 'nexus:create-conversation',
+  DELETE_CONVERSATION: 'nexus:delete-conversation',
+  TEST_AI_CONNECTION: 'nexus:test-ai-connection',
+
+  // Config
+  GET_CONFIG: 'nexus:get-config',
+  UPDATE_CONFIG: 'nexus:update-config',
+
+  // System
+  OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
+  GET_DATABASE_STATS: 'nexus:get-database-stats',
+  PRUNE_DATABASE: 'nexus:prune-database',
+
+  // Subscriptions (main → renderer events)
+  ON_WATCH_EVENT: 'nexus:on-watch-event',
+  ON_AI_STREAM_CHUNK: 'nexus:on-ai-stream-chunk',
+  ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
+  ON_NOTIFICATION: 'nexus:on-notification'
+} as const
+
+// ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
+
+/**
+ * The complete API surface exposed to the renderer via contextBridge.
+ * Every method returns Result<T> — never throws across the IPC bridge.
+ */
+export interface NexusAPI {
+  // --- Projects ---
+  getProjects(): Promise<Result<WatchedProject[]>>
+  addProject(path: string, name: string): Promise<Result<WatchedProject>>
+  removeProject(id: string): Promise<Result<void>>
+  updateProject(id: string, updates: Partial<WatchedProject>): Promise<Result<WatchedProject>>
+  browseForFolder(): Promise<Result<string | null>>
+
+  // --- Watcher ---
+  getWatcherStatus(): Promise<Result<WatcherStatus>>
+  pauseWatcher(projectId: string): Promise<Result<void>>
+  resumeWatcher(projectId: string): Promise<Result<void>>
+
+  // --- Events ---
+  getRecentEvents(options: EventQuery): Promise<Result<WatchEvent[]>>
+  getEventStats(projectId: string, windowMs: number): Promise<Result<EventStats>>
+  exportEvents(options: ExportOptions): Promise<Result<string>>
+
+  // --- Git ---
+  getGitState(projectId: string): Promise<Result<GitProjectState>>
+  getGitLog(projectId: string, limit: number): Promise<Result<GitCommit[]>>
+
+  // --- Harness ---
+  getHarnessState(projectId: string): Promise<Result<HarnessProjectState>>
+
+  // --- AI Chat ---
+  sendMessage(
+    conversationId: string,
+    message: string,
+    projectScope: string | null
+  ): Promise<Result<void>>
+  getConversations(): Promise<Result<AIConversation[]>>
+  getConversation(id: string): Promise<Result<AIConversation>>
+  createConversation(title?: string): Promise<Result<AIConversation>>
+  deleteConversation(id: string): Promise<Result<void>>
+  testAIConnection(): Promise<Result<AIConnectionTest>>
+
+  // --- Config ---
+  getConfig(): Promise<Result<NexusConfig>>
+  updateConfig(updates: Partial<NexusConfig>): Promise<Result<NexusConfig>>
+
+  // --- System ---
+  openInExplorer(path: string): Promise<Result<void>>
+  getDatabaseStats(): Promise<Result<DatabaseStats>>
+  pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>
+
+  // --- Subscriptions (returns unsubscribe function) ---
+  onWatchEvent(callback: (event: WatchEvent) => void): () => void
+  onAIStreamChunk(callback: (chunk: AIStreamChunk) => void): () => void
+  onProjectStateChange(callback: (state: ProjectStateUpdate) => void): () => void
+  onNotification(callback: (notification: NexusNotification) => void): () => void
+}
+
+// ─── Default Configuration ──────────────────────────────────────────────────
+
+export const DEFAULT_CONFIG: NexusConfig = {
+  projects: [],
+  ai: {
+    provider: 'openai',
+    apiKey: '',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o',
+    maxTokens: 4096,
+    temperature: 0.7,
+    systemPrompt: `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
+  },
+  watcher: {
+    pollingIntervalMs: 2000,
+    ignorePatterns: [
+      'node_modules/**',
+      '.git/**',
+      'out/**',
+      'dist/**',
+      'build/**',
+      '.next/**',
+      '*.lock',
+      'package-lock.json',
+      '.agent-harness/history/**',
+      '__pycache__/**',
+      '.venv/**',
+      '*.log'
+    ],
+    maxFileSize: 10 * 1024 * 1024, // 10MB
+    debounceMs: 500
+  },
+  ui: {
+    theme: 'dark',
+    sidebarWidth: 240,
+    refreshIntervalMs: 2000,
+    timelineMaxEvents: 10000
+  },
+  notifications: {
+    enabled: true,
+    onBuildFailure: true,
+    onLargeChangeset: true,
+    onAgentSessionChange: true,
+    largeChangesetThreshold: 20
+  },
+  git: {
+    enabled: true,
+    pollIntervalMs: 30000,
+    maxCommitsToFetch: 50
+  },
+  harness: {
+    enabled: true,
+    pollIntervalMs: 10000
+  }
+}

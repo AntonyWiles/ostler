@@ -1,0 +1,192 @@
+import { watch, type FSWatcher } from 'chokidar';
+import { v4 as uuidv4 } from 'uuid';
+import { EventEmitter } from 'events';
+import * as path from 'path';
+import * as fs from 'fs';
+import type {
+  WatchEvent,
+  WatcherStatus,
+  FileChangeType,
+  WatchedProject,
+} from '@shared/nexus-api';
+import { classifyFile, getExtension } from './file-classifier';
+
+export class FileWatcherService extends EventEmitter {
+  private watchers: Map<string, FSWatcher>;
+  private eventCounts: Map<string, number>;
+  private lastEventTimestamps: Map<string, number>;
+  private errors: Map<string, string>;
+  private pausedProjects: Set<string>;
+
+  constructor() {
+    super();
+    this.watchers = new Map();
+    this.eventCounts = new Map();
+    this.lastEventTimestamps = new Map();
+    this.errors = new Map();
+    this.pausedProjects = new Set();
+  }
+
+  /**
+   * Start watching a project for file changes.
+   */
+  public startWatching(
+    project: WatchedProject,
+    globalIgnorePatterns: string[],
+    debounceMs: number
+  ): void {
+    if (this.watchers.has(project.id)) {
+      this.stopWatching(project.id);
+    }
+
+    const customIgnores = project.customIgnorePatterns || [];
+    const ignored = [
+      ...globalIgnorePatterns,
+      ...customIgnores,
+      '**/.git/**',
+      '**/node_modules/**',
+      /(^|[/\\])\../, // Dotfiles
+    ];
+
+    const watcher = watch(project.path, {
+      ignored,
+      persistent: true,
+      ignoreInitial: true,
+      awaitWriteFinish: {
+        stabilityThreshold: debounceMs,
+        pollInterval: 100,
+      },
+    });
+
+    this.watchers.set(project.id, watcher);
+    this.eventCounts.set(project.id, this.eventCounts.get(project.id) || 0);
+    this.pausedProjects.delete(project.id);
+    this.errors.delete(project.id);
+
+    const handleEvent = (type: FileChangeType, filePath: string) => {
+      if (this.pausedProjects.has(project.id)) {
+        return;
+      }
+
+      const relativePath = path.relative(project.path, filePath).replace(/\\/g, '/');
+      const extension = getExtension(relativePath);
+      const category = classifyFile(relativePath);
+
+      let sizeBytes: number | null = null;
+      if (type !== 'unlink' && type !== 'unlinkDir') {
+        try {
+          const stats = fs.statSync(filePath);
+          sizeBytes = stats.size;
+        } catch {
+          // Ignore stat errors for deleted/locked files
+          sizeBytes = null;
+        }
+      }
+
+      const now = Date.now();
+      const watchEvent: WatchEvent = {
+        id: uuidv4(),
+        projectId: project.id,
+        timestamp: now,
+        type,
+        relativePath,
+        extension,
+        sizeBytes,
+        category,
+      };
+
+      const count = (this.eventCounts.get(project.id) || 0) + 1;
+      this.eventCounts.set(project.id, count);
+      this.lastEventTimestamps.set(project.id, now);
+
+      this.emit('watch-event', watchEvent);
+    };
+
+    watcher
+      .on('add', (filePath: string) => handleEvent('add', filePath))
+      .on('change', (filePath: string) => handleEvent('change', filePath))
+      .on('unlink', (filePath: string) => handleEvent('unlink', filePath))
+      .on('addDir', (filePath: string) => handleEvent('addDir', filePath))
+      .on('unlinkDir', (filePath: string) => handleEvent('unlinkDir', filePath))
+      .on('error', (err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(`Watcher error for project ${project.id}:`, message);
+        this.errors.set(project.id, message);
+        this.emit('watcher-error', { projectId: project.id, error: message });
+      });
+  }
+
+  /**
+   * Stop watching a specific project.
+   */
+  public stopWatching(projectId: string): void {
+    const watcher = this.watchers.get(projectId);
+    if (watcher) {
+      watcher.close().catch((err: unknown) => console.error('Error closing watcher:', err));
+      this.watchers.delete(projectId);
+      this.pausedProjects.delete(projectId);
+    }
+  }
+
+  /**
+   * Stop watching all projects.
+   */
+  public stopAll(): void {
+    for (const projectId of this.watchers.keys()) {
+      this.stopWatching(projectId);
+    }
+  }
+
+  /**
+   * Pause watching a project without removing it from the configuration.
+   */
+  public pauseProject(projectId: string): void {
+    if (this.watchers.has(projectId)) {
+      this.pausedProjects.add(projectId);
+    }
+  }
+
+  /**
+   * Resume watching a paused project.
+   */
+  public resumeProject(
+    projectId: string,
+    project: WatchedProject,
+    globalIgnorePatterns: string[],
+    debounceMs: number
+  ): void {
+    if (this.pausedProjects.has(projectId)) {
+      this.pausedProjects.delete(projectId);
+    } else {
+      this.startWatching(project, globalIgnorePatterns, debounceMs);
+    }
+  }
+
+  /**
+   * Get the current status of all watched projects.
+   */
+  public getStatus(): WatcherStatus {
+    const projects: WatcherStatus['projects'] = [];
+    for (const [projectId] of this.watchers.entries()) {
+      projects.push({
+        projectId,
+        watching: !this.pausedProjects.has(projectId),
+        eventCount: this.eventCounts.get(projectId) || 0,
+        lastEvent: this.lastEventTimestamps.get(projectId) || null,
+        error: this.errors.get(projectId) || null,
+      });
+    }
+
+    return {
+      running: this.watchers.size > 0 && this.watchers.size > this.pausedProjects.size,
+      projects,
+    };
+  }
+
+  /**
+   * Get the total event count for a specific project.
+   */
+  public getEventCount(projectId: string): number {
+    return this.eventCounts.get(projectId) || 0;
+  }
+}

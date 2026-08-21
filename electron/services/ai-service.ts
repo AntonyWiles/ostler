@@ -1,0 +1,145 @@
+import { BrowserWindow } from 'electron'
+import { v4 as uuidv4 } from 'uuid'
+import type { AIMessage, AIConversation, NexusConfig, AIStreamChunk, AIConnectionTest } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/nexus-api'
+import { createProvider } from './ai-provider'
+import { AIContextBuilder } from './ai-context-builder'
+import { EventDatabase } from './event-database'
+
+export class AIService {
+  private contextBuilder: AIContextBuilder
+
+  constructor(
+    private getConfig: () => NexusConfig,
+    private database: EventDatabase,
+    private mainWindow: BrowserWindow | null
+  ) {
+    this.contextBuilder = new AIContextBuilder()
+  }
+
+  public setMainWindow(win: BrowserWindow | null): void {
+    this.mainWindow = win
+  }
+
+  async sendMessage(conversationId: string, userMessage: string, projectScope: string | null): Promise<void> {
+    try {
+      const conv = this.database.getConversation(conversationId)
+      if (!conv) throw new Error('Conversation not found')
+
+      const config = this.getConfig()
+      if (!config.ai.provider || !config.ai.apiKey) {
+        throw new Error('AI Provider or API Key not configured')
+      }
+
+      const userMsgObj: AIMessage = {
+        role: 'user',
+        content: userMessage,
+        timestamp: Date.now()
+      }
+      conv.messages.push(userMsgObj)
+      this.database.updateConversationMessages(conversationId, conv.messages)
+
+      const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', config.ai.apiKey)
+
+      const filteredProjects = projectScope
+        ? config.projects.filter((p) => p.id === projectScope)
+        : config.projects
+
+      const context = this.contextBuilder.buildContext(filteredProjects, new Map(), new Map(), new Map())
+      const systemPrompt = this.contextBuilder.buildSystemPrompt(
+        context,
+        config.ai.systemPrompt || 'You are Nexus, an AI assistant for project management and monitoring.'
+      )
+
+      const messagesForAI = [
+        { role: 'system', content: systemPrompt },
+        ...conv.messages.map((m) => ({ role: m.role, content: m.content }))
+      ]
+
+      const stream = provider.chat(messagesForAI, {
+        model: config.ai.model || 'gpt-4o',
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: config.ai.temperature || 0.7,
+        stream: true
+      })
+
+      const assistantMsgObj: AIMessage = {
+        role: 'assistant',
+        content: '',
+        timestamp: Date.now()
+      }
+
+      for await (const chunk of stream) {
+        assistantMsgObj.content += chunk
+        const streamChunk: AIStreamChunk = {
+          conversationId,
+          content: chunk,
+          done: false
+        }
+        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+          this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, streamChunk)
+        }
+      }
+
+      conv.messages.push(assistantMsgObj)
+      this.database.updateConversationMessages(conversationId, conv.messages)
+
+      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
+          conversationId,
+          content: '',
+          done: true
+        })
+      }
+    } catch (error) {
+      console.error('AI Error:', error)
+      const errMessage = error instanceof Error ? error.message : String(error)
+      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
+          conversationId,
+          content: `\n\n**Error:** ${errMessage}`,
+          done: true
+        })
+      }
+      throw error
+    }
+  }
+
+  async testConnection(): Promise<AIConnectionTest> {
+    const config = this.getConfig()
+    if (!config.ai.apiKey) {
+      throw new Error('API Key is missing')
+    }
+    const provider = createProvider(config.ai.provider || 'openai', config.ai.baseUrl || '', config.ai.apiKey)
+    return provider.testConnection(config.ai.model || 'gpt-4o')
+  }
+
+  async createConversation(title?: string): Promise<AIConversation> {
+    const id = uuidv4()
+    const finalTitle = title || 'New Conversation'
+    this.database.createConversation(id, finalTitle, null)
+    const conv = this.database.getConversation(id)
+    if (!conv) {
+      return {
+        id,
+        timestamp: Date.now(),
+        projectId: null,
+        title: finalTitle,
+        messages: []
+      }
+    }
+    return conv
+  }
+
+  async deleteConversation(id: string): Promise<void> {
+    this.database.deleteConversation(id)
+  }
+
+  async getConversations(): Promise<AIConversation[]> {
+    return this.database.getConversations()
+  }
+
+  async getConversation(id: string): Promise<AIConversation | null> {
+    return this.database.getConversation(id)
+  }
+}

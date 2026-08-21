@@ -1,0 +1,440 @@
+.nexus-settings-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--bg-primary, #1e1e1e);
+  color: var(--text-primary, #e0e0e0);
+  overflow-y: auto;
+}
+
+.nexus-settings-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-color, #333);
+}
+
+.nexus-settings-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.nexus-settings-tabs {
+  display: flex;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-color, #333);
+  background-color: var(--bg-secondary, #252526);
+  overflow-x: auto;
+}
+
+.nexus-settings-tab {
+  background: none;
+  border: none;
+  color: var(--text-secondary, #a0a0a0);
+  padding: 12px 16px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.nexus-settings-tab:hover {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.nexus-settings-tab.active {
+  color: var(--accent-color, #3b82f6);
+  border-bottom-color: var(--accent-color, #3b82f6);
+}
+
+.nexus-settings-content {
+  padding: 24px;
+  flex: 1;
+}
+
+.nexus-settings-section {
+  max-width: 800px;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.nexus-settings-section h2 {
+  margin-top: 0;
+  margin-bottom: 20px;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.nexus-settings-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.nexus-settings-section-header h2 {
+  margin: 0;
+}
+
+/* Forms */
+.nexus-settings-form-group {
+  margin-bottom: 20px;
+}
+
+.nexus-settings-form-row {
+  display: flex;
+  gap: 20px;
+}
+
+.nexus-settings-form-row > .nexus-settings-form-group {
+  flex: 1;
+}
+
+.nexus-settings-form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+  color: var(--text-secondary, #a0a0a0);
+}
+
+.nexus-settings-form-group input[type="text"],
+.nexus-settings-form-group input[type="password"],
+.nexus-settings-form-group input[type="number"],
+.nexus-settings-form-group select,
+.nexus-settings-form-group textarea {
+  width: 100%;
+  padding: 8px 12px;
+  background-color: var(--bg-input, #3c3c3c);
+  border: 1px solid var(--border-color, #444);
+  color: var(--text-primary, #e0e0e0);
+  border-radius: 4px;
+  font-size: 0.95rem;
+}
+
+.nexus-settings-form-group input[type="text"]:focus,
+.nexus-settings-form-group input[type="password"]:focus,
+.nexus-settings-form-group input[type="number"]:focus,
+.nexus-settings-form-group select:focus,
+.nexus-settings-form-group textarea:focus {
+  outline: none;
+  border-color: var(--accent-color, #3b82f6);
+}
+
+.nexus-settings-textarea-large {
+  height: 120px;
+  resize: vertical;
+}
+
+.nexus-settings-form-group input[type="range"] {
+  width: 100%;
+  cursor: pointer;
+}
+
+.nexus-settings-help-text {
+  font-size: 0.8rem;
+  color: var(--text-muted, #777);
+  margin-top: 4px;
+}
+
+/* Switches and Toggles */
+.nexus-settings-switch-group {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nexus-settings-switch-group label:first-child {
+  margin-bottom: 0;
+}
+
+.nexus-settings-toggle {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 20px;
+}
+
+.nexus-settings-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.nexus-settings-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--bg-input, #3c3c3c);
+  transition: .4s;
+  border-radius: 20px;
+}
+
+.nexus-settings-slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+}
+
+input:checked + .nexus-settings-slider {
+  background-color: var(--accent-color, #3b82f6);
+}
+
+input:checked + .nexus-settings-slider:before {
+  transform: translateX(20px);
+}
+
+/* Buttons */
+.nexus-settings-btn-primary {
+  background-color: var(--accent-color, #3b82f6);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.2s;
+}
+
+.nexus-settings-btn-primary:hover {
+  background-color: #2563eb;
+}
+
+.nexus-settings-btn-secondary {
+  background-color: var(--bg-input, #3c3c3c);
+  color: var(--text-primary, #e0e0e0);
+  border: 1px solid var(--border-color, #555);
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.2s;
+}
+
+.nexus-settings-btn-secondary:hover {
+  background-color: #4a4a4a;
+}
+
+.nexus-settings-btn-danger {
+  background-color: var(--danger-color, #ef4444);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.2s;
+}
+
+.nexus-settings-btn-danger:hover {
+  background-color: #dc2626;
+}
+
+/* Projects List */
+.nexus-settings-project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nexus-settings-project-item {
+  background-color: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nexus-settings-project-info {
+  flex: 1;
+}
+
+.nexus-settings-project-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.nexus-settings-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.nexus-settings-project-title h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.nexus-settings-path {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #a0a0a0);
+}
+
+.nexus-settings-project-tags {
+  display: flex;
+  gap: 8px;
+}
+
+.nexus-settings-tag {
+  background-color: var(--bg-input, #3c3c3c);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #a0a0a0);
+}
+
+.nexus-settings-project-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nexus-settings-project-actions button {
+  background-color: var(--bg-input, #3c3c3c);
+  color: var(--text-primary, #e0e0e0);
+  border: 1px solid var(--border-color, #555);
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.nexus-settings-project-actions button.nexus-settings-btn-danger {
+  background-color: transparent;
+  color: var(--danger-color, #ef4444);
+  border-color: var(--danger-color, #ef4444);
+}
+
+.nexus-settings-project-actions button.nexus-settings-btn-danger:hover {
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+/* Edit Form inside Project */
+.nexus-settings-project-edit {
+  width: 100%;
+}
+
+.nexus-settings-input-group {
+  margin-bottom: 12px;
+}
+
+.nexus-settings-input-group label {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+  color: var(--text-secondary, #a0a0a0);
+}
+
+.nexus-settings-input-group input,
+.nexus-settings-input-group textarea {
+  width: 100%;
+  background-color: var(--bg-primary, #1e1e1e);
+  border: 1px solid var(--border-color, #444);
+  color: var(--text-primary, #e0e0e0);
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.nexus-settings-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.nexus-settings-edit-actions button {
+  background-color: var(--bg-input, #3c3c3c);
+  color: var(--text-primary, #e0e0e0);
+  border: 1px solid var(--border-color, #555);
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.nexus-settings-edit-actions button:first-child {
+  background-color: var(--accent-color, #3b82f6);
+  border-color: var(--accent-color, #3b82f6);
+}
+
+/* Database Stats Grid */
+.nexus-settings-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.nexus-settings-stat-card {
+  background-color: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.nexus-settings-stat-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary, #a0a0a0);
+  margin-bottom: 8px;
+}
+
+.nexus-settings-stat-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.nexus-settings-db-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* About Section */
+.nexus-settings-about-content {
+  background-color: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  padding: 24px;
+}
+
+.nexus-settings-about-content h3 {
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
+.nexus-settings-version {
+  color: var(--text-secondary, #a0a0a0);
+  margin-bottom: 16px;
+}
+
+.nexus-settings-description {
+  margin-bottom: 24px;
+}
+
+.nexus-settings-stack h4 {
+  margin-bottom: 8px;
+}
+
+.nexus-settings-stack ul {
+  padding-left: 20px;
+  color: var(--text-secondary, #a0a0a0);
+}

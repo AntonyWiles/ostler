@@ -1,0 +1,18 @@
+.nexus-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  background-color: var(--bg-statusbar, #007acc);
+  color: #fff;
+  font-size: 0.75rem;
+  padding: 0 16px;
+  z-index: 100;
+}
+
+.statusbar-left,
+.statusbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}

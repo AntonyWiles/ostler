@@ -1,0 +1,18 @@
+node_modules/
+out/
+dist/
+tools/agent-harness/build/
+dist/agent-harness/
+.vite/
+nexus-data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.local
+__pycache__/
+*.py[cod]
+
+# Imported source awaiting manual removal; the integrated harness lives in tools/.
+inbox/

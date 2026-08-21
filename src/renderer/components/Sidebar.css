@@ -1,0 +1,142 @@
+.nexus-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  background-color: var(--bg-sidebar, #1e1e1e);
+  color: var(--text-primary, #e0e0e0);
+  border-right: 1px solid var(--border-color, #333);
+  transition: width 0.2s ease;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.nexus-sidebar.collapsed {
+  width: 60px;
+}
+
+.nexus-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  height: 60px;
+}
+
+.nexus-sidebar-logo {
+  font-size: 1.2rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo-icon {
+  font-size: 1.5rem;
+}
+
+.nexus-sidebar-toggle {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.nexus-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+}
+
+.nexus-sidebar-link {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  text-decoration: none;
+  color: inherit;
+  gap: 12px;
+  transition: background-color 0.2s;
+}
+
+.nexus-sidebar-link:hover {
+  background-color: var(--bg-hover, #2d2d2d);
+}
+
+.nexus-sidebar-link.active {
+  background-color: var(--bg-active, #3d3d3d);
+  border-left: 3px solid var(--accent-color, #007acc);
+}
+
+.nexus-sidebar-link .icon {
+  font-size: 1.2rem;
+  min-width: 24px;
+  text-align: center;
+}
+
+.nexus-sidebar-divider {
+  height: 1px;
+  background-color: var(--border-color, #333);
+  margin: 8px 0;
+}
+
+.nexus-sidebar-projects {
+  flex: 1;
+}
+
+.projects-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  color: var(--text-secondary, #999);
+  margin: 0;
+}
+
+.projects-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.project-link {
+  padding: 8px 16px;
+}
+
+.project-color {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  min-width: 10px;
+}
+
+.project-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nexus-sidebar-footer {
+  padding: 16px;
+  border-top: 1px solid var(--border-color, #333);
+}
+
+.watcher-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status-dot.running {
+  background-color: #4caf50;
+}
+
+.status-dot.stopped {
+  background-color: #f44336;
+}

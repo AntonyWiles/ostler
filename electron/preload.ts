@@ -1,0 +1,69 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { IPC_CHANNELS, NexusAPI } from '@shared/nexus-api';
+
+const api: NexusAPI = {
+  // --- Projects ---
+  getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
+  addProject: (path, name) => ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT, path, name),
+  removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
+  updateProject: (id, updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates),
+  browseForFolder: () => ipcRenderer.invoke(IPC_CHANNELS.BROWSE_FOR_FOLDER),
+
+  // --- Watcher ---
+  getWatcherStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WATCHER_STATUS),
+  pauseWatcher: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.PAUSE_WATCHER, projectId),
+  resumeWatcher: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.RESUME_WATCHER, projectId),
+
+  // --- Events ---
+  getRecentEvents: (options) => ipcRenderer.invoke(IPC_CHANNELS.GET_RECENT_EVENTS, options),
+  getEventStats: (projectId, windowMs) => ipcRenderer.invoke(IPC_CHANNELS.GET_EVENT_STATS, projectId, windowMs),
+  exportEvents: (options) => ipcRenderer.invoke(IPC_CHANNELS.EXPORT_EVENTS, options),
+
+  // --- Git ---
+  getGitState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_GIT_STATE, projectId),
+  getGitLog: (projectId, limit) => ipcRenderer.invoke(IPC_CHANNELS.GET_GIT_LOG, projectId, limit),
+
+  // --- Harness ---
+  getHarnessState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_STATE, projectId),
+
+  // --- AI Chat ---
+  sendMessage: (conversationId, message, projectScope) => ipcRenderer.invoke(IPC_CHANNELS.SEND_MESSAGE, conversationId, message, projectScope),
+  getConversations: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATIONS),
+  getConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATION, id),
+  createConversation: (title) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_CONVERSATION, title),
+  deleteConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_CONVERSATION, id),
+  testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
+
+  // --- Config ---
+  getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),
+  updateConfig: (updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CONFIG, updates),
+
+  // --- System ---
+  openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
+  getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
+  pruneDatabase: (olderThanDays) => ipcRenderer.invoke(IPC_CHANNELS.PRUNE_DATABASE, olderThanDays),
+
+  // --- Subscriptions ---
+  onWatchEvent: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
+    ipcRenderer.on(IPC_CHANNELS.ON_WATCH_EVENT, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_WATCH_EVENT, handler);
+  },
+  onAIStreamChunk: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
+    ipcRenderer.on(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler);
+  },
+  onProjectStateChange: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
+    ipcRenderer.on(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler);
+  },
+  onNotification: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
+    ipcRenderer.on(IPC_CHANNELS.ON_NOTIFICATION, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_NOTIFICATION, handler);
+  }
+};
+
+contextBridge.exposeInMainWorld('nexusAPI', api);

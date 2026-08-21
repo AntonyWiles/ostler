@@ -1,0 +1,226 @@
+import simpleGit, { SimpleGit } from 'simple-git';
+import type { GitProjectState, GitCommit, WatchedProject } from '@shared/nexus-api';
+
+interface ProjectState {
+  git: SimpleGit;
+  lastKnownHash: string | null;
+  interval: NodeJS.Timeout | null;
+}
+
+/**
+ * Helper to map simple-git commit object to GitCommit
+ */
+function mapToGitCommit(c: {
+  hash: string;
+  message: string;
+  author_name: string;
+  date: string;
+}): GitCommit {
+  return {
+    hash: c.hash,
+    abbreviatedHash: c.hash ? c.hash.substring(0, 7) : '',
+    message: c.message,
+    author: c.author_name,
+    date: c.date,
+    filesChanged: 0,
+    insertions: 0,
+    deletions: 0,
+  };
+}
+
+/**
+ * Service for reading Git repository state (strictly read-only).
+ */
+export class GitReaderService {
+  private projects: Map<string, ProjectState> = new Map();
+
+  constructor() {}
+
+  /**
+   * Starts monitoring a Git repository for new commits.
+   */
+  public async startMonitoring(
+    project: WatchedProject,
+    pollIntervalMs: number,
+    onNewCommits: (projectId: string, commits: GitCommit[]) => void
+  ): Promise<void> {
+    const git = simpleGit(project.path);
+    let isRepo = false;
+    try {
+      isRepo = await git.checkIsRepo();
+    } catch {
+      isRepo = false;
+    }
+
+    if (!isRepo) {
+      this.projects.set(project.id, { git, lastKnownHash: null, interval: null });
+      return;
+    }
+
+    let lastKnownHash: string | null = null;
+    try {
+      const log = await git.log({ maxCount: 1 });
+      lastKnownHash = log.latest ? log.latest.hash : null;
+    } catch {
+      // Repository might not have any commits yet
+    }
+
+    const interval = setInterval(async () => {
+      try {
+        const currentIsRepo = await git.checkIsRepo();
+        if (!currentIsRepo) return;
+
+        let options: Record<string, string | number> = { maxCount: 20 };
+        const state = this.projects.get(project.id);
+        if (state && state.lastKnownHash) {
+          options = { from: state.lastKnownHash, to: 'HEAD' };
+        }
+
+        const log = await git.log(options);
+
+        if (log.all.length > 0) {
+          const newCommitsRaw = log.all.filter((c) => c.hash !== state?.lastKnownHash);
+
+          if (newCommitsRaw.length > 0) {
+            const newCommits: GitCommit[] = newCommitsRaw.map(mapToGitCommit);
+            const latestHash = newCommits[0].hash;
+            if (state) {
+              state.lastKnownHash = latestHash;
+            }
+
+            onNewCommits(project.id, newCommits);
+          }
+        }
+      } catch {
+        // Handle git errors gracefully
+      }
+    }, pollIntervalMs);
+
+    this.projects.set(project.id, { git, lastKnownHash, interval });
+  }
+
+  /**
+   * Stops monitoring a specific project.
+   */
+  public stopMonitoring(projectId: string): void {
+    const state = this.projects.get(projectId);
+    if (state && state.interval) {
+      clearInterval(state.interval);
+      state.interval = null;
+    }
+  }
+
+  /**
+   * Stops monitoring all projects.
+   */
+  public stopAll(): void {
+    for (const projectId of this.projects.keys()) {
+      this.stopMonitoring(projectId);
+    }
+  }
+
+  /**
+   * Gets the full Git state of a project.
+   */
+  public async getState(projectId: string, projectPath: string, maxCommits: number): Promise<GitProjectState> {
+    let state = this.projects.get(projectId);
+    if (!state) {
+      const git = simpleGit(projectPath);
+      state = { git, lastKnownHash: null, interval: null };
+      this.projects.set(projectId, state);
+    }
+
+    const defaultState: GitProjectState = {
+      projectId,
+      isGitRepo: false,
+      currentBranch: null,
+      lastCommit: null,
+      workingTreeStatus: { modified: 0, untracked: 0, staged: 0, conflicted: 0 },
+      recentCommits: [],
+      remoteUrl: null,
+    };
+
+    const git = state.git;
+    let isGitRepo = false;
+    try {
+      isGitRepo = await git.checkIsRepo();
+    } catch {
+      isGitRepo = false;
+    }
+
+    if (!isGitRepo) {
+      return defaultState;
+    }
+
+    let currentBranch: string | null = null;
+    try {
+      const branchSummary = await git.branch();
+      currentBranch = branchSummary.current || null;
+    } catch {
+      // Ignore
+    }
+
+    let workingTreeStatus = { modified: 0, untracked: 0, staged: 0, conflicted: 0 };
+    try {
+      const statusSummary = await git.status();
+      workingTreeStatus = {
+        modified: statusSummary.modified.length,
+        untracked: statusSummary.not_added.length,
+        staged: statusSummary.staged.length,
+        conflicted: statusSummary.conflicted.length,
+      };
+    } catch {
+      // Ignore
+    }
+
+    let recentCommits: GitCommit[] = [];
+    let lastCommit: GitCommit | null = null;
+    try {
+      const log = await git.log({ maxCount: maxCommits });
+      recentCommits = log.all.map(mapToGitCommit);
+      if (recentCommits.length > 0) {
+        lastCommit = recentCommits[0];
+      }
+    } catch {
+      // Ignore
+    }
+
+    let remoteUrl: string | null = null;
+    try {
+      const remotes = await git.getRemotes(true);
+      if (remotes.length > 0) {
+        remoteUrl = remotes[0].refs.fetch || remotes[0].refs.push || null;
+      }
+    } catch {
+      // Ignore
+    }
+
+    return {
+      projectId,
+      isGitRepo,
+      currentBranch,
+      lastCommit,
+      workingTreeStatus,
+      recentCommits,
+      remoteUrl,
+    };
+  }
+
+  /**
+   * Gets the recent commits for a project.
+   */
+  public async getLog(projectId: string, limit: number): Promise<GitCommit[]> {
+    const state = this.projects.get(projectId);
+    if (!state) return [];
+
+    try {
+      const isRepo = await state.git.checkIsRepo();
+      if (!isRepo) return [];
+
+      const log = await state.git.log({ maxCount: limit });
+      return log.all.map(mapToGitCommit);
+    } catch {
+      return [];
+    }
+  }
+}
