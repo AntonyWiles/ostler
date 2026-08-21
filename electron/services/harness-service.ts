@@ -4,6 +4,9 @@ import { createHash, randomUUID } from 'crypto'
 import type {
   HarnessEventType,
   HarnessFilePresence,
+  HarnessAutomationStatus,
+  HarnessReport,
+  HarnessReportAlert,
   HarnessProjectState,
   HarnessRecoveryRecord,
   HarnessSession,
@@ -39,11 +42,27 @@ interface StoredHarnessState {
 
 interface MonitorState {
   interval: NodeJS.Timeout | null
-  lastState: HarnessProjectState
+  lastState: HarnessProjectState | null
+  options: HarnessAutomationOptions
+  lastReport: HarnessReport
 }
 
 export type HarnessFilePresenceAction = 'checkout' | 'lock' | 'clear'
 export type HarnessTaskAction = 'claim' | 'release' | 'complete'
+
+export interface HarnessAutomationOptions {
+  pollIntervalMs: number
+  reportIntervalMs: number
+  staleSessionThresholdMs: number
+  reportRetentionDays: number
+}
+
+const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
+  pollIntervalMs: 10000,
+  reportIntervalMs: 60000,
+  staleSessionThresholdMs: 30 * 60 * 1000,
+  reportRetentionDays: 30
+}
 
 /**
  * Nexus-owned coordination state. All state and snapshot bytes are kept under
@@ -66,20 +85,48 @@ export class HarnessService {
   startMonitoring(
     project: WatchedProject,
     pollIntervalMs: number,
-    onStateChange: (projectId: string, state: HarnessProjectState) => void
+    onStateChange: (projectId: string, state: HarnessProjectState) => void,
+    automation: Partial<HarnessAutomationOptions> = {}
   ): void {
     this.stopMonitoring(project.id)
     const stored = this.loadState(project.id) ?? this.emptyState()
     stored.watcherRunning = true
     this.saveState(project.id, stored)
-    const state = this.getState(project)
-    const monitor: MonitorState = { interval: null, lastState: state }
+    const options: HarnessAutomationOptions = {
+      ...DEFAULT_AUTOMATION_OPTIONS,
+      ...automation,
+      pollIntervalMs,
+      reportIntervalMs: Math.max(
+        1000,
+        automation.reportIntervalMs ?? DEFAULT_AUTOMATION_OPTIONS.reportIntervalMs
+      ),
+      staleSessionThresholdMs: Math.max(
+        60_000,
+        automation.staleSessionThresholdMs ?? DEFAULT_AUTOMATION_OPTIONS.staleSessionThresholdMs
+      ),
+      reportRetentionDays: Math.max(
+        1,
+        automation.reportRetentionDays ?? DEFAULT_AUTOMATION_OPTIONS.reportRetentionDays
+      )
+    }
+    const report = this.publishReport(project, options)
+    const monitor: MonitorState = { interval: null, lastState: null, options, lastReport: report }
     this.projects.set(project.id, monitor)
+    const state = this.getState(project)
+    monitor.lastState = state
     monitor.interval = setInterval(
       () => {
         const current = this.getState(project)
-        if (JSON.stringify(current) !== JSON.stringify(monitor.lastState)) {
+        const reportDue =
+          Date.now() - Date.parse(monitor.lastReport.generatedAt) >= options.reportIntervalMs
+        const nextReport = reportDue ? this.publishReport(project, options) : monitor.lastReport
+        const stateChanged =
+          monitor.lastState === null ||
+          JSON.stringify(current) !== JSON.stringify(monitor.lastState)
+        const reportChanged = nextReport.healthStatus !== monitor.lastReport.healthStatus
+        if (stateChanged || reportChanged || reportDue) {
           monitor.lastState = current
+          monitor.lastReport = nextReport
           onStateChange(project.id, current)
         }
       },
@@ -105,6 +152,8 @@ export class HarnessService {
 
   getState(project: WatchedProject): HarnessProjectState {
     const stored = this.loadState(project.id) ?? this.emptyState()
+    const monitor = this.projects.get(project.id)
+    const latestReport = monitor?.lastReport ?? this.readLatestReport(project.id)
     return {
       projectId: project.id,
       hasHarness: true,
@@ -113,8 +162,25 @@ export class HarnessService {
       filePresence: stored.filePresence,
       watcherRunning: stored.watcherRunning,
       snapshots: stored.snapshots,
-      recoveryRecords: stored.recoveryRecords
+      recoveryRecords: stored.recoveryRecords,
+      automation: this.getAutomationStatus(project.id, monitor, latestReport)
     }
+  }
+
+  /** Returns the latest automated report, generating one if this project has no report yet. */
+  getReport(project: WatchedProject): HarnessReport {
+    const monitor = this.projects.get(project.id)
+    if (monitor) {
+      monitor.lastReport = this.publishReport(project, monitor.options)
+      monitor.lastState = this.getState(project)
+      return monitor.lastReport
+    }
+    return this.publishReport(project, DEFAULT_AUTOMATION_OPTIONS)
+  }
+
+  /** Rebuilds the report after an explicit management action. */
+  refreshReport(project: WatchedProject): HarnessReport {
+    return this.getReport(project)
   }
 
   startSession(project: WatchedProject, title: string, overview: string): HarnessSession {
@@ -306,6 +372,160 @@ export class HarnessService {
     return recovery
   }
 
+  private publishReport(project: WatchedProject, options: HarnessAutomationOptions): HarnessReport {
+    const report = this.createReport(project, options)
+    const reportDir = this.reportDir(project.id)
+    fs.mkdirSync(reportDir, { recursive: true })
+    const latestPath = path.join(reportDir, 'latest.json')
+    const tempPath = `${latestPath}.${randomUUID()}.tmp`
+    fs.writeFileSync(tempPath, JSON.stringify(report, null, 2), 'utf8')
+    fs.renameSync(tempPath, latestPath)
+
+    const historyPath = path.join(reportDir, `report-${Date.now()}-${randomUUID()}.json`)
+    fs.writeFileSync(historyPath, JSON.stringify(report, null, 2), 'utf8')
+    this.pruneReports(reportDir, options.reportRetentionDays)
+    return report
+  }
+
+  private createReport(project: WatchedProject, options: HarnessAutomationOptions): HarnessReport {
+    const stored = this.loadState(project.id) ?? this.emptyState()
+    const now = Date.now()
+    const windowStart = now - 24 * 60 * 60 * 1000
+    const activeSessions = stored.sessions.filter((session) => session.status === 'active')
+    const staleSessions = activeSessions.filter((session) => {
+      const lastUpdate = Date.parse(session.lastUpdate)
+      return Number.isFinite(lastUpdate) && now - lastUpdate >= options.staleSessionThresholdMs
+    })
+    const pendingTasks = stored.tasks.filter((task) => task.status === 'pending')
+    const claimedTasks = stored.tasks.filter((task) => task.status === 'claimed')
+    const completedTasks = stored.tasks.filter((task) => task.status === 'complete')
+    const lockedFiles = stored.filePresence.filter((file) => file.type === 'lock')
+    const checkedOutFiles = stored.filePresence.filter((file) => file.type === 'checkout')
+    const activeSessionIds = new Set(activeSessions.map((session) => session.id))
+    const orphanedFiles = stored.filePresence.filter(
+      (file) => !activeSessionIds.has(file.agentSession)
+    )
+    const recentEvents = this.database
+      .getHarnessEvents(project.id, 100)
+      .filter((event) => event.timestamp >= windowStart)
+      .map((event) => ({
+        timestamp: event.timestamp,
+        eventType: event.event_type,
+        sessionId: event.agent_session_id,
+        sessionTitle: event.agent_title,
+        details: event.details
+      }))
+
+    const alerts: HarnessReportAlert[] = []
+    if (staleSessions.length > 0) {
+      alerts.push({
+        severity: 'warning',
+        code: 'stale_sessions',
+        title: `${staleSessions.length} stale session${staleSessions.length === 1 ? '' : 's'}`,
+        detail: `${staleSessions.map((session) => session.title).join(', ')} has not reported an update within the configured threshold.`
+      })
+    }
+    if (orphanedFiles.length > 0) {
+      alerts.push({
+        severity: 'warning',
+        code: 'orphaned_file_presence',
+        title: `${orphanedFiles.length} file presence record${orphanedFiles.length === 1 ? '' : 's'} need review`,
+        detail: 'These checkouts or locks belong to sessions that are no longer active.'
+      })
+    }
+    if (claimedTasks.length > 0 && activeSessions.length === 0) {
+      alerts.push({
+        severity: 'error',
+        code: 'claimed_tasks_without_session',
+        title: 'Claimed tasks have no active session',
+        detail: `${claimedTasks.length} claimed task${claimedTasks.length === 1 ? '' : 's'} may be blocked until an agent session resumes.`
+      })
+    }
+    if (pendingTasks.length > 0) {
+      alerts.push({
+        severity: 'info',
+        code: 'pending_tasks',
+        title: `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} waiting`,
+        detail: 'Pending work is available in the shared task queue.'
+      })
+    }
+
+    const healthStatus = alerts.some((alert) => alert.severity === 'error')
+      ? 'error'
+      : alerts.some((alert) => alert.severity === 'warning')
+        ? 'warning'
+        : 'healthy'
+    const recoveryExports = stored.recoveryRecords.length
+    const summary = `${activeSessions.length} active session${activeSessions.length === 1 ? '' : 's'}, ${pendingTasks.length} pending task${pendingTasks.length === 1 ? '' : 's'}, ${lockedFiles.length} lock${lockedFiles.length === 1 ? '' : 's'}, and ${recentEvents.length} harness event${recentEvents.length === 1 ? '' : 's'} in the last 24 hours.`
+
+    return {
+      projectId: project.id,
+      generatedAt: new Date(now).toISOString(),
+      windowStart: new Date(windowStart).toISOString(),
+      windowEnd: new Date(now).toISOString(),
+      healthStatus,
+      summary,
+      metrics: {
+        activeSessions: activeSessions.length,
+        staleSessions: staleSessions.length,
+        pendingTasks: pendingTasks.length,
+        claimedTasks: claimedTasks.length,
+        completedTasks: completedTasks.length,
+        checkedOutFiles: checkedOutFiles.length,
+        lockedFiles: lockedFiles.length,
+        snapshots: stored.snapshots.length,
+        recoveryExports,
+        recentEvents: recentEvents.length
+      },
+      alerts,
+      recentEvents
+    }
+  }
+
+  private getAutomationStatus(
+    projectId: string,
+    monitor: MonitorState | undefined,
+    latestReport: HarnessReport | null
+  ): HarnessAutomationStatus {
+    const options = monitor?.options ?? DEFAULT_AUTOMATION_OPTIONS
+    return {
+      enabled: true,
+      running: Boolean(monitor),
+      pollIntervalMs: options.pollIntervalMs,
+      reportIntervalMs: options.reportIntervalMs,
+      staleSessionThresholdMs: options.staleSessionThresholdMs,
+      lastReportAt: latestReport?.generatedAt ?? null,
+      lastReportHealth: latestReport?.healthStatus ?? null
+    }
+  }
+
+  private reportDir(projectId: string): string {
+    return path.join(this.projectDir(projectId), 'reports')
+  }
+
+  private readLatestReport(projectId: string): HarnessReport | null {
+    const reportPath = path.join(this.reportDir(projectId), 'latest.json')
+    if (!fs.existsSync(reportPath)) return null
+    try {
+      return JSON.parse(fs.readFileSync(reportPath, 'utf8')) as HarnessReport
+    } catch {
+      return null
+    }
+  }
+
+  private pruneReports(reportDir: string, retentionDays: number): void {
+    const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000
+    for (const fileName of fs.readdirSync(reportDir)) {
+      if (!fileName.startsWith('report-') || !fileName.endsWith('.json')) continue
+      const filePath = path.join(reportDir, fileName)
+      try {
+        if (fs.statSync(filePath).mtimeMs < cutoff) fs.unlinkSync(filePath)
+      } catch {
+        // A report being removed while cleanup runs is harmless.
+      }
+    }
+  }
+
   private mutate(project: WatchedProject, mutation: (state: StoredHarnessState) => void): void {
     const state = this.loadState(project.id) ?? this.emptyState()
     mutation(state)
@@ -426,4 +646,38 @@ function resolveProjectFile(project: WatchedProject, relativePath: string): stri
     throw new Error('Path is outside the watched project')
   }
   return target
+}
+
+export function formatHarnessReportMarkdown(report: HarnessReport, projectName: string): string {
+  const metricRows = [
+    ['Health', report.healthStatus],
+    ['Active sessions', report.metrics.activeSessions],
+    ['Stale sessions', report.metrics.staleSessions],
+    ['Pending tasks', report.metrics.pendingTasks],
+    ['Claimed tasks', report.metrics.claimedTasks],
+    ['Completed tasks', report.metrics.completedTasks],
+    ['Checked out files', report.metrics.checkedOutFiles],
+    ['Locked files', report.metrics.lockedFiles],
+    ['Snapshots', report.metrics.snapshots],
+    ['Recovery exports', report.metrics.recoveryExports],
+    ['Events (24h)', report.metrics.recentEvents]
+  ]
+    .map(([label, value]) => `| ${label} | ${value} |`)
+    .join('\n')
+  const alerts = report.alerts.length
+    ? report.alerts
+        .map((alert) => `- **${alert.severity.toUpperCase()} — ${alert.title}:** ${alert.detail}`)
+        .join('\n')
+    : '- None'
+  const events = report.recentEvents.length
+    ? report.recentEvents
+        .slice(0, 20)
+        .map(
+          (event) =>
+            `- ${new Date(event.timestamp).toISOString()} — ${event.eventType}: ${event.details}`
+        )
+        .join('\n')
+    : '- None'
+
+  return `# Nexus Harness Report — ${projectName}\n\nGenerated: ${report.generatedAt}\nWindow: ${report.windowStart} to ${report.windowEnd}\n\n${report.summary}\n\n## Metrics\n\n| Metric | Value |\n| --- | ---: |\n${metricRows}\n\n## Alerts\n\n${alerts}\n\n## Recent events\n\n${events}\n`
 }

@@ -4,6 +4,7 @@ import { format, formatDistanceToNow } from 'date-fns'
 import {
   WatchedProject,
   GitProjectState,
+  HarnessReport,
   HarnessProjectState,
   WatchEvent,
   GitCommit
@@ -19,6 +20,7 @@ export function ProjectDetailView() {
   const [gitState, setGitState] = useState<GitProjectState | null>(null)
   const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
+  const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
 
   const [notes, setNotes] = useState('')
@@ -55,6 +57,11 @@ export function ProjectDetailView() {
       const harnessRes = await window.nexusAPI.getHarnessState(id)
       if (harnessRes.ok) {
         setHarnessState(harnessRes.value)
+      }
+
+      const reportRes = await window.nexusAPI.getHarnessReport(id)
+      if (reportRes.ok) {
+        setHarnessReport(reportRes.value)
       }
 
       const eventsRes = await window.nexusAPI.getRecentEvents({ projectId: id, limit: 50 })
@@ -256,6 +263,95 @@ export function ProjectDetailView() {
                 data.
               </p>
               {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
+
+              <div className="nexus-harness-automation">
+                <div className="nexus-harness-automation-header">
+                  <div>
+                    <h3>Automated reporting</h3>
+                    <p>
+                      {harnessState.automation?.running
+                        ? `Reports refresh every ${Math.round((harnessState.automation.reportIntervalMs || 60000) / 1000)}s.`
+                        : 'Reporting will start when harness monitoring is enabled.'}
+                    </p>
+                  </div>
+                  <span
+                    className={`nexus-harness-report-status ${harnessReport?.healthStatus || 'unknown'}`}
+                  >
+                    {harnessReport?.healthStatus || 'unknown'}
+                  </span>
+                </div>
+                {harnessReport ? (
+                  <>
+                    <p className="nexus-harness-report-summary">{harnessReport.summary}</p>
+                    <div className="nexus-harness-report-metrics">
+                      <span>
+                        <strong>{harnessReport.metrics.activeSessions}</strong> active
+                      </span>
+                      <span>
+                        <strong>{harnessReport.metrics.pendingTasks}</strong> pending
+                      </span>
+                      <span>
+                        <strong>{harnessReport.metrics.lockedFiles}</strong> locked
+                      </span>
+                      <span>
+                        <strong>{harnessReport.metrics.recentEvents}</strong> events / 24h
+                      </span>
+                    </div>
+                    {harnessReport.alerts.length > 0 && (
+                      <ul className="nexus-harness-report-alerts">
+                        {harnessReport.alerts.map((alert) => (
+                          <li key={alert.code} className={alert.severity}>
+                            <strong>{alert.title}</strong>
+                            <span>{alert.detail}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="nexus-harness-report-actions">
+                      <span>
+                        Updated {formatDistanceToNow(new Date(harnessReport.generatedAt))} ago
+                      </span>
+                      <button
+                        type="button"
+                        disabled={harnessBusy}
+                        onClick={() =>
+                          runHarnessAction(() => window.nexusAPI.getHarnessReport(id!))
+                        }
+                      >
+                        Refresh report
+                      </button>
+                      <button
+                        type="button"
+                        disabled={harnessBusy}
+                        onClick={async () => {
+                          setHarnessBusy(true)
+                          setHarnessError(null)
+                          const result = await window.nexusAPI.exportHarnessReport(id!, 'markdown')
+                          if (!result.ok) setHarnessError(result.error)
+                          setHarnessBusy(false)
+                        }}
+                      >
+                        Export Markdown
+                      </button>
+                      <button
+                        type="button"
+                        disabled={harnessBusy}
+                        onClick={async () => {
+                          setHarnessBusy(true)
+                          setHarnessError(null)
+                          const result = await window.nexusAPI.exportHarnessReport(id!, 'json')
+                          if (!result.ok) setHarnessError(result.error)
+                          setHarnessBusy(false)
+                        }}
+                      >
+                        Export JSON
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="nexus-project-detail-empty">Waiting for the first report...</p>
+                )}
+              </div>
 
               <div className="nexus-project-detail-agent-section">
                 <h3>Sessions</h3>

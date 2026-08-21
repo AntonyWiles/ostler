@@ -55,6 +55,9 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CREATE_SNAPSHOT, projectId, relativePath),
   restoreHarnessSnapshot: (projectId, snapshotId, confirmed) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_RESTORE_SNAPSHOT, projectId, snapshotId, confirmed),
+  getHarnessReport: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_REPORT, projectId),
+  exportHarnessReport: (projectId, format) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_HARNESS_REPORT, projectId, format),
 
   // --- AI Chat ---
   sendMessage: (conversationId, message, projectScope) =>

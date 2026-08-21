@@ -3,3 +3,4 @@ dist
 node_modules
 nexus-data
 *.db
+docs/original-design-plan-do-not-edit.md

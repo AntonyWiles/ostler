@@ -32,6 +32,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
     status = 'healthy'
   }
 
+  if (harnessState?.automation?.lastReportHealth === 'error') {
+    status = 'error'
+  } else if (harnessState?.automation?.lastReportHealth === 'warning' && status !== 'error') {
+    status = 'warning'
+  }
+
   const watcherActive = project.enabled
 
   return (

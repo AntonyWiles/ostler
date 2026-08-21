@@ -51,6 +51,12 @@ export class AIContextBuilder {
         }
       }
 
+      if (harness?.automation?.lastReportHealth === 'error') {
+        healthStatus = 'error'
+      } else if (harness?.automation?.lastReportHealth === 'warning' && healthStatus !== 'error') {
+        healthStatus = 'warning'
+      }
+
       const activeAgentSessions = harness?.activeSessions ? harness.activeSessions.length : 0
       const pendingTasks = harness?.taskQueue
         ? harness.taskQueue.filter((t) => t.status === 'pending').length

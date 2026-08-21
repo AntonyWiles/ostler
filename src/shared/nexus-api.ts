@@ -163,6 +163,56 @@ export interface HarnessRecoveryRecord {
   artifactPath: string
 }
 
+export type HarnessReportHealth = 'healthy' | 'warning' | 'error'
+
+export interface HarnessReportAlert {
+  severity: 'info' | 'warning' | 'error'
+  code: string
+  title: string
+  detail: string
+}
+
+export interface HarnessReportEvent {
+  timestamp: number
+  eventType: string
+  sessionId: string
+  sessionTitle: string
+  details: string
+}
+
+export interface HarnessReport {
+  projectId: string
+  generatedAt: string
+  windowStart: string
+  windowEnd: string
+  healthStatus: HarnessReportHealth
+  summary: string
+  metrics: {
+    activeSessions: number
+    staleSessions: number
+    pendingTasks: number
+    claimedTasks: number
+    completedTasks: number
+    checkedOutFiles: number
+    lockedFiles: number
+    snapshots: number
+    recoveryExports: number
+    recentEvents: number
+  }
+  alerts: HarnessReportAlert[]
+  recentEvents: HarnessReportEvent[]
+}
+
+export interface HarnessAutomationStatus {
+  enabled: boolean
+  running: boolean
+  pollIntervalMs: number
+  reportIntervalMs: number
+  staleSessionThresholdMs: number
+  lastReportAt: string | null
+  lastReportHealth: HarnessReportHealth | null
+}
+
 export interface HarnessProjectState {
   projectId: string
   hasHarness: boolean
@@ -172,6 +222,7 @@ export interface HarnessProjectState {
   watcherRunning: boolean
   snapshots: HarnessSnapshot[]
   recoveryRecords: HarnessRecoveryRecord[]
+  automation?: HarnessAutomationStatus
 }
 
 export type HarnessEventType =
@@ -246,6 +297,9 @@ export interface NexusConfig {
   harness: {
     enabled: boolean
     pollIntervalMs: number
+    reportIntervalMs: number
+    staleSessionThresholdMs: number
+    reportRetentionDays: number
   }
 }
 
@@ -324,6 +378,8 @@ export const IPC_CHANNELS = {
   HARNESS_SET_FILE_PRESENCE: 'nexus:harness-set-file-presence',
   HARNESS_CREATE_SNAPSHOT: 'nexus:harness-create-snapshot',
   HARNESS_RESTORE_SNAPSHOT: 'nexus:harness-restore-snapshot',
+  GET_HARNESS_REPORT: 'nexus:get-harness-report',
+  EXPORT_HARNESS_REPORT: 'nexus:export-harness-report',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -409,6 +465,8 @@ export interface NexusAPI {
     snapshotId: string,
     confirmed: boolean
   ): Promise<Result<HarnessRecoveryRecord>>
+  getHarnessReport(projectId: string): Promise<Result<HarnessReport>>
+  exportHarnessReport(projectId: string, format: 'json' | 'markdown'): Promise<Result<string>>
 
   // --- AI Chat ---
   sendMessage(
@@ -490,6 +548,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
   },
   harness: {
     enabled: true,
-    pollIntervalMs: 10000
+    pollIntervalMs: 10000,
+    reportIntervalMs: 60000,
+    staleSessionThresholdMs: 30 * 60 * 1000,
+    reportRetentionDays: 30
   }
 }

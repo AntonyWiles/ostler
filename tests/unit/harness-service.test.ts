@@ -80,4 +80,30 @@ describe('harness-service.ts', () => {
       /relative project file path/
     )
   })
+
+  it('generates an automated report with queue and ownership findings', () => {
+    const task = service.addTask(project, 'Unclaimed work', 'Wait for an agent')
+    service.addTask(project, 'Pending work', 'Wait in the queue')
+    service.updateTask(project, task.id, 'claim', 'offline-session')
+    service.setFilePresence(project, 'src/app.ts', 'offline-session', 'lock')
+
+    const report = service.getReport(project)
+
+    expect(report.projectId).toBe(project.id)
+    expect(report.healthStatus).toBe('error')
+    expect(report.metrics.claimedTasks).toBe(1)
+    expect(report.metrics.lockedFiles).toBe(1)
+    expect(report.alerts.map((alert) => alert.code)).toContain('claimed_tasks_without_session')
+    expect(report.alerts.map((alert) => alert.code)).toContain('orphaned_file_presence')
+    expect(report.summary).toContain('1 pending task')
+  })
+
+  it('persists the latest automated report in Nexus data', () => {
+    const report = service.getReport(project)
+    const reloaded = new HarnessService(path.join(tempDir, 'data'), database).getState(project)
+
+    expect(report.generatedAt).toBeTruthy()
+    expect(reloaded.automation?.lastReportAt).toBe(report.generatedAt)
+    expect(reloaded.automation?.lastReportHealth).toBe(report.healthStatus)
+  })
 })

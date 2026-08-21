@@ -287,6 +287,127 @@
   padding: 8px 10px;
 }
 
+.nexus-harness-automation {
+  border: 1px solid var(--border-color, #444);
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.08);
+  padding: 12px;
+  margin-bottom: 18px;
+}
+
+.nexus-harness-automation-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nexus-harness-automation-header h3 {
+  margin: 0;
+}
+
+.nexus-harness-automation-header p,
+.nexus-harness-report-summary {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  margin: 4px 0 10px;
+}
+
+.nexus-harness-report-status {
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  text-transform: uppercase;
+}
+
+.nexus-harness-report-status.healthy {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+.nexus-harness-report-status.warning {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde68a;
+}
+
+.nexus-harness-report-status.error {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.nexus-harness-report-status.unknown {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.nexus-harness-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.nexus-harness-report-metrics span {
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.75rem;
+  padding: 8px;
+}
+
+.nexus-harness-report-metrics strong {
+  color: var(--text-primary, #e0e0e0);
+  display: block;
+  font-size: 1.05rem;
+}
+
+.nexus-harness-report-alerts {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.nexus-harness-report-alerts li {
+  border-left: 3px solid #94a3b8;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 4px 8px;
+}
+
+.nexus-harness-report-alerts li.warning {
+  border-color: #eab308;
+}
+
+.nexus-harness-report-alerts li.error {
+  border-color: #ef4444;
+}
+
+.nexus-harness-report-alerts li.info {
+  border-color: #60a5fa;
+}
+
+.nexus-harness-report-alerts span {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.78rem;
+}
+
+.nexus-harness-report-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nexus-harness-report-actions span {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.75rem;
+  margin-right: auto;
+}
+
 .nexus-harness-form {
   display: flex;
   flex-wrap: wrap;

@@ -149,7 +149,8 @@ function normalizeModelBaseUrl(baseUrl: string): string {
     .toLowerCase()
 }
 
-type TabId = 'projects' | 'ai' | 'watcher' | 'notifications' | 'git' | 'database' | 'about'
+type TabId =
+  'projects' | 'ai' | 'watcher' | 'harness' | 'notifications' | 'git' | 'database' | 'about'
 
 export function SettingsView() {
   const { projects, refreshProjects } = useNexus()
@@ -343,7 +344,16 @@ export function SettingsView() {
 
       <nav className="nexus-settings-tabs">
         {(
-          ['projects', 'ai', 'watcher', 'notifications', 'git', 'database', 'about'] as TabId[]
+          [
+            'projects',
+            'ai',
+            'watcher',
+            'harness',
+            'notifications',
+            'git',
+            'database',
+            'about'
+          ] as TabId[]
         ).map((tab) => (
           <button
             key={tab}
@@ -626,6 +636,97 @@ export function SettingsView() {
                 onChange={(e) =>
                   void saveConfig({ watcher: { maxFileSize: parseInt(e.target.value, 10) } })
                 }
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'harness' && (
+          <div className="nexus-settings-section">
+            <h2>Harness Automation</h2>
+            <p>
+              Nexus continuously monitors its coordination state and writes timestamped reports into
+              the external Nexus data directory. Watched project files remain read-only.
+            </p>
+
+            <div className="nexus-settings-form-group nexus-settings-switch-group">
+              <label>Enable Harness Monitoring</label>
+              <label className="nexus-settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={config.harness?.enabled ?? true}
+                  onChange={(e) => void saveConfig({ harness: { enabled: e.target.checked } })}
+                />
+                <span className="nexus-settings-slider"></span>
+              </label>
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>State Poll Interval: {config.harness?.pollIntervalMs || 10000}ms</label>
+              <input
+                type="range"
+                min="1000"
+                max="60000"
+                step="1000"
+                value={config.harness?.pollIntervalMs || 10000}
+                onChange={(e) =>
+                  void saveConfig({ harness: { pollIntervalMs: parseInt(e.target.value, 10) } })
+                }
+                disabled={!config.harness?.enabled}
+              />
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>
+                Report Interval: {Math.round((config.harness?.reportIntervalMs || 60000) / 1000)}s
+              </label>
+              <input
+                type="range"
+                min="10000"
+                max="300000"
+                step="10000"
+                value={config.harness?.reportIntervalMs || 60000}
+                onChange={(e) =>
+                  void saveConfig({ harness: { reportIntervalMs: parseInt(e.target.value, 10) } })
+                }
+                disabled={!config.harness?.enabled}
+              />
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>
+                Stale Session Threshold:{' '}
+                {Math.round((config.harness?.staleSessionThresholdMs || 1800000) / 60000)}m
+              </label>
+              <input
+                type="range"
+                min="300000"
+                max="7200000"
+                step="300000"
+                value={config.harness?.staleSessionThresholdMs || 1800000}
+                onChange={(e) =>
+                  void saveConfig({
+                    harness: { staleSessionThresholdMs: parseInt(e.target.value, 10) }
+                  })
+                }
+                disabled={!config.harness?.enabled}
+              />
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>Keep Reports: {config.harness?.reportRetentionDays || 30} days</label>
+              <input
+                type="range"
+                min="1"
+                max="90"
+                step="1"
+                value={config.harness?.reportRetentionDays || 30}
+                onChange={(e) =>
+                  void saveConfig({
+                    harness: { reportRetentionDays: parseInt(e.target.value, 10) }
+                  })
+                }
+                disabled={!config.harness?.enabled}
               />
             </div>
           </div>

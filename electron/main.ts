@@ -11,7 +11,11 @@ import { ConfigStore } from './config-store'
 import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
 import { GitReaderService } from './services/git-reader'
-import { HarnessService, normalizeRelativePath } from './services/harness-service'
+import {
+  HarnessService,
+  formatHarnessReportMarkdown,
+  normalizeRelativePath
+} from './services/harness-service'
 import { isWatchedProject } from './paths'
 import * as fs from 'fs'
 
@@ -107,13 +111,7 @@ function startServices(): void {
 
     // Nexus-managed harness
     if (config.harness.enabled) {
-      harnessService.startMonitoring(project, config.harness.pollIntervalMs, (projectId, state) => {
-        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-          projectId,
-          field: 'harness',
-          data: state
-        })
-      })
+      startHarnessMonitoring(project)
     }
   }
 
@@ -164,17 +162,7 @@ function registerHandlers(): void {
         )
       }
       if (config.harness.enabled) {
-        harnessService.startMonitoring(
-          project,
-          config.harness.pollIntervalMs,
-          (projectId, state) => {
-            mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-              projectId,
-              field: 'harness',
-              data: state
-            })
-          }
-        )
+        startHarnessMonitoring(project)
       }
       return { ok: true, value: project }
     } catch (e) {
@@ -458,6 +446,46 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(IPC_CHANNELS.GET_HARNESS_REPORT, async (_event, projectId: string) => {
+    try {
+      const project = getProject(projectId)
+      return { ok: true, value: harnessService.getReport(project) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPORT_HARNESS_REPORT,
+    async (_event, projectId: string, format: 'json' | 'markdown') => {
+      try {
+        const project = getProject(projectId)
+        const report = harnessService.getReport(project)
+        const extension = format === 'json' ? 'json' : 'md'
+        const saveResult = await dialog.showSaveDialog(mainWindow!, {
+          title: 'Export Harness Report',
+          defaultPath: `nexus-harness-report-${project.name.replace(/[^a-z0-9_-]+/gi, '-')}.${extension}`,
+          filters: [
+            format === 'json'
+              ? { name: 'JSON', extensions: ['json'] }
+              : { name: 'Markdown', extensions: ['md'] }
+          ]
+        })
+        if (saveResult.canceled || !saveResult.filePath) {
+          return { ok: true, value: '' }
+        }
+        const output =
+          format === 'json'
+            ? JSON.stringify(report, null, 2)
+            : formatHarnessReportMarkdown(report, project.name)
+        fs.writeFileSync(saveResult.filePath, output, 'utf8')
+        return { ok: true, value: saveResult.filePath }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- AI Chat ---
   ipcMain.handle(
     IPC_CHANNELS.SEND_MESSAGE,
@@ -538,6 +566,12 @@ function registerHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.UPDATE_CONFIG, async (_event, updates: NexusConfigUpdate) => {
     try {
       const config = configStore.update(updates)
+      if (updates.harness) {
+        for (const project of config.projects) {
+          if (config.harness.enabled && project.enabled) startHarnessMonitoring(project)
+          else harnessService.stopMonitoring(project.id)
+        }
+      }
       return { ok: true, value: config }
     } catch (e) {
       return { ok: false, error: String(e) }
@@ -581,6 +615,26 @@ function getProject(projectId: string): WatchedProject {
   return project
 }
 
+function startHarnessMonitoring(project: WatchedProject): void {
+  const harnessConfig = configStore.get().harness
+  harnessService.startMonitoring(
+    project,
+    harnessConfig.pollIntervalMs,
+    (projectId, state) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'harness',
+        data: state
+      })
+    },
+    {
+      reportIntervalMs: harnessConfig.reportIntervalMs,
+      staleSessionThresholdMs: harnessConfig.staleSessionThresholdMs,
+      reportRetentionDays: harnessConfig.reportRetentionDays
+    }
+  )
+}
+
 function validateProjectRelativePath(project: WatchedProject, relativePath: string): string {
   const safeRelativePath = normalizeRelativePath(relativePath)
   if (!isWatchedProject(resolve(project.path, safeRelativePath), [project.path])) {
@@ -590,6 +644,7 @@ function validateProjectRelativePath(project: WatchedProject, relativePath: stri
 }
 
 function notifyHarnessState(project: WatchedProject): void {
+  harnessService.refreshReport(project)
   mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: project.id,
     field: 'harness',
