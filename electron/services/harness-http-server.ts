@@ -91,6 +91,11 @@ export class HarnessHttpServer {
     const { project, segments, body } = ctx
     const service = this.harnessService
 
+    // GET /harness/:projectId/help
+    if (method === 'GET' && segments.length === 1 && segments[0] === 'help') {
+      return buildHelp(project.id)
+    }
+
     // GET /harness/:projectId/status
     if (method === 'GET' && segments.length === 1 && segments[0] === 'status') {
       return { state: service.getState(project), report: service.getReport(project) }
@@ -188,6 +193,117 @@ export class HarnessHttpServer {
 
     return undefined
   }
+}
+
+interface HelpRoute {
+  method: string
+  path: string
+  body?: Record<string, string>
+  description: string
+}
+
+const HELP_ROUTES: HelpRoute[] = [
+  {
+    method: 'GET',
+    path: '/status',
+    description:
+      'Full project state (sessions, tasks, file locks, pending questions) plus the latest automated health report. Call this first, and again whenever you need to see what else is in flight before acting.'
+  },
+  {
+    method: 'POST',
+    path: '/session/start',
+    body: { title: 'string', overview: 'string' },
+    description:
+      'Register a new agent session. Do this once at the start of your work. Returns { id, ... } — save the session id, every other call needs it.'
+  },
+  {
+    method: 'GET',
+    path: '/session/:sessionId',
+    description: 'Fetch one session plus any questions asked on it.'
+  },
+  {
+    method: 'POST',
+    path: '/session/:sessionId/update',
+    body: { note: 'string', done: 'boolean' },
+    description:
+      'Report progress on your session. Set done: true when your work is finished — this is how you end a session.'
+  },
+  {
+    method: 'POST',
+    path: '/session/:sessionId/ask',
+    body: { question: 'string' },
+    description:
+      'Block your session on a question for the human to answer. Use this when you\'re stuck or need a decision only they can make — don\'t guess. Poll GET /session/:sessionId until questions[].status is "answered".'
+  },
+  {
+    method: 'GET',
+    path: '/tasks',
+    description: 'List the shared task queue.'
+  },
+  {
+    method: 'POST',
+    path: '/tasks',
+    body: { title: 'string', details: 'string' },
+    description: 'Add a task to the shared queue.'
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/claim',
+    body: { sessionId: 'string' },
+    description: 'Claim a pending task. Fails (400) if another session already owns it.'
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/complete',
+    body: { sessionId: 'string' },
+    description: 'Mark a task you own as complete.'
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/release',
+    body: { sessionId: 'string' },
+    description: 'Give up a task you claimed without completing it.'
+  },
+  {
+    method: 'POST',
+    path: '/files/checkout',
+    body: { path: 'string (relative to the project root)', sessionId: 'string' },
+    description:
+      "Mark a file as in-progress by your session. Advisory — doesn't block other sessions."
+  },
+  {
+    method: 'POST',
+    path: '/files/lock',
+    body: { path: 'string (relative to the project root)', sessionId: 'string' },
+    description: 'Exclusively lock a file. Fails (400) if another session already holds it.'
+  },
+  {
+    method: 'POST',
+    path: '/files/clear',
+    body: { path: 'string (relative to the project root)', sessionId: 'string' },
+    description: 'Release a checkout or lock your session holds on a file.'
+  },
+  {
+    method: 'POST',
+    path: '/snapshot',
+    body: { path: 'string (relative to the project root)' },
+    description:
+      'Ask Nexus to snapshot a file into its own recovery store before you make a risky change.'
+  }
+]
+
+function buildHelp(projectId: string): unknown {
+  const lines = [
+    `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
+    '',
+    ...HELP_ROUTES.map(
+      (route) =>
+        `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
+    ),
+    '',
+    'Typical flow: POST /session/start -> work the task queue (GET/POST /tasks, /files/*) -> POST /session/:id/ask if you need a decision -> POST /session/:id/update with done: true when finished.'
+  ]
+  return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
 
 function str(value: unknown): string {

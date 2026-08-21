@@ -74,6 +74,21 @@ describe('harness-http-server.ts', () => {
     expect(res.status).toBe(404)
   })
 
+  it('serves a self-describing help response an agent can bootstrap from', async () => {
+    const res = await call('GET', `/harness/${project.id}/help`)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      ok: boolean
+      value: { instructions: string; routes: { method: string; path: string }[] }
+    }
+    expect(body.ok).toBe(true)
+    expect(body.value.instructions).toContain('/session/start')
+    expect(body.value.routes.some((r) => r.method === 'POST' && r.path === '/session/start')).toBe(
+      true
+    )
+    expect(body.value.routes.some((r) => r.path === '/session/:sessionId/ask')).toBe(true)
+  })
+
   it('drives a full session/task/file/question workflow over HTTP', async () => {
     const startRes = await call('POST', `/harness/${project.id}/session/start`, {
       title: 'Agent session',

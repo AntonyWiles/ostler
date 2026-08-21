@@ -269,8 +269,11 @@ export function ProjectDetailView() {
               <div className="nexus-project-detail-agent-section">
                 <h3>Connect an agent</h3>
                 <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
-                  Give a fresh agent session this base URL and token — any provider or tool that can
-                  make HTTP requests can drive this project's harness.
+                  Give a fresh agent session this base URL and token, and tell it to
+                  <code> GET /help </code>
+                  first — that response is the API reference (every route, what each expects, and
+                  the typical flow). The URL and token alone don't tell it what to do; the agent
+                  needs to fetch <code>/help</code> to find out.
                 </p>
                 <div className="nexus-harness-connect">
                   <code>
@@ -281,7 +284,7 @@ export function ProjectDetailView() {
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(
-                        `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${project.id}\nAuthorization: Bearer ${project.harnessToken}`
+                        `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${project.id}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
                       )
                       setTokenCopied(true)
                       setTimeout(() => setTokenCopied(false), 2000)
