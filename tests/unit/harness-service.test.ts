@@ -30,7 +30,8 @@ describe('harness-service.ts', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null
+      lastActivity: null,
+      harnessToken: 'test-token'
     }
   })
 
@@ -105,5 +106,43 @@ describe('harness-service.ts', () => {
     expect(report.generatedAt).toBeTruthy()
     expect(reloaded.automation?.lastReportAt).toBe(report.generatedAt)
     expect(reloaded.automation?.lastReportHealth).toBe(report.healthStatus)
+  })
+
+  it('blocks a session on a question and unblocks it once answered', () => {
+    const session = service.startSession(project, 'Agent one', 'Inspect the app')
+    const question = service.askQuestion(project, session.id, 'Which branch should I target?')
+
+    let state = service.getState(project)
+    expect(state.activeSessions[0].blocked).toBe(true)
+    expect(state.questions[0].status).toBe('pending')
+
+    const report = service.getReport(project)
+    expect(report.alerts.map((alert) => alert.code)).toContain('agent_question_pending')
+
+    const answered = service.answerQuestion(project, question.id, 'Use main')
+    expect(answered.status).toBe('answered')
+    expect(answered.answer).toBe('Use main')
+
+    state = service.getState(project)
+    expect(state.activeSessions[0].blocked).toBe(false)
+    expect(state.questions[0].status).toBe('answered')
+  })
+
+  it('allows emergency overrides to bypass ownership', () => {
+    const session = service.startSession(project, 'Agent one', 'Inspect the app')
+    const task = service.addTask(project, 'Review app', 'Check the current behavior')
+    service.updateTask(project, task.id, 'claim', session.id)
+    service.setFilePresence(project, 'src/app.ts', session.id, 'lock')
+
+    const releasedTask = service.forceReleaseTask(project, task.id)
+    expect(releasedTask.status).toBe('pending')
+    expect(releasedTask.claimedBy).toBeNull()
+
+    service.forceClearFilePresence(project, 'src/app.ts')
+    expect(service.getState(project).filePresence).toHaveLength(0)
+
+    const endedSession = service.forceEndSession(project, session.id)
+    expect(endedSession.statusNote).toBe('Force-ended by user')
+    expect(service.getState(project).activeSessions).toHaveLength(0)
   })
 })

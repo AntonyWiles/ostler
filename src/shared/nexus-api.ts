@@ -28,6 +28,8 @@ export interface WatchedProject {
   tags: string[]
   addedAt: number
   lastActivity: number | null
+  /** Bearer token external agent processes use to authenticate against the harness HTTP API for this project. */
+  harnessToken: string
 }
 
 // ─── Watcher Types ──────────────────────────────────────────────────────────
@@ -130,6 +132,18 @@ export interface HarnessSession {
   startedAt: string
   lastUpdate: string
   statusNote: string
+  blocked: boolean
+}
+
+export interface HarnessQuestion {
+  id: string
+  sessionId: string
+  sessionTitle: string
+  question: string
+  answer: string | null
+  askedAt: string
+  answeredAt: string | null
+  status: 'pending' | 'answered'
 }
 
 export interface HarnessTask {
@@ -198,6 +212,7 @@ export interface HarnessReport {
     snapshots: number
     recoveryExports: number
     recentEvents: number
+    pendingQuestions: number
   }
   alerts: HarnessReportAlert[]
   recentEvents: HarnessReportEvent[]
@@ -219,6 +234,7 @@ export interface HarnessProjectState {
   activeSessions: HarnessSession[]
   taskQueue: HarnessTask[]
   filePresence: HarnessFilePresence[]
+  questions: HarnessQuestion[]
   watcherRunning: boolean
   snapshots: HarnessSnapshot[]
   recoveryRecords: HarnessRecoveryRecord[]
@@ -226,7 +242,14 @@ export interface HarnessProjectState {
 }
 
 export type HarnessEventType =
-  'session_start' | 'session_end' | 'task_claimed' | 'task_complete' | 'file_checkout' | 'file_lock'
+  | 'session_start'
+  | 'session_end'
+  | 'task_claimed'
+  | 'task_complete'
+  | 'file_checkout'
+  | 'file_lock'
+  | 'question_asked'
+  | 'question_answered'
 
 // ─── AI Types ───────────────────────────────────────────────────────────────
 
@@ -300,6 +323,8 @@ export interface NexusConfig {
     reportIntervalMs: number
     staleSessionThresholdMs: number
     reportRetentionDays: number
+    /** Loopback-only port the agent-facing harness HTTP API listens on. */
+    port: number
   }
 }
 
@@ -380,6 +405,11 @@ export const IPC_CHANNELS = {
   HARNESS_RESTORE_SNAPSHOT: 'nexus:harness-restore-snapshot',
   GET_HARNESS_REPORT: 'nexus:get-harness-report',
   EXPORT_HARNESS_REPORT: 'nexus:export-harness-report',
+  HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
+  HARNESS_REGENERATE_TOKEN: 'nexus:harness-regenerate-token',
+  HARNESS_FORCE_RELEASE_TASK: 'nexus:harness-force-release-task',
+  HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
+  HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -467,6 +497,15 @@ export interface NexusAPI {
   ): Promise<Result<HarnessRecoveryRecord>>
   getHarnessReport(projectId: string): Promise<Result<HarnessReport>>
   exportHarnessReport(projectId: string, format: 'json' | 'markdown'): Promise<Result<string>>
+  answerHarnessQuestion(
+    projectId: string,
+    questionId: string,
+    answer: string
+  ): Promise<Result<HarnessQuestion>>
+  regenerateHarnessToken(projectId: string): Promise<Result<WatchedProject>>
+  forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
+  forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
 
   // --- AI Chat ---
   sendMessage(
@@ -551,6 +590,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     pollIntervalMs: 10000,
     reportIntervalMs: 60000,
     staleSessionThresholdMs: 30 * 60 * 1000,
-    reportRetentionDays: 30
+    reportRetentionDays: 30,
+    port: 8934
   }
 }

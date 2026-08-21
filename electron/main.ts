@@ -16,6 +16,7 @@ import {
   formatHarnessReportMarkdown,
   normalizeRelativePath
 } from './services/harness-service'
+import { HarnessHttpServer } from './services/harness-http-server'
 import { isWatchedProject } from './paths'
 import * as fs from 'fs'
 
@@ -34,6 +35,7 @@ let database!: EventDatabase
 let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
+let harnessHttpServer!: HarnessHttpServer
 
 // Lazy-loaded AI service (needs mainWindow)
 let aiService: import('./services/ai-service').AIService | null = null
@@ -115,6 +117,10 @@ function startServices(): void {
     }
   }
 
+  if (config.harness.enabled) {
+    harnessHttpServer.start(config.harness.port)
+  }
+
   // Forward file watcher events to renderer and database
   fileWatcher.on('watch-event', (event) => {
     database.insertWatchEvent(event)
@@ -130,6 +136,7 @@ function stopServices(): void {
   fileWatcher.stopAll()
   gitReader.stopAll()
   harnessService.stopAll()
+  harnessHttpServer.stop()
   database.close()
 }
 
@@ -486,6 +493,72 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_ANSWER_QUESTION,
+    async (_event, projectId: string, questionId: string, answer: string) => {
+      try {
+        const project = getProject(projectId)
+        const question = harnessService.answerQuestion(project, questionId, answer)
+        notifyHarnessState(project)
+        return { ok: true, value: question }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, async (_event, projectId: string) => {
+    try {
+      const project = configStore.regenerateHarnessToken(projectId)
+      return { ok: true, value: project }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK,
+    async (_event, projectId: string, taskId: string) => {
+      try {
+        const project = getProject(projectId)
+        const task = harnessService.forceReleaseTask(project, taskId)
+        notifyHarnessState(project)
+        return { ok: true, value: task }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_FORCE_END_SESSION,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const session = harnessService.forceEndSession(project, sessionId)
+        notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE,
+    async (_event, projectId: string, relativePath: string) => {
+      try {
+        const project = getProject(projectId)
+        const safeRelativePath = validateProjectRelativePath(project, relativePath)
+        harnessService.forceClearFilePresence(project, safeRelativePath)
+        notifyHarnessState(project)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- AI Chat ---
   ipcMain.handle(
     IPC_CHANNELS.SEND_MESSAGE,
@@ -570,6 +643,11 @@ function registerHandlers(): void {
         for (const project of config.projects) {
           if (config.harness.enabled && project.enabled) startHarnessMonitoring(project)
           else harnessService.stopMonitoring(project.id)
+        }
+        if (config.harness.enabled) {
+          harnessHttpServer.start(config.harness.port)
+        } else {
+          harnessHttpServer.stop()
         }
       }
       return { ok: true, value: config }
@@ -664,6 +742,11 @@ app.whenReady().then(() => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  harnessHttpServer = new HarnessHttpServer(
+    () => configStore.getProjects(),
+    harnessService,
+    (project) => notifyHarnessState(project)
+  )
 
   registerHandlers()
   mainWindow = createWindow()

@@ -1,5 +1,6 @@
 import * as fs from 'fs'
 import * as path from 'path'
+import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
 import { NexusConfig, NexusConfigUpdate, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
@@ -97,7 +98,19 @@ export class ConfigStore {
       }
 
       // Merge with defaults to ensure all fields exist
-      return deepMerge<NexusConfig>(DEFAULT_CONFIG, parsed)
+      const merged = deepMerge<NexusConfig>(DEFAULT_CONFIG, parsed)
+
+      // Backfill harness tokens for projects saved before the harness HTTP API existed
+      let needsSave = false
+      for (const project of merged.projects) {
+        if (!project.harnessToken) {
+          project.harnessToken = randomBytes(24).toString('hex')
+          needsSave = true
+        }
+      }
+      if (needsSave) this.save(merged)
+
+      return merged
     } catch (error) {
       console.error('Failed to load config, falling back to default:', error)
       return deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
@@ -182,12 +195,24 @@ export class ConfigStore {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null
+      lastActivity: null,
+      harnessToken: randomBytes(24).toString('hex')
     }
 
     this.config.projects.push(newProject)
     this.save()
     return newProject
+  }
+
+  /** Issues a fresh harness bearer token for a project, invalidating the previous one. */
+  public regenerateHarnessToken(id: string): WatchedProject {
+    const project = this.config.projects.find((p) => p.id === id)
+    if (!project) {
+      throw new Error(`Project with ID ${id} not found`)
+    }
+    project.harnessToken = randomBytes(24).toString('hex')
+    this.save()
+    return project
   }
 
   /**

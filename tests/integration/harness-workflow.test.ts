@@ -26,7 +26,8 @@ describe('Nexus harness workflow', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null
+      lastActivity: null,
+      harnessToken: 'workflow-token'
     }
     database = new EventDatabase(path.join(root, 'nexus.db'))
   })

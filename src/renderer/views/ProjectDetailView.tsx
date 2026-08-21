@@ -21,19 +21,16 @@ export function ProjectDetailView() {
   const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
+  const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
-  const [sessionTitle, setSessionTitle] = useState('')
-  const [sessionOverview, setSessionOverview] = useState('')
-  const [sessionId, setSessionId] = useState('')
-  const [sessionNote, setSessionNote] = useState('')
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
-  const [filePath, setFilePath] = useState('')
-  const [fileAction, setFileAction] = useState<'checkout' | 'lock' | 'clear'>('checkout')
   const [snapshotPath, setSnapshotPath] = useState('')
+  const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({})
+  const [tokenCopied, setTokenCopied] = useState(false)
   const [harnessError, setHarnessError] = useState<string | null>(null)
   const [harnessBusy, setHarnessBusy] = useState(false)
 
@@ -67,6 +64,11 @@ export function ProjectDetailView() {
       const eventsRes = await window.nexusAPI.getRecentEvents({ projectId: id, limit: 50 })
       if (eventsRes.ok) {
         setActivities(eventsRes.value)
+      }
+
+      const configRes = await window.nexusAPI.getConfig()
+      if (configRes.ok) {
+        setHarnessPort(configRes.value.harness.port)
       }
     } catch (e) {
       console.error('Failed to load project details', e)
@@ -258,11 +260,98 @@ export function ProjectDetailView() {
             <div className="nexus-project-detail-card">
               <h2>Nexus Harness</h2>
               <p className="nexus-project-detail-harness-help">
-                Coordination state, snapshots, and recovery records are stored in Nexus data. Nexus
-                never writes to watched project files; confirmed recovery creates a copy in Nexus
-                data.
+                This panel is a monitor, not a control. Agent sessions drive the harness directly
+                over the API below; Nexus records what happened and gives you emergency overrides
+                and a place to answer agent questions.
               </p>
               {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
+
+              <div className="nexus-project-detail-agent-section">
+                <h3>Connect an agent</h3>
+                <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
+                  Give a fresh agent session this base URL and token — any provider or tool that can
+                  make HTTP requests can drive this project's harness.
+                </p>
+                <div className="nexus-harness-connect">
+                  <code>
+                    http://127.0.0.1:{harnessPort ?? '…'}/harness/{project.id}
+                  </code>
+                  <code className="nexus-harness-token">{project.harnessToken}</code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(
+                        `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${project.id}\nAuthorization: Bearer ${project.harnessToken}`
+                      )
+                      setTokenCopied(true)
+                      setTimeout(() => setTokenCopied(false), 2000)
+                    }}
+                  >
+                    {tokenCopied ? 'Copied' : 'Copy'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={harnessBusy}
+                    onClick={async () => {
+                      if (
+                        !confirm(
+                          'Regenerate this token? Any connected agent will need the new one.'
+                        )
+                      )
+                        return
+                      setHarnessBusy(true)
+                      setHarnessError(null)
+                      const result = await window.nexusAPI.regenerateHarnessToken(id!)
+                      if (result.ok) {
+                        setProject(result.value)
+                        refreshProjects()
+                      } else {
+                        setHarnessError(result.error)
+                      }
+                      setHarnessBusy(false)
+                    }}
+                  >
+                    Regenerate token
+                  </button>
+                </div>
+              </div>
+
+              {harnessState.questions.some((q) => q.status === 'pending') && (
+                <div className="nexus-harness-questions">
+                  <h3>Agent questions awaiting an answer</h3>
+                  {harnessState.questions
+                    .filter((q) => q.status === 'pending')
+                    .map((q) => (
+                      <div key={q.id} className="nexus-harness-question">
+                        <div className="nexus-harness-question-text">
+                          <strong>{q.sessionTitle}</strong> asked: {q.question}
+                        </div>
+                        <div className="nexus-harness-form">
+                          <input
+                            value={answerDrafts[q.id] || ''}
+                            onChange={(event) =>
+                              setAnswerDrafts((prev) => ({ ...prev, [q.id]: event.target.value }))
+                            }
+                            placeholder="Your answer"
+                            aria-label={`Answer for ${q.sessionTitle}`}
+                          />
+                          <button
+                            type="button"
+                            disabled={harnessBusy || !(answerDrafts[q.id] || '').trim()}
+                            onClick={async () => {
+                              const ok = await runHarnessAction(() =>
+                                window.nexusAPI.answerHarnessQuestion(id!, q.id, answerDrafts[q.id])
+                              )
+                              if (ok) setAnswerDrafts((prev) => ({ ...prev, [q.id]: '' }))
+                            }}
+                          >
+                            Answer
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
 
               <div className="nexus-harness-automation">
                 <div className="nexus-harness-automation-header">
@@ -355,48 +444,41 @@ export function ProjectDetailView() {
 
               <div className="nexus-project-detail-agent-section">
                 <h3>Sessions</h3>
-                <div className="nexus-harness-form">
-                  <input
-                    value={sessionTitle}
-                    onChange={(event) => setSessionTitle(event.target.value)}
-                    placeholder="Session title"
-                    aria-label="Session title"
-                  />
-                  <input
-                    value={sessionOverview}
-                    onChange={(event) => setSessionOverview(event.target.value)}
-                    placeholder="What is this agent working on?"
-                    aria-label="Session overview"
-                  />
-                  <button
-                    type="button"
-                    disabled={harnessBusy}
-                    onClick={async () => {
-                      const ok = await runHarnessAction(() =>
-                        window.nexusAPI.startHarnessSession(id!, sessionTitle, sessionOverview)
-                      )
-                      if (ok) setSessionTitle('')
-                    }}
-                  >
-                    Start session
-                  </button>
-                </div>
                 {harnessState.activeSessions.length > 0 ? (
                   <ul className="nexus-project-detail-session-list">
                     {harnessState.activeSessions.map((s) => (
                       <li key={s.id}>
                         <div className="nexus-project-detail-session-info">
                           <strong>{s.title}</strong>
-                          <span className="nexus-project-detail-session-status">
-                            {s.statusNote || 'Running'}
+                          <span
+                            className={
+                              s.blocked
+                                ? 'nexus-project-detail-session-blocked'
+                                : 'nexus-project-detail-session-status'
+                            }
+                          >
+                            {s.blocked
+                              ? 'Blocked — waiting on an answer'
+                              : s.statusNote || 'Running'}
                           </span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setSessionId(s.id)}
-                          className="nexus-harness-small-button"
+                          disabled={harnessBusy}
+                          className="nexus-harness-small-button nexus-harness-danger"
+                          onClick={() => {
+                            if (
+                              !confirm(
+                                `Force-end session "${s.title}"? Use this only if it's stuck.`
+                              )
+                            )
+                              return
+                            runHarnessAction(() =>
+                              window.nexusAPI.forceEndHarnessSession(id!, s.id)
+                            )
+                          }}
                         >
-                          Use session
+                          Force end
                         </button>
                       </li>
                     ))}
@@ -404,42 +486,6 @@ export function ProjectDetailView() {
                 ) : (
                   <p className="nexus-project-detail-empty">No active sessions.</p>
                 )}
-                <div className="nexus-harness-form">
-                  <input
-                    value={sessionId}
-                    onChange={(event) => setSessionId(event.target.value)}
-                    placeholder="Session ID for controls"
-                    aria-label="Session ID"
-                  />
-                  <input
-                    value={sessionNote}
-                    onChange={(event) => setSessionNote(event.target.value)}
-                    placeholder="Session note"
-                    aria-label="Session note"
-                  />
-                  <button
-                    type="button"
-                    disabled={harnessBusy || !sessionId}
-                    onClick={() =>
-                      runHarnessAction(() =>
-                        window.nexusAPI.updateHarnessSession(id!, sessionId, sessionNote, false)
-                      )
-                    }
-                  >
-                    Update
-                  </button>
-                  <button
-                    type="button"
-                    disabled={harnessBusy || !sessionId}
-                    onClick={() =>
-                      runHarnessAction(() =>
-                        window.nexusAPI.updateHarnessSession(id!, sessionId, sessionNote, true)
-                      )
-                    }
-                  >
-                    End session
-                  </button>
-                </div>
               </div>
 
               <div className="nexus-project-detail-agent-section">
@@ -488,52 +534,28 @@ export function ProjectDetailView() {
                             </span>
                           )}
                         </div>
-                        <div className="nexus-harness-task-actions">
-                          {t.status !== 'complete' && (
+                        {t.status === 'claimed' && (
+                          <div className="nexus-harness-task-actions">
                             <button
                               type="button"
-                              disabled={harnessBusy || !sessionId}
-                              onClick={() =>
-                                runHarnessAction(() =>
-                                  window.nexusAPI.updateHarnessTask(id!, t.id, 'claim', sessionId)
-                                )
-                              }
-                            >
-                              Claim
-                            </button>
-                          )}
-                          {t.status === 'claimed' && (
-                            <button
-                              type="button"
-                              disabled={harnessBusy || !sessionId}
-                              onClick={() =>
-                                runHarnessAction(() =>
-                                  window.nexusAPI.updateHarnessTask(
-                                    id!,
-                                    t.id,
-                                    'complete',
-                                    sessionId
+                              disabled={harnessBusy}
+                              className="nexus-harness-danger"
+                              onClick={() => {
+                                if (
+                                  !confirm(
+                                    `Force-release task "${t.title}"? Use this only if it's stuck.`
                                   )
                                 )
-                              }
-                            >
-                              Complete
-                            </button>
-                          )}
-                          {t.status === 'claimed' && (
-                            <button
-                              type="button"
-                              disabled={harnessBusy || !sessionId}
-                              onClick={() =>
+                                  return
                                 runHarnessAction(() =>
-                                  window.nexusAPI.updateHarnessTask(id!, t.id, 'release', sessionId)
+                                  window.nexusAPI.forceReleaseHarnessTask(id!, t.id)
                                 )
-                              }
+                              }}
                             >
-                              Release
+                              Force release
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -544,42 +566,26 @@ export function ProjectDetailView() {
 
               <div className="nexus-project-detail-agent-section">
                 <h3>File Presence</h3>
-                <div className="nexus-harness-form">
-                  <input
-                    value={filePath}
-                    onChange={(event) => setFilePath(event.target.value)}
-                    placeholder="Relative file path (e.g. src/app.ts)"
-                    aria-label="Relative file path"
-                  />
-                  <select
-                    value={fileAction}
-                    onChange={(event) =>
-                      setFileAction(event.target.value as 'checkout' | 'lock' | 'clear')
-                    }
-                    aria-label="File presence action"
-                  >
-                    <option value="checkout">Checkout</option>
-                    <option value="lock">Lock</option>
-                    <option value="clear">Clear</option>
-                  </select>
-                  <button
-                    type="button"
-                    disabled={harnessBusy || !sessionId}
-                    onClick={() =>
-                      runHarnessAction(() =>
-                        window.nexusAPI.setHarnessFilePresence(id!, filePath, sessionId, fileAction)
-                      )
-                    }
-                  >
-                    Apply
-                  </button>
-                </div>
                 {harnessState.filePresence.length > 0 ? (
                   <ul className="nexus-project-detail-file-list">
                     {harnessState.filePresence.map((f) => (
                       <li key={f.path}>
                         <span className="nexus-project-detail-file-path">{f.path}</span>
                         <span className={`nexus-project-detail-file-type ${f.type}`}>{f.type}</span>
+                        <button
+                          type="button"
+                          disabled={harnessBusy}
+                          className="nexus-harness-small-button nexus-harness-danger"
+                          onClick={() => {
+                            if (!confirm(`Force-clear ${f.path}? Use this only if it's stuck.`))
+                              return
+                            runHarnessAction(() =>
+                              window.nexusAPI.forceClearHarnessFile(id!, f.path)
+                            )
+                          }}
+                        >
+                          Force clear
+                        </button>
                       </li>
                     ))}
                   </ul>

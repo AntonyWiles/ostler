@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { EventDatabase } from '../../electron/services/event-database'
+import { HarnessService } from '../../electron/services/harness-service'
+import { HarnessHttpServer } from '../../electron/services/harness-http-server'
+import type { WatchedProject } from '../../src/shared/nexus-api'
+
+const PORT = 18934
+
+describe('harness-http-server.ts', () => {
+  let root: string
+  let project: WatchedProject
+  let database: EventDatabase
+  let harnessService: HarnessService
+  let server: HarnessHttpServer
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-http-'))
+    const projectPath = path.join(root, 'project')
+    fs.mkdirSync(projectPath, { recursive: true })
+    project = {
+      id: 'http-project',
+      name: 'HTTP project',
+      path: projectPath,
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'agent-secret-token'
+    }
+    database = new EventDatabase(path.join(root, 'nexus.db'))
+    harnessService = new HarnessService(path.join(root, 'data'), database)
+    server = new HarnessHttpServer(
+      () => [project],
+      harnessService,
+      () => {}
+    )
+    server.start(PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server.stop()
+    database.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  function call(method: string, urlPath: string, body?: unknown, token = project.harnessToken) {
+    return fetch(`http://127.0.0.1:${PORT}${urlPath}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined
+    })
+  }
+
+  it('rejects requests with a missing or wrong token', async () => {
+    const noAuth = await call('GET', `/harness/${project.id}/status`, undefined, '')
+    expect(noAuth.status).toBe(401)
+
+    const wrongAuth = await call('GET', `/harness/${project.id}/status`, undefined, 'wrong')
+    expect(wrongAuth.status).toBe(401)
+  })
+
+  it('rejects an unknown project', async () => {
+    const res = await call('GET', `/harness/unknown-project/status`)
+    expect(res.status).toBe(404)
+  })
+
+  it('drives a full session/task/file/question workflow over HTTP', async () => {
+    const startRes = await call('POST', `/harness/${project.id}/session/start`, {
+      title: 'Agent session',
+      overview: 'Working the queue'
+    })
+    expect(startRes.status).toBe(200)
+    const startBody = (await startRes.json()) as { ok: boolean; value: { id: string } }
+    expect(startBody.ok).toBe(true)
+    const sessionId = startBody.value.id
+
+    const taskRes = await call('POST', `/harness/${project.id}/tasks`, {
+      title: 'Ship the feature',
+      details: 'Implement and test'
+    })
+    const taskBody = (await taskRes.json()) as { ok: boolean; value: { id: string } }
+    const taskId = taskBody.value.id
+
+    const claimRes = await call('POST', `/harness/${project.id}/tasks/${taskId}/claim`, {
+      sessionId
+    })
+    expect(claimRes.status).toBe(200)
+
+    const conflictRes = await call('POST', `/harness/${project.id}/tasks/${taskId}/claim`, {
+      sessionId: 'other-session'
+    })
+    expect(conflictRes.status).toBe(400)
+
+    const lockRes = await call('POST', `/harness/${project.id}/files/lock`, {
+      path: 'src/app.ts',
+      sessionId
+    })
+    expect(lockRes.status).toBe(200)
+
+    const askRes = await call('POST', `/harness/${project.id}/session/${sessionId}/ask`, {
+      question: 'Which environment should I deploy to?'
+    })
+    expect(askRes.status).toBe(200)
+
+    const statusRes = await call('GET', `/harness/${project.id}/status`)
+    const statusBody = (await statusRes.json()) as {
+      ok: boolean
+      value: { state: { activeSessions: { blocked: boolean }[]; filePresence: { path: string }[] } }
+    }
+    expect(statusBody.value.state.activeSessions[0].blocked).toBe(true)
+    expect(statusBody.value.state.filePresence[0].path).toBe('src/app.ts')
+  })
+})

@@ -5,6 +5,7 @@ import type {
   HarnessEventType,
   HarnessFilePresence,
   HarnessAutomationStatus,
+  HarnessQuestion,
   HarnessReport,
   HarnessReportAlert,
   HarnessProjectState,
@@ -16,10 +17,12 @@ import type {
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
 
-interface StoredSession extends HarnessSession {
-  status: 'active' | 'done'
+interface StoredSession extends Omit<HarnessSession, 'blocked'> {
+  status: 'active' | 'done' | 'blocked'
   overview: string
 }
+
+type StoredQuestion = HarnessQuestion
 
 interface StoredTask {
   id: string
@@ -35,6 +38,7 @@ interface StoredHarnessState {
   sessions: StoredSession[]
   tasks: StoredTask[]
   filePresence: HarnessFilePresence[]
+  questions: StoredQuestion[]
   snapshots: HarnessSnapshot[]
   recoveryRecords: HarnessRecoveryRecord[]
   watcherRunning: boolean
@@ -157,9 +161,12 @@ export class HarnessService {
     return {
       projectId: project.id,
       hasHarness: true,
-      activeSessions: stored.sessions.filter((session) => session.status === 'active'),
+      activeSessions: stored.sessions
+        .filter((session) => session.status !== 'done')
+        .map((session) => this.toSession(session)),
       taskQueue: stored.tasks,
       filePresence: stored.filePresence,
+      questions: stored.questions,
       watcherRunning: stored.watcherRunning,
       snapshots: stored.snapshots,
       recoveryRecords: stored.recoveryRecords,
@@ -282,6 +289,111 @@ export class HarnessService {
     return updated
   }
 
+  /** An agent session blocks itself pending human input. Surfaced as a report alert until answered. */
+  askQuestion(project: WatchedProject, sessionId: string, question: string): HarnessQuestion {
+    const cleanQuestion = question.trim()
+    if (!cleanQuestion) throw new Error('Question text is required')
+    let created: StoredQuestion | undefined
+    this.mutate(project, (state) => {
+      const session = this.requireSession(state, sessionId)
+      session.status = 'blocked'
+      session.lastUpdate = new Date().toISOString()
+      created = {
+        id: randomUUID(),
+        sessionId,
+        sessionTitle: session.title,
+        question: cleanQuestion,
+        answer: null,
+        askedAt: new Date().toISOString(),
+        answeredAt: null,
+        status: 'pending'
+      }
+      state.questions.push(created)
+    })
+    if (!created) throw new Error('Question creation failed')
+    this.recordEvent(
+      project,
+      'question_asked',
+      { id: sessionId, title: created.sessionTitle },
+      cleanQuestion
+    )
+    return created
+  }
+
+  /** A human answers a pending agent question, unblocking the session. */
+  answerQuestion(project: WatchedProject, questionId: string, answer: string): HarnessQuestion {
+    const cleanAnswer = answer.trim()
+    if (!cleanAnswer) throw new Error('Answer text is required')
+    let updated: StoredQuestion | undefined
+    this.mutate(project, (state) => {
+      updated = state.questions.find((q) => q.id === questionId)
+      if (!updated) throw new Error(`Question ${questionId} not found`)
+      updated.answer = cleanAnswer
+      updated.answeredAt = new Date().toISOString()
+      updated.status = 'answered'
+      const session = state.sessions.find((s) => s.id === updated!.sessionId)
+      if (session && session.status === 'blocked') {
+        session.status = 'active'
+        session.lastUpdate = new Date().toISOString()
+      }
+    })
+    if (!updated) throw new Error('Question update failed')
+    this.recordEvent(
+      project,
+      'question_answered',
+      { id: updated.sessionId, title: updated.sessionTitle },
+      cleanAnswer
+    )
+    return updated
+  }
+
+  /** Emergency override: releases a claimed task regardless of who claimed it. */
+  forceReleaseTask(project: WatchedProject, taskId: string): HarnessTask {
+    let updated: StoredTask | undefined
+    this.mutate(project, (state) => {
+      updated = state.tasks.find((task) => task.id === taskId)
+      if (!updated) throw new Error(`Task ${taskId} not found`)
+      updated.status = 'pending'
+      updated.claimedBy = null
+    })
+    if (!updated) throw new Error('Task update failed')
+    this.recordEvent(
+      project,
+      'task_claimed',
+      { id: 'human', title: 'human' },
+      `force-release task ${taskId}`
+    )
+    return updated
+  }
+
+  /** Emergency override: marks a stuck session done regardless of who owns it. */
+  forceEndSession(project: WatchedProject, sessionId: string): HarnessSession {
+    let updated: StoredSession | undefined
+    this.mutate(project, (state) => {
+      updated = this.requireSession(state, sessionId)
+      updated.status = 'done'
+      updated.statusNote = 'Force-ended by user'
+      updated.lastUpdate = new Date().toISOString()
+    })
+    if (!updated) throw new Error('Session update failed')
+    this.recordEvent(project, 'session_end', updated, `Force-ended session: ${updated.title}`)
+    return this.toSession(updated)
+  }
+
+  /** Emergency override: clears a file lock/checkout regardless of who owns it. */
+  forceClearFilePresence(project: WatchedProject, relativePath: string): void {
+    const cleanPath = normalizeRelativePath(relativePath)
+    this.mutate(project, (state) => {
+      state.filePresence = state.filePresence.filter((file) => file.path !== cleanPath)
+    })
+    this.recordEvent(
+      project,
+      'file_checkout',
+      { id: 'human', title: 'human' },
+      `force-clear ${cleanPath}`
+    )
+  }
+
   setFilePresence(
     project: WatchedProject,
     relativePath: string,
@@ -391,11 +503,12 @@ export class HarnessService {
     const stored = this.loadState(project.id) ?? this.emptyState()
     const now = Date.now()
     const windowStart = now - 24 * 60 * 60 * 1000
-    const activeSessions = stored.sessions.filter((session) => session.status === 'active')
+    const activeSessions = stored.sessions.filter((session) => session.status !== 'done')
     const staleSessions = activeSessions.filter((session) => {
       const lastUpdate = Date.parse(session.lastUpdate)
       return Number.isFinite(lastUpdate) && now - lastUpdate >= options.staleSessionThresholdMs
     })
+    const pendingQuestions = stored.questions.filter((question) => question.status === 'pending')
     const pendingTasks = stored.tasks.filter((task) => task.status === 'pending')
     const claimedTasks = stored.tasks.filter((task) => task.status === 'claimed')
     const completedTasks = stored.tasks.filter((task) => task.status === 'complete')
@@ -449,6 +562,20 @@ export class HarnessService {
         detail: 'Pending work is available in the shared task queue.'
       })
     }
+    if (pendingQuestions.length > 0) {
+      const stalledQuestions = pendingQuestions.filter((question) => {
+        const askedAt = Date.parse(question.askedAt)
+        return Number.isFinite(askedAt) && now - askedAt >= options.staleSessionThresholdMs
+      })
+      alerts.push({
+        severity: stalledQuestions.length > 0 ? 'error' : 'warning',
+        code: 'agent_question_pending',
+        title: `${pendingQuestions.length} agent question${pendingQuestions.length === 1 ? '' : 's'} awaiting an answer`,
+        detail: pendingQuestions
+          .map((question) => `${question.sessionTitle}: ${question.question}`)
+          .join(' | ')
+      })
+    }
 
     const healthStatus = alerts.some((alert) => alert.severity === 'error')
       ? 'error'
@@ -475,7 +602,8 @@ export class HarnessService {
         lockedFiles: lockedFiles.length,
         snapshots: stored.snapshots.length,
         recoveryExports,
-        recentEvents: recentEvents.length
+        recentEvents: recentEvents.length,
+        pendingQuestions: pendingQuestions.length
       },
       alerts,
       recentEvents
@@ -544,6 +672,7 @@ export class HarnessService {
         sessions: parsed.sessions ?? [],
         tasks: parsed.tasks ?? [],
         filePresence: parsed.filePresence ?? [],
+        questions: parsed.questions ?? [],
         snapshots: parsed.snapshots ?? [],
         recoveryRecords: parsed.recoveryRecords ?? []
       }
@@ -586,6 +715,7 @@ export class HarnessService {
       sessions: [],
       tasks: [],
       filePresence: [],
+      questions: [],
       snapshots: [],
       recoveryRecords: [],
       watcherRunning: false
@@ -604,7 +734,8 @@ export class HarnessService {
       title: session.title,
       startedAt: session.startedAt,
       lastUpdate: session.lastUpdate,
-      statusNote: session.statusNote
+      statusNote: session.statusNote,
+      blocked: session.status === 'blocked'
     }
   }
 
@@ -660,7 +791,8 @@ export function formatHarnessReportMarkdown(report: HarnessReport, projectName: 
     ['Locked files', report.metrics.lockedFiles],
     ['Snapshots', report.metrics.snapshots],
     ['Recovery exports', report.metrics.recoveryExports],
-    ['Events (24h)', report.metrics.recentEvents]
+    ['Events (24h)', report.metrics.recentEvents],
+    ['Pending agent questions', report.metrics.pendingQuestions]
   ]
     .map(([label, value]) => `| ${label} | ${value} |`)
     .join('\n')

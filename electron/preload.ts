@@ -58,6 +58,16 @@ const api: NexusAPI = {
   getHarnessReport: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_REPORT, projectId),
   exportHarnessReport: (projectId, format) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_HARNESS_REPORT, projectId, format),
+  answerHarnessQuestion: (projectId, questionId, answer) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ANSWER_QUESTION, projectId, questionId, answer),
+  regenerateHarnessToken: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, projectId),
+  forceReleaseHarnessTask: (projectId, taskId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, projectId, taskId),
+  forceEndHarnessSession: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
+  forceClearHarnessFile: (projectId, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, projectId, relativePath),
 
   // --- AI Chat ---
   sendMessage: (conversationId, message, projectScope) =>

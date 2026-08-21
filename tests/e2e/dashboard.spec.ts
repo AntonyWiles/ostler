@@ -78,7 +78,7 @@ test('offers model presets and saves the selected model', async () => {
     .toBe('gpt-4.1-mini')
 })
 
-test('starts a managed harness session and creates a task', async () => {
+test('shows agent connection details and lets a human queue a task', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
   fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const value = 1\n')
@@ -92,21 +92,74 @@ test('starts a managed harness session and creates a task', async () => {
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null
+    lastActivity: null,
+    harnessToken: 'e2e-test-token'
   }
   await launchApp(project)
 
   await window.getByRole('link', { name: 'E2E project' }).click()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
 
-  await window.getByPlaceholder('Session title').fill('E2E session')
-  await window.getByRole('button', { name: 'Start session' }).click()
-  await expect(window.getByText('E2E session')).toBeVisible()
+  await expect(window.getByText('e2e-test-token')).toBeVisible()
+  await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 
-  await window.getByRole('button', { name: 'Use session' }).click()
   await window.getByPlaceholder('New task').fill('E2E task')
+  await window.getByPlaceholder('Task details').fill('Queued by a human for an agent to pick up')
   await window.getByRole('button', { name: 'Add task' }).click()
   await expect(window.getByText('E2E task')).toBeVisible()
+})
+
+test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-http-project-'))
+  fs.mkdirSync(projectDir, { recursive: true })
+  const project: WatchedProject = {
+    id: 'e2e-http-project',
+    name: 'E2E HTTP project',
+    path: projectDir,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'e2e-http-token'
+  }
+  await launchApp(project)
+
+  await window.getByRole('link', { name: 'E2E HTTP project' }).click()
+  await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
+
+  const port = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const configResult = await api.getConfig()
+    return configResult.ok ? configResult.value.harness.port : null
+  })
+  expect(port).toBeTruthy()
+
+  const startRes = await fetch(`http://127.0.0.1:${port}/harness/${project.id}/session/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer e2e-http-token' },
+    body: JSON.stringify({ title: 'Live agent session', overview: 'Working from outside Nexus' })
+  })
+  expect(startRes.ok).toBe(true)
+  const startBody = (await startRes.json()) as { value: { id: string } }
+
+  await expect(window.getByText('Live agent session')).toBeVisible()
+
+  const askRes = await fetch(
+    `http://127.0.0.1:${port}/harness/${project.id}/session/${startBody.value.id}/ask`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer e2e-http-token' },
+      body: JSON.stringify({ question: 'Should I deploy to staging first?' })
+    }
+  )
+  expect(askRes.ok).toBe(true)
+
+  await expect(
+    window.locator('.nexus-harness-question-text', { hasText: 'Should I deploy to staging first?' })
+  ).toBeVisible()
 })
 
 test('adds a selected project to the shared dashboard state', async () => {

@@ -645,8 +645,10 @@ export function SettingsView() {
           <div className="nexus-settings-section">
             <h2>Harness Automation</h2>
             <p>
-              Nexus continuously monitors its coordination state and writes timestamped reports into
-              the external Nexus data directory. Watched project files remain read-only.
+              Nexus runs the agent harness as a local HTTP API — AI agent sessions connect to it
+              directly to claim tasks, lock files, and report status. This tab controls the API and
+              Nexus's own coordination reporting; the harness panel on each project shows the
+              connection details and live state.
             </p>
 
             <div className="nexus-settings-form-group nexus-settings-switch-group">
@@ -659,6 +661,24 @@ export function SettingsView() {
                 />
                 <span className="nexus-settings-slider"></span>
               </label>
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>Harness API Port: {config.harness?.port || 8934}</label>
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                value={config.harness?.port || 8934}
+                onChange={(e) => {
+                  const port = parseInt(e.target.value, 10)
+                  if (Number.isFinite(port)) void saveConfig({ harness: { port } })
+                }}
+                disabled={!config.harness?.enabled}
+              />
+              <p className="nexus-settings-help-text">
+                Loopback-only (127.0.0.1). Changing this restarts the harness API.
+              </p>
             </div>
 
             <div className="nexus-settings-form-group">
