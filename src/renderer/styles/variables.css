@@ -62,8 +62,8 @@
 
   /* Text */
   --color-text: #f1f5f9;
-  --color-text-secondary: #94a3b8;
-  --color-text-muted: #64748b;
+  --color-text-secondary: #c2ccda;
+  --color-text-muted: #a8b3c2;
 
   /* Accent */
   --color-accent: #60a5fa;
@@ -95,4 +95,29 @@
   /* Chat */
   --color-chat-user: rgba(59, 130, 246, 0.15);
   --color-chat-assistant: #1e293b;
+}
+
+/* Compatibility aliases for older view styles. Keep one readable token system
+   while those views migrate away from the original names. */
+:root {
+  --bg-main: var(--color-bg);
+  --bg-primary: var(--color-bg);
+  --bg-secondary: var(--color-surface);
+  --bg-tertiary: var(--color-surface-elevated);
+  --bg-input: var(--color-surface-elevated);
+  --bg-hover: var(--color-surface-hover);
+  --bg-active: var(--color-surface-active);
+  --bg-sidebar: var(--color-sidebar-bg);
+  --bg-statusbar: #007acc;
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --border-color: var(--color-border);
+  --accent-color: var(--color-accent);
+  --accent-hover: var(--color-accent-hover);
+  --danger-color: var(--color-error);
+  --color-bg-secondary: var(--color-surface);
+  --color-muted-bg: var(--color-surface-hover);
+  --color-background: var(--color-bg);
+  --color-background-hover: var(--color-surface-hover);
 }

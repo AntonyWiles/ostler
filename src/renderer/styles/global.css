@@ -28,6 +28,10 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+html {
+  color-scheme: dark;
+}
+
 /* ─── Typography ─────────────────────────────────────────────────────────── */
 
 h1 {
