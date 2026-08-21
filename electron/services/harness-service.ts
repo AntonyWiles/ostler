@@ -2,6 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import simpleGit from 'simple-git'
+import { labelPathLowIntegrity, launchLowIntegrityTerminal } from './sandbox-service'
 import type {
   HarnessEventType,
   HarnessFilePresence,
@@ -78,12 +79,14 @@ const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
  */
 export class HarnessService {
   private readonly root: string
+  private readonly dataDir: string
   private readonly projects = new Map<string, MonitorState>()
 
   constructor(
     dataDir: string,
     private readonly database: EventDatabase
   ) {
+    this.dataDir = dataDir
     this.root = path.join(dataDir, 'harness')
     fs.mkdirSync(this.root, { recursive: true })
   }
@@ -266,7 +269,38 @@ export class HarnessService {
         `Failed to provision a session workspace: ${error instanceof Error ? error.message : String(error)}`
       )
     }
+
+    // Best-effort: a workspace is fully usable without this label, it just
+    // means the OS write boundary (docs/proposals/spike-a1-low-integrity.md)
+    // isn't active for it. A labeling failure shouldn't block session start.
+    try {
+      await labelPathLowIntegrity(worktreePath)
+    } catch (error) {
+      console.warn(
+        `[HarnessService] Failed to label workspace as Low integrity (${worktreePath}): ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+
     return { branchName, worktreePath, baseBranch, baseCommit }
+  }
+
+  /**
+   * Opens a visible terminal at Low integrity, cwd set to the session's
+   * workspace. This is the piece that makes the write boundary meaningful:
+   * labeling the folder alone does nothing unless the process working in it
+   * also runs at Low integrity (Medium processes can write to Low-labeled
+   * objects fine - Mandatory Integrity Control only restricts a LOWER
+   * process writing to a HIGHER-labeled object). A human triggers this
+   * before pasting the agent's starter prompt into the terminal it opens.
+   */
+  async openSessionTerminal(project: WatchedProject, sessionId: string): Promise<void> {
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = state.sessions.find((item) => item.id === sessionId)
+    if (!session) throw new Error(`Session ${sessionId} not found`)
+    if (!session.workspace) {
+      throw new Error('This session has no workspace (the project is not a Git repo)')
+    }
+    await launchLowIntegrityTerminal(this.dataDir, session.workspace.worktreePath)
   }
 
   updateSession(

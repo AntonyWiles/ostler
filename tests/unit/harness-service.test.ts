@@ -5,6 +5,7 @@ import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
+import { isPathLowIntegrity } from '../../electron/services/sandbox-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 
 describe('harness-service.ts', () => {
@@ -255,4 +256,33 @@ describe('harness-service.ts session workspaces', () => {
       'agent B\n'
     )
   })
+
+  it.skipIf(process.platform !== 'win32')(
+    'labels a new session workspace Low integrity automatically (Windows only)',
+    async () => {
+      const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+      const workspace = session.workspace!
+
+      expect(await isPathLowIntegrity(workspace.worktreePath)).toBe(true)
+      // The real project's own working tree must never be touched by this.
+      expect(await isPathLowIntegrity(projectDir)).toBe(false)
+    }
+  )
+
+  it.skipIf(process.platform !== 'win32')(
+    'openSessionTerminal rejects a session with no workspace',
+    async () => {
+      const nonRepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-non-repo-'))
+      const nonRepoProject: WatchedProject = { ...project, id: 'no-workspace-project', path: nonRepoDir }
+      try {
+        const session = await service.startSession(nonRepoProject, 'Agent one', 'Task')
+        expect(session.workspace).toBeNull()
+        await expect(service.openSessionTerminal(nonRepoProject, session.id)).rejects.toThrow(
+          /no workspace/
+        )
+      } finally {
+        fs.rmSync(nonRepoDir, { recursive: true, force: true })
+      }
+    }
+  )
 })

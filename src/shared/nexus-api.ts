@@ -422,6 +422,7 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_RELEASE_TASK: 'nexus:harness-force-release-task',
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
+  HARNESS_OPEN_SESSION_TERMINAL: 'nexus:harness-open-session-terminal',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -517,6 +518,14 @@ export interface NexusAPI {
   regenerateHarnessToken(projectId: string): Promise<Result<WatchedProject>>
   forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /**
+   * Opens a visible, Low-integrity terminal at the session's Git worktree
+   * (Windows only). Labeling the workspace folder Low integrity happens
+   * automatically at session start; this is the separate step that makes it
+   * meaningful, by launching the process the human works in at Low integrity
+   * too - see docs/proposals/spike-a1-low-integrity.md.
+   */
+  openHarnessSessionTerminal(projectId: string, sessionId: string): Promise<Result<void>>
   forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
 
   // --- AI Chat ---

@@ -545,6 +545,19 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_OPEN_SESSION_TERMINAL,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        await harnessService.openSessionTerminal(project, sessionId)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE,
     async (_event, projectId: string, relativePath: string) => {
       try {

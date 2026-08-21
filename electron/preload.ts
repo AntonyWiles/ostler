@@ -66,6 +66,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, projectId, taskId),
   forceEndHarnessSession: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
+  openHarnessSessionTerminal: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_OPEN_SESSION_TERMINAL, projectId, sessionId),
   forceClearHarnessFile: (projectId, relativePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, projectId, relativePath),
 

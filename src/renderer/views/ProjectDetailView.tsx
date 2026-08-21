@@ -464,7 +464,27 @@ export function ProjectDetailView() {
                               ? 'Blocked — waiting on an answer'
                               : s.statusNote || 'Running'}
                           </span>
+                          {s.workspace && (
+                            <span className="nexus-project-detail-session-status">
+                              Workspace: {s.workspace.branchName}
+                            </span>
+                          )}
                         </div>
+                        {s.workspace && (
+                          <button
+                            type="button"
+                            disabled={harnessBusy}
+                            className="nexus-harness-small-button"
+                            title="Opens a visible terminal at this session's workspace, running at Low integrity so it can't write outside it (Windows only)"
+                            onClick={() =>
+                              runHarnessAction(() =>
+                                window.nexusAPI.openHarnessSessionTerminal(id!, s.id)
+                              )
+                            }
+                          >
+                            Open sandboxed terminal
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={harnessBusy}
