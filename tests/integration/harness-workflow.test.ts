@@ -37,10 +37,10 @@ describe('Nexus harness workflow', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  it('persists the complete coordination and confirmed recovery export workflow', () => {
+  it('persists the complete coordination and confirmed recovery export workflow', async () => {
     const dataRoot = path.join(root, 'nexus-data')
     const service = new HarnessService(dataRoot, database)
-    const session = service.startSession(project, 'Implement feature', 'Work on the feature')
+    const session = await service.startSession(project, 'Implement feature', 'Work on the feature')
     const task = service.addTask(project, 'Implement feature', 'Use the shared control board')
 
     service.updateTask(project, task.id, 'claim', session.id)

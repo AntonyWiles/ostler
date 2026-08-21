@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
@@ -40,8 +41,8 @@ describe('harness-service.ts', () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it('stores coordination state outside the watched project', () => {
-    const session = service.startSession(project, 'Agent one', 'Inspect the app')
+  it('stores coordination state outside the watched project', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Inspect the app')
     const task = service.addTask(project, 'Review app', 'Check the current behavior')
     service.updateTask(project, task.id, 'claim', session.id)
     service.setFilePresence(project, 'src/app.ts', session.id, 'lock')
@@ -49,6 +50,7 @@ describe('harness-service.ts', () => {
     const state = service.getState(project)
     expect(state.hasHarness).toBe(true)
     expect(state.activeSessions[0].id).toBe(session.id)
+    expect(session.workspace).toBeNull()
     expect(state.taskQueue[0].status).toBe('claimed')
     expect(state.filePresence[0].type).toBe('lock')
     expect(fs.existsSync(path.join(projectDir, '.agent-harness'))).toBe(false)
@@ -108,8 +110,8 @@ describe('harness-service.ts', () => {
     expect(reloaded.automation?.lastReportHealth).toBe(report.healthStatus)
   })
 
-  it('blocks a session on a question and unblocks it once answered', () => {
-    const session = service.startSession(project, 'Agent one', 'Inspect the app')
+  it('blocks a session on a question and unblocks it once answered', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Inspect the app')
     const question = service.askQuestion(project, session.id, 'Which branch should I target?')
 
     let state = service.getState(project)
@@ -128,8 +130,8 @@ describe('harness-service.ts', () => {
     expect(state.questions[0].status).toBe('answered')
   })
 
-  it('allows emergency overrides to bypass ownership', () => {
-    const session = service.startSession(project, 'Agent one', 'Inspect the app')
+  it('allows emergency overrides to bypass ownership', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Inspect the app')
     const task = service.addTask(project, 'Review app', 'Check the current behavior')
     service.updateTask(project, task.id, 'claim', session.id)
     service.setFilePresence(project, 'src/app.ts', session.id, 'lock')
@@ -144,5 +146,113 @@ describe('harness-service.ts', () => {
     const endedSession = service.forceEndSession(project, session.id)
     expect(endedSession.statusNote).toBe('Force-ended by user')
     expect(service.getState(project).activeSessions).toHaveLength(0)
+  })
+})
+
+describe('harness-service.ts session workspaces', () => {
+  let tempDir: string
+  let projectDir: string
+  let database: EventDatabase
+  let service: HarnessService
+  let project: WatchedProject
+
+  beforeEach(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-workspace-'))
+    projectDir = path.join(tempDir, 'project')
+    fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')
+
+    const git = simpleGit(projectDir)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+
+    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    service = new HarnessService(path.join(tempDir, 'data'), database)
+    project = {
+      id: 'workspace-project',
+      name: 'Workspace project',
+      path: projectDir,
+      color: '#fff',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'test-token'
+    }
+  })
+
+  afterEach(() => {
+    database.close()
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('provisions a dedicated branch and worktree for a session in a Git repo', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+
+    expect(session.workspace).not.toBeNull()
+    const workspace = session.workspace!
+    expect(workspace.branchName).toBe(`nexus/session/${session.id}`)
+    expect(workspace.baseBranch).toMatch(/^(main|master)$/)
+    expect(workspace.worktreePath).not.toBe(projectDir)
+
+    expect(fs.existsSync(workspace.worktreePath)).toBe(true)
+    // Windows Git may normalize line endings on checkout (core.autocrlf) - content match matters, not the exact bytes.
+    expect(fs.readFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'utf8').trim()).toBe(
+      'original'
+    )
+
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    const branchSummary = await worktreeGit.branch()
+    expect(branchSummary.current).toBe(workspace.branchName)
+
+    const projectGit = simpleGit(projectDir)
+    const projectBranches = await projectGit.branch()
+    expect(projectBranches.all).toContain(workspace.branchName)
+    expect(projectBranches.current).toBe(workspace.baseBranch)
+  })
+
+  it('isolates an agent session\'s edits from the real project working tree', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'edited by agent\n')
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'brand new\n')
+
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+    expect(fs.existsSync(path.join(projectDir, 'src', 'new-file.ts'))).toBe(false)
+
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    const projectGit = simpleGit(projectDir)
+    const projectLog = await projectGit.log()
+    expect(projectLog.total).toBe(1)
+
+    const branchLog = await projectGit.log([workspace.branchName])
+    expect(branchLog.total).toBe(2)
+  })
+
+  it('gives two concurrent sessions independent worktrees on independent branches', async () => {
+    const sessionA = await service.startSession(project, 'Agent A', 'Task A')
+    const sessionB = await service.startSession(project, 'Agent B', 'Task B')
+
+    expect(sessionA.workspace!.worktreePath).not.toBe(sessionB.workspace!.worktreePath)
+    expect(sessionA.workspace!.branchName).not.toBe(sessionB.workspace!.branchName)
+
+    fs.writeFileSync(path.join(sessionA.workspace!.worktreePath, 'src', 'app.ts'), 'agent A\n')
+    fs.writeFileSync(path.join(sessionB.workspace!.worktreePath, 'src', 'app.ts'), 'agent B\n')
+
+    expect(fs.readFileSync(path.join(sessionA.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')).toBe(
+      'agent A\n'
+    )
+    expect(fs.readFileSync(path.join(sessionB.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')).toBe(
+      'agent B\n'
+    )
   })
 })

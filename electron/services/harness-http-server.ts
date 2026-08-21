@@ -73,7 +73,7 @@ export class HarnessHttpServer {
     const context: RouteContext = { project, segments: parts.slice(2), body }
 
     try {
-      const value = this.route(req.method ?? 'GET', context)
+      const value = await this.route(req.method ?? 'GET', context)
       if (value === undefined) {
         respond(res, 404, { ok: false, error: 'Unknown route' })
         return
@@ -87,7 +87,7 @@ export class HarnessHttpServer {
     }
   }
 
-  private route(method: string, ctx: RouteContext): unknown {
+  private async route(method: string, ctx: RouteContext): Promise<unknown> {
     const { project, segments, body } = ctx
     const service = this.harnessService
 
@@ -133,7 +133,7 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[1] === 'start'
     ) {
-      const result = service.startSession(project, str(body.title), str(body.overview))
+      const result = await service.startSession(project, str(body.title), str(body.overview))
       this.onMutation(project)
       return result
     }
@@ -214,7 +214,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/session/start',
     body: { title: 'string', overview: 'string' },
     description:
-      'Register a new agent session. Do this once at the start of your work. Returns { id, ... } — save the session id, every other call needs it.'
+      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit } — a dedicated branch and worktree forked from the project\'s current HEAD. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching anyone else\'s work. workspace is null for non-Git projects.'
   },
   {
     method: 'GET',

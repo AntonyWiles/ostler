@@ -126,6 +126,17 @@ export interface GitProjectState {
 
 // ─── Harness Types ──────────────────────────────────────────────────────────
 
+/**
+ * A Git branch + worktree provisioned for one agent session, isolated from the
+ * project's real working tree. Null when the project isn't a Git repo.
+ */
+export interface HarnessWorkspace {
+  branchName: string
+  worktreePath: string
+  baseBranch: string
+  baseCommit: string
+}
+
 export interface HarnessSession {
   id: string
   title: string
@@ -133,6 +144,7 @@ export interface HarnessSession {
   lastUpdate: string
   statusNote: string
   blocked: boolean
+  workspace: HarnessWorkspace | null
 }
 
 export interface HarnessQuestion {

@@ -346,7 +346,7 @@ function registerHandlers(): void {
     async (_event, projectId: string, title: string, overview: string) => {
       try {
         const project = getProject(projectId)
-        const session = harnessService.startSession(project, title, overview)
+        const session = await harnessService.startSession(project, title, overview)
         notifyHarnessState(project)
         return { ok: true, value: session }
       } catch (e) {

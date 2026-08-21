@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { createHash, randomUUID } from 'crypto'
+import simpleGit from 'simple-git'
 import type {
   HarnessEventType,
   HarnessFilePresence,
@@ -13,6 +14,7 @@ import type {
   HarnessSession,
   HarnessSnapshot,
   HarnessTask,
+  HarnessWorkspace,
   WatchedProject
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
@@ -190,22 +192,81 @@ export class HarnessService {
     return this.getReport(project)
   }
 
-  startSession(project: WatchedProject, title: string, overview: string): HarnessSession {
+  async startSession(
+    project: WatchedProject,
+    title: string,
+    overview: string
+  ): Promise<HarnessSession> {
     const cleanTitle = title.trim()
     if (!cleanTitle) throw new Error('Session title is required')
+    const id = randomUUID()
+    const workspace = await this.provisionWorkspace(project, id)
     const now = new Date().toISOString()
     const session: StoredSession = {
-      id: randomUUID(),
+      id,
       title: cleanTitle,
       overview: overview.trim(),
       startedAt: now,
       lastUpdate: now,
       statusNote: '',
-      status: 'active'
+      status: 'active',
+      workspace
     }
     this.mutate(project, (state) => state.sessions.push(session))
-    this.recordEvent(project, 'session_start', session, `Started session: ${session.title}`)
+    this.recordEvent(
+      project,
+      'session_start',
+      session,
+      workspace
+        ? `Started session: ${session.title} (branch ${workspace.branchName})`
+        : `Started session: ${session.title}`
+    )
     return this.toSession(session)
+  }
+
+  /**
+   * Provisions an isolated Git branch + worktree for a new session, forked from
+   * the project's current HEAD. Returns null (not an error) when the project
+   * isn't a Git repo — the harness still works for coordination-only use.
+   * This is the one deliberate exception to "project Git is read-only": it only
+   * ever creates a new `nexus/session/*` branch and a worktree living under the
+   * Nexus data directory, never touches the human's own checked-out branch,
+   * index, or working tree.
+   */
+  private async provisionWorkspace(
+    project: WatchedProject,
+    sessionId: string
+  ): Promise<HarnessWorkspace | null> {
+    const git = simpleGit(project.path)
+    let isRepo = false
+    try {
+      isRepo = await git.checkIsRepo()
+    } catch {
+      isRepo = false
+    }
+    if (!isRepo) return null
+
+    let baseBranch: string | null = null
+    let baseCommit: string | null = null
+    try {
+      baseBranch = (await git.branch()).current || null
+      baseCommit = (await git.revparse(['HEAD'])).trim() || null
+    } catch {
+      return null
+    }
+    if (!baseBranch || !baseCommit) return null
+
+    const branchName = `nexus/session/${sessionId}`
+    const worktreePath = this.workspaceDir(project.id, sessionId)
+    fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
+    try {
+      await git.raw(['worktree', 'add', worktreePath, '-b', branchName, baseBranch])
+    } catch (error) {
+      throw new Error(
+        `Failed to provision a session workspace: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+    return { branchName, worktreePath, baseBranch, baseCommit }
   }
 
   updateSession(
@@ -699,6 +760,10 @@ export class HarnessService {
     return path.join(this.projectDir(projectId), 'snapshots', `${snapshotId}.bin`)
   }
 
+  private workspaceDir(projectId: string, sessionId: string): string {
+    return path.join(this.projectDir(projectId), 'workspaces', sessionId)
+  }
+
   private recoveryPath(projectId: string, recoveryId: string, relativePath: string): string {
     const recoveryRoot = path.join(this.projectDir(projectId), 'recoveries', recoveryId)
     const artifactPath = path.resolve(recoveryRoot, relativePath)
@@ -735,7 +800,8 @@ export class HarnessService {
       startedAt: session.startedAt,
       lastUpdate: session.lastUpdate,
       statusNote: session.statusNote,
-      blocked: session.status === 'blocked'
+      blocked: session.status === 'blocked',
+      workspace: session.workspace
     }
   }
 

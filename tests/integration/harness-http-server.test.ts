@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
@@ -95,8 +96,12 @@ describe('harness-http-server.ts', () => {
       overview: 'Working the queue'
     })
     expect(startRes.status).toBe(200)
-    const startBody = (await startRes.json()) as { ok: boolean; value: { id: string } }
+    const startBody = (await startRes.json()) as {
+      ok: boolean
+      value: { id: string; workspace: unknown }
+    }
     expect(startBody.ok).toBe(true)
+    expect(startBody.value.workspace).toBeNull()
     const sessionId = startBody.value.id
 
     const taskRes = await call('POST', `/harness/${project.id}/tasks`, {
@@ -134,5 +139,38 @@ describe('harness-http-server.ts', () => {
     }
     expect(statusBody.value.state.activeSessions[0].blocked).toBe(true)
     expect(statusBody.value.state.filePresence[0].path).toBe('src/app.ts')
+  })
+
+  it('hands a fresh agent session a real, isolated worktree over HTTP when the project is a Git repo', async () => {
+    fs.mkdirSync(path.join(project.path, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(project.path, 'src', 'app.ts'), 'original\n')
+    const git = simpleGit(project.path)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+
+    const startRes = await call('POST', `/harness/${project.id}/session/start`, {
+      title: 'Agent session',
+      overview: 'Implement the feature in isolation'
+    })
+    expect(startRes.status).toBe(200)
+    const startBody = (await startRes.json()) as {
+      ok: boolean
+      value: {
+        id: string
+        workspace: { branchName: string; worktreePath: string; baseBranch: string } | null
+      }
+    }
+    const workspace = startBody.value.workspace
+    expect(workspace).not.toBeNull()
+    expect(workspace!.branchName).toBe(`nexus/session/${startBody.value.id}`)
+
+    // The agent, working entirely from what the HTTP response told it, edits its worktree.
+    fs.writeFileSync(path.join(workspace!.worktreePath, 'src', 'app.ts'), 'edited by agent\n')
+
+    // The real project working tree the human sees is untouched.
+    expect(fs.readFileSync(path.join(project.path, 'src', 'app.ts'), 'utf8')).toBe('original\n')
   })
 })
