@@ -251,8 +251,9 @@ export function ProjectDetailView() {
             <div className="nexus-project-detail-card">
               <h2>Nexus Harness</h2>
               <p className="nexus-project-detail-harness-help">
-                Coordination state, snapshots, and recovery records are stored in Nexus data.
-                Project files are only written after an explicit recovery confirmation.
+                Coordination state, snapshots, and recovery records are stored in Nexus data. Nexus
+                never writes to watched project files; confirmed recovery creates a copy in Nexus
+                data.
               </p>
               {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
 
@@ -524,7 +525,7 @@ export function ProjectDetailView() {
                           onClick={() => {
                             if (
                               confirm(
-                                `Restore ${snapshot.relativePath}? This will write the watched project file.`
+                                `Create a recovery copy of ${snapshot.relativePath} in Nexus data? The watched project will not be changed.`
                               )
                             ) {
                               runHarnessAction(() =>
@@ -533,7 +534,7 @@ export function ProjectDetailView() {
                             }
                           }}
                         >
-                          Restore
+                          Export recovery copy
                         </button>
                       </li>
                     ))}
@@ -543,7 +544,7 @@ export function ProjectDetailView() {
                 )}
                 {harnessState.recoveryRecords.length > 0 && (
                   <p className="nexus-harness-recovery-note">
-                    Last recovery: {harnessState.recoveryRecords.at(-1)?.relativePath}
+                    Last recovery export: {harnessState.recoveryRecords.at(-1)?.relativePath}
                   </p>
                 )}
               </div>

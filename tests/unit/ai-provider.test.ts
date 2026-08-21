@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createProvider,
+  AnthropicProvider,
   OpenAICompatibleProvider,
   OpenAIResponsesProvider
 } from '../../electron/services/ai-provider'
@@ -15,6 +16,83 @@ describe('ai-provider.ts', () => {
 
   it('uses the Responses API for the OpenCode Go Muse model', () => {
     const provider = createProvider('custom', OPEN_CODE_BASE_URL, 'test-key', MODEL)
+
+    expect(provider).toBeInstanceOf(OpenAIResponsesProvider)
+  })
+
+  it('uses the Responses API for current OpenAI reasoning models', () => {
+    const provider = createProvider(
+      'openai',
+      'https://api.openai.com/v1',
+      'test-key',
+      'gpt-5.6-sol'
+    )
+
+    expect(provider).toBeInstanceOf(OpenAIResponsesProvider)
+  })
+
+  it('accepts OpenCode-prefixed model IDs and trims the base URL', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200, statusText: 'OK' }))
+    const prefixedModel = `opencode-go/${MODEL}`
+    const provider = createProvider('custom', `${OPEN_CODE_BASE_URL}/  `, 'test-key', prefixedModel)
+
+    expect(provider).toBeInstanceOf(OpenAIResponsesProvider)
+    await provider.testConnection(prefixedModel)
+
+    expect(fetchMock.mock.calls[0][1]?.body).toContain(`"model":"${MODEL}"`)
+  })
+
+  it('does not append a second endpoint when a full OpenCode Responses URL is configured', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200, statusText: 'OK' }))
+    const fullEndpoint = `${OPEN_CODE_BASE_URL}/responses`
+    const provider = createProvider('custom', fullEndpoint, 'test-key', MODEL)
+
+    expect(provider).toBeInstanceOf(OpenAIResponsesProvider)
+    await provider.testConnection(MODEL)
+
+    expect(fetchMock).toHaveBeenCalledWith(fullEndpoint, expect.anything())
+  })
+
+  it('does not append a second endpoint when a full OpenCode Chat URL is configured', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200, statusText: 'OK' }))
+    const model = 'glm-5.3'
+    const fullEndpoint = `${OPEN_CODE_BASE_URL}/chat/completions`
+    const provider = createProvider('custom', fullEndpoint, 'test-key', model)
+
+    expect(provider).toBeInstanceOf(OpenAICompatibleProvider)
+    await provider.testConnection(model)
+
+    expect(fetchMock).toHaveBeenCalledWith(fullEndpoint, expect.anything())
+  })
+
+  it('uses the Messages API for OpenCode Go message models', () => {
+    const provider = createProvider('custom', OPEN_CODE_BASE_URL, 'test-key', 'minimax-m3')
+
+    expect(provider).toBeInstanceOf(AnthropicProvider)
+  })
+
+  it('identifies OpenCode in compatible-provider errors', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Internal server error' }), {
+        status: 500,
+        statusText: 'Internal Server Error'
+      })
+    )
+    const provider = createProvider('custom', OPEN_CODE_BASE_URL, 'test-key', 'glm-5.3')
+
+    await expect(provider.testConnection('glm-5.3')).rejects.toThrow(
+      'OpenCode API error: 500 Internal Server Error — Internal server error'
+    )
+  })
+
+  it('uses the Responses API for OpenCode Zen response models', () => {
+    const provider = createProvider('custom', 'https://opencode.ai/zen/v1', 'test-key', 'gpt-5.5')
 
     expect(provider).toBeInstanceOf(OpenAIResponsesProvider)
   })
@@ -77,6 +155,20 @@ describe('ai-provider.ts', () => {
 
     await expect(provider.testConnection(MODEL)).rejects.toThrow(
       'OpenAI Responses API error: 401 Unauthorized — invalid API key'
+    )
+  })
+
+  it('includes the endpoint and model in compatible-provider errors', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Internal server error' }), {
+        status: 500,
+        statusText: 'Internal Server Error'
+      })
+    )
+    const provider = new OpenAICompatibleProvider('https://api.openai.com/v1', 'test-key')
+
+    await expect(provider.testConnection('gpt-4o')).rejects.toThrow(
+      'OpenAI API error: 500 Internal Server Error — Internal server error [endpoint: chat/completions; model: gpt-4o]'
     )
   })
 })

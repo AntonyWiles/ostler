@@ -57,6 +57,27 @@ test('opens the dashboard and navigates to AI settings', async () => {
   await expect(window.getByRole('heading', { name: 'AI Provider Settings' })).toBeVisible()
 })
 
+test('offers model presets and saves the selected model', async () => {
+  await launchApp()
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('button', { name: 'Ai' }).click()
+
+  const modelSelect = window.getByLabel('Model')
+  await expect(modelSelect.locator('option')).toContainText(['GPT-4o', 'GPT-4.1 mini'])
+  await modelSelect.selectOption('gpt-4.1-mini')
+
+  await expect
+    .poll(async () => {
+      const result = await window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const configResult = await api.getConfig()
+        return configResult.ok ? configResult.value.ai.model : null
+      })
+      return result
+    })
+    .toBe('gpt-4.1-mini')
+})
+
 test('starts a managed harness session and creates a task', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })

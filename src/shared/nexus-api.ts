@@ -160,6 +160,7 @@ export interface HarnessRecoveryRecord {
   relativePath: string
   recoveredAt: string
   confirmedByUser: boolean
+  artifactPath: string
 }
 
 export interface HarnessProjectState {

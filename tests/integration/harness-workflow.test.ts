@@ -36,7 +36,7 @@ describe('Nexus harness workflow', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  it('persists the complete coordination and confirmed recovery workflow', () => {
+  it('persists the complete coordination and confirmed recovery export workflow', () => {
     const dataRoot = path.join(root, 'nexus-data')
     const service = new HarnessService(dataRoot, database)
     const session = service.startSession(project, 'Implement feature', 'Work on the feature')
@@ -55,7 +55,8 @@ describe('Nexus harness workflow', () => {
     expect(reloaded.taskQueue[0].status).toBe('complete')
     expect(reloaded.snapshots[0].relativePath).toBe('src/index.ts')
     expect(reloaded.recoveryRecords[0].confirmedByUser).toBe(true)
-    expect(fs.readFileSync(path.join(project.path, 'src', 'index.ts'), 'utf8')).toBe('before\n')
+    expect(fs.readFileSync(reloaded.recoveryRecords[0].artifactPath, 'utf8')).toBe('before\n')
+    expect(fs.readFileSync(path.join(project.path, 'src', 'index.ts'), 'utf8')).toBe('after\n')
     expect(database.getHarnessEvents(project.id, 20).length).toBeGreaterThanOrEqual(4)
   })
 })

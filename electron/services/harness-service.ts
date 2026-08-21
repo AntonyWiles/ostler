@@ -47,8 +47,9 @@ export type HarnessTaskAction = 'claim' | 'release' | 'complete'
 
 /**
  * Nexus-owned coordination state. All state and snapshot bytes are kept under
- * NEXUS_USER_DATA; watched projects are only read for snapshot creation and
- * written during an explicitly confirmed recovery.
+ * NEXUS_USER_DATA; watched projects are only read for monitoring and snapshot
+ * creation. Recovery exports are written back into NEXUS_USER_DATA and never
+ * into watched projects.
  */
 export class HarnessService {
   private readonly root: string
@@ -272,6 +273,10 @@ export class HarnessService {
     return snapshot
   }
 
+  /**
+   * Preserve the legacy API name while keeping recovery read-only: this
+   * creates a recovery copy under Nexus data and never writes to `project`.
+   */
   restoreSnapshot(
     project: WatchedProject,
     snapshotId: string,
@@ -283,19 +288,20 @@ export class HarnessService {
     if (!snapshot) throw new Error(`Snapshot ${snapshotId} not found`)
     const sourcePath = this.snapshotPath(project.id, snapshot.id)
     if (!fs.existsSync(sourcePath)) throw new Error('Snapshot data is missing')
-    const targetPath = resolveProjectFile(project, snapshot.relativePath)
-    const targetDir = path.dirname(targetPath)
-    fs.mkdirSync(targetDir, { recursive: true })
-    const tempPath = path.join(targetDir, `.nexus-recovery-${snapshot.id}.tmp`)
-    fs.copyFileSync(sourcePath, tempPath)
-    fs.renameSync(tempPath, targetPath)
+    const recoveryId = randomUUID()
     const recovery: HarnessRecoveryRecord = {
-      id: randomUUID(),
+      id: recoveryId,
       snapshotId: snapshot.id,
       relativePath: snapshot.relativePath,
       recoveredAt: new Date().toISOString(),
-      confirmedByUser: true
+      confirmedByUser: true,
+      artifactPath: this.recoveryPath(project.id, recoveryId, snapshot.relativePath)
     }
+    const artifactDir = path.dirname(recovery.artifactPath)
+    fs.mkdirSync(artifactDir, { recursive: true })
+    const tempPath = `${recovery.artifactPath}.${randomUUID()}.tmp`
+    fs.copyFileSync(sourcePath, tempPath)
+    fs.renameSync(tempPath, recovery.artifactPath)
     this.mutate(project, (next) => next.recoveryRecords.push(recovery))
     return recovery
   }
@@ -342,6 +348,15 @@ export class HarnessService {
 
   private snapshotPath(projectId: string, snapshotId: string): string {
     return path.join(this.projectDir(projectId), 'snapshots', `${snapshotId}.bin`)
+  }
+
+  private recoveryPath(projectId: string, recoveryId: string, relativePath: string): string {
+    const recoveryRoot = path.join(this.projectDir(projectId), 'recoveries', recoveryId)
+    const artifactPath = path.resolve(recoveryRoot, relativePath)
+    if (artifactPath !== recoveryRoot && !artifactPath.startsWith(`${recoveryRoot}${path.sep}`)) {
+      throw new Error('Snapshot path is outside the Nexus recovery directory')
+    }
+    return artifactPath
   }
 
   private emptyState(): StoredHarnessState {

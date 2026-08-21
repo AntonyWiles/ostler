@@ -9,10 +9,163 @@ export interface AIProviderInterface {
 }
 
 function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, '')
+  return baseUrl.trim().replace(/\/+$/, '')
 }
 
-async function throwProviderError(response: Response, providerName: string): Promise<never> {
+function normalizeProviderBaseUrl(baseUrl: string): string {
+  return normalizeBaseUrl(baseUrl).replace(/\/(?:chat\/completions|responses|messages)$/i, '')
+}
+
+function providerEndpointUrl(baseUrl: string, endpoint: string): string {
+  const normalized = normalizeBaseUrl(baseUrl)
+  const suffix = `/${endpoint}`
+  return normalized.toLowerCase().endsWith(suffix.toLowerCase())
+    ? normalized
+    : `${normalized}${suffix}`
+}
+
+const OPEN_CODE_GO_RESPONSES_MODELS = new Set([
+  'grok-4.5',
+  'gpt-5.6-luna',
+  'muse-spark-1.2-contributor'
+])
+
+const OPEN_CODE_GO_MESSAGES_MODELS = new Set([
+  'minimax-m3',
+  'minimax-m2.7',
+  'minimax-m2.5',
+  'qwen3.8-max',
+  'qwen3.7-max',
+  'qwen3.7-plus',
+  'qwen3.6-plus',
+  'qwen3.5-plus'
+])
+
+const OPEN_CODE_ZEN_RESPONSES_MODELS = new Set([
+  'gpt-5.6-sol',
+  'gpt-5.6-terra',
+  'gpt-5.6-luna',
+  'gpt-5.5',
+  'gpt-5.5-pro',
+  'gpt-5.4',
+  'gpt-5.4-pro',
+  'gpt-5.4-mini',
+  'gpt-5.4-nano',
+  'gpt-5.3-codex',
+  'gpt-5.3-codex-spark',
+  'gpt-5.2',
+  'gpt-5.2-codex',
+  'gpt-5.1',
+  'gpt-5.1-codex',
+  'gpt-5.1-codex-max',
+  'gpt-5.1-codex-mini',
+  'gpt-5',
+  'gpt-5-codex',
+  'gpt-5-nano',
+  'grok-4.6',
+  'grok-4.5',
+  'grok-build-0.1',
+  'muse-spark-1.2',
+  'muse-spark-1.2-contributor-free'
+])
+
+const OPEN_CODE_ZEN_MESSAGES_MODELS = new Set([
+  'claude-fable-5',
+  'claude-opus-5',
+  'claude-opus-4-8',
+  'claude-opus-4-7',
+  'claude-opus-4-6',
+  'claude-opus-4-5',
+  'claude-sonnet-5',
+  'claude-sonnet-4-6',
+  'claude-sonnet-4-5',
+  'claude-haiku-4-5',
+  'qwen3.7-max',
+  'qwen3.7-plus',
+  'qwen3.6-plus',
+  'qwen3.5-plus'
+])
+
+const OPENAI_RESPONSES_MODELS = new Set([
+  'gpt-5.6-sol',
+  'gpt-5.6-terra',
+  'gpt-5.6-luna',
+  'gpt-5.6',
+  'gpt-5.5',
+  'gpt-5.5-pro',
+  'gpt-5.4',
+  'gpt-5.4-pro',
+  'gpt-5.4-mini',
+  'gpt-5.4-nano',
+  'gpt-5.3-codex',
+  'gpt-5.3-codex-spark',
+  'gpt-5.2',
+  'gpt-5.2-codex',
+  'gpt-5.1',
+  'gpt-5.1-codex',
+  'gpt-5.1-codex-max',
+  'gpt-5.1-codex-mini',
+  'gpt-5',
+  'gpt-5-codex',
+  'gpt-5-nano'
+])
+
+function isOpenCodeBaseUrl(baseUrl: string): boolean {
+  const normalized = normalizeProviderBaseUrl(baseUrl).toLowerCase()
+  return (
+    normalized === 'https://opencode.ai/zen/go/v1' || normalized === 'https://opencode.ai/zen/v1'
+  )
+}
+
+function normalizeOpenCodeModelId(baseUrl: string, model: string): string {
+  const normalizedModel = model.trim()
+  if (!isOpenCodeBaseUrl(baseUrl)) return normalizedModel
+
+  return normalizedModel.replace(/^opencode(?:-go)?\//i, '')
+}
+
+function usesOpenCodeResponses(baseUrl: string, model: string): boolean {
+  const normalizedBaseUrl = normalizeProviderBaseUrl(baseUrl).toLowerCase()
+  const normalizedModel = normalizeOpenCodeModelId(baseUrl, model)
+
+  if (normalizedBaseUrl === 'https://opencode.ai/zen/go/v1') {
+    return OPEN_CODE_GO_RESPONSES_MODELS.has(normalizedModel)
+  }
+
+  if (normalizedBaseUrl === 'https://opencode.ai/zen/v1') {
+    return OPEN_CODE_ZEN_RESPONSES_MODELS.has(normalizedModel)
+  }
+
+  return false
+}
+
+function usesOpenCodeMessages(baseUrl: string, model: string): boolean {
+  const normalizedBaseUrl = normalizeProviderBaseUrl(baseUrl).toLowerCase()
+  const normalizedModel = normalizeOpenCodeModelId(baseUrl, model)
+
+  if (normalizedBaseUrl === 'https://opencode.ai/zen/go/v1') {
+    return OPEN_CODE_GO_MESSAGES_MODELS.has(normalizedModel)
+  }
+
+  if (normalizedBaseUrl === 'https://opencode.ai/zen/v1') {
+    return OPEN_CODE_ZEN_MESSAGES_MODELS.has(normalizedModel)
+  }
+
+  return false
+}
+
+function usesOpenAIResponses(baseUrl: string, model: string): boolean {
+  return (
+    normalizeProviderBaseUrl(baseUrl).toLowerCase() === 'https://api.openai.com/v1' &&
+    OPENAI_RESPONSES_MODELS.has(model.trim())
+  )
+}
+
+async function throwProviderError(
+  response: Response,
+  providerName: string,
+  context?: { endpoint: string; model: string }
+): Promise<never> {
   let detail = ''
   try {
     const body = await response.text()
@@ -34,21 +187,23 @@ async function throwProviderError(response: Response, providerName: string): Pro
   }
 
   throw new Error(
-    `${providerName} API error: ${response.status} ${response.statusText}${detail ? ` — ${detail}` : ''}`
+    `${providerName} API error: ${response.status} ${response.statusText}${detail ? ` — ${detail}` : ''}${context ? ` [endpoint: ${context.endpoint}; model: ${context.model}]` : ''}`
   )
 }
 
 export class OpenAICompatibleProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
-    private apiKey: string
+    private apiKey: string,
+    private providerName = 'OpenAI'
   ) {}
 
   async *chat(
     messages: { role: string; content: string }[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
-    const res = await fetch(`${normalizeBaseUrl(this.baseUrl)}/chat/completions`, {
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
+    const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -56,14 +211,19 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
       },
       body: JSON.stringify({
         messages,
-        model: options.model,
+        model: requestModel,
         max_tokens: options.maxTokens,
         temperature: options.temperature,
         stream: options.stream
       })
     })
 
-    if (!res.ok) await throwProviderError(res, 'OpenAI')
+    if (!res.ok) {
+      await throwProviderError(res, this.providerName, {
+        endpoint: 'chat/completions',
+        model: requestModel
+      })
+    }
     if (!res.body) throw new Error('No response body')
 
     const reader = res.body.getReader()
@@ -98,7 +258,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
-    const res = await fetch(`${normalizeBaseUrl(this.baseUrl)}/chat/completions`, {
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
+    const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -106,14 +267,19 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
       },
       body: JSON.stringify({
         messages: [{ role: 'user', content: 'hello' }],
-        model,
+        model: requestModel,
         max_tokens: 10,
         temperature: 0,
         stream: false
       })
     })
 
-    if (!res.ok) await throwProviderError(res, 'OpenAI')
+    if (!res.ok) {
+      await throwProviderError(res, this.providerName, {
+        endpoint: 'chat/completions',
+        model: requestModel
+      })
+    }
     return { model, responseMs: Date.now() - start }
   }
 }
@@ -122,7 +288,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
 export class OpenAIResponsesProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
-    private apiKey: string
+    private apiKey: string,
+    private providerName = 'OpenAI Responses'
   ) {}
 
   private inputFromMessages(messages: { role: string; content: string }[]) {
@@ -141,14 +308,15 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     messages: { role: string; content: string }[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
-    const res = await fetch(`${normalizeBaseUrl(this.baseUrl)}/responses`, {
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
+    const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${this.apiKey}`
       },
       body: JSON.stringify({
-        model: options.model,
+        model: requestModel,
         input: this.inputFromMessages(messages),
         max_output_tokens: options.maxTokens,
         temperature: options.temperature,
@@ -156,7 +324,12 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       })
     })
 
-    if (!res.ok) await throwProviderError(res, 'OpenAI Responses')
+    if (!res.ok) {
+      await throwProviderError(res, this.providerName, {
+        endpoint: 'responses',
+        model: requestModel
+      })
+    }
     if (!res.body) throw new Error('No response body')
 
     const reader = res.body.getReader()
@@ -190,14 +363,15 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
-    const res = await fetch(`${normalizeBaseUrl(this.baseUrl)}/responses`, {
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
+    const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${this.apiKey}`
       },
       body: JSON.stringify({
-        model,
+        model: requestModel,
         input: [
           {
             role: 'user',
@@ -210,7 +384,12 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       })
     })
 
-    if (!res.ok) await throwProviderError(res, 'OpenAI Responses')
+    if (!res.ok) {
+      await throwProviderError(res, this.providerName, {
+        endpoint: 'responses',
+        model: requestModel
+      })
+    }
     return { model, responseMs: Date.now() - start }
   }
 }
@@ -218,7 +397,8 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
 export class AnthropicProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
-    private apiKey: string
+    private apiKey: string,
+    private providerName = 'Anthropic'
   ) {}
 
   async *chat(
@@ -227,8 +407,9 @@ export class AnthropicProvider implements AIProviderInterface {
   ): AsyncGenerator<string, void, unknown> {
     const systemMessage = messages.find((m) => m.role === 'system')?.content || ''
     const otherMessages = messages.filter((m) => m.role !== 'system')
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
 
-    const res = await fetch(`${this.baseUrl}/messages`, {
+    const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -238,14 +419,14 @@ export class AnthropicProvider implements AIProviderInterface {
       body: JSON.stringify({
         messages: otherMessages,
         system: systemMessage,
-        model: options.model,
+        model: requestModel,
         max_tokens: options.maxTokens,
         temperature: options.temperature,
         stream: options.stream
       })
     })
 
-    if (!res.ok) await throwProviderError(res, 'Anthropic')
+    if (!res.ok) await throwProviderError(res, this.providerName)
     if (!res.body) throw new Error('No response body')
 
     const reader = res.body.getReader()
@@ -282,7 +463,8 @@ export class AnthropicProvider implements AIProviderInterface {
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
-    const res = await fetch(`${this.baseUrl}/messages`, {
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
+    const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -291,14 +473,14 @@ export class AnthropicProvider implements AIProviderInterface {
       },
       body: JSON.stringify({
         messages: [{ role: 'user', content: 'hello' }],
-        model,
+        model: requestModel,
         max_tokens: 10,
         temperature: 0,
         stream: false
       })
     })
 
-    if (!res.ok) await throwProviderError(res, 'Anthropic')
+    if (!res.ok) await throwProviderError(res, this.providerName)
     return { model, responseMs: Date.now() - start }
   }
 }
@@ -385,8 +567,13 @@ export function createProvider(
   model = ''
 ): AIProviderInterface {
   switch (provider) {
-    case 'openai':
-      return new OpenAICompatibleProvider(baseUrl || 'https://api.openai.com/v1', apiKey)
+    case 'openai': {
+      const resolvedBaseUrl = baseUrl || 'https://api.openai.com/v1'
+      if (usesOpenAIResponses(resolvedBaseUrl, model)) {
+        return new OpenAIResponsesProvider(resolvedBaseUrl, apiKey)
+      }
+      return new OpenAICompatibleProvider(resolvedBaseUrl, apiKey)
+    }
     case 'anthropic':
       return new AnthropicProvider(baseUrl || 'https://api.anthropic.com/v1', apiKey)
     case 'google':
@@ -395,13 +582,20 @@ export function createProvider(
         apiKey
       )
     case 'custom':
-      if (
-        normalizeBaseUrl(baseUrl) === 'https://opencode.ai/zen/go/v1' &&
-        ['grok-4.5', 'gpt-5.6-luna', 'muse-spark-1.2-contributor'].includes(model)
-      ) {
+      if (usesOpenCodeResponses(baseUrl, model)) {
+        return new OpenAIResponsesProvider(baseUrl, apiKey, 'OpenCode Responses')
+      }
+      if (usesOpenAIResponses(baseUrl, model)) {
         return new OpenAIResponsesProvider(baseUrl, apiKey)
       }
-      return new OpenAICompatibleProvider(baseUrl, apiKey)
+      if (usesOpenCodeMessages(baseUrl, model)) {
+        return new AnthropicProvider(baseUrl, apiKey, 'OpenCode Messages')
+      }
+      return new OpenAICompatibleProvider(
+        baseUrl,
+        apiKey,
+        isOpenCodeBaseUrl(baseUrl) ? 'OpenCode' : 'Custom OpenAI-compatible'
+      )
     default:
       throw new Error(`Unsupported provider: ${provider}`)
   }

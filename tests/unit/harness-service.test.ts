@@ -54,8 +54,9 @@ describe('harness-service.ts', () => {
     expect(fs.existsSync(path.join(tempDir, 'data', 'harness'))).toBe(true)
   })
 
-  it('creates snapshots and only recovers after explicit confirmation', () => {
+  it('exports confirmed snapshot recovery copies without writing to the watched project', () => {
     const snapshot = service.createSnapshot(project, 'src/app.ts')
+    const projectEntriesBeforeRecovery = fs.readdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'changed\n')
 
     expect(() => service.restoreSnapshot(project, snapshot.id, false)).toThrow(
@@ -65,7 +66,10 @@ describe('harness-service.ts', () => {
 
     const recovery = service.restoreSnapshot(project, snapshot.id, true)
     expect(recovery.confirmedByUser).toBe(true)
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+    expect(recovery.artifactPath.startsWith(path.join(tempDir, 'data'))).toBe(true)
+    expect(fs.readFileSync(recovery.artifactPath, 'utf8')).toBe('original\n')
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe('changed\n')
+    expect(fs.readdirSync(projectDir, { recursive: true })).toEqual(projectEntriesBeforeRecovery)
   })
 
   it('rejects traversal paths before touching the project', () => {
