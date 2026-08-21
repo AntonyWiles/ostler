@@ -1,14 +1,14 @@
-import React from 'react';
-import { WatchedProject, GitProjectState, HarnessProjectState } from '@shared/nexus-api';
-import { StatusBadge } from './StatusBadge';
-import './ProjectCard.css';
+import React from 'react'
+import { WatchedProject, GitProjectState, HarnessProjectState } from '@shared/nexus-api'
+import { StatusBadge } from './StatusBadge'
+import './ProjectCard.css'
 
 interface ProjectCardProps {
-  project: WatchedProject;
-  gitState?: GitProjectState | null;
-  harnessState?: HarnessProjectState | null;
-  eventCount: number;
-  onClick: () => void;
+  project: WatchedProject
+  gitState?: GitProjectState | null
+  harnessState?: HarnessProjectState | null
+  eventCount: number
+  onClick: () => void
 }
 
 export const ProjectCard: React.FC<ProjectCardProps> = ({
@@ -16,23 +16,23 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   gitState,
   harnessState,
   eventCount,
-  onClick,
+  onClick
 }) => {
-  let status: 'healthy' | 'warning' | 'error' | 'unknown' = 'unknown';
+  let status: 'healthy' | 'warning' | 'error' | 'unknown' = 'unknown'
 
   if (gitState) {
     if (gitState.workingTreeStatus.conflicted > 0) {
-      status = 'error';
+      status = 'error'
     } else if (gitState.workingTreeStatus.modified > 5) {
-      status = 'warning';
+      status = 'warning'
     } else {
-      status = 'healthy';
+      status = 'healthy'
     }
   } else {
-    status = 'healthy';
+    status = 'healthy'
   }
 
-  const watcherActive = project.enabled;
+  const watcherActive = project.enabled
 
   return (
     <div
@@ -76,5 +76,5 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
         </div>
       </div>
     </div>
-  );
-};
+  )
+}

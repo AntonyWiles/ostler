@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { useNexus } from '../context/NexusContext';
-import './Sidebar.css';
+import React, { useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useNexus } from '../context/NexusContext'
+import './Sidebar.css'
 
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
-  const location = useLocation();
-  const { projects, watcherStatus } = useNexus();
+  const [collapsed, setCollapsed] = useState(false)
+  const location = useLocation()
+  const { projects, watcherStatus } = useNexus()
 
-  const isRunning = watcherStatus?.running ?? false;
+  const isRunning = watcherStatus?.running ?? false
 
   return (
     <aside className={`nexus-sidebar ${collapsed ? 'collapsed' : ''}`}>
@@ -26,13 +26,22 @@ export function Sidebar() {
         <Link to="/" className={`nexus-sidebar-link ${location.pathname === '/' ? 'active' : ''}`}>
           <span className="icon">📊</span> {!collapsed && 'Dashboard'}
         </Link>
-        <Link to="/timeline" className={`nexus-sidebar-link ${location.pathname === '/timeline' ? 'active' : ''}`}>
+        <Link
+          to="/timeline"
+          className={`nexus-sidebar-link ${location.pathname === '/timeline' ? 'active' : ''}`}
+        >
           <span className="icon">📋</span> {!collapsed && 'Timeline'}
         </Link>
-        <Link to="/chat" className={`nexus-sidebar-link ${location.pathname === '/chat' ? 'active' : ''}`}>
+        <Link
+          to="/chat"
+          className={`nexus-sidebar-link ${location.pathname === '/chat' ? 'active' : ''}`}
+        >
           <span className="icon">🤖</span> {!collapsed && 'AI Chat'}
         </Link>
-        <Link to="/settings" className={`nexus-sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}>
+        <Link
+          to="/settings"
+          className={`nexus-sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}
+        >
           <span className="icon">⚙️</span> {!collapsed && 'Settings'}
         </Link>
       </nav>
@@ -42,10 +51,10 @@ export function Sidebar() {
       <div className="nexus-sidebar-projects">
         {!collapsed && <h3 className="projects-title">Projects</h3>}
         <ul className="projects-list">
-          {projects.map(p => (
+          {projects.map((p) => (
             <li key={p.id}>
-              <Link 
-                to={`/project/${p.id}`} 
+              <Link
+                to={`/project/${p.id}`}
                 className={`nexus-sidebar-link project-link ${location.pathname === `/project/${p.id}` ? 'active' : ''}`}
               >
                 <span className="project-color" style={{ backgroundColor: p.color || '#ccc' }} />
@@ -63,5 +72,5 @@ export function Sidebar() {
         </div>
       </div>
     </aside>
-  );
+  )
 }

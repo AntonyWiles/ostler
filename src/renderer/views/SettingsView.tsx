@@ -1,128 +1,128 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import './SettingsView.css';
-import type { WatchedProject, NexusConfig, AIProvider, DatabaseStats } from '@shared/nexus-api';
+import React, { useState, useEffect, useCallback } from 'react'
+import './SettingsView.css'
+import type { WatchedProject, NexusConfig, AIProvider, DatabaseStats } from '@shared/nexus-api'
 
-const DEFAULT_SYSTEM_PROMPT = `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`;
+const DEFAULT_SYSTEM_PROMPT = `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
 
-type TabId = 'projects' | 'ai' | 'watcher' | 'notifications' | 'git' | 'database' | 'about';
+type TabId = 'projects' | 'ai' | 'watcher' | 'notifications' | 'git' | 'database' | 'about'
 
 export function SettingsView() {
-  const [activeTab, setActiveTab] = useState<TabId>('projects');
-  const [config, setConfig] = useState<NexusConfig | null>(null);
-  const [projects, setProjects] = useState<WatchedProject[]>([]);
-  const [editingProject, setEditingProject] = useState<string | null>(null);
-  const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({});
-  const [testResult, setTestResult] = useState<string | null>(null);
-  const [dbStats, setDbStats] = useState<DatabaseStats | null>(null);
+  const [activeTab, setActiveTab] = useState<TabId>('projects')
+  const [config, setConfig] = useState<NexusConfig | null>(null)
+  const [projects, setProjects] = useState<WatchedProject[]>([])
+  const [editingProject, setEditingProject] = useState<string | null>(null)
+  const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
+  const [testResult, setTestResult] = useState<string | null>(null)
+  const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
 
   const loadData = useCallback(async () => {
     try {
-      const configRes = await window.nexusAPI.getConfig();
-      if (configRes.ok) setConfig(configRes.value);
+      const configRes = await window.nexusAPI.getConfig()
+      if (configRes.ok) setConfig(configRes.value)
 
-      const projectsRes = await window.nexusAPI.getProjects();
-      if (projectsRes.ok) setProjects(projectsRes.value);
+      const projectsRes = await window.nexusAPI.getProjects()
+      if (projectsRes.ok) setProjects(projectsRes.value)
 
-      const statsRes = await window.nexusAPI.getDatabaseStats();
-      if (statsRes.ok) setDbStats(statsRes.value);
+      const statsRes = await window.nexusAPI.getDatabaseStats()
+      if (statsRes.ok) setDbStats(statsRes.value)
     } catch (e) {
-      console.error('Failed to load settings data', e);
+      console.error('Failed to load settings data', e)
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadData()
+  }, [loadData])
 
   const saveConfig = async (newConfig: NexusConfig) => {
-    setConfig(newConfig);
-    await window.nexusAPI.updateConfig(newConfig);
-  };
+    setConfig(newConfig)
+    await window.nexusAPI.updateConfig(newConfig)
+  }
 
   const handleAddProject = async () => {
-    const res = await window.nexusAPI.browseForFolder();
+    const res = await window.nexusAPI.browseForFolder()
     if (res.ok && res.value) {
-      const name = prompt('Enter a display name for this project:');
+      const name = prompt('Enter a display name for this project:')
       if (name) {
-        await window.nexusAPI.addProject(res.value, name);
-        loadData();
+        await window.nexusAPI.addProject(res.value, name)
+        loadData()
       }
     }
-  };
+  }
 
   const handleRemoveProject = async (id: string) => {
     if (confirm('Are you sure you want to remove this project? This will not delete any files.')) {
-      await window.nexusAPI.removeProject(id);
-      loadData();
+      await window.nexusAPI.removeProject(id)
+      loadData()
     }
-  };
+  }
 
   const handleToggleProject = async (project: WatchedProject) => {
-    await window.nexusAPI.updateProject(project.id, { enabled: !project.enabled });
-    loadData();
-  };
+    await window.nexusAPI.updateProject(project.id, { enabled: !project.enabled })
+    loadData()
+  }
 
   const startEditProject = (project: WatchedProject) => {
-    setEditingProject(project.id);
+    setEditingProject(project.id)
     setEditFormData({
       name: project.name,
       notes: project.notes,
       tags: project.tags,
-      color: project.color,
-    });
-  };
+      color: project.color
+    })
+  }
 
   const saveEditProject = async (id: string) => {
-    await window.nexusAPI.updateProject(id, editFormData);
-    setEditingProject(null);
-    loadData();
-  };
+    await window.nexusAPI.updateProject(id, editFormData)
+    setEditingProject(null)
+    loadData()
+  }
 
   const handleTestConnection = async () => {
-    setTestResult('Testing...');
+    setTestResult('Testing...')
     try {
-      const res = await window.nexusAPI.testAIConnection();
+      const res = await window.nexusAPI.testAIConnection()
       if (res.ok) {
-        setTestResult(`Success! Model: ${res.value.model} (${res.value.responseMs}ms)`);
+        setTestResult(`Success! Model: ${res.value.model} (${res.value.responseMs}ms)`)
       } else {
-        setTestResult(`Error: ${res.error}`);
+        setTestResult(`Error: ${res.error}`)
       }
     } catch (err) {
-      setTestResult(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      setTestResult(`Error: ${err instanceof Error ? err.message : String(err)}`)
     }
-    setTimeout(() => setTestResult(null), 5000);
-  };
+    setTimeout(() => setTestResult(null), 5000)
+  }
 
   const handleProviderChange = (provider: AIProvider) => {
-    if (!config) return;
-    let baseUrl = '';
-    let defaultModel = '';
+    if (!config) return
+    let baseUrl = ''
+    let defaultModel = ''
     if (provider === 'openai') {
-      baseUrl = 'https://api.openai.com/v1';
-      defaultModel = 'gpt-4o';
+      baseUrl = 'https://api.openai.com/v1'
+      defaultModel = 'gpt-4o'
     } else if (provider === 'anthropic') {
-      baseUrl = 'https://api.anthropic.com/v1';
-      defaultModel = 'claude-3-5-sonnet-20240620';
+      baseUrl = 'https://api.anthropic.com/v1'
+      defaultModel = 'claude-3-5-sonnet-20240620'
     } else if (provider === 'google') {
-      baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
-      defaultModel = 'gemini-1.5-pro';
+      baseUrl = 'https://generativelanguage.googleapis.com/v1beta'
+      defaultModel = 'gemini-1.5-pro'
     }
 
     saveConfig({
       ...config,
-      ai: { ...config.ai, provider, baseUrl, model: defaultModel },
-    });
-  };
+      ai: { ...config.ai, provider, baseUrl, model: defaultModel }
+    })
+  }
 
   const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
+    if (bytes === 0) return '0 Bytes'
+    const k = 1024
+    const sizes = ['Bytes', 'KB', 'MB', 'GB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  }
 
-  if (!config) return <div className="nexus-settings-loading">Loading settings...</div>;
+  if (!config) return <div className="nexus-settings-loading">Loading settings...</div>
 
   return (
     <div className="nexus-settings-container">
@@ -131,17 +131,17 @@ export function SettingsView() {
       </header>
 
       <nav className="nexus-settings-tabs">
-        {(['projects', 'ai', 'watcher', 'notifications', 'git', 'database', 'about'] as TabId[]).map(
-          (tab) => (
-            <button
-              key={tab}
-              className={`nexus-settings-tab ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab)}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          )
-        )}
+        {(
+          ['projects', 'ai', 'watcher', 'notifications', 'git', 'database', 'about'] as TabId[]
+        ).map((tab) => (
+          <button
+            key={tab}
+            className={`nexus-settings-tab ${activeTab === tab ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab)}
+          >
+            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+          </button>
+        ))}
       </nav>
 
       <main className="nexus-settings-content">
@@ -162,7 +162,9 @@ export function SettingsView() {
                         <label>Name</label>
                         <input
                           value={editFormData.name || ''}
-                          onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                          onChange={(e) =>
+                            setEditFormData({ ...editFormData, name: e.target.value })
+                          }
                         />
                       </div>
                       <div className="nexus-settings-input-group">
@@ -184,7 +186,7 @@ export function SettingsView() {
                               tags: e.target.value
                                 .split(',')
                                 .map((t: string) => t.trim())
-                                .filter(Boolean),
+                                .filter(Boolean)
                             })
                           }
                         />
@@ -306,7 +308,7 @@ export function SettingsView() {
                   onChange={(e) =>
                     saveConfig({
                       ...config,
-                      ai: { ...config.ai, temperature: parseFloat(e.target.value) },
+                      ai: { ...config.ai, temperature: parseFloat(e.target.value) }
                     })
                   }
                 />
@@ -320,7 +322,7 @@ export function SettingsView() {
                   onChange={(e) =>
                     saveConfig({
                       ...config,
-                      ai: { ...config.ai, maxTokens: parseInt(e.target.value, 10) },
+                      ai: { ...config.ai, maxTokens: parseInt(e.target.value, 10) }
                     })
                   }
                 />
@@ -359,7 +361,7 @@ export function SettingsView() {
                 onChange={(e) =>
                   saveConfig({
                     ...config,
-                    watcher: { ...config.watcher, ignorePatterns: e.target.value.split('\n') },
+                    watcher: { ...config.watcher, ignorePatterns: e.target.value.split('\n') }
                   })
                 }
               />
@@ -378,8 +380,8 @@ export function SettingsView() {
                     ...config,
                     watcher: {
                       ...config.watcher,
-                      pollingIntervalMs: parseInt(e.target.value, 10),
-                    },
+                      pollingIntervalMs: parseInt(e.target.value, 10)
+                    }
                   })
                 }
               />
@@ -396,7 +398,7 @@ export function SettingsView() {
                 onChange={(e) =>
                   saveConfig({
                     ...config,
-                    watcher: { ...config.watcher, debounceMs: parseInt(e.target.value, 10) },
+                    watcher: { ...config.watcher, debounceMs: parseInt(e.target.value, 10) }
                   })
                 }
               />
@@ -410,7 +412,7 @@ export function SettingsView() {
                 onChange={(e) =>
                   saveConfig({
                     ...config,
-                    watcher: { ...config.watcher, maxFileSize: parseInt(e.target.value, 10) },
+                    watcher: { ...config.watcher, maxFileSize: parseInt(e.target.value, 10) }
                   })
                 }
               />
@@ -431,7 +433,7 @@ export function SettingsView() {
                   onChange={(e) =>
                     saveConfig({
                       ...config,
-                      notifications: { ...config.notifications, enabled: e.target.checked },
+                      notifications: { ...config.notifications, enabled: e.target.checked }
                     })
                   }
                 />
@@ -450,8 +452,8 @@ export function SettingsView() {
                       ...config,
                       notifications: {
                         ...config.notifications,
-                        onBuildFailure: e.target.checked,
-                      },
+                        onBuildFailure: e.target.checked
+                      }
                     })
                   }
                   disabled={!config.notifications?.enabled}
@@ -471,8 +473,8 @@ export function SettingsView() {
                       ...config,
                       notifications: {
                         ...config.notifications,
-                        onLargeChangeset: e.target.checked,
-                      },
+                        onLargeChangeset: e.target.checked
+                      }
                     })
                   }
                   disabled={!config.notifications?.enabled}
@@ -483,8 +485,8 @@ export function SettingsView() {
 
             <div className="nexus-settings-form-group">
               <label>
-                Large Changeset Threshold:{' '}
-                {config.notifications?.largeChangesetThreshold || 20} files
+                Large Changeset Threshold: {config.notifications?.largeChangesetThreshold || 20}{' '}
+                files
               </label>
               <input
                 type="range"
@@ -497,8 +499,8 @@ export function SettingsView() {
                     ...config,
                     notifications: {
                       ...config.notifications,
-                      largeChangesetThreshold: parseInt(e.target.value, 10),
-                    },
+                      largeChangesetThreshold: parseInt(e.target.value, 10)
+                    }
                   })
                 }
                 disabled={!config.notifications?.enabled}
@@ -516,8 +518,8 @@ export function SettingsView() {
                       ...config,
                       notifications: {
                         ...config.notifications,
-                        onAgentSessionChange: e.target.checked,
-                      },
+                        onAgentSessionChange: e.target.checked
+                      }
                     })
                   }
                   disabled={!config.notifications?.enabled}
@@ -557,7 +559,7 @@ export function SettingsView() {
                 onChange={(e) =>
                   saveConfig({
                     ...config,
-                    git: { ...config.git, pollIntervalMs: parseInt(e.target.value, 10) },
+                    git: { ...config.git, pollIntervalMs: parseInt(e.target.value, 10) }
                   })
                 }
                 disabled={!config.git?.enabled}
@@ -575,7 +577,7 @@ export function SettingsView() {
                 onChange={(e) =>
                   saveConfig({
                     ...config,
-                    git: { ...config.git, maxCommitsToFetch: parseInt(e.target.value, 10) },
+                    git: { ...config.git, maxCommitsToFetch: parseInt(e.target.value, 10) }
                   })
                 }
                 disabled={!config.git?.enabled}
@@ -605,9 +607,7 @@ export function SettingsView() {
               </div>
               <div className="nexus-settings-stat-card">
                 <span className="nexus-settings-stat-label">Conversations</span>
-                <span className="nexus-settings-stat-value">
-                  {dbStats?.conversationCount || 0}
-                </span>
+                <span className="nexus-settings-stat-value">{dbStats?.conversationCount || 0}</span>
               </div>
             </div>
 
@@ -616,10 +616,10 @@ export function SettingsView() {
                 className="nexus-settings-btn-danger"
                 onClick={async () => {
                   if (confirm('Are you sure you want to prune events older than 30 days?')) {
-                    const res = await window.nexusAPI.pruneDatabase(30);
+                    const res = await window.nexusAPI.pruneDatabase(30)
                     if (res.ok) {
-                      alert(`Pruned ${res.value.deletedCount} events.`);
-                      loadData();
+                      alert(`Pruned ${res.value.deletedCount} events.`)
+                      loadData()
                     }
                   }
                 }}
@@ -654,5 +654,5 @@ export function SettingsView() {
         )}
       </main>
     </div>
-  );
+  )
 }

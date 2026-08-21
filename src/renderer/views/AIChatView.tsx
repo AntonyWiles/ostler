@@ -13,7 +13,7 @@ export function AIChatView() {
     createConversation,
     sendMessage,
     streaming,
-    messages,
+    messages
   } = useAIChat()
   const { projects } = useNexus()
   const [input, setInput] = useState('')
@@ -33,7 +33,10 @@ export function AIChatView() {
   return (
     <div className="nexus-chat-container">
       <div className="nexus-chat-sidebar">
-        <button className="nexus-chat-new-btn" onClick={() => createConversation('New Conversation')}>
+        <button
+          className="nexus-chat-new-btn"
+          onClick={() => createConversation('New Conversation')}
+        >
           + New Chat
         </button>
         <div className="nexus-chat-list">

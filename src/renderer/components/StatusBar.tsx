@@ -1,11 +1,11 @@
-import React from 'react';
-import { useNexus } from '../context/NexusContext';
-import './StatusBar.css';
+import React from 'react'
+import { useNexus } from '../context/NexusContext'
+import './StatusBar.css'
 
 export function StatusBar() {
-  const { projects, watcherStatus } = useNexus();
+  const { projects, watcherStatus } = useNexus()
 
-  const isWatching = watcherStatus?.running ?? false;
+  const isWatching = watcherStatus?.running ?? false
 
   return (
     <footer className="nexus-statusbar">
@@ -18,5 +18,5 @@ export function StatusBar() {
         <span>DB: 5 MB</span>
       </div>
     </footer>
-  );
+  )
 }

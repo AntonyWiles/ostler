@@ -204,10 +204,18 @@
   font-weight: 600;
 }
 
-.nexus-project-detail-git-stat .value.warning { color: #f59e0b; }
-.nexus-project-detail-git-stat .value.info { color: #3b82f6; }
-.nexus-project-detail-git-stat .value.success { color: #10b981; }
-.nexus-project-detail-git-stat .value.danger { color: #ef4444; }
+.nexus-project-detail-git-stat .value.warning {
+  color: #f59e0b;
+}
+.nexus-project-detail-git-stat .value.info {
+  color: #3b82f6;
+}
+.nexus-project-detail-git-stat .value.success {
+  color: #10b981;
+}
+.nexus-project-detail-git-stat .value.danger {
+  color: #ef4444;
+}
 
 .nexus-project-detail-commits h3 {
   font-size: 1rem;
@@ -320,9 +328,18 @@
   text-transform: capitalize;
 }
 
-.nexus-project-detail-task-badge.pending { background-color: #4b5563; color: white; }
-.nexus-project-detail-task-badge.claimed { background-color: #3b82f6; color: white; }
-.nexus-project-detail-task-badge.complete { background-color: #10b981; color: white; }
+.nexus-project-detail-task-badge.pending {
+  background-color: #4b5563;
+  color: white;
+}
+.nexus-project-detail-task-badge.claimed {
+  background-color: #3b82f6;
+  color: white;
+}
+.nexus-project-detail-task-badge.complete {
+  background-color: #10b981;
+  color: white;
+}
 
 .nexus-project-detail-task-owner {
   font-size: 0.8rem;
@@ -348,9 +365,14 @@
   text-transform: uppercase;
 }
 
-.nexus-project-detail-file-type.lock { background-color: rgba(239, 68, 68, 0.2); color: #ef4444; }
-.nexus-project-detail-file-type.checkout { background-color: rgba(59, 130, 246, 0.2); color: #3b82f6; }
-
+.nexus-project-detail-file-type.lock {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+.nexus-project-detail-file-type.checkout {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
 
 /* Stats */
 .nexus-project-detail-stats {
@@ -429,9 +451,15 @@
   margin-top: 6px;
 }
 
-.nexus-project-detail-activity-icon.type-modify { background-color: #3b82f6; }
-.nexus-project-detail-activity-icon.type-create { background-color: #10b981; }
-.nexus-project-detail-activity-icon.type-delete { background-color: #ef4444; }
+.nexus-project-detail-activity-icon.type-modify {
+  background-color: #3b82f6;
+}
+.nexus-project-detail-activity-icon.type-create {
+  background-color: #10b981;
+}
+.nexus-project-detail-activity-icon.type-delete {
+  background-color: #ef4444;
+}
 
 .nexus-project-detail-activity-content {
   flex: 1;

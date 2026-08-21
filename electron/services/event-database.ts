@@ -1,6 +1,6 @@
-import Database from 'better-sqlite3';
-import { v4 as uuidv4 } from 'uuid';
-import * as fs from 'fs';
+import Database from 'better-sqlite3'
+import { v4 as uuidv4 } from 'uuid'
+import * as fs from 'fs'
 import {
   WatchEvent,
   EventQuery,
@@ -10,8 +10,8 @@ import {
   AIMessage,
   DatabaseStats,
   FileCategory,
-  FileChangeType,
-} from '@shared/nexus-api';
+  FileChangeType
+} from '@shared/nexus-api'
 
 const ALL_CATEGORIES: FileCategory[] = [
   'source',
@@ -23,24 +23,76 @@ const ALL_CATEGORIES: FileCategory[] = [
   'test',
   'media',
   'dependency',
-  'other',
-];
+  'other'
+]
 
-const ALL_TYPES: FileChangeType[] = ['add', 'change', 'unlink', 'addDir', 'unlinkDir'];
+const ALL_TYPES: FileChangeType[] = ['add', 'change', 'unlink', 'addDir', 'unlinkDir']
+
+interface WatchEventRow {
+  id: string
+  project_id: string
+  timestamp: number
+  type: string
+  relative_path: string
+  extension: string
+  size_bytes: number | null
+  category: string
+}
+
+interface GitEventRow {
+  id: string
+  project_id: string
+  timestamp: number
+  hash: string
+  abbreviated_hash: string
+  author: string
+  message: string
+  date: string
+  files_changed: number
+  insertions: number
+  deletions: number
+  branch: string
+}
+
+interface HarnessEventRow {
+  id: string
+  project_id: string
+  timestamp: number
+  event_type: string
+  agent_session_id: string
+  agent_title: string
+  details: string
+}
+
+interface AIConversationRow {
+  id: string
+  timestamp: number
+  project_id: string | null
+  title: string
+  messages: string
+}
+
+interface CountRow {
+  count: number
+}
+
+interface MinTimeRow {
+  minTime: number | null
+}
 
 export class EventDatabase {
-  private db: Database.Database;
-  private dbPath: string;
+  private db: Database.Database
+  private dbPath: string
 
   /**
    * Initializes the event database
    * @param dbPath Path to the SQLite database file
    */
   constructor(dbPath: string) {
-    this.dbPath = dbPath;
-    this.db = new Database(dbPath);
-    this.db.pragma('journal_mode = WAL');
-    this.migrate();
+    this.dbPath = dbPath
+    this.db = new Database(dbPath)
+    this.db.pragma('journal_mode = WAL')
+    this.migrate()
   }
 
   /**
@@ -110,10 +162,10 @@ export class EventDatabase {
         CREATE INDEX IF NOT EXISTS idx_git_events_project_time ON git_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_harness_events_project ON harness_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_ai_conversations_time ON ai_conversations(timestamp);
-      `);
+      `)
     } catch (error) {
-      console.error('Failed to run database migrations:', error);
-      throw error;
+      console.error('Failed to run database migrations:', error)
+      throw error
     }
   }
 
@@ -125,7 +177,7 @@ export class EventDatabase {
       const stmt = this.db.prepare(`
         INSERT INTO watch_events (id, project_id, timestamp, type, relative_path, extension, size_bytes, category)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `);
+      `)
       stmt.run(
         event.id,
         event.projectId,
@@ -135,9 +187,9 @@ export class EventDatabase {
         event.extension || '',
         event.sizeBytes || null,
         event.category
-      );
+      )
     } catch (error) {
-      console.error('Failed to insert watch event:', error);
+      console.error('Failed to insert watch event:', error)
     }
   }
 
@@ -146,54 +198,54 @@ export class EventDatabase {
    */
   getRecentEvents(query: EventQuery): WatchEvent[] {
     try {
-      const conditions: string[] = [];
-      const params: any[] = [];
+      const conditions: string[] = []
+      const params: (string | number)[] = []
 
       if (query.projectId) {
-        conditions.push('project_id = ?');
-        params.push(query.projectId);
+        conditions.push('project_id = ?')
+        params.push(query.projectId)
       }
       if (query.category) {
-        conditions.push('category = ?');
-        params.push(query.category);
+        conditions.push('category = ?')
+        params.push(query.category)
       }
       if (query.type) {
-        conditions.push('type = ?');
-        params.push(query.type);
+        conditions.push('type = ?')
+        params.push(query.type)
       }
       if (query.since) {
-        conditions.push('timestamp >= ?');
-        params.push(query.since);
+        conditions.push('timestamp >= ?')
+        params.push(query.since)
       }
       if (query.until) {
-        conditions.push('timestamp <= ?');
-        params.push(query.until);
+        conditions.push('timestamp <= ?')
+        params.push(query.until)
       }
       if (query.search) {
-        conditions.push('relative_path LIKE ?');
-        params.push(`%${query.search}%`);
+        conditions.push('relative_path LIKE ?')
+        params.push(`%${query.search}%`)
       }
 
-      let sql = 'SELECT * FROM watch_events';
+      let sql = 'SELECT * FROM watch_events'
       if (conditions.length > 0) {
-        sql += ' WHERE ' + conditions.join(' AND ');
+        sql += ' WHERE ' + conditions.join(' AND ')
       }
 
-      sql += ' ORDER BY timestamp DESC';
+      sql += ' ORDER BY timestamp DESC'
 
       if (query.limit) {
-        sql += ' LIMIT ?';
-        params.push(query.limit);
+        sql += ' LIMIT ?'
+        params.push(query.limit)
         if (query.offset) {
-          sql += ' OFFSET ?';
-          params.push(query.offset);
+          sql += ' OFFSET ?'
+          params.push(query.offset)
         }
       } else {
-        sql += ' LIMIT 100';
+        sql += ' LIMIT 100'
       }
 
-      const stmt = this.db.prepare(sql);
-      const rows = stmt.all(...params) as any[];
+      const stmt = this.db.prepare(sql)
+      const rows = stmt.all(...params) as WatchEventRow[]
 
       return rows.map((row) => ({
         id: row.id,
@@ -203,11 +255,11 @@ export class EventDatabase {
         relativePath: row.relative_path,
         extension: row.extension,
         sizeBytes: row.size_bytes,
-        category: row.category as FileCategory,
-      }));
+        category: row.category as FileCategory
+      }))
     } catch (error) {
-      console.error('Failed to get recent events:', error);
-      return [];
+      console.error('Failed to get recent events:', error)
+      return []
     }
   }
 
@@ -217,21 +269,27 @@ export class EventDatabase {
   getEventStats(projectId: string, windowMs: number): EventStats {
     const defaultStats: EventStats = {
       totalEvents: 0,
-      eventsByCategory: ALL_CATEGORIES.reduce((acc, cat) => {
-        acc[cat] = 0;
-        return acc;
-      }, {} as Record<FileCategory, number>),
-      eventsByType: ALL_TYPES.reduce((acc, type) => {
-        acc[type] = 0;
-        return acc;
-      }, {} as Record<FileChangeType, number>),
+      eventsByCategory: ALL_CATEGORIES.reduce(
+        (acc, cat) => {
+          acc[cat] = 0
+          return acc
+        },
+        {} as Record<FileCategory, number>
+      ),
+      eventsByType: ALL_TYPES.reduce(
+        (acc, type) => {
+          acc[type] = 0
+          return acc
+        },
+        {} as Record<FileChangeType, number>
+      ),
       hotFiles: [],
-      eventsPerHour: [],
-    };
+      eventsPerHour: []
+    }
 
     try {
-      const now = Date.now();
-      const since = now - windowMs;
+      const now = Date.now()
+      const since = now - windowMs
 
       // Category breakdown
       const catStmt = this.db.prepare(`
@@ -239,15 +297,15 @@ export class EventDatabase {
         FROM watch_events
         WHERE project_id = ? AND timestamp >= ?
         GROUP BY category
-      `);
-      const catRows = catStmt.all(projectId, since) as any[];
-      const eventsByCategory = { ...defaultStats.eventsByCategory };
-      let totalEvents = 0;
+      `)
+      const catRows = catStmt.all(projectId, since) as { category: string; count: number }[]
+      const eventsByCategory = { ...defaultStats.eventsByCategory }
+      let totalEvents = 0
       for (const row of catRows) {
         if (row.category in eventsByCategory) {
-          eventsByCategory[row.category as FileCategory] = row.count;
+          eventsByCategory[row.category as FileCategory] = row.count
         }
-        totalEvents += row.count;
+        totalEvents += row.count
       }
 
       // Type breakdown
@@ -256,12 +314,12 @@ export class EventDatabase {
         FROM watch_events
         WHERE project_id = ? AND timestamp >= ?
         GROUP BY type
-      `);
-      const typeRows = typeStmt.all(projectId, since) as any[];
-      const eventsByType = { ...defaultStats.eventsByType };
+      `)
+      const typeRows = typeStmt.all(projectId, since) as { type: string; count: number }[]
+      const eventsByType = { ...defaultStats.eventsByType }
       for (const row of typeRows) {
         if (row.type in eventsByType) {
-          eventsByType[row.type as FileChangeType] = row.count;
+          eventsByType[row.type as FileChangeType] = row.count
         }
       }
 
@@ -273,11 +331,13 @@ export class EventDatabase {
         GROUP BY relative_path
         ORDER BY count DESC
         LIMIT 10
-      `);
-      const hotFiles = (hotStmt.all(projectId, since) as any[]).map((r) => ({
-        path: r.path,
-        count: r.count,
-      }));
+      `)
+      const hotFiles = (hotStmt.all(projectId, since) as { path: string; count: number }[]).map(
+        (r) => ({
+          path: r.path,
+          count: r.count
+        })
+      )
 
       // Events per hour (last 24h)
       const hourStmt = this.db.prepare(`
@@ -286,22 +346,24 @@ export class EventDatabase {
         WHERE project_id = ? AND timestamp >= ?
         GROUP BY hour
         ORDER BY hour ASC
-      `);
-      const eventsPerHour = (hourStmt.all(projectId, since) as any[]).map((r) => ({
+      `)
+      const eventsPerHour = (
+        hourStmt.all(projectId, since) as { hour: number; count: number }[]
+      ).map((r) => ({
         hour: r.hour,
-        count: r.count,
-      }));
+        count: r.count
+      }))
 
       return {
         totalEvents,
         eventsByCategory,
         eventsByType,
         hotFiles,
-        eventsPerHour,
-      };
+        eventsPerHour
+      }
     } catch (error) {
-      console.error('Failed to get event stats:', error);
-      return defaultStats;
+      console.error('Failed to get event stats:', error)
+      return defaultStats
     }
   }
 
@@ -313,7 +375,7 @@ export class EventDatabase {
       const stmt = this.db.prepare(`
         INSERT INTO git_events (id, project_id, timestamp, hash, abbreviated_hash, author, message, date, files_changed, insertions, deletions, branch)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
+      `)
       stmt.run(
         uuidv4(),
         projectId,
@@ -327,9 +389,9 @@ export class EventDatabase {
         commit.insertions || 0,
         commit.deletions || 0,
         commit.branch
-      );
+      )
     } catch (error) {
-      console.error('Failed to insert git event:', error);
+      console.error('Failed to insert git event:', error)
     }
   }
 
@@ -343,12 +405,12 @@ export class EventDatabase {
         WHERE project_id = ?
         ORDER BY timestamp DESC
         LIMIT 1
-      `);
-      const row = stmt.get(projectId) as { hash: string } | undefined;
-      return row ? row.hash : null;
+      `)
+      const row = stmt.get(projectId) as { hash: string } | undefined
+      return row ? row.hash : null
     } catch (error) {
-      console.error('Failed to get latest git hash:', error);
-      return null;
+      console.error('Failed to get latest git hash:', error)
+      return null
     }
   }
 
@@ -362,8 +424,8 @@ export class EventDatabase {
         WHERE project_id = ?
         ORDER BY timestamp DESC
         LIMIT ?
-      `);
-      const rows = stmt.all(projectId, limit) as any[];
+      `)
+      const rows = stmt.all(projectId, limit) as GitEventRow[]
       return rows.map((row) => ({
         hash: row.hash,
         abbreviatedHash: row.abbreviated_hash || (row.hash ? row.hash.substring(0, 7) : ''),
@@ -372,11 +434,11 @@ export class EventDatabase {
         date: row.date || new Date(row.timestamp).toISOString(),
         filesChanged: row.files_changed,
         insertions: row.insertions,
-        deletions: row.deletions,
-      }));
+        deletions: row.deletions
+      }))
     } catch (error) {
-      console.error('Failed to get git events:', error);
-      return [];
+      console.error('Failed to get git events:', error)
+      return []
     }
   }
 
@@ -384,19 +446,19 @@ export class EventDatabase {
    * Inserts a test harness agent event
    */
   insertHarnessEvent(event: {
-    id: string;
-    projectId: string;
-    timestamp: number;
-    eventType: string;
-    agentSessionId: string;
-    agentTitle: string;
-    details: string;
+    id: string
+    projectId: string
+    timestamp: number
+    eventType: string
+    agentSessionId: string
+    agentTitle: string
+    details: string
   }): void {
     try {
       const stmt = this.db.prepare(`
         INSERT INTO harness_events (id, project_id, timestamp, event_type, agent_session_id, agent_title, details)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `);
+      `)
       stmt.run(
         event.id,
         event.projectId,
@@ -405,36 +467,36 @@ export class EventDatabase {
         event.agentSessionId,
         event.agentTitle,
         event.details
-      );
+      )
     } catch (error) {
-      console.error('Failed to insert harness event:', error);
+      console.error('Failed to insert harness event:', error)
     }
   }
 
   /**
    * Retrieves recent harness events for a project
    */
-  getHarnessEvents(projectId: string, limit: number): any[] {
+  getHarnessEvents(projectId: string, limit: number): HarnessEventRow[] {
     try {
       const stmt = this.db.prepare(`
         SELECT * FROM harness_events
         WHERE project_id = ?
         ORDER BY timestamp DESC
         LIMIT ?
-      `);
-      const rows = stmt.all(projectId, limit) as any[];
+      `)
+      const rows = stmt.all(projectId, limit) as HarnessEventRow[]
       return rows.map((row) => ({
         id: row.id,
-        projectId: row.project_id,
+        project_id: row.project_id,
         timestamp: row.timestamp,
-        eventType: row.event_type,
-        agentSessionId: row.agent_session_id,
-        agentTitle: row.agent_title,
-        details: row.details,
-      }));
+        event_type: row.event_type,
+        agent_session_id: row.agent_session_id,
+        agent_title: row.agent_title,
+        details: row.details
+      }))
     } catch (error) {
-      console.error('Failed to get harness events:', error);
-      return [];
+      console.error('Failed to get harness events:', error)
+      return []
     }
   }
 
@@ -446,10 +508,10 @@ export class EventDatabase {
       const stmt = this.db.prepare(`
         INSERT INTO ai_conversations (id, timestamp, project_id, title, messages)
         VALUES (?, ?, ?, ?, ?)
-      `);
-      stmt.run(id, Date.now(), projectId, title, '[]');
+      `)
+      stmt.run(id, Date.now(), projectId, title, '[]')
     } catch (error) {
-      console.error('Failed to create conversation:', error);
+      console.error('Failed to create conversation:', error)
     }
   }
 
@@ -461,18 +523,18 @@ export class EventDatabase {
       const stmt = this.db.prepare(`
         SELECT * FROM ai_conversations
         ORDER BY timestamp DESC
-      `);
-      const rows = stmt.all() as any[];
+      `)
+      const rows = stmt.all() as AIConversationRow[]
       return rows.map((row) => ({
         id: row.id,
         timestamp: row.timestamp,
         projectId: row.project_id,
         title: row.title,
-        messages: JSON.parse(row.messages || '[]'),
-      }));
+        messages: JSON.parse(row.messages || '[]') as AIMessage[]
+      }))
     } catch (error) {
-      console.error('Failed to get conversations:', error);
-      return [];
+      console.error('Failed to get conversations:', error)
+      return []
     }
   }
 
@@ -484,20 +546,20 @@ export class EventDatabase {
       const stmt = this.db.prepare(`
         SELECT * FROM ai_conversations
         WHERE id = ?
-      `);
-      const row = stmt.get(id) as any;
-      if (!row) return null;
+      `)
+      const row = stmt.get(id) as AIConversationRow | undefined
+      if (!row) return null
 
       return {
         id: row.id,
         timestamp: row.timestamp,
         projectId: row.project_id,
         title: row.title,
-        messages: JSON.parse(row.messages || '[]'),
-      };
+        messages: JSON.parse(row.messages || '[]') as AIMessage[]
+      }
     } catch (error) {
-      console.error('Failed to get conversation:', error);
-      return null;
+      console.error('Failed to get conversation:', error)
+      return null
     }
   }
 
@@ -510,10 +572,10 @@ export class EventDatabase {
         UPDATE ai_conversations
         SET messages = ?, timestamp = ?
         WHERE id = ?
-      `);
-      stmt.run(JSON.stringify(messages), Date.now(), id);
+      `)
+      stmt.run(JSON.stringify(messages), Date.now(), id)
     } catch (error) {
-      console.error('Failed to update conversation messages:', error);
+      console.error('Failed to update conversation messages:', error)
     }
   }
 
@@ -525,10 +587,10 @@ export class EventDatabase {
       const stmt = this.db.prepare(`
         DELETE FROM ai_conversations
         WHERE id = ?
-      `);
-      stmt.run(id);
+      `)
+      stmt.run(id)
     } catch (error) {
-      console.error('Failed to delete conversation:', error);
+      console.error('Failed to delete conversation:', error)
     }
   }
 
@@ -537,27 +599,27 @@ export class EventDatabase {
    */
   prune(olderThanDays: number): { deletedCount: number } {
     try {
-      const threshold = Date.now() - olderThanDays * 24 * 60 * 60 * 1000;
-      let deletedCount = 0;
+      const threshold = Date.now() - olderThanDays * 24 * 60 * 60 * 1000
+      let deletedCount = 0
 
       this.db.transaction(() => {
         const watchResult = this.db
           .prepare('DELETE FROM watch_events WHERE timestamp < ?')
-          .run(threshold);
+          .run(threshold)
         const gitResult = this.db
           .prepare('DELETE FROM git_events WHERE timestamp < ?')
-          .run(threshold);
+          .run(threshold)
         const harnessResult = this.db
           .prepare('DELETE FROM harness_events WHERE timestamp < ?')
-          .run(threshold);
+          .run(threshold)
 
-        deletedCount = watchResult.changes + gitResult.changes + harnessResult.changes;
-      })();
+        deletedCount = watchResult.changes + gitResult.changes + harnessResult.changes
+      })()
 
-      return { deletedCount };
+      return { deletedCount }
     } catch (error) {
-      console.error('Failed to prune database:', error);
-      return { deletedCount: 0 };
+      console.error('Failed to prune database:', error)
+      return { deletedCount: 0 }
     }
   }
 
@@ -567,33 +629,35 @@ export class EventDatabase {
   getStats(): DatabaseStats {
     try {
       const watchCount = (
-        this.db.prepare('SELECT COUNT(*) as count FROM watch_events').get() as any
-      ).count;
+        this.db.prepare('SELECT COUNT(*) as count FROM watch_events').get() as CountRow
+      ).count
       const gitCount = (
-        this.db.prepare('SELECT COUNT(*) as count FROM git_events').get() as any
-      ).count;
+        this.db.prepare('SELECT COUNT(*) as count FROM git_events').get() as CountRow
+      ).count
       const harnessCount = (
-        this.db.prepare('SELECT COUNT(*) as count FROM harness_events').get() as any
-      ).count;
+        this.db.prepare('SELECT COUNT(*) as count FROM harness_events').get() as CountRow
+      ).count
       const conversationsCount = (
-        this.db.prepare('SELECT COUNT(*) as count FROM ai_conversations').get() as any
-      ).count;
+        this.db.prepare('SELECT COUNT(*) as count FROM ai_conversations').get() as CountRow
+      ).count
 
       const oldestWatch = (
-        this.db.prepare('SELECT MIN(timestamp) as minTime FROM watch_events').get() as any
-      )?.minTime;
+        this.db.prepare('SELECT MIN(timestamp) as minTime FROM watch_events').get() as
+          MinTimeRow | undefined
+      )?.minTime
       const oldestGit = (
-        this.db.prepare('SELECT MIN(timestamp) as minTime FROM git_events').get() as any
-      )?.minTime;
-      const oldestEvent = Math.min(oldestWatch || Infinity, oldestGit || Infinity);
+        this.db.prepare('SELECT MIN(timestamp) as minTime FROM git_events').get() as
+          MinTimeRow | undefined
+      )?.minTime
+      const oldestEvent = Math.min(oldestWatch ?? Infinity, oldestGit ?? Infinity)
 
-      let sizeBytes = 0;
+      let sizeBytes = 0
       try {
         if (fs.existsSync(this.dbPath)) {
-          sizeBytes = fs.statSync(this.dbPath).size;
+          sizeBytes = fs.statSync(this.dbPath).size
         }
       } catch {
-        sizeBytes = 0;
+        sizeBytes = 0
       }
 
       return {
@@ -602,18 +666,18 @@ export class EventDatabase {
         gitEventCount: gitCount,
         harnessEventCount: harnessCount,
         conversationCount: conversationsCount,
-        oldestEvent: oldestEvent === Infinity ? null : oldestEvent,
-      };
+        oldestEvent: oldestEvent === Infinity ? null : oldestEvent
+      }
     } catch (error) {
-      console.error('Failed to get database stats:', error);
+      console.error('Failed to get database stats:', error)
       return {
         sizeBytes: 0,
         watchEventCount: 0,
         gitEventCount: 0,
         harnessEventCount: 0,
         conversationCount: 0,
-        oldestEvent: null,
-      };
+        oldestEvent: null
+      }
     }
   }
 
@@ -622,9 +686,9 @@ export class EventDatabase {
    */
   close(): void {
     try {
-      this.db.close();
+      this.db.close()
     } catch (error) {
-      console.error('Failed to close database:', error);
+      console.error('Failed to close database:', error)
     }
   }
 }

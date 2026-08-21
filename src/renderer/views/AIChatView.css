@@ -34,7 +34,8 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.nexus-chat-item:hover, .nexus-chat-item.active {
+.nexus-chat-item:hover,
+.nexus-chat-item.active {
   background-color: var(--color-background-hover);
 }
 

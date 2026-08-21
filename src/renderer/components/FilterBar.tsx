@@ -29,41 +29,58 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
   return (
     <div className="nexus-filter-bar">
-      <select 
-        value={selectedProjectId || ''} 
-        onChange={e => onProjectChange(e.target.value || null)}
+      <select
+        value={selectedProjectId || ''}
+        onChange={(e) => onProjectChange(e.target.value || null)}
       >
         <option value="">All Projects</option>
-        {projects.map(p => (
-          <option key={p.id} value={p.id}>{p.name}</option>
+        {projects.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
         ))}
       </select>
 
-      <select 
-        value={selectedCategory || ''} 
-        onChange={e => onCategoryChange((e.target.value as FileCategory) || null)}
+      <select
+        value={selectedCategory || ''}
+        onChange={(e) => onCategoryChange((e.target.value as FileCategory) || null)}
       >
         <option value="">All Categories</option>
-        {['source', 'style', 'markup', 'config', 'documentation', 'build', 'test', 'media', 'dependency', 'other'].map(cat => (
-          <option key={cat} value={cat}>{cat}</option>
+        {[
+          'source',
+          'style',
+          'markup',
+          'config',
+          'documentation',
+          'build',
+          'test',
+          'media',
+          'dependency',
+          'other'
+        ].map((cat) => (
+          <option key={cat} value={cat}>
+            {cat}
+          </option>
         ))}
       </select>
 
-      <select 
-        value={selectedType || ''} 
-        onChange={e => onTypeChange((e.target.value as FileChangeType) || null)}
+      <select
+        value={selectedType || ''}
+        onChange={(e) => onTypeChange((e.target.value as FileChangeType) || null)}
       >
         <option value="">All Types</option>
-        {['add', 'change', 'unlink', 'addDir', 'unlinkDir'].map(type => (
-          <option key={type} value={type}>{type}</option>
+        {['add', 'change', 'unlink', 'addDir', 'unlinkDir'].map((type) => (
+          <option key={type} value={type}>
+            {type}
+          </option>
         ))}
       </select>
 
-      <input 
-        type="text" 
-        placeholder="Search files..." 
+      <input
+        type="text"
+        placeholder="Search files..."
         value={searchQuery}
-        onChange={e => onSearchChange(e.target.value)}
+        onChange={(e) => onSearchChange(e.target.value)}
       />
 
       <button className="nexus-filter-clear" onClick={onClear}>

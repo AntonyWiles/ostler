@@ -1,31 +1,70 @@
-import type { FileCategory } from '@shared/nexus-api';
+import type { FileCategory } from '@shared/nexus-api'
 
 /** Extension-to-category mapping */
 const EXTENSION_MAP: Record<string, FileCategory> = {
   // source
-  '.ts': 'source', '.tsx': 'source', '.js': 'source', '.jsx': 'source',
-  '.mjs': 'source', '.cjs': 'source', '.py': 'source', '.cpp': 'source',
-  '.c': 'source', '.h': 'source', '.hpp': 'source', '.rs': 'source',
-  '.go': 'source', '.java': 'source', '.cs': 'source', '.rb': 'source',
-  '.php': 'source', '.swift': 'source', '.kt': 'source',
+  '.ts': 'source',
+  '.tsx': 'source',
+  '.js': 'source',
+  '.jsx': 'source',
+  '.mjs': 'source',
+  '.cjs': 'source',
+  '.py': 'source',
+  '.cpp': 'source',
+  '.c': 'source',
+  '.h': 'source',
+  '.hpp': 'source',
+  '.rs': 'source',
+  '.go': 'source',
+  '.java': 'source',
+  '.cs': 'source',
+  '.rb': 'source',
+  '.php': 'source',
+  '.swift': 'source',
+  '.kt': 'source',
   // style
-  '.css': 'style', '.scss': 'style', '.less': 'style', '.sass': 'style',
+  '.css': 'style',
+  '.scss': 'style',
+  '.less': 'style',
+  '.sass': 'style',
   '.styl': 'style',
   // markup
-  '.html': 'markup', '.htm': 'markup', '.svg': 'markup', '.xml': 'markup',
-  '.xhtml': 'markup', '.vue': 'markup', '.svelte': 'markup',
+  '.html': 'markup',
+  '.htm': 'markup',
+  '.svg': 'markup',
+  '.xml': 'markup',
+  '.xhtml': 'markup',
+  '.vue': 'markup',
+  '.svelte': 'markup',
   // config
-  '.json': 'config', '.yaml': 'config', '.yml': 'config', '.toml': 'config',
-  '.ini': 'config', '.env': 'config', '.gitignore': 'config',
-  '.editorconfig': 'config', '.prettierrc': 'config', '.eslintrc': 'config',
+  '.json': 'config',
+  '.yaml': 'config',
+  '.yml': 'config',
+  '.toml': 'config',
+  '.ini': 'config',
+  '.env': 'config',
+  '.gitignore': 'config',
+  '.editorconfig': 'config',
+  '.prettierrc': 'config',
+  '.eslintrc': 'config',
   // documentation
-  '.md': 'documentation', '.txt': 'documentation', '.rst': 'documentation',
+  '.md': 'documentation',
+  '.txt': 'documentation',
+  '.rst': 'documentation',
   '.adoc': 'documentation',
   // media
-  '.png': 'media', '.jpg': 'media', '.jpeg': 'media', '.gif': 'media',
-  '.ico': 'media', '.webp': 'media', '.wav': 'media', '.mp3': 'media',
-  '.mp4': 'media', '.webm': 'media', '.ogg': 'media',
-};
+  '.png': 'media',
+  '.jpg': 'media',
+  '.jpeg': 'media',
+  '.gif': 'media',
+  '.ico': 'media',
+  '.webp': 'media',
+  '.wav': 'media',
+  '.mp3': 'media',
+  '.mp4': 'media',
+  '.webm': 'media',
+  '.ogg': 'media'
+}
 
 /**
  * Get the file extension from a path (lowercase, with dot).
@@ -33,8 +72,8 @@ const EXTENSION_MAP: Record<string, FileCategory> = {
  * @returns The file extension, e.g., '.ts', or an empty string if none.
  */
 export function getExtension(filePath: string): string {
-  const match = filePath.match(/\.[0-9a-z]+$/i);
-  return match ? match[0].toLowerCase() : '';
+  const match = filePath.match(/\.[0-9a-z]+$/i)
+  return match ? match[0].toLowerCase() : ''
 }
 
 /**
@@ -52,8 +91,8 @@ export function getExtension(filePath: string): string {
  * @returns The classified FileCategory.
  */
 export function classifyFile(relativePath: string): FileCategory {
-  const normalizedPath = relativePath.replace(/\\/g, '/');
-  const pathParts = normalizedPath.split('/');
+  const normalizedPath = relativePath.replace(/\\/g, '/')
+  const pathParts = normalizedPath.split('/')
 
   // 1. Dependency directories
   if (
@@ -62,7 +101,7 @@ export function classifyFile(relativePath: string): FileCategory {
     normalizedPath.startsWith('.venv/') ||
     normalizedPath.startsWith('venv/')
   ) {
-    return 'dependency';
+    return 'dependency'
   }
 
   // 2. Build directories
@@ -73,27 +112,27 @@ export function classifyFile(relativePath: string): FileCategory {
     normalizedPath.startsWith('.next/') ||
     normalizedPath.startsWith('target/')
   ) {
-    return 'build';
+    return 'build'
   }
 
   // 3. Test files/directories
   // Check if any directory or the filename contains 'test' or 'spec'
   const isTest = pathParts.some((part) => {
-    const lowerPart = part.toLowerCase();
+    const lowerPart = part.toLowerCase()
     // Exclude 'e2e' or similar specific matches if needed, but going with general 'test' and 'spec'
-    return lowerPart.includes('test') || lowerPart.includes('spec');
-  });
+    return lowerPart.includes('test') || lowerPart.includes('spec')
+  })
 
   if (isTest) {
-    return 'test';
+    return 'test'
   }
 
   // 4. Look up extension in EXTENSION_MAP
-  const extension = getExtension(normalizedPath);
+  const extension = getExtension(normalizedPath)
   if (extension && EXTENSION_MAP[extension]) {
-    return EXTENSION_MAP[extension];
+    return EXTENSION_MAP[extension]
   }
 
   // 5. Default
-  return 'other';
+  return 'other'
 }

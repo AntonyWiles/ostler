@@ -156,12 +156,7 @@ export interface HarnessProjectState {
 }
 
 export type HarnessEventType =
-  | 'session_start'
-  | 'session_end'
-  | 'task_claimed'
-  | 'task_complete'
-  | 'file_checkout'
-  | 'file_lock'
+  'session_start' | 'session_end' | 'task_claimed' | 'task_complete' | 'file_checkout' | 'file_lock'
 
 // ─── AI Types ───────────────────────────────────────────────────────────────
 
@@ -238,11 +233,7 @@ export interface NexusConfig {
 // ─── Notification Types ─────────────────────────────────────────────────────
 
 export type NotificationType =
-  | 'build_failure'
-  | 'large_changeset'
-  | 'agent_session_start'
-  | 'agent_session_end'
-  | 'info'
+  'build_failure' | 'large_changeset' | 'agent_session_start' | 'agent_session_end' | 'info'
 
 export interface NexusNotification {
   id: string

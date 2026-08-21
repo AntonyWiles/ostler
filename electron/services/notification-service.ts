@@ -11,7 +11,12 @@ export class NotificationService {
     private mainWindow: BrowserWindow
   ) {}
 
-  public notify(type: NotificationType, title: string, body: string, projectId: string | null): void {
+  public notify(
+    type: NotificationType,
+    title: string,
+    body: string,
+    projectId: string | null
+  ): void {
     if (!this.shouldNotify(type)) return
     if (this.isRateLimited(type)) return
 
@@ -42,7 +47,7 @@ export class NotificationService {
       projectId,
       timestamp: Date.now()
     }
-    
+
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.webContents.send(IPC_CHANNELS.ON_NOTIFICATION, payload)
     }
@@ -72,6 +77,6 @@ export class NotificationService {
     if (!lastTime) return false
 
     // 30 seconds rate limit
-    return (Date.now() - lastTime) < 30000
+    return Date.now() - lastTime < 30000
   }
 }

@@ -58,8 +58,14 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .nexus-settings-section h2 {
@@ -101,9 +107,9 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
-.nexus-settings-form-group input[type="text"],
-.nexus-settings-form-group input[type="password"],
-.nexus-settings-form-group input[type="number"],
+.nexus-settings-form-group input[type='text'],
+.nexus-settings-form-group input[type='password'],
+.nexus-settings-form-group input[type='number'],
 .nexus-settings-form-group select,
 .nexus-settings-form-group textarea {
   width: 100%;
@@ -115,9 +121,9 @@
   font-size: 0.95rem;
 }
 
-.nexus-settings-form-group input[type="text"]:focus,
-.nexus-settings-form-group input[type="password"]:focus,
-.nexus-settings-form-group input[type="number"]:focus,
+.nexus-settings-form-group input[type='text']:focus,
+.nexus-settings-form-group input[type='password']:focus,
+.nexus-settings-form-group input[type='number']:focus,
 .nexus-settings-form-group select:focus,
 .nexus-settings-form-group textarea:focus {
   outline: none;
@@ -129,7 +135,7 @@
   resize: vertical;
 }
 
-.nexus-settings-form-group input[type="range"] {
+.nexus-settings-form-group input[type='range'] {
   width: 100%;
   cursor: pointer;
 }
@@ -172,19 +178,19 @@
   right: 0;
   bottom: 0;
   background-color: var(--bg-input, #3c3c3c);
-  transition: .4s;
+  transition: 0.4s;
   border-radius: 20px;
 }
 
 .nexus-settings-slider:before {
   position: absolute;
-  content: "";
+  content: '';
   height: 16px;
   width: 16px;
   left: 2px;
   bottom: 2px;
   background-color: white;
-  transition: .4s;
+  transition: 0.4s;
   border-radius: 50%;
 }
 

@@ -1,4 +1,9 @@
-import type { WatchedProject, GitProjectState, HarnessProjectState, EventStats } from '@shared/nexus-api'
+import type {
+  WatchedProject,
+  GitProjectState,
+  HarnessProjectState,
+  EventStats
+} from '@shared/nexus-api'
 
 export interface AIProjectContext {
   name: string
@@ -66,14 +71,14 @@ export class AIContextBuilder {
         activeAgentSessions,
         pendingTasks,
         healthStatus,
-        lastActivity: p.lastActivity ? new Date(p.lastActivity).toISOString() : null,
+        lastActivity: p.lastActivity ? new Date(p.lastActivity).toISOString() : null
       }
     })
 
     this.cachedContext = {
       projects: projectContexts,
       recentEventsSummary: `Monitoring ${projects.length} project(s).`,
-      timestamp: new Date().toISOString(),
+      timestamp: new Date().toISOString()
     }
     this.lastBuildTime = now
 

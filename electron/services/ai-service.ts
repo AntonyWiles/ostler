@@ -1,6 +1,12 @@
 import { BrowserWindow } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
-import type { AIMessage, AIConversation, NexusConfig, AIStreamChunk, AIConnectionTest } from '@shared/nexus-api'
+import type {
+  AIMessage,
+  AIConversation,
+  NexusConfig,
+  AIStreamChunk,
+  AIConnectionTest
+} from '@shared/nexus-api'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIContextBuilder } from './ai-context-builder'
@@ -21,7 +27,11 @@ export class AIService {
     this.mainWindow = win
   }
 
-  async sendMessage(conversationId: string, userMessage: string, projectScope: string | null): Promise<void> {
+  async sendMessage(
+    conversationId: string,
+    userMessage: string,
+    projectScope: string | null
+  ): Promise<void> {
     try {
       const conv = this.database.getConversation(conversationId)
       if (!conv) throw new Error('Conversation not found')
@@ -45,10 +55,16 @@ export class AIService {
         ? config.projects.filter((p) => p.id === projectScope)
         : config.projects
 
-      const context = this.contextBuilder.buildContext(filteredProjects, new Map(), new Map(), new Map())
+      const context = this.contextBuilder.buildContext(
+        filteredProjects,
+        new Map(),
+        new Map(),
+        new Map()
+      )
       const systemPrompt = this.contextBuilder.buildSystemPrompt(
         context,
-        config.ai.systemPrompt || 'You are Nexus, an AI assistant for project management and monitoring.'
+        config.ai.systemPrompt ||
+          'You are Nexus, an AI assistant for project management and monitoring.'
       )
 
       const messagesForAI = [
@@ -110,7 +126,11 @@ export class AIService {
     if (!config.ai.apiKey) {
       throw new Error('API Key is missing')
     }
-    const provider = createProvider(config.ai.provider || 'openai', config.ai.baseUrl || '', config.ai.apiKey)
+    const provider = createProvider(
+      config.ai.provider || 'openai',
+      config.ai.baseUrl || '',
+      config.ai.apiKey
+    )
     return provider.testConnection(config.ai.model || 'gpt-4o')
   }
 

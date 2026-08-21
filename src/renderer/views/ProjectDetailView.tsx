@@ -1,86 +1,86 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
-import { format, formatDistanceToNow } from 'date-fns';
+import React, { useState, useEffect, useCallback } from 'react'
+import { useParams } from 'react-router-dom'
+import { format, formatDistanceToNow } from 'date-fns'
 import {
   WatchedProject,
   GitProjectState,
   HarnessProjectState,
   WatchEvent,
-  GitCommit,
-} from '@shared/nexus-api';
-import { useNexus } from '../context/NexusContext';
-import './ProjectDetailView.css';
+  GitCommit
+} from '@shared/nexus-api'
+import { useNexus } from '../context/NexusContext'
+import './ProjectDetailView.css'
 
 export function ProjectDetailView() {
-  const { id } = useParams<{ id: string }>();
-  const { projects, refreshProjects } = useNexus();
+  const { id } = useParams<{ id: string }>()
+  const { projects, refreshProjects } = useNexus()
 
-  const [project, setProject] = useState<WatchedProject | null>(null);
-  const [gitState, setGitState] = useState<GitProjectState | null>(null);
-  const [recentCommits, setRecentCommits] = useState<GitCommit[]>([]);
-  const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null);
-  const [activities, setActivities] = useState<WatchEvent[]>([]);
+  const [project, setProject] = useState<WatchedProject | null>(null)
+  const [gitState, setGitState] = useState<GitProjectState | null>(null)
+  const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
+  const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
+  const [activities, setActivities] = useState<WatchEvent[]>([])
 
-  const [notes, setNotes] = useState('');
-  const [isEditingNotes, setIsEditingNotes] = useState(false);
+  const [notes, setNotes] = useState('')
+  const [isEditingNotes, setIsEditingNotes] = useState(false)
 
   const loadProjectData = useCallback(async () => {
-    if (!id) return;
-    const found = projects.find((p) => p.id === id);
+    if (!id) return
+    const found = projects.find((p) => p.id === id)
     if (found) {
-      setProject(found);
+      setProject(found)
       if (!isEditingNotes) {
-        setNotes(found.notes || '');
+        setNotes(found.notes || '')
       }
     }
 
     try {
-      const gitRes = await window.nexusAPI.getGitState(id);
+      const gitRes = await window.nexusAPI.getGitState(id)
       if (gitRes.ok) {
-        setGitState(gitRes.value);
-        setRecentCommits(gitRes.value.recentCommits || []);
+        setGitState(gitRes.value)
+        setRecentCommits(gitRes.value.recentCommits || [])
       }
 
-      const harnessRes = await window.nexusAPI.getHarnessState(id);
+      const harnessRes = await window.nexusAPI.getHarnessState(id)
       if (harnessRes.ok) {
-        setHarnessState(harnessRes.value);
+        setHarnessState(harnessRes.value)
       }
 
-      const eventsRes = await window.nexusAPI.getRecentEvents({ projectId: id, limit: 50 });
+      const eventsRes = await window.nexusAPI.getRecentEvents({ projectId: id, limit: 50 })
       if (eventsRes.ok) {
-        setActivities(eventsRes.value);
+        setActivities(eventsRes.value)
       }
     } catch (e) {
-      console.error('Failed to load project details', e);
+      console.error('Failed to load project details', e)
     }
-  }, [id, projects, isEditingNotes]);
+  }, [id, projects, isEditingNotes])
 
   useEffect(() => {
     if (id) {
-      loadProjectData();
-      const interval = setInterval(loadProjectData, 15000);
-      return () => clearInterval(interval);
+      loadProjectData()
+      const interval = setInterval(loadProjectData, 15000)
+      return () => clearInterval(interval)
     }
-  }, [id, loadProjectData]);
+  }, [id, loadProjectData])
 
   const handleSaveNotes = async () => {
     if (project) {
-      const res = await window.nexusAPI.updateProject(project.id, { notes });
+      const res = await window.nexusAPI.updateProject(project.id, { notes })
       if (res.ok) {
-        setProject(res.value);
-        refreshProjects();
+        setProject(res.value)
+        refreshProjects()
       }
-      setIsEditingNotes(false);
+      setIsEditingNotes(false)
     }
-  };
+  }
 
   const handleOpenInExplorer = () => {
     if (project) {
-      window.nexusAPI.openInExplorer(project.path);
+      window.nexusAPI.openInExplorer(project.path)
     }
-  };
+  }
 
-  if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>;
+  if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
 
   return (
     <div className="nexus-project-detail-container">
@@ -122,8 +122,8 @@ export function ProjectDetailView() {
                 </button>
                 <button
                   onClick={() => {
-                    setNotes(project.notes || '');
-                    setIsEditingNotes(false);
+                    setNotes(project.notes || '')
+                    setIsEditingNotes(false)
                   }}
                 >
                   Cancel
@@ -131,7 +131,10 @@ export function ProjectDetailView() {
               </div>
             </div>
           ) : (
-            <div className="nexus-project-detail-notes-display" onClick={() => setIsEditingNotes(true)}>
+            <div
+              className="nexus-project-detail-notes-display"
+              onClick={() => setIsEditingNotes(true)}
+            >
               {project.notes ? (
                 <p>{project.notes}</p>
               ) : (
@@ -149,7 +152,8 @@ export function ProjectDetailView() {
             {gitState && gitState.isGitRepo ? (
               <div className="nexus-project-detail-git">
                 <div className="nexus-project-detail-git-branch">
-                  <span className="nexus-project-detail-icon">ᚠ</span> {gitState.currentBranch || 'N/A'}
+                  <span className="nexus-project-detail-icon">ᚠ</span>{' '}
+                  {gitState.currentBranch || 'N/A'}
                 </div>
 
                 <div className="nexus-project-detail-git-stats">
@@ -225,7 +229,9 @@ export function ProjectDetailView() {
                       <li key={s.id}>
                         <div className="nexus-project-detail-session-info">
                           <strong>{s.title}</strong>
-                          <span className="nexus-project-detail-session-status">{s.statusNote || 'Running'}</span>
+                          <span className="nexus-project-detail-session-status">
+                            {s.statusNote || 'Running'}
+                          </span>
                         </div>
                       </li>
                     ))}
@@ -296,9 +302,7 @@ export function ProjectDetailView() {
               </div>
               <div className="nexus-project-detail-stat-box">
                 <span className="label">Watcher Status</span>
-                <span className="value status-active">
-                  {project.enabled ? 'Active' : 'Paused'}
-                </span>
+                <span className="value status-active">{project.enabled ? 'Active' : 'Paused'}</span>
               </div>
             </div>
 
@@ -344,14 +348,9 @@ export function ProjectDetailView() {
               <div className="nexus-project-detail-activity-feed">
                 {activities.map((a, i) => (
                   <div key={a.id || i} className="nexus-project-detail-activity-item">
-                    <div
-                      className={`nexus-project-detail-activity-icon type-${a.type}`}
-                    ></div>
+                    <div className={`nexus-project-detail-activity-icon type-${a.type}`}></div>
                     <div className="nexus-project-detail-activity-content">
-                      <div
-                        className="nexus-project-detail-activity-path"
-                        title={a.relativePath}
-                      >
+                      <div className="nexus-project-detail-activity-path" title={a.relativePath}>
                         {a.relativePath}
                       </div>
                       <div className="nexus-project-detail-activity-meta">
@@ -371,5 +370,5 @@ export function ProjectDetailView() {
         </div>
       </div>
     </div>
-  );
+  )
 }

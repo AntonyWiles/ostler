@@ -1,8 +1,8 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { v4 as uuidv4 } from 'uuid';
-import { NexusConfig, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api';
-import { encryptApiKey, decryptApiKey } from './safe-storage';
+import * as fs from 'fs'
+import * as path from 'path'
+import { v4 as uuidv4 } from 'uuid'
+import { NexusConfig, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api'
+import { encryptApiKey, decryptApiKey } from './safe-storage'
 
 const PROJECT_COLORS = [
   '#3b82f6', // blue
@@ -14,8 +14,8 @@ const PROJECT_COLORS = [
   '#06b6d4', // cyan
   '#f97316', // orange
   '#84cc16', // lime
-  '#6366f1', // indigo
-];
+  '#6366f1' // indigo
+]
 
 /**
  * Deeply merges source into target.
@@ -24,43 +24,49 @@ const PROJECT_COLORS = [
  * @param source The source object.
  * @returns A new merged object.
  */
-function deepMerge<T = any>(target: any, source: any): T {
-  if (target === null || target === undefined) return source;
-  if (source === null || source === undefined) return target;
-  
+function deepMerge<T = unknown>(target: unknown, source: unknown): T {
+  if (target === null || target === undefined) return source as T
+  if (source === null || source === undefined) return target as T
+
   if (typeof target !== 'object' || typeof source !== 'object') {
-    return source !== undefined ? source : target;
+    return (source !== undefined ? source : target) as T
   }
-  
+
   if (Array.isArray(target) && Array.isArray(source)) {
-    return source as unknown as T; // Replace arrays
+    return source as unknown as T // Replace arrays
   }
-  
-  const result = { ...target };
-  for (const key of Object.keys(source)) {
-    if (source[key] instanceof Object && !Array.isArray(source[key]) && target[key] !== undefined) {
-      result[key] = deepMerge(target[key], source[key]);
+
+  const targetObj = target as Record<string, unknown>
+  const sourceObj = source as Record<string, unknown>
+  const result: Record<string, unknown> = { ...targetObj }
+  for (const key of Object.keys(sourceObj)) {
+    if (
+      sourceObj[key] instanceof Object &&
+      !Array.isArray(sourceObj[key]) &&
+      targetObj[key] !== undefined
+    ) {
+      result[key] = deepMerge(targetObj[key], sourceObj[key])
     } else {
-      result[key] = source[key];
+      result[key] = sourceObj[key]
     }
   }
-  return result as T;
+  return result as T
 }
 
 /**
  * A JSON-based configuration store for Nexus Dashboard.
  */
 export class ConfigStore {
-  private configPath: string;
-  private config: NexusConfig;
+  private configPath: string
+  private config: NexusConfig
 
   /**
    * Initializes the ConfigStore.
    * @param configPath The absolute path where the config JSON should be stored.
    */
   constructor(configPath: string) {
-    this.configPath = configPath;
-    this.config = this.load();
+    this.configPath = configPath
+    this.config = this.load()
   }
 
   /**
@@ -69,25 +75,25 @@ export class ConfigStore {
    */
   private load(): NexusConfig {
     if (!fs.existsSync(this.configPath)) {
-      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG);
-      this.save();
-      return this.config;
+      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      this.save()
+      return this.config
     }
 
     try {
-      const data = fs.readFileSync(this.configPath, 'utf-8');
-      const parsed = JSON.parse(data) as Partial<NexusConfig>;
-      
+      const data = fs.readFileSync(this.configPath, 'utf-8')
+      const parsed = JSON.parse(data) as Partial<NexusConfig>
+
       // Decrypt API key if present
       if (parsed.ai?.apiKey) {
-        parsed.ai.apiKey = decryptApiKey(parsed.ai.apiKey);
+        parsed.ai.apiKey = decryptApiKey(parsed.ai.apiKey)
       }
-      
+
       // Merge with defaults to ensure all fields exist
-      return deepMerge<NexusConfig>(DEFAULT_CONFIG, parsed);
+      return deepMerge<NexusConfig>(DEFAULT_CONFIG, parsed)
     } catch (error) {
-      console.error('Failed to load config, falling back to default:', error);
-      return deepMerge<NexusConfig>({}, DEFAULT_CONFIG);
+      console.error('Failed to load config, falling back to default:', error)
+      return deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
     }
   }
 
@@ -96,25 +102,25 @@ export class ConfigStore {
    */
   private save(): void {
     try {
-      const configToSave = deepMerge<NexusConfig>({}, this.config);
-      
+      const configToSave = deepMerge<NexusConfig>({}, this.config)
+
       // Encrypt API key before saving
       if (configToSave.ai?.apiKey) {
-        configToSave.ai.apiKey = encryptApiKey(configToSave.ai.apiKey);
+        configToSave.ai.apiKey = encryptApiKey(configToSave.ai.apiKey)
       }
 
-      const tempPath = `${this.configPath}.tmp`;
-      const dir = path.dirname(this.configPath);
-      
+      const tempPath = `${this.configPath}.tmp`
+      const dir = path.dirname(this.configPath)
+
       if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
+        fs.mkdirSync(dir, { recursive: true })
       }
 
-      fs.writeFileSync(tempPath, JSON.stringify(configToSave, null, 2), 'utf-8');
-      fs.renameSync(tempPath, this.configPath);
+      fs.writeFileSync(tempPath, JSON.stringify(configToSave, null, 2), 'utf-8')
+      fs.renameSync(tempPath, this.configPath)
     } catch (error) {
-      console.error('Failed to save config:', error);
-      throw error;
+      console.error('Failed to save config:', error)
+      throw error
     }
   }
 
@@ -123,7 +129,7 @@ export class ConfigStore {
    * @returns The current NexusConfig.
    */
   public get(): NexusConfig {
-    return this.config;
+    return this.config
   }
 
   /**
@@ -132,9 +138,9 @@ export class ConfigStore {
    * @returns The newly updated NexusConfig.
    */
   public update(updates: Partial<NexusConfig>): NexusConfig {
-    this.config = deepMerge<NexusConfig>(this.config, updates);
-    this.save();
-    return this.config;
+    this.config = deepMerge<NexusConfig>(this.config, updates)
+    this.save()
+    return this.config
   }
 
   /**
@@ -142,7 +148,7 @@ export class ConfigStore {
    * @returns An array of WatchedProject.
    */
   public getProjects(): WatchedProject[] {
-    return this.config.projects;
+    return this.config.projects
   }
 
   /**
@@ -153,11 +159,11 @@ export class ConfigStore {
    */
   public addProject(projectPath: string, name: string): WatchedProject {
     if (!fs.existsSync(projectPath)) {
-      throw new Error(`Project path does not exist: ${projectPath}`);
+      throw new Error(`Project path does not exist: ${projectPath}`)
     }
 
-    const color = PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)];
-    
+    const color = PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
+
     const newProject: WatchedProject = {
       id: uuidv4(),
       name,
@@ -168,12 +174,12 @@ export class ConfigStore {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
-    };
+      lastActivity: null
+    }
 
-    this.config.projects.push(newProject);
-    this.save();
-    return newProject;
+    this.config.projects.push(newProject)
+    this.save()
+    return newProject
   }
 
   /**
@@ -181,10 +187,10 @@ export class ConfigStore {
    * @param id The ID of the project to remove.
    */
   public removeProject(id: string): void {
-    const index = this.config.projects.findIndex(p => p.id === id);
+    const index = this.config.projects.findIndex((p) => p.id === id)
     if (index !== -1) {
-      this.config.projects.splice(index, 1);
-      this.save();
+      this.config.projects.splice(index, 1)
+      this.save()
     }
   }
 
@@ -195,13 +201,13 @@ export class ConfigStore {
    * @returns The updated WatchedProject.
    */
   public updateProject(id: string, updates: Partial<WatchedProject>): WatchedProject {
-    const project = this.config.projects.find(p => p.id === id);
+    const project = this.config.projects.find((p) => p.id === id)
     if (!project) {
-      throw new Error(`Project with ID ${id} not found`);
+      throw new Error(`Project with ID ${id} not found`)
     }
 
-    Object.assign(project, updates);
-    this.save();
-    return project;
+    Object.assign(project, updates)
+    this.save()
+    return project
   }
 }

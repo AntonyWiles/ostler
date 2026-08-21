@@ -13,8 +13,7 @@ import { isWatchedProject } from './paths'
 
 let mainWindow: BrowserWindow | null = null
 
-const isDev =
-  process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
+const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
 import * as fs from 'fs'
 
@@ -331,17 +330,14 @@ function registerHandlers(): void {
     }
   })
 
-  ipcMain.handle(
-    IPC_CHANNELS.GET_GIT_LOG,
-    async (_event, projectId: string, limit: number) => {
-      try {
-        const commits = await gitReader.getLog(projectId, limit)
-        return { ok: true, value: commits }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
+  ipcMain.handle(IPC_CHANNELS.GET_GIT_LOG, async (_event, projectId: string, limit: number) => {
+    try {
+      const commits = await gitReader.getLog(projectId, limit)
+      return { ok: true, value: commits }
+    } catch (e) {
+      return { ok: false, error: String(e) }
     }
-  )
+  })
 
   // --- Harness ---
   ipcMain.handle(IPC_CHANNELS.GET_HARNESS_STATE, async (_event, projectId: string) => {
@@ -432,17 +428,14 @@ function registerHandlers(): void {
     }
   })
 
-  ipcMain.handle(
-    IPC_CHANNELS.UPDATE_CONFIG,
-    async (_event, updates: Record<string, unknown>) => {
-      try {
-        const config = configStore.update(updates)
-        return { ok: true, value: config }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
+  ipcMain.handle(IPC_CHANNELS.UPDATE_CONFIG, async (_event, updates: Record<string, unknown>) => {
+    try {
+      const config = configStore.update(updates)
+      return { ok: true, value: config }
+    } catch (e) {
+      return { ok: false, error: String(e) }
     }
-  )
+  })
 
   // --- System ---
   ipcMain.handle(IPC_CHANNELS.OPEN_IN_EXPLORER, async (_event, path: string) => {

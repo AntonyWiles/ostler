@@ -1,4 +1,4 @@
-import { safeStorage } from 'electron';
+import { safeStorage } from 'electron'
 
 /**
  * Checks if Electron's safeStorage is available.
@@ -6,9 +6,9 @@ import { safeStorage } from 'electron';
  */
 export function isEncryptionAvailable(): boolean {
   try {
-    return safeStorage.isEncryptionAvailable();
-  } catch (e) {
-    return false;
+    return safeStorage.isEncryptionAvailable()
+  } catch {
+    return false
   }
 }
 
@@ -19,12 +19,12 @@ export function isEncryptionAvailable(): boolean {
  * @returns {string} The encrypted API key encoded as base64, or the original key if encryption is unavailable.
  */
 export function encryptApiKey(key: string): string {
-  if (!key) return key;
+  if (!key) return key
   if (!isEncryptionAvailable()) {
-    console.warn('safeStorage is not available. API key will be stored in plain text.');
-    return key;
+    console.warn('safeStorage is not available. API key will be stored in plain text.')
+    return key
   }
-  return safeStorage.encryptString(key).toString('base64');
+  return safeStorage.encryptString(key).toString('base64')
 }
 
 /**
@@ -34,16 +34,16 @@ export function encryptApiKey(key: string): string {
  * @returns {string} The decrypted API key.
  */
 export function decryptApiKey(encrypted: string): string {
-  if (!encrypted) return encrypted;
+  if (!encrypted) return encrypted
   if (!isEncryptionAvailable()) {
-    console.warn('safeStorage is not available. Assuming API key is in plain text.');
-    return encrypted;
+    console.warn('safeStorage is not available. Assuming API key is in plain text.')
+    return encrypted
   }
   try {
-    const buffer = Buffer.from(encrypted, 'base64');
-    return safeStorage.decryptString(buffer);
+    const buffer = Buffer.from(encrypted, 'base64')
+    return safeStorage.decryptString(buffer)
   } catch (err) {
-    console.error('Failed to decrypt API key, returning original string', err);
-    return encrypted;
+    console.error('Failed to decrypt API key, returning original string', err)
+    return encrypted
   }
 }

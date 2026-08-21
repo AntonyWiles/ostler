@@ -1,12 +1,12 @@
-import React from 'react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { NexusProvider } from './context/NexusContext';
-import { MainLayout } from './layouts/MainLayout';
-import { DashboardView } from './views/DashboardView';
-import { TimelineView } from './views/TimelineView';
-import { AIChatView } from './views/AIChatView';
-import { SettingsView } from './views/SettingsView';
-import { ProjectDetailView } from './views/ProjectDetailView';
+import React from 'react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { NexusProvider } from './context/NexusContext'
+import { MainLayout } from './layouts/MainLayout'
+import { DashboardView } from './views/DashboardView'
+import { TimelineView } from './views/TimelineView'
+import { AIChatView } from './views/AIChatView'
+import { SettingsView } from './views/SettingsView'
+import { ProjectDetailView } from './views/ProjectDetailView'
 
 export function App() {
   return (
@@ -23,5 +23,5 @@ export function App() {
         </Routes>
       </MemoryRouter>
     </NexusProvider>
-  );
+  )
 }

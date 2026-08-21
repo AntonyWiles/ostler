@@ -1,12 +1,21 @@
-import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS, NexusAPI } from '@shared/nexus-api';
+import { contextBridge, ipcRenderer } from 'electron'
+import {
+  IPC_CHANNELS,
+  NexusAPI,
+  WatchEvent,
+  AIStreamChunk,
+  ProjectStateUpdate,
+  NexusNotification
+} from '@shared/nexus-api'
 
 const api: NexusAPI = {
   // --- Projects ---
   getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
   addProject: (path, name) => ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT, path, name),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
-  updateProject: (id, updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates),
+  updateProject(id, updates) {
+    return ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates)
+  },
   browseForFolder: () => ipcRenderer.invoke(IPC_CHANNELS.BROWSE_FOR_FOLDER),
 
   // --- Watcher ---
@@ -16,7 +25,8 @@ const api: NexusAPI = {
 
   // --- Events ---
   getRecentEvents: (options) => ipcRenderer.invoke(IPC_CHANNELS.GET_RECENT_EVENTS, options),
-  getEventStats: (projectId, windowMs) => ipcRenderer.invoke(IPC_CHANNELS.GET_EVENT_STATS, projectId, windowMs),
+  getEventStats: (projectId, windowMs) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_EVENT_STATS, projectId, windowMs),
   exportEvents: (options) => ipcRenderer.invoke(IPC_CHANNELS.EXPORT_EVENTS, options),
 
   // --- Git ---
@@ -27,7 +37,8 @@ const api: NexusAPI = {
   getHarnessState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_STATE, projectId),
 
   // --- AI Chat ---
-  sendMessage: (conversationId, message, projectScope) => ipcRenderer.invoke(IPC_CHANNELS.SEND_MESSAGE, conversationId, message, projectScope),
+  sendMessage: (conversationId, message, projectScope) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEND_MESSAGE, conversationId, message, projectScope),
   getConversations: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATIONS),
   getConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATION, id),
   createConversation: (title) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_CONVERSATION, title),
@@ -45,25 +56,25 @@ const api: NexusAPI = {
 
   // --- Subscriptions ---
   onWatchEvent: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
-    ipcRenderer.on(IPC_CHANNELS.ON_WATCH_EVENT, handler);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_WATCH_EVENT, handler);
+    const handler = (_event: Electron.IpcRendererEvent, data: WatchEvent) => callback(data)
+    ipcRenderer.on(IPC_CHANNELS.ON_WATCH_EVENT, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_WATCH_EVENT, handler)
   },
   onAIStreamChunk: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
-    ipcRenderer.on(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler);
+    const handler = (_event: Electron.IpcRendererEvent, data: AIStreamChunk) => callback(data)
+    ipcRenderer.on(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler)
   },
   onProjectStateChange: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
-    ipcRenderer.on(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler);
+    const handler = (_event: Electron.IpcRendererEvent, data: ProjectStateUpdate) => callback(data)
+    ipcRenderer.on(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler)
   },
   onNotification: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: any) => callback(data);
-    ipcRenderer.on(IPC_CHANNELS.ON_NOTIFICATION, handler);
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_NOTIFICATION, handler);
+    const handler = (_event: Electron.IpcRendererEvent, data: NexusNotification) => callback(data)
+    ipcRenderer.on(IPC_CHANNELS.ON_NOTIFICATION, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_NOTIFICATION, handler)
   }
-};
+}
 
-contextBridge.exposeInMainWorld('nexusAPI', api);
+contextBridge.exposeInMainWorld('nexusAPI', api)
