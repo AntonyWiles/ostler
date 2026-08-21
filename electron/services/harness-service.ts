@@ -303,6 +303,110 @@ export class HarnessService {
     await launchLowIntegrityTerminal(this.dataDir, session.workspace.worktreePath)
   }
 
+  /**
+   * Human-confirmed: brings a session's branch into the project's real
+   * working tree with `git merge --no-ff`. This is the one place besides
+   * workspace provisioning that this service writes to the project's actual
+   * Git state, and the only place it ever touches the human's own checked-
+   * out branch - so it refuses outright if that working tree isn't clean,
+   * and cleanly aborts (never leaves conflict markers in the human's files)
+   * if the merge itself conflicts.
+   */
+  async mergeSessionWorkspace(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = this.requireSession(state, sessionId)
+    if (!session.workspace) {
+      throw new Error('This session has no workspace to merge (the project is not a Git repo)')
+    }
+    const { branchName, worktreePath, baseBranch } = session.workspace
+
+    const git = simpleGit(project.path)
+    const status = await git.status()
+    if (!status.isClean()) {
+      throw new Error(
+        `Cannot merge: the project's working tree has uncommitted changes. Commit or stash them first, then try again.`
+      )
+    }
+    const currentBranch = (await git.branch()).current
+    if (currentBranch !== baseBranch) {
+      throw new Error(
+        `Cannot merge: the project is currently on "${currentBranch}", but this session forked from "${baseBranch}". Check out "${baseBranch}" first.`
+      )
+    }
+
+    try {
+      await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
+    } catch (error) {
+      try {
+        await git.raw(['merge', '--abort'])
+      } catch {
+        // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
+      }
+      throw new Error(
+        `Merge conflict bringing "${branchName}" into "${baseBranch}" - aborted automatically, the project's working tree is unchanged. Resolve manually with a normal git merge if you want this session's work. (${error instanceof Error ? error.message : String(error)})`
+      )
+    }
+
+    await this.removeWorktreeAndBranch(git, worktreePath, branchName)
+
+    let updated: StoredSession | undefined
+    this.mutate(project, (next) => {
+      updated = this.requireSession(next, sessionId)
+      updated.status = 'done'
+      updated.statusNote = `Merged into ${baseBranch}`
+      updated.lastUpdate = new Date().toISOString()
+    })
+    if (!updated) throw new Error('Session update failed')
+    this.recordEvent(project, 'session_end', updated, `Merged session "${updated.title}" into ${baseBranch}`)
+    return this.toSession(updated)
+  }
+
+  /**
+   * Human-confirmed: discards a session's branch and worktree without
+   * merging anything. Nothing the agent did ever reaches the real project.
+   */
+  async discardSessionWorkspace(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = this.requireSession(state, sessionId)
+    if (!session.workspace) {
+      throw new Error('This session has no workspace to discard (the project is not a Git repo)')
+    }
+    const { branchName, worktreePath } = session.workspace
+
+    const git = simpleGit(project.path)
+    await this.removeWorktreeAndBranch(git, worktreePath, branchName)
+
+    let updated: StoredSession | undefined
+    this.mutate(project, (next) => {
+      updated = this.requireSession(next, sessionId)
+      updated.status = 'done'
+      updated.statusNote = 'Discarded'
+      updated.lastUpdate = new Date().toISOString()
+    })
+    if (!updated) throw new Error('Session update failed')
+    this.recordEvent(project, 'session_end', updated, `Discarded session "${updated.title}"`)
+    return this.toSession(updated)
+  }
+
+  private async removeWorktreeAndBranch(
+    git: ReturnType<typeof simpleGit>,
+    worktreePath: string,
+    branchName: string
+  ): Promise<void> {
+    try {
+      await git.raw(['worktree', 'remove', worktreePath, '--force'])
+    } catch (error) {
+      throw new Error(
+        `Failed to remove the session's worktree: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+    try {
+      await git.raw(['branch', '-D', branchName])
+    } catch {
+      // The branch may already be gone (e.g. worktree remove pruned it on some git versions) - not fatal.
+    }
+  }
+
   updateSession(
     project: WatchedProject,
     sessionId: string,

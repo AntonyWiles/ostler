@@ -423,6 +423,8 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_OPEN_SESSION_TERMINAL: 'nexus:harness-open-session-terminal',
+  HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
+  HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -526,6 +528,18 @@ export interface NexusAPI {
    * too - see docs/proposals/spike-a1-low-integrity.md.
    */
   openHarnessSessionTerminal(projectId: string, sessionId: string): Promise<Result<void>>
+  /**
+   * Human-confirmed: merges a session's branch into the project's real
+   * working tree (`git merge --no-ff`). Refuses if the project's working
+   * tree is dirty or on the wrong branch; cleanly aborts (never leaves
+   * conflict markers) if the merge itself conflicts.
+   */
+  mergeHarnessSessionWorkspace(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /** Human-confirmed: discards a session's branch/worktree without merging anything. */
+  discardHarnessSessionWorkspace(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessSession>>
   forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
 
   // --- AI Chat ---

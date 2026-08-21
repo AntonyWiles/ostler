@@ -485,6 +485,47 @@ export function ProjectDetailView() {
                             Open sandboxed terminal
                           </button>
                         )}
+                        {s.workspace && (
+                          <button
+                            type="button"
+                            disabled={harnessBusy}
+                            className="nexus-harness-small-button"
+                            title={`git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`}
+                            onClick={() => {
+                              if (
+                                !confirm(
+                                  `Merge "${s.workspace!.branchName}" into "${s.workspace!.baseBranch}"? This brings the agent's committed work into the real project.`
+                                )
+                              )
+                                return
+                              runHarnessAction(() =>
+                                window.nexusAPI.mergeHarnessSessionWorkspace(id!, s.id)
+                              )
+                            }}
+                          >
+                            Merge to {s.workspace.baseBranch}
+                          </button>
+                        )}
+                        {s.workspace && (
+                          <button
+                            type="button"
+                            disabled={harnessBusy}
+                            className="nexus-harness-small-button nexus-harness-danger"
+                            onClick={() => {
+                              if (
+                                !confirm(
+                                  `Discard "${s.workspace!.branchName}"? Nothing this session did will reach the project.`
+                                )
+                              )
+                                return
+                              runHarnessAction(() =>
+                                window.nexusAPI.discardHarnessSessionWorkspace(id!, s.id)
+                              )
+                            }}
+                          >
+                            Discard workspace
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={harnessBusy}

@@ -285,4 +285,100 @@ describe('harness-service.ts session workspaces', () => {
       }
     }
   )
+
+  it('merges a session workspace into the real project working tree', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'brand new\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    const merged = await service.mergeSessionWorkspace(project, session.id)
+
+    expect(merged.statusNote).toBe(`Merged into ${workspace.baseBranch}`)
+    expect(service.getState(project).activeSessions).toHaveLength(0)
+    // Windows Git may normalize line endings on checkout (core.autocrlf) - content match matters, not the exact bytes.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe('agent edit')
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'new-file.ts'), 'utf8').trim()).toBe(
+      'brand new'
+    )
+
+    const projectGit = simpleGit(projectDir)
+    const branches = await projectGit.branch()
+    expect(branches.all).not.toContain(workspace.branchName)
+    expect(fs.existsSync(workspace.worktreePath)).toBe(false)
+  })
+
+  it('refuses to merge when the project working tree has uncommitted changes', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    // The human has uncommitted changes of their own sitting in the real project.
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human is mid-edit\n')
+
+    await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
+      /uncommitted changes/
+    )
+
+    // Nothing should have moved - the human's uncommitted edit is untouched, session still active.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe(
+      'human is mid-edit\n'
+    )
+    expect(service.getState(project).activeSessions).toHaveLength(1)
+  })
+
+  it('aborts cleanly on a real merge conflict, leaving the project working tree untouched', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'agent version\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    // The human commits a conflicting change to the same line on the base branch.
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human version\n')
+    const projectGit = simpleGit(projectDir)
+    await projectGit.add('.')
+    await projectGit.commit('human change')
+
+    await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
+      /Merge conflict/
+    )
+
+    // The abort must be clean: no conflict markers, human's committed content intact, no merge in progress.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe(
+      'human version'
+    )
+    const status = await projectGit.status()
+    expect(status.isClean()).toBe(true)
+    expect(status.conflicted).toHaveLength(0)
+    // The session and its workspace survive a failed merge - nothing was destroyed.
+    expect(service.getState(project).activeSessions).toHaveLength(1)
+    expect(fs.existsSync(workspace.worktreePath)).toBe(true)
+  })
+
+  it('discards a session workspace without merging anything', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'should never land\n')
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    const discarded = await service.discardSessionWorkspace(project, session.id)
+
+    expect(discarded.statusNote).toBe('Discarded')
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+    expect(fs.existsSync(workspace.worktreePath)).toBe(false)
+    const projectGit = simpleGit(projectDir)
+    const branches = await projectGit.branch()
+    expect(branches.all).not.toContain(workspace.branchName)
+  })
 })

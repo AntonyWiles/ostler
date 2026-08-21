@@ -558,6 +558,34 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const session = await harnessService.mergeSessionWorkspace(project, sessionId)
+        notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const session = await harnessService.discardSessionWorkspace(project, sessionId)
+        notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE,
     async (_event, projectId: string, relativePath: string) => {
       try {
