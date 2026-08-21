@@ -6,6 +6,7 @@ import {
   GitProjectState,
   HarnessReport,
   HarnessProjectState,
+  HarnessSessionDiff,
   WatchEvent,
   GitCommit
 } from '@shared/nexus-api'
@@ -33,6 +34,8 @@ export function ProjectDetailView() {
   const [tokenCopied, setTokenCopied] = useState(false)
   const [harnessError, setHarnessError] = useState<string | null>(null)
   const [harnessBusy, setHarnessBusy] = useState(false)
+  const [sessionDiffs, setSessionDiffs] = useState<Record<string, HarnessSessionDiff>>({})
+  const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
 
   const loadProjectData = useCallback(async () => {
     if (!id) return
@@ -116,6 +119,31 @@ export function ProjectDetailView() {
       return false
     } finally {
       setHarnessBusy(false)
+    }
+  }
+
+  const toggleSessionDiff = async (sessionId: string) => {
+    if (sessionDiffs[sessionId]) {
+      setSessionDiffs((prev) => {
+        const next = { ...prev }
+        delete next[sessionId]
+        return next
+      })
+      return
+    }
+    setDiffLoadingFor(sessionId)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.getHarnessSessionDiff(id!, sessionId)
+      if (!result.ok) {
+        setHarnessError(result.error || 'Failed to load diff')
+        return
+      }
+      setSessionDiffs((prev) => ({ ...prev, [sessionId]: result.value }))
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to load diff')
+    } finally {
+      setDiffLoadingFor(null)
     }
   }
 
@@ -488,6 +516,20 @@ export function ProjectDetailView() {
                         {s.workspace && (
                           <button
                             type="button"
+                            disabled={harnessBusy || diffLoadingFor === s.id}
+                            className="nexus-harness-small-button"
+                            onClick={() => toggleSessionDiff(s.id)}
+                          >
+                            {diffLoadingFor === s.id
+                              ? 'Loading diff…'
+                              : sessionDiffs[s.id]
+                                ? 'Hide diff'
+                                : 'View diff'}
+                          </button>
+                        )}
+                        {s.workspace && (
+                          <button
+                            type="button"
                             disabled={harnessBusy}
                             className="nexus-harness-small-button"
                             title={`git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`}
@@ -544,6 +586,47 @@ export function ProjectDetailView() {
                         >
                           Force end
                         </button>
+                        {sessionDiffs[s.id] && (
+                          <div className="nexus-project-detail-session-diff">
+                            <p>
+                              <strong>{sessionDiffs[s.id].filesChanged}</strong> file
+                              {sessionDiffs[s.id].filesChanged === 1 ? '' : 's'} changed,{' '}
+                              <span className="nexus-diff-insertions">
+                                +{sessionDiffs[s.id].insertions}
+                              </span>{' '}
+                              <span className="nexus-diff-deletions">
+                                -{sessionDiffs[s.id].deletions}
+                              </span>{' '}
+                              ({sessionDiffs[s.id].branchName} vs {sessionDiffs[s.id].baseBranch})
+                            </p>
+                            {sessionDiffs[s.id].files.length > 0 ? (
+                              <ul className="nexus-project-detail-diff-file-list">
+                                {sessionDiffs[s.id].files.map((f) => (
+                                  <li key={f.path}>
+                                    <code>{f.path}</code>
+                                    {f.binary ? (
+                                      <span> (binary)</span>
+                                    ) : (
+                                      <span>
+                                        {' '}
+                                        <span className="nexus-diff-insertions">
+                                          +{f.insertions}
+                                        </span>{' '}
+                                        <span className="nexus-diff-deletions">
+                                          -{f.deletions}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="nexus-project-detail-empty">
+                                No changes yet relative to {sessionDiffs[s.id].baseBranch}.
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>

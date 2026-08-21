@@ -68,6 +68,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
   openHarnessSessionTerminal: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_OPEN_SESSION_TERMINAL, projectId, sessionId),
+  getHarnessSessionDiff: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>

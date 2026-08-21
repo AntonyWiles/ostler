@@ -137,6 +137,23 @@ export interface HarnessWorkspace {
   baseCommit: string
 }
 
+export interface HarnessSessionDiffFile {
+  path: string
+  insertions: number
+  deletions: number
+  binary: boolean
+}
+
+/** What a session's branch would bring in if merged, read-only - diffed against the merge-base, not just the base branch's current tip. */
+export interface HarnessSessionDiff {
+  branchName: string
+  baseBranch: string
+  filesChanged: number
+  insertions: number
+  deletions: number
+  files: HarnessSessionDiffFile[]
+}
+
 export interface HarnessSession {
   id: string
   title: string
@@ -423,6 +440,7 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_OPEN_SESSION_TERMINAL: 'nexus:harness-open-session-terminal',
+  HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
 
@@ -528,6 +546,8 @@ export interface NexusAPI {
    * too - see docs/proposals/spike-a1-low-integrity.md.
    */
   openHarnessSessionTerminal(projectId: string, sessionId: string): Promise<Result<void>>
+  /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
+  getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
   /**
    * Human-confirmed: merges a session's branch into the project's real
    * working tree (`git merge --no-ff`). Refuses if the project's working

@@ -13,6 +13,7 @@ import type {
   HarnessProjectState,
   HarnessRecoveryRecord,
   HarnessSession,
+  HarnessSessionDiff,
   HarnessSnapshot,
   HarnessTask,
   HarnessWorkspace,
@@ -301,6 +302,39 @@ export class HarnessService {
       throw new Error('This session has no workspace (the project is not a Git repo)')
     }
     await launchLowIntegrityTerminal(this.dataDir, session.workspace.worktreePath)
+  }
+
+  /**
+   * Read-only: what a session's branch would bring in if merged. Diffs
+   * against the merge-base (`baseBranch...branchName`, three dots) rather
+   * than the base branch's current tip, so this stays accurate even if the
+   * base branch has moved on since the session forked from it - it always
+   * shows exactly what the session itself changed, matching what a
+   * `--no-ff` merge would actually introduce.
+   */
+  async getSessionDiff(project: WatchedProject, sessionId: string): Promise<HarnessSessionDiff> {
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = this.requireSession(state, sessionId)
+    if (!session.workspace) {
+      throw new Error('This session has no workspace to diff (the project is not a Git repo)')
+    }
+    const { branchName, baseBranch } = session.workspace
+
+    const git = simpleGit(project.path)
+    const summary = await git.diffSummary([`${baseBranch}...${branchName}`])
+
+    return {
+      branchName,
+      baseBranch,
+      filesChanged: summary.files.length,
+      insertions: summary.insertions,
+      deletions: summary.deletions,
+      files: summary.files.map((file) =>
+        file.binary
+          ? { path: file.file, insertions: 0, deletions: 0, binary: true }
+          : { path: file.file, insertions: file.insertions, deletions: file.deletions, binary: false }
+      )
+    }
   }
 
   /**

@@ -286,6 +286,62 @@ describe('harness-service.ts session workspaces', () => {
     }
   )
 
+  it('reports an empty diff for a session that has not changed anything yet', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+
+    const diff = await service.getSessionDiff(project, session.id)
+
+    expect(diff.branchName).toBe(session.workspace!.branchName)
+    expect(diff.baseBranch).toBe(session.workspace!.baseBranch)
+    expect(diff.filesChanged).toBe(0)
+    expect(diff.insertions).toBe(0)
+    expect(diff.deletions).toBe(0)
+    expect(diff.files).toHaveLength(0)
+  })
+
+  it('reports what a session changed, matching what a merge would bring in', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const worktreeGit = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    fs.writeFileSync(
+      path.join(session.workspace!.worktreePath, 'src', 'new-file.ts'),
+      'brand new\nsecond line\n'
+    )
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    const diff = await service.getSessionDiff(project, session.id)
+
+    expect(diff.filesChanged).toBe(2)
+    expect(diff.insertions).toBeGreaterThan(0)
+    const paths = diff.files.map((f) => f.path).sort()
+    expect(paths).toEqual(['src/app.ts', 'src/new-file.ts'])
+    const newFile = diff.files.find((f) => f.path === 'src/new-file.ts')!
+    expect(newFile.binary).toBe(false)
+    expect(newFile.insertions).toBe(2)
+    expect(newFile.deletions).toBe(0)
+  })
+
+  it('keeps showing the same diff even after the base branch moves on independently', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const worktreeGit = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    // The human commits something unrelated on the base branch after the session forked.
+    fs.writeFileSync(path.join(projectDir, 'src', 'unrelated.ts'), 'human work\n')
+    const projectGit = simpleGit(projectDir)
+    await projectGit.add('.')
+    await projectGit.commit('unrelated human change')
+
+    const diff = await service.getSessionDiff(project, session.id)
+
+    // Still just the one file the session actually touched - not the human's unrelated commit.
+    expect(diff.filesChanged).toBe(1)
+    expect(diff.files[0].path).toBe('src/app.ts')
+  })
+
   it('merges a session workspace into the real project working tree', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!

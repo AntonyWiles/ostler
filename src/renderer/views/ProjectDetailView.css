@@ -567,6 +567,33 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
+.nexus-project-detail-session-diff {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: var(--bg-primary, #2a2a2a);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.nexus-project-detail-diff-file-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+
+.nexus-project-detail-diff-file-list li {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border-color, #333);
+}
+
+.nexus-diff-insertions {
+  color: #10b981;
+}
+
+.nexus-diff-deletions {
+  color: #ef4444;
+}
+
 .nexus-project-detail-task-list li {
   display: flex;
   justify-content: space-between;

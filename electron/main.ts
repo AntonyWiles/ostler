@@ -558,6 +558,19 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_GET_SESSION_DIFF,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const diff = await harnessService.getSessionDiff(project, sessionId)
+        return { ok: true, value: diff }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE,
     async (_event, projectId: string, sessionId: string) => {
       try {
