@@ -36,6 +36,20 @@ interface StoredTask {
   claimedBy: string | null
 }
 
+/**
+ * A slot is a stable, reusable worktree path - not tied to any one session.
+ * `git worktree add`/`remove` cycle through the same path across many
+ * sessions over time, so an agent's tool only ever sees a small, fixed set
+ * of directories per project instead of a brand-new never-before-seen path
+ * every session (which would trigger a "trust this folder?" prompt every
+ * single time).
+ */
+interface StoredWorkspaceSlot {
+  slotId: string
+  worktreePath: string
+  sessionId: string | null
+}
+
 interface StoredHarnessState {
   version: 1
   updatedAt: string
@@ -45,6 +59,7 @@ interface StoredHarnessState {
   questions: StoredQuestion[]
   snapshots: HarnessSnapshot[]
   recoveryRecords: HarnessRecoveryRecord[]
+  workspaceSlots: StoredWorkspaceSlot[]
   watcherRunning: boolean
 }
 
@@ -71,6 +86,15 @@ const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
   staleSessionThresholdMs: 30 * 60 * 1000,
   reportRetentionDays: 30
 }
+
+/**
+ * How many concurrent session workspaces a single project can have. Caps
+ * how many distinct worktree paths ever exist per project, which is exactly
+ * what keeps the "trust this folder" problem bounded - an agent tool only
+ * ever has to trust this many directories, ever, no matter how many
+ * sessions run against the project over its lifetime.
+ */
+const DEFAULT_MAX_WORKSPACE_SLOTS = 4
 
 /**
  * Nexus-owned coordination state. All state and snapshot bytes are kept under
@@ -260,12 +284,13 @@ export class HarnessService {
     }
     if (!baseBranch || !baseCommit) return null
 
+    const slot = this.claimWorkspaceSlot(project, sessionId)
     const branchName = `nexus/session/${sessionId}`
-    const worktreePath = this.workspaceDir(project.id, sessionId)
-    fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
+    fs.mkdirSync(path.dirname(slot.worktreePath), { recursive: true })
     try {
-      await git.raw(['worktree', 'add', worktreePath, '-b', branchName, baseBranch])
+      await git.raw(['worktree', 'add', slot.worktreePath, '-b', branchName, baseBranch])
     } catch (error) {
+      this.releaseWorkspaceSlot(project, slot.slotId)
       throw new Error(
         `Failed to provision a session workspace: ${error instanceof Error ? error.message : String(error)}`
       )
@@ -275,14 +300,48 @@ export class HarnessService {
     // means the OS write boundary (docs/proposals/spike-a1-low-integrity.md)
     // isn't active for it. A labeling failure shouldn't block session start.
     try {
-      await labelPathLowIntegrity(worktreePath)
+      await labelPathLowIntegrity(slot.worktreePath)
     } catch (error) {
       console.warn(
-        `[HarnessService] Failed to label workspace as Low integrity (${worktreePath}): ${error instanceof Error ? error.message : String(error)}`
+        `[HarnessService] Failed to label workspace as Low integrity (${slot.worktreePath}): ${error instanceof Error ? error.message : String(error)}`
       )
     }
 
-    return { branchName, worktreePath, baseBranch, baseCommit }
+    return { branchName, worktreePath: slot.worktreePath, baseBranch, baseCommit, slotId: slot.slotId }
+  }
+
+  /**
+   * Synchronous, no `await` inside - the whole find-or-create-then-claim
+   * sequence runs as one uninterrupted turn of the event loop, so two
+   * concurrent startSession calls can never race for the same slot; whoever
+   * calls this first always wins it before the other gets a chance to run.
+   */
+  private claimWorkspaceSlot(project: WatchedProject, sessionId: string): StoredWorkspaceSlot {
+    let claimed: StoredWorkspaceSlot | undefined
+    this.mutate(project, (state) => {
+      let free = state.workspaceSlots.find((slot) => slot.sessionId === null)
+      if (!free && state.workspaceSlots.length < DEFAULT_MAX_WORKSPACE_SLOTS) {
+        const slotId = `slot-${state.workspaceSlots.length + 1}`
+        free = { slotId, worktreePath: this.workspaceDir(project.id, slotId), sessionId: null }
+        state.workspaceSlots.push(free)
+      }
+      if (!free) {
+        throw new Error(
+          `All ${DEFAULT_MAX_WORKSPACE_SLOTS} session workspace slots for this project are in use. Merge or discard an existing session before starting another.`
+        )
+      }
+      free.sessionId = sessionId
+      claimed = free
+    })
+    if (!claimed) throw new Error('Failed to claim a workspace slot')
+    return claimed
+  }
+
+  private releaseWorkspaceSlot(project: WatchedProject, slotId: string): void {
+    this.mutate(project, (state) => {
+      const slot = state.workspaceSlots.find((item) => item.slotId === slotId)
+      if (slot) slot.sessionId = null
+    })
   }
 
   /**
@@ -352,7 +411,7 @@ export class HarnessService {
     if (!session.workspace) {
       throw new Error('This session has no workspace to merge (the project is not a Git repo)')
     }
-    const { branchName, worktreePath, baseBranch } = session.workspace
+    const { branchName, worktreePath, baseBranch, slotId } = session.workspace
 
     const git = simpleGit(project.path)
     const status = await git.status()
@@ -382,6 +441,7 @@ export class HarnessService {
     }
 
     await this.removeWorktreeAndBranch(git, worktreePath, branchName)
+    this.releaseWorkspaceSlot(project, slotId)
 
     let updated: StoredSession | undefined
     this.mutate(project, (next) => {
@@ -405,10 +465,11 @@ export class HarnessService {
     if (!session.workspace) {
       throw new Error('This session has no workspace to discard (the project is not a Git repo)')
     }
-    const { branchName, worktreePath } = session.workspace
+    const { branchName, worktreePath, slotId } = session.workspace
 
     const git = simpleGit(project.path)
     await this.removeWorktreeAndBranch(git, worktreePath, branchName)
+    this.releaseWorkspaceSlot(project, slotId)
 
     let updated: StoredSession | undefined
     this.mutate(project, (next) => {
@@ -907,7 +968,8 @@ export class HarnessService {
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],
         snapshots: parsed.snapshots ?? [],
-        recoveryRecords: parsed.recoveryRecords ?? []
+        recoveryRecords: parsed.recoveryRecords ?? [],
+        workspaceSlots: parsed.workspaceSlots ?? []
       }
     } catch {
       throw new Error(`Harness state is corrupt for project ${projectId}`)
@@ -955,6 +1017,7 @@ export class HarnessService {
       questions: [],
       snapshots: [],
       recoveryRecords: [],
+      workspaceSlots: [],
       watcherRunning: false
     }
   }

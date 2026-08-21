@@ -437,4 +437,38 @@ describe('harness-service.ts session workspaces', () => {
     const branches = await projectGit.branch()
     expect(branches.all).not.toContain(workspace.branchName)
   })
+
+  it('reuses the same worktree path for a new session after the old one is discarded', async () => {
+    const first = await service.startSession(project, 'Agent one', 'First task')
+    const firstPath = first.workspace!.worktreePath
+    await service.discardSessionWorkspace(project, first.id)
+
+    const second = await service.startSession(project, 'Agent two', 'Second task')
+
+    // Same path reused, not a fresh never-before-seen directory - this is
+    // what keeps an agent tool's "trust this folder" prompt from firing on
+    // every single session.
+    expect(second.workspace!.worktreePath).toBe(firstPath)
+    expect(second.workspace!.slotId).toBe(first.workspace!.slotId)
+    expect(second.id).not.toBe(first.id)
+  })
+
+  it('caps concurrent sessions at the slot limit and gives a clear error past it', async () => {
+    const sessions = []
+    for (let i = 0; i < 4; i++) {
+      sessions.push(await service.startSession(project, `Agent ${i}`, `Task ${i}`))
+    }
+    // All four got distinct slots.
+    const slotIds = new Set(sessions.map((s) => s.workspace!.slotId))
+    expect(slotIds.size).toBe(4)
+
+    await expect(service.startSession(project, 'Agent 5', 'Task 5')).rejects.toThrow(
+      /slots for this project are in use/
+    )
+
+    // Freeing one slot makes room for exactly one more.
+    await service.discardSessionWorkspace(project, sessions[0].id)
+    const fifth = await service.startSession(project, 'Agent 5 retry', 'Task 5')
+    expect(fifth.workspace!.slotId).toBe(sessions[0].workspace!.slotId)
+  })
 })

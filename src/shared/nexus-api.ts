@@ -135,6 +135,8 @@ export interface HarnessWorkspace {
   worktreePath: string
   baseBranch: string
   baseCommit: string
+  /** Which reusable slot this workspace's path belongs to - see HarnessService's slot pool. */
+  slotId: string
 }
 
 export interface HarnessSessionDiffFile {

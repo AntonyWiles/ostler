@@ -214,7 +214,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/session/start',
     body: { title: 'string', overview: 'string' },
     description:
-      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit } — a dedicated branch and worktree forked from the project\'s current HEAD. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching anyone else\'s work. workspace is null for non-Git projects.'
+      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit, slotId } — a dedicated branch and worktree forked from the project\'s current HEAD. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching anyone else\'s work. workspace is null for non-Git projects. Only a few sessions can run against a project at once — if this call fails with a "slots ... in use" error, an existing session needs to be merged or discarded first; that is not something you can do yourself, it is a human action from Nexus.'
   },
   {
     method: 'GET',
