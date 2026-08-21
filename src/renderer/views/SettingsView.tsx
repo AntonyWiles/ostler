@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import './SettingsView.css'
 import type { WatchedProject, NexusConfig, AIProvider, DatabaseStats } from '@shared/nexus-api'
+import { useNexus } from '../context/NexusContext'
 
 const DEFAULT_SYSTEM_PROMPT = `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
 
 type TabId = 'projects' | 'ai' | 'watcher' | 'notifications' | 'git' | 'database' | 'about'
 
 export function SettingsView() {
+  const { projects, refreshProjects } = useNexus()
   const [activeTab, setActiveTab] = useState<TabId>('projects')
   const [config, setConfig] = useState<NexusConfig | null>(null)
-  const [projects, setProjects] = useState<WatchedProject[]>([])
   const [editingProject, setEditingProject] = useState<string | null>(null)
   const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
   const [testResult, setTestResult] = useState<string | null>(null)
@@ -21,15 +22,14 @@ export function SettingsView() {
       const configRes = await window.nexusAPI.getConfig()
       if (configRes.ok) setConfig(configRes.value)
 
-      const projectsRes = await window.nexusAPI.getProjects()
-      if (projectsRes.ok) setProjects(projectsRes.value)
+      await refreshProjects()
 
       const statsRes = await window.nexusAPI.getDatabaseStats()
       if (statsRes.ok) setDbStats(statsRes.value)
     } catch (e) {
       console.error('Failed to load settings data', e)
     }
-  }, [])
+  }, [refreshProjects])
 
   useEffect(() => {
     loadData()
@@ -46,13 +46,20 @@ export function SettingsView() {
   }
 
   const handleAddProject = async () => {
+    setConfigError(null)
     const res = await window.nexusAPI.browseForFolder()
     if (res.ok && res.value) {
       const name = prompt('Enter a display name for this project:')
       if (name) {
-        await window.nexusAPI.addProject(res.value, name)
-        loadData()
+        const addResult = await window.nexusAPI.addProject(res.value, name)
+        if (addResult.ok) {
+          await loadData()
+        } else {
+          setConfigError(addResult.error)
+        }
       }
+    } else if (!res.ok) {
+      setConfigError(res.error)
     }
   }
 

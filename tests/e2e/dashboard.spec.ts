@@ -87,3 +87,34 @@ test('starts a managed harness session and creates a task', async () => {
   await window.getByRole('button', { name: 'Add task' }).click()
   await expect(window.getByText('E2E task')).toBeVisible()
 })
+
+test('adds a selected project to the shared dashboard state', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-selected-project-'))
+  await launchApp()
+
+  const browseMockInstalled = await app.evaluate(({ dialog }, selectedPath) => {
+    const browseMock = async () => ({ canceled: false, filePaths: [selectedPath] })
+    Object.defineProperty(dialog, 'showOpenDialog', {
+      configurable: true,
+      value: browseMock
+    })
+    return dialog.showOpenDialog === browseMock
+  }, projectDir)
+  expect(browseMockInstalled).toBe(true)
+
+  await window.getByRole('link', { name: 'Settings' }).click()
+
+  await window.evaluate(() => {
+    Object.defineProperty(globalThis, 'prompt', {
+      configurable: true,
+      value: () => 'Selected project'
+    })
+  })
+  await window.getByRole('button', { name: 'Add Project' }).click()
+
+  await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
+
+  await window.getByRole('link', { name: 'Dashboard' }).click()
+  await expect(window.getByRole('link', { name: 'Selected project' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
+})
