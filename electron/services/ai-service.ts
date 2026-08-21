@@ -49,7 +49,13 @@ export class AIService {
       conv.messages.push(userMsgObj)
       this.database.updateConversationMessages(conversationId, conv.messages)
 
-      const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', config.ai.apiKey)
+      const model = config.ai.model || 'gpt-4o'
+      const provider = createProvider(
+        config.ai.provider,
+        config.ai.baseUrl || '',
+        config.ai.apiKey,
+        model
+      )
 
       const filteredProjects = projectScope
         ? config.projects.filter((p) => p.id === projectScope)
@@ -73,7 +79,7 @@ export class AIService {
       ]
 
       const stream = provider.chat(messagesForAI, {
-        model: config.ai.model || 'gpt-4o',
+        model,
         maxTokens: config.ai.maxTokens || 4096,
         temperature: config.ai.temperature || 0.7,
         stream: true
@@ -126,12 +132,14 @@ export class AIService {
     if (!config.ai.apiKey) {
       throw new Error('API Key is missing')
     }
+    const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(
       config.ai.provider || 'openai',
       config.ai.baseUrl || '',
-      config.ai.apiKey
+      config.ai.apiKey,
+      model
     )
-    return provider.testConnection(config.ai.model || 'gpt-4o')
+    return provider.testConnection(model)
   }
 
   async createConversation(title?: string): Promise<AIConversation> {
