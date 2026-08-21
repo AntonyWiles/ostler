@@ -146,6 +146,22 @@ export interface HarnessFilePresence {
   type: 'checkout' | 'lock'
 }
 
+export interface HarnessSnapshot {
+  id: string
+  relativePath: string
+  createdAt: string
+  sizeBytes: number
+  hash: string
+}
+
+export interface HarnessRecoveryRecord {
+  id: string
+  snapshotId: string
+  relativePath: string
+  recoveredAt: string
+  confirmedByUser: boolean
+}
+
 export interface HarnessProjectState {
   projectId: string
   hasHarness: boolean
@@ -153,6 +169,8 @@ export interface HarnessProjectState {
   taskQueue: HarnessTask[]
   filePresence: HarnessFilePresence[]
   watcherRunning: boolean
+  snapshots: HarnessSnapshot[]
+  recoveryRecords: HarnessRecoveryRecord[]
 }
 
 export type HarnessEventType =
@@ -287,6 +305,13 @@ export const IPC_CHANNELS = {
 
   // Harness
   GET_HARNESS_STATE: 'nexus:get-harness-state',
+  HARNESS_START_SESSION: 'nexus:harness-start-session',
+  HARNESS_UPDATE_SESSION: 'nexus:harness-update-session',
+  HARNESS_ADD_TASK: 'nexus:harness-add-task',
+  HARNESS_UPDATE_TASK: 'nexus:harness-update-task',
+  HARNESS_SET_FILE_PRESENCE: 'nexus:harness-set-file-presence',
+  HARNESS_CREATE_SNAPSHOT: 'nexus:harness-create-snapshot',
+  HARNESS_RESTORE_SNAPSHOT: 'nexus:harness-restore-snapshot',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -342,6 +367,36 @@ export interface NexusAPI {
 
   // --- Harness ---
   getHarnessState(projectId: string): Promise<Result<HarnessProjectState>>
+  startHarnessSession(
+    projectId: string,
+    title: string,
+    overview: string
+  ): Promise<Result<HarnessSession>>
+  updateHarnessSession(
+    projectId: string,
+    sessionId: string,
+    note: string,
+    done: boolean
+  ): Promise<Result<HarnessSession>>
+  addHarnessTask(projectId: string, title: string, details: string): Promise<Result<HarnessTask>>
+  updateHarnessTask(
+    projectId: string,
+    taskId: string,
+    action: 'claim' | 'release' | 'complete',
+    sessionId: string
+  ): Promise<Result<HarnessTask>>
+  setHarnessFilePresence(
+    projectId: string,
+    relativePath: string,
+    sessionId: string,
+    type: 'checkout' | 'lock' | 'clear'
+  ): Promise<Result<void>>
+  createHarnessSnapshot(projectId: string, relativePath: string): Promise<Result<HarnessSnapshot>>
+  restoreHarnessSnapshot(
+    projectId: string,
+    snapshotId: string,
+    confirmed: boolean
+  ): Promise<Result<HarnessRecoveryRecord>>
 
   // --- AI Chat ---
   sendMessage(

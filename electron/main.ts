@@ -6,35 +6,25 @@ import { ConfigStore } from './config-store'
 import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
 import { GitReaderService } from './services/git-reader'
-import { HarnessReaderService } from './services/harness-reader'
+import { HarnessService, normalizeRelativePath } from './services/harness-service'
 import { isWatchedProject } from './paths'
+import * as fs from 'fs'
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
 let mainWindow: BrowserWindow | null = null
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
+const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
 
-import * as fs from 'fs'
-
-// A deployment can set NEXUS_USER_DATA to keep live state outside the repository.
-const dataDir = process.env.NEXUS_USER_DATA || app.getPath('userData')
-
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true })
-}
-try {
-  app.setPath('userData', dataDir)
-} catch {
-  // Ignore if path was already set
-}
-
-// Initialize core services
-const configStore = new ConfigStore(join(dataDir, 'config.json'))
-const database = new EventDatabase(join(dataDir, 'nexus.db'))
-const fileWatcher = new FileWatcherService()
-const gitReader = new GitReaderService()
-const harnessReader = new HarnessReaderService()
+// Initialize paths and services only after Electron is ready. This avoids
+// touching app-managed paths while the Electron package is still booting.
+let dataDir = ''
+let configStore!: ConfigStore
+let database!: EventDatabase
+let fileWatcher!: FileWatcherService
+let gitReader!: GitReaderService
+let harnessService!: HarnessService
 
 // Lazy-loaded AI service (needs mainWindow)
 let aiService: import('./services/ai-service').AIService | null = null
@@ -110,9 +100,9 @@ function startServices(): void {
         .catch((err) => console.error(`Git monitoring error for ${project.name}:`, err))
     }
 
-    // Harness reader
+    // Nexus-managed harness
     if (config.harness.enabled) {
-      harnessReader.startMonitoring(project, config.harness.pollIntervalMs, (projectId, state) => {
+      harnessService.startMonitoring(project, config.harness.pollIntervalMs, (projectId, state) => {
         mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
           projectId,
           field: 'harness',
@@ -136,7 +126,7 @@ function startServices(): void {
 function stopServices(): void {
   fileWatcher.stopAll()
   gitReader.stopAll()
-  harnessReader.stopAll()
+  harnessService.stopAll()
   database.close()
 }
 
@@ -169,7 +159,7 @@ function registerHandlers(): void {
         )
       }
       if (config.harness.enabled) {
-        harnessReader.startMonitoring(
+        harnessService.startMonitoring(
           project,
           config.harness.pollIntervalMs,
           (projectId, state) => {
@@ -191,7 +181,7 @@ function registerHandlers(): void {
     try {
       fileWatcher.stopWatching(id)
       gitReader.stopMonitoring(id)
-      harnessReader.stopMonitoring(id)
+      harnessService.stopMonitoring(id)
       configStore.removeProject(id)
       return { ok: true, value: undefined }
     } catch (e) {
@@ -344,7 +334,7 @@ function registerHandlers(): void {
     try {
       const project = configStore.getProjects().find((p) => p.id === projectId)
       if (!project) throw new Error('Project not found')
-      const state = harnessReader.getState(project)
+      const state = harnessService.getState(project)
       return { ok: true, value: state }
     } catch (e) {
       return { ok: false, error: String(e) }

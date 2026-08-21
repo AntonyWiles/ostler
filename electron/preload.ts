@@ -35,6 +35,26 @@ const api: NexusAPI = {
 
   // --- Harness ---
   getHarnessState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_STATE, projectId),
+  startHarnessSession: (projectId, title, overview) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_SESSION, projectId, title, overview),
+  updateHarnessSession: (projectId, sessionId, note, done) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_SESSION, projectId, sessionId, note, done),
+  addHarnessTask: (projectId, title, details) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ADD_TASK, projectId, title, details),
+  updateHarnessTask: (projectId, taskId, action, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_TASK, projectId, taskId, action, sessionId),
+  setHarnessFilePresence: (projectId, relativePath, sessionId, type) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_SET_FILE_PRESENCE,
+      projectId,
+      relativePath,
+      sessionId,
+      type
+    ),
+  createHarnessSnapshot: (projectId, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CREATE_SNAPSHOT, projectId, relativePath),
+  restoreHarnessSnapshot: (projectId, snapshotId, confirmed) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_RESTORE_SNAPSHOT, projectId, snapshotId, confirmed),
 
   // --- AI Chat ---
   sendMessage: (conversationId, message, projectScope) =>
