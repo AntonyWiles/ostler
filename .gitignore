@@ -4,15 +4,33 @@ dist/
 tools/agent-harness/build/
 dist/agent-harness/
 .vite/
-nexus-data/
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
 .env
 .env.local
+.env.*
+!.env.example
 __pycache__/
 *.py[cod]
+
+# Harness runtime state when a harness is installed into this repository.
+.agent-harness/
+temp-agents/
+AGENTS.md.agent-harness-backup-*
+
+# Test and tool caches.
+coverage/
+.eslintcache
+*.tsbuildinfo
+
+# OS metadata.
+.DS_Store
+Thumbs.db
+
+# Electron Builder's default package output.
+release/
 
 # Imported source awaiting manual removal; the integrated harness lives in tools/.
 inbox/
