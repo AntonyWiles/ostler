@@ -24,6 +24,7 @@ import type { EventDatabase } from './event-database'
 interface StoredSession extends Omit<HarnessSession, 'blocked'> {
   status: 'active' | 'done' | 'blocked'
   overview: string
+  assignedTaskId: string | null
 }
 
 function generateSessionToken(): string {
@@ -38,6 +39,7 @@ interface StoredTask {
   details: string
   status: 'pending' | 'claimed' | 'complete'
   claimedBy: string | null
+  reservedBy: string | null
 }
 
 /**
@@ -192,12 +194,18 @@ export class HarnessService {
     const stored = this.loadState(project.id) ?? this.emptyState()
     const monitor = this.projects.get(project.id)
     const latestReport = monitor?.lastReport ?? this.readLatestReport(project.id)
+    const reviewSessions = this.reviewSessionsAwaitingDecision(stored)
     return {
       projectId: project.id,
       hasHarness: true,
       activeSessions: stored.sessions
         .filter((session) => session.status !== 'done')
         .map((session) => this.toSession(session)),
+      reviewSessions: reviewSessions.map((session) => this.toSession(session)),
+      workspaceCapacity: {
+        used: stored.workspaceSlots.filter((slot) => slot.sessionId !== null).length,
+        maximum: DEFAULT_MAX_WORKSPACE_SLOTS
+      },
       taskQueue: stored.tasks,
       filePresence: stored.filePresence,
       questions: stored.questions,
@@ -233,32 +241,27 @@ export class HarnessService {
     return this.createSession(project, id, title, overview)
   }
 
-  /** Starts a session and atomically claims one queued task for it. */
+  /** Starts a session and reserves one queued task until that session connects. */
   async startSessionForTask(project: WatchedProject, taskId: string): Promise<HarnessSession> {
     const id = randomUUID()
     let task: StoredTask | undefined
     this.mutate(project, (state) => {
       task = state.tasks.find((item) => item.id === taskId)
       if (!task) throw new Error(`Task ${taskId} not found`)
-      if (task.status !== 'pending') throw new Error(`Task "${task.title}" is no longer pending`)
-      task.status = 'claimed'
-      task.claimedBy = id
+      if (task.status !== 'pending' || task.reservedBy)
+        throw new Error(`Task "${task.title}" is no longer available to start`)
+      task.reservedBy = id
     })
 
-    if (!task) throw new Error('Task claim failed')
+    if (!task) throw new Error('Task reservation failed')
     try {
-      const session = await this.createSession(project, id, task.title, task.details)
-      this.recordEvent(project, 'task_claimed', session, `claimed task ${task.id}`)
-      return session
+      return await this.createSession(project, id, task.title, task.details, task.id)
     } catch (error) {
-      // Provisioning can fail, so do not strand a task claimed by a session
+      // Provisioning can fail, so do not strand a task reserved by a session
       // that was never created.
       this.mutate(project, (state) => {
-        const claimed = state.tasks.find((item) => item.id === task!.id)
-        if (claimed?.claimedBy === id) {
-          claimed.status = 'pending'
-          claimed.claimedBy = null
-        }
+        const reserved = state.tasks.find((item) => item.id === task!.id)
+        if (reserved?.reservedBy === id) reserved.reservedBy = null
       })
       throw error
     }
@@ -268,7 +271,8 @@ export class HarnessService {
     project: WatchedProject,
     id: string,
     title: string,
-    overview: string
+    overview: string,
+    assignedTaskId: string | null = null
   ): Promise<HarnessSession> {
     // A title is a nicety for the human-facing session list, not a
     // precondition for starting - the one-click "New agent session" flow
@@ -285,6 +289,7 @@ export class HarnessService {
       lastUpdate: now,
       statusNote: '',
       status: 'active',
+      assignedTaskId,
       workspace,
       token: generateSessionToken(),
       lastSeenAt: null
@@ -337,12 +342,31 @@ export class HarnessService {
     return { valid: false, sessionId: null, expiredSessionId: null }
   }
 
-  /** Records that a session's token was just used to authenticate a request. */
+  /**
+   * Records an authenticated agent connection and converts its reserved task
+   * into a claim. A human clicking Start therefore never claims work by itself.
+   */
   touchSessionConnection(project: WatchedProject, sessionId: string): void {
+    let connectedSession: StoredSession | undefined
+    let claimedTask: StoredTask | undefined
     this.mutate(project, (state) => {
       const session = state.sessions.find((item) => item.id === sessionId)
-      if (session) session.lastSeenAt = new Date().toISOString()
+      if (!session) return
+      connectedSession = session
+      session.lastSeenAt = new Date().toISOString()
+      if (!session.assignedTaskId) return
+      const task = state.tasks.find((item) => item.id === session.assignedTaskId)
+      if (task?.status === 'pending' && task.reservedBy === sessionId) {
+        task.status = 'claimed'
+        task.claimedBy = sessionId
+        task.reservedBy = null
+        claimedTask = task
+      }
+      session.assignedTaskId = null
     })
+    if (connectedSession && claimedTask) {
+      this.recordEvent(project, 'task_claimed', connectedSession, `claimed task ${claimedTask.id}`)
+    }
   }
 
   /**
@@ -553,7 +577,7 @@ export class HarnessService {
       updated.status = 'done'
       updated.statusNote = `Merged into ${baseBranch}`
       updated.lastUpdate = new Date().toISOString()
-      this.settleClaimedTasks(next, sessionId, 'complete')
+      this.settleSessionTasks(next, sessionId, 'complete')
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(
@@ -590,7 +614,7 @@ export class HarnessService {
       updated.status = 'done'
       updated.statusNote = 'Discarded'
       updated.lastUpdate = new Date().toISOString()
-      this.settleClaimedTasks(next, sessionId, 'release')
+      this.settleSessionTasks(next, sessionId, 'release')
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(project, 'session_end', updated, `Discarded session "${updated.title}"`)
@@ -630,7 +654,7 @@ export class HarnessService {
       updated.status = done ? 'done' : 'active'
       updated.lastUpdate = new Date().toISOString()
       if (done) {
-        completedTaskIds.push(...this.settleClaimedTasks(state, sessionId, 'complete'))
+        completedTaskIds.push(...this.settleSessionTasks(state, sessionId, 'complete'))
       }
     })
     if (!updated) throw new Error('Session update failed')
@@ -651,16 +675,19 @@ export class HarnessService {
     return this.toSession(updated)
   }
 
-  private settleClaimedTasks(
+  private settleSessionTasks(
     state: StoredHarnessState,
     sessionId: string,
     outcome: 'complete' | 'release'
   ): string[] {
     const settled: string[] = []
     for (const task of state.tasks) {
-      if (task.status !== 'claimed' || task.claimedBy !== sessionId) continue
-      task.status = outcome === 'complete' ? 'complete' : 'pending'
-      task.claimedBy = outcome === 'complete' ? sessionId : null
+      const isClaimed = task.status === 'claimed' && task.claimedBy === sessionId
+      const isReserved = task.status === 'pending' && task.reservedBy === sessionId
+      if (!isClaimed && !isReserved) continue
+      task.status = isClaimed && outcome === 'complete' ? 'complete' : 'pending'
+      task.claimedBy = isClaimed && outcome === 'complete' ? sessionId : null
+      task.reservedBy = null
       settled.push(task.id)
     }
     return settled
@@ -674,7 +701,8 @@ export class HarnessService {
       title: cleanTitle,
       details: details.trim(),
       status: 'pending',
-      claimedBy: null
+      claimedBy: null,
+      reservedBy: null
     }
     this.mutate(project, (state) => state.tasks.push(task))
     return task
@@ -691,6 +719,9 @@ export class HarnessService {
     this.mutate(project, (state) => {
       updated = state.tasks.find((task) => task.id === taskId)
       if (!updated) throw new Error(`Task ${taskId} not found`)
+      if (updated.reservedBy && updated.reservedBy !== sessionId) {
+        throw new Error('Task is awaiting its assigned agent connection')
+      }
       if (action === 'claim') {
         if (updated.status === 'complete') throw new Error('Completed tasks cannot be claimed')
         if (updated.claimedBy && updated.claimedBy !== sessionId) {
@@ -698,18 +729,21 @@ export class HarnessService {
         }
         updated.status = 'claimed'
         updated.claimedBy = sessionId
+        updated.reservedBy = null
       } else if (action === 'complete') {
         if (updated.claimedBy && updated.claimedBy !== sessionId) {
           throw new Error(`Task is claimed by ${updated.claimedBy}`)
         }
         updated.status = 'complete'
         updated.claimedBy = sessionId
+        updated.reservedBy = null
       } else {
         if (updated.claimedBy && updated.claimedBy !== sessionId) {
           throw new Error(`Task is claimed by ${updated.claimedBy}`)
         }
         updated.status = 'pending'
         updated.claimedBy = null
+        updated.reservedBy = null
       }
     })
     if (!updated) throw new Error('Task update failed')
@@ -790,6 +824,7 @@ export class HarnessService {
       if (!updated) throw new Error(`Task ${taskId} not found`)
       updated.status = 'pending'
       updated.claimedBy = null
+      updated.reservedBy = null
     })
     if (!updated) throw new Error('Task update failed')
     this.recordEvent(
@@ -809,7 +844,7 @@ export class HarnessService {
       updated.status = 'done'
       updated.statusNote = 'Force-ended by user'
       updated.lastUpdate = new Date().toISOString()
-      this.settleClaimedTasks(state, sessionId, 'release')
+      this.settleSessionTasks(state, sessionId, 'release')
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(project, 'session_end', updated, `Force-ended session: ${updated.title}`)
@@ -946,8 +981,14 @@ export class HarnessService {
     })
     const pendingQuestions = stored.questions.filter((question) => question.status === 'pending')
     const pendingTasks = stored.tasks.filter((task) => task.status === 'pending')
+    const readyTasks = pendingTasks.filter((task) => task.reservedBy === null)
+    const reservedTasks = pendingTasks.filter((task) => task.reservedBy !== null)
     const claimedTasks = stored.tasks.filter((task) => task.status === 'claimed')
     const completedTasks = stored.tasks.filter((task) => task.status === 'complete')
+    const reviewSessions = this.reviewSessionsAwaitingDecision(stored)
+    const usedWorkspaceSlots = stored.workspaceSlots.filter(
+      (slot) => slot.sessionId !== null
+    ).length
     const lockedFiles = stored.filePresence.filter((file) => file.type === 'lock')
     const checkedOutFiles = stored.filePresence.filter((file) => file.type === 'checkout')
     const activeSessionIds = new Set(activeSessions.map((session) => session.id))
@@ -991,11 +1032,30 @@ export class HarnessService {
       })
     }
     if (pendingTasks.length > 0) {
+      const canStartNextTask =
+        readyTasks.length > 0 && usedWorkspaceSlots < DEFAULT_MAX_WORKSPACE_SLOTS
       alerts.push({
         severity: 'info',
         code: 'pending_tasks',
-        title: `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} waiting`,
-        detail: 'Pending work is available in the shared task queue.'
+        title: canStartNextTask
+          ? `Ready to start: ${readyTasks[0].title}`
+          : reservedTasks.length > 0
+            ? `Awaiting agent connection: ${reservedTasks[0].title}`
+            : `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} waiting`,
+        detail: canStartNextTask
+          ? 'A workspace is available. Select “Start this task” beside it in Task Queue, or use “Start next queued task” above.'
+          : reservedTasks.length > 0
+            ? 'The task remains pending until its reserved session makes its first authenticated harness request.'
+            : 'Pending work is available in the shared task queue.'
+      })
+    }
+    if (pendingTasks.length > 0 && usedWorkspaceSlots >= DEFAULT_MAX_WORKSPACE_SLOTS) {
+      alerts.push({
+        severity: 'warning',
+        code: 'workspace_capacity_blocked',
+        title: `Pending work is blocked by ${reviewSessions.length} workspace${reviewSessions.length === 1 ? '' : 's'} awaiting review`,
+        detail:
+          'Merge or discard the completed session workspaces in Nexus before starting another queued task. No workspace is removed automatically.'
       })
     }
     if (pendingQuestions.length > 0) {
@@ -1019,7 +1079,7 @@ export class HarnessService {
         ? 'warning'
         : 'healthy'
     const recoveryExports = stored.recoveryRecords.length
-    const summary = `${activeSessions.length} active session${activeSessions.length === 1 ? '' : 's'}, ${pendingTasks.length} pending task${pendingTasks.length === 1 ? '' : 's'}, ${lockedFiles.length} lock${lockedFiles.length === 1 ? '' : 's'}, and ${recentEvents.length} harness event${recentEvents.length === 1 ? '' : 's'} in the last 24 hours.`
+    const summary = `${activeSessions.length} active session${activeSessions.length === 1 ? '' : 's'}, ${reviewSessions.length} workspace${reviewSessions.length === 1 ? '' : 's'} awaiting review, ${pendingTasks.length} pending task${pendingTasks.length === 1 ? '' : 's'}, ${lockedFiles.length} lock${lockedFiles.length === 1 ? '' : 's'}, and ${recentEvents.length} harness event${recentEvents.length === 1 ? '' : 's'} in the last 24 hours.`
 
     return {
       projectId: project.id,
@@ -1030,6 +1090,9 @@ export class HarnessService {
       summary,
       metrics: {
         activeSessions: activeSessions.length,
+        reviewSessions: reviewSessions.length,
+        usedWorkspaceSlots,
+        maximumWorkspaceSlots: DEFAULT_MAX_WORKSPACE_SLOTS,
         staleSessions: staleSessions.length,
         pendingTasks: pendingTasks.length,
         claimedTasks: claimedTasks.length,
@@ -1111,9 +1174,13 @@ export class HarnessService {
         sessions: (parsed.sessions ?? []).map((session) => ({
           ...session,
           token: session.token ?? generateSessionToken(),
-          lastSeenAt: session.lastSeenAt ?? null
+          lastSeenAt: session.lastSeenAt ?? null,
+          assignedTaskId: session.assignedTaskId ?? null
         })),
-        tasks: parsed.tasks ?? [],
+        tasks: (parsed.tasks ?? []).map((task) => ({
+          ...task,
+          reservedBy: task.reservedBy ?? null
+        })),
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],
         snapshots: parsed.snapshots ?? [],
@@ -1184,11 +1251,23 @@ export class HarnessService {
       startedAt: session.startedAt,
       lastUpdate: session.lastUpdate,
       statusNote: session.statusNote,
+      status: session.status,
       blocked: session.status === 'blocked',
       workspace: session.workspace,
       token: session.token,
       lastSeenAt: session.lastSeenAt
     }
+  }
+
+  private reviewSessionsAwaitingDecision(state: StoredHarnessState): StoredSession[] {
+    return state.sessions.filter(
+      (session) =>
+        session.status === 'done' &&
+        session.workspace !== null &&
+        state.workspaceSlots.some(
+          (slot) => slot.slotId === session.workspace!.slotId && slot.sessionId === session.id
+        )
+    )
   }
 
   private recordEvent(

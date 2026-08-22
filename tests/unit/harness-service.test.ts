@@ -58,7 +58,7 @@ describe('harness-service.ts', () => {
     expect(fs.existsSync(path.join(tempDir, 'data', 'harness'))).toBe(true)
   })
 
-  it('starts a session for a queued task and claims it atomically', async () => {
+  it('reserves a queued task until its session makes an authenticated request', async () => {
     const task = service.addTask(project, 'Fix the launch flow', 'Avoid idle polling')
 
     const session = await service.startSessionForTask(project, task.id)
@@ -67,14 +67,24 @@ describe('harness-service.ts', () => {
     expect(session.title).toBe('Fix the launch flow')
     expect(state.taskQueue[0]).toMatchObject({
       id: task.id,
+      status: 'pending',
+      claimedBy: null,
+      reservedBy: session.id
+    })
+
+    service.touchSessionConnection(project, session.id)
+    expect(service.getState(project).taskQueue[0]).toMatchObject({
+      id: task.id,
       status: 'claimed',
-      claimedBy: session.id
+      claimedBy: session.id,
+      reservedBy: null
     })
   })
 
   it('completes tasks claimed by a session when that session finishes', async () => {
     const task = service.addTask(project, 'Finish the feature', 'Implement and verify it')
     const session = await service.startSessionForTask(project, task.id)
+    service.touchSessionConnection(project, session.id)
 
     service.updateSession(project, session.id, 'Implemented and tested', true)
 
@@ -84,6 +94,43 @@ describe('harness-service.ts', () => {
       status: 'complete',
       claimedBy: session.id
     })
+  })
+
+  it('exposes completed workspaces awaiting human review instead of hiding occupied slots', async () => {
+    const git = simpleGit(projectDir)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+    const session = await service.startSession(project, 'Review me', 'Await merge or discard')
+
+    service.updateSession(project, session.id, 'Finished', true)
+    const state = service.getState(project)
+
+    expect(state.activeSessions).toHaveLength(0)
+    expect(state.reviewSessions).toMatchObject([{ id: session.id, status: 'done' }])
+    expect(state.workspaceCapacity).toEqual({ used: 1, maximum: 4 })
+  })
+
+  it('warns when pending work is blocked by completed workspaces awaiting review', async () => {
+    const git = simpleGit(projectDir)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+    for (let index = 0; index < 4; index += 1) {
+      const session = await service.startSession(project, `Completed ${index}`, '')
+      service.updateSession(project, session.id, 'Finished', true)
+    }
+    service.addTask(project, 'Blocked task', '')
+
+    const report = service.getReport(project)
+
+    expect(report.healthStatus).toBe('warning')
+    expect(report.alerts.map((alert) => alert.code)).toContain('workspace_capacity_blocked')
+    expect(report.metrics).toMatchObject({ reviewSessions: 4, usedWorkspaceSlots: 4 })
   })
 
   it('releases a claimed task when a session is force-ended', async () => {
@@ -103,7 +150,9 @@ describe('harness-service.ts', () => {
     const task = service.addTask(project, 'Queued work', 'Must remain single-owner')
     service.updateTask(project, task.id, 'claim', 'other-session')
 
-    await expect(service.startSessionForTask(project, task.id)).rejects.toThrow(/no longer pending/)
+    await expect(service.startSessionForTask(project, task.id)).rejects.toThrow(
+      /no longer available/
+    )
     expect(service.getState(project).activeSessions).toHaveLength(0)
     expect(service.getState(project).taskQueue[0].claimedBy).toBe('other-session')
   })

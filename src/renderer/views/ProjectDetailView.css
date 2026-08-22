@@ -421,6 +421,15 @@
   padding: 0;
 }
 
+/* Suggestions can be verbose; keep the review panel usable without making
+   the rest of the project dashboard excessively tall. */
+.nexus-improvement-review-list {
+  max-height: min(68vh, 760px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+}
+
 .nexus-improvement-review-list > li {
   border: 1px solid var(--border-color, #444);
   border-radius: 7px;
@@ -640,9 +649,20 @@
 }
 
 .nexus-project-detail-session-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  row-gap: 3px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+.nexus-project-detail-session-title-row {
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
+  min-width: 0;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
 }
 
 .nexus-project-detail-session-status {
@@ -650,9 +670,34 @@
   font-size: 0.85rem;
 }
 
+.nexus-project-detail-session-workspace {
+  grid-column: 1;
+  min-width: 0;
+  color: #10b981;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
 .nexus-project-detail-session-time {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  max-width: 12rem;
+  text-align: right;
   font-size: 0.8rem;
   color: var(--text-secondary, #a0a0a0);
+}
+
+@media (max-width: 720px) {
+  .nexus-project-detail-session-info {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-project-detail-session-time {
+    grid-column: 1;
+    grid-row: auto;
+    max-width: none;
+    text-align: left;
+  }
 }
 
 .nexus-project-detail-session-diff {
@@ -661,6 +706,84 @@
   background-color: var(--bg-primary, #2a2a2a);
   border-radius: 4px;
   font-size: 0.85rem;
+}
+
+.nexus-project-detail-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 55%);
+}
+
+.nexus-project-detail-modal {
+  width: min(100%, 640px);
+  padding: 20px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 8px;
+  background: var(--bg-secondary, #1f2937);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 35%);
+}
+
+.nexus-project-detail-modal h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.nexus-project-detail-modal p {
+  margin: 0 0 16px;
+  color: var(--text-secondary, #a0a0a0);
+}
+
+.nexus-project-detail-modal label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 0.9rem;
+}
+
+.nexus-project-detail-modal input,
+.nexus-project-detail-modal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 5px;
+  padding: 9px;
+  color: var(--text-primary, #e0e0e0);
+  background: var(--bg-input, #3c3c3c);
+  font: inherit;
+}
+
+.nexus-project-detail-modal textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.nexus-project-detail-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.nexus-project-detail-modal-actions button {
+  border: 0;
+  border-radius: 5px;
+  padding: 8px 12px;
+  color: white;
+  background: #2563eb;
+  cursor: pointer;
+}
+
+.nexus-project-detail-modal-actions button:first-child {
+  color: var(--text-primary, #e0e0e0);
+  background: var(--bg-input, #3c3c3c);
+}
+
+.nexus-project-detail-modal-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .nexus-project-detail-diff-file-list {

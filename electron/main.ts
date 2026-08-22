@@ -761,7 +761,13 @@ function registerHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.QUEUE_IMPROVEMENT_SUGGESTION,
-    async (_event, projectId: string, suggestionId: string) => {
+    async (
+      _event,
+      projectId: string,
+      suggestionId: string,
+      taskName: string,
+      taskDescription: string
+    ) => {
       try {
         const project = getProject(projectId)
         const review = improvementReviewService.getReview(projectId)
@@ -769,11 +775,7 @@ function registerHandlers(): void {
         if (!suggestion) throw new Error('Improvement suggestion not found')
         if (suggestion.queuedTaskId)
           throw new Error('This improvement suggestion is already in the queue')
-        const task = harnessService.addTask(
-          project,
-          suggestion.taskName,
-          suggestion.taskDescription
-        )
+        const task = harnessService.addTask(project, taskName, taskDescription)
         const updatedReview = improvementReviewService.markQueued(projectId, suggestionId, task.id)
         notifyHarnessState(project)
         return { ok: true, value: updatedReview }

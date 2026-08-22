@@ -6,6 +6,7 @@ import {
   GitProjectState,
   HarnessReport,
   HarnessProjectState,
+  HarnessSession,
   HarnessSessionDiff,
   ImprovementReview,
   WatchEvent,
@@ -13,6 +14,7 @@ import {
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { ProjectNotesChat } from '../components/ProjectNotesChat'
+import { buildHarnessBaseUrl, isHarnessPort } from '../lib/harness-url'
 import './ProjectDetailView.css'
 
 export function ProjectDetailView() {
@@ -44,6 +46,19 @@ export function ProjectDetailView() {
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [annotationDrafts, setAnnotationDrafts] = useState<Record<string, string>>({})
+  const [queueSuggestionDraft, setQueueSuggestionDraft] = useState<{
+    suggestionId: string
+    taskName: string
+    taskDescription: string
+  } | null>(null)
+  // During development, the renderer can update before the main process has
+  // restarted. Keep the monitor readable across that short IPC-contract gap.
+  const reviewSessions = harnessState?.reviewSessions ?? []
+  const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
+  const workspaceSlotsFull =
+    harnessState !== null && workspaceCapacity.used >= workspaceCapacity.maximum
+  const nextPendingTask =
+    harnessState?.taskQueue.find((task) => task.status === 'pending' && !task.reservedBy) ?? null
 
   const loadProjectData = useCallback(async () => {
     if (!id) return
@@ -168,6 +183,18 @@ export function ProjectDetailView() {
     }
   }
 
+  const confirmDiscardWorkspace = (session: HarnessSession): boolean => {
+    const diff = sessionDiffs[session.id]
+    const changes = diff
+      ? diff.filesChanged === 0
+        ? `No changes relative to ${diff.baseBranch} will be lost.`
+        : `${diff.filesChanged} changed ${diff.filesChanged === 1 ? 'file' : 'files'} will be permanently discarded.`
+      : 'Review the diff before discarding if you need to keep any session changes.'
+    return confirm(
+      `Discard completed workspace for "${session.title}"?\n\n${changes}\n\nThis removes only this finished session's isolated branch and workspace, freeing ${session.workspace?.slotId ?? 'a'} slot. It does not start, remove, or change any queued task.`
+    )
+  }
+
   /**
    * OS enforcement only means anything if the agent's own process is BORN
    * at Low integrity - a running Medium-integrity process can't be demoted
@@ -183,7 +210,28 @@ export function ProjectDetailView() {
     setHarnessError(null)
     setStartedSessionPrompt(null)
     try {
-      const task = harnessState?.taskQueue.find((item) => item.status === 'pending')
+      // This value is intentionally fetched at the point of use. The view's
+      // background load can still be in flight when the human starts a task;
+      // using its initial null state used to create `127.0.0.1:/harness/...`.
+      const configResult = await window.nexusAPI.getConfig()
+      if (!configResult.ok) {
+        setHarnessError(`Failed to read harness settings: ${configResult.error}`)
+        return
+      }
+      const port = configResult.value.harness.port
+      if (!configResult.value.harness.enabled) {
+        setHarnessError('Harness API is disabled. Enable it in Settings before starting an agent.')
+        return
+      }
+      if (!isHarnessPort(port)) {
+        setHarnessError('Harness API has an invalid port. Set a port from 1 to 65535 in Settings.')
+        return
+      }
+      setHarnessPort(port)
+
+      const task = harnessState?.taskQueue.find(
+        (item) => item.status === 'pending' && !item.reservedBy
+      )
       if (!task) {
         setHarnessError(
           'Add a pending task before starting an agent. Nexus will not launch an idle agent.'
@@ -214,12 +262,12 @@ export function ProjectDetailView() {
       }
       setStartedSessionPrompt(
         workspaceNote +
-          `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${id}\n` +
+          `Base URL: ${buildHarnessBaseUrl(port, id!)}\n` +
           `Authorization: Bearer ${session.token}\n\n` +
-          `You are session ${session.id}. Your assigned task is already claimed:\n` +
+          `You are session ${session.id}. Your assigned task is reserved for you:\n` +
           `Task: ${task.title}\n` +
           (task.details ? `Details: ${task.details}\n` : '') +
-          `\nCall GET /help first; it is the harness API contract. This session already exists and its task is already claimed, so do not call POST /session/start or create or claim tasks.\n` +
+          `\nCall GET /help first; it is the harness API contract. This successful first connection claims your reserved task. This session already exists, so do not call POST /session/start or create or claim tasks.\n` +
           `Work only on the assigned task. When finished, commit your changes, run relevant verification, then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
           (session.workspace
             ? `You are already in the isolated working directory. Do all work here, not in the real project.`
@@ -395,13 +443,23 @@ export function ProjectDetailView() {
                     type="button"
                     disabled={
                       harnessBusy ||
-                      !harnessState.taskQueue.some((task) => task.status === 'pending')
+                      workspaceSlotsFull ||
+                      !harnessState.taskQueue.some(
+                        (task) => task.status === 'pending' && !task.reservedBy
+                      )
                     }
                     onClick={startSandboxedSession}
                   >
                     Start next queued task
                   </button>
                 </div>
+                {workspaceSlotsFull && (
+                  <p className="nexus-project-detail-harness-help">
+                    {workspaceCapacity.used}/{workspaceCapacity.maximum} workspaces are awaiting
+                    review. Merge or discard a completed workspace below before starting another
+                    task.
+                  </p>
+                )}
                 {startedSessionPrompt && (
                   <div className="nexus-harness-connect">
                     <pre className="nexus-project-detail-session-prompt">
@@ -439,9 +497,11 @@ export function ProjectDetailView() {
                   <code className="nexus-harness-token">{project.harnessToken}</code>
                   <button
                     type="button"
+                    disabled={!isHarnessPort(harnessPort)}
                     onClick={() => {
+                      if (!isHarnessPort(harnessPort)) return
                       navigator.clipboard.writeText(
-                        `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${project.id}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
+                        `Base URL: ${buildHarnessBaseUrl(harnessPort, project.id)}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
                       )
                       setTokenCopied(true)
                       setTimeout(() => setTokenCopied(false), 2000)
@@ -537,6 +597,16 @@ export function ProjectDetailView() {
                         <strong>{harnessReport.metrics.activeSessions}</strong> active
                       </span>
                       <span>
+                        <strong>{harnessReport.metrics.reviewSessions}</strong> review
+                      </span>
+                      <span>
+                        <strong>
+                          {harnessReport.metrics.usedWorkspaceSlots}/
+                          {harnessReport.metrics.maximumWorkspaceSlots}
+                        </strong>{' '}
+                        workspaces
+                      </span>
+                      <span>
                         <strong>{harnessReport.metrics.pendingTasks}</strong> pending
                       </span>
                       <span>
@@ -604,38 +674,52 @@ export function ProjectDetailView() {
 
               <div className="nexus-project-detail-agent-section">
                 <h3>Sessions</h3>
-                {harnessState.activeSessions.length > 0 ? (
+                {reviewSessions.length > 0 && (
+                  <p className="nexus-project-detail-harness-help">
+                    <strong>
+                      {reviewSessions.length} completed workspace
+                      {reviewSessions.length === 1 ? '' : 's'} awaiting review
+                    </strong>{' '}
+                    — inspect the diff, then merge or discard each one to release its slot.
+                    Discarding removes only that old workspace; it never deletes a queued task.
+                  </p>
+                )}
+                {harnessState.activeSessions.length + reviewSessions.length > 0 ? (
                   <ul className="nexus-project-detail-session-list">
-                    {harnessState.activeSessions.map((s) => (
+                    {[...harnessState.activeSessions, ...reviewSessions].map((s) => (
                       <li key={s.id}>
                         <div className="nexus-project-detail-session-info">
-                          <strong>{s.title}</strong>
-                          <span
-                            className={
-                              s.blocked
-                                ? 'nexus-project-detail-session-blocked'
-                                : 'nexus-project-detail-session-status'
-                            }
-                          >
-                            {s.blocked
-                              ? 'Blocked — waiting on an answer'
-                              : s.statusNote || 'Running'}
-                          </span>
+                          <div className="nexus-project-detail-session-title-row">
+                            <strong>{s.title}</strong>
+                            <span
+                              className={
+                                s.blocked
+                                  ? 'nexus-project-detail-session-blocked'
+                                  : 'nexus-project-detail-session-status'
+                              }
+                            >
+                              {s.blocked
+                                ? 'Blocked — waiting on an answer'
+                                : s.status === 'done'
+                                  ? 'Finished — awaiting merge or discard'
+                                  : s.statusNote || 'Running'}
+                            </span>
+                          </div>
                           {s.workspace && (
                             <span
-                              className="nexus-project-detail-session-status"
+                              className="nexus-project-detail-session-workspace"
                               title={s.workspace.worktreePath}
                             >
-                              Workspace: {s.workspace.branchName} ({s.workspace.worktreePath})
+                              Workspace {s.workspace.slotId} · {s.workspace.branchName}
                             </span>
                           )}
-                          <span className="nexus-project-detail-session-status">
+                          <span className="nexus-project-detail-session-time">
                             {s.lastSeenAt
                               ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
                               : 'Agent has not connected yet'}
                           </span>
                         </div>
-                        {s.workspace && (
+                        {s.workspace && s.status !== 'done' && (
                           <button
                             type="button"
                             disabled={harnessBusy}
@@ -691,38 +775,35 @@ export function ProjectDetailView() {
                             disabled={harnessBusy}
                             className="nexus-harness-small-button nexus-harness-danger"
                             onClick={() => {
-                              if (
-                                !confirm(
-                                  `Discard "${s.workspace!.branchName}"? Nothing this session did will reach the project.`
-                                )
-                              )
-                                return
+                              if (!confirmDiscardWorkspace(s)) return
                               runHarnessAction(() =>
                                 window.nexusAPI.discardHarnessSessionWorkspace(id!, s.id)
                               )
                             }}
                           >
-                            Discard workspace
+                            Discard &amp; free slot
                           </button>
                         )}
-                        <button
-                          type="button"
-                          disabled={harnessBusy}
-                          className="nexus-harness-small-button nexus-harness-danger"
-                          onClick={() => {
-                            if (
-                              !confirm(
-                                `Force-end session "${s.title}"? Use this only if it's stuck.`
+                        {s.status !== 'done' && (
+                          <button
+                            type="button"
+                            disabled={harnessBusy}
+                            className="nexus-harness-small-button nexus-harness-danger"
+                            onClick={() => {
+                              if (
+                                !confirm(
+                                  `Force-end session "${s.title}"? Use this only if it's stuck.`
+                                )
                               )
-                            )
-                              return
-                            runHarnessAction(() =>
-                              window.nexusAPI.forceEndHarnessSession(id!, s.id)
-                            )
-                          }}
-                        >
-                          Force end
-                        </button>
+                                return
+                              runHarnessAction(() =>
+                                window.nexusAPI.forceEndHarnessSession(id!, s.id)
+                              )
+                            }}
+                          >
+                            Force end
+                          </button>
+                        )}
                         {sessionDiffs[s.id] && (
                           <div className="nexus-project-detail-session-diff">
                             <p>
@@ -808,8 +889,13 @@ export function ProjectDetailView() {
                         <span className="nexus-project-detail-task-desc">{t.title}</span>
                         <div className="nexus-project-detail-task-meta">
                           <span className={`nexus-project-detail-task-badge ${t.status}`}>
-                            {t.status}
+                            {t.reservedBy ? 'awaiting agent' : t.status}
                           </span>
+                          {t.reservedBy && (
+                            <span className="nexus-project-detail-task-owner">
+                              waiting for the agent to connect
+                            </span>
+                          )}
                           {t.claimedBy && (
                             <span className="nexus-project-detail-task-owner">
                               by {t.claimedBy}
@@ -835,6 +921,22 @@ export function ProjectDetailView() {
                               }}
                             >
                               Force release
+                            </button>
+                          </div>
+                        )}
+                        {t.status === 'pending' && t.id === nextPendingTask?.id && (
+                          <div className="nexus-harness-task-actions">
+                            <button
+                              type="button"
+                              disabled={harnessBusy || workspaceSlotsFull}
+                              title={
+                                workspaceSlotsFull
+                                  ? 'Review a completed workspace before starting another task.'
+                                  : 'Creates a new agent session for this task.'
+                              }
+                              onClick={startSandboxedSession}
+                            >
+                              Start this task
                             </button>
                           </div>
                         )}
@@ -1052,22 +1154,13 @@ export function ProjectDetailView() {
                           <button
                             type="button"
                             disabled={reviewBusy || Boolean(suggestion.queuedTaskId)}
-                            onClick={async () => {
-                              setReviewBusy(true)
+                            onClick={() => {
                               setReviewError(null)
-                              try {
-                                const result = await window.nexusAPI.queueImprovementSuggestion(
-                                  project.id,
-                                  suggestion.id
-                                )
-                                if (!result.ok) setReviewError(result.error)
-                                else {
-                                  setImprovementReview(result.value)
-                                  await loadProjectData()
-                                }
-                              } finally {
-                                setReviewBusy(false)
-                              }
+                              setQueueSuggestionDraft({
+                                suggestionId: suggestion.id,
+                                taskName: suggestion.taskName,
+                                taskDescription: suggestion.taskDescription
+                              })
                             }}
                           >
                             {suggestion.queuedTaskId ? 'Added to queue' : 'Add to queue'}
@@ -1080,6 +1173,81 @@ export function ProjectDetailView() {
               </>
             )}
           </div>
+
+          {queueSuggestionDraft && (
+            <div className="nexus-project-detail-modal-backdrop">
+              <div
+                className="nexus-project-detail-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="queue-suggestion-title"
+              >
+                <h2 id="queue-suggestion-title">Add improvement to task queue</h2>
+                <p>
+                  Review and edit the task before adding it. Nothing is queued until you select “Add
+                  to queue”.
+                </p>
+                <label>
+                  Task name
+                  <input
+                    autoFocus
+                    value={queueSuggestionDraft.taskName}
+                    onChange={(event) =>
+                      setQueueSuggestionDraft((draft) =>
+                        draft ? { ...draft, taskName: event.target.value } : null
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  Task description
+                  <textarea
+                    value={queueSuggestionDraft.taskDescription}
+                    onChange={(event) =>
+                      setQueueSuggestionDraft((draft) =>
+                        draft ? { ...draft, taskDescription: event.target.value } : null
+                      )
+                    }
+                  />
+                </label>
+                <div className="nexus-project-detail-modal-actions">
+                  <button
+                    type="button"
+                    disabled={reviewBusy}
+                    onClick={() => setQueueSuggestionDraft(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reviewBusy || !queueSuggestionDraft.taskName.trim()}
+                    onClick={async () => {
+                      setReviewBusy(true)
+                      setReviewError(null)
+                      try {
+                        const result = await window.nexusAPI.queueImprovementSuggestion(
+                          project.id,
+                          queueSuggestionDraft.suggestionId,
+                          queueSuggestionDraft.taskName,
+                          queueSuggestionDraft.taskDescription
+                        )
+                        if (!result.ok) setReviewError(result.error)
+                        else {
+                          setImprovementReview(result.value)
+                          setQueueSuggestionDraft(null)
+                          await loadProjectData()
+                        }
+                      } finally {
+                        setReviewBusy(false)
+                      }
+                    }}
+                  >
+                    Add to queue
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="nexus-project-detail-card">
             <ProjectNotesChat

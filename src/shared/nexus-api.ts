@@ -162,6 +162,7 @@ export interface HarnessSession {
   startedAt: string
   lastUpdate: string
   statusNote: string
+  status: 'active' | 'blocked' | 'done'
   blocked: boolean
   workspace: HarnessWorkspace | null
   /**
@@ -191,6 +192,8 @@ export interface HarnessTask {
   title: string
   status: 'pending' | 'claimed' | 'complete'
   claimedBy: string | null
+  /** Session awaiting its first successful harness request; this is not a task claim. */
+  reservedBy: string | null
   details: string
 }
 
@@ -243,6 +246,9 @@ export interface HarnessReport {
   summary: string
   metrics: {
     activeSessions: number
+    reviewSessions: number
+    usedWorkspaceSlots: number
+    maximumWorkspaceSlots: number
     staleSessions: number
     pendingTasks: number
     claimedTasks: number
@@ -268,10 +274,18 @@ export interface HarnessAutomationStatus {
   lastReportHealth: HarnessReportHealth | null
 }
 
+export interface HarnessWorkspaceCapacity {
+  used: number
+  maximum: number
+}
+
 export interface HarnessProjectState {
   projectId: string
   hasHarness: boolean
   activeSessions: HarnessSession[]
+  /** Completed sessions whose workspaces need a human merge or discard decision. */
+  reviewSessions: HarnessSession[]
+  workspaceCapacity: HarnessWorkspaceCapacity
   taskQueue: HarnessTask[]
   filePresence: HarnessFilePresence[]
   questions: HarnessQuestion[]
@@ -631,7 +645,9 @@ export interface NexusAPI {
   ): Promise<Result<ImprovementReview>>
   queueImprovementSuggestion(
     projectId: string,
-    suggestionId: string
+    suggestionId: string,
+    taskName: string,
+    taskDescription: string
   ): Promise<Result<ImprovementReview>>
 
   // --- Config ---
