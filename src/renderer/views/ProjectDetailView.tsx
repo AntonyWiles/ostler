@@ -7,10 +7,12 @@ import {
   HarnessReport,
   HarnessProjectState,
   HarnessSessionDiff,
+  ImprovementReview,
   WatchEvent,
   GitCommit
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
+import { ProjectNotesChat } from '../components/ProjectNotesChat'
 import './ProjectDetailView.css'
 
 export function ProjectDetailView() {
@@ -24,6 +26,7 @@ export function ProjectDetailView() {
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
+  const [improvementReview, setImprovementReview] = useState<ImprovementReview | null>(null)
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -38,6 +41,9 @@ export function ProjectDetailView() {
   const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
   const [startedSessionPrompt, setStartedSessionPrompt] = useState<string | null>(null)
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [annotationDrafts, setAnnotationDrafts] = useState<Record<string, string>>({})
 
   const loadProjectData = useCallback(async () => {
     if (!id) return
@@ -69,6 +75,19 @@ export function ProjectDetailView() {
       const eventsRes = await window.nexusAPI.getRecentEvents({ projectId: id, limit: 50 })
       if (eventsRes.ok) {
         setActivities(eventsRes.value)
+      }
+
+      const improvementRes = await window.nexusAPI.getImprovementReview(id)
+      if (improvementRes.ok) {
+        setImprovementReview(improvementRes.value)
+        setAnnotationDrafts(
+          Object.fromEntries(
+            (improvementRes.value?.suggestions || []).map((suggestion) => [
+              suggestion.id,
+              suggestion.annotation
+            ])
+          )
+        )
       }
 
       const configRes = await window.nexusAPI.getConfig()
@@ -365,11 +384,11 @@ export function ProjectDetailView() {
                 <h3>Start queued task</h3>
                 <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
                   Starts only the next pending task; Nexus will not launch an idle agent. One click:
-                  registers the session, opens a real terminal at Low integrity already
-                  cd'd into a fresh, isolated worktree/branch (it can only write inside that folder,
-                  not the real project — Windows only), and copies a ready-to-paste prompt with a
-                  token that belongs to this session alone. Paste it into a brand-new agent session
-                  — nothing to name or describe first.
+                  registers the session, opens a real terminal at Low integrity already cd'd into a
+                  fresh, isolated worktree/branch (it can only write inside that folder, not the
+                  real project — Windows only), and copies a ready-to-paste prompt with a token that
+                  belongs to this session alone. Paste it into a brand-new agent session — nothing
+                  to name or describe first.
                 </p>
                 <div className="nexus-harness-form">
                   <button
@@ -925,6 +944,151 @@ export function ProjectDetailView() {
         </div>
 
         <div className="nexus-project-detail-col-right">
+          <div className="nexus-project-detail-card nexus-improvement-review">
+            <div className="nexus-harness-automation-header">
+              <div>
+                <h2>AI Improvement Review</h2>
+                <p className="nexus-project-detail-harness-help">
+                  Every 15 minutes Nexus reviews only its stored monitoring history. It never scans
+                  this project folder or any external files.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={reviewBusy}
+                onClick={async () => {
+                  setReviewBusy(true)
+                  setReviewError(null)
+                  try {
+                    const result = await window.nexusAPI.refreshImprovementReview(project.id)
+                    if (!result.ok) setReviewError(result.error)
+                    else {
+                      setImprovementReview(result.value)
+                      setAnnotationDrafts(
+                        Object.fromEntries(
+                          result.value.suggestions.map((suggestion) => [
+                            suggestion.id,
+                            suggestion.annotation
+                          ])
+                        )
+                      )
+                    }
+                  } finally {
+                    setReviewBusy(false)
+                  }
+                }}
+              >
+                {reviewBusy ? 'Reviewing…' : 'Review now'}
+              </button>
+            </div>
+            {reviewError && <p className="nexus-project-detail-harness-error">{reviewError}</p>}
+            {!improvementReview ? (
+              <p className="nexus-project-detail-empty">
+                The first scheduled review has not been generated yet.
+              </p>
+            ) : (
+              <>
+                <p className="nexus-harness-report-summary">{improvementReview.summary}</p>
+                <p className="nexus-improvement-review-meta">
+                  Generated {formatDistanceToNow(new Date(improvementReview.generatedAt))} ago ·
+                  evidence since {format(new Date(improvementReview.evidenceWindowStart), 'PP')}
+                </p>
+                {improvementReview.error ? (
+                  <p className="nexus-project-detail-harness-error">{improvementReview.error}</p>
+                ) : improvementReview.suggestions.length === 0 ? (
+                  <p className="nexus-project-detail-empty">No actionable improvements found.</p>
+                ) : (
+                  <ul className="nexus-improvement-review-list">
+                    {improvementReview.suggestions.map((suggestion) => (
+                      <li key={suggestion.id}>
+                        <div className="nexus-improvement-review-title">
+                          <strong>{suggestion.taskName}</strong>
+                          <span className={`nexus-improvement-priority ${suggestion.priority}`}>
+                            {suggestion.priority}
+                          </span>
+                        </div>
+                        <p>{suggestion.taskDescription}</p>
+                        <p className="nexus-improvement-rationale">{suggestion.rationale}</p>
+                        {suggestion.evidence.length > 0 && (
+                          <ul className="nexus-improvement-evidence">
+                            {suggestion.evidence.map((item, index) => (
+                              <li key={`${suggestion.id}-${index}`}>{item}</li>
+                            ))}
+                          </ul>
+                        )}
+                        <textarea
+                          value={annotationDrafts[suggestion.id] ?? ''}
+                          onChange={(event) =>
+                            setAnnotationDrafts((current) => ({
+                              ...current,
+                              [suggestion.id]: event.target.value
+                            }))
+                          }
+                          placeholder="Human annotation"
+                          aria-label={`Annotation for ${suggestion.taskName}`}
+                        />
+                        <div className="nexus-improvement-review-actions">
+                          <button
+                            type="button"
+                            disabled={reviewBusy}
+                            onClick={async () => {
+                              setReviewBusy(true)
+                              setReviewError(null)
+                              try {
+                                const result = await window.nexusAPI.annotateImprovementSuggestion(
+                                  project.id,
+                                  suggestion.id,
+                                  annotationDrafts[suggestion.id] ?? ''
+                                )
+                                if (!result.ok) setReviewError(result.error)
+                                else setImprovementReview(result.value)
+                              } finally {
+                                setReviewBusy(false)
+                              }
+                            }}
+                          >
+                            Save annotation
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewBusy || Boolean(suggestion.queuedTaskId)}
+                            onClick={async () => {
+                              setReviewBusy(true)
+                              setReviewError(null)
+                              try {
+                                const result = await window.nexusAPI.queueImprovementSuggestion(
+                                  project.id,
+                                  suggestion.id
+                                )
+                                if (!result.ok) setReviewError(result.error)
+                                else {
+                                  setImprovementReview(result.value)
+                                  await loadProjectData()
+                                }
+                              } finally {
+                                setReviewBusy(false)
+                              }
+                            }}
+                          >
+                            {suggestion.queuedTaskId ? 'Added to queue' : 'Add to queue'}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="nexus-project-detail-card">
+            <ProjectNotesChat
+              projectId={project.id}
+              projectName={project.name}
+              onStatusSaved={refreshProjects}
+            />
+          </div>
+
           <div className="nexus-project-detail-card">
             <h2>Project Statistics</h2>
             <div className="nexus-project-detail-stats">

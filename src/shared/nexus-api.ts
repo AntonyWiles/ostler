@@ -320,6 +320,28 @@ export interface AIConnectionTest {
   responseMs: number
 }
 
+/** A human-reviewable task candidate produced from Nexus-owned historical data. */
+export interface ImprovementSuggestion {
+  id: string
+  taskName: string
+  taskDescription: string
+  rationale: string
+  priority: 'low' | 'medium' | 'high'
+  evidence: string[]
+  annotation: string
+  queuedTaskId: string | null
+}
+
+/** The latest scheduled improvement review for one watched project. */
+export interface ImprovementReview {
+  projectId: string
+  generatedAt: string
+  evidenceWindowStart: string
+  summary: string
+  suggestions: ImprovementSuggestion[]
+  error: string | null
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -332,6 +354,9 @@ export interface NexusConfig {
     maxTokens: number
     temperature: number
     systemPrompt: string
+    /** Scheduled, read-only improvement reviews sourced only from Nexus user data. */
+    improvementReviewEnabled: boolean
+    improvementReviewIntervalMs: number
   }
   watcher: {
     pollingIntervalMs: number
@@ -406,7 +431,7 @@ export interface DatabaseStats {
 
 export interface ProjectStateUpdate {
   projectId: string
-  field: 'git' | 'harness' | 'watcher' | 'activity'
+  field: 'git' | 'harness' | 'watcher' | 'activity' | 'improvementReview'
   data: unknown
 }
 
@@ -462,7 +487,12 @@ export const IPC_CHANNELS = {
   GET_CONVERSATION: 'nexus:get-conversation',
   CREATE_CONVERSATION: 'nexus:create-conversation',
   DELETE_CONVERSATION: 'nexus:delete-conversation',
+  SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
+  GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
+  REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
+  ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
+  QUEUE_IMPROVEMENT_SUGGESTION: 'nexus:queue-improvement-suggestion',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -587,9 +617,22 @@ export interface NexusAPI {
   ): Promise<Result<void>>
   getConversations(): Promise<Result<AIConversation[]>>
   getConversation(id: string): Promise<Result<AIConversation>>
-  createConversation(title?: string): Promise<Result<AIConversation>>
+  createConversation(title?: string, projectId?: string | null): Promise<Result<AIConversation>>
   deleteConversation(id: string): Promise<Result<void>>
+  /** Saves an AI-authored project status note outside the watched project directory. */
+  saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
   testAIConnection(): Promise<Result<AIConnectionTest>>
+  getImprovementReview(projectId: string): Promise<Result<ImprovementReview | null>>
+  refreshImprovementReview(projectId: string): Promise<Result<ImprovementReview>>
+  annotateImprovementSuggestion(
+    projectId: string,
+    suggestionId: string,
+    annotation: string
+  ): Promise<Result<ImprovementReview>>
+  queueImprovementSuggestion(
+    projectId: string,
+    suggestionId: string
+  ): Promise<Result<ImprovementReview>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>
@@ -618,6 +661,8 @@ export const DEFAULT_CONFIG: NexusConfig = {
     model: 'gpt-4o',
     maxTokens: 4096,
     temperature: 0.7,
+    improvementReviewEnabled: true,
+    improvementReviewIntervalMs: 15 * 60 * 1000,
     systemPrompt: `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
   },
   watcher: {

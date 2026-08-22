@@ -408,6 +408,83 @@
   margin-right: auto;
 }
 
+.nexus-improvement-review-meta,
+.nexus-improvement-rationale {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.78rem;
+}
+
+.nexus-improvement-review-list,
+.nexus-improvement-evidence {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.nexus-improvement-review-list > li {
+  border: 1px solid var(--border-color, #444);
+  border-radius: 7px;
+  margin-top: 10px;
+  padding: 10px;
+}
+
+.nexus-improvement-review-title,
+.nexus-improvement-review-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nexus-improvement-review-title strong {
+  flex: 1;
+}
+
+.nexus-improvement-priority {
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 7px;
+  text-transform: uppercase;
+}
+
+.nexus-improvement-priority.high {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+.nexus-improvement-priority.medium {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde68a;
+}
+.nexus-improvement-priority.low {
+  background: rgba(96, 165, 250, 0.18);
+  color: #bfdbfe;
+}
+
+.nexus-improvement-review-list p {
+  font-size: 0.84rem;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+.nexus-improvement-evidence li {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.76rem;
+  margin: 4px 0;
+}
+
+.nexus-improvement-review-list textarea {
+  background: var(--bg-input, #3c3c3c);
+  border: 1px solid var(--border-color, #444);
+  border-radius: 5px;
+  box-sizing: border-box;
+  color: var(--text-primary, #e0e0e0);
+  margin: 4px 0 8px;
+  min-height: 58px;
+  padding: 7px;
+  resize: vertical;
+  width: 100%;
+}
+
 .nexus-harness-form {
   display: flex;
   flex-wrap: wrap;

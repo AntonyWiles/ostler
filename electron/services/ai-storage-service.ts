@@ -1,0 +1,109 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import type { ImprovementReview } from '@shared/nexus-api'
+
+/**
+ * The only filesystem writer available to the built-in AI feature.
+ *
+ * This deliberately owns a namespace that is separate from `harness/`.
+ * Callers provide identifiers and content, never paths, so model output
+ * cannot select a destination outside of Nexus user data.
+ */
+export class AIStorageService {
+  private readonly root: string
+
+  constructor(dataDir: string) {
+    fs.mkdirSync(dataDir, { recursive: true })
+    this.root = fs.realpathSync.native(dataDir)
+  }
+
+  appendProjectStatusNote(projectId: string, content: string): string {
+    this.validateProjectId(projectId)
+
+    const trimmed = content.trim()
+    if (!trimmed) throw new Error('A status note cannot be empty')
+
+    const notesDir = this.ensureDirectory('ai', 'project-notes', projectId)
+    const statusPath = this.resolveWithinRoot(notesDir, 'status.md')
+
+    // Do not follow a symlink or junction substituted for the note file.
+    if (fs.existsSync(statusPath) && fs.lstatSync(statusPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+
+    const timestamp = new Date().toISOString()
+    fs.appendFileSync(statusPath, `\n\n---\n\n## ${timestamp}\n\n${trimmed}\n`, 'utf8')
+    return statusPath
+  }
+
+  readImprovementReview(projectId: string): ImprovementReview | null {
+    const reviewPath = this.improvementReviewPath(projectId)
+    if (!fs.existsSync(reviewPath)) return null
+    if (fs.lstatSync(reviewPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(reviewPath, 'utf8')) as ImprovementReview
+  }
+
+  writeImprovementReview(projectId: string, review: ImprovementReview): void {
+    const reviewPath = this.improvementReviewPath(projectId)
+    if (fs.existsSync(reviewPath) && fs.lstatSync(reviewPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    const tempPath = this.resolveWithinRoot(path.dirname(reviewPath), 'latest.json.tmp')
+    if (fs.existsSync(tempPath) && fs.lstatSync(tempPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(review, null, 2), 'utf8')
+    fs.renameSync(tempPath, reviewPath)
+  }
+
+  private improvementReviewPath(projectId: string): string {
+    this.validateProjectId(projectId)
+    const reviewsDir = this.ensureDirectory('ai', 'improvement-reviews', projectId)
+    return this.resolveWithinRoot(reviewsDir, 'latest.json')
+  }
+
+  private validateProjectId(projectId: string): void {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(projectId)) {
+      throw new Error('Invalid project identifier for AI storage')
+    }
+  }
+
+  private ensureDirectory(...segments: string[]): string {
+    let current = this.root
+    for (const segment of segments) {
+      current = this.resolveWithinRoot(current, segment)
+      fs.mkdirSync(current, { recursive: true })
+      const stat = fs.lstatSync(current)
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        throw new Error('AI storage directory must not be a symbolic link')
+      }
+      if (!this.isWithinCanonicalRoot(fs.realpathSync.native(current))) {
+        throw new Error('AI storage path escapes Nexus user data')
+      }
+    }
+    return current
+  }
+
+  private resolveWithinRoot(parent: string, child: string): string {
+    if (
+      !child ||
+      child === '.' ||
+      child === '..' ||
+      path.isAbsolute(child) ||
+      /[\\/]/.test(child)
+    ) {
+      throw new Error('Invalid AI storage path segment')
+    }
+    const resolved = path.resolve(parent, child)
+    if (!this.isWithinCanonicalRoot(resolved)) {
+      throw new Error('AI storage path escapes Nexus user data')
+    }
+    return resolved
+  }
+
+  private isWithinCanonicalRoot(candidate: string): boolean {
+    return candidate === this.root || candidate.startsWith(this.root + path.sep)
+  }
+}

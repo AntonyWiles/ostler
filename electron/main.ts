@@ -36,9 +36,12 @@ let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
+let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
 
 // Lazy-loaded AI service (needs mainWindow)
 let aiService: import('./services/ai-service').AIService | null = null
+let projectNotesService: import('./services/project-notes-service').ProjectNotesService | null =
+  null
 
 // ─── Window ─────────────────────────────────────────────────────────────────
 
@@ -120,6 +123,7 @@ function startServices(): void {
   if (config.harness.enabled) {
     harnessHttpServer.start(config.harness.port)
   }
+  startImprovementReviews()
 
   // Forward file watcher events to renderer and database
   fileWatcher.on('watch-event', (event) => {
@@ -137,6 +141,7 @@ function stopServices(): void {
   gitReader.stopAll()
   harnessService.stopAll()
   harnessHttpServer.stop()
+  improvementReviewService.stop()
   database.close()
 }
 
@@ -171,6 +176,7 @@ function registerHandlers(): void {
       if (config.harness.enabled) {
         startHarnessMonitoring(project)
       }
+      startImprovementReviews()
       return { ok: true, value: project }
     } catch (e) {
       return { ok: false, error: String(e) }
@@ -660,18 +666,42 @@ function registerHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.CREATE_CONVERSATION, async (_event, title?: string) => {
-    try {
-      if (!aiService) {
-        const { AIService } = await import('./services/ai-service')
-        aiService = new AIService(() => configStore.get(), database, mainWindow!)
+  ipcMain.handle(
+    IPC_CHANNELS.CREATE_CONVERSATION,
+    async (_event, title?: string, projectId: string | null = null) => {
+      try {
+        if (projectId) getProject(projectId)
+        if (!aiService) {
+          const { AIService } = await import('./services/ai-service')
+          aiService = new AIService(() => configStore.get(), database, mainWindow!)
+        }
+        const conv = await aiService.createConversation(title, projectId)
+        return { ok: true, value: conv }
+      } catch (e) {
+        return { ok: false, error: String(e) }
       }
-      const conv = await aiService.createConversation(title)
-      return { ok: true, value: conv }
-    } catch (e) {
-      return { ok: false, error: String(e) }
     }
-  })
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE,
+    async (_event, projectId: string, content: string) => {
+      try {
+        const project = getProject(projectId)
+        if (!projectNotesService) {
+          const { ProjectNotesService } = await import('./services/project-notes-service')
+          projectNotesService = new ProjectNotesService(dataDir)
+        }
+        const path = projectNotesService.saveStatusNote(project, content)
+        // The latest approved response is also the project's visible current
+        // status. The complete dated history remains in status.md.
+        configStore.updateProject(projectId, { notes: content.trim() })
+        return { ok: true, value: path }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
 
   ipcMain.handle(IPC_CHANNELS.DELETE_CONVERSATION, async (_event, id: string) => {
     try {
@@ -694,6 +724,64 @@ function registerHandlers(): void {
       return { ok: false, error: String(e) }
     }
   })
+
+  // --- Scheduled AI improvement reviews ---
+  ipcMain.handle(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: improvementReviewService.getReview(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.REFRESH_IMPROVEMENT_REVIEW, async (_event, projectId: string) => {
+    try {
+      const project = getProject(projectId)
+      return { ok: true, value: await improvementReviewService.refresh(project) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.ANNOTATE_IMPROVEMENT_SUGGESTION,
+    async (_event, projectId: string, suggestionId: string, annotation: string) => {
+      try {
+        getProject(projectId)
+        return {
+          ok: true,
+          value: improvementReviewService.annotate(projectId, suggestionId, annotation)
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.QUEUE_IMPROVEMENT_SUGGESTION,
+    async (_event, projectId: string, suggestionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const review = improvementReviewService.getReview(projectId)
+        const suggestion = review?.suggestions.find((item) => item.id === suggestionId)
+        if (!suggestion) throw new Error('Improvement suggestion not found')
+        if (suggestion.queuedTaskId)
+          throw new Error('This improvement suggestion is already in the queue')
+        const task = harnessService.addTask(
+          project,
+          suggestion.taskName,
+          suggestion.taskDescription
+        )
+        const updatedReview = improvementReviewService.markQueued(projectId, suggestionId, task.id)
+        notifyHarnessState(project)
+        return { ok: true, value: updatedReview }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
 
   // --- Config ---
   ipcMain.handle(IPC_CHANNELS.GET_CONFIG, async () => {
@@ -718,6 +806,7 @@ function registerHandlers(): void {
           harnessHttpServer.stop()
         }
       }
+      if (updates.ai || updates.projects) startImprovementReviews()
       return { ok: true, value: config }
     } catch (e) {
       return { ok: false, error: String(e) }
@@ -798,9 +887,13 @@ function notifyHarnessState(project: WatchedProject): void {
   })
 }
 
+function startImprovementReviews(): void {
+  improvementReviewService.start(configStore.getProjects())
+}
+
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   dataDir = process.env.NEXUS_USER_DATA || app.getPath('userData')
   fs.mkdirSync(dataDir, { recursive: true })
   app.setPath('userData', dataDir)
@@ -810,6 +903,19 @@ app.whenReady().then(() => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  const { ImprovementReviewService } = await import('./services/improvement-review-service')
+  improvementReviewService = new ImprovementReviewService(
+    dataDir,
+    database,
+    () => configStore.get(),
+    (projectId) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'improvementReview',
+        data: null
+      })
+    }
+  )
   harnessHttpServer = new HarnessHttpServer(
     () => configStore.getProjects(),
     harnessService,

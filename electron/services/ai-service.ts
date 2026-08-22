@@ -13,6 +13,12 @@ import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
 import { getRuntimeApiKey } from './runtime-credentials'
 
+/**
+ * Built-in AI is intentionally a text-only reporting surface. It must not
+ * import or invoke harness control-plane services; external harness agents
+ * remain the sole control plane for sessions and workspaces.
+ */
+
 export class AIService {
   private contextBuilder: AIContextBuilder
 
@@ -67,7 +73,9 @@ export class AIService {
       const systemPrompt = this.contextBuilder.buildSystemPrompt(
         context,
         config.ai.systemPrompt ||
-          'You are Nexus, an AI assistant for project management and monitoring.'
+          'You are Nexus, an AI assistant for project management and monitoring. ' +
+            'You are an observer only: do not claim to run commands, change files, ' +
+            'call APIs, or operate the Nexus harness.'
       )
 
       const messagesForAI = [
@@ -140,16 +148,19 @@ export class AIService {
     return provider.testConnection(model)
   }
 
-  async createConversation(title?: string): Promise<AIConversation> {
+  async createConversation(
+    title?: string,
+    projectId: string | null = null
+  ): Promise<AIConversation> {
     const id = uuidv4()
     const finalTitle = title || 'New Conversation'
-    this.database.createConversation(id, finalTitle, null)
+    this.database.createConversation(id, finalTitle, projectId)
     const conv = this.database.getConversation(id)
     if (!conv) {
       return {
         id,
         timestamp: Date.now(),
-        projectId: null,
+        projectId,
         title: finalTitle,
         messages: []
       }

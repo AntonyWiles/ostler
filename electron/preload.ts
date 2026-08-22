@@ -84,9 +84,25 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SEND_MESSAGE, conversationId, message, projectScope),
   getConversations: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATIONS),
   getConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATION, id),
-  createConversation: (title) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_CONVERSATION, title),
+  createConversation: (title, projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_CONVERSATION, title, projectId),
   deleteConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_CONVERSATION, id),
+  saveProjectStatusNote: (projectId, content) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE, projectId, content),
   testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
+  getImprovementReview: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, projectId),
+  refreshImprovementReview: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REFRESH_IMPROVEMENT_REVIEW, projectId),
+  annotateImprovementSuggestion: (projectId, suggestionId, annotation) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.ANNOTATE_IMPROVEMENT_SUGGESTION,
+      projectId,
+      suggestionId,
+      annotation
+    ),
+  queueImprovementSuggestion: (projectId, suggestionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUEUE_IMPROVEMENT_SUGGESTION, projectId, suggestionId),
 
   // --- Config ---
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),

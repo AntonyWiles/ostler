@@ -1,0 +1,185 @@
+.nexus-project-notes-chat {
+  display: flex;
+  min-height: 360px;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.nexus-project-notes-chat-sidebar {
+  width: 170px;
+  flex: 0 0 170px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary, #1e1e1e);
+  border-right: 1px solid var(--border-color, #333);
+}
+.nexus-project-notes-chat-new {
+  margin: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent-color, #3b82f6);
+  color: #fff;
+  cursor: pointer;
+}
+.nexus-project-notes-chat-history {
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}
+.nexus-project-notes-chat-history > p {
+  margin: 8px;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+}
+.nexus-project-notes-chat-history-item {
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+.nexus-project-notes-chat-history-item.active,
+.nexus-project-notes-chat-history-item:hover {
+  background: var(--bg-input, #3c3c3c);
+}
+.nexus-project-notes-chat-history-item > button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary, #e0e0e0);
+  cursor: pointer;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexus-project-notes-chat-delete {
+  padding: 3px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary, #a0a0a0);
+  cursor: pointer;
+  font-size: 1.15rem;
+}
+.nexus-project-notes-chat-delete:hover {
+  color: #ef4444;
+}
+.nexus-project-notes-chat-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding: 14px;
+}
+.nexus-project-notes-chat-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--border-color, #333);
+  padding-bottom: 12px;
+}
+.nexus-project-notes-chat-heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.nexus-project-notes-chat-heading p {
+  margin: 4px 0 0;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.9rem;
+}
+.nexus-project-notes-chat-heading button,
+.nexus-project-notes-chat-input button {
+  align-self: flex-start;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent-color, #3b82f6);
+  color: #fff;
+  cursor: pointer;
+}
+.nexus-project-notes-chat-heading button:disabled,
+.nexus-project-notes-chat-input button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.nexus-project-notes-chat-messages {
+  flex: 1;
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nexus-project-notes-chat-message {
+  display: flex;
+}
+.nexus-project-notes-chat-message.user {
+  justify-content: flex-end;
+}
+.nexus-project-notes-chat-bubble {
+  max-width: 85%;
+  padding: 9px 12px;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 7px;
+  background: var(--bg-input, #3c3c3c);
+  white-space: pre-wrap;
+}
+.nexus-project-notes-chat-message.user .nexus-project-notes-chat-bubble {
+  background: var(--accent-color, #3b82f6);
+  color: #fff;
+  border-color: transparent;
+}
+.nexus-project-notes-chat-bubble p:first-child {
+  margin-top: 0;
+}
+.nexus-project-notes-chat-bubble p:last-child {
+  margin-bottom: 0;
+}
+.nexus-project-notes-chat-thinking,
+.nexus-project-notes-chat-saved {
+  margin: 0;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+}
+.nexus-project-notes-chat-error {
+  color: #ef4444;
+  margin: 0 0 8px;
+}
+.nexus-project-notes-chat-saved {
+  color: #22c55e;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.nexus-project-notes-chat-input {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid var(--border-color, #333);
+  padding-top: 12px;
+}
+.nexus-project-notes-chat-input textarea {
+  flex: 1;
+  min-height: 58px;
+  resize: vertical;
+  border-radius: 5px;
+  border: 1px solid var(--border-color, #555);
+  padding: 9px;
+  font: inherit;
+  color: var(--text-primary, #e0e0e0);
+  background: var(--bg-primary, #1e1e1e);
+}
+.nexus-project-notes-chat-input button {
+  align-self: stretch;
+}
+@media (max-width: 600px) {
+  .nexus-project-notes-chat {
+    flex-direction: column;
+  }
+  .nexus-project-notes-chat-sidebar {
+    width: auto;
+    flex-basis: auto;
+    max-height: 130px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color, #333);
+  }
+}
