@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type {
   ImprovementReview,
   ImprovementSuggestion,
+  ImprovementTaskDraft,
   NexusConfig,
   WatchedProject
 } from '@shared/nexus-api'
@@ -77,16 +78,34 @@ export class ImprovementReviewService {
     return review
   }
 
-  markQueued(projectId: string, suggestionId: string, taskId: string): ImprovementReview {
+  prepareTaskDraft(
+    projectId: string,
+    suggestionId: string,
+    taskName: string,
+    taskDescription: string
+  ): ImprovementTaskDraft {
     const review = this.requireReview(projectId)
     const suggestion = review.suggestions.find((candidate) => candidate.id === suggestionId)
     if (!suggestion) throw new Error('Improvement suggestion not found')
-    if (suggestion.queuedTaskId)
-      throw new Error('This improvement suggestion is already in the queue')
-    suggestion.queuedTaskId = taskId
+    const approvedTaskName = this.shortText(taskName, 140)
+    const approvedTaskDescription = this.shortText(taskDescription, 2000)
+    if (!approvedTaskName || !approvedTaskDescription) {
+      throw new Error('A task draft needs a name and description')
+    }
+    const preparedAt = new Date().toISOString()
+    const draft: ImprovementTaskDraft = {
+      projectId,
+      suggestionId,
+      taskName: approvedTaskName,
+      taskDescription: approvedTaskDescription,
+      annotation: suggestion.annotation,
+      preparedAt
+    }
+    this.storage.writeImprovementTaskDraft(draft)
+    suggestion.draftPreparedAt = preparedAt
     this.storage.writeImprovementReview(projectId, review)
     this.onUpdated(projectId)
-    return review
+    return draft
   }
 
   private async runScheduled(project: WatchedProject): Promise<void> {
@@ -122,8 +141,7 @@ export class ImprovementReviewService {
         since: windowStart.getTime(),
         limit: 50
       }),
-      recentGitEvents: this.database.getGitEvents(project.id, 20),
-      recentHarnessEvents: this.database.getHarnessEvents(project.id, 30)
+      recentGitEvents: this.database.getGitEvents(project.id, 20)
     }
 
     const prompt = [
@@ -231,7 +249,7 @@ export class ImprovementReviewService {
         priority,
         evidence,
         annotation: old?.annotation ?? '',
-        queuedTaskId: old?.queuedTaskId ?? null
+        draftPreparedAt: old?.draftPreparedAt ?? null
       })
     }
 

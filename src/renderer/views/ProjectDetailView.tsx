@@ -51,6 +51,9 @@ export function ProjectDetailView() {
     taskName: string
     taskDescription: string
   } | null>(null)
+  const [activeTab, setActiveTab] = useState<'overview' | 'agents' | 'insights' | 'activity'>(
+    'overview'
+  )
   // During development, the renderer can update before the main process has
   // restarted. Keep the monitor readable across that short IPC-contract gap.
   const reviewSessions = harnessState?.reviewSessions ?? []
@@ -346,833 +349,888 @@ export function ProjectDetailView() {
         </div>
       </header>
 
+      <nav className="nexus-project-detail-tabs" aria-label="Project sections">
+        {[
+          ['overview', 'Overview'],
+          ['agents', 'Agents'],
+          ['insights', 'AI review'],
+          ['activity', 'Activity']
+        ].map(([tab, label]) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            className={activeTab === tab ? 'active' : ''}
+            onClick={() => setActiveTab(tab as typeof activeTab)}
+          >
+            {label}
+            {tab === 'agents' && nextPendingTask && <span className="nexus-tab-count">1</span>}
+          </button>
+        ))}
+      </nav>
+
       <div className="nexus-project-detail-grid">
         <div className="nexus-project-detail-col-left">
-          <div className="nexus-project-detail-card">
-            <h2>Git Status</h2>
-            {gitState && gitState.isGitRepo ? (
-              <div className="nexus-project-detail-git">
-                <div className="nexus-project-detail-git-branch">
-                  <span className="nexus-project-detail-icon">ᚠ</span>{' '}
-                  {gitState.currentBranch || 'N/A'}
-                </div>
-
-                <div className="nexus-project-detail-git-stats">
-                  <div className="nexus-project-detail-git-stat">
-                    <span className="label">Modified</span>
-                    <span
-                      className={`value ${gitState.workingTreeStatus.modified > 0 ? 'warning' : ''}`}
-                    >
-                      {gitState.workingTreeStatus.modified}
-                    </span>
-                  </div>
-                  <div className="nexus-project-detail-git-stat">
-                    <span className="label">Untracked</span>
-                    <span
-                      className={`value ${gitState.workingTreeStatus.untracked > 0 ? 'info' : ''}`}
-                    >
-                      {gitState.workingTreeStatus.untracked}
-                    </span>
-                  </div>
-                  <div className="nexus-project-detail-git-stat">
-                    <span className="label">Staged</span>
-                    <span
-                      className={`value ${gitState.workingTreeStatus.staged > 0 ? 'success' : ''}`}
-                    >
-                      {gitState.workingTreeStatus.staged}
-                    </span>
-                  </div>
-                  <div className="nexus-project-detail-git-stat">
-                    <span className="label">Conflicted</span>
-                    <span
-                      className={`value ${gitState.workingTreeStatus.conflicted > 0 ? 'danger' : ''}`}
-                    >
-                      {gitState.workingTreeStatus.conflicted}
-                    </span>
-                  </div>
-                </div>
-
-                {recentCommits.length > 0 && (
-                  <div className="nexus-project-detail-commits">
-                    <h3>Recent Commits</h3>
-                    <ul className="nexus-project-detail-commit-list">
-                      {recentCommits.map((c) => (
-                        <li key={c.hash}>
-                          <span className="nexus-project-detail-commit-hash">
-                            {c.abbreviatedHash || c.hash.substring(0, 7)}
-                          </span>
-                          <span className="nexus-project-detail-commit-msg" title={c.message}>
-                            {c.message}
-                          </span>
-                          <span className="nexus-project-detail-commit-time">
-                            {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="nexus-project-detail-empty">No Git repository detected.</p>
-            )}
-          </div>
-
-          {harnessState && harnessState.hasHarness ? (
+          {activeTab === 'overview' && (
             <div className="nexus-project-detail-card">
-              <h2>Nexus Harness</h2>
-              <p className="nexus-project-detail-harness-help">
-                This panel is a monitor, not a control. Agent sessions drive the harness directly
-                over the API below; Nexus records what happened and gives you emergency overrides
-                and a place to answer agent questions.
-              </p>
-              {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
-
-              <div className="nexus-project-detail-agent-section">
-                <h3>Start queued task</h3>
-                <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
-                  Starts only the next pending task; Nexus will not launch an idle agent. One click:
-                  registers the session, opens a real terminal at Low integrity already cd'd into a
-                  fresh, isolated worktree/branch (it can only write inside that folder, not the
-                  real project — Windows only), and copies a ready-to-paste prompt with a token that
-                  belongs to this session alone. Paste it into a brand-new agent session — nothing
-                  to name or describe first.
-                </p>
-                <div className="nexus-harness-form">
-                  <button
-                    type="button"
-                    disabled={
-                      harnessBusy ||
-                      workspaceSlotsFull ||
-                      !harnessState.taskQueue.some(
-                        (task) => task.status === 'pending' && !task.reservedBy
-                      )
-                    }
-                    onClick={startSandboxedSession}
-                  >
-                    Start next queued task
-                  </button>
-                </div>
-                {workspaceSlotsFull && (
-                  <p className="nexus-project-detail-harness-help">
-                    {workspaceCapacity.used}/{workspaceCapacity.maximum} workspaces are awaiting
-                    review. Merge or discard a completed workspace below before starting another
-                    task.
-                  </p>
-                )}
-                {startedSessionPrompt && (
-                  <div className="nexus-harness-connect">
-                    <pre className="nexus-project-detail-session-prompt">
-                      {startedSessionPrompt}
-                    </pre>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(startedSessionPrompt)
-                        setStartedSessionPromptCopied(true)
-                        setTimeout(() => setStartedSessionPromptCopied(false), 2000)
-                      }}
-                    >
-                      {startedSessionPromptCopied ? 'Copied' : 'Copy prompt'}
-                    </button>
+              <h2>Git Status</h2>
+              {gitState && gitState.isGitRepo ? (
+                <div className="nexus-project-detail-git">
+                  <div className="nexus-project-detail-git-branch">
+                    <span className="nexus-project-detail-icon">ᚠ</span>{' '}
+                    {gitState.currentBranch || 'N/A'}
                   </div>
-                )}
-              </div>
 
-              <details className="nexus-project-detail-agent-section" open>
-                <summary style={{ cursor: 'pointer' }}>
-                  <h3 style={{ display: 'inline' }}>Connect manually (advanced)</h3>
-                </summary>
-                <p className="nexus-project-detail-harness-help" style={{ margin: '10px 0' }}>
-                  For an agent that isn't started from Nexus — it self-registers by calling{' '}
-                  <code>POST /session/start</code> with this shared project token, instead of Nexus
-                  creating its session for it. This token is separate from every "New agent session"
-                  session's own token above, so regenerating it only affects agents connected this
-                  way — it never disconnects a sandboxed session.
-                </p>
-                <div className="nexus-harness-connect">
-                  <code>
-                    http://127.0.0.1:{harnessPort ?? '…'}/harness/{project.id}
-                  </code>
-                  <code className="nexus-harness-token">{project.harnessToken}</code>
-                  <button
-                    type="button"
-                    disabled={!isHarnessPort(harnessPort)}
-                    onClick={() => {
-                      if (!isHarnessPort(harnessPort)) return
-                      navigator.clipboard.writeText(
-                        `Base URL: ${buildHarnessBaseUrl(harnessPort, project.id)}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
-                      )
-                      setTokenCopied(true)
-                      setTimeout(() => setTokenCopied(false), 2000)
-                    }}
-                  >
-                    {tokenCopied ? 'Copied' : 'Copy'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={harnessBusy}
-                    onClick={async () => {
-                      if (
-                        !confirm(
-                          'Regenerate this shared token? Any agent connected via "Connect manually" will need the new one. Sessions started with "New agent session" are unaffected — they use their own tokens.'
-                        )
-                      )
-                        return
-                      setHarnessBusy(true)
-                      setHarnessError(null)
-                      const result = await window.nexusAPI.regenerateHarnessToken(id!)
-                      if (result.ok) {
-                        setProject(result.value)
-                        refreshProjects()
-                      } else {
-                        setHarnessError(result.error)
-                      }
-                      setHarnessBusy(false)
-                    }}
-                  >
-                    Regenerate token
-                  </button>
-                </div>
-              </details>
-
-              {harnessState.questions.some((q) => q.status === 'pending') && (
-                <div className="nexus-harness-questions">
-                  <h3>Agent questions awaiting an answer</h3>
-                  {harnessState.questions
-                    .filter((q) => q.status === 'pending')
-                    .map((q) => (
-                      <div key={q.id} className="nexus-harness-question">
-                        <div className="nexus-harness-question-text">
-                          <strong>{q.sessionTitle}</strong> asked: {q.question}
-                        </div>
-                        <div className="nexus-harness-form">
-                          <input
-                            value={answerDrafts[q.id] || ''}
-                            onChange={(event) =>
-                              setAnswerDrafts((prev) => ({ ...prev, [q.id]: event.target.value }))
-                            }
-                            placeholder="Your answer"
-                            aria-label={`Answer for ${q.sessionTitle}`}
-                          />
-                          <button
-                            type="button"
-                            disabled={harnessBusy || !(answerDrafts[q.id] || '').trim()}
-                            onClick={async () => {
-                              const ok = await runHarnessAction(() =>
-                                window.nexusAPI.answerHarnessQuestion(id!, q.id, answerDrafts[q.id])
-                              )
-                              if (ok) setAnswerDrafts((prev) => ({ ...prev, [q.id]: '' }))
-                            }}
-                          >
-                            Answer
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              <div className="nexus-harness-automation">
-                <div className="nexus-harness-automation-header">
-                  <div>
-                    <h3>Automated reporting</h3>
-                    <p>
-                      {harnessState.automation?.running
-                        ? `Reports refresh every ${Math.round((harnessState.automation.reportIntervalMs || 60000) / 1000)}s.`
-                        : 'Reporting will start when harness monitoring is enabled.'}
-                    </p>
-                  </div>
-                  <span
-                    className={`nexus-harness-report-status ${harnessReport?.healthStatus || 'unknown'}`}
-                  >
-                    {harnessReport?.healthStatus || 'unknown'}
-                  </span>
-                </div>
-                {harnessReport ? (
-                  <>
-                    <p className="nexus-harness-report-summary">{harnessReport.summary}</p>
-                    <div className="nexus-harness-report-metrics">
-                      <span>
-                        <strong>{harnessReport.metrics.activeSessions}</strong> active
-                      </span>
-                      <span>
-                        <strong>{harnessReport.metrics.reviewSessions}</strong> review
-                      </span>
-                      <span>
-                        <strong>
-                          {harnessReport.metrics.usedWorkspaceSlots}/
-                          {harnessReport.metrics.maximumWorkspaceSlots}
-                        </strong>{' '}
-                        workspaces
-                      </span>
-                      <span>
-                        <strong>{harnessReport.metrics.pendingTasks}</strong> pending
-                      </span>
-                      <span>
-                        <strong>{harnessReport.metrics.lockedFiles}</strong> locked
-                      </span>
-                      <span>
-                        <strong>{harnessReport.metrics.recentEvents}</strong> events / 24h
+                  <div className="nexus-project-detail-git-stats">
+                    <div className="nexus-project-detail-git-stat">
+                      <span className="label">Modified</span>
+                      <span
+                        className={`value ${gitState.workingTreeStatus.modified > 0 ? 'warning' : ''}`}
+                      >
+                        {gitState.workingTreeStatus.modified}
                       </span>
                     </div>
-                    {harnessReport.alerts.length > 0 && (
-                      <ul className="nexus-harness-report-alerts">
-                        {harnessReport.alerts.map((alert) => (
-                          <li key={alert.code} className={alert.severity}>
-                            <strong>{alert.title}</strong>
-                            <span>{alert.detail}</span>
+                    <div className="nexus-project-detail-git-stat">
+                      <span className="label">Untracked</span>
+                      <span
+                        className={`value ${gitState.workingTreeStatus.untracked > 0 ? 'info' : ''}`}
+                      >
+                        {gitState.workingTreeStatus.untracked}
+                      </span>
+                    </div>
+                    <div className="nexus-project-detail-git-stat">
+                      <span className="label">Staged</span>
+                      <span
+                        className={`value ${gitState.workingTreeStatus.staged > 0 ? 'success' : ''}`}
+                      >
+                        {gitState.workingTreeStatus.staged}
+                      </span>
+                    </div>
+                    <div className="nexus-project-detail-git-stat">
+                      <span className="label">Conflicted</span>
+                      <span
+                        className={`value ${gitState.workingTreeStatus.conflicted > 0 ? 'danger' : ''}`}
+                      >
+                        {gitState.workingTreeStatus.conflicted}
+                      </span>
+                    </div>
+                  </div>
+
+                  {recentCommits.length > 0 && (
+                    <div className="nexus-project-detail-commits">
+                      <h3>Recent Commits</h3>
+                      <ul className="nexus-project-detail-commit-list">
+                        {recentCommits.map((c) => (
+                          <li key={c.hash}>
+                            <span className="nexus-project-detail-commit-hash">
+                              {c.abbreviatedHash || c.hash.substring(0, 7)}
+                            </span>
+                            <span className="nexus-project-detail-commit-msg" title={c.message}>
+                              {c.message}
+                            </span>
+                            <span className="nexus-project-detail-commit-time">
+                              {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
+                            </span>
                           </li>
                         ))}
                       </ul>
-                    )}
-                    <div className="nexus-harness-report-actions">
-                      <span>
-                        Updated {formatDistanceToNow(new Date(harnessReport.generatedAt))} ago
-                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="nexus-project-detail-empty">No Git repository detected.</p>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'agents' &&
+            (harnessState && harnessState.hasHarness ? (
+              <div className="nexus-project-detail-card">
+                <h2>Nexus Harness</h2>
+                <p className="nexus-project-detail-harness-help">
+                  This panel is a monitor, not a control. Agent sessions drive the harness directly
+                  over the API below; Nexus records what happened and gives you emergency overrides
+                  and a place to answer agent questions.
+                </p>
+                {harnessError && (
+                  <p className="nexus-project-detail-harness-error">{harnessError}</p>
+                )}
+
+                <div className="nexus-project-detail-agent-section">
+                  <h3>Start queued task</h3>
+                  <p
+                    className="nexus-project-detail-harness-help"
+                    style={{ margin: '-4px 0 10px' }}
+                  >
+                    Starts only the next pending task; Nexus will not launch an idle agent. One
+                    click: registers the session, opens a real terminal at Low integrity already
+                    cd'd into a fresh, isolated worktree/branch (it can only write inside that
+                    folder, not the real project — Windows only), and copies a ready-to-paste prompt
+                    with a token that belongs to this session alone. Paste it into a brand-new agent
+                    session — nothing to name or describe first.
+                  </p>
+                  <div className="nexus-harness-form">
+                    <button
+                      type="button"
+                      disabled={
+                        harnessBusy ||
+                        workspaceSlotsFull ||
+                        !harnessState.taskQueue.some(
+                          (task) => task.status === 'pending' && !task.reservedBy
+                        )
+                      }
+                      onClick={startSandboxedSession}
+                    >
+                      Start next queued task
+                    </button>
+                  </div>
+                  {workspaceSlotsFull && (
+                    <p className="nexus-project-detail-harness-help">
+                      {workspaceCapacity.used}/{workspaceCapacity.maximum} workspaces are awaiting
+                      review. Merge or discard a completed workspace below before starting another
+                      task.
+                    </p>
+                  )}
+                  {startedSessionPrompt && (
+                    <div className="nexus-harness-connect">
+                      <pre className="nexus-project-detail-session-prompt">
+                        {startedSessionPrompt}
+                      </pre>
                       <button
                         type="button"
-                        disabled={harnessBusy}
-                        onClick={() =>
-                          runHarnessAction(() => window.nexusAPI.getHarnessReport(id!))
-                        }
-                      >
-                        Refresh report
-                      </button>
-                      <button
-                        type="button"
-                        disabled={harnessBusy}
-                        onClick={async () => {
-                          setHarnessBusy(true)
-                          setHarnessError(null)
-                          const result = await window.nexusAPI.exportHarnessReport(id!, 'markdown')
-                          if (!result.ok) setHarnessError(result.error)
-                          setHarnessBusy(false)
+                        onClick={() => {
+                          navigator.clipboard.writeText(startedSessionPrompt)
+                          setStartedSessionPromptCopied(true)
+                          setTimeout(() => setStartedSessionPromptCopied(false), 2000)
                         }}
                       >
-                        Export Markdown
-                      </button>
-                      <button
-                        type="button"
-                        disabled={harnessBusy}
-                        onClick={async () => {
-                          setHarnessBusy(true)
-                          setHarnessError(null)
-                          const result = await window.nexusAPI.exportHarnessReport(id!, 'json')
-                          if (!result.ok) setHarnessError(result.error)
-                          setHarnessBusy(false)
-                        }}
-                      >
-                        Export JSON
+                        {startedSessionPromptCopied ? 'Copied' : 'Copy prompt'}
                       </button>
                     </div>
-                  </>
-                ) : (
-                  <p className="nexus-project-detail-empty">Waiting for the first report...</p>
-                )}
-              </div>
+                  )}
+                </div>
 
-              <div className="nexus-project-detail-agent-section">
-                <h3>Sessions</h3>
-                {reviewSessions.length > 0 && (
-                  <p className="nexus-project-detail-harness-help">
-                    <strong>
-                      {reviewSessions.length} completed workspace
-                      {reviewSessions.length === 1 ? '' : 's'} awaiting review
-                    </strong>{' '}
-                    — inspect the diff, then merge or discard each one to release its slot.
-                    Discarding removes only that old workspace; it never deletes a queued task.
+                <details className="nexus-project-detail-agent-section">
+                  <summary style={{ cursor: 'pointer' }}>
+                    <h3 style={{ display: 'inline' }}>Connect manually (advanced)</h3>
+                  </summary>
+                  <p className="nexus-project-detail-harness-help" style={{ margin: '10px 0' }}>
+                    For an agent that isn't started from Nexus — it self-registers by calling{' '}
+                    <code>POST /session/start</code> with this shared project token, instead of
+                    Nexus creating its session for it. This token is separate from every "New agent
+                    session" session's own token above, so regenerating it only affects agents
+                    connected this way — it never disconnects a sandboxed session.
                   </p>
-                )}
-                {harnessState.activeSessions.length + reviewSessions.length > 0 ? (
-                  <ul className="nexus-project-detail-session-list">
-                    {[...harnessState.activeSessions, ...reviewSessions].map((s) => (
-                      <li key={s.id}>
-                        <div className="nexus-project-detail-session-info">
-                          <div className="nexus-project-detail-session-title-row">
-                            <strong>{s.title}</strong>
-                            <span
-                              className={
-                                s.blocked
-                                  ? 'nexus-project-detail-session-blocked'
-                                  : 'nexus-project-detail-session-status'
-                              }
-                            >
-                              {s.blocked
-                                ? 'Blocked — waiting on an answer'
-                                : s.status === 'done'
-                                  ? 'Finished — awaiting merge or discard'
-                                  : s.statusNote || 'Running'}
-                            </span>
+                  <div className="nexus-harness-connect">
+                    <code>
+                      http://127.0.0.1:{harnessPort ?? '…'}/harness/{project.id}
+                    </code>
+                    <code className="nexus-harness-token">{project.harnessToken}</code>
+                    <button
+                      type="button"
+                      disabled={!isHarnessPort(harnessPort)}
+                      onClick={() => {
+                        if (!isHarnessPort(harnessPort)) return
+                        navigator.clipboard.writeText(
+                          `Base URL: ${buildHarnessBaseUrl(harnessPort, project.id)}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
+                        )
+                        setTokenCopied(true)
+                        setTimeout(() => setTokenCopied(false), 2000)
+                      }}
+                    >
+                      {tokenCopied ? 'Copied' : 'Copy'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={harnessBusy}
+                      onClick={async () => {
+                        if (
+                          !confirm(
+                            'Regenerate this shared token? Any agent connected via "Connect manually" will need the new one. Sessions started with "New agent session" are unaffected — they use their own tokens.'
+                          )
+                        )
+                          return
+                        setHarnessBusy(true)
+                        setHarnessError(null)
+                        const result = await window.nexusAPI.regenerateHarnessToken(id!)
+                        if (result.ok) {
+                          setProject(result.value)
+                          refreshProjects()
+                        } else {
+                          setHarnessError(result.error)
+                        }
+                        setHarnessBusy(false)
+                      }}
+                    >
+                      Regenerate token
+                    </button>
+                  </div>
+                </details>
+
+                {harnessState.questions.some((q) => q.status === 'pending') && (
+                  <div className="nexus-harness-questions">
+                    <h3>Agent questions awaiting an answer</h3>
+                    {harnessState.questions
+                      .filter((q) => q.status === 'pending')
+                      .map((q) => (
+                        <div key={q.id} className="nexus-harness-question">
+                          <div className="nexus-harness-question-text">
+                            <strong>{q.sessionTitle}</strong> asked: {q.question}
                           </div>
-                          {s.workspace && (
-                            <span
-                              className="nexus-project-detail-session-workspace"
-                              title={s.workspace.worktreePath}
+                          <div className="nexus-harness-form">
+                            <input
+                              value={answerDrafts[q.id] || ''}
+                              onChange={(event) =>
+                                setAnswerDrafts((prev) => ({ ...prev, [q.id]: event.target.value }))
+                              }
+                              placeholder="Your answer"
+                              aria-label={`Answer for ${q.sessionTitle}`}
+                            />
+                            <button
+                              type="button"
+                              disabled={harnessBusy || !(answerDrafts[q.id] || '').trim()}
+                              onClick={async () => {
+                                const ok = await runHarnessAction(() =>
+                                  window.nexusAPI.answerHarnessQuestion(
+                                    id!,
+                                    q.id,
+                                    answerDrafts[q.id]
+                                  )
+                                )
+                                if (ok) setAnswerDrafts((prev) => ({ ...prev, [q.id]: '' }))
+                              }}
                             >
-                              Workspace {s.workspace.slotId} · {s.workspace.branchName}
-                            </span>
-                          )}
-                          <span className="nexus-project-detail-session-time">
-                            {s.lastSeenAt
-                              ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
-                              : 'Agent has not connected yet'}
+                              Answer
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                <details className="nexus-harness-automation nexus-harness-disclosure">
+                  <summary>
+                    <span>Reporting &amp; health</span>
+                    <span
+                      className={`nexus-harness-report-status ${harnessReport?.healthStatus || 'unknown'}`}
+                    >
+                      {harnessReport?.healthStatus || 'unknown'}
+                    </span>
+                  </summary>
+                  <div className="nexus-harness-disclosure-content">
+                    <div className="nexus-harness-automation-header">
+                      <div>
+                        <h3>Automated reporting</h3>
+                        <p>
+                          {harnessState.automation?.running
+                            ? `Reports refresh every ${Math.round((harnessState.automation.reportIntervalMs || 60000) / 1000)}s.`
+                            : 'Reporting will start when harness monitoring is enabled.'}
+                        </p>
+                      </div>
+                      <span
+                        className={`nexus-harness-report-status ${harnessReport?.healthStatus || 'unknown'}`}
+                      >
+                        {harnessReport?.healthStatus || 'unknown'}
+                      </span>
+                    </div>
+                    {harnessReport ? (
+                      <>
+                        <p className="nexus-harness-report-summary">{harnessReport.summary}</p>
+                        <div className="nexus-harness-report-metrics">
+                          <span>
+                            <strong>{harnessReport.metrics.activeSessions}</strong> active
+                          </span>
+                          <span>
+                            <strong>{harnessReport.metrics.reviewSessions}</strong> review
+                          </span>
+                          <span>
+                            <strong>
+                              {harnessReport.metrics.usedWorkspaceSlots}/
+                              {harnessReport.metrics.maximumWorkspaceSlots}
+                            </strong>{' '}
+                            workspaces
+                          </span>
+                          <span>
+                            <strong>{harnessReport.metrics.pendingTasks}</strong> pending
+                          </span>
+                          <span>
+                            <strong>{harnessReport.metrics.lockedFiles}</strong> locked
+                          </span>
+                          <span>
+                            <strong>{harnessReport.metrics.recentEvents}</strong> events / 24h
                           </span>
                         </div>
-                        {s.workspace && s.status !== 'done' && (
+                        {harnessReport.alerts.length > 0 && (
+                          <ul className="nexus-harness-report-alerts">
+                            {harnessReport.alerts.map((alert) => (
+                              <li key={alert.code} className={alert.severity}>
+                                <strong>{alert.title}</strong>
+                                <span>{alert.detail}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <div className="nexus-harness-report-actions">
+                          <span>
+                            Updated {formatDistanceToNow(new Date(harnessReport.generatedAt))} ago
+                          </span>
                           <button
                             type="button"
                             disabled={harnessBusy}
-                            className="nexus-harness-small-button"
-                            title="Opens a visible terminal at this session's workspace, running at Low integrity so it can't write outside it (Windows only)"
                             onClick={() =>
-                              runHarnessAction(() =>
-                                window.nexusAPI.openHarnessSessionTerminal(id!, s.id)
-                              )
+                              runHarnessAction(() => window.nexusAPI.getHarnessReport(id!))
                             }
                           >
-                            Open sandboxed terminal
+                            Refresh report
                           </button>
-                        )}
-                        {s.workspace && (
-                          <button
-                            type="button"
-                            disabled={harnessBusy || diffLoadingFor === s.id}
-                            className="nexus-harness-small-button"
-                            onClick={() => toggleSessionDiff(s.id)}
-                          >
-                            {diffLoadingFor === s.id
-                              ? 'Loading diff…'
-                              : sessionDiffs[s.id]
-                                ? 'Hide diff'
-                                : 'View diff'}
-                          </button>
-                        )}
-                        {s.workspace && (
                           <button
                             type="button"
                             disabled={harnessBusy}
-                            className="nexus-harness-small-button"
-                            title={`git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`}
-                            onClick={() => {
-                              if (
-                                !confirm(
-                                  `Merge "${s.workspace!.branchName}" into "${s.workspace!.baseBranch}"? This brings the agent's committed work into the real project.`
-                                )
+                            onClick={async () => {
+                              setHarnessBusy(true)
+                              setHarnessError(null)
+                              const result = await window.nexusAPI.exportHarnessReport(
+                                id!,
+                                'markdown'
                               )
-                                return
-                              runHarnessAction(() =>
-                                window.nexusAPI.mergeHarnessSessionWorkspace(id!, s.id)
-                              )
+                              if (!result.ok) setHarnessError(result.error)
+                              setHarnessBusy(false)
                             }}
                           >
-                            Merge to {s.workspace.baseBranch}
+                            Export Markdown
                           </button>
-                        )}
-                        {s.workspace && (
                           <button
                             type="button"
                             disabled={harnessBusy}
-                            className="nexus-harness-small-button nexus-harness-danger"
-                            onClick={() => {
-                              if (!confirmDiscardWorkspace(s)) return
-                              runHarnessAction(() =>
-                                window.nexusAPI.discardHarnessSessionWorkspace(id!, s.id)
-                              )
+                            onClick={async () => {
+                              setHarnessBusy(true)
+                              setHarnessError(null)
+                              const result = await window.nexusAPI.exportHarnessReport(id!, 'json')
+                              if (!result.ok) setHarnessError(result.error)
+                              setHarnessBusy(false)
                             }}
                           >
-                            Discard &amp; free slot
+                            Export JSON
                           </button>
-                        )}
-                        {s.status !== 'done' && (
-                          <button
-                            type="button"
-                            disabled={harnessBusy}
-                            className="nexus-harness-small-button nexus-harness-danger"
-                            onClick={() => {
-                              if (
-                                !confirm(
-                                  `Force-end session "${s.title}"? Use this only if it's stuck.`
-                                )
-                              )
-                                return
-                              runHarnessAction(() =>
-                                window.nexusAPI.forceEndHarnessSession(id!, s.id)
-                              )
-                            }}
-                          >
-                            Force end
-                          </button>
-                        )}
-                        {sessionDiffs[s.id] && (
-                          <div className="nexus-project-detail-session-diff">
-                            <p>
-                              <strong>{sessionDiffs[s.id].filesChanged}</strong> file
-                              {sessionDiffs[s.id].filesChanged === 1 ? '' : 's'} changed,{' '}
-                              <span className="nexus-diff-insertions">
-                                +{sessionDiffs[s.id].insertions}
-                              </span>{' '}
-                              <span className="nexus-diff-deletions">
-                                -{sessionDiffs[s.id].deletions}
-                              </span>{' '}
-                              ({sessionDiffs[s.id].branchName} vs {sessionDiffs[s.id].baseBranch})
-                            </p>
-                            {sessionDiffs[s.id].files.length > 0 ? (
-                              <ul className="nexus-project-detail-diff-file-list">
-                                {sessionDiffs[s.id].files.map((f) => (
-                                  <li key={f.path}>
-                                    <code>{f.path}</code>
-                                    {f.binary ? (
-                                      <span> (binary)</span>
-                                    ) : (
-                                      <span>
-                                        {' '}
-                                        <span className="nexus-diff-insertions">
-                                          +{f.insertions}
-                                        </span>{' '}
-                                        <span className="nexus-diff-deletions">-{f.deletions}</span>
-                                      </span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="nexus-project-detail-empty">
-                                No changes yet relative to {sessionDiffs[s.id].baseBranch}.
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="nexus-project-detail-empty">No active sessions.</p>
-                )}
-              </div>
-
-              <div className="nexus-project-detail-agent-section">
-                <h3>Task Queue</h3>
-                <div className="nexus-harness-form">
-                  <input
-                    value={taskTitle}
-                    onChange={(event) => setTaskTitle(event.target.value)}
-                    placeholder="New task"
-                    aria-label="New task"
-                  />
-                  <input
-                    value={taskDetails}
-                    onChange={(event) => setTaskDetails(event.target.value)}
-                    placeholder="Task details"
-                    aria-label="Task details"
-                  />
-                  <button
-                    type="button"
-                    disabled={harnessBusy}
-                    onClick={async () => {
-                      const ok = await runHarnessAction(() =>
-                        window.nexusAPI.addHarnessTask(id!, taskTitle, taskDetails)
-                      )
-                      if (ok) {
-                        setTaskTitle('')
-                        setTaskDetails('')
-                      }
-                    }}
-                  >
-                    Add task
-                  </button>
-                </div>
-                {harnessState.taskQueue.length > 0 ? (
-                  <ul className="nexus-project-detail-task-list">
-                    {harnessState.taskQueue.map((t) => (
-                      <li key={t.id} className={`nexus-project-detail-task-${t.status}`}>
-                        <span className="nexus-project-detail-task-desc">{t.title}</span>
-                        <div className="nexus-project-detail-task-meta">
-                          <span className={`nexus-project-detail-task-badge ${t.status}`}>
-                            {t.reservedBy ? 'awaiting agent' : t.status}
-                          </span>
-                          {t.reservedBy && (
-                            <span className="nexus-project-detail-task-owner">
-                              waiting for the agent to connect
-                            </span>
-                          )}
-                          {t.claimedBy && (
-                            <span className="nexus-project-detail-task-owner">
-                              by {t.claimedBy}
-                            </span>
-                          )}
                         </div>
-                        {t.status === 'claimed' && (
-                          <div className="nexus-harness-task-actions">
+                      </>
+                    ) : (
+                      <p className="nexus-project-detail-empty">Waiting for the first report...</p>
+                    )}
+                  </div>
+                </details>
+
+                <div className="nexus-project-detail-agent-section">
+                  <h3>Sessions</h3>
+                  {reviewSessions.length > 0 && (
+                    <p className="nexus-project-detail-harness-help">
+                      <strong>
+                        {reviewSessions.length} completed workspace
+                        {reviewSessions.length === 1 ? '' : 's'} awaiting review
+                      </strong>{' '}
+                      — inspect the diff, then merge or discard each one to release its slot.
+                      Discarding removes only that old workspace; it never deletes a queued task.
+                    </p>
+                  )}
+                  {harnessState.activeSessions.length + reviewSessions.length > 0 ? (
+                    <ul className="nexus-project-detail-session-list">
+                      {[...harnessState.activeSessions, ...reviewSessions].map((s) => (
+                        <li key={s.id}>
+                          <div className="nexus-project-detail-session-info">
+                            <div className="nexus-project-detail-session-title-row">
+                              <strong>{s.title}</strong>
+                              <span
+                                className={
+                                  s.blocked
+                                    ? 'nexus-project-detail-session-blocked'
+                                    : 'nexus-project-detail-session-status'
+                                }
+                              >
+                                {s.blocked
+                                  ? 'Blocked — waiting on an answer'
+                                  : s.status === 'done'
+                                    ? 'Finished — awaiting merge or discard'
+                                    : s.statusNote || 'Running'}
+                              </span>
+                            </div>
+                            {s.workspace && (
+                              <span
+                                className="nexus-project-detail-session-workspace"
+                                title={s.workspace.worktreePath}
+                              >
+                                Workspace {s.workspace.slotId} · {s.workspace.branchName}
+                              </span>
+                            )}
+                            <span className="nexus-project-detail-session-time">
+                              {s.lastSeenAt
+                                ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
+                                : 'Agent has not connected yet'}
+                            </span>
+                          </div>
+                          {s.workspace && s.status !== 'done' && (
                             <button
                               type="button"
                               disabled={harnessBusy}
-                              className="nexus-harness-danger"
+                              className="nexus-harness-small-button"
+                              title="Opens a visible terminal at this session's workspace, running at Low integrity so it can't write outside it (Windows only)"
+                              onClick={() =>
+                                runHarnessAction(() =>
+                                  window.nexusAPI.openHarnessSessionTerminal(id!, s.id)
+                                )
+                              }
+                            >
+                              Open sandboxed terminal
+                            </button>
+                          )}
+                          {s.workspace && (
+                            <button
+                              type="button"
+                              disabled={harnessBusy || diffLoadingFor === s.id}
+                              className="nexus-harness-small-button"
+                              onClick={() => toggleSessionDiff(s.id)}
+                            >
+                              {diffLoadingFor === s.id
+                                ? 'Loading diff…'
+                                : sessionDiffs[s.id]
+                                  ? 'Hide diff'
+                                  : 'View diff'}
+                            </button>
+                          )}
+                          {s.workspace && (
+                            <button
+                              type="button"
+                              disabled={harnessBusy}
+                              className="nexus-harness-small-button"
+                              title={`git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`}
                               onClick={() => {
                                 if (
                                   !confirm(
-                                    `Force-release task "${t.title}"? Use this only if it's stuck.`
+                                    `Merge "${s.workspace!.branchName}" into "${s.workspace!.baseBranch}"? This brings the agent's committed work into the real project.`
                                   )
                                 )
                                   return
                                 runHarnessAction(() =>
-                                  window.nexusAPI.forceReleaseHarnessTask(id!, t.id)
+                                  window.nexusAPI.mergeHarnessSessionWorkspace(id!, s.id)
                                 )
                               }}
                             >
-                              Force release
+                              Merge to {s.workspace.baseBranch}
                             </button>
-                          </div>
-                        )}
-                        {t.status === 'pending' && t.id === nextPendingTask?.id && (
-                          <div className="nexus-harness-task-actions">
+                          )}
+                          {s.workspace && (
                             <button
                               type="button"
-                              disabled={harnessBusy || workspaceSlotsFull}
-                              title={
-                                workspaceSlotsFull
-                                  ? 'Review a completed workspace before starting another task.'
-                                  : 'Creates a new agent session for this task.'
-                              }
-                              onClick={startSandboxedSession}
+                              disabled={harnessBusy}
+                              className="nexus-harness-small-button nexus-harness-danger"
+                              onClick={() => {
+                                if (!confirmDiscardWorkspace(s)) return
+                                runHarnessAction(() =>
+                                  window.nexusAPI.discardHarnessSessionWorkspace(id!, s.id)
+                                )
+                              }}
                             >
-                              Start this task
+                              Discard &amp; free slot
                             </button>
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="nexus-project-detail-empty">Queue is empty.</p>
-                )}
-              </div>
-
-              <div className="nexus-project-detail-agent-section">
-                <h3>File Presence</h3>
-                {harnessState.filePresence.length > 0 ? (
-                  <ul className="nexus-project-detail-file-list">
-                    {harnessState.filePresence.map((f) => (
-                      <li key={f.path}>
-                        <span className="nexus-project-detail-file-path">{f.path}</span>
-                        <span className={`nexus-project-detail-file-type ${f.type}`}>{f.type}</span>
-                        <button
-                          type="button"
-                          disabled={harnessBusy}
-                          className="nexus-harness-small-button nexus-harness-danger"
-                          onClick={() => {
-                            if (!confirm(`Force-clear ${f.path}? Use this only if it's stuck.`))
-                              return
-                            runHarnessAction(() =>
-                              window.nexusAPI.forceClearHarnessFile(id!, f.path)
-                            )
-                          }}
-                        >
-                          Force clear
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="nexus-project-detail-empty">No locked or checked out files.</p>
-                )}
-              </div>
-
-              <div className="nexus-project-detail-agent-section">
-                <h3>Snapshots & Recovery</h3>
-                <div className="nexus-harness-form">
-                  <input
-                    value={snapshotPath}
-                    onChange={(event) => setSnapshotPath(event.target.value)}
-                    placeholder="Relative file path to snapshot"
-                    aria-label="Snapshot file path"
-                  />
-                  <button
-                    type="button"
-                    disabled={harnessBusy}
-                    onClick={() =>
-                      runHarnessAction(() =>
-                        window.nexusAPI.createHarnessSnapshot(id!, snapshotPath)
-                      )
-                    }
-                  >
-                    Create snapshot
-                  </button>
+                          )}
+                          {s.status !== 'done' && (
+                            <button
+                              type="button"
+                              disabled={harnessBusy}
+                              className="nexus-harness-small-button nexus-harness-danger"
+                              onClick={() => {
+                                if (
+                                  !confirm(
+                                    `Force-end session "${s.title}"? Use this only if it's stuck.`
+                                  )
+                                )
+                                  return
+                                runHarnessAction(() =>
+                                  window.nexusAPI.forceEndHarnessSession(id!, s.id)
+                                )
+                              }}
+                            >
+                              Force end
+                            </button>
+                          )}
+                          {sessionDiffs[s.id] && (
+                            <div className="nexus-project-detail-session-diff">
+                              <p>
+                                <strong>{sessionDiffs[s.id].filesChanged}</strong> file
+                                {sessionDiffs[s.id].filesChanged === 1 ? '' : 's'} changed,{' '}
+                                <span className="nexus-diff-insertions">
+                                  +{sessionDiffs[s.id].insertions}
+                                </span>{' '}
+                                <span className="nexus-diff-deletions">
+                                  -{sessionDiffs[s.id].deletions}
+                                </span>{' '}
+                                ({sessionDiffs[s.id].branchName} vs {sessionDiffs[s.id].baseBranch})
+                              </p>
+                              {sessionDiffs[s.id].files.length > 0 ? (
+                                <ul className="nexus-project-detail-diff-file-list">
+                                  {sessionDiffs[s.id].files.map((f) => (
+                                    <li key={f.path}>
+                                      <code>{f.path}</code>
+                                      {f.binary ? (
+                                        <span> (binary)</span>
+                                      ) : (
+                                        <span>
+                                          {' '}
+                                          <span className="nexus-diff-insertions">
+                                            +{f.insertions}
+                                          </span>{' '}
+                                          <span className="nexus-diff-deletions">
+                                            -{f.deletions}
+                                          </span>
+                                        </span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="nexus-project-detail-empty">
+                                  No changes yet relative to {sessionDiffs[s.id].baseBranch}.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="nexus-project-detail-empty">No active sessions.</p>
+                  )}
                 </div>
-                {harnessState.snapshots.length > 0 ? (
-                  <ul className="nexus-harness-snapshot-list">
-                    {harnessState.snapshots.map((snapshot) => (
-                      <li key={snapshot.id}>
-                        <span>{snapshot.relativePath}</span>
-                        <span>{snapshot.sizeBytes} bytes</span>
-                        <button
-                          type="button"
-                          disabled={harnessBusy}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                `Create a recovery copy of ${snapshot.relativePath} in Nexus data? The watched project will not be changed.`
-                              )
-                            ) {
+
+                <div className="nexus-project-detail-agent-section">
+                  <h3>Task Queue</h3>
+                  <div className="nexus-harness-form">
+                    <input
+                      value={taskTitle}
+                      onChange={(event) => setTaskTitle(event.target.value)}
+                      placeholder="New task"
+                      aria-label="New task"
+                    />
+                    <input
+                      value={taskDetails}
+                      onChange={(event) => setTaskDetails(event.target.value)}
+                      placeholder="Task details"
+                      aria-label="Task details"
+                    />
+                    <button
+                      type="button"
+                      disabled={harnessBusy}
+                      onClick={async () => {
+                        const ok = await runHarnessAction(() =>
+                          window.nexusAPI.addHarnessTask(id!, taskTitle, taskDetails)
+                        )
+                        if (ok) {
+                          setTaskTitle('')
+                          setTaskDetails('')
+                        }
+                      }}
+                    >
+                      Add task
+                    </button>
+                  </div>
+                  {harnessState.taskQueue.length > 0 ? (
+                    <ul className="nexus-project-detail-task-list">
+                      {harnessState.taskQueue.map((t) => (
+                        <li key={t.id} className={`nexus-project-detail-task-${t.status}`}>
+                          <span className="nexus-project-detail-task-desc">{t.title}</span>
+                          <div className="nexus-project-detail-task-meta">
+                            <span className={`nexus-project-detail-task-badge ${t.status}`}>
+                              {t.reservedBy ? 'awaiting agent' : t.status}
+                            </span>
+                            {t.reservedBy && (
+                              <span className="nexus-project-detail-task-owner">
+                                waiting for the agent to connect
+                              </span>
+                            )}
+                            {t.claimedBy && (
+                              <span className="nexus-project-detail-task-owner">
+                                by {t.claimedBy}
+                              </span>
+                            )}
+                          </div>
+                          {t.status === 'claimed' && (
+                            <div className="nexus-harness-task-actions">
+                              <button
+                                type="button"
+                                disabled={harnessBusy}
+                                className="nexus-harness-danger"
+                                onClick={() => {
+                                  if (
+                                    !confirm(
+                                      `Force-release task "${t.title}"? Use this only if it's stuck.`
+                                    )
+                                  )
+                                    return
+                                  runHarnessAction(() =>
+                                    window.nexusAPI.forceReleaseHarnessTask(id!, t.id)
+                                  )
+                                }}
+                              >
+                                Force release
+                              </button>
+                            </div>
+                          )}
+                          {t.status === 'pending' && t.id === nextPendingTask?.id && (
+                            <div className="nexus-harness-task-actions">
+                              <button
+                                type="button"
+                                disabled={harnessBusy || workspaceSlotsFull}
+                                title={
+                                  workspaceSlotsFull
+                                    ? 'Review a completed workspace before starting another task.'
+                                    : 'Creates a new agent session for this task.'
+                                }
+                                onClick={startSandboxedSession}
+                              >
+                                Start this task
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="nexus-project-detail-empty">Queue is empty.</p>
+                  )}
+                </div>
+
+                <div className="nexus-project-detail-agent-section">
+                  <h3>File Presence</h3>
+                  {harnessState.filePresence.length > 0 ? (
+                    <ul className="nexus-project-detail-file-list">
+                      {harnessState.filePresence.map((f) => (
+                        <li key={f.path}>
+                          <span className="nexus-project-detail-file-path">{f.path}</span>
+                          <span className={`nexus-project-detail-file-type ${f.type}`}>
+                            {f.type}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={harnessBusy}
+                            className="nexus-harness-small-button nexus-harness-danger"
+                            onClick={() => {
+                              if (!confirm(`Force-clear ${f.path}? Use this only if it's stuck.`))
+                                return
                               runHarnessAction(() =>
-                                window.nexusAPI.restoreHarnessSnapshot(id!, snapshot.id, true)
+                                window.nexusAPI.forceClearHarnessFile(id!, f.path)
                               )
-                            }
-                          }}
-                        >
-                          Export recovery copy
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="nexus-project-detail-empty">No snapshots created.</p>
-                )}
-                {harnessState.recoveryRecords.length > 0 && (
-                  <p className="nexus-harness-recovery-note">
-                    Last recovery export: {harnessState.recoveryRecords.at(-1)?.relativePath}
-                  </p>
-                )}
+                            }}
+                          >
+                            Force clear
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="nexus-project-detail-empty">No locked or checked out files.</p>
+                  )}
+                </div>
+
+                <div className="nexus-project-detail-agent-section">
+                  <h3>Snapshots & Recovery</h3>
+                  <div className="nexus-harness-form">
+                    <input
+                      value={snapshotPath}
+                      onChange={(event) => setSnapshotPath(event.target.value)}
+                      placeholder="Relative file path to snapshot"
+                      aria-label="Snapshot file path"
+                    />
+                    <button
+                      type="button"
+                      disabled={harnessBusy}
+                      onClick={() =>
+                        runHarnessAction(() =>
+                          window.nexusAPI.createHarnessSnapshot(id!, snapshotPath)
+                        )
+                      }
+                    >
+                      Create snapshot
+                    </button>
+                  </div>
+                  {harnessState.snapshots.length > 0 ? (
+                    <ul className="nexus-harness-snapshot-list">
+                      {harnessState.snapshots.map((snapshot) => (
+                        <li key={snapshot.id}>
+                          <span>{snapshot.relativePath}</span>
+                          <span>{snapshot.sizeBytes} bytes</span>
+                          <button
+                            type="button"
+                            disabled={harnessBusy}
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  `Create a recovery copy of ${snapshot.relativePath} in Nexus data? The watched project will not be changed.`
+                                )
+                              ) {
+                                runHarnessAction(() =>
+                                  window.nexusAPI.restoreHarnessSnapshot(id!, snapshot.id, true)
+                                )
+                              }
+                            }}
+                          >
+                            Export recovery copy
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="nexus-project-detail-empty">No snapshots created.</p>
+                  )}
+                  {harnessState.recoveryRecords.length > 0 && (
+                    <p className="nexus-harness-recovery-note">
+                      Last recovery export: {harnessState.recoveryRecords.at(-1)?.relativePath}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="nexus-project-detail-card">
-              <h2>Agent Harness</h2>
-              <p className="nexus-project-detail-empty">
-                No agent harness configured for this project.
-              </p>
-            </div>
-          )}
+            ) : (
+              <div className="nexus-project-detail-card">
+                <h2>Agent Harness</h2>
+                <p className="nexus-project-detail-empty">
+                  No agent harness configured for this project.
+                </p>
+              </div>
+            ))}
         </div>
 
         <div className="nexus-project-detail-col-right">
-          <div className="nexus-project-detail-card nexus-improvement-review">
-            <div className="nexus-harness-automation-header">
-              <div>
-                <h2>AI Improvement Review</h2>
-                <p className="nexus-project-detail-harness-help">
-                  Every 15 minutes Nexus reviews only its stored monitoring history. It never scans
-                  this project folder or any external files.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={reviewBusy}
-                onClick={async () => {
-                  setReviewBusy(true)
-                  setReviewError(null)
-                  try {
-                    const result = await window.nexusAPI.refreshImprovementReview(project.id)
-                    if (!result.ok) setReviewError(result.error)
-                    else {
-                      setImprovementReview(result.value)
-                      setAnnotationDrafts(
-                        Object.fromEntries(
-                          result.value.suggestions.map((suggestion) => [
-                            suggestion.id,
-                            suggestion.annotation
-                          ])
+          {activeTab === 'insights' && (
+            <div className="nexus-project-detail-card nexus-improvement-review">
+              <div className="nexus-harness-automation-header">
+                <div>
+                  <h2>AI Improvement Review</h2>
+                  <p className="nexus-project-detail-harness-help">
+                    Every 15 minutes Nexus reviews only its stored monitoring history. It never
+                    scans this project folder or any external files.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={reviewBusy}
+                  onClick={async () => {
+                    setReviewBusy(true)
+                    setReviewError(null)
+                    try {
+                      const result = await window.nexusAPI.refreshImprovementReview(project.id)
+                      if (!result.ok) setReviewError(result.error)
+                      else {
+                        setImprovementReview(result.value)
+                        setAnnotationDrafts(
+                          Object.fromEntries(
+                            result.value.suggestions.map((suggestion) => [
+                              suggestion.id,
+                              suggestion.annotation
+                            ])
+                          )
                         )
-                      )
+                      }
+                    } finally {
+                      setReviewBusy(false)
                     }
-                  } finally {
-                    setReviewBusy(false)
-                  }
-                }}
-              >
-                {reviewBusy ? 'Reviewing…' : 'Review now'}
-              </button>
-            </div>
-            {reviewError && <p className="nexus-project-detail-harness-error">{reviewError}</p>}
-            {!improvementReview ? (
-              <p className="nexus-project-detail-empty">
-                The first scheduled review has not been generated yet.
-              </p>
-            ) : (
-              <>
-                <p className="nexus-harness-report-summary">{improvementReview.summary}</p>
-                <p className="nexus-improvement-review-meta">
-                  Generated {formatDistanceToNow(new Date(improvementReview.generatedAt))} ago ·
-                  evidence since {format(new Date(improvementReview.evidenceWindowStart), 'PP')}
+                  }}
+                >
+                  {reviewBusy ? 'Reviewing…' : 'Review now'}
+                </button>
+              </div>
+              {reviewError && <p className="nexus-project-detail-harness-error">{reviewError}</p>}
+              {!improvementReview ? (
+                <p className="nexus-project-detail-empty">
+                  The first scheduled review has not been generated yet.
                 </p>
-                {improvementReview.error ? (
-                  <p className="nexus-project-detail-harness-error">{improvementReview.error}</p>
-                ) : improvementReview.suggestions.length === 0 ? (
-                  <p className="nexus-project-detail-empty">No actionable improvements found.</p>
-                ) : (
-                  <ul className="nexus-improvement-review-list">
-                    {improvementReview.suggestions.map((suggestion) => (
-                      <li key={suggestion.id}>
-                        <div className="nexus-improvement-review-title">
-                          <strong>{suggestion.taskName}</strong>
-                          <span className={`nexus-improvement-priority ${suggestion.priority}`}>
-                            {suggestion.priority}
-                          </span>
-                        </div>
-                        <p>{suggestion.taskDescription}</p>
-                        <p className="nexus-improvement-rationale">{suggestion.rationale}</p>
-                        {suggestion.evidence.length > 0 && (
-                          <ul className="nexus-improvement-evidence">
-                            {suggestion.evidence.map((item, index) => (
-                              <li key={`${suggestion.id}-${index}`}>{item}</li>
-                            ))}
-                          </ul>
-                        )}
-                        <textarea
-                          value={annotationDrafts[suggestion.id] ?? ''}
-                          onChange={(event) =>
-                            setAnnotationDrafts((current) => ({
-                              ...current,
-                              [suggestion.id]: event.target.value
-                            }))
-                          }
-                          placeholder="Human annotation"
-                          aria-label={`Annotation for ${suggestion.taskName}`}
-                        />
-                        <div className="nexus-improvement-review-actions">
-                          <button
-                            type="button"
-                            disabled={reviewBusy}
-                            onClick={async () => {
-                              setReviewBusy(true)
-                              setReviewError(null)
-                              try {
-                                const result = await window.nexusAPI.annotateImprovementSuggestion(
-                                  project.id,
-                                  suggestion.id,
-                                  annotationDrafts[suggestion.id] ?? ''
-                                )
-                                if (!result.ok) setReviewError(result.error)
-                                else setImprovementReview(result.value)
-                              } finally {
-                                setReviewBusy(false)
-                              }
-                            }}
-                          >
-                            Save annotation
-                          </button>
-                          <button
-                            type="button"
-                            disabled={reviewBusy || Boolean(suggestion.queuedTaskId)}
-                            onClick={() => {
-                              setReviewError(null)
-                              setQueueSuggestionDraft({
-                                suggestionId: suggestion.id,
-                                taskName: suggestion.taskName,
-                                taskDescription: suggestion.taskDescription
-                              })
-                            }}
-                          >
-                            {suggestion.queuedTaskId ? 'Added to queue' : 'Add to queue'}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <p className="nexus-harness-report-summary">{improvementReview.summary}</p>
+                  <p className="nexus-improvement-review-meta">
+                    Generated {formatDistanceToNow(new Date(improvementReview.generatedAt))} ago ·
+                    evidence since {format(new Date(improvementReview.evidenceWindowStart), 'PP')}
+                  </p>
+                  {improvementReview.error ? (
+                    <p className="nexus-project-detail-harness-error">{improvementReview.error}</p>
+                  ) : improvementReview.suggestions.length === 0 ? (
+                    <p className="nexus-project-detail-empty">No actionable improvements found.</p>
+                  ) : (
+                    <ul className="nexus-improvement-review-list">
+                      {improvementReview.suggestions.map((suggestion) => (
+                        <li key={suggestion.id}>
+                          <div className="nexus-improvement-review-title">
+                            <strong>{suggestion.taskName}</strong>
+                            <span className={`nexus-improvement-priority ${suggestion.priority}`}>
+                              {suggestion.priority}
+                            </span>
+                          </div>
+                          <p>{suggestion.taskDescription}</p>
+                          <p className="nexus-improvement-rationale">{suggestion.rationale}</p>
+                          {suggestion.evidence.length > 0 && (
+                            <ul className="nexus-improvement-evidence">
+                              {suggestion.evidence.map((item, index) => (
+                                <li key={`${suggestion.id}-${index}`}>{item}</li>
+                              ))}
+                            </ul>
+                          )}
+                          <textarea
+                            value={annotationDrafts[suggestion.id] ?? ''}
+                            onChange={(event) =>
+                              setAnnotationDrafts((current) => ({
+                                ...current,
+                                [suggestion.id]: event.target.value
+                              }))
+                            }
+                            placeholder="Human annotation"
+                            aria-label={`Annotation for ${suggestion.taskName}`}
+                          />
+                          <div className="nexus-improvement-review-actions">
+                            <button
+                              type="button"
+                              disabled={reviewBusy}
+                              onClick={async () => {
+                                setReviewBusy(true)
+                                setReviewError(null)
+                                try {
+                                  const result =
+                                    await window.nexusAPI.annotateImprovementSuggestion(
+                                      project.id,
+                                      suggestion.id,
+                                      annotationDrafts[suggestion.id] ?? ''
+                                    )
+                                  if (!result.ok) setReviewError(result.error)
+                                  else setImprovementReview(result.value)
+                                } finally {
+                                  setReviewBusy(false)
+                                }
+                              }}
+                            >
+                              Save annotation
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reviewBusy}
+                              onClick={() => {
+                                setReviewError(null)
+                                setQueueSuggestionDraft({
+                                  suggestionId: suggestion.id,
+                                  taskName: suggestion.taskName,
+                                  taskDescription: suggestion.taskDescription
+                                })
+                              }}
+                            >
+                              {suggestion.draftPreparedAt
+                                ? 'Refresh task draft'
+                                : 'Prepare task draft'}
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {queueSuggestionDraft && (
             <div className="nexus-project-detail-modal-backdrop">
@@ -1182,10 +1240,10 @@ export function ProjectDetailView() {
                 aria-modal="true"
                 aria-labelledby="queue-suggestion-title"
               >
-                <h2 id="queue-suggestion-title">Add improvement to task queue</h2>
+                <h2 id="queue-suggestion-title">Prepare improvement task draft</h2>
                 <p>
-                  Review and edit the task before adding it. Nothing is queued until you select “Add
-                  to queue”.
+                  Review and edit the task before saving it as an AI-owned handoff draft. Nothing is
+                  queued or sent to the harness.
                 </p>
                 <label>
                   Task name
@@ -1225,7 +1283,7 @@ export function ProjectDetailView() {
                       setReviewBusy(true)
                       setReviewError(null)
                       try {
-                        const result = await window.nexusAPI.queueImprovementSuggestion(
+                        const result = await window.nexusAPI.prepareImprovementTaskDraft(
                           project.id,
                           queueSuggestionDraft.suggestionId,
                           queueSuggestionDraft.taskName,
@@ -1233,7 +1291,9 @@ export function ProjectDetailView() {
                         )
                         if (!result.ok) setReviewError(result.error)
                         else {
-                          setImprovementReview(result.value)
+                          await navigator.clipboard.writeText(
+                            `${result.value.taskName}\n\n${result.value.taskDescription}`
+                          )
                           setQueueSuggestionDraft(null)
                           await loadProjectData()
                         }
@@ -1242,95 +1302,103 @@ export function ProjectDetailView() {
                       }
                     }}
                   >
-                    Add to queue
+                    Save draft and copy
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          <div className="nexus-project-detail-card">
-            <ProjectNotesChat
-              projectId={project.id}
-              projectName={project.name}
-              onStatusSaved={refreshProjects}
-            />
-          </div>
+          {activeTab === 'overview' && (
+            <div className="nexus-project-detail-card">
+              <ProjectNotesChat
+                projectId={project.id}
+                projectName={project.name}
+                onStatusSaved={refreshProjects}
+              />
+            </div>
+          )}
 
-          <div className="nexus-project-detail-card">
-            <h2>Project Statistics</h2>
-            <div className="nexus-project-detail-stats">
-              <div className="nexus-project-detail-stat-box">
-                <span className="label">Events (Recent)</span>
-                <span className="value">{activities.length}</span>
+          {activeTab === 'activity' && (
+            <div className="nexus-project-detail-card">
+              <h2>Project Statistics</h2>
+              <div className="nexus-project-detail-stats">
+                <div className="nexus-project-detail-stat-box">
+                  <span className="label">Events (Recent)</span>
+                  <span className="value">{activities.length}</span>
+                </div>
+                <div className="nexus-project-detail-stat-box">
+                  <span className="label">Watcher Status</span>
+                  <span className="value status-active">
+                    {project.enabled ? 'Active' : 'Paused'}
+                  </span>
+                </div>
               </div>
-              <div className="nexus-project-detail-stat-box">
-                <span className="label">Watcher Status</span>
-                <span className="value status-active">{project.enabled ? 'Active' : 'Paused'}</span>
+
+              <div className="nexus-project-detail-category-stats">
+                <h3>Events by Category</h3>
+                <table className="nexus-project-detail-table">
+                  <tbody>
+                    <tr>
+                      <td>Source</td>
+                      <td>{activities.filter((a) => a.category === 'source').length}</td>
+                    </tr>
+                    <tr>
+                      <td>Config</td>
+                      <td>{activities.filter((a) => a.category === 'config').length}</td>
+                    </tr>
+                    <tr>
+                      <td>Documentation</td>
+                      <td>{activities.filter((a) => a.category === 'documentation').length}</td>
+                    </tr>
+                    <tr>
+                      <td>Build</td>
+                      <td>{activities.filter((a) => a.category === 'build').length}</td>
+                    </tr>
+                    <tr>
+                      <td>Other</td>
+                      <td>
+                        {
+                          activities.filter(
+                            (a) =>
+                              !['source', 'config', 'documentation', 'build'].includes(a.category)
+                          ).length
+                        }
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
+          )}
 
-            <div className="nexus-project-detail-category-stats">
-              <h3>Events by Category</h3>
-              <table className="nexus-project-detail-table">
-                <tbody>
-                  <tr>
-                    <td>Source</td>
-                    <td>{activities.filter((a) => a.category === 'source').length}</td>
-                  </tr>
-                  <tr>
-                    <td>Config</td>
-                    <td>{activities.filter((a) => a.category === 'config').length}</td>
-                  </tr>
-                  <tr>
-                    <td>Documentation</td>
-                    <td>{activities.filter((a) => a.category === 'documentation').length}</td>
-                  </tr>
-                  <tr>
-                    <td>Build</td>
-                    <td>{activities.filter((a) => a.category === 'build').length}</td>
-                  </tr>
-                  <tr>
-                    <td>Other</td>
-                    <td>
-                      {
-                        activities.filter(
-                          (a) =>
-                            !['source', 'config', 'documentation', 'build'].includes(a.category)
-                        ).length
-                      }
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="nexus-project-detail-card">
-            <h2>Recent File Activity</h2>
-            {activities.length > 0 ? (
-              <div className="nexus-project-detail-activity-feed">
-                {activities.map((a, i) => (
-                  <div key={a.id || i} className="nexus-project-detail-activity-item">
-                    <div className={`nexus-project-detail-activity-icon type-${a.type}`}></div>
-                    <div className="nexus-project-detail-activity-content">
-                      <div className="nexus-project-detail-activity-path" title={a.relativePath}>
-                        {a.relativePath}
-                      </div>
-                      <div className="nexus-project-detail-activity-meta">
-                        <span className="nexus-project-detail-activity-type">{a.type}</span>
-                        <span className="nexus-project-detail-activity-time">
-                          {format(new Date(a.timestamp), 'HH:mm:ss')}
-                        </span>
+          {activeTab === 'activity' && (
+            <div className="nexus-project-detail-card">
+              <h2>Recent File Activity</h2>
+              {activities.length > 0 ? (
+                <div className="nexus-project-detail-activity-feed">
+                  {activities.map((a, i) => (
+                    <div key={a.id || i} className="nexus-project-detail-activity-item">
+                      <div className={`nexus-project-detail-activity-icon type-${a.type}`}></div>
+                      <div className="nexus-project-detail-activity-content">
+                        <div className="nexus-project-detail-activity-path" title={a.relativePath}>
+                          {a.relativePath}
+                        </div>
+                        <div className="nexus-project-detail-activity-meta">
+                          <span className="nexus-project-detail-activity-type">{a.type}</span>
+                          <span className="nexus-project-detail-activity-time">
+                            {format(new Date(a.timestamp), 'HH:mm:ss')}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="nexus-project-detail-empty">No recent activity.</p>
-            )}
-          </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="nexus-project-detail-empty">No recent activity.</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

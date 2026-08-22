@@ -41,8 +41,7 @@ const database = {
     eventsPerHour: []
   }),
   getRecentEvents: () => [],
-  getGitEvents: () => [],
-  getHarnessEvents: () => []
+  getGitEvents: () => []
 }
 
 afterEach(() => {
@@ -87,14 +86,14 @@ describe('ImprovementReviewService', () => {
       error: null,
       suggestions: [
         {
-          id: 'candidate-one',
+          id: 'aaaaaaaaaaaaaaaaaaaaaaaa',
           taskName: 'Improve tests',
           taskDescription: 'Add a regression test.',
           rationale: 'Recent changes lacked coverage.',
           priority: 'medium',
           evidence: ['Two source changes were recorded.'],
           annotation: '',
-          queuedTaskId: null
+          draftPreparedAt: null
         }
       ]
     }
@@ -105,12 +104,21 @@ describe('ImprovementReviewService', () => {
     ).storage.writeImprovementReview(project.id, review)
 
     expect(
-      service.annotate(project.id, 'candidate-one', 'Check this after release.').suggestions[0]
-        .annotation
+      service.annotate(project.id, 'aaaaaaaaaaaaaaaaaaaaaaaa', 'Check this after release.')
+        .suggestions[0].annotation
     ).toBe('Check this after release.')
+    const draft = service.prepareTaskDraft(
+      project.id,
+      'aaaaaaaaaaaaaaaaaaaaaaaa',
+      'Improve tests',
+      'Add a regression test.'
+    )
+    expect(draft.taskName).toBe('Improve tests')
     expect(
-      service.markQueued(project.id, 'candidate-one', 'task-1').suggestions[0].queuedTaskId
-    ).toBe('task-1')
+      fs.existsSync(
+        path.join(dataDir, 'ai', 'task-drafts', project.id, 'aaaaaaaaaaaaaaaaaaaaaaaa.json')
+      )
+    ).toBe(true)
     expect(fs.existsSync(project.path)).toBe(false)
   })
 })

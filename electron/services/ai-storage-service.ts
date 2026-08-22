@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ImprovementReview } from '@shared/nexus-api'
+import type { ImprovementReview, ImprovementTaskDraft } from '@shared/nexus-api'
 
 /**
  * The only filesystem writer available to the built-in AI feature.
@@ -56,6 +56,25 @@ export class AIStorageService {
     }
     fs.writeFileSync(tempPath, JSON.stringify(review, null, 2), 'utf8')
     fs.renameSync(tempPath, reviewPath)
+  }
+
+  writeImprovementTaskDraft(draft: ImprovementTaskDraft): string {
+    this.validateProjectId(draft.projectId)
+    if (!/^[a-f0-9]{24}$/.test(draft.suggestionId)) {
+      throw new Error('Invalid improvement suggestion identifier')
+    }
+    const draftsDir = this.ensureDirectory('ai', 'task-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.suggestionId}.json`)
+    if (fs.existsSync(draftPath) && fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.suggestionId}.json.tmp`)
+    if (fs.existsSync(tempPath) && fs.lstatSync(tempPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
   }
 
   private improvementReviewPath(projectId: string): string {

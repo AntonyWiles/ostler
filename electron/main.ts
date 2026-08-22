@@ -760,7 +760,7 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
-    IPC_CHANNELS.QUEUE_IMPROVEMENT_SUGGESTION,
+    IPC_CHANNELS.PREPARE_IMPROVEMENT_TASK_DRAFT,
     async (
       _event,
       projectId: string,
@@ -769,16 +769,16 @@ function registerHandlers(): void {
       taskDescription: string
     ) => {
       try {
-        const project = getProject(projectId)
-        const review = improvementReviewService.getReview(projectId)
-        const suggestion = review?.suggestions.find((item) => item.id === suggestionId)
-        if (!suggestion) throw new Error('Improvement suggestion not found')
-        if (suggestion.queuedTaskId)
-          throw new Error('This improvement suggestion is already in the queue')
-        const task = harnessService.addTask(project, taskName, taskDescription)
-        const updatedReview = improvementReviewService.markQueued(projectId, suggestionId, task.id)
-        notifyHarnessState(project)
-        return { ok: true, value: updatedReview }
+        getProject(projectId)
+        return {
+          ok: true,
+          value: improvementReviewService.prepareTaskDraft(
+            projectId,
+            suggestionId,
+            taskName,
+            taskDescription
+          )
+        }
       } catch (e) {
         return { ok: false, error: String(e) }
       }

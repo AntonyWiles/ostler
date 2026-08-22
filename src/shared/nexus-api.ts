@@ -343,7 +343,18 @@ export interface ImprovementSuggestion {
   priority: 'low' | 'medium' | 'high'
   evidence: string[]
   annotation: string
-  queuedTaskId: string | null
+  /** Timestamp of an AI-owned handoff draft, never a harness task identifier. */
+  draftPreparedAt: string | null
+}
+
+/** A human-approved task handoff stored exclusively in the AI namespace. */
+export interface ImprovementTaskDraft {
+  projectId: string
+  suggestionId: string
+  taskName: string
+  taskDescription: string
+  annotation: string
+  preparedAt: string
 }
 
 /** The latest scheduled improvement review for one watched project. */
@@ -506,7 +517,7 @@ export const IPC_CHANNELS = {
   GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
   REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
   ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
-  QUEUE_IMPROVEMENT_SUGGESTION: 'nexus:queue-improvement-suggestion',
+  PREPARE_IMPROVEMENT_TASK_DRAFT: 'nexus:prepare-improvement-task-draft',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -643,12 +654,12 @@ export interface NexusAPI {
     suggestionId: string,
     annotation: string
   ): Promise<Result<ImprovementReview>>
-  queueImprovementSuggestion(
+  prepareImprovementTaskDraft(
     projectId: string,
     suggestionId: string,
     taskName: string,
     taskDescription: string
-  ): Promise<Result<ImprovementReview>>
+  ): Promise<Result<ImprovementTaskDraft>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

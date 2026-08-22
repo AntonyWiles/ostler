@@ -101,9 +101,9 @@ const api: NexusAPI = {
       suggestionId,
       annotation
     ),
-  queueImprovementSuggestion: (projectId, suggestionId, taskName, taskDescription) =>
+  prepareImprovementTaskDraft: (projectId, suggestionId, taskName, taskDescription) =>
     ipcRenderer.invoke(
-      IPC_CHANNELS.QUEUE_IMPROVEMENT_SUGGESTION,
+      IPC_CHANNELS.PREPARE_IMPROVEMENT_TASK_DRAFT,
       projectId,
       suggestionId,
       taskName,
