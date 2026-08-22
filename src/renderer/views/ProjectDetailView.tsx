@@ -164,11 +164,16 @@ export function ProjectDetailView() {
     setHarnessError(null)
     setStartedSessionPrompt(null)
     try {
-      // No title/overview input - the human never fills anything in here.
-      // Nexus names the session itself; the agent can rename it later via
-      // POST /session/:id/update if it wants to.
-      const autoTitle = `Agent session ${format(new Date(), 'MMM d, HH:mm:ss')}`
-      const startResult = await window.nexusAPI.startHarnessSession(id!, autoTitle, '')
+      const task = harnessState?.taskQueue.find((item) => item.status === 'pending')
+      if (!task) {
+        setHarnessError(
+          'Add a pending task before starting an agent. Nexus will not launch an idle agent.'
+        )
+        return
+      }
+      // Claiming happens with session creation so a launch is always bounded
+      // to exactly one item of work.
+      const startResult = await window.nexusAPI.startHarnessTaskSession(id!, task.id)
       if (!startResult.ok) {
         setHarnessError(startResult.error)
         return
@@ -192,11 +197,14 @@ export function ProjectDetailView() {
         workspaceNote +
           `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${id}\n` +
           `Authorization: Bearer ${session.token}\n\n` +
-          `This session is already registered - do NOT call POST /session/start, that would create a second, unused session.\n` +
-          `Your session id is: ${session.id}\n` +
-          `Call GET /session/${session.id} to see your state, and GET /help for the rest of the routes.\n\n` +
+          `You are session ${session.id}. Your assigned task is already claimed:\n` +
+          `Task: ${task.title}\n` +
+          (task.details ? `Details: ${task.details}\n` : '') +
+          `\nWork only on this task. Do not call /help, scan the repository, poll for work, create a report, or create/claim another task.\n` +
+          `When finished: commit your changes, run relevant verification, then POST /session/${session.id}/update with {"note":"summary + verification","done":true}.\n` +
+          `If a human decision is required, POST /session/${session.id}/ask instead.\n\n` +
           (session.workspace
-            ? `You are already in your working directory. Do all your work here - it is your own isolated branch, not the real project.`
+            ? `You are already in the isolated working directory. Do all work here, not in the real project.`
             : `Work in the project directory directly.`)
       )
       await loadProjectData()
@@ -355,22 +363,32 @@ export function ProjectDetailView() {
               {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
 
               <div className="nexus-project-detail-agent-section">
-                <h3>New agent session</h3>
+                <h3>Start queued task</h3>
                 <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
-                  One click: registers the session, opens a real terminal at Low integrity already
+                  Starts only the next pending task; Nexus will not launch an idle agent. One click:
+                  registers the session, opens a real terminal at Low integrity already
                   cd'd into a fresh, isolated worktree/branch (it can only write inside that folder,
                   not the real project — Windows only), and copies a ready-to-paste prompt with a
                   token that belongs to this session alone. Paste it into a brand-new agent session
                   — nothing to name or describe first.
                 </p>
                 <div className="nexus-harness-form">
-                  <button type="button" disabled={harnessBusy} onClick={startSandboxedSession}>
-                    New agent session
+                  <button
+                    type="button"
+                    disabled={
+                      harnessBusy ||
+                      !harnessState.taskQueue.some((task) => task.status === 'pending')
+                    }
+                    onClick={startSandboxedSession}
+                  >
+                    Start next queued task
                   </button>
                 </div>
                 {startedSessionPrompt && (
                   <div className="nexus-harness-connect">
-                    <pre className="nexus-project-detail-session-prompt">{startedSessionPrompt}</pre>
+                    <pre className="nexus-project-detail-session-prompt">
+                      {startedSessionPrompt}
+                    </pre>
                     <button
                       type="button"
                       onClick={() => {
@@ -392,9 +410,9 @@ export function ProjectDetailView() {
                 <p className="nexus-project-detail-harness-help" style={{ margin: '10px 0' }}>
                   For an agent that isn't started from Nexus — it self-registers by calling{' '}
                   <code>POST /session/start</code> with this shared project token, instead of Nexus
-                  creating its session for it. This token is separate from every "New agent
-                  session" session's own token above, so regenerating it only affects agents
-                  connected this way — it never disconnects a sandboxed session.
+                  creating its session for it. This token is separate from every "New agent session"
+                  session's own token above, so regenerating it only affects agents connected this
+                  way — it never disconnects a sandboxed session.
                 </p>
                 <div className="nexus-harness-connect">
                   <code>
@@ -713,9 +731,7 @@ export function ProjectDetailView() {
                                         <span className="nexus-diff-insertions">
                                           +{f.insertions}
                                         </span>{' '}
-                                        <span className="nexus-diff-deletions">
-                                          -{f.deletions}
-                                        </span>
+                                        <span className="nexus-diff-deletions">-{f.deletions}</span>
                                       </span>
                                     )}
                                   </li>

@@ -437,6 +437,7 @@ export const IPC_CHANNELS = {
   // Harness
   GET_HARNESS_STATE: 'nexus:get-harness-state',
   HARNESS_START_SESSION: 'nexus:harness-start-session',
+  HARNESS_START_TASK_SESSION: 'nexus:harness-start-task-session',
   HARNESS_UPDATE_SESSION: 'nexus:harness-update-session',
   HARNESS_ADD_TASK: 'nexus:harness-add-task',
   HARNESS_UPDATE_TASK: 'nexus:harness-update-task',
@@ -514,6 +515,8 @@ export interface NexusAPI {
     title: string,
     overview: string
   ): Promise<Result<HarnessSession>>
+  /** Starts a sandboxed session and atomically claims the selected queued task. */
+  startHarnessTaskSession(projectId: string, taskId: string): Promise<Result<HarnessSession>>
   updateHarnessSession(
     projectId: string,
     sessionId: string,
@@ -565,7 +568,10 @@ export interface NexusAPI {
    * tree is dirty or on the wrong branch; cleanly aborts (never leaves
    * conflict markers) if the merge itself conflicts.
    */
-  mergeHarnessSessionWorkspace(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  mergeHarnessSessionWorkspace(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessSession>>
   /** Human-confirmed: discards a session's branch/worktree without merging anything. */
   discardHarnessSessionWorkspace(
     projectId: string,

@@ -356,6 +356,20 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_START_TASK_SESSION,
+    async (_event, projectId: string, taskId: string) => {
+      try {
+        const project = getProject(projectId)
+        const session = await harnessService.startSessionForTask(project, taskId)
+        notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_UPDATE_SESSION,
     async (_event, projectId: string, sessionId: string, note: string, done: boolean) => {
       try {

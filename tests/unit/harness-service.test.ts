@@ -58,6 +58,29 @@ describe('harness-service.ts', () => {
     expect(fs.existsSync(path.join(tempDir, 'data', 'harness'))).toBe(true)
   })
 
+  it('starts a session for a queued task and claims it atomically', async () => {
+    const task = service.addTask(project, 'Fix the launch flow', 'Avoid idle polling')
+
+    const session = await service.startSessionForTask(project, task.id)
+    const state = service.getState(project)
+
+    expect(session.title).toBe('Fix the launch flow')
+    expect(state.taskQueue[0]).toMatchObject({
+      id: task.id,
+      status: 'claimed',
+      claimedBy: session.id
+    })
+  })
+
+  it('refuses to start a second session for an already claimed task', async () => {
+    const task = service.addTask(project, 'Queued work', 'Must remain single-owner')
+    service.updateTask(project, task.id, 'claim', 'other-session')
+
+    await expect(service.startSessionForTask(project, task.id)).rejects.toThrow(/no longer pending/)
+    expect(service.getState(project).activeSessions).toHaveLength(0)
+    expect(service.getState(project).taskQueue[0].claimedBy).toBe('other-session')
+  })
+
   it('exports confirmed snapshot recovery copies without writing to the watched project', () => {
     const snapshot = service.createSnapshot(project, 'src/app.ts')
     const projectEntriesBeforeRecovery = fs.readdirSync(projectDir, { recursive: true })
@@ -217,7 +240,7 @@ describe('harness-service.ts session workspaces', () => {
     expect(projectBranches.current).toBe(workspace.baseBranch)
   })
 
-  it('isolates an agent session\'s edits from the real project working tree', async () => {
+  it("isolates an agent session's edits from the real project working tree", async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!
 
@@ -249,12 +272,12 @@ describe('harness-service.ts session workspaces', () => {
     fs.writeFileSync(path.join(sessionA.workspace!.worktreePath, 'src', 'app.ts'), 'agent A\n')
     fs.writeFileSync(path.join(sessionB.workspace!.worktreePath, 'src', 'app.ts'), 'agent B\n')
 
-    expect(fs.readFileSync(path.join(sessionA.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')).toBe(
-      'agent A\n'
-    )
-    expect(fs.readFileSync(path.join(sessionB.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')).toBe(
-      'agent B\n'
-    )
+    expect(
+      fs.readFileSync(path.join(sessionA.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')
+    ).toBe('agent A\n')
+    expect(
+      fs.readFileSync(path.join(sessionB.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')
+    ).toBe('agent B\n')
   })
 
   it.skipIf(process.platform !== 'win32')(
@@ -273,7 +296,11 @@ describe('harness-service.ts session workspaces', () => {
     'openSessionTerminal rejects a session with no workspace',
     async () => {
       const nonRepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-non-repo-'))
-      const nonRepoProject: WatchedProject = { ...project, id: 'no-workspace-project', path: nonRepoDir }
+      const nonRepoProject: WatchedProject = {
+        ...project,
+        id: 'no-workspace-project',
+        path: nonRepoDir
+      }
       try {
         const session = await service.startSession(nonRepoProject, 'Agent one', 'Task')
         expect(session.workspace).toBeNull()
@@ -357,7 +384,9 @@ describe('harness-service.ts session workspaces', () => {
     expect(merged.statusNote).toBe(`Merged into ${workspace.baseBranch}`)
     expect(service.getState(project).activeSessions).toHaveLength(0)
     // Windows Git may normalize line endings on checkout (core.autocrlf) - content match matters, not the exact bytes.
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe('agent edit')
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe(
+      'agent edit'
+    )
     expect(fs.readFileSync(path.join(projectDir, 'src', 'new-file.ts'), 'utf8').trim()).toBe(
       'brand new'
     )

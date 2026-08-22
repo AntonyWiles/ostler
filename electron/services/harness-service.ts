@@ -230,6 +230,46 @@ export class HarnessService {
     overview: string
   ): Promise<HarnessSession> {
     const id = randomUUID()
+    return this.createSession(project, id, title, overview)
+  }
+
+  /** Starts a session and atomically claims one queued task for it. */
+  async startSessionForTask(project: WatchedProject, taskId: string): Promise<HarnessSession> {
+    const id = randomUUID()
+    let task: StoredTask | undefined
+    this.mutate(project, (state) => {
+      task = state.tasks.find((item) => item.id === taskId)
+      if (!task) throw new Error(`Task ${taskId} not found`)
+      if (task.status !== 'pending') throw new Error(`Task "${task.title}" is no longer pending`)
+      task.status = 'claimed'
+      task.claimedBy = id
+    })
+
+    if (!task) throw new Error('Task claim failed')
+    try {
+      const session = await this.createSession(project, id, task.title, task.details)
+      this.recordEvent(project, 'task_claimed', session, `claimed task ${task.id}`)
+      return session
+    } catch (error) {
+      // Provisioning can fail, so do not strand a task claimed by a session
+      // that was never created.
+      this.mutate(project, (state) => {
+        const claimed = state.tasks.find((item) => item.id === task!.id)
+        if (claimed?.claimedBy === id) {
+          claimed.status = 'pending'
+          claimed.claimedBy = null
+        }
+      })
+      throw error
+    }
+  }
+
+  private async createSession(
+    project: WatchedProject,
+    id: string,
+    title: string,
+    overview: string
+  ): Promise<HarnessSession> {
     // A title is a nicety for the human-facing session list, not a
     // precondition for starting - the one-click "New agent session" flow
     // never asks for one, so a blank title falls back to something
@@ -272,7 +312,10 @@ export class HarnessService {
    * validating the moment it's no longer active, with no separate
    * revocation step needed.
    */
-  resolveToken(project: WatchedProject, token: string): { valid: boolean; sessionId: string | null } {
+  resolveToken(
+    project: WatchedProject,
+    token: string
+  ): { valid: boolean; sessionId: string | null } {
     if (!token) return { valid: false, sessionId: null }
     if (token === project.harnessToken) return { valid: true, sessionId: null }
     const state = this.loadState(project.id) ?? this.emptyState()
@@ -344,7 +387,13 @@ export class HarnessService {
       )
     }
 
-    return { branchName, worktreePath: slot.worktreePath, baseBranch, baseCommit, slotId: slot.slotId }
+    return {
+      branchName,
+      worktreePath: slot.worktreePath,
+      baseBranch,
+      baseCommit,
+      slotId: slot.slotId
+    }
   }
 
   /**
@@ -428,7 +477,12 @@ export class HarnessService {
       files: summary.files.map((file) =>
         file.binary
           ? { path: file.file, insertions: 0, deletions: 0, binary: true }
-          : { path: file.file, insertions: file.insertions, deletions: file.deletions, binary: false }
+          : {
+              path: file.file,
+              insertions: file.insertions,
+              deletions: file.deletions,
+              binary: false
+            }
       )
     }
   }
@@ -488,7 +542,12 @@ export class HarnessService {
       updated.lastUpdate = new Date().toISOString()
     })
     if (!updated) throw new Error('Session update failed')
-    this.recordEvent(project, 'session_end', updated, `Merged session "${updated.title}" into ${baseBranch}`)
+    this.recordEvent(
+      project,
+      'session_end',
+      updated,
+      `Merged session "${updated.title}" into ${baseBranch}`
+    )
     return this.toSession(updated)
   }
 
@@ -496,7 +555,10 @@ export class HarnessService {
    * Human-confirmed: discards a session's branch and worktree without
    * merging anything. Nothing the agent did ever reaches the real project.
    */
-  async discardSessionWorkspace(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+  async discardSessionWorkspace(
+    project: WatchedProject,
+    sessionId: string
+  ): Promise<HarnessSession> {
     const state = this.loadState(project.id) ?? this.emptyState()
     const session = this.requireSession(state, sessionId)
     if (!session.workspace) {
