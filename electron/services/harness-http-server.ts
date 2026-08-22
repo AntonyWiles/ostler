@@ -64,10 +64,16 @@ export class HarnessHttpServer {
 
     const authHeader = req.headers.authorization ?? ''
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : ''
-    if (!token || token !== project.harnessToken) {
+    const auth = this.harnessService.resolveToken(project, token)
+    if (!auth.valid) {
       respond(res, 401, { ok: false, error: 'Invalid or missing harness token' })
       return
     }
+    // A session-scoped token (as opposed to the project's shared bootstrap
+    // token) tells us exactly which session just made a live call, so Nexus
+    // can show when it last connected without the agent reporting that
+    // itself.
+    if (auth.sessionId) this.harnessService.touchSessionConnection(project, auth.sessionId)
 
     const body = req.method === 'POST' ? await readJsonBody(req) : {}
     const context: RouteContext = { project, segments: parts.slice(2), body }

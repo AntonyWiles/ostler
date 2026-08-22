@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import * as path from 'path'
-import { createHash, randomUUID } from 'crypto'
+import { createHash, randomBytes, randomUUID } from 'crypto'
 import simpleGit from 'simple-git'
 import { labelPathLowIntegrity, launchLowIntegrityTerminal } from './sandbox-service'
 import type {
@@ -24,6 +24,10 @@ import type { EventDatabase } from './event-database'
 interface StoredSession extends Omit<HarnessSession, 'blocked'> {
   status: 'active' | 'done' | 'blocked'
   overview: string
+}
+
+function generateSessionToken(): string {
+  return randomBytes(24).toString('hex')
 }
 
 type StoredQuestion = HarnessQuestion
@@ -225,9 +229,12 @@ export class HarnessService {
     title: string,
     overview: string
   ): Promise<HarnessSession> {
-    const cleanTitle = title.trim()
-    if (!cleanTitle) throw new Error('Session title is required')
     const id = randomUUID()
+    // A title is a nicety for the human-facing session list, not a
+    // precondition for starting - the one-click "New agent session" flow
+    // never asks for one, so a blank title falls back to something
+    // recognizable instead of failing.
+    const cleanTitle = title.trim() || `Agent session ${id.slice(0, 8)}`
     const workspace = await this.provisionWorkspace(project, id)
     const now = new Date().toISOString()
     const session: StoredSession = {
@@ -238,7 +245,9 @@ export class HarnessService {
       lastUpdate: now,
       statusNote: '',
       status: 'active',
-      workspace
+      workspace,
+      token: generateSessionToken(),
+      lastSeenAt: null
     }
     this.mutate(project, (state) => state.sessions.push(session))
     this.recordEvent(
@@ -250,6 +259,34 @@ export class HarnessService {
         : `Started session: ${session.title}`
     )
     return this.toSession(session)
+  }
+
+  /**
+   * Authenticates a bearer token against a project: either the project's
+   * shared `harnessToken` (the legacy bootstrap credential an external tool
+   * uses to self-register via `POST /session/start`), or an individual
+   * active session's own token. Returns which session (if any) the token
+   * belongs to, so the caller can record that the session just connected -
+   * this is how Nexus knows which workspace folder a live agent is
+   * actually working from. A done/merged/discarded session's token stops
+   * validating the moment it's no longer active, with no separate
+   * revocation step needed.
+   */
+  resolveToken(project: WatchedProject, token: string): { valid: boolean; sessionId: string | null } {
+    if (!token) return { valid: false, sessionId: null }
+    if (token === project.harnessToken) return { valid: true, sessionId: null }
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = state.sessions.find((item) => item.status !== 'done' && item.token === token)
+    if (session) return { valid: true, sessionId: session.id }
+    return { valid: false, sessionId: null }
+  }
+
+  /** Records that a session's token was just used to authenticate a request. */
+  touchSessionConnection(project: WatchedProject, sessionId: string): void {
+    this.mutate(project, (state) => {
+      const session = state.sessions.find((item) => item.id === sessionId)
+      if (session) session.lastSeenAt = new Date().toISOString()
+    })
   }
 
   /**
@@ -963,7 +1000,14 @@ export class HarnessService {
       return {
         ...this.emptyState(),
         ...parsed,
-        sessions: parsed.sessions ?? [],
+        // Sessions persisted before per-session tokens existed lack `token`/
+        // `lastSeenAt` - backfill them so an old in-flight session doesn't
+        // end up with an unusable (undefined) credential.
+        sessions: (parsed.sessions ?? []).map((session) => ({
+          ...session,
+          token: session.token ?? generateSessionToken(),
+          lastSeenAt: session.lastSeenAt ?? null
+        })),
         tasks: parsed.tasks ?? [],
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],
@@ -1036,7 +1080,9 @@ export class HarnessService {
       lastUpdate: session.lastUpdate,
       statusNote: session.statusNote,
       blocked: session.status === 'blocked',
-      workspace: session.workspace
+      workspace: session.workspace,
+      token: session.token,
+      lastSeenAt: session.lastSeenAt
     }
   }
 

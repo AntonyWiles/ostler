@@ -36,8 +36,6 @@ export function ProjectDetailView() {
   const [harnessBusy, setHarnessBusy] = useState(false)
   const [sessionDiffs, setSessionDiffs] = useState<Record<string, HarnessSessionDiff>>({})
   const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
-  const [newSessionTitle, setNewSessionTitle] = useState('')
-  const [newSessionOverview, setNewSessionOverview] = useState('')
   const [startedSessionPrompt, setStartedSessionPrompt] = useState<string | null>(null)
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
 
@@ -166,41 +164,41 @@ export function ProjectDetailView() {
     setHarnessError(null)
     setStartedSessionPrompt(null)
     try {
-      const startResult = await window.nexusAPI.startHarnessSession(
-        id!,
-        newSessionTitle || 'Agent session',
-        newSessionOverview
-      )
+      // No title/overview input - the human never fills anything in here.
+      // Nexus names the session itself; the agent can rename it later via
+      // POST /session/:id/update if it wants to.
+      const autoTitle = `Agent session ${format(new Date(), 'MMM d, HH:mm:ss')}`
+      const startResult = await window.nexusAPI.startHarnessSession(id!, autoTitle, '')
       if (!startResult.ok) {
         setHarnessError(startResult.error)
         return
       }
       const session = startResult.value
-      if (!session.workspace) {
-        setHarnessError(
-          'This project is not a Git repo, so there is no isolated workspace to sandbox. The session was started anyway - use "Connect an agent" above instead.'
-        )
-        await loadProjectData()
-        return
-      }
-      const terminalResult = await window.nexusAPI.openHarnessSessionTerminal(id!, session.id)
-      if (!terminalResult.ok) {
-        // Don't leave an unused workspace behind if the terminal never opened.
-        await window.nexusAPI.discardHarnessSessionWorkspace(id!, session.id)
-        setHarnessError(`Failed to open a sandboxed terminal: ${terminalResult.error}`)
-        await loadProjectData()
-        return
+      let workspaceNote = ''
+      if (session.workspace) {
+        const terminalResult = await window.nexusAPI.openHarnessSessionTerminal(id!, session.id)
+        if (!terminalResult.ok) {
+          // Don't leave an unused workspace behind if the terminal never opened.
+          await window.nexusAPI.discardHarnessSessionWorkspace(id!, session.id)
+          setHarnessError(`Failed to open a sandboxed terminal: ${terminalResult.error}`)
+          await loadProjectData()
+          return
+        }
+      } else {
+        workspaceNote =
+          'This project is not a Git repo, so there is no isolated workspace - paste this into any terminal, working directly in the project.\n\n'
       }
       setStartedSessionPrompt(
-        `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${id}\n` +
-          `Authorization: Bearer ${project?.harnessToken ?? ''}\n\n` +
-          `This session is already registered - do NOT call POST /session/start, that would create a second, unused workspace.\n` +
+        workspaceNote +
+          `Base URL: http://127.0.0.1:${harnessPort ?? ''}/harness/${id}\n` +
+          `Authorization: Bearer ${session.token}\n\n` +
+          `This session is already registered - do NOT call POST /session/start, that would create a second, unused session.\n` +
           `Your session id is: ${session.id}\n` +
           `Call GET /session/${session.id} to see your state, and GET /help for the rest of the routes.\n\n` +
-          `You are already in your working directory. Do all your work here - it is your own isolated branch, not the real project.`
+          (session.workspace
+            ? `You are already in your working directory. Do all your work here - it is your own isolated branch, not the real project.`
+            : `Work in the project directory directly.`)
       )
-      setNewSessionTitle('')
-      setNewSessionOverview('')
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to start sandboxed session')
@@ -357,13 +355,46 @@ export function ProjectDetailView() {
               {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
 
               <div className="nexus-project-detail-agent-section">
-                <h3>Connect an agent</h3>
+                <h3>New agent session</h3>
                 <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
-                  Give a fresh agent session this base URL and token, and tell it to
-                  <code> GET /help </code>
-                  first — that response is the API reference (every route, what each expects, and
-                  the typical flow). The URL and token alone don't tell it what to do; the agent
-                  needs to fetch <code>/help</code> to find out.
+                  One click: registers the session, opens a real terminal at Low integrity already
+                  cd'd into a fresh, isolated worktree/branch (it can only write inside that folder,
+                  not the real project — Windows only), and copies a ready-to-paste prompt with a
+                  token that belongs to this session alone. Paste it into a brand-new agent session
+                  — nothing to name or describe first.
+                </p>
+                <div className="nexus-harness-form">
+                  <button type="button" disabled={harnessBusy} onClick={startSandboxedSession}>
+                    New agent session
+                  </button>
+                </div>
+                {startedSessionPrompt && (
+                  <div className="nexus-harness-connect">
+                    <pre className="nexus-project-detail-session-prompt">{startedSessionPrompt}</pre>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(startedSessionPrompt)
+                        setStartedSessionPromptCopied(true)
+                        setTimeout(() => setStartedSessionPromptCopied(false), 2000)
+                      }}
+                    >
+                      {startedSessionPromptCopied ? 'Copied' : 'Copy prompt'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <details className="nexus-project-detail-agent-section" open>
+                <summary style={{ cursor: 'pointer' }}>
+                  <h3 style={{ display: 'inline' }}>Connect manually (advanced)</h3>
+                </summary>
+                <p className="nexus-project-detail-harness-help" style={{ margin: '10px 0' }}>
+                  For an agent that isn't started from Nexus — it self-registers by calling{' '}
+                  <code>POST /session/start</code> with this shared project token, instead of Nexus
+                  creating its session for it. This token is separate from every "New agent
+                  session" session's own token above, so regenerating it only affects agents
+                  connected this way — it never disconnects a sandboxed session.
                 </p>
                 <div className="nexus-harness-connect">
                   <code>
@@ -388,7 +419,7 @@ export function ProjectDetailView() {
                     onClick={async () => {
                       if (
                         !confirm(
-                          'Regenerate this token? Any connected agent will need the new one.'
+                          'Regenerate this shared token? Any agent connected via "Connect manually" will need the new one. Sessions started with "New agent session" are unaffected — they use their own tokens.'
                         )
                       )
                         return
@@ -407,52 +438,7 @@ export function ProjectDetailView() {
                     Regenerate token
                   </button>
                 </div>
-              </div>
-
-              <div className="nexus-project-detail-agent-section">
-                <h3>New sandboxed session</h3>
-                <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
-                  Opens a real, visible terminal at Low integrity, cwd already set to a fresh
-                  worktree/branch — it can only write inside that folder, not the real project or
-                  another session's workspace (Windows only). Paste the prompt this generates into
-                  that terminal, not your own. Unlike "Connect an agent" above, this is the only
-                  flow where the OS write boundary is actually active — starting an agent in your
-                  own terminal and having it connect later cannot apply this restriction
-                  retroactively.
-                </p>
-                <div className="nexus-harness-form">
-                  <input
-                    value={newSessionTitle}
-                    onChange={(event) => setNewSessionTitle(event.target.value)}
-                    placeholder="Session title"
-                    aria-label="New sandboxed session title"
-                  />
-                  <input
-                    value={newSessionOverview}
-                    onChange={(event) => setNewSessionOverview(event.target.value)}
-                    placeholder="What should this session do?"
-                    aria-label="New sandboxed session overview"
-                  />
-                  <button type="button" disabled={harnessBusy} onClick={startSandboxedSession}>
-                    Open sandboxed session
-                  </button>
-                </div>
-                {startedSessionPrompt && (
-                  <div className="nexus-harness-connect">
-                    <pre className="nexus-project-detail-session-prompt">{startedSessionPrompt}</pre>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(startedSessionPrompt)
-                        setStartedSessionPromptCopied(true)
-                        setTimeout(() => setStartedSessionPromptCopied(false), 2000)
-                      }}
-                    >
-                      {startedSessionPromptCopied ? 'Copied' : 'Copy prompt'}
-                    </button>
-                  </div>
-                )}
-              </div>
+              </details>
 
               {harnessState.questions.some((q) => q.status === 'pending') && (
                 <div className="nexus-harness-questions">
@@ -600,10 +586,18 @@ export function ProjectDetailView() {
                               : s.statusNote || 'Running'}
                           </span>
                           {s.workspace && (
-                            <span className="nexus-project-detail-session-status">
-                              Workspace: {s.workspace.branchName}
+                            <span
+                              className="nexus-project-detail-session-status"
+                              title={s.workspace.worktreePath}
+                            >
+                              Workspace: {s.workspace.branchName} ({s.workspace.worktreePath})
                             </span>
                           )}
+                          <span className="nexus-project-detail-session-status">
+                            {s.lastSeenAt
+                              ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
+                              : 'Agent has not connected yet'}
+                          </span>
                         </div>
                         {s.workspace && (
                           <button

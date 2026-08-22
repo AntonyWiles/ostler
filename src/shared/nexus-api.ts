@@ -164,6 +164,15 @@ export interface HarnessSession {
   statusNote: string
   blocked: boolean
   workspace: HarnessWorkspace | null
+  /**
+   * Bearer token scoped to this session alone. Regenerating the project's
+   * shared `WatchedProject.harnessToken` never invalidates this - each
+   * session's credential is independent, so rotating one agent's access
+   * (or a session ending) never disconnects any other session.
+   */
+  token: string
+  /** Set the first time a request authenticates with this session's token, and on every one after. Null until the agent connects. */
+  lastSeenAt: string | null
 }
 
 export interface HarnessQuestion {

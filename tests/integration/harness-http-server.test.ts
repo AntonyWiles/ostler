@@ -141,6 +141,39 @@ describe('harness-http-server.ts', () => {
     expect(statusBody.value.state.filePresence[0].path).toBe('src/app.ts')
   })
 
+  it('lets a session authenticate with its own token, independent of the project token', async () => {
+    const session = await harnessService.startSession(project, 'Sandboxed agent', '')
+    expect(session.token).toBeTruthy()
+    expect(session.token).not.toBe(project.harnessToken)
+
+    // The session's own token works for ordinary API calls...
+    const statusRes = await call('GET', `/harness/${project.id}/status`, undefined, session.token)
+    expect(statusRes.status).toBe(200)
+
+    // ...and a project token rotation (e.g. from "Regenerate token") never touches it.
+    project.harnessToken = 'rotated-project-token'
+    const stillWorks = await call('GET', `/harness/${project.id}/status`, undefined, session.token)
+    expect(stillWorks.status).toBe(200)
+
+    // A random/unknown token is still rejected.
+    const rejected = await call('GET', `/harness/${project.id}/status`, undefined, 'not-a-real-token')
+    expect(rejected.status).toBe(401)
+  })
+
+  it('records when a session last connected, keyed off its own token', async () => {
+    const session = await harnessService.startSession(project, 'Sandboxed agent', '')
+    expect(session.lastSeenAt).toBeNull()
+
+    await call('GET', `/harness/${project.id}/status`, undefined, session.token)
+
+    const statusRes = await call('GET', `/harness/${project.id}/status`)
+    const statusBody = (await statusRes.json()) as {
+      value: { state: { activeSessions: { id: string; lastSeenAt: string | null }[] } }
+    }
+    const updated = statusBody.value.state.activeSessions.find((s) => s.id === session.id)
+    expect(updated?.lastSeenAt).toBeTruthy()
+  })
+
   it('hands a fresh agent session a real, isolated worktree over HTTP when the project is a Git repo', async () => {
     fs.mkdirSync(path.join(project.path, 'src'), { recursive: true })
     fs.writeFileSync(path.join(project.path, 'src', 'app.ts'), 'original\n')
