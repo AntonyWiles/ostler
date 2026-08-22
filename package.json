@@ -7,7 +7,7 @@
   "main": "out/main/main.js",
   "postinstall": "npm run rebuild:native",
   "scripts": {
-    "dev": "npm run rebuild:native && electron-vite dev",
+    "dev": "node scripts/dev.cjs",
     "build": "electron-vite build",
     "rebuild:native": "electron-rebuild --force --only better-sqlite3",
     "rebuild:test": "npm rebuild better-sqlite3",

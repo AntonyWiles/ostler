@@ -39,7 +39,8 @@ describe('harness-http-server.ts', () => {
     server = new HarnessHttpServer(
       () => [project],
       harnessService,
-      () => {}
+      () => {},
+      path.join(root, 'data')
     )
     server.start(PORT)
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -73,6 +74,22 @@ describe('harness-http-server.ts', () => {
   it('rejects an unknown project', async () => {
     const res = await call('GET', `/harness/unknown-project/status`)
     expect(res.status).toBe(404)
+  })
+
+  it('audits every request without recording authentication tokens or request bodies', async () => {
+    const response = await call('POST', `/harness/${project.id}/tasks`, {
+      title: 'Sensitive task title',
+      details: 'Sensitive task details'
+    })
+    expect(response.status).toBe(200)
+
+    const auditLog = fs.readFileSync(path.join(root, 'data', 'logs', 'harness-audit.log'), 'utf8')
+    expect(auditLog).toContain('"endpoint":"/harness/:project/tasks"')
+    expect(auditLog).toContain('"authentication":"valid"')
+    expect(auditLog).toContain('"status":200')
+    expect(auditLog).not.toContain(project.harnessToken)
+    expect(auditLog).not.toContain('Sensitive task title')
+    expect(auditLog).not.toContain('Sensitive task details')
   })
 
   it('serves a self-describing help response an agent can bootstrap from', async () => {

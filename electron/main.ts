@@ -813,7 +813,8 @@ app.whenReady().then(() => {
   harnessHttpServer = new HarnessHttpServer(
     () => configStore.getProjects(),
     harnessService,
-    (project) => notifyHarnessState(project)
+    (project) => notifyHarnessState(project),
+    dataDir
   )
 
   registerHandlers()

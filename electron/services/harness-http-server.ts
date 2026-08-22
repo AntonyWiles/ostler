@@ -1,4 +1,6 @@
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
+import { appendFileSync, mkdirSync } from 'fs'
+import { join } from 'path'
 import type { WatchedProject } from '@shared/nexus-api'
 import type {
   HarnessFilePresenceAction,
@@ -27,13 +29,15 @@ export class HarnessHttpServer {
   constructor(
     private readonly getProjects: () => WatchedProject[],
     private readonly harnessService: HarnessService,
-    private readonly onMutation: (project: WatchedProject) => void
+    private readonly onMutation: (project: WatchedProject) => void,
+    private readonly dataDir: string
   ) {}
 
   start(port: number): void {
     this.stop()
     this.server = createServer((req, res) => {
       this.handle(req, res).catch((error) => {
+        this.audit(req, endpointSignature(req.url), 'internal_error', 500)
         respond(res, 500, {
           ok: false,
           error: error instanceof Error ? error.message : String(error)
@@ -51,13 +55,16 @@ export class HarnessHttpServer {
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const parts = url.pathname.split('/').filter(Boolean)
+    const endpoint = endpointSignature(url.pathname)
     if (parts[0] !== 'harness' || !parts[1]) {
+      this.audit(req, endpoint, 'not_applicable', 404)
       respond(res, 404, { ok: false, error: 'Unknown route' })
       return
     }
 
     const project = this.getProjects().find((p) => p.id === parts[1])
     if (!project) {
+      this.audit(req, endpoint, 'not_applicable', 404)
       respond(res, 404, { ok: false, error: 'Unknown project' })
       return
     }
@@ -67,6 +74,7 @@ export class HarnessHttpServer {
     const auth = this.harnessService.resolveToken(project, token)
     if (!auth.valid) {
       if (auth.expiredSessionId) {
+        this.audit(req, endpoint, 'expired_session', 410, project.id)
         respond(res, 410, {
           ok: false,
           error:
@@ -74,6 +82,7 @@ export class HarnessHttpServer {
         })
         return
       }
+      this.audit(req, endpoint, 'invalid', 401, project.id)
       respond(res, 401, { ok: false, error: 'Invalid or missing harness token' })
       return
     }
@@ -83,21 +92,66 @@ export class HarnessHttpServer {
     // itself.
     if (auth.sessionId) this.harnessService.touchSessionConnection(project, auth.sessionId)
 
-    const body = req.method === 'POST' ? await readJsonBody(req) : {}
+    let body: Record<string, unknown>
+    try {
+      body = req.method === 'POST' ? await readJsonBody(req) : {}
+    } catch (error) {
+      this.audit(req, endpoint, 'valid', 400, project.id)
+      respond(res, 400, {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error)
+      })
+      return
+    }
     const context: RouteContext = { project, segments: parts.slice(2), body }
 
     try {
       const value = await this.route(req.method ?? 'GET', context)
       if (value === undefined) {
+        this.audit(req, endpoint, 'valid', 404, project.id)
         respond(res, 404, { ok: false, error: 'Unknown route' })
         return
       }
+      this.audit(req, endpoint, 'valid', 200, project.id)
       respond(res, 200, { ok: true, value })
     } catch (error) {
+      this.audit(req, endpoint, 'valid', 400, project.id)
       respond(res, 400, {
         ok: false,
         error: error instanceof Error ? error.message : String(error)
       })
+    }
+  }
+
+  /**
+   * Records every harness API attempt without retaining secrets or request data.
+   * Agent request bodies can include source paths, task text, and questions;
+   * bearer tokens can authenticate a project, so neither is ever written here.
+   */
+  private audit(
+    req: IncomingMessage,
+    endpoint: string,
+    authentication: 'valid' | 'invalid' | 'expired_session' | 'not_applicable' | 'internal_error',
+    status: number,
+    projectId?: string
+  ): void {
+    try {
+      const logDirectory = join(this.dataDir, 'logs')
+      mkdirSync(logDirectory, { recursive: true })
+      appendFileSync(
+        join(logDirectory, 'harness-audit.log'),
+        `${JSON.stringify({
+          timestamp: new Date().toISOString(),
+          method: req.method ?? 'GET',
+          endpoint,
+          authentication,
+          status,
+          ...(projectId ? { projectId } : {})
+        })}\n`,
+        'utf8'
+      )
+    } catch {
+      // Audit logging must never prevent the agent harness from responding.
     }
   }
 
@@ -318,6 +372,35 @@ function buildHelp(projectId: string): unknown {
     'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true when finished.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
+}
+
+/**
+ * Keep request IDs and project paths out of audit files while retaining enough
+ * endpoint detail to identify what an agent attempted.
+ */
+function endpointSignature(requestUrl: string | undefined): string {
+  const parts = new URL(requestUrl ?? '/', 'http://127.0.0.1').pathname.split('/').filter(Boolean)
+  if (parts[0] !== 'harness') return 'unknown'
+  if (!parts[1]) return '/harness'
+
+  const segments = parts.slice(2)
+  if (segments.length === 0) return '/harness/:project'
+  if (segments[0] === 'tasks') {
+    return segments.length === 1
+      ? '/harness/:project/tasks'
+      : '/harness/:project/tasks/:task/:action'
+  }
+  if (segments[0] === 'session') {
+    if (segments[1] === 'start') return '/harness/:project/session/start'
+    return segments.length === 2
+      ? '/harness/:project/session/:session'
+      : '/harness/:project/session/:session/:action'
+  }
+  if (segments[0] === 'files') return '/harness/:project/files/:action'
+  if (segments[0] === 'help' || segments[0] === 'status' || segments[0] === 'snapshot') {
+    return `/harness/:project/${segments[0]}`
+  }
+  return '/harness/:project/unknown'
 }
 
 function str(value: unknown): string {
