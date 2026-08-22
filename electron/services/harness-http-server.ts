@@ -66,6 +66,14 @@ export class HarnessHttpServer {
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : ''
     const auth = this.harnessService.resolveToken(project, token)
     if (!auth.valid) {
+      if (auth.expiredSessionId) {
+        respond(res, 410, {
+          ok: false,
+          error:
+            'This harness session is already complete and its token has been revoked. Stop retrying this request; start a new session only for new work.'
+        })
+        return
+      }
       respond(res, 401, { ok: false, error: 'Invalid or missing harness token' })
       return
     }
@@ -307,7 +315,7 @@ function buildHelp(projectId: string): unknown {
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
     '',
-    'Typical flow: POST /session/start -> work the task queue (GET/POST /tasks, /files/*) -> POST /session/:id/ask if you need a decision -> POST /session/:id/update with done: true when finished.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true when finished.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }

@@ -72,6 +72,33 @@ describe('harness-service.ts', () => {
     })
   })
 
+  it('completes tasks claimed by a session when that session finishes', async () => {
+    const task = service.addTask(project, 'Finish the feature', 'Implement and verify it')
+    const session = await service.startSessionForTask(project, task.id)
+
+    service.updateSession(project, session.id, 'Implemented and tested', true)
+
+    expect(service.getState(project).activeSessions).toHaveLength(0)
+    expect(service.getState(project).taskQueue[0]).toMatchObject({
+      id: task.id,
+      status: 'complete',
+      claimedBy: session.id
+    })
+  })
+
+  it('releases a claimed task when a session is force-ended', async () => {
+    const task = service.addTask(project, 'Recover stuck work', 'Return it to the queue')
+    const session = await service.startSessionForTask(project, task.id)
+
+    service.forceEndSession(project, session.id)
+
+    expect(service.getState(project).taskQueue[0]).toMatchObject({
+      id: task.id,
+      status: 'pending',
+      claimedBy: null
+    })
+  })
+
   it('refuses to start a second session for an already claimed task', async () => {
     const task = service.addTask(project, 'Queued work', 'Must remain single-owner')
     service.updateTask(project, task.id, 'claim', 'other-session')

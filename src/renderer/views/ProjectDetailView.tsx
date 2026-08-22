@@ -200,9 +200,8 @@ export function ProjectDetailView() {
           `You are session ${session.id}. Your assigned task is already claimed:\n` +
           `Task: ${task.title}\n` +
           (task.details ? `Details: ${task.details}\n` : '') +
-          `\nWork only on this task. Do not call /help, scan the repository, poll for work, create a report, or create/claim another task.\n` +
-          `When finished: commit your changes, run relevant verification, then POST /session/${session.id}/update with {"note":"summary + verification","done":true}.\n` +
-          `If a human decision is required, POST /session/${session.id}/ask instead.\n\n` +
+          `\nCall GET /help first; it is the harness API contract. This session already exists and its task is already claimed, so do not call POST /session/start or create or claim tasks.\n` +
+          `Work only on the assigned task. When finished, commit your changes, run relevant verification, then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
           (session.workspace
             ? `You are already in the isolated working directory. Do all work here, not in the real project.`
             : `Work in the project directory directly.`)

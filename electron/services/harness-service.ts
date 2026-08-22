@@ -315,13 +315,26 @@ export class HarnessService {
   resolveToken(
     project: WatchedProject,
     token: string
-  ): { valid: boolean; sessionId: string | null } {
-    if (!token) return { valid: false, sessionId: null }
-    if (token === project.harnessToken) return { valid: true, sessionId: null }
+  ): { valid: boolean; sessionId: string | null; expiredSessionId: string | null } {
+    if (!token) return { valid: false, sessionId: null, expiredSessionId: null }
+    if (token === project.harnessToken) {
+      return { valid: true, sessionId: null, expiredSessionId: null }
+    }
     const state = this.loadState(project.id) ?? this.emptyState()
     const session = state.sessions.find((item) => item.status !== 'done' && item.token === token)
-    if (session) return { valid: true, sessionId: session.id }
-    return { valid: false, sessionId: null }
+    if (session) return { valid: true, sessionId: session.id, expiredSessionId: null }
+
+    // Keep completed tokens revoked, but tell a legitimate agent that it is
+    // retrying a final request after the session already ended. This avoids
+    // wasting time (and tokens) treating a completed session as a bad bearer
+    // credential and attempting unrelated curl workarounds.
+    const expiredSession = state.sessions.find(
+      (item) => item.status === 'done' && item.token === token
+    )
+    if (expiredSession) {
+      return { valid: false, sessionId: null, expiredSessionId: expiredSession.id }
+    }
+    return { valid: false, sessionId: null, expiredSessionId: null }
   }
 
   /** Records that a session's token was just used to authenticate a request. */
@@ -540,6 +553,7 @@ export class HarnessService {
       updated.status = 'done'
       updated.statusNote = `Merged into ${baseBranch}`
       updated.lastUpdate = new Date().toISOString()
+      this.settleClaimedTasks(next, sessionId, 'complete')
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(
@@ -576,6 +590,7 @@ export class HarnessService {
       updated.status = 'done'
       updated.statusNote = 'Discarded'
       updated.lastUpdate = new Date().toISOString()
+      this.settleClaimedTasks(next, sessionId, 'release')
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(project, 'session_end', updated, `Discarded session "${updated.title}"`)
@@ -608,11 +623,15 @@ export class HarnessService {
     done: boolean
   ): HarnessSession {
     let updated: StoredSession | undefined
+    const completedTaskIds: string[] = []
     this.mutate(project, (state) => {
       updated = this.requireSession(state, sessionId)
       updated.statusNote = note.trim()
       updated.status = done ? 'done' : 'active'
       updated.lastUpdate = new Date().toISOString()
+      if (done) {
+        completedTaskIds.push(...this.settleClaimedTasks(state, sessionId, 'complete'))
+      }
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(
@@ -621,7 +640,30 @@ export class HarnessService {
       updated,
       done ? `Completed session: ${updated.title}` : `Updated session: ${updated.title}`
     )
+    for (const taskId of completedTaskIds) {
+      this.recordEvent(
+        project,
+        'task_complete',
+        updated,
+        `Completed task ${taskId} when session completed`
+      )
+    }
     return this.toSession(updated)
+  }
+
+  private settleClaimedTasks(
+    state: StoredHarnessState,
+    sessionId: string,
+    outcome: 'complete' | 'release'
+  ): string[] {
+    const settled: string[] = []
+    for (const task of state.tasks) {
+      if (task.status !== 'claimed' || task.claimedBy !== sessionId) continue
+      task.status = outcome === 'complete' ? 'complete' : 'pending'
+      task.claimedBy = outcome === 'complete' ? sessionId : null
+      settled.push(task.id)
+    }
+    return settled
   }
 
   addTask(project: WatchedProject, title: string, details: string): HarnessTask {
@@ -767,6 +809,7 @@ export class HarnessService {
       updated.status = 'done'
       updated.statusNote = 'Force-ended by user'
       updated.lastUpdate = new Date().toISOString()
+      this.settleClaimedTasks(state, sessionId, 'release')
     })
     if (!updated) throw new Error('Session update failed')
     this.recordEvent(project, 'session_end', updated, `Force-ended session: ${updated.title}`)

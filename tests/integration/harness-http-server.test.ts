@@ -156,8 +156,51 @@ describe('harness-http-server.ts', () => {
     expect(stillWorks.status).toBe(200)
 
     // A random/unknown token is still rejected.
-    const rejected = await call('GET', `/harness/${project.id}/status`, undefined, 'not-a-real-token')
+    const rejected = await call(
+      'GET',
+      `/harness/${project.id}/status`,
+      undefined,
+      'not-a-real-token'
+    )
     expect(rejected.status).toBe(401)
+  })
+
+  it('tells an agent when it retries with a completed session token', async () => {
+    const session = await harnessService.startSession(project, 'Completed agent', '')
+    harnessService.updateSession(project, session.id, 'Finished', true)
+
+    const res = await call(
+      'POST',
+      `/harness/${project.id}/session/${session.id}/update`,
+      { note: 'Retry', done: true },
+      session.token
+    )
+
+    expect(res.status).toBe(410)
+    const body = (await res.json()) as { ok: boolean; error: string }
+    expect(body.ok).toBe(false)
+    expect(body.error).toContain('already complete')
+    expect(body.error).toContain('Stop retrying')
+  })
+
+  it('atomically completes a session and its claimed task through the agent HTTP route', async () => {
+    const task = harnessService.addTask(project, 'Agent-owned task', 'Complete through HTTP')
+    const session = await harnessService.startSessionForTask(project, task.id)
+
+    const res = await call(
+      'POST',
+      `/harness/${project.id}/session/${session.id}/update`,
+      { note: 'Finished and verified', done: true },
+      session.token
+    )
+
+    expect(res.status).toBe(200)
+    const state = harnessService.getState(project)
+    expect(state.activeSessions).toHaveLength(0)
+    expect(state.taskQueue.find((item) => item.id === task.id)).toMatchObject({
+      status: 'complete',
+      claimedBy: session.id
+    })
   })
 
   it('records when a session last connected, keyed off its own token', async () => {
