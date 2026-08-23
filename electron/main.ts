@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, dialog, clipboard } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
@@ -638,6 +638,26 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_SET_TASK_AUTO_CONTINUE,
+    async (_event, projectId: string, taskId: string, enabled: boolean) => {
+      try {
+        const project = getProject(projectId)
+        const task = harnessService.setTaskAutoContinue(project, taskId, enabled)
+        const linked = planningService
+          .listWorkItems(projectId)
+          .find((item) => item.linkedHarnessTaskId === taskId)
+        const workItem = linked
+          ? planningService.updateWorkItem(linked.id, { autoQueue: enabled })
+          : null
+        notifyHarnessState(project)
+        return { ok: true, value: { task, workItem } }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_FORCE_END_SESSION,
     async (_event, projectId: string, sessionId: string) => {
       try {
@@ -1030,7 +1050,8 @@ function registerHandlers(): void {
               formatPlanningTaskDetails(workItem),
               taskId,
               workItem.priority,
-              workItem.id
+              workItem.id,
+              workItem.autoQueue
             )
         notifyHarnessState(project)
         return { ok: true, value: { workItem, task } }
@@ -1576,6 +1597,17 @@ function registerHandlers(): void {
         throw new Error('Path is not within a watched project')
       }
       shell.showItemInFolder(path)
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.COPY_TEXT, async (_event, text: string) => {
+    try {
+      if (typeof text !== 'string' || text.length > 250_000)
+        throw new Error('Clipboard text is invalid or too large')
+      clipboard.writeText(text)
       return { ok: true, value: undefined }
     } catch (e) {
       return { ok: false, error: String(e) }

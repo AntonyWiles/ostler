@@ -198,6 +198,13 @@ export interface HarnessTask {
   priority: PlanningPriority
   /** Durable planning origin for linked tasks, including after an execution is cancelled. */
   planningWorkItemId: string | null
+  /** Human-enabled: this queued task may be handed to the same agent after it finishes its current task. */
+  autoContinue: boolean
+}
+
+export interface HarnessSessionCompletionResult {
+  session: HarnessSession
+  nextAssignment: { task: HarnessTask; prompt: string; tokenUnchanged: true } | null
 }
 
 export interface HarnessFilePresence {
@@ -424,6 +431,7 @@ export interface PlanningWorkItem {
   origin: PlanningWorkItemOrigin
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null
+  autoQueue: boolean
   createdAt: number
   updatedAt: number
 }
@@ -460,6 +468,7 @@ export interface CreatePlanningWorkItemInput {
   acceptanceCriteria?: string[]
   dependencyIds?: string[]
   targetDate?: string | null
+  autoQueue?: boolean
 }
 
 export type UpdatePlanningWorkItemInput = Partial<
@@ -474,6 +483,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'acceptanceCriteria'
     | 'dependencyIds'
     | 'targetDate'
+    | 'autoQueue'
   >
 >
 
@@ -767,6 +777,7 @@ export const IPC_CHANNELS = {
   HARNESS_CANCEL_TASK: 'nexus:harness-cancel-task',
   HARNESS_REORDER_TASKS: 'nexus:harness-reorder-tasks',
   HARNESS_SET_TASK_PRIORITY: 'nexus:harness-set-task-priority',
+  HARNESS_SET_TASK_AUTO_CONTINUE: 'nexus:harness-set-task-auto-continue',
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_OPEN_SESSION_TERMINAL: 'nexus:harness-open-session-terminal',
@@ -822,6 +833,7 @@ export const IPC_CHANNELS = {
 
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
+  COPY_TEXT: 'nexus:copy-text',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
   PRUNE_DATABASE: 'nexus:prune-database',
 
@@ -914,6 +926,11 @@ export interface NexusAPI {
     projectId: string,
     taskId: string,
     priority: PlanningPriority
+  ): Promise<Result<HarnessTaskPlanningUpdate>>
+  setHarnessTaskAutoContinue(
+    projectId: string,
+    taskId: string,
+    enabled: boolean
   ): Promise<Result<HarnessTaskPlanningUpdate>>
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
   /**
@@ -1049,6 +1066,7 @@ export interface NexusAPI {
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>
+  copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>
   pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>
 

@@ -58,6 +58,51 @@ describe('harness-service.ts', () => {
     expect(fs.existsSync(path.join(tempDir, 'data', 'harness'))).toBe(true)
   })
 
+  it('atomically continues the same session and token onto the next auto task', async () => {
+    const first = service.addTask(project, 'First task', 'Finish this first')
+    const next = service.addTask(
+      project,
+      'Next task',
+      'Continue here',
+      undefined,
+      'medium',
+      null,
+      true
+    )
+    const session = await service.startTaskSession(project, first.id)
+    service.touchSessionConnection(project, session.id)
+
+    const result = service.completeSessionWithAutoContinuation(
+      project,
+      session.id,
+      'First complete',
+      first.id
+    )
+
+    expect(result.session).toMatchObject({ id: session.id, token: session.token, status: 'active' })
+    expect(result.nextTask).toMatchObject({ id: next.id, status: 'claimed', claimedBy: session.id })
+    expect(service.resolveToken(project, session.token).valid).toBe(true)
+    expect(service.getState(project).taskQueue.find((task) => task.id === first.id)?.status).toBe(
+      'complete'
+    )
+    expect(() =>
+      service.completeSessionWithAutoContinuation(project, session.id, 'Retry', first.id)
+    ).toThrow(/Completion task mismatch/)
+    expect(service.getState(project).taskQueue.find((task) => task.id === next.id)?.status).toBe(
+      'claimed'
+    )
+  })
+
+  it('ends the session normally when no auto task is waiting', async () => {
+    const task = service.addTask(project, 'Only task', '')
+    const session = await service.startTaskSession(project, task.id)
+    service.touchSessionConnection(project, session.id)
+    const result = service.completeSessionWithAutoContinuation(project, session.id, 'Done', task.id)
+    expect(result.nextTask).toBeNull()
+    expect(result.session.status).toBe('done')
+    expect(service.resolveToken(project, session.token).valid).toBe(false)
+  })
+
   it('idempotently reuses a caller-reserved task identifier', () => {
     const first = service.addTask(
       project,

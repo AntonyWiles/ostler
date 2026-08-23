@@ -71,6 +71,7 @@ export function PlanningView() {
   const [itemMilestoneId, setItemMilestoneId] = useState('')
   const [itemLabels, setItemLabels] = useState('')
   const [itemCriteria, setItemCriteria] = useState('')
+  const [itemAutoQueue, setItemAutoQueue] = useState(false)
 
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
@@ -81,6 +82,7 @@ export function PlanningView() {
   const [editLabels, setEditLabels] = useState('')
   const [editCriteria, setEditCriteria] = useState('')
   const [editDependencyIds, setEditDependencyIds] = useState<string[]>([])
+  const [editAutoQueue, setEditAutoQueue] = useState(false)
 
   useEffect(() => {
     if (!projectId && projects.length > 0) setProjectId(projects[0].id)
@@ -238,6 +240,7 @@ export function PlanningView() {
     setItemMilestoneId('')
     setItemLabels('')
     setItemCriteria('')
+    setItemAutoQueue(false)
   }
 
   const closeCreate = () => {
@@ -263,6 +266,7 @@ export function PlanningView() {
     setEditLabels(item.labels.join(', '))
     setEditCriteria(item.acceptanceCriteria.join('\n'))
     setEditDependencyIds(item.dependencyIds)
+    setEditAutoQueue(item.autoQueue)
     setAiWorkItemDraft(null)
   }
 
@@ -355,7 +359,8 @@ export function PlanningView() {
           acceptanceCriteria: itemCriteria
             .split('\n')
             .map((criterion) => criterion.trim())
-            .filter(Boolean)
+            .filter(Boolean),
+          autoQueue: itemAutoQueue
         })
         if (!result.ok) throw new Error(result.error)
       }
@@ -427,7 +432,8 @@ export function PlanningView() {
           .split('\n')
           .map((criterion) => criterion.trim())
           .filter(Boolean),
-        dependencyIds: editDependencyIds
+        dependencyIds: editDependencyIds,
+        autoQueue: editAutoQueue
       })
       if (!result.ok) throw new Error(result.error)
       setWorkItems((current) =>
@@ -637,7 +643,11 @@ export function PlanningView() {
       setError(result.error)
       return
     }
-    await navigator.clipboard.writeText(result.value)
+    const copied = await window.nexusAPI.copyText(result.value)
+    if (!copied.ok) {
+      setError(copied.error)
+      return
+    }
     setHandoffCopied(true)
     setTimeout(() => setHandoffCopied(false), 2000)
   }
@@ -1336,6 +1346,9 @@ export function PlanningView() {
                                 <span /> {executionLabel(item)}
                               </div>
                             )}
+                            {item.autoQueue && (
+                              <div className="nexus-auto-queue-badge">↻ Auto-continue</div>
+                            )}
                             {item.description && <p>{item.description}</p>}
                             {(item.targetDate || item.dependencyIds.length > 0) && (
                               <div className="nexus-planning-card-signals">
@@ -1687,6 +1700,20 @@ export function PlanningView() {
                       placeholder="One observable condition per line"
                       rows={4}
                     />
+                  </label>
+                  <label className="nexus-auto-queue-toggle">
+                    <input
+                      type="checkbox"
+                      checked={itemAutoQueue}
+                      onChange={(event) => setItemAutoQueue(event.target.checked)}
+                    />
+                    <span>
+                      <strong>Auto-continue queue</strong>
+                      <small>
+                        After this is queued, an agent finishing another task may receive it
+                        immediately using the same session and token.
+                      </small>
+                    </span>
                   </label>
                 </>
               )}
@@ -2048,6 +2075,18 @@ export function PlanningView() {
                   placeholder="One observable condition per line"
                   rows={5}
                 />
+              </label>
+              <label className="nexus-auto-queue-toggle">
+                <input
+                  type="checkbox"
+                  checked={editAutoQueue}
+                  disabled={selectedWorkItem.linkedHarnessTaskId !== null}
+                  onChange={(event) => setEditAutoQueue(event.target.checked)}
+                />
+                <span>
+                  <strong>Auto-continue queue</strong>
+                  <small>Eligible for same-agent continuation after it is explicitly queued.</small>
+                </span>
               </label>
               <fieldset className="nexus-planning-dependencies">
                 <legend>Dependencies</legend>

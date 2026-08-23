@@ -872,6 +872,38 @@
   margin: 6px 4px;
   background: var(--border-color);
 }
+.nexus-auto-queue-toggle {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  border-radius: 7px;
+  background: rgba(59, 130, 246, 0.08);
+}
+.nexus-auto-queue-toggle input {
+  width: auto !important;
+  margin-top: 3px;
+}
+.nexus-auto-queue-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.nexus-auto-queue-toggle small {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.nexus-auto-queue-badge {
+  width: fit-content;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
 
 .nexus-planning-priority {
   padding: 2px 6px;

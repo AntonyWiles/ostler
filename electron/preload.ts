@@ -72,6 +72,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REORDER_TASKS, projectId, orderedTaskIds),
   setHarnessTaskPriority: (projectId, taskId, priority) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_PRIORITY, projectId, taskId, priority),
+  setHarnessTaskAutoContinue: (projectId, taskId, enabled) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_AUTO_CONTINUE, projectId, taskId, enabled),
   forceEndHarnessSession: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
   openHarnessSessionTerminal: (projectId, sessionId) =>
@@ -182,6 +184,7 @@ const api: NexusAPI = {
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
+  copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.COPY_TEXT, text),
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
   pruneDatabase: (olderThanDays) => ipcRenderer.invoke(IPC_CHANNELS.PRUNE_DATABASE, olderThanDays),
 

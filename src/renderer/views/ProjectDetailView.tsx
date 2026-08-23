@@ -131,6 +131,7 @@ export function ProjectDetailView() {
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
   const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
   const [planningTaskMilestoneId, setPlanningTaskMilestoneId] = useState('')
+  const [planningTaskAutoQueue, setPlanningTaskAutoQueue] = useState(false)
   const [planningTaskQuery, setPlanningTaskQuery] = useState('')
   const [planningTaskFilter, setPlanningTaskFilter] = useState<PlanningWorkItemStatus | 'all'>(
     'all'
@@ -144,6 +145,7 @@ export function ProjectDetailView() {
     useState<PlanningPriority>('medium')
   const [planningTaskEditMilestoneId, setPlanningTaskEditMilestoneId] = useState('')
   const [planningTaskEditCriteria, setPlanningTaskEditCriteria] = useState('')
+  const [planningTaskEditAutoQueue, setPlanningTaskEditAutoQueue] = useState(false)
   const [planningTaskBusy, setPlanningTaskBusy] = useState(false)
   const [planningTaskError, setPlanningTaskError] = useState<string | null>(null)
   const [nextTasksDraft, setNextTasksDraft] = useState<AINextTasksDraft | null>(null)
@@ -340,7 +342,8 @@ export function ProjectDetailView() {
       setKnowledgeError(result.error)
       return
     }
-    await navigator.clipboard.writeText(result.value)
+    const copied = await window.nexusAPI.copyText(result.value)
+    if (!copied.ok) setKnowledgeError(copied.error)
   }
 
   const regenerateKnowledge = async (document: ProjectKnowledgeDocument) => {
@@ -425,11 +428,13 @@ export function ProjectDetailView() {
         title: planningTaskTitle,
         status: planningTaskStatus,
         priority: planningTaskPriority,
-        milestoneId: planningTaskMilestoneId || null
+        milestoneId: planningTaskMilestoneId || null,
+        autoQueue: planningTaskAutoQueue
       })
       if (!result.ok) throw new Error(result.error)
       setPlanningWorkItems((current) => [result.value, ...current])
       setPlanningTaskTitle('')
+      setPlanningTaskAutoQueue(false)
     } catch (error) {
       setPlanningTaskError(error instanceof Error ? error.message : 'Failed to create task')
     } finally {
@@ -532,6 +537,7 @@ export function ProjectDetailView() {
     setPlanningTaskEditPriority(task.priority)
     setPlanningTaskEditMilestoneId(task.milestoneId ?? '')
     setPlanningTaskEditCriteria(task.acceptanceCriteria.join('\n'))
+    setPlanningTaskEditAutoQueue(task.autoQueue)
     setPlanningTaskError(null)
   }
 
@@ -568,7 +574,8 @@ export function ProjectDetailView() {
       acceptanceCriteria: planningTaskEditCriteria
         .split('\n')
         .map((criterion) => criterion.trim())
-        .filter(Boolean)
+        .filter(Boolean),
+      autoQueue: planningTaskEditAutoQueue
     })
     if (saved) setSelectedPlanningTaskId(null)
   }
@@ -614,7 +621,11 @@ export function ProjectDetailView() {
       setPlanningTaskError(result.error)
       return
     }
-    await navigator.clipboard.writeText(result.value)
+    const copied = await window.nexusAPI.copyText(result.value)
+    if (!copied.ok) {
+      setPlanningTaskError(copied.error)
+      return
+    }
   }
 
   const runHarnessAction = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
@@ -710,6 +721,25 @@ export function ProjectDetailView() {
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to update task priority')
+    } finally {
+      setHarnessBusy(false)
+    }
+  }
+
+  const toggleHarnessTaskAutoContinue = async (task: HarnessTask) => {
+    if (!id) return
+    setHarnessBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.setHarnessTaskAutoContinue(
+        id,
+        task.id,
+        !task.autoContinue
+      )
+      if (!result.ok) throw new Error(result.error)
+      await loadProjectData()
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to update auto-continue')
     } finally {
       setHarnessBusy(false)
     }
@@ -841,11 +871,15 @@ export function ProjectDetailView() {
       setStartedSessionPrompt(
         workspaceNote +
           `Base URL: ${buildHarnessBaseUrl(port, id!)}\n` +
-          `Authorization: Bearer ${session.token}\n\n` +
+          `\nAuthorization header:\nBearer ${session.token}\n\n` +
           `You are session ${session.id}. Your assigned task is reserved for you:\n` +
           `Task: ${task.title}\n` +
           (task.details ? `Details: ${task.details}\n` : '') +
-          `\nCall GET /help first; it is the harness API contract. This successful first connection claims your reserved task. This session already exists, so do not call POST /session/start or create or claim tasks.\n` +
+          `\nFIRST ACTION — REQUIRED BEFORE STARTING WORK:\n` +
+          `Run this command now:\n` +
+          `curl.exe -fsS -H "Authorization: Bearer ${session.token}" "${buildHarnessBaseUrl(port, id!)}/help"\n\n` +
+          `Do not inspect files or begin the task until that request succeeds. The successful request claims your reserved task and returns the harness API contract. If it fails, stop and report the connection error instead of working outside Nexus.\n\n` +
+          `This session already exists. Never call POST /session/start, and do not create or claim a task yourself.\n` +
           `Work only on the assigned task. When finished, commit your changes, run relevant verification, then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
           (session.workspace
             ? `You are already in the isolated working directory. Do all work here, not in the real project.`
@@ -1412,6 +1446,14 @@ export function ProjectDetailView() {
                       </option>
                     ))}
                   </select>
+                  <label className="nexus-auto-queue-toggle">
+                    <input
+                      type="checkbox"
+                      checked={planningTaskAutoQueue}
+                      onChange={(event) => setPlanningTaskAutoQueue(event.target.checked)}
+                    />
+                    Continue current agent automatically
+                  </label>
                   <button
                     type="button"
                     className="nexus-project-detail-btn-primary"
@@ -1511,6 +1553,7 @@ export function ProjectDetailView() {
                           {task.description && <small>{task.description}</small>}
                           <span>
                             {task.priority} priority
+                            {task.autoQueue ? ' · auto-continue' : ''}
                             {milestone ? ` · ${milestone.name}` : ''}
                             {task.dependencyIds.length > 0
                               ? ` · ${task.dependencyIds.length} dependencies`
@@ -1722,6 +1765,21 @@ export function ProjectDetailView() {
                           onChange={(event) => setPlanningTaskEditCriteria(event.target.value)}
                           placeholder="One observable condition per line"
                         />
+                      </label>
+                      <label className="nexus-auto-queue-toggle">
+                        <input
+                          type="checkbox"
+                          checked={planningTaskEditAutoQueue}
+                          disabled={selectedPlanningTask.linkedHarnessTaskId !== null}
+                          onChange={(event) => setPlanningTaskEditAutoQueue(event.target.checked)}
+                        />
+                        <span>
+                          <strong>Auto-continue queue</strong>
+                          <small>
+                            When queued, the same agent may receive this next after reporting its
+                            current task finished.
+                          </small>
+                        </span>
                       </label>
                     </div>
                     <footer>
@@ -2090,8 +2148,12 @@ export function ProjectDetailView() {
                       </pre>
                       <button
                         type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(startedSessionPrompt)
+                        onClick={async () => {
+                          const copied = await window.nexusAPI.copyText(startedSessionPrompt)
+                          if (!copied.ok) {
+                            setHarnessError(copied.error)
+                            return
+                          }
                           setStartedSessionPromptCopied(true)
                           setTimeout(() => setStartedSessionPromptCopied(false), 2000)
                         }}
@@ -2267,6 +2329,9 @@ export function ProjectDetailView() {
                               </span>
                               <div>
                                 <h4>{task.title}</h4>
+                                {task.autoContinue && (
+                                  <span className="nexus-auto-queue-badge">↻ Auto-continue</span>
+                                )}
                                 <p>{task.details || 'No execution details were provided.'}</p>
                               </div>
                             </div>
@@ -2336,6 +2401,19 @@ export function ProjectDetailView() {
                                     onClick={() => void copyPlanningTaskHandoff(linkedWork)}
                                   >
                                     ⧉
+                                  </button>
+                                )}
+                                {stage === 'queued' && (
+                                  <button
+                                    title={
+                                      task.autoContinue
+                                        ? 'Disable auto-continue'
+                                        : 'Enable auto-continue'
+                                    }
+                                    aria-label={`Toggle auto-continue for ${task.title}`}
+                                    onClick={() => void toggleHarnessTaskAutoContinue(task)}
+                                  >
+                                    ↻
                                   </button>
                                 )}
                                 <button
@@ -2530,11 +2608,15 @@ export function ProjectDetailView() {
                     <button
                       type="button"
                       disabled={!isHarnessPort(harnessPort)}
-                      onClick={() => {
+                      onClick={async () => {
                         if (!isHarnessPort(harnessPort)) return
-                        navigator.clipboard.writeText(
+                        const copied = await window.nexusAPI.copyText(
                           `Base URL: ${buildHarnessBaseUrl(harnessPort, project.id)}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
                         )
+                        if (!copied.ok) {
+                          setHarnessError(copied.error)
+                          return
+                        }
                         setTokenCopied(true)
                         setTimeout(() => setTokenCopied(false), 2000)
                       }}
@@ -3205,9 +3287,13 @@ export function ProjectDetailView() {
                         )
                         if (!result.ok) setReviewError(result.error)
                         else {
-                          await navigator.clipboard.writeText(
+                          const copied = await window.nexusAPI.copyText(
                             `${result.value.taskName}\n\n${result.value.taskDescription}`
                           )
+                          if (!copied.ok) {
+                            setReviewError(copied.error)
+                            return
+                          }
                           setQueueSuggestionDraft(null)
                           await loadProjectData()
                         }
@@ -3468,6 +3554,16 @@ export function ProjectDetailView() {
                         </button>
                       </div>
                     </>
+                  )}
+                  {stage === 'queued' && (
+                    <button
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void toggleHarnessTaskAutoContinue(executionTask)
+                      }}
+                    >
+                      ↻ {executionTask.autoContinue ? 'Disable' : 'Enable'} auto-continue
+                    </button>
                   )}
                   <div className="label">Priority</div>
                   <div className="grid">

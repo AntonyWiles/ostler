@@ -14,6 +14,7 @@ interface RouteContext {
   project: WatchedProject
   segments: string[]
   body: Record<string, unknown>
+  token: string
 }
 
 /**
@@ -108,7 +109,7 @@ export class HarnessHttpServer {
       })
       return
     }
-    const context: RouteContext = { project, segments: parts.slice(2), body }
+    const context: RouteContext = { project, segments: parts.slice(2), body, token }
 
     try {
       const value = await this.route(req.method ?? 'GET', context)
@@ -161,7 +162,7 @@ export class HarnessHttpServer {
   }
 
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
-    const { project, segments, body } = ctx
+    const { project, segments, body, token } = ctx
     const service = this.harnessService
 
     // GET /harness/:projectId/help
@@ -234,7 +235,31 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[2] === 'update'
     ) {
-      const result = service.updateSession(project, segments[1], str(body.note), Boolean(body.done))
+      if (body.done === true) {
+        const completed = service.completeSessionWithAutoContinuation(
+          project,
+          segments[1],
+          str(body.note),
+          typeof body.completedTaskId === 'string' ? body.completedTaskId : null
+        )
+        this.onMutation(project)
+        return {
+          session: completed.session,
+          nextAssignment: completed.nextTask
+            ? {
+                task: completed.nextTask,
+                tokenUnchanged: true,
+                prompt: buildContinuationPrompt(
+                  project.id,
+                  completed.session,
+                  completed.nextTask,
+                  token
+                )
+              }
+            : null
+        }
+      }
+      const result = service.updateSession(project, segments[1], str(body.note), false)
       this.onMutation(project)
       return result
     }
@@ -303,9 +328,13 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'POST',
     path: '/session/:sessionId/update',
-    body: { note: 'string', done: 'boolean' },
+    body: {
+      note: 'string',
+      done: 'boolean',
+      completedTaskId: 'string (required for auto-continuation)'
+    },
     description:
-      'Report progress on your session. Set done: true when your work is finished — this is how you end a session.'
+      'Report progress. With done: true, always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task.'
   },
   {
     method: 'POST',
@@ -384,9 +413,30 @@ function buildHelp(projectId: string): unknown {
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true when finished.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
+}
+
+function buildContinuationPrompt(
+  projectId: string,
+  session: import('@shared/nexus-api').HarnessSession,
+  task: import('@shared/nexus-api').HarnessTask,
+  token: string
+): string {
+  return [
+    `Base URL: /harness/${projectId}`,
+    `Authorization: Bearer ${token}`,
+    '',
+    `You are still session ${session.id}. Your existing token and workspace are unchanged.`,
+    `Your next assigned task is already claimed: ${task.id}`,
+    `Task: ${task.title}`,
+    task.details ? `Details: ${task.details}` : '',
+    '',
+    `Do not call session/start and do not claim or create another task. Continue in the existing workspace. When finished, commit and verify the work, then POST the documented session update with done: true and completedTaskId: "${task.id}"; inspect nextAssignment again.`
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 /**

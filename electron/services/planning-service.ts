@@ -65,6 +65,7 @@ interface WorkItemRow {
   target_date: string | null
   origin: PlanningWorkItem['origin']
   linked_harness_task_id: string | null
+  auto_queue: number
   created_at: number
   updated_at: number
 }
@@ -362,6 +363,7 @@ export class PlanningService {
       targetDate: this.targetDate(input.targetDate),
       origin,
       linkedHarnessTaskId: null,
+      autoQueue: Boolean(input.autoQueue),
       createdAt: now,
       updatedAt: now
     }
@@ -371,8 +373,8 @@ export class PlanningService {
         .prepare(
           `INSERT INTO planning_work_items
             (id, project_id, milestone_id, title, description, status, priority, labels,
-             acceptance_criteria, target_date, origin, linked_harness_task_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -387,6 +389,7 @@ export class PlanningService {
           item.targetDate,
           item.origin,
           item.linkedHarnessTaskId,
+          item.autoQueue ? 1 : 0,
           item.createdAt,
           item.updatedAt
         )
@@ -449,6 +452,7 @@ export class PlanningService {
       dependencyIds,
       targetDate:
         updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
+      autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
       updatedAt: Date.now()
     }
     const update = this.db.transaction(() => {
@@ -456,7 +460,7 @@ export class PlanningService {
         .prepare(
           `UPDATE planning_work_items
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
-               acceptance_criteria = ?, target_date = ?, updated_at = ?
+               acceptance_criteria = ?, target_date = ?, auto_queue = ?, updated_at = ?
            WHERE id = ?`
         )
         .run(
@@ -468,6 +472,7 @@ export class PlanningService {
           JSON.stringify(item.labels),
           JSON.stringify(item.acceptanceCriteria),
           item.targetDate,
+          item.autoQueue ? 1 : 0,
           item.updatedAt,
           item.id
         )
@@ -525,6 +530,7 @@ export class PlanningService {
         target_date TEXT,
         origin TEXT NOT NULL,
         linked_harness_task_id TEXT,
+        auto_queue INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
         FOREIGN KEY (milestone_id) REFERENCES planning_milestones(id) ON DELETE SET NULL
@@ -549,6 +555,14 @@ export class PlanningService {
         ON planning_work_items(linked_harness_task_id)
         WHERE linked_harness_task_id IS NOT NULL;
     `)
+    const workItemColumns = this.db.prepare('PRAGMA table_info(planning_work_items)').all() as {
+      name: string
+    }[]
+    if (!workItemColumns.some((column) => column.name === 'auto_queue')) {
+      this.db.exec(
+        'ALTER TABLE planning_work_items ADD COLUMN auto_queue INTEGER NOT NULL DEFAULT 0'
+      )
+    }
   }
 
   private requireGoal(id: string): PlanningGoal {
@@ -689,6 +703,7 @@ export class PlanningService {
       targetDate: row.target_date,
       origin: row.origin,
       linkedHarnessTaskId: row.linked_harness_task_id,
+      autoQueue: Boolean(row.auto_queue),
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }

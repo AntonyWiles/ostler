@@ -43,6 +43,7 @@ interface StoredTask {
   reservedBy: string | null
   priority: PlanningPriority
   planningWorkItemId: string | null
+  autoContinue: boolean
 }
 
 /**
@@ -679,6 +680,65 @@ export class HarnessService {
     return this.toSession(updated)
   }
 
+  completeSessionWithAutoContinuation(
+    project: WatchedProject,
+    sessionId: string,
+    note: string,
+    completedTaskId: string | null
+  ): { session: HarnessSession; nextTask: HarnessTask | null } {
+    let updated: StoredSession | undefined
+    let nextTask: StoredTask | undefined
+    const completedTaskIds: string[] = []
+    this.mutate(project, (state) => {
+      updated = this.requireSession(state, sessionId)
+      const ownedTask = state.tasks.find(
+        (task) => task.status === 'claimed' && task.claimedBy === sessionId
+      )
+      if (completedTaskId && ownedTask?.id !== completedTaskId) {
+        throw new Error(
+          `Completion task mismatch: session currently owns ${ownedTask?.id ?? 'no task'}`
+        )
+      }
+      updated.statusNote = note.trim()
+      updated.lastUpdate = new Date().toISOString()
+      completedTaskIds.push(...this.settleSessionTasks(state, sessionId, 'complete'))
+      nextTask = completedTaskId
+        ? state.tasks.find(
+            (task) => task.status === 'pending' && !task.reservedBy && task.autoContinue
+          )
+        : undefined
+      if (nextTask) {
+        nextTask.status = 'claimed'
+        nextTask.claimedBy = sessionId
+        nextTask.reservedBy = null
+        updated.status = 'active'
+        updated.statusNote = `Auto-continued to: ${nextTask.title}`
+        updated.assignedTaskId = null
+      } else {
+        updated.status = 'done'
+      }
+    })
+    if (!updated) throw new Error('Session completion failed')
+    for (const taskId of completedTaskIds)
+      this.recordEvent(
+        project,
+        'task_complete',
+        updated,
+        `Completed task ${taskId} when session completed`
+      )
+    if (nextTask) {
+      this.recordEvent(
+        project,
+        'task_claimed',
+        updated,
+        `Auto-continued to task ${nextTask.id} with existing session token`
+      )
+    } else {
+      this.recordEvent(project, 'session_end', updated, `Completed session: ${updated.title}`)
+    }
+    return { session: this.toSession(updated), nextTask: nextTask ? { ...nextTask } : null }
+  }
+
   private settleSessionTasks(
     state: StoredHarnessState,
     sessionId: string,
@@ -703,7 +763,8 @@ export class HarnessService {
     details: string,
     taskId: string = randomUUID().slice(0, 8),
     priority: PlanningPriority = 'medium',
-    planningWorkItemId: string | null = null
+    planningWorkItemId: string | null = null,
+    autoContinue = false
   ): HarnessTask {
     const cleanTitle = title.trim()
     if (!cleanTitle) throw new Error('Task title is required')
@@ -716,7 +777,8 @@ export class HarnessService {
       claimedBy: null,
       reservedBy: null,
       priority: this.requireTaskPriority(priority),
-      planningWorkItemId
+      planningWorkItemId,
+      autoContinue
     }
     let result = task
     this.mutate(project, (state) => {
@@ -725,7 +787,8 @@ export class HarnessService {
         if (
           existing.title !== task.title ||
           existing.details !== task.details ||
-          existing.planningWorkItemId !== task.planningWorkItemId
+          existing.planningWorkItemId !== task.planningWorkItemId ||
+          existing.autoContinue !== task.autoContinue
         ) {
           throw new Error('Harness task identifier is already in use')
         }
@@ -735,6 +798,19 @@ export class HarnessService {
       state.tasks.push(task)
     })
     return result
+  }
+
+  setTaskAutoContinue(project: WatchedProject, taskId: string, enabled: boolean): HarnessTask {
+    let updated: StoredTask | undefined
+    this.mutate(project, (state) => {
+      const task = state.tasks.find((candidate) => candidate.id === taskId)
+      if (!task) throw new Error('Harness task not found')
+      if (task.status !== 'pending') throw new Error('Only pending tasks can change auto-continue')
+      task.autoContinue = Boolean(enabled)
+      updated = task
+    })
+    if (!updated) throw new Error('Harness task update failed')
+    return { ...updated }
   }
 
   updateTask(
@@ -1305,7 +1381,8 @@ export class HarnessService {
           ...task,
           reservedBy: task.reservedBy ?? null,
           priority: task.priority ?? 'medium',
-          planningWorkItemId: task.planningWorkItemId ?? null
+          planningWorkItemId: task.planningWorkItemId ?? null,
+          autoContinue: task.autoContinue ?? false
         })),
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],
