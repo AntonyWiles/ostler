@@ -440,12 +440,66 @@
   padding-bottom: 20px;
 }
 
+.nexus-planning-board-toolbar {
+  position: sticky;
+  z-index: 4;
+  left: 0;
+  display: flex;
+  width: fit-content;
+  min-width: min(100%, 900px);
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: rgb(25 29 38 / 95%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(8px);
+}
+
+.nexus-planning-board-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.nexus-planning-board-toolbar input,
+.nexus-planning-board-toolbar select {
+  min-width: 145px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.nexus-planning-board-search input {
+  min-width: 250px;
+}
+
+.nexus-planning-board-result-count {
+  align-self: center;
+  margin-left: 4px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
 .nexus-planning-column {
   min-height: 430px;
   background: rgb(25 29 38 / 72%);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    transform 120ms ease;
+}
+
+.nexus-planning-column--drag-over {
+  background: rgb(37 99 235 / 10%);
+  border-color: #3b82f6;
+  transform: translateY(-2px);
 }
 
 .nexus-planning-column > header {
@@ -491,6 +545,27 @@
   font-size: 11px;
 }
 
+.nexus-planning-column-controls {
+  gap: 5px;
+}
+
+.nexus-planning-column-controls button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
+  border-radius: 999px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.nexus-planning-column-controls button:hover {
+  color: white;
+  background: var(--color-accent);
+}
+
 .nexus-planning-column > header p {
   margin-top: 5px;
   font-size: 11px;
@@ -510,10 +585,24 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
+  cursor: grab;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    border-color 120ms ease;
 }
 
 .nexus-planning-card:hover {
   border-color: var(--color-border-strong);
+}
+
+.nexus-planning-card:active {
+  cursor: grabbing;
+}
+
+.nexus-planning-card--dragging {
+  opacity: 0.42;
+  transform: rotate(1deg) scale(0.98);
 }
 
 .nexus-planning-card-meta {
@@ -552,6 +641,17 @@
 .nexus-planning-card h3 {
   font-size: 13px;
   line-height: 1.35;
+}
+
+.nexus-planning-card h3 button {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.nexus-planning-card h3 button:hover {
+  color: var(--color-accent);
 }
 
 .nexus-planning-card p {
@@ -1053,6 +1153,17 @@
   }
   .nexus-planning-actions {
     flex-wrap: wrap;
+  }
+  .nexus-planning-board-toolbar {
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .nexus-planning-board-toolbar input,
+  .nexus-planning-board-toolbar select,
+  .nexus-planning-board-search input {
+    width: 100%;
   }
   .nexus-planning-summary {
     grid-template-columns: 1fr 1fr;

@@ -44,6 +44,11 @@ export function PlanningView() {
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
   const [workspaceView, setWorkspaceView] = useState<'today' | 'board'>('today')
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
+  const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
+  const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
+  const [boardQuery, setBoardQuery] = useState('')
+  const [boardPriority, setBoardPriority] = useState<PlanningPriority | 'all'>('all')
+  const [boardMilestoneId, setBoardMilestoneId] = useState('all')
 
   const [goalTitle, setGoalTitle] = useState('')
   const [goalOutcome, setGoalOutcome] = useState('')
@@ -53,6 +58,7 @@ export function PlanningView() {
   const [milestoneTargetDate, setMilestoneTargetDate] = useState('')
   const [itemTitle, setItemTitle] = useState('')
   const [itemDescription, setItemDescription] = useState('')
+  const [itemStatus, setItemStatus] = useState<PlanningWorkItemStatus>('backlog')
   const [itemPriority, setItemPriority] = useState<PlanningPriority>('medium')
   const [itemMilestoneId, setItemMilestoneId] = useState('')
   const [itemLabels, setItemLabels] = useState('')
@@ -165,10 +171,24 @@ export function PlanningView() {
     return awaitingReview ? 'review' : 'done'
   }
 
+  const filteredWorkItems = workItems.filter((item) => {
+    const query = boardQuery.trim().toLowerCase()
+    const matchesQuery =
+      !query ||
+      item.title.toLowerCase().includes(query) ||
+      item.description.toLowerCase().includes(query) ||
+      item.labels.some((label) => label.toLowerCase().includes(query))
+    const matchesPriority = boardPriority === 'all' || item.priority === boardPriority
+    const matchesMilestone =
+      boardMilestoneId === 'all' ||
+      (boardMilestoneId === 'none' ? !item.milestoneId : item.milestoneId === boardMilestoneId)
+    return matchesQuery && matchesPriority && matchesMilestone
+  })
+
   const itemsByStatus = new Map(
     COLUMNS.map((column) => [
       column.status,
-      workItems.filter((item) => projectedStatus(item) === column.status)
+      filteredWorkItems.filter((item) => projectedStatus(item) === column.status)
     ])
   )
 
@@ -187,6 +207,7 @@ export function PlanningView() {
     setMilestoneTargetDate('')
     setItemTitle('')
     setItemDescription('')
+    setItemStatus('backlog')
     setItemPriority('medium')
     setItemMilestoneId('')
     setItemLabels('')
@@ -196,6 +217,11 @@ export function PlanningView() {
   const closeCreate = () => {
     setCreateMode(null)
     resetCreateForm()
+  }
+
+  const openWorkItemCreate = (status: PlanningWorkItemStatus = 'backlog') => {
+    setItemStatus(status)
+    setCreateMode('work-item')
   }
 
   const openWorkItem = (item: PlanningWorkItem) => {
@@ -240,6 +266,7 @@ export function PlanningView() {
         const result = await window.nexusAPI.createPlanningWorkItem(projectId, {
           title: itemTitle,
           description: itemDescription,
+          status: itemStatus,
           milestoneId: itemMilestoneId || null,
           priority: itemPriority,
           labels: itemLabels
@@ -288,6 +315,14 @@ export function PlanningView() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const dropWorkItem = (status: PlanningWorkItemStatus) => {
+    const item = workItems.find((candidate) => candidate.id === draggingWorkItemId)
+    setDraggingWorkItemId(null)
+    setDragOverStatus(null)
+    if (!item || item.linkedHarnessTaskId) return
+    void moveWorkItem(item, status)
   }
 
   const saveWorkItem = async (event: React.FormEvent) => {
@@ -539,7 +574,7 @@ export function PlanningView() {
               <button className="btn btn-secondary" onClick={() => setCreateMode('milestone')}>
                 New milestone
               </button>
-              <button className="btn btn-primary" onClick={() => setCreateMode('work-item')}>
+              <button className="btn btn-primary" onClick={() => openWorkItemCreate()}>
                 + New work item
               </button>
             </div>
@@ -850,118 +885,218 @@ export function PlanningView() {
               </article>
             </section>
           ) : (
-            <section
-              className="nexus-planning-board"
-              aria-label="Planning board"
-              aria-busy={loading}
-            >
-              {COLUMNS.map((column) => {
-                const items = itemsByStatus.get(column.status) ?? []
-                return (
-                  <div
-                    className={`nexus-planning-column nexus-planning-column--${column.status}`}
-                    key={column.status}
+            <>
+              <div className="nexus-planning-board-toolbar" aria-label="Board filters">
+                <label className="nexus-planning-board-search">
+                  <span>Search work</span>
+                  <input
+                    value={boardQuery}
+                    onChange={(event) => setBoardQuery(event.target.value)}
+                    placeholder="Title, description, or label"
+                  />
+                </label>
+                <label>
+                  <span>Priority</span>
+                  <select
+                    value={boardPriority}
+                    onChange={(event) =>
+                      setBoardPriority(event.target.value as PlanningPriority | 'all')
+                    }
                   >
-                    <header>
-                      <div>
-                        <h2>{column.label}</h2>
-                        <span>{items.length}</span>
-                      </div>
-                      <p>{column.hint}</p>
-                    </header>
-                    <div className="nexus-planning-column-items">
-                      {items.map((item) => (
-                        <article className="nexus-planning-card" key={item.id}>
-                          <div className="nexus-planning-card-meta">
-                            <span
-                              className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}
-                            >
-                              {item.priority}
-                            </span>
-                            {item.milestoneId && (
-                              <span>{milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
-                            )}
-                          </div>
-                          <h3>{item.title}</h3>
-                          {executionLabel(item) && (
-                            <div className="nexus-planning-execution-state">
-                              <span /> {executionLabel(item)}
-                            </div>
-                          )}
-                          {item.description && <p>{item.description}</p>}
-                          {(item.targetDate || item.dependencyIds.length > 0) && (
-                            <div className="nexus-planning-card-signals">
-                              {item.targetDate && <span>Due {item.targetDate}</span>}
-                              {item.dependencyIds.length > 0 && (
-                                <span>
-                                  {item.dependencyIds.length}{' '}
-                                  {item.dependencyIds.length === 1 ? 'dependency' : 'dependencies'}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          {item.labels.length > 0 && (
-                            <div className="nexus-planning-labels">
-                              {item.labels.map((label) => (
-                                <span key={label}>{label}</span>
-                              ))}
-                            </div>
-                          )}
-                          <label className="nexus-planning-move">
-                            <span>Move to</span>
-                            <select
-                              aria-label={`Move ${item.title}`}
-                              value={projectedStatus(item)}
-                              disabled={busy || item.linkedHarnessTaskId !== null}
-                              onChange={(event) =>
-                                void moveWorkItem(
-                                  item,
-                                  event.target.value as PlanningWorkItemStatus
-                                )
-                              }
-                            >
-                              {COLUMNS.map((option) => (
-                                <option key={option.status} value={option.status}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <div className="nexus-planning-card-actions">
+                    <option value="all">All priorities</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Milestone</span>
+                  <select
+                    value={boardMilestoneId}
+                    onChange={(event) => setBoardMilestoneId(event.target.value)}
+                  >
+                    <option value="all">All milestones</option>
+                    <option value="none">No milestone</option>
+                    {milestones.map((milestone) => (
+                      <option key={milestone.id} value={milestone.id}>
+                        {milestone.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="nexus-planning-board-result-count">
+                  {filteredWorkItems.length} of {workItems.length} items
+                </span>
+                {(boardQuery || boardPriority !== 'all' || boardMilestoneId !== 'all') && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setBoardQuery('')
+                      setBoardPriority('all')
+                      setBoardMilestoneId('all')
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+              <section
+                className="nexus-planning-board"
+                aria-label="Planning board"
+                aria-busy={loading}
+              >
+                {COLUMNS.map((column) => {
+                  const items = itemsByStatus.get(column.status) ?? []
+                  return (
+                    <div
+                      className={`nexus-planning-column nexus-planning-column--${column.status}${dragOverStatus === column.status ? ' nexus-planning-column--drag-over' : ''}`}
+                      key={column.status}
+                      onDragOver={(event) => {
+                        if (!draggingWorkItemId) return
+                        event.preventDefault()
+                        event.dataTransfer.dropEffect = 'move'
+                        setDragOverStatus(column.status)
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverStatus === column.status) setDragOverStatus(null)
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault()
+                        dropWorkItem(column.status)
+                      }}
+                    >
+                      <header>
+                        <div>
+                          <h2>{column.label}</h2>
+                          <div className="nexus-planning-column-controls">
+                            <span>{items.length}</span>
                             <button
                               type="button"
-                              className="nexus-planning-edit-button"
-                              aria-label={`Edit ${item.title}`}
-                              onClick={() => openWorkItem(item)}
+                              aria-label={`Add work to ${column.label}`}
+                              title={`Add work to ${column.label}`}
+                              onClick={() => openWorkItemCreate(column.status)}
                             >
-                              Open details
+                              +
                             </button>
-                            {item.status === 'ready' && !item.linkedHarnessTaskId && (
+                          </div>
+                        </div>
+                        <p>{column.hint}</p>
+                      </header>
+                      <div className="nexus-planning-column-items">
+                        {items.map((item) => (
+                          <article
+                            className={`nexus-planning-card${draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}`}
+                            key={item.id}
+                            draggable={!busy && item.linkedHarnessTaskId === null}
+                            onDragStart={(event) => {
+                              setDraggingWorkItemId(item.id)
+                              event.dataTransfer.effectAllowed = 'move'
+                              event.dataTransfer.setData('text/plain', item.id)
+                            }}
+                            onDragEnd={() => {
+                              setDraggingWorkItemId(null)
+                              setDragOverStatus(null)
+                            }}
+                          >
+                            <div className="nexus-planning-card-meta">
+                              <span
+                                className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}
+                              >
+                                {item.priority}
+                              </span>
+                              {item.milestoneId && (
+                                <span>{milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
+                              )}
+                            </div>
+                            <h3>
+                              <button type="button" onClick={() => openWorkItem(item)}>
+                                {item.title}
+                              </button>
+                            </h3>
+                            {executionLabel(item) && (
+                              <div className="nexus-planning-execution-state">
+                                <span /> {executionLabel(item)}
+                              </div>
+                            )}
+                            {item.description && <p>{item.description}</p>}
+                            {(item.targetDate || item.dependencyIds.length > 0) && (
+                              <div className="nexus-planning-card-signals">
+                                {item.targetDate && <span>Due {item.targetDate}</span>}
+                                {item.dependencyIds.length > 0 && (
+                                  <span>
+                                    {item.dependencyIds.length}{' '}
+                                    {item.dependencyIds.length === 1
+                                      ? 'dependency'
+                                      : 'dependencies'}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {item.labels.length > 0 && (
+                              <div className="nexus-planning-labels">
+                                {item.labels.map((label) => (
+                                  <span key={label}>{label}</span>
+                                ))}
+                              </div>
+                            )}
+                            <label className="nexus-planning-move">
+                              <span>Move to</span>
+                              <select
+                                aria-label={`Move ${item.title}`}
+                                value={projectedStatus(item)}
+                                disabled={busy || item.linkedHarnessTaskId !== null}
+                                onChange={(event) =>
+                                  void moveWorkItem(
+                                    item,
+                                    event.target.value as PlanningWorkItemStatus
+                                  )
+                                }
+                              >
+                                {COLUMNS.map((option) => (
+                                  <option key={option.status} value={option.status}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <div className="nexus-planning-card-actions">
                               <button
                                 type="button"
-                                className="nexus-planning-queue-button"
-                                disabled={busy || !dependenciesComplete(item)}
-                                title={
-                                  dependenciesComplete(item)
-                                    ? 'Create one linked harness task'
-                                    : 'Complete dependencies before queuing'
-                                }
-                                onClick={() => void queueWorkItem(item)}
+                                className="nexus-planning-edit-button"
+                                aria-label={`Edit ${item.title}`}
+                                onClick={() => openWorkItem(item)}
                               >
-                                Queue for agent
+                                Open details
                               </button>
-                            )}
-                          </div>
-                        </article>
-                      ))}
-                      {!loading && items.length === 0 && (
-                        <div className="nexus-planning-column-empty">No work here</div>
-                      )}
+                              {item.status === 'ready' && !item.linkedHarnessTaskId && (
+                                <button
+                                  type="button"
+                                  className="nexus-planning-queue-button"
+                                  disabled={busy || !dependenciesComplete(item)}
+                                  title={
+                                    dependenciesComplete(item)
+                                      ? 'Create one linked harness task'
+                                      : 'Complete dependencies before queuing'
+                                  }
+                                  onClick={() => void queueWorkItem(item)}
+                                >
+                                  Queue for agent
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        ))}
+                        {!loading && items.length === 0 && (
+                          <div className="nexus-planning-column-empty">No work here</div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
-            </section>
+                  )
+                })}
+              </section>
+            </>
           )}
         </>
       )}
@@ -1088,6 +1223,21 @@ export function PlanningView() {
                   </label>
                   <div className="nexus-planning-form-row">
                     <label>
+                      Status
+                      <select
+                        value={itemStatus}
+                        onChange={(event) =>
+                          setItemStatus(event.target.value as PlanningWorkItemStatus)
+                        }
+                      >
+                        {COLUMNS.map((column) => (
+                          <option key={column.status} value={column.status}>
+                            {column.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
                       Priority
                       <select
                         value={itemPriority}
@@ -1101,21 +1251,21 @@ export function PlanningView() {
                         <option value="critical">Critical</option>
                       </select>
                     </label>
-                    <label>
-                      Milestone
-                      <select
-                        value={itemMilestoneId}
-                        onChange={(event) => setItemMilestoneId(event.target.value)}
-                      >
-                        <option value="">No milestone</option>
-                        {milestones.map((milestone) => (
-                          <option key={milestone.id} value={milestone.id}>
-                            {milestone.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
                   </div>
+                  <label>
+                    Milestone
+                    <select
+                      value={itemMilestoneId}
+                      onChange={(event) => setItemMilestoneId(event.target.value)}
+                    >
+                      <option value="">No milestone</option>
+                      {milestones.map((milestone) => (
+                        <option key={milestone.id} value={milestone.id}>
+                          {milestone.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label>
                     Labels
                     <input

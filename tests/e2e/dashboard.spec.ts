@@ -133,7 +133,9 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await window.getByRole('tab', { name: 'Board' }).click()
   const backlog = window.locator('.nexus-planning-column--backlog')
   await expect(backlog.getByText('Render planning cards')).toBeVisible()
-  await backlog.getByLabel('Move Render planning cards').selectOption('ready')
+  await backlog
+    .locator('.nexus-planning-card', { hasText: 'Render planning cards' })
+    .dragTo(window.locator('.nexus-planning-column--ready'))
   await expect(
     window.locator('.nexus-planning-column--ready').getByText('Render planning cards')
   ).toBeVisible()
@@ -148,10 +150,17 @@ test('creates and moves persistent work from the Planning workspace', async () =
     })
     .toBe('ready')
 
-  await window.getByRole('button', { name: 'New work item' }).click()
+  await window.getByRole('button', { name: 'Add work to Backlog' }).click()
   dialog = window.getByRole('dialog', { name: 'New work item' })
+  await expect(dialog.getByLabel('Status')).toHaveValue('backlog')
   await dialog.getByLabel('Title').fill('Define planning contract')
   await dialog.getByRole('button', { name: 'Create' }).click()
+
+  await window.locator('.nexus-planning-board-toolbar').getByLabel('Priority').selectOption('high')
+  await expect(window.getByText('Render planning cards')).toBeVisible()
+  await expect(window.getByText('Define planning contract')).not.toBeVisible()
+  await window.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(window.getByText('Define planning contract')).toBeVisible()
 
   await window.getByRole('button', { name: 'Edit Render planning cards' }).click()
   let details = window.getByRole('dialog', { name: 'Edit details' })
