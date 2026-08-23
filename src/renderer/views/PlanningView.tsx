@@ -477,10 +477,9 @@ export function PlanningView() {
   }
 
   const queueWorkItem = async (item: PlanningWorkItem) => {
-    const confirmed = confirm(
-      `Queue "${item.title}" for an agent?\n\nThis creates one harness task from the saved planning scope. It does not launch an agent or merge any work.`
-    )
-    if (!confirmed) return
+    // This button is already an explicit human queue action. Using a native
+    // confirm dialog made it appear unresponsive when that popup failed to
+    // surface on Windows.
     setBusy(true)
     setError(null)
     try {

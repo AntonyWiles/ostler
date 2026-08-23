@@ -226,6 +226,34 @@ describe('harness-http-server.ts', () => {
     })
   })
 
+  it('turns a direct task-complete call into a session review instead of orphaning its workspace', async () => {
+    fs.writeFileSync(path.join(project.path, 'README.md'), '# HTTP test\n')
+    const git = simpleGit(project.path)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+    const task = harnessService.addTask(project, 'Reviewable task', 'Preserve the workspace')
+    const session = await harnessService.startSessionForTask(project, task.id)
+
+    const res = await call(
+      'POST',
+      `/harness/${project.id}/tasks/${task.id}/complete`,
+      { sessionId: session.id, note: 'Finished' },
+      session.token
+    )
+
+    expect(res.status).toBe(200)
+    const state = harnessService.getState(project)
+    expect(state.taskQueue.find((item) => item.id === task.id)).toMatchObject({
+      status: 'complete',
+      claimedBy: session.id
+    })
+    expect(state.reviewSessions).toMatchObject([{ id: session.id, status: 'done' }])
+    expect(state.reviewSessions[0].workspace).not.toBeNull()
+  })
+
   it('records when a session last connected, keyed off its own token', async () => {
     const session = await harnessService.startSession(project, 'Sandboxed agent', '')
     expect(session.lastSeenAt).toBeNull()

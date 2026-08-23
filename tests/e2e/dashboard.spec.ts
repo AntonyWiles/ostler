@@ -383,6 +383,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByRole('button', { name: 'Plan work' })).toBeVisible()
   await window.getByRole('button', { name: 'Open project' }).click()
   await window.getByRole('tab', { name: 'Agents' }).click()
+  await window.getByText('Add or generate project tasks').click()
   const taskCreate = window.getByRole('region', { name: 'Create project task' })
   await expect(taskCreate.getByRole('heading', { name: 'Add project work' })).toBeVisible()
   await taskCreate.getByLabel('Project task title').fill('E2E managed task')
@@ -392,7 +393,6 @@ test('shows agent connection details and lets a human queue a task', async () =>
   const taskList = window.getByLabel('Project task list')
   await expect(taskList.getByText('E2E managed task', { exact: true })).toBeVisible()
 
-  window.once('dialog', (confirmation) => confirmation.accept())
   await taskList.getByRole('button', { name: 'Queue for agent' }).click()
   await expect(taskList.getByText('Linked to execution')).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
@@ -431,7 +431,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
   await expect(executionQueue.getByText('Investigate deployment alert')).toBeVisible()
   await expect(
-    executionQueue.getByText('Find the failing check and report the evidence.')
+    executionQueue
+      .getByRole('list', { name: 'Execution task list' })
+      .getByText('Find the failing check and report the evidence.')
   ).toBeVisible()
 
   await executionQueue.getByLabel('Execution task title').fill('Write release notes')

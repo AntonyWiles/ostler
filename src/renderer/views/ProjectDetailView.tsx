@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { format, formatDistanceToNow } from 'date-fns'
 import {
@@ -153,6 +153,8 @@ export function ProjectDetailView() {
   const [planningTaskEditAutoQueue, setPlanningTaskEditAutoQueue] = useState(false)
   const [planningTaskBusy, setPlanningTaskBusy] = useState(false)
   const [planningTaskError, setPlanningTaskError] = useState<string | null>(null)
+  const [planningTaskNotice, setPlanningTaskNotice] = useState<string | null>(null)
+  const planningLoadEpoch = useRef(0)
   const [nextTasksDraft, setNextTasksDraft] = useState<AINextTasksDraft | null>(null)
   const [nextTaskReviews, setNextTaskReviews] = useState<NextTaskReviewItem[]>([])
   const [nextTasksBusy, setNextTasksBusy] = useState(false)
@@ -165,6 +167,7 @@ export function ProjectDetailView() {
     harnessState !== null && workspaceCapacity.used >= workspaceCapacity.maximum
   const loadProjectData = useCallback(async () => {
     if (!id) return
+    const loadEpoch = ++planningLoadEpoch.current
     const found = projects.find((p) => p.id === id)
     if (found) {
       setProject(found)
@@ -213,7 +216,11 @@ export function ProjectDetailView() {
         window.nexusAPI.getPlanningWorkItems(id)
       ])
       if (milestonesRes.ok) setPlanningMilestones(milestonesRes.value)
-      if (workItemsRes.ok) setPlanningWorkItems(workItemsRes.value)
+      // A queue action updates this list optimistically. Do not let an older
+      // background poll overwrite that linked state after the action succeeds.
+      if (workItemsRes.ok && loadEpoch === planningLoadEpoch.current) {
+        setPlanningWorkItems(workItemsRes.value)
+      }
 
       if (
         typeof window.nexusAPI.getAIProjectBrief === 'function' &&
@@ -595,14 +602,12 @@ export function ProjectDetailView() {
   }
 
   const queuePlanningTask = async (task: PlanningWorkItem) => {
-    if (
-      !confirm(
-        `Queue "${task.title}" for an agent?\n\nThis creates one linked harness task. It does not launch an agent.`
-      )
-    )
-      return
+    // Queueing is itself the explicit human action. Avoid a renderer-native
+    // confirm dialog here: on Windows it can fail to surface just like the
+    // native select popups, making this button look inert.
     setPlanningTaskBusy(true)
     setPlanningTaskError(null)
+    setPlanningTaskNotice(null)
     try {
       const result = await window.nexusAPI.queuePlanningWorkItem(task.projectId, task.id)
       if (!result.ok) throw new Error(result.error)
@@ -611,9 +616,74 @@ export function ProjectDetailView() {
           candidate.id === result.value.workItem.id ? result.value.workItem : candidate
         )
       )
-      await loadProjectData()
+      // Invalidate any poll that began before the handoff was created. The
+      // old response otherwise makes a successful click look like a no-op.
+      planningLoadEpoch.current += 1
+      const harnessResult = await window.nexusAPI.getHarnessState(task.projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
     } catch (error) {
       setPlanningTaskError(error instanceof Error ? error.message : 'Failed to queue task')
+    } finally {
+      setPlanningTaskBusy(false)
+    }
+  }
+
+  const queueBacklogTasks = async (tasks: PlanningWorkItem[]) => {
+    const taskById = new Map(planningWorkItems.map((item) => [item.id, item]))
+    const eligible = tasks.filter(
+      (task) =>
+        task.status === 'backlog' &&
+        !task.linkedHarnessTaskId &&
+        task.dependencyIds.every((dependencyId) => taskById.get(dependencyId)?.status === 'done')
+    )
+    const blocked = tasks.length - eligible.length
+    if (eligible.length === 0) {
+      setPlanningTaskError(
+        blocked > 0
+          ? 'Backlog tasks with incomplete dependencies cannot be queued yet.'
+          : 'There are no unqueued backlog tasks to send to the agent queue.'
+      )
+      return
+    }
+
+    setPlanningTaskBusy(true)
+    setPlanningTaskError(null)
+    setPlanningTaskNotice(null)
+    // Prevent an older list poll from replacing the successful batch result.
+    planningLoadEpoch.current += 1
+    const updated = new Map<string, PlanningWorkItem>()
+    const failures: string[] = []
+    try {
+      for (const task of eligible) {
+        const readyResult = await window.nexusAPI.updatePlanningWorkItem(task.id, {
+          status: 'ready'
+        })
+        if (!readyResult.ok) {
+          failures.push(`${task.title}: ${readyResult.error}`)
+          continue
+        }
+        const queueResult = await window.nexusAPI.queuePlanningWorkItem(task.projectId, task.id)
+        if (!queueResult.ok) {
+          failures.push(`${task.title}: ${queueResult.error}`)
+          updated.set(task.id, readyResult.value)
+          continue
+        }
+        updated.set(task.id, queueResult.value.workItem)
+      }
+      if (updated.size > 0) {
+        setPlanningWorkItems((current) => current.map((task) => updated.get(task.id) ?? task))
+      }
+      const harnessResult = await window.nexusAPI.getHarnessState(tasks[0].projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
+      const queued = [...updated.values()].filter((task) => task.linkedHarnessTaskId).length
+      setPlanningTaskNotice(
+        `Queued ${queued} backlog ${queued === 1 ? 'task' : 'tasks'}${blocked ? `; ${blocked} blocked by dependencies` : ''}.`
+      )
+      if (failures.length > 0) {
+        setPlanningTaskError(`Could not queue ${failures.length} task(s): ${failures.join(' ')}`)
+      }
+    } catch (error) {
+      setPlanningTaskError(error instanceof Error ? error.message : 'Failed to queue backlog tasks')
     } finally {
       setPlanningTaskBusy(false)
     }
@@ -934,13 +1004,26 @@ export function ProjectDetailView() {
         task.labels.some((label) => label.toLowerCase().includes(query)))
     )
   })
+  const eligibleBacklogTasks = filteredPlanningTasks.filter((task) => {
+    if (task.status !== 'backlog' || task.linkedHarnessTaskId) return false
+    return task.dependencyIds.every(
+      (dependencyId) =>
+        planningWorkItems.find((candidate) => candidate.id === dependencyId)?.status === 'done'
+    )
+  })
+  const blockedBacklogTaskCount =
+    planningTaskFilter === 'backlog'
+      ? filteredPlanningTasks.length - eligibleBacklogTasks.length
+      : 0
   const selectedPlanningTask =
     planningWorkItems.find((task) => task.id === selectedPlanningTaskId) ?? null
   const reviewWorkspaceForTask = (task: PlanningWorkItem) => {
     const harnessTask = harnessState?.taskQueue.find(
       (candidate) => candidate.id === task.linkedHarnessTaskId
     )
-    const session = reviewSessions.find((candidate) => candidate.id === harnessTask?.claimedBy)
+    const session = [...reviewSessions, ...(harnessState?.activeSessions ?? [])].find(
+      (candidate) => candidate.id === harnessTask?.claimedBy
+    )
     if (!session) return
     document.getElementById(`harness-session-${session.id}`)?.scrollIntoView({
       behavior: 'smooth',
@@ -1415,11 +1498,6 @@ export function ProjectDetailView() {
                     {nextTasksError}
                   </div>
                 )}
-                {planningTaskError && (
-                  <div className="nexus-project-tasks-error" role="alert">
-                    {planningTaskError}
-                  </div>
-                )}
                 <section className="nexus-project-task-create" aria-label="Create project task">
                   <div>
                     <span className="nexus-project-task-kicker">QUICK ADD</span>
@@ -1490,6 +1568,12 @@ export function ProjectDetailView() {
                 </section>
               </details>
 
+              {planningTaskError && (
+                <div className="nexus-project-tasks-error" role="alert">
+                  {planningTaskError}
+                </div>
+              )}
+
               <div className="nexus-project-task-summary">
                 {PROJECT_TASK_STATUSES.map((status) => (
                   <button
@@ -1518,6 +1602,23 @@ export function ProjectDetailView() {
                 <span>
                   {filteredPlanningTasks.length} of {planningWorkItems.length} tasks
                 </span>
+                {planningTaskFilter === 'backlog' && (
+                  <button
+                    type="button"
+                    className="nexus-project-task-queue-all"
+                    disabled={planningTaskBusy || eligibleBacklogTasks.length === 0}
+                    title={
+                      blockedBacklogTaskCount
+                        ? `${blockedBacklogTaskCount} task(s) have incomplete dependencies and will remain in backlog`
+                        : 'Move all displayed backlog tasks to Ready and queue them for agents'
+                    }
+                    onClick={() => void queueBacklogTasks(filteredPlanningTasks)}
+                  >
+                    {planningTaskBusy
+                      ? 'Queueing…'
+                      : `Queue ${eligibleBacklogTasks.length} backlog ${eligibleBacklogTasks.length === 1 ? 'task' : 'tasks'}`}
+                  </button>
+                )}
                 {(planningTaskQuery || planningTaskFilter !== 'all') && (
                   <button
                     type="button"
@@ -1533,6 +1634,11 @@ export function ProjectDetailView() {
                   Open full planner
                 </button>
               </div>
+              {planningTaskNotice && (
+                <p className="nexus-project-task-notice" role="status">
+                  {planningTaskNotice}
+                </p>
+              )}
 
               <div className="nexus-project-task-list" aria-label="Project task list">
                 {filteredPlanningTasks.map((task) => {
@@ -2553,6 +2659,18 @@ export function ProjectDetailView() {
                                   }}
                                 >
                                   Force release
+                                </button>
+                              )}
+                              {stage === 'complete' && session?.workspace && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    document
+                                      .getElementById(`harness-session-${session.id}`)
+                                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                                  }}
+                                >
+                                  Review workspace
                                 </button>
                               )}
                             </div>

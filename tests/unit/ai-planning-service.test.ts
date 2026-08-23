@@ -87,12 +87,12 @@ describe('AIPlanningService', () => {
     }))
     chat.mockReturnValue(
       response(
-        JSON.stringify({
+        `Here is the requested draft:\n\n\`\`\`json\n${JSON.stringify({
           summary: 'Five evidence-based next steps.',
           assumptions: ['Stored planning state is current.'],
           warnings: ['No project files were inspected.'],
           suggestions
-        })
+        })}\n\`\`\``
       )
     )
     const service = createService()

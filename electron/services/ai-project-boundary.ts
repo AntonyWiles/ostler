@@ -10,9 +10,37 @@ const SELF_MANAGEMENT_PATTERNS: RegExp[] = [
   /\bsession (?:claim|reservation|force[- ]release)\b/i
 ]
 
+// These fields document how an AI arrived at a recommendation; they are not
+// the recommendation's scope. In particular, next-task evidence is explicitly
+// allowed to cite a Nexus database or harness record, so scanning it produces
+// false positives for valid destination-project work.
+const NON_SCOPE_FIELDS = new Set([
+  'evidence',
+  'rationale',
+  'assumptions',
+  'warnings',
+  'evidenceSummary',
+  'reviewNotes',
+  'generatedAt',
+  'provider',
+  'model',
+  'schemaVersion',
+  'promptVersion'
+])
+
+function scopeText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(scopeText).join(' ')
+  if (!value || typeof value !== 'object') return ''
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([key]) => !NON_SCOPE_FIELDS.has(key))
+    .map(([, nested]) => scopeText(nested))
+    .join(' ')
+}
+
 /** Prevents the built-in coordinator from turning its own UI/harness into destination-project work. */
 export function containsNexusSelfManagement(value: unknown): boolean {
-  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  const text = scopeText(value)
   return SELF_MANAGEMENT_PATTERNS.some((pattern) => pattern.test(text))
 }
 

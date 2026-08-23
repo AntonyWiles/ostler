@@ -254,6 +254,18 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         }
       }
     }
+
+    // SSE gateways are allowed to finish without a trailing newline. Process
+    // the buffered final event instead of silently dropping the last JSON
+    // characters from a structured response.
+    if (buffer.startsWith('data: ')) {
+      try {
+        const parsed = JSON.parse(buffer.slice(6))
+        if (parsed.choices?.[0]?.delta?.content) yield parsed.choices[0].delta.content
+      } catch {
+        // The stream ended with an incomplete event; there is no safe text to yield.
+      }
+    }
   }
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
@@ -335,6 +347,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let emittedDelta = false
 
     while (true) {
       const { done, value } = await reader.read()
@@ -350,14 +363,53 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         if (data === '[DONE]') return
 
         try {
-          const parsed = JSON.parse(data) as { type?: string; delta?: string }
+          const parsed = JSON.parse(data) as {
+            type?: string
+            delta?: string
+            text?: string
+            response?: { output?: Array<{ content?: Array<{ text?: string }> }> }
+          }
           if (parsed.type === 'response.output_text.delta' && parsed.delta) {
+            emittedDelta = true
             yield parsed.delta
+          } else if (!emittedDelta && parsed.type === 'response.output_text.done' && parsed.text) {
+            // Some Responses-compatible gateways emit only a completed-text
+            // event instead of text deltas.
+            yield parsed.text
+          } else if (!emittedDelta && parsed.type === 'response.completed') {
+            const text = parsed.response?.output
+              ?.flatMap((item) => item.content ?? [])
+              .map((content) => content.text ?? '')
+              .join('')
+            if (text) yield text
           }
         } catch {
           // Ignore malformed or incomplete stream events.
         }
       }
+    }
+
+    if (!buffer.startsWith('data: ')) return
+    try {
+      const parsed = JSON.parse(buffer.slice(6)) as {
+        type?: string
+        delta?: string
+        text?: string
+        response?: { output?: Array<{ content?: Array<{ text?: string }> }> }
+      }
+      if (parsed.type === 'response.output_text.delta' && parsed.delta) {
+        yield parsed.delta
+      } else if (!emittedDelta && parsed.type === 'response.output_text.done' && parsed.text) {
+        yield parsed.text
+      } else if (!emittedDelta && parsed.type === 'response.completed') {
+        const text = parsed.response?.output
+          ?.flatMap((item) => item.content ?? [])
+          .map((content) => content.text ?? '')
+          .join('')
+        if (text) yield text
+      }
+    } catch {
+      // The stream ended with an incomplete event; there is no safe text to yield.
     }
   }
 

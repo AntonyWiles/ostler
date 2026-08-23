@@ -144,6 +144,43 @@ describe('ai-provider.ts', () => {
     expect(chunks).toEqual(['Hello', ' world'])
   })
 
+  it('keeps a final Responses delta that has no trailing newline', async () => {
+    const stream = 'data: {"type":"response.output_text.delta","delta":"complete"}'
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(stream, { status: 200 }))
+    const provider = new OpenAIResponsesProvider(OPEN_CODE_BASE_URL, 'test-key')
+    const chunks: string[] = []
+
+    for await (const chunk of provider.chat([{ role: 'user', content: 'hello' }], {
+      model: MODEL,
+      maxTokens: 10,
+      temperature: 0,
+      stream: true
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks).toEqual(['complete'])
+  })
+
+  it('falls back to completed Responses text when a gateway omits delta events', async () => {
+    const stream =
+      'data: {"type":"response.completed","response":{"output":[{"content":[{"type":"output_text","text":"{\\"summary\\":\\"draft\\"}"}]}]}}\n\n'
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(stream, { status: 200 }))
+    const provider = new OpenAIResponsesProvider(OPEN_CODE_BASE_URL, 'test-key')
+    const chunks: string[] = []
+
+    for await (const chunk of provider.chat([{ role: 'user', content: 'hello' }], {
+      model: MODEL,
+      maxTokens: 10,
+      temperature: 0,
+      stream: true
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks).toEqual(['{"summary":"draft"}'])
+  })
+
   it('includes a safe provider error detail for authentication failures', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ error: { message: 'invalid API key' } }), {

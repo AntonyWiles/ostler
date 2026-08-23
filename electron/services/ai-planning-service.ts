@@ -473,10 +473,6 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIPlanningDraft {
-    const json = response
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
     let parsed: {
       summary?: unknown
       assumptions?: unknown
@@ -484,7 +480,7 @@ export class AIPlanningService {
       suggestions?: unknown
     }
     try {
-      parsed = JSON.parse(json) as typeof parsed
+      parsed = this.parseJsonObject(response) as typeof parsed
     } catch {
       throw new Error('AI returned an invalid planning draft')
     }
@@ -545,10 +541,6 @@ export class AIPlanningService {
     response: string,
     evidenceSummary: AINextTasksEvidenceSummary
   ): AINextTasksDraft {
-    const json = response
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
     let parsed: {
       summary?: unknown
       assumptions?: unknown
@@ -556,7 +548,7 @@ export class AIPlanningService {
       suggestions?: unknown
     }
     try {
-      parsed = JSON.parse(json) as typeof parsed
+      parsed = this.parseJsonObject(response) as typeof parsed
     } catch {
       throw new Error('AI returned an invalid next-task draft')
     }
@@ -619,5 +611,24 @@ export class AIPlanningService {
           .map((entry) => entry.trim().slice(0, 500))
           .filter(Boolean)
       : []
+  }
+
+  /**
+   * Providers occasionally add a short lead-in despite a JSON-only prompt.
+   * Recover the enclosing JSON object, then let each draft parser enforce its
+   * own required schema rather than throwing away an otherwise valid draft.
+   */
+  private parseJsonObject(response: string): Record<string, unknown> {
+    const trimmed = response.trim()
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)?.[1]?.trim()
+    const candidate = fenced || trimmed
+    try {
+      return JSON.parse(candidate) as Record<string, unknown>
+    } catch {
+      const start = candidate.indexOf('{')
+      const end = candidate.lastIndexOf('}')
+      if (start < 0 || end <= start) throw new Error('No JSON object found')
+      return JSON.parse(candidate.slice(start, end + 1)) as Record<string, unknown>
+    }
   }
 }

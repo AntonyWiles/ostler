@@ -200,6 +200,37 @@ export class HarnessHttpServer {
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
         throw new Error('Task updates require an active harness session')
       }
+      // A task cannot become complete independently of its session: the
+      // session owns the isolated Git workspace that a human must merge or
+      // discard. Finish both atomically so completed work always enters the
+      // review flow (unless the same session explicitly auto-continues).
+      if (action === 'complete') {
+        const completed = service.completeSessionWithAutoContinuation(
+          project,
+          sessionId,
+          str(body.note) || 'Task marked complete by agent',
+          taskId
+        )
+        const task = service.getState(project).taskQueue.find((item) => item.id === taskId)
+        if (!task) throw new Error('Completed harness task was not found')
+        this.onMutation(project)
+        return {
+          ...task,
+          session: completed.session,
+          nextAssignment: completed.nextTask
+            ? {
+                task: completed.nextTask,
+                tokenUnchanged: true,
+                prompt: buildContinuationPrompt(
+                  project.id,
+                  completed.session,
+                  completed.nextTask,
+                  token
+                )
+              }
+            : null
+        }
+      }
       const result = service.updateTask(project, taskId, requireTaskAction(action), sessionId)
       this.onMutation(project)
       return result
@@ -375,7 +406,8 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/tasks/:taskId/complete',
     body: { sessionId: 'string' },
-    description: 'Mark a task you own as complete.'
+    description:
+      'Complete the task and its owning session together. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled.'
   },
   {
     method: 'POST',

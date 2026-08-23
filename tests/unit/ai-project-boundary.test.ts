@@ -18,4 +18,26 @@ describe('AI destination-project boundary', () => {
     expect(containsNexusSelfManagement('Add animal balloons to the product showcase')).toBe(false)
     expect(() => assertDestinationProjectOutput([{ title: 'Add checkout tests' }])).not.toThrow()
   })
+
+  it('allows Nexus record citations when the proposed work is destination-project scope', () => {
+    const suggestion = {
+      title: 'Document the component suite',
+      description: 'Add usage guidance for the destination project.',
+      acceptanceCriteria: ['A component guide is present.'],
+      rationale: 'This prioritizes the requested documentation work.',
+      evidence: ['Nexus harness task 42 completed the preceding component work.']
+    }
+
+    expect(containsNexusSelfManagement(suggestion)).toBe(false)
+    expect(() => assertDestinationProjectOutput([suggestion])).not.toThrow()
+  })
+
+  it('still rejects Nexus scope even when it has otherwise valid evidence', () => {
+    expect(
+      containsNexusSelfManagement({
+        title: 'Improve the harness task queue',
+        evidence: ['Nexus record: project activity']
+      })
+    ).toBe(true)
+  })
 })
