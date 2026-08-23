@@ -31,17 +31,19 @@ const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] 
   { value: 'done', label: 'Done' }
 ]
 
-type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete'
+type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete' | 'cancelled'
 
 const HARNESS_TASK_FILTERS: { value: HarnessTaskStage | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'queued', label: 'Queued' },
   { value: 'starting', label: 'Starting' },
   { value: 'claimed', label: 'In progress' },
-  { value: 'complete', label: 'Complete' }
+  { value: 'complete', label: 'Complete' },
+  { value: 'cancelled', label: 'Cancelled' }
 ]
 
 function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
+  if (task.status === 'cancelled') return 'cancelled'
   if (task.status === 'complete') return 'complete'
   if (task.status === 'claimed') return 'claimed'
   return task.reservedBy ? 'starting' : 'queued'
@@ -67,8 +69,13 @@ export function ProjectDetailView() {
   const [isEditingNotes, setIsEditingNotes] = useState(false)
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
+  const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
   const [harnessTaskQuery, setHarnessTaskQuery] = useState('')
   const [harnessTaskFilter, setHarnessTaskFilter] = useState<HarnessTaskStage | 'all'>('all')
+  const [harnessTaskPriorityFilter, setHarnessTaskPriorityFilter] = useState<
+    PlanningPriority | 'all'
+  >('all')
+  const [draggedHarnessTaskId, setDraggedHarnessTaskId] = useState<string | null>(null)
   const [snapshotPath, setSnapshotPath] = useState('')
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({})
   const [tokenCopied, setTokenCopied] = useState(false)
@@ -314,6 +321,106 @@ export function ProjectDetailView() {
     }
   }
 
+  const persistHarnessQueueOrder = async (orderedTaskIds: string[]) => {
+    if (!id) return false
+    setHarnessBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.reorderHarnessTasks(id, orderedTaskIds)
+      if (!result.ok) throw new Error(result.error)
+      await loadProjectData()
+      return true
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to reorder queue')
+      return false
+    } finally {
+      setHarnessBusy(false)
+      setDraggedHarnessTaskId(null)
+    }
+  }
+
+  const moveHarnessTask = async (sourceTaskId: string, targetTaskId: string) => {
+    if (sourceTaskId === targetTaskId) return
+    const orderedTaskIds = runnableHarnessTasks.map((task) => task.id)
+    const sourceIndex = orderedTaskIds.indexOf(sourceTaskId)
+    const targetIndex = orderedTaskIds.indexOf(targetTaskId)
+    if (sourceIndex < 0 || targetIndex < 0) return
+    const [moved] = orderedTaskIds.splice(sourceIndex, 1)
+    orderedTaskIds.splice(targetIndex, 0, moved)
+    await persistHarnessQueueOrder(orderedTaskIds)
+  }
+
+  const nudgeHarnessTask = async (taskId: string, direction: -1 | 1) => {
+    const orderedTaskIds = runnableHarnessTasks.map((task) => task.id)
+    const sourceIndex = orderedTaskIds.indexOf(taskId)
+    const targetIndex = sourceIndex + direction
+    if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= orderedTaskIds.length) return
+    ;[orderedTaskIds[sourceIndex], orderedTaskIds[targetIndex]] = [
+      orderedTaskIds[targetIndex],
+      orderedTaskIds[sourceIndex]
+    ]
+    await persistHarnessQueueOrder(orderedTaskIds)
+  }
+
+  const sortHarnessQueueByPriority = async () => {
+    const weight: Record<PlanningPriority, number> = {
+      critical: 4,
+      high: 3,
+      medium: 2,
+      low: 1
+    }
+    const orderedTaskIds = runnableHarnessTasks
+      .map((task, index) => ({
+        task,
+        index,
+        priority:
+          planningWorkItems.find(
+            (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
+          )?.priority ?? task.priority
+      }))
+      .sort(
+        (left, right) => weight[right.priority] - weight[left.priority] || left.index - right.index
+      )
+      .map(({ task }) => task.id)
+    await persistHarnessQueueOrder(orderedTaskIds)
+  }
+
+  const changeHarnessTaskPriority = async (task: HarnessTask, priority: PlanningPriority) => {
+    if (!id) return
+    setHarnessBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.setHarnessTaskPriority(id, task.id, priority)
+      if (!result.ok) throw new Error(result.error)
+      await loadProjectData()
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to update task priority')
+    } finally {
+      setHarnessBusy(false)
+    }
+  }
+
+  const cancelHarnessTask = async (task: HarnessTask) => {
+    if (!id) return
+    if (
+      !confirm(
+        `Cancel "${task.title}"?\n\nThe execution record stays in history. Linked project work returns to Ready and can be queued again later.`
+      )
+    )
+      return
+    setHarnessBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.cancelHarnessTask(id, task.id)
+      if (!result.ok) throw new Error(result.error)
+      await loadProjectData()
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to cancel task')
+    } finally {
+      setHarnessBusy(false)
+    }
+  }
+
   const toggleSessionDiff = async (sessionId: string) => {
     if (sessionDiffs[sessionId]) {
       setSessionDiffs((prev) => {
@@ -442,7 +549,8 @@ export function ProjectDetailView() {
     const harnessTask = harnessState?.taskQueue.find(
       (candidate) => candidate.id === task.linkedHarnessTaskId
     )
-    if (!harnessTask || harnessTask.status === 'pending') return 'ready'
+    if (!harnessTask || harnessTask.status === 'pending' || harnessTask.status === 'cancelled')
+      return 'ready'
     if (harnessTask.status === 'claimed') return 'active'
     return harnessState?.reviewSessions.some((session) => session.id === harnessTask.claimedBy)
       ? 'review'
@@ -479,9 +587,13 @@ export function ProjectDetailView() {
   )
   const filteredHarnessTasks = (harnessState?.taskQueue ?? []).filter((task) => {
     const query = harnessTaskQuery.trim().toLowerCase()
-    const linkedWork = planningWorkItems.find((item) => item.linkedHarnessTaskId === task.id)
+    const linkedWork = planningWorkItems.find(
+      (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
+    )
+    const priority = linkedWork?.priority ?? task.priority
     return (
       (harnessTaskFilter === 'all' || getHarnessTaskStage(task) === harnessTaskFilter) &&
+      (harnessTaskPriorityFilter === 'all' || priority === harnessTaskPriorityFilter) &&
       (!query ||
         task.title.toLowerCase().includes(query) ||
         task.details.toLowerCase().includes(query) ||
@@ -1111,15 +1223,39 @@ export function ProjectDetailView() {
                       placeholder="Search execution tasks"
                       aria-label="Search execution tasks"
                     />
+                    <select
+                      value={harnessTaskPriorityFilter}
+                      onChange={(event) =>
+                        setHarnessTaskPriorityFilter(event.target.value as PlanningPriority | 'all')
+                      }
+                      aria-label="Filter execution tasks by priority"
+                    >
+                      <option value="all">All priorities</option>
+                      <option value="critical">Critical</option>
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
                     <span>
                       Showing {filteredHarnessTasks.length} of {harnessState.taskQueue.length}
                     </span>
-                    {(harnessTaskQuery || harnessTaskFilter !== 'all') && (
+                    <button
+                      type="button"
+                      disabled={harnessBusy || runnableHarnessTasks.length < 2}
+                      onClick={() => void sortHarnessQueueByPriority()}
+                    >
+                      Sort queue by priority
+                    </button>
+                    {/** Reset only view filters; task order and priority are durable queue data. */}
+                    {(harnessTaskQuery ||
+                      harnessTaskFilter !== 'all' ||
+                      harnessTaskPriorityFilter !== 'all') && (
                       <button
                         type="button"
                         onClick={() => {
                           setHarnessTaskQuery('')
                           setHarnessTaskFilter('all')
+                          setHarnessTaskPriorityFilter('all')
                         }}
                       >
                         Clear filters
@@ -1132,7 +1268,9 @@ export function ProjectDetailView() {
                       {filteredHarnessTasks.map((task) => {
                         const stage = getHarnessTaskStage(task)
                         const linkedWork = planningWorkItems.find(
-                          (item) => item.linkedHarnessTaskId === task.id
+                          (item) =>
+                            item.linkedHarnessTaskId === task.id ||
+                            item.id === task.planningWorkItemId
                         )
                         const linkedMilestone = linkedWork
                           ? planningMilestones.find(
@@ -1149,9 +1287,40 @@ export function ProjectDetailView() {
                         return (
                           <li
                             key={task.id}
-                            className={`nexus-execution-task nexus-execution-task--${stage}`}
+                            className={`nexus-execution-task nexus-execution-task--${stage}${draggedHarnessTaskId === task.id ? ' nexus-execution-task--dragging' : ''}`}
+                            draggable={stage === 'queued' && !harnessBusy}
+                            onDragStart={(event) => {
+                              if (stage !== 'queued') return
+                              setDraggedHarnessTaskId(task.id)
+                              event.dataTransfer.effectAllowed = 'move'
+                              event.dataTransfer.setData('text/plain', task.id)
+                            }}
+                            onDragOver={(event) => {
+                              if (stage === 'queued' && draggedHarnessTaskId) {
+                                event.preventDefault()
+                                event.dataTransfer.dropEffect = 'move'
+                              }
+                            }}
+                            onDrop={(event) => {
+                              event.preventDefault()
+                              const sourceTaskId =
+                                draggedHarnessTaskId || event.dataTransfer.getData('text/plain')
+                              if (sourceTaskId && stage === 'queued') {
+                                void moveHarnessTask(sourceTaskId, task.id)
+                              }
+                            }}
+                            onDragEnd={() => setDraggedHarnessTaskId(null)}
                           >
                             <div className="nexus-execution-task-heading">
+                              {stage === 'queued' && (
+                                <span
+                                  className="nexus-execution-task-drag-handle"
+                                  title="Drag to reorder queued work"
+                                  aria-hidden="true"
+                                >
+                                  ⋮⋮
+                                </span>
+                              )}
                               <span
                                 className={`nexus-execution-task-state nexus-execution-task-state--${stage}`}
                               >
@@ -1163,7 +1332,9 @@ export function ProjectDetailView() {
                                     ? 'Starting'
                                     : stage === 'claimed'
                                       ? 'In progress'
-                                      : 'Complete'}
+                                      : stage === 'complete'
+                                        ? 'Complete'
+                                        : 'Cancelled'}
                               </span>
                               <div>
                                 <h4>{task.title}</h4>
@@ -1174,12 +1345,36 @@ export function ProjectDetailView() {
                             <div className="nexus-execution-task-context">
                               {linkedWork ? (
                                 <button type="button" onClick={() => openPlanningTask(linkedWork)}>
-                                  Planned work · {linkedWork.priority}
+                                  {stage === 'cancelled'
+                                    ? 'Returned to project planning'
+                                    : 'Linked project task'}
                                   {linkedMilestone ? ` · ${linkedMilestone.name}` : ''}
                                 </button>
                               ) : (
                                 <span>One-off execution task</span>
                               )}
+                              <label className="nexus-execution-task-priority">
+                                Priority
+                                <select
+                                  value={linkedWork?.priority ?? task.priority}
+                                  aria-label={`Priority for ${task.title}`}
+                                  disabled={harnessBusy || stage === 'cancelled'}
+                                  onChange={(event) =>
+                                    void changeHarnessTaskPriority(
+                                      task,
+                                      event.target.value as PlanningPriority
+                                    )
+                                  }
+                                >
+                                  <option value="critical">Critical</option>
+                                  <option value="high">High</option>
+                                  <option value="medium">Medium</option>
+                                  <option value="low">Low</option>
+                                </select>
+                                {linkedWork && stage !== 'cancelled' && (
+                                  <small>Synced with project task</small>
+                                )}
+                              </label>
                               {stage === 'starting' && (
                                 <span>
                                   {session?.title || 'Agent session'} is waiting to connect
@@ -1194,6 +1389,31 @@ export function ProjectDetailView() {
                             </div>
 
                             <div className="nexus-execution-task-actions">
+                              {stage === 'queued' && (
+                                <div className="nexus-execution-task-order-actions">
+                                  <button
+                                    type="button"
+                                    aria-label={`Move ${task.title} earlier`}
+                                    title="Move earlier"
+                                    disabled={harnessBusy || queuePosition === 0}
+                                    onClick={() => void nudgeHarnessTask(task.id, -1)}
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Move ${task.title} later`}
+                                    title="Move later"
+                                    disabled={
+                                      harnessBusy ||
+                                      queuePosition === runnableHarnessTasks.length - 1
+                                    }
+                                    onClick={() => void nudgeHarnessTask(task.id, 1)}
+                                  >
+                                    ↓
+                                  </button>
+                                </div>
+                              )}
                               {stage === 'queued' && queuePosition === 0 && (
                                 <button
                                   type="button"
@@ -1212,6 +1432,16 @@ export function ProjectDetailView() {
                                 <span>
                                   {queuePosition} task{queuePosition === 1 ? '' : 's'} ahead
                                 </span>
+                              )}
+                              {stage === 'queued' && (
+                                <button
+                                  type="button"
+                                  className="nexus-execution-task-cancel"
+                                  disabled={harnessBusy}
+                                  onClick={() => void cancelHarnessTask(task)}
+                                >
+                                  Cancel task
+                                </button>
                               )}
                               {stage === 'starting' && (
                                 <span>Prompt created · waiting for first agent connection</span>
@@ -1269,16 +1499,34 @@ export function ProjectDetailView() {
                         placeholder="Scope, constraints, and expected result"
                         aria-label="Execution task details"
                       />
+                      <select
+                        value={taskPriority}
+                        onChange={(event) =>
+                          setTaskPriority(event.target.value as PlanningPriority)
+                        }
+                        aria-label="Execution task priority"
+                      >
+                        <option value="critical">Critical priority</option>
+                        <option value="high">High priority</option>
+                        <option value="medium">Medium priority</option>
+                        <option value="low">Low priority</option>
+                      </select>
                       <button
                         type="button"
                         disabled={harnessBusy || !taskTitle.trim()}
                         onClick={async () => {
                           const ok = await runHarnessAction(() =>
-                            window.nexusAPI.addHarnessTask(id!, taskTitle, taskDetails)
+                            window.nexusAPI.addHarnessTask(
+                              id!,
+                              taskTitle,
+                              taskDetails,
+                              taskPriority
+                            )
                           )
                           if (ok) {
                             setTaskTitle('')
                             setTaskDetails('')
+                            setTaskPriority('medium')
                           }
                         }}
                       >

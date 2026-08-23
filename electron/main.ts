@@ -9,6 +9,7 @@ import type {
   EventQuery,
   ExportOptions,
   NexusConfigUpdate,
+  PlanningPriority,
   PlanningWorkItem,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
@@ -404,10 +405,16 @@ function registerHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.HARNESS_ADD_TASK,
-    async (_event, projectId: string, title: string, details: string) => {
+    async (
+      _event,
+      projectId: string,
+      title: string,
+      details: string,
+      priority: PlanningPriority = 'medium'
+    ) => {
       try {
         const project = getProject(projectId)
-        const task = harnessService.addTask(project, title, details)
+        const task = harnessService.addTask(project, title, details, undefined, priority)
         notifyHarnessState(project)
         return { ok: true, value: task }
       } catch (e) {
@@ -557,6 +564,65 @@ function registerHandlers(): void {
         const task = harnessService.forceReleaseTask(project, taskId)
         notifyHarnessState(project)
         return { ok: true, value: task }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_CANCEL_TASK,
+    async (_event, projectId: string, taskId: string) => {
+      try {
+        const project = getProject(projectId)
+        const linkedWorkItem = planningService
+          .listWorkItems(projectId)
+          .find((item) => item.linkedHarnessTaskId === taskId)
+        const task = harnessService.cancelTask(project, taskId, linkedWorkItem?.id ?? null)
+        const workItem = linkedWorkItem
+          ? planningService.clearHarnessHandoff(projectId, linkedWorkItem.id, taskId)
+          : null
+        notifyHarnessState(project)
+        return { ok: true, value: { task, workItem } }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_REORDER_TASKS,
+    async (_event, projectId: string, orderedTaskIds: string[]) => {
+      try {
+        const project = getProject(projectId)
+        const tasks = harnessService.reorderPendingTasks(project, orderedTaskIds)
+        notifyHarnessState(project)
+        return { ok: true, value: tasks }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_SET_TASK_PRIORITY,
+    async (_event, projectId: string, taskId: string, priority: PlanningPriority) => {
+      try {
+        const project = getProject(projectId)
+        const linkedWorkItem = planningService
+          .listWorkItems(projectId)
+          .find((item) => item.linkedHarnessTaskId === taskId)
+        const task = harnessService.setTaskPriority(
+          project,
+          taskId,
+          priority,
+          linkedWorkItem?.id ?? null
+        )
+        const workItem = linkedWorkItem
+          ? planningService.updateWorkItem(linkedWorkItem.id, { priority })
+          : null
+        notifyHarnessState(project)
+        return { ok: true, value: { task, workItem } }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -888,7 +954,18 @@ function registerHandlers(): void {
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
     async (_event, workItemId: string, updates: UpdatePlanningWorkItemInput) => {
       try {
-        return { ok: true, value: planningService.updateWorkItem(workItemId, updates) }
+        const workItem = planningService.updateWorkItem(workItemId, updates)
+        if (updates.priority && workItem.linkedHarnessTaskId) {
+          const project = getProject(workItem.projectId)
+          const linkedTask = harnessService
+            .getState(project)
+            .taskQueue.find((task) => task.id === workItem.linkedHarnessTaskId)
+          if (linkedTask && linkedTask.status !== 'cancelled') {
+            harnessService.setTaskPriority(project, linkedTask.id, updates.priority, workItem.id)
+            notifyHarnessState(project)
+          }
+        }
+        return { ok: true, value: workItem }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -906,14 +983,19 @@ function registerHandlers(): void {
         const existing = harnessService
           .getState(project)
           .taskQueue.find((task) => task.id === taskId)
-        const task =
-          existing ??
-          harnessService.addTask(
-            project,
-            workItem.title,
-            formatPlanningTaskDetails(workItem),
-            taskId
-          )
+        if (existing?.status === 'cancelled') {
+          throw new Error('Cancelled execution must return to Ready before it can be queued again')
+        }
+        const task = existing
+          ? harnessService.setTaskPriority(project, existing.id, workItem.priority, workItem.id)
+          : harnessService.addTask(
+              project,
+              workItem.title,
+              formatPlanningTaskDetails(workItem),
+              taskId,
+              workItem.priority,
+              workItem.id
+            )
         notifyHarnessState(project)
         return { ok: true, value: { workItem, task } }
       } catch (e) {

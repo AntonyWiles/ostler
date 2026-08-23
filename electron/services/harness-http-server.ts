@@ -1,7 +1,7 @@
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
-import type { WatchedProject } from '@shared/nexus-api'
+import type { PlanningPriority, WatchedProject } from '@shared/nexus-api'
 import type {
   HarnessFilePresenceAction,
   HarnessTaskAction,
@@ -181,7 +181,13 @@ export class HarnessHttpServer {
 
     // POST /harness/:projectId/tasks
     if (method === 'POST' && segments.length === 1 && segments[0] === 'tasks') {
-      const result = service.addTask(project, str(body.title), str(body.details))
+      const result = service.addTask(
+        project,
+        str(body.title),
+        str(body.details),
+        undefined,
+        optionalTaskPriority(body.priority)
+      )
       this.onMutation(project)
       return result
     }
@@ -316,8 +322,12 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'POST',
     path: '/tasks',
-    body: { title: 'string', details: 'string' },
-    description: 'Add a task to the shared queue.'
+    body: {
+      title: 'string',
+      details: 'string',
+      priority: 'low | medium | high | critical (optional)'
+    },
+    description: 'Add a task to the shared queue. Priority defaults to medium.'
   },
   {
     method: 'POST',
@@ -410,6 +420,10 @@ function endpointSignature(requestUrl: string | undefined): string {
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : ''
+}
+
+function optionalTaskPriority(value: unknown): PlanningPriority {
+  return value === undefined ? 'medium' : (str(value) as PlanningPriority)
 }
 
 function requireTaskAction(value: string): HarnessTaskAction {

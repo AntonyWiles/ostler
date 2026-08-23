@@ -79,6 +79,78 @@ describe('harness-service.ts', () => {
     )
   })
 
+  it('persists priority and reorders only the unreserved pending queue', async () => {
+    const low = service.addTask(project, 'Low priority', '', undefined, 'low')
+    const critical = service.addTask(project, 'Critical priority', '', undefined, 'critical')
+    const medium = service.addTask(project, 'Medium priority', '')
+
+    const reservedSession = await service.startSessionForTask(project, low.id)
+    const reordered = service.reorderPendingTasks(project, [medium.id, critical.id])
+
+    expect(reordered.map((task) => task.id)).toEqual([medium.id, critical.id])
+    expect(service.getState(project).taskQueue.map((task) => task.id)).toEqual([
+      low.id,
+      medium.id,
+      critical.id
+    ])
+    expect(service.getState(project).taskQueue.map((task) => task.priority)).toEqual([
+      'low',
+      'medium',
+      'critical'
+    ])
+    expect(() => service.reorderPendingTasks(project, [critical.id])).toThrow(
+      'Queue order must include every unreserved queued task exactly once'
+    )
+
+    service.forceEndSession(project, reservedSession.id)
+  })
+
+  it('cancels only unreserved queued work and preserves its planning origin', async () => {
+    const queued = service.addTask(
+      project,
+      'Cancel queued work',
+      '',
+      'planning-cancel-task',
+      'high',
+      'planning-work-item'
+    )
+    const cancelled = service.cancelTask(project, queued.id, 'planning-work-item')
+
+    expect(cancelled).toMatchObject({
+      status: 'cancelled',
+      priority: 'high',
+      planningWorkItemId: 'planning-work-item'
+    })
+    expect(() => service.updateTask(project, queued.id, 'claim', 'agent-session')).toThrow(
+      'Cancelled tasks cannot be updated'
+    )
+    expect(() => service.setTaskPriority(project, queued.id, 'critical')).toThrow(
+      'Cancelled task priority cannot be changed'
+    )
+
+    const reserved = service.addTask(project, 'Reserved work', '')
+    await service.startSessionForTask(project, reserved.id)
+    expect(() => service.cancelTask(project, reserved.id)).toThrow(
+      'Only an unreserved queued task can be cancelled'
+    )
+  })
+
+  it('updates task priority independently of execution ownership', async () => {
+    const task = service.addTask(project, 'Adjust priority', '', undefined, 'low')
+    const session = await service.startSessionForTask(project, task.id)
+    service.touchSessionConnection(project, session.id)
+
+    expect(service.setTaskPriority(project, task.id, 'critical').priority).toBe('critical')
+    expect(service.getState(project).taskQueue[0]).toMatchObject({
+      status: 'claimed',
+      claimedBy: session.id,
+      priority: 'critical'
+    })
+    expect(() => service.setTaskPriority(project, task.id, 'invalid' as never)).toThrow(
+      'Invalid task priority'
+    )
+  })
+
   it('reserves a queued task until its session makes an authenticated request', async () => {
     const task = service.addTask(project, 'Fix the launch flow', 'Avoid idle polling')
 

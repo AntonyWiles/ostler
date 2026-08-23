@@ -153,6 +153,7 @@ export function PlanningView() {
       (candidate) => candidate.id === item.linkedHarnessTaskId
     )
     if (!task) return 'Preparing queue'
+    if (task.status === 'cancelled') return 'Cancelled — Ready to requeue'
     if (task.status === 'pending') return task.reservedBy ? 'Agent starting' : 'Queued'
     if (task.status === 'claimed') return 'Agent active'
     const awaitingReview = harnessState?.reviewSessions.some(
@@ -166,7 +167,7 @@ export function PlanningView() {
     const task = harnessState?.taskQueue.find(
       (candidate) => candidate.id === item.linkedHarnessTaskId
     )
-    if (!task || task.status === 'pending') return 'ready'
+    if (!task || task.status === 'pending' || task.status === 'cancelled') return 'ready'
     if (task.status === 'claimed') return 'active'
     const awaitingReview = harnessState?.reviewSessions.some(
       (session) => session.id === task.claimedBy

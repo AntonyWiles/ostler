@@ -17,6 +17,7 @@ import type {
   HarnessSnapshot,
   HarnessTask,
   HarnessWorkspace,
+  PlanningPriority,
   WatchedProject
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
@@ -37,9 +38,11 @@ interface StoredTask {
   id: string
   title: string
   details: string
-  status: 'pending' | 'claimed' | 'complete'
+  status: 'pending' | 'claimed' | 'complete' | 'cancelled'
   claimedBy: string | null
   reservedBy: string | null
+  priority: PlanningPriority
+  planningWorkItemId: string | null
 }
 
 /**
@@ -101,6 +104,7 @@ const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
  * sessions run against the project over its lifetime.
  */
 const DEFAULT_MAX_WORKSPACE_SLOTS = 4
+const TASK_PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
 
 /**
  * Nexus-owned coordination state. All state and snapshot bytes are kept under
@@ -697,7 +701,9 @@ export class HarnessService {
     project: WatchedProject,
     title: string,
     details: string,
-    taskId: string = randomUUID().slice(0, 8)
+    taskId: string = randomUUID().slice(0, 8),
+    priority: PlanningPriority = 'medium',
+    planningWorkItemId: string | null = null
   ): HarnessTask {
     const cleanTitle = title.trim()
     if (!cleanTitle) throw new Error('Task title is required')
@@ -708,13 +714,19 @@ export class HarnessService {
       details: details.trim(),
       status: 'pending',
       claimedBy: null,
-      reservedBy: null
+      reservedBy: null,
+      priority: this.requireTaskPriority(priority),
+      planningWorkItemId
     }
     let result = task
     this.mutate(project, (state) => {
       const existing = state.tasks.find((candidate) => candidate.id === taskId)
       if (existing) {
-        if (existing.title !== task.title || existing.details !== task.details) {
+        if (
+          existing.title !== task.title ||
+          existing.details !== task.details ||
+          existing.planningWorkItemId !== task.planningWorkItemId
+        ) {
           throw new Error('Harness task identifier is already in use')
         }
         result = existing
@@ -736,6 +748,7 @@ export class HarnessService {
     this.mutate(project, (state) => {
       updated = state.tasks.find((task) => task.id === taskId)
       if (!updated) throw new Error(`Task ${taskId} not found`)
+      if (updated.status === 'cancelled') throw new Error('Cancelled tasks cannot be updated')
       if (updated.reservedBy && updated.reservedBy !== sessionId) {
         throw new Error('Task is awaiting its assigned agent connection')
       }
@@ -771,6 +784,100 @@ export class HarnessService {
       eventType,
       { id: sessionId, title: sessionId },
       `${action} task ${taskId}`
+    )
+    return updated
+  }
+
+  /** Human queue action: cancel work that no session has reserved or claimed. */
+  cancelTask(
+    project: WatchedProject,
+    taskId: string,
+    planningWorkItemId: string | null = null
+  ): HarnessTask {
+    let updated: StoredTask | undefined
+    this.mutate(project, (state) => {
+      updated = state.tasks.find((task) => task.id === taskId)
+      if (!updated) throw new Error(`Task ${taskId} not found`)
+      if (updated.status !== 'pending' || updated.reservedBy) {
+        throw new Error('Only an unreserved queued task can be cancelled')
+      }
+      updated.status = 'cancelled'
+      updated.claimedBy = null
+      updated.reservedBy = null
+      if (planningWorkItemId) updated.planningWorkItemId = planningWorkItemId
+    })
+    if (!updated) throw new Error('Task cancellation failed')
+    this.recordEvent(
+      project,
+      'task_cancelled',
+      { id: 'human', title: 'human' },
+      `cancelled task ${taskId}`
+    )
+    return updated
+  }
+
+  /** Human queue action: persist the exact order of all unreserved queued work. */
+  reorderPendingTasks(project: WatchedProject, orderedTaskIds: string[]): HarnessTask[] {
+    if (
+      !Array.isArray(orderedTaskIds) ||
+      orderedTaskIds.some((taskId) => typeof taskId !== 'string' || !taskId.trim())
+    ) {
+      throw new Error('Queue order must contain valid task identifiers')
+    }
+    if (new Set(orderedTaskIds).size !== orderedTaskIds.length) {
+      throw new Error('Queue order contains duplicate task identifiers')
+    }
+    let ordered: StoredTask[] = []
+    this.mutate(project, (state) => {
+      const pending = state.tasks.filter(
+        (task) => task.status === 'pending' && task.reservedBy === null
+      )
+      const currentIds = new Set(pending.map((task) => task.id))
+      if (
+        orderedTaskIds.length !== pending.length ||
+        orderedTaskIds.some((taskId) => !currentIds.has(taskId))
+      ) {
+        throw new Error('Queue order must include every unreserved queued task exactly once')
+      }
+      const byId = new Map(pending.map((task) => [task.id, task]))
+      ordered = orderedTaskIds.map((taskId) => byId.get(taskId)!)
+      let pendingIndex = 0
+      state.tasks = state.tasks.map((task) =>
+        task.status === 'pending' && task.reservedBy === null ? ordered[pendingIndex++] : task
+      )
+    })
+    this.recordEvent(
+      project,
+      'task_reordered',
+      { id: 'human', title: 'human' },
+      `reordered ${orderedTaskIds.length} queued tasks`
+    )
+    return ordered
+  }
+
+  /** Human queue action: adjust scheduling priority without changing execution ownership. */
+  setTaskPriority(
+    project: WatchedProject,
+    taskId: string,
+    priority: PlanningPriority,
+    planningWorkItemId: string | null = null
+  ): HarnessTask {
+    const normalized = this.requireTaskPriority(priority)
+    let updated: StoredTask | undefined
+    this.mutate(project, (state) => {
+      updated = state.tasks.find((task) => task.id === taskId)
+      if (!updated) throw new Error(`Task ${taskId} not found`)
+      if (updated.status === 'cancelled')
+        throw new Error('Cancelled task priority cannot be changed')
+      updated.priority = normalized
+      if (planningWorkItemId) updated.planningWorkItemId = planningWorkItemId
+    })
+    if (!updated) throw new Error('Task priority update failed')
+    this.recordEvent(
+      project,
+      'task_priority_changed',
+      { id: 'human', title: 'human' },
+      `set task ${taskId} priority to ${normalized}`
     )
     return updated
   }
@@ -1196,7 +1303,9 @@ export class HarnessService {
         })),
         tasks: (parsed.tasks ?? []).map((task) => ({
           ...task,
-          reservedBy: task.reservedBy ?? null
+          reservedBy: task.reservedBy ?? null,
+          priority: task.priority ?? 'medium',
+          planningWorkItemId: task.planningWorkItemId ?? null
         })),
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],
@@ -1259,6 +1368,11 @@ export class HarnessService {
     const session = state.sessions.find((item) => item.id === sessionId)
     if (!session) throw new Error(`Session ${sessionId} not found`)
     return session
+  }
+
+  private requireTaskPriority(priority: PlanningPriority): PlanningPriority {
+    if (!TASK_PRIORITIES.includes(priority)) throw new Error('Invalid task priority')
+    return priority
   }
 
   private toSession(session: StoredSession): HarnessSession {

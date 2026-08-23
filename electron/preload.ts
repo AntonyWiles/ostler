@@ -41,8 +41,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_TASK_SESSION, projectId, taskId),
   updateHarnessSession: (projectId, sessionId, note, done) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_SESSION, projectId, sessionId, note, done),
-  addHarnessTask: (projectId, title, details) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ADD_TASK, projectId, title, details),
+  addHarnessTask: (projectId, title, details, priority) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ADD_TASK, projectId, title, details, priority),
   updateHarnessTask: (projectId, taskId, action, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_TASK, projectId, taskId, action, sessionId),
   setHarnessFilePresence: (projectId, relativePath, sessionId, type) =>
@@ -66,6 +66,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, projectId),
   forceReleaseHarnessTask: (projectId, taskId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, projectId, taskId),
+  cancelHarnessTask: (projectId, taskId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CANCEL_TASK, projectId, taskId),
+  reorderHarnessTasks: (projectId, orderedTaskIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REORDER_TASKS, projectId, orderedTaskIds),
+  setHarnessTaskPriority: (projectId, taskId, priority) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_PRIORITY, projectId, taskId, priority),
   forceEndHarnessSession: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
   openHarnessSessionTerminal: (projectId, sessionId) =>

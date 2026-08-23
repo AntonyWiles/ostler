@@ -176,6 +176,15 @@ describe('PlanningService', () => {
     expect(prepared.linkedHarnessTaskId).toMatch(/^[a-f0-9-]{36}$/)
     expect(retried.linkedHarnessTaskId).toBe(prepared.linkedHarnessTaskId)
     expect(service.getWorkItem(item.id).linkedHarnessTaskId).toBe(prepared.linkedHarnessTaskId)
+
+    const returnedToPlanning = service.clearHarnessHandoff(
+      'project-one',
+      item.id,
+      prepared.linkedHarnessTaskId!
+    )
+    expect(returnedToPlanning).toMatchObject({ status: 'ready', linkedHarnessTaskId: null })
+    const requeued = service.prepareHarnessHandoff('project-one', item.id)
+    expect(requeued.linkedHarnessTaskId).not.toBe(prepared.linkedHarnessTaskId)
   })
 
   it('rejects handoff for work that is not Ready or belongs to another project', () => {

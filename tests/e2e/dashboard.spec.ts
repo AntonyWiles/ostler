@@ -392,24 +392,108 @@ test('shows agent connection details and lets a human queue a task', async () =>
       })
   ).toBeVisible()
   await expect(executionQueue.getByText('Next to start')).toBeVisible()
-  await expect(executionQueue.getByRole('button', { name: 'Planned work · high' })).toBeVisible()
+  const linkedProjectTaskButton = executionQueue.getByRole('button', {
+    name: 'Linked project task'
+  })
+  await expect(linkedProjectTaskButton).toBeVisible()
+  await expect(executionQueue.getByText('Synced with project task')).toBeVisible()
+  await linkedProjectTaskButton.click()
+  const linkedTaskEditor = window.getByRole('dialog', { name: 'Edit task' })
+  await linkedTaskEditor.getByLabel('Priority').selectOption('low')
+  await linkedTaskEditor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
 
   await executionQueue.getByText('Queue a one-off execution task').click()
   await executionQueue.getByLabel('Execution task title').fill('Investigate deployment alert')
   await executionQueue
     .getByLabel('Execution task details')
     .fill('Find the failing check and report the evidence.')
+  await executionQueue.getByLabel('Execution task priority').selectOption('critical')
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
   await expect(executionQueue.getByText('Investigate deployment alert')).toBeVisible()
   await expect(
     executionQueue.getByText('Find the failing check and report the evidence.')
   ).toBeVisible()
 
+  await executionQueue.getByLabel('Execution task title').fill('Write release notes')
+  await executionQueue.getByLabel('Execution task details').fill('Summarize the delivered changes.')
+  await executionQueue.getByLabel('Execution task priority').selectOption('low')
+  await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
+
+  const executionList = executionQueue.getByRole('list', { name: 'Execution task list' })
+  const managedExecution = executionList.locator('.nexus-execution-task', {
+    hasText: 'E2E managed task'
+  })
+  const releaseNotesExecution = executionList.locator('.nexus-execution-task', {
+    hasText: 'Write release notes'
+  })
+  await releaseNotesExecution.dragTo(managedExecution)
+  await expect
+    .poll(() => executionList.locator('h4').allTextContents())
+    .toEqual(['Write release notes', 'E2E managed task', 'Investigate deployment alert'])
+
+  await managedExecution.getByLabel('Priority for E2E managed task').selectOption('critical')
+  await expect(
+    taskList.getByRole('button', { name: /E2E managed task critical priority/ })
+  ).toBeVisible()
+
+  await executionQueue.getByRole('button', { name: 'Sort queue by priority' }).click()
+  await expect
+    .poll(() => executionList.locator('h4').allTextContents())
+    .toEqual(['E2E managed task', 'Investigate deployment alert', 'Write release notes'])
+
+  window.once('dialog', (confirmation) => confirmation.accept())
+  await managedExecution.getByRole('button', { name: 'Cancel task' }).click()
+  await expect(managedExecution.getByText('Cancelled', { exact: true })).toBeVisible()
+  await expect(
+    managedExecution.getByRole('button', { name: 'Returned to project planning' })
+  ).toBeVisible()
+  await expect(taskList.getByRole('button', { name: 'Queue for agent' })).toBeVisible()
+
+  const durableQueueState = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const [harness, planning] = await Promise.all([
+      api.getHarnessState('e2e-project'),
+      api.getPlanningWorkItems('e2e-project')
+    ])
+    if (!harness.ok || !planning.ok) return null
+    const invalidReorder = await api.reorderHarnessTasks('e2e-project', [
+      harness.value.taskQueue.find((task) => task.status === 'pending')!.id
+    ])
+    return {
+      queue: harness.value.taskQueue.map((task) => ({
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        planningWorkItemId: task.planningWorkItemId
+      })),
+      workItem: planning.value.find((item) => item.title === 'E2E managed task'),
+      invalidReorderRejected: !invalidReorder.ok
+    }
+  })
+  expect(durableQueueState).toMatchObject({
+    queue: [
+      {
+        title: 'E2E managed task',
+        status: 'cancelled',
+        priority: 'critical'
+      },
+      {
+        title: 'Investigate deployment alert',
+        status: 'pending',
+        priority: 'critical'
+      },
+      { title: 'Write release notes', status: 'pending', priority: 'low' }
+    ],
+    workItem: { status: 'ready', priority: 'critical', linkedHarnessTaskId: null },
+    invalidReorderRejected: true
+  })
+
   await executionQueue.getByLabel('Search execution tasks').fill('deployment')
-  await expect(executionQueue.getByText('Showing 1 of 2')).toBeVisible()
+  await expect(executionQueue.getByText('Showing 1 of 3')).toBeVisible()
   await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
   await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(executionQueue.getByText('Showing 2 of 2')).toBeVisible()
+  await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {

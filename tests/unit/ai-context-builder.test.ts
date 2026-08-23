@@ -78,6 +78,9 @@ describe('ai-context-builder.ts', () => {
               title: 'Refactor DB',
               status: 'pending',
               claimedBy: null,
+              reservedBy: null,
+              priority: 'medium',
+              planningWorkItemId: null,
               details: ''
             }
           ],

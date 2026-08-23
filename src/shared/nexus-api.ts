@@ -190,11 +190,14 @@ export interface HarnessQuestion {
 export interface HarnessTask {
   id: string
   title: string
-  status: 'pending' | 'claimed' | 'complete'
+  status: 'pending' | 'claimed' | 'complete' | 'cancelled'
   claimedBy: string | null
   /** Session awaiting its first successful harness request; this is not a task claim. */
   reservedBy: string | null
   details: string
+  priority: PlanningPriority
+  /** Durable planning origin for linked tasks, including after an execution is cancelled. */
+  planningWorkItemId: string | null
 }
 
 export interface HarnessFilePresence {
@@ -300,6 +303,9 @@ export type HarnessEventType =
   | 'session_end'
   | 'task_claimed'
   | 'task_complete'
+  | 'task_cancelled'
+  | 'task_reordered'
+  | 'task_priority_changed'
   | 'file_checkout'
   | 'file_lock'
   | 'question_asked'
@@ -470,6 +476,12 @@ export type UpdatePlanningWorkItemInput = Partial<
 export interface PlanningHarnessHandoff {
   workItem: PlanningWorkItem
   task: HarnessTask
+}
+
+/** Result of a human queue-management action that may also update linked planning work. */
+export interface HarnessTaskPlanningUpdate {
+  task: HarnessTask
+  workItem: PlanningWorkItem | null
 }
 
 export interface AIPlanningSuggestion {
@@ -674,6 +686,9 @@ export const IPC_CHANNELS = {
   HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
   HARNESS_REGENERATE_TOKEN: 'nexus:harness-regenerate-token',
   HARNESS_FORCE_RELEASE_TASK: 'nexus:harness-force-release-task',
+  HARNESS_CANCEL_TASK: 'nexus:harness-cancel-task',
+  HARNESS_REORDER_TASKS: 'nexus:harness-reorder-tasks',
+  HARNESS_SET_TASK_PRIORITY: 'nexus:harness-set-task-priority',
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_OPEN_SESSION_TERMINAL: 'nexus:harness-open-session-terminal',
@@ -769,7 +784,12 @@ export interface NexusAPI {
     note: string,
     done: boolean
   ): Promise<Result<HarnessSession>>
-  addHarnessTask(projectId: string, title: string, details: string): Promise<Result<HarnessTask>>
+  addHarnessTask(
+    projectId: string,
+    title: string,
+    details: string,
+    priority?: PlanningPriority
+  ): Promise<Result<HarnessTask>>
   updateHarnessTask(
     projectId: string,
     taskId: string,
@@ -797,6 +817,13 @@ export interface NexusAPI {
   ): Promise<Result<HarnessQuestion>>
   regenerateHarnessToken(projectId: string): Promise<Result<WatchedProject>>
   forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
+  cancelHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTaskPlanningUpdate>>
+  reorderHarnessTasks(projectId: string, orderedTaskIds: string[]): Promise<Result<HarnessTask[]>>
+  setHarnessTaskPriority(
+    projectId: string,
+    taskId: string,
+    priority: PlanningPriority
+  ): Promise<Result<HarnessTaskPlanningUpdate>>
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
   /**
    * Opens a visible, Low-integrity terminal at the session's Git worktree

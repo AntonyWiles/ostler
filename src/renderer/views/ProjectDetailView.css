@@ -1070,7 +1070,7 @@
 .nexus-execution-queue-stats {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin-bottom: 12px;
 }
 
@@ -1111,7 +1111,8 @@
   margin-bottom: 12px;
 }
 
-.nexus-execution-queue-toolbar input {
+.nexus-execution-queue-toolbar input,
+.nexus-execution-queue-toolbar select {
   background: var(--bg-input, #1e293b);
   border: 1px solid var(--border-color, #334155);
   border-radius: 6px;
@@ -1120,6 +1121,11 @@
   font: inherit;
   min-width: 160px;
   padding: 8px 10px;
+}
+
+.nexus-execution-queue-toolbar select {
+  flex: 0 1 150px;
+  min-width: 130px;
 }
 
 .nexus-execution-queue-toolbar span {
@@ -1143,6 +1149,12 @@
 .nexus-execution-task-context button:hover {
   color: #dbeafe;
   text-decoration: underline;
+}
+
+.nexus-execution-queue-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  text-decoration: none;
 }
 
 .nexus-execution-task-list {
@@ -1178,6 +1190,16 @@
   opacity: 0.82;
 }
 
+.nexus-execution-task--cancelled {
+  border-left-color: #f87171;
+  opacity: 0.72;
+}
+
+.nexus-execution-task--dragging {
+  opacity: 0.42;
+  outline: 1px dashed #60a5fa;
+}
+
 .nexus-execution-task-heading {
   align-items: flex-start;
   display: flex;
@@ -1187,6 +1209,21 @@
 
 .nexus-execution-task-heading > div {
   min-width: 0;
+}
+
+.nexus-execution-task-drag-handle {
+  color: #64748b;
+  cursor: grab;
+  flex: none;
+  font-size: 1rem;
+  letter-spacing: -0.2em;
+  line-height: 1.35;
+  padding-right: 3px;
+  user-select: none;
+}
+
+.nexus-execution-task:active .nexus-execution-task-drag-handle {
+  cursor: grabbing;
 }
 
 .nexus-execution-task-heading h4 {
@@ -1235,6 +1272,11 @@
   color: #6ee7b7;
 }
 
+.nexus-execution-task-state--cancelled {
+  background: rgb(239 68 68 / 16%);
+  color: #fca5a5;
+}
+
 .nexus-execution-task-context {
   align-items: flex-start;
   color: var(--text-secondary, #94a3b8);
@@ -1252,6 +1294,33 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   width: 100%;
+}
+
+.nexus-execution-task-priority {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.nexus-execution-task-priority select {
+  background: var(--bg-input, #1e293b);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 5px;
+  color: var(--text-primary, #f8fafc);
+  font: inherit;
+  padding: 4px 6px;
+  text-transform: capitalize;
+}
+
+.nexus-execution-task-priority select:disabled {
+  opacity: 0.58;
+}
+
+.nexus-execution-task-priority small {
+  color: #93c5fd;
+  flex-basis: 100%;
+  font-size: 0.66rem;
 }
 
 .nexus-execution-task-actions {
@@ -1277,6 +1346,28 @@
 .nexus-execution-task-actions button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.nexus-execution-task-order-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.nexus-execution-task-order-actions button {
+  background: #334155;
+  font-size: 0.9rem;
+  min-width: 30px;
+  padding: 4px 7px;
+}
+
+.nexus-execution-task-actions .nexus-execution-task-cancel {
+  background: transparent;
+  border: 1px solid rgb(248 113 113 / 45%);
+  color: #fca5a5;
+}
+
+.nexus-execution-task-actions .nexus-execution-task-cancel:hover {
+  background: rgb(127 29 29 / 38%);
 }
 
 .nexus-execution-queue-empty {

@@ -123,9 +123,14 @@ describe('harness-http-server.ts', () => {
 
     const taskRes = await call('POST', `/harness/${project.id}/tasks`, {
       title: 'Ship the feature',
-      details: 'Implement and test'
+      details: 'Implement and test',
+      priority: 'high'
     })
-    const taskBody = (await taskRes.json()) as { ok: boolean; value: { id: string } }
+    const taskBody = (await taskRes.json()) as {
+      ok: boolean
+      value: { id: string; priority: string }
+    }
+    expect(taskBody.value.priority).toBe('high')
     const taskId = taskBody.value.id
 
     const claimRes = await call('POST', `/harness/${project.id}/tasks/${taskId}/claim`, {

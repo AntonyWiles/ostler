@@ -312,6 +312,33 @@ export class PlanningService {
     return { ...item, linkedHarnessTaskId: taskId, updatedAt }
   }
 
+  /**
+   * Returns cancelled execution work to Ready planning without erasing the
+   * cancelled harness record. A later handoff receives a fresh task id.
+   */
+  clearHarnessHandoff(
+    projectId: string,
+    workItemId: string,
+    harnessTaskId: string
+  ): PlanningWorkItem {
+    this.requireProject(projectId)
+    const item = this.requireWorkItem(workItemId)
+    if (item.projectId !== projectId)
+      throw new Error('Planning work item belongs to another project')
+    if (item.linkedHarnessTaskId !== harnessTaskId) {
+      throw new Error('Planning work item is not linked to this harness task')
+    }
+    const updatedAt = Date.now()
+    this.db
+      .prepare(
+        `UPDATE planning_work_items
+         SET linked_harness_task_id = NULL, updated_at = ?
+         WHERE id = ? AND linked_harness_task_id = ?`
+      )
+      .run(updatedAt, item.id, harnessTaskId)
+    return { ...item, linkedHarnessTaskId: null, updatedAt }
+  }
+
   createWorkItem(
     projectId: string,
     input: CreatePlanningWorkItemInput,
