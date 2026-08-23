@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type {
+  AINextTasksDraft,
   AIPlanningDraft,
   AIProjectBrief,
   AIWorkItemImprovement,
@@ -111,6 +112,34 @@ export class AIStorageService {
     return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AIPlanningDraft
   }
 
+  writeNextTasksDraft(draft: AINextTasksDraft): string {
+    this.validateProjectId(draft.projectId)
+    this.validateDraftId(draft.draftId)
+    const draftsDir = this.ensureDirectory('ai', 'next-task-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json`)
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json.tmp`)
+    for (const candidate of [draftPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
+  }
+
+  readNextTasksDraft(projectId: string, draftId: string): AINextTasksDraft | null {
+    this.validateProjectId(projectId)
+    this.validateDraftId(draftId)
+    const draftsDir = this.ensureDirectory('ai', 'next-task-drafts', projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draftId}.json`)
+    if (!fs.existsSync(draftPath)) return null
+    if (fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AINextTasksDraft
+  }
+
   writeProjectBrief(brief: AIProjectBrief): void {
     this.validateProjectId(brief.projectId)
     const briefsDir = this.ensureDirectory('ai', 'project-briefs', brief.projectId)
@@ -160,6 +189,14 @@ export class AIStorageService {
   private validateProjectId(projectId: string): void {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(projectId)) {
       throw new Error('Invalid project identifier for AI storage')
+    }
+  }
+
+  private validateDraftId(draftId: string): void {
+    if (
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(draftId)
+    ) {
+      throw new Error('Invalid AI draft identifier')
     }
   }
 

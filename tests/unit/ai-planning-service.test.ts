@@ -76,6 +76,105 @@ afterEach(() => {
 })
 
 describe('AIPlanningService', () => {
+  it('generates exactly five next tasks from bounded database evidence and persists the draft', async () => {
+    const suggestions = Array.from({ length: 5 }, (_, index) => ({
+      title: `Next task ${index + 1}`,
+      description: `Deliver independently scoped change ${index + 1}.`,
+      priority: index === 0 ? 'high' : 'medium',
+      acceptanceCriteria: [`Outcome ${index + 1} is observable.`],
+      rationale: `Database evidence supports task ${index + 1}.`,
+      evidence: [`Planning work item: Existing work (${index + 1})`]
+    }))
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          summary: 'Five evidence-based next steps.',
+          assumptions: ['Stored planning state is current.'],
+          warnings: ['No project files were inspected.'],
+          suggestions
+        })
+      )
+    )
+    const service = createService()
+    const evidenceSummary = {
+      goals: 1,
+      milestones: 2,
+      workItems: 7,
+      watchEvents: 12,
+      gitCommits: 3,
+      harnessEvents: 4,
+      windowDays: 14
+    }
+
+    const draft = await service.generateNextTasks(
+      'project-one',
+      'Project One',
+      {
+        planningWorkItems: [{ title: 'Existing work', status: 'backlog' }],
+        recentWatchEvents: [{ relativePath: 'src/renderer/App.tsx', type: 'change' }]
+      },
+      evidenceSummary
+    )
+
+    expect(draft).toMatchObject({
+      schemaVersion: 1,
+      promptVersion: 1,
+      projectId: 'project-one',
+      provider: 'openai',
+      model: 'test-model',
+      summary: 'Five evidence-based next steps.',
+      evidenceSummary
+    })
+    expect(draft.draftId).toMatch(/^[a-f0-9-]{36}$/)
+    expect(draft.suggestions).toHaveLength(5)
+    expect(service.getNextTasksDraft('project-one', draft.draftId)).toEqual(draft)
+    expect(JSON.stringify(chat.mock.calls[0])).toContain('src/renderer/App.tsx')
+    expect(JSON.stringify(chat.mock.calls[0])).toContain('exactly five')
+    expect(
+      fs.existsSync(
+        path.join(directories[0], 'ai', 'next-task-drafts', 'project-one', `${draft.draftId}.json`)
+      )
+    ).toBe(true)
+  })
+
+  it('rejects a next-task response that does not contain exactly five valid suggestions', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          summary: 'Too few tasks.',
+          assumptions: [],
+          warnings: [],
+          suggestions: Array.from({ length: 5 }, (_, index) => ({
+            title: `Candidate ${index + 1}`,
+            description: 'This candidate must cite evidence and define completion.',
+            priority: 'medium',
+            acceptanceCriteria: ['The outcome is observable.'],
+            rationale: 'A rationale.',
+            evidence: index === 4 ? [] : ['A Nexus database record.']
+          }))
+        })
+      )
+    )
+    const service = createService()
+
+    await expect(
+      service.generateNextTasks(
+        'project-one',
+        'Project One',
+        {},
+        {
+          goals: 0,
+          milestones: 0,
+          workItems: 0,
+          watchEvents: 0,
+          gitCommits: 0,
+          harnessEvents: 0,
+          windowDays: 14
+        }
+      )
+    ).rejects.toThrow('exactly five valid next tasks')
+  })
+
   it('validates and stores a bounded structured draft without changing planning state', async () => {
     chat.mockReturnValue(
       response(

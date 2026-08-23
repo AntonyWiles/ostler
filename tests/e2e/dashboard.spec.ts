@@ -4,8 +4,14 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
+import * as http from 'node:http'
 import { createRequire } from 'module'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import {
+  DEFAULT_CONFIG,
+  type NexusAPI,
+  type NexusConfig,
+  type WatchedProject
+} from '../../src/shared/nexus-api'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
@@ -14,8 +20,15 @@ let app: ElectronApplication
 let window: Page
 let dataDir: string
 let projectDir: string | null = null
+let aiProviderServer: http.Server | null = null
 
-async function launchApp(project?: WatchedProject) {
+async function launchApp(
+  project?: WatchedProject,
+  options?: {
+    ai?: Partial<NexusConfig['ai']>
+    environment?: Record<string, string>
+  }
+) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
   const port = await new Promise<number>((resolve, reject) => {
     const probe = net.createServer()
@@ -36,6 +49,7 @@ async function launchApp(project?: WatchedProject) {
       {
         ...DEFAULT_CONFIG,
         projects: project ? [project] : [],
+        ai: { ...DEFAULT_CONFIG.ai, ...options?.ai },
         harness: { ...DEFAULT_CONFIG.harness, port }
       },
       null,
@@ -51,7 +65,8 @@ async function launchApp(project?: WatchedProject) {
       ...electronEnvironment,
       NODE_ENV: 'production',
       NEXUS_USER_DATA: dataDir,
-      ELECTRON_DISABLE_GPU: '1'
+      ELECTRON_DISABLE_GPU: '1',
+      ...options?.environment
     }
   })
   window = await app.firstWindow()
@@ -60,6 +75,10 @@ async function launchApp(project?: WatchedProject) {
 
 test.afterEach(async () => {
   await app.close()
+  if (aiProviderServer) {
+    await new Promise<void>((resolve) => aiProviderServer!.close(() => resolve()))
+    aiProviderServer = null
+  }
   fs.rmSync(dataDir, { recursive: true, force: true })
   if (projectDir) fs.rmSync(projectDir, { recursive: true, force: true })
   projectDir = null
@@ -494,6 +513,131 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
   await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
   await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
+})
+
+test('reviews, edits, rejects, cancels, and approves AI next-task proposals in Agents', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-ai-next-project-'))
+  let providerRequestBody = ''
+  const providerSuggestions = Array.from({ length: 5 }, (_, index) => ({
+    title: `Suggested task ${index + 1}`,
+    description: `Description for proposed task ${index + 1}.`,
+    priority: index === 0 ? 'high' : 'medium',
+    acceptanceCriteria: [`Criterion ${index + 1}`],
+    rationale: `Rationale ${index + 1}`,
+    evidence: [`Database record ${index + 1}`]
+  }))
+  aiProviderServer = http.createServer((request, response) => {
+    let body = ''
+    request.setEncoding('utf8')
+    request.on('data', (chunk) => {
+      body += chunk
+    })
+    request.on('end', () => {
+      providerRequestBody = body
+      const content = JSON.stringify({
+        summary: 'Use the recorded planning gaps and recent activity.',
+        assumptions: ['The database is current.'],
+        warnings: ['No source files were inspected.'],
+        suggestions: providerSuggestions
+      })
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      response.end(
+        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`
+      )
+    })
+  })
+  const providerPort = await new Promise<number>((resolve, reject) => {
+    aiProviderServer!.once('error', reject)
+    aiProviderServer!.listen(0, '127.0.0.1', () => {
+      const address = aiProviderServer!.address()
+      if (!address || typeof address === 'string') {
+        reject(new Error('Failed to start the E2E AI provider'))
+        return
+      }
+      resolve(address.port)
+    })
+  })
+  const project: WatchedProject = {
+    id: 'e2e-ai-next-project',
+    name: 'AI next project',
+    path: projectDir,
+    color: '#7c3aed',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'e2e-ai-next-token'
+  }
+  await launchApp(project, {
+    ai: {
+      provider: 'custom',
+      baseUrl: `http://127.0.0.1:${providerPort}/v1`,
+      model: 'e2e-model'
+    },
+    environment: { NEXUS_AI_API_KEY: 'e2e-provider-key' }
+  })
+
+  const seeded = await window.evaluate(async (projectId) => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    return api.createPlanningWorkItem(projectId, {
+      title: 'Existing database task',
+      description: 'This task must not be duplicated.',
+      status: 'backlog',
+      priority: 'medium'
+    })
+  }, project.id)
+  expect(seeded.ok).toBe(true)
+
+  await window.getByRole('link', { name: 'AI next project' }).click()
+  await window.getByRole('tab', { name: 'Agents' }).click()
+  const launcher = window.getByRole('region', { name: 'Nexus AI next task planner' })
+  await expect(launcher.getByRole('heading', { name: 'Draft the next five tasks' })).toBeVisible()
+
+  await launcher.getByRole('button', { name: 'Draft next 5 tasks' }).click()
+  let review = window.getByRole('dialog', { name: 'Review the next five tasks' })
+  await expect(review).toBeVisible()
+  await expect(review.getByText('1Project tasks')).toBeVisible()
+  expect(providerRequestBody).toContain('Existing database task')
+  expect(providerRequestBody).toContain('Nexus database evidence')
+  await review.getByRole('button', { name: 'Reject task' }).nth(1).click()
+  await expect(review.getByText('4 of 5 selected')).toBeVisible()
+  await review.getByRole('button', { name: 'Cancel draft' }).click()
+  await expect(review).not.toBeVisible()
+
+  await launcher.getByRole('button', { name: 'Draft next 5 tasks' }).click()
+  review = window.getByRole('dialog', { name: 'Review the next five tasks' })
+  await review.getByLabel('Task title').first().fill('Human-edited first task')
+  await review.getByLabel('Priority').first().selectOption('critical')
+  await review.getByLabel('Initial status').first().selectOption('ready')
+  await review.getByRole('button', { name: 'Reject task' }).nth(1).click()
+  await review.getByRole('button', { name: 'Approve 4 tasks' }).click()
+  await expect(review).not.toBeVisible()
+
+  const persisted = await window.evaluate(async (projectId) => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const [planning, harness] = await Promise.all([
+      api.getPlanningWorkItems(projectId),
+      api.getHarnessState(projectId)
+    ])
+    if (!planning.ok || !harness.ok) return null
+    return {
+      planning: planning.value,
+      queue: harness.value.taskQueue
+    }
+  }, project.id)
+  const edited = persisted?.planning.find((item) => item.title === 'Human-edited first task')
+  expect(edited).toMatchObject({
+    title: 'Human-edited first task',
+    priority: 'critical',
+    status: 'ready',
+    origin: 'ai-approved'
+  })
+  expect(edited?.labels).toContain('ai-next-five')
+  expect(persisted?.planning.filter((item) => item.origin === 'ai-approved')).toHaveLength(4)
+  expect(persisted?.planning.map((item) => item.title)).not.toContain('Suggested task 2')
+  expect(persisted?.queue).toEqual([])
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {

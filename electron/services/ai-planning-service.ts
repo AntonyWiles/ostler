@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import type {
+  AINextTasksDraft,
+  AINextTasksEvidenceSummary,
   AIPlanningDraft,
   AIPlanningSuggestion,
   AIProjectBrief,
@@ -86,6 +89,61 @@ export class AIPlanningService {
     const draft = this.storage.readPlanningDraft(projectId, goalId)
     if (!draft || draft.projectId !== projectId || draft.goalId !== goalId) {
       throw new Error('AI planning draft was not found; generate it again')
+    }
+    return draft
+  }
+
+  async generateNextTasks(
+    projectId: string,
+    projectName: string,
+    evidence: Record<string, unknown>,
+    evidenceSummary: AINextTasksEvidenceSummary
+  ): Promise<AINextTasksDraft> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const prompt = [
+      `Recommend exactly five concrete next project tasks for ${projectName}.`,
+      'Use only the supplied bounded records read from Nexus planning and event databases. Do not claim to inspect project files, run commands, or know anything outside this evidence.',
+      'Avoid duplicating existing work, completed work, or another suggestion. Each task must be independently understandable and have observable acceptance criteria.',
+      'Return JSON only with this exact shape:',
+      '{"summary":"string","assumptions":["string"],"warnings":["string"],"suggestions":[{"title":"string","description":"string","priority":"low|medium|high|critical","acceptanceCriteria":["string"],"rationale":"string","evidence":["specific Nexus record reference"]}]}',
+      'The suggestions array must contain exactly five items. These are drafts for a human to edit or reject; do not imply that they have been queued or started.',
+      `Nexus database evidence:\n${JSON.stringify(evidence)}`
+    ].join('\n\n')
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: 'You are a read-only project planning assistant.' },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model,
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const draft = this.parseNextTasks(
+      randomUUID(),
+      projectId,
+      config.ai.provider,
+      model,
+      response,
+      evidenceSummary
+    )
+    this.storage.writeNextTasksDraft(draft)
+    return draft
+  }
+
+  getNextTasksDraft(projectId: string, draftId: string): AINextTasksDraft {
+    const draft = this.storage.readNextTasksDraft(projectId, draftId)
+    if (!draft || draft.projectId !== projectId || draft.draftId !== draftId) {
+      throw new Error('AI next-task draft was not found; generate it again')
     }
     return draft
   }
@@ -327,6 +385,80 @@ export class AIPlanningService {
       summary: parsed.summary.trim().slice(0, 2000),
       assumptions: this.stringList(parsed.assumptions, 10),
       warnings: this.stringList(parsed.warnings, 10),
+      suggestions
+    }
+  }
+
+  private parseNextTasks(
+    draftId: string,
+    projectId: string,
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string,
+    evidenceSummary: AINextTasksEvidenceSummary
+  ): AINextTasksDraft {
+    const json = response
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+    let parsed: {
+      summary?: unknown
+      assumptions?: unknown
+      warnings?: unknown
+      suggestions?: unknown
+    }
+    try {
+      parsed = JSON.parse(json) as typeof parsed
+    } catch {
+      throw new Error('AI returned an invalid next-task draft')
+    }
+    if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
+      throw new Error('AI returned an incomplete next-task draft')
+    }
+    const suggestions: AIPlanningSuggestion[] = parsed.suggestions
+      .slice(0, 6)
+      .flatMap((value) => {
+        if (!value || typeof value !== 'object') return []
+        const item = value as Record<string, unknown>
+        if (typeof item.title !== 'string' || typeof item.description !== 'string') return []
+        const priority: PlanningPriority =
+          item.priority === 'low' || item.priority === 'high' || item.priority === 'critical'
+            ? item.priority
+            : 'medium'
+        return [
+          {
+            title: item.title.trim().slice(0, 200),
+            description: item.description.trim().slice(0, 8000),
+            priority,
+            acceptanceCriteria: this.stringList(item.acceptanceCriteria, 20),
+            rationale:
+              typeof item.rationale === 'string' ? item.rationale.trim().slice(0, 1000) : '',
+            evidence: this.stringList(item.evidence, 10)
+          }
+        ]
+      })
+      .filter(
+        (item) =>
+          item.title &&
+          item.description &&
+          item.acceptanceCriteria.length > 0 &&
+          item.evidence.length > 0
+      )
+    if (suggestions.length !== 5 || parsed.suggestions.length !== 5) {
+      throw new Error('AI must return exactly five valid next tasks; generate the draft again')
+    }
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      draftId,
+      projectId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      summary: parsed.summary.trim().slice(0, 2000),
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10),
+      evidenceSummary,
       suggestions
     }
   }

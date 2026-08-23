@@ -44,5 +44,6 @@ describe('built-in AI / harness boundary', () => {
     expect(source).not.toMatch(/from ['"].*harness-(?:service|http-server)['"]/)
     expect(source).not.toMatch(/HarnessService|HarnessHttpServer/)
     expect(source).toContain('writePlanningDraft')
+    expect(source).toContain('writeNextTasksDraft')
   })
 })

@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  AINextTaskApproval,
   AIPlanningSuggestionApproval,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
@@ -1067,6 +1068,167 @@ function registerHandlers(): void {
                 labels: ['ai-draft']
               }
             })
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.GENERATE_AI_NEXT_TASKS, async (_event, projectId: string) => {
+    try {
+      const project = getProject(projectId)
+      const windowDays = 14
+      const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
+      const goals = planningService.listGoals(projectId).slice(0, 25)
+      const milestones = planningService.listMilestones(projectId).slice(0, 25)
+      const workItems = planningService.listWorkItems(projectId).slice(0, 100)
+      const watchEvents = database.getRecentEvents({ projectId, since, limit: 50 })
+      const gitCommits = database
+        .getGitEvents(projectId, 40)
+        .filter((commit) => Date.parse(commit.date) >= since)
+        .slice(0, 20)
+      const harnessEvents = database
+        .getHarnessEvents(projectId, 80)
+        .filter((event) => event.timestamp >= since)
+        .slice(0, 40)
+      const watchStats = database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
+      return {
+        ok: true,
+        value: await aiPlanningService.generateNextTasks(
+          projectId,
+          project.name,
+          {
+            planningGoals: goals.map(({ id, title, outcome, status }) => ({
+              id,
+              title,
+              outcome: outcome.slice(0, 1200),
+              status
+            })),
+            planningMilestones: milestones.map(
+              ({ id, name, outcome, status, targetDate, successCriteria }) => ({
+                id,
+                name,
+                outcome: outcome.slice(0, 1200),
+                status,
+                targetDate,
+                successCriteria: successCriteria.slice(0, 10)
+              })
+            ),
+            planningWorkItems: workItems.map(
+              ({
+                id,
+                title,
+                description,
+                status,
+                priority,
+                labels,
+                acceptanceCriteria,
+                milestoneId,
+                updatedAt
+              }) => ({
+                id,
+                title,
+                description: description.slice(0, 800),
+                status,
+                priority,
+                labels: labels.slice(0, 10),
+                acceptanceCriteria: acceptanceCriteria.slice(0, 10),
+                milestoneId,
+                updatedAt
+              })
+            ),
+            recentWatchEvents: watchEvents.map(({ timestamp, type, relativePath, category }) => ({
+              timestamp,
+              type,
+              relativePath: relativePath.slice(0, 500),
+              category
+            })),
+            recentGitCommits: gitCommits.map(
+              ({ abbreviatedHash, message, date, filesChanged, insertions, deletions }) => ({
+                abbreviatedHash,
+                message: message.slice(0, 500),
+                date,
+                filesChanged,
+                insertions,
+                deletions
+              })
+            ),
+            recentHarnessEvents: harnessEvents.map((event) => ({
+              timestamp: event.timestamp,
+              eventType: event.event_type,
+              agentTitle: event.agent_title.slice(0, 200),
+              details: event.details.slice(0, 500)
+            })),
+            watchStats: {
+              totalEvents: watchStats.totalEvents,
+              eventsByCategory: watchStats.eventsByCategory,
+              eventsByType: watchStats.eventsByType,
+              hotFiles: watchStats.hotFiles.map(({ path, count }) => ({
+                path: path.slice(0, 500),
+                count
+              }))
+            }
+          },
+          {
+            goals: goals.length,
+            milestones: milestones.length,
+            workItems: workItems.length,
+            watchEvents: watchEvents.length,
+            gitCommits: gitCommits.length,
+            harnessEvents: harnessEvents.length,
+            windowDays
+          }
+        )
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.APPROVE_AI_NEXT_TASKS,
+    async (_event, projectId: string, draftId: string, suggestions: AINextTaskApproval[]) => {
+      try {
+        getProject(projectId)
+        if (!Array.isArray(suggestions) || suggestions.length === 0) {
+          throw new Error('Select at least one AI next-task suggestion')
+        }
+        const draft = aiPlanningService.getNextTasksDraft(projectId, draftId)
+        const indices = suggestions.map((suggestion) => suggestion.suggestionIndex)
+        if (
+          suggestions.length > 5 ||
+          new Set(indices).size !== indices.length ||
+          indices.some(
+            (index) => !Number.isInteger(index) || index < 0 || index >= draft.suggestions.length
+          )
+        ) {
+          throw new Error('Invalid AI next-task suggestion selection')
+        }
+        if (suggestions.some(({ status }) => status !== 'backlog' && status !== 'ready')) {
+          throw new Error('AI next tasks must be approved to Backlog or Ready')
+        }
+        const approvalLabel = `ai-next:${draft.draftId}`
+        const existingApproval = planningService
+          .listWorkItems(projectId)
+          .filter((item) => item.labels.includes(approvalLabel))
+        if (existingApproval.length > 0) {
+          return { ok: true, value: existingApproval }
+        }
+        return {
+          ok: true,
+          value: planningService.createAIApprovedWorkItems(
+            projectId,
+            suggestions.map((suggestion) => ({
+              title: suggestion.title,
+              description: suggestion.description,
+              priority: suggestion.priority,
+              acceptanceCriteria: suggestion.acceptanceCriteria,
+              milestoneId: suggestion.milestoneId,
+              status: suggestion.status,
+              labels: ['ai-next-five', approvalLabel]
+            }))
           )
         }
       } catch (e) {

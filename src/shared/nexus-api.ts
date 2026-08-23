@@ -515,6 +515,44 @@ export interface AIPlanningSuggestionApproval {
   acceptanceCriteria: string[]
 }
 
+/** Counts of the bounded Nexus database records supplied to an AI next-task draft. */
+export interface AINextTasksEvidenceSummary {
+  goals: number
+  milestones: number
+  workItems: number
+  watchEvents: number
+  gitCommits: number
+  harnessEvents: number
+  windowDays: number
+}
+
+/** A persisted, read-only AI proposal. Nothing is added to planning until human approval. */
+export interface AINextTasksDraft {
+  schemaVersion: 1
+  promptVersion: 1
+  draftId: string
+  projectId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  summary: string
+  assumptions: string[]
+  warnings: string[]
+  evidenceSummary: AINextTasksEvidenceSummary
+  suggestions: AIPlanningSuggestion[]
+}
+
+/** Human-edited selection from a persisted next-task draft. */
+export interface AINextTaskApproval {
+  suggestionIndex: number
+  title: string
+  description: string
+  priority: PlanningPriority
+  acceptanceCriteria: string[]
+  milestoneId: string | null
+  status: 'backlog' | 'ready'
+}
+
 export interface AIProjectBriefAction {
   title: string
   rationale: string
@@ -722,6 +760,8 @@ export const IPC_CHANNELS = {
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
+  GENERATE_AI_NEXT_TASKS: 'nexus:generate-ai-next-tasks',
+  APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
 
@@ -917,6 +957,12 @@ export interface NexusAPI {
     projectId: string,
     goalId: string,
     suggestions: AIPlanningSuggestionApproval[]
+  ): Promise<Result<PlanningWorkItem[]>>
+  generateAINextTasks(projectId: string): Promise<Result<AINextTasksDraft>>
+  approveAINextTasks(
+    projectId: string,
+    draftId: string,
+    suggestions: AINextTaskApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
   generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
   improvePlanningWorkItem(
