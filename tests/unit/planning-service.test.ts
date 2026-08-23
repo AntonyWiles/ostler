@@ -1,0 +1,192 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { PlanningService } from '../../electron/services/planning-service'
+
+describe('PlanningService', () => {
+  let tempDir: string
+  let databasePath: string
+  let service: PlanningService
+  const projectIds = ['project-one', 'project-two']
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-planning-'))
+    databasePath = path.join(tempDir, 'nexus.db')
+    service = new PlanningService(databasePath, () => projectIds)
+  })
+
+  afterEach(() => {
+    service.close()
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('persists goals, milestones, and work items with human-authored defaults', () => {
+    const goal = service.createGoal('project-one', {
+      title: 'Ship planning',
+      outcome: 'Nexus can organize work before execution'
+    })
+    const milestone = service.createMilestone('project-one', {
+      name: 'Planning foundation',
+      goalId: goal.id,
+      targetDate: '2026-09-15',
+      successCriteria: ['Planning records survive restart']
+    })
+    const dependency = service.createWorkItem('project-one', {
+      title: 'Define the data model',
+      milestoneId: milestone.id,
+      priority: 'high'
+    })
+    const item = service.createWorkItem('project-one', {
+      title: 'Build the board',
+      description: 'Render persisted planning work',
+      milestoneId: milestone.id,
+      status: 'ready',
+      labels: ['renderer', 'planning'],
+      acceptanceCriteria: ['All workflow columns are visible'],
+      dependencyIds: [dependency.id]
+    })
+
+    expect(item).toMatchObject({
+      projectId: 'project-one',
+      origin: 'human',
+      linkedHarnessTaskId: null,
+      dependencyIds: [dependency.id]
+    })
+
+    service.close()
+    service = new PlanningService(databasePath, () => projectIds)
+
+    expect(service.listGoals('project-one')).toEqual([goal])
+    expect(service.listMilestones('project-one')).toEqual([milestone])
+    expect(service.listWorkItems('project-one')).toEqual(
+      expect.arrayContaining([
+        dependency,
+        expect.objectContaining({ id: item.id, dependencyIds: [dependency.id] })
+      ])
+    )
+  })
+
+  it('updates planning records while preserving immutable ownership fields', () => {
+    const goal = service.createGoal('project-one', { title: 'Initial goal' })
+    const milestone = service.createMilestone('project-one', { name: 'Initial milestone' })
+    const item = service.createWorkItem('project-one', { title: 'Initial work' })
+
+    expect(
+      service.updateGoal(goal.id, { title: 'Updated goal', status: 'achieved' })
+    ).toMatchObject({
+      id: goal.id,
+      projectId: 'project-one',
+      title: 'Updated goal',
+      status: 'achieved'
+    })
+    expect(
+      service.updateMilestone(milestone.id, {
+        goalId: goal.id,
+        name: 'Updated milestone',
+        status: 'active'
+      })
+    ).toMatchObject({ id: milestone.id, goalId: goal.id, status: 'active' })
+    expect(
+      service.updateWorkItem(item.id, {
+        milestoneId: milestone.id,
+        status: 'blocked',
+        priority: 'critical'
+      })
+    ).toMatchObject({
+      id: item.id,
+      milestoneId: milestone.id,
+      status: 'blocked',
+      priority: 'critical',
+      origin: 'human',
+      linkedHarnessTaskId: null
+    })
+  })
+
+  it('rejects unknown projects and cross-project relationships', () => {
+    expect(() => service.createGoal('missing-project', { title: 'Unsafe goal' })).toThrow(
+      'Project not found'
+    )
+
+    const otherGoal = service.createGoal('project-two', { title: 'Other project goal' })
+    expect(() =>
+      service.createMilestone('project-one', {
+        name: 'Cross-project milestone',
+        goalId: otherGoal.id
+      })
+    ).toThrow('Planning goal belongs to another project')
+
+    const otherItem = service.createWorkItem('project-two', { title: 'Other project work' })
+    expect(() =>
+      service.createWorkItem('project-one', {
+        title: 'Invalid dependency',
+        dependencyIds: [otherItem.id]
+      })
+    ).toThrow('Planning dependencies cannot cross projects')
+  })
+
+  it('rejects dependency cycles and invalid dates', () => {
+    const first = service.createWorkItem('project-one', { title: 'First' })
+    const second = service.createWorkItem('project-one', {
+      title: 'Second',
+      dependencyIds: [first.id]
+    })
+
+    expect(() => service.updateWorkItem(first.id, { dependencyIds: [second.id] })).toThrow(
+      'Planning dependencies cannot contain a cycle'
+    )
+    expect(() =>
+      service.createWorkItem('project-one', { title: 'Bad date', targetDate: '2026-02-30' })
+    ).toThrow('Target date is invalid')
+  })
+
+  it('prepares one idempotent harness handoff only after dependencies are done', () => {
+    const dependency = service.createWorkItem('project-one', { title: 'Dependency' })
+    const item = service.createWorkItem('project-one', {
+      title: 'Agent-ready work',
+      status: 'ready',
+      dependencyIds: [dependency.id]
+    })
+
+    expect(() => service.prepareHarnessHandoff('project-one', item.id)).toThrow(
+      'Complete all dependencies before queuing this work for an agent'
+    )
+    service.updateWorkItem(dependency.id, { status: 'done' })
+
+    const prepared = service.prepareHarnessHandoff('project-one', item.id)
+    const retried = service.prepareHarnessHandoff('project-one', item.id)
+    expect(prepared.linkedHarnessTaskId).toMatch(/^[a-f0-9-]{36}$/)
+    expect(retried.linkedHarnessTaskId).toBe(prepared.linkedHarnessTaskId)
+    expect(service.getWorkItem(item.id).linkedHarnessTaskId).toBe(prepared.linkedHarnessTaskId)
+  })
+
+  it('rejects handoff for work that is not Ready or belongs to another project', () => {
+    const backlog = service.createWorkItem('project-one', { title: 'Unrefined work' })
+    expect(() => service.prepareHarnessHandoff('project-one', backlog.id)).toThrow(
+      'Only Ready work can be queued for an agent'
+    )
+
+    service.updateWorkItem(backlog.id, { status: 'ready' })
+    expect(() => service.prepareHarnessHandoff('project-two', backlog.id)).toThrow(
+      'Planning work item belongs to another project'
+    )
+  })
+
+  it('validates bounded values received across the IPC boundary', () => {
+    expect(() => service.createGoal('project-one', { title: '   ' })).toThrow(
+      'Goal title is required'
+    )
+    expect(() =>
+      service.createWorkItem('project-one', {
+        title: 'Too many labels',
+        labels: Array.from({ length: 21 }, (_, index) => `label-${index}`)
+      })
+    ).toThrow('Labels must contain at most 20 items')
+    expect(() =>
+      service.createWorkItem('project-one', {
+        title: 'Invalid status',
+        status: 'invented' as never
+      })
+    ).toThrow('Invalid work item status')
+  })
+})

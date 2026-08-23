@@ -693,19 +693,36 @@ export class HarnessService {
     return settled
   }
 
-  addTask(project: WatchedProject, title: string, details: string): HarnessTask {
+  addTask(
+    project: WatchedProject,
+    title: string,
+    details: string,
+    taskId: string = randomUUID().slice(0, 8)
+  ): HarnessTask {
     const cleanTitle = title.trim()
     if (!cleanTitle) throw new Error('Task title is required')
+    if (!/^[a-zA-Z0-9-]{1,64}$/.test(taskId)) throw new Error('Invalid task identifier')
     const task: StoredTask = {
-      id: randomUUID().slice(0, 8),
+      id: taskId,
       title: cleanTitle,
       details: details.trim(),
       status: 'pending',
       claimedBy: null,
       reservedBy: null
     }
-    this.mutate(project, (state) => state.tasks.push(task))
-    return task
+    let result = task
+    this.mutate(project, (state) => {
+      const existing = state.tasks.find((candidate) => candidate.id === taskId)
+      if (existing) {
+        if (existing.title !== task.title || existing.details !== task.details) {
+          throw new Error('Harness task identifier is already in use')
+        }
+        result = existing
+        return
+      }
+      state.tasks.push(task)
+    })
+    return result
   }
 
   updateTask(

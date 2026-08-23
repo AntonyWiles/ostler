@@ -110,6 +110,27 @@ const api: NexusAPI = {
       taskDescription
     ),
 
+  // --- Planning ---
+  getPlanningGoals: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_GOALS, projectId),
+  createPlanningGoal: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_GOAL, projectId, input),
+  updatePlanningGoal: (goalId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_GOAL, goalId, updates),
+  getPlanningMilestones: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_MILESTONES, projectId),
+  createPlanningMilestone: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_MILESTONE, projectId, input),
+  updatePlanningMilestone: (milestoneId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_MILESTONE, milestoneId, updates),
+  getPlanningWorkItems: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId),
+  createPlanningWorkItem: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM, projectId, input),
+  updatePlanningWorkItem: (workItemId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM, workItemId, updates),
+  queuePlanningWorkItem: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
+
   // --- Config ---
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),
   updateConfig: (updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CONFIG, updates),

@@ -32,9 +32,13 @@ function header(message) {
 }
 
 function run(command, args) {
+  const childEnvironment = { ...process.env }
+  // Codex and some terminal hosts set this while invoking Electron-backed
+  // tooling. Nexus itself must launch Electron in desktop mode, not as Node.
+  delete childEnvironment.ELECTRON_RUN_AS_NODE
   const child = spawn(command, args, {
     cwd: projectRoot,
-    env: process.env,
+    env: childEnvironment,
     stdio: ['inherit', 'pipe', 'pipe'],
     // npm is a .cmd shim on Windows and must be launched through cmd.exe.
     shell: process.platform === 'win32' && command === npmCommand

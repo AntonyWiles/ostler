@@ -33,6 +33,12 @@ export function Sidebar() {
           <span className="icon">📋</span> {!collapsed && 'Timeline'}
         </Link>
         <Link
+          to="/planning"
+          className={`nexus-sidebar-link ${location.pathname === '/planning' ? 'active' : ''}`}
+        >
+          <span className="icon">◇</span> {!collapsed && 'Planning'}
+        </Link>
+        <Link
           to="/chat"
           className={`nexus-sidebar-link ${location.pathname === '/chat' ? 'active' : ''}`}
         >

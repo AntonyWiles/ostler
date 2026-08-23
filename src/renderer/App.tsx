@@ -7,6 +7,7 @@ import { TimelineView } from './views/TimelineView'
 import { AIChatView } from './views/AIChatView'
 import { SettingsView } from './views/SettingsView'
 import { ProjectDetailView } from './views/ProjectDetailView'
+import { PlanningView } from './views/PlanningView'
 
 export function App() {
   return (
@@ -16,6 +17,7 @@ export function App() {
           <Route path="/" element={<MainLayout />}>
             <Route index element={<DashboardView />} />
             <Route path="timeline" element={<TimelineView />} />
+            <Route path="planning" element={<PlanningView />} />
             <Route path="chat" element={<AIChatView />} />
             <Route path="settings" element={<SettingsView />} />
             <Route path="project/:id" element={<ProjectDetailView />} />

@@ -1,0 +1,703 @@
+import Database from 'better-sqlite3'
+import { v4 as uuidv4 } from 'uuid'
+import type {
+  CreatePlanningGoalInput,
+  CreatePlanningMilestoneInput,
+  CreatePlanningWorkItemInput,
+  PlanningGoal,
+  PlanningGoalStatus,
+  PlanningMilestone,
+  PlanningMilestoneStatus,
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemStatus,
+  UpdatePlanningGoalInput,
+  UpdatePlanningMilestoneInput,
+  UpdatePlanningWorkItemInput
+} from '@shared/nexus-api'
+
+const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
+const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
+const WORK_ITEM_STATUSES: PlanningWorkItemStatus[] = [
+  'backlog',
+  'ready',
+  'active',
+  'blocked',
+  'review',
+  'done'
+]
+const PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
+
+interface GoalRow {
+  id: string
+  project_id: string
+  title: string
+  outcome: string
+  status: PlanningGoalStatus
+  created_at: number
+  updated_at: number
+}
+
+interface MilestoneRow {
+  id: string
+  project_id: string
+  goal_id: string | null
+  name: string
+  outcome: string
+  target_date: string | null
+  success_criteria: string
+  status: PlanningMilestoneStatus
+  created_at: number
+  updated_at: number
+}
+
+interface WorkItemRow {
+  id: string
+  project_id: string
+  milestone_id: string | null
+  title: string
+  description: string
+  status: PlanningWorkItemStatus
+  priority: PlanningPriority
+  labels: string
+  acceptance_criteria: string
+  target_date: string | null
+  origin: PlanningWorkItem['origin']
+  linked_harness_task_id: string | null
+  created_at: number
+  updated_at: number
+}
+
+interface DependencyRow {
+  work_item_id: string
+  depends_on_id: string
+}
+
+/**
+ * Owns human-authored planning records. It deliberately has no HarnessService
+ * or AI provider dependency; those boundaries are joined later by explicit
+ * composition flows rather than hidden service-to-service writes.
+ */
+export class PlanningService {
+  private readonly db: Database.Database
+
+  constructor(
+    dbPath: string,
+    private readonly getProjectIds: () => string[]
+  ) {
+    this.db = new Database(dbPath)
+    this.db.pragma('journal_mode = WAL')
+    this.db.pragma('foreign_keys = ON')
+    this.migrate()
+  }
+
+  close(): void {
+    this.db.close()
+  }
+
+  listGoals(projectId: string): PlanningGoal[] {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare('SELECT * FROM planning_goals WHERE project_id = ? ORDER BY updated_at DESC')
+      .all(projectId) as GoalRow[]
+    return rows.map((row) => this.toGoal(row))
+  }
+
+  createGoal(projectId: string, input: CreatePlanningGoalInput): PlanningGoal {
+    this.requireProject(projectId)
+    const now = Date.now()
+    const goal: PlanningGoal = {
+      id: uuidv4(),
+      projectId,
+      title: this.requiredText(input.title, 'Goal title', 160),
+      outcome: this.optionalText(input.outcome, 'Goal outcome', 4000),
+      status: 'active',
+      createdAt: now,
+      updatedAt: now
+    }
+    this.db
+      .prepare(
+        `INSERT INTO planning_goals
+          (id, project_id, title, outcome, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        goal.id,
+        goal.projectId,
+        goal.title,
+        goal.outcome,
+        goal.status,
+        goal.createdAt,
+        goal.updatedAt
+      )
+    return goal
+  }
+
+  updateGoal(goalId: string, updates: UpdatePlanningGoalInput): PlanningGoal {
+    const current = this.requireGoal(goalId)
+    this.requireProject(current.projectId)
+    const goal: PlanningGoal = {
+      ...current,
+      title:
+        updates.title === undefined
+          ? current.title
+          : this.requiredText(updates.title, 'Goal title', 160),
+      outcome:
+        updates.outcome === undefined
+          ? current.outcome
+          : this.optionalText(updates.outcome, 'Goal outcome', 4000),
+      status:
+        updates.status === undefined
+          ? current.status
+          : this.enumValue(updates.status, GOAL_STATUSES, 'goal status'),
+      updatedAt: Date.now()
+    }
+    this.db
+      .prepare(
+        `UPDATE planning_goals
+         SET title = ?, outcome = ?, status = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(goal.title, goal.outcome, goal.status, goal.updatedAt, goal.id)
+    return goal
+  }
+
+  listMilestones(projectId: string): PlanningMilestone[] {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare('SELECT * FROM planning_milestones WHERE project_id = ? ORDER BY updated_at DESC')
+      .all(projectId) as MilestoneRow[]
+    return rows.map((row) => this.toMilestone(row))
+  }
+
+  createMilestone(projectId: string, input: CreatePlanningMilestoneInput): PlanningMilestone {
+    this.requireProject(projectId)
+    const goalId = input.goalId ?? null
+    if (goalId) this.requireGoalForProject(goalId, projectId)
+    const now = Date.now()
+    const milestone: PlanningMilestone = {
+      id: uuidv4(),
+      projectId,
+      goalId,
+      name: this.requiredText(input.name, 'Milestone name', 160),
+      outcome: this.optionalText(input.outcome, 'Milestone outcome', 4000),
+      targetDate: this.targetDate(input.targetDate),
+      successCriteria: this.textList(input.successCriteria, 'Success criteria', 25, 500),
+      status: 'planned',
+      createdAt: now,
+      updatedAt: now
+    }
+    this.db
+      .prepare(
+        `INSERT INTO planning_milestones
+          (id, project_id, goal_id, name, outcome, target_date, success_criteria, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        milestone.id,
+        milestone.projectId,
+        milestone.goalId,
+        milestone.name,
+        milestone.outcome,
+        milestone.targetDate,
+        JSON.stringify(milestone.successCriteria),
+        milestone.status,
+        milestone.createdAt,
+        milestone.updatedAt
+      )
+    return milestone
+  }
+
+  updateMilestone(milestoneId: string, updates: UpdatePlanningMilestoneInput): PlanningMilestone {
+    const current = this.requireMilestone(milestoneId)
+    this.requireProject(current.projectId)
+    const goalId = updates.goalId === undefined ? current.goalId : updates.goalId
+    if (goalId) this.requireGoalForProject(goalId, current.projectId)
+    const milestone: PlanningMilestone = {
+      ...current,
+      goalId,
+      name:
+        updates.name === undefined
+          ? current.name
+          : this.requiredText(updates.name, 'Milestone name', 160),
+      outcome:
+        updates.outcome === undefined
+          ? current.outcome
+          : this.optionalText(updates.outcome, 'Milestone outcome', 4000),
+      targetDate:
+        updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
+      successCriteria:
+        updates.successCriteria === undefined
+          ? current.successCriteria
+          : this.textList(updates.successCriteria, 'Success criteria', 25, 500),
+      status:
+        updates.status === undefined
+          ? current.status
+          : this.enumValue(updates.status, MILESTONE_STATUSES, 'milestone status'),
+      updatedAt: Date.now()
+    }
+    this.db
+      .prepare(
+        `UPDATE planning_milestones
+         SET goal_id = ?, name = ?, outcome = ?, target_date = ?, success_criteria = ?, status = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        milestone.goalId,
+        milestone.name,
+        milestone.outcome,
+        milestone.targetDate,
+        JSON.stringify(milestone.successCriteria),
+        milestone.status,
+        milestone.updatedAt,
+        milestone.id
+      )
+    return milestone
+  }
+
+  listWorkItems(projectId: string): PlanningWorkItem[] {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare('SELECT * FROM planning_work_items WHERE project_id = ? ORDER BY updated_at DESC')
+      .all(projectId) as WorkItemRow[]
+    const dependencies = this.dependenciesForProject(projectId)
+    return rows.map((row) => this.toWorkItem(row, dependencies.get(row.id) ?? []))
+  }
+
+  getWorkItem(workItemId: string): PlanningWorkItem {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    return item
+  }
+
+  /**
+   * Reserves one stable harness task identifier before the harness write. A
+   * retry reuses that identifier, making the cross-store handoff idempotent
+   * even if the process stops between the planning and harness writes.
+   */
+  prepareHarnessHandoff(projectId: string, workItemId: string): PlanningWorkItem {
+    this.requireProject(projectId)
+    const item = this.requireWorkItem(workItemId)
+    if (item.projectId !== projectId)
+      throw new Error('Planning work item belongs to another project')
+    if (item.linkedHarnessTaskId) return item
+    if (item.status !== 'ready') throw new Error('Only Ready work can be queued for an agent')
+
+    const items = new Map(
+      this.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
+    )
+    const incomplete = item.dependencyIds
+      .map((dependencyId) => items.get(dependencyId))
+      .filter((dependency) => dependency?.status !== 'done')
+    if (incomplete.length > 0) {
+      throw new Error('Complete all dependencies before queuing this work for an agent')
+    }
+
+    const taskId = uuidv4()
+    const updatedAt = Date.now()
+    this.db
+      .prepare(
+        `UPDATE planning_work_items
+         SET linked_harness_task_id = ?, updated_at = ?
+         WHERE id = ? AND linked_harness_task_id IS NULL`
+      )
+      .run(taskId, updatedAt, item.id)
+    return { ...item, linkedHarnessTaskId: taskId, updatedAt }
+  }
+
+  createWorkItem(projectId: string, input: CreatePlanningWorkItemInput): PlanningWorkItem {
+    this.requireProject(projectId)
+    const milestoneId = input.milestoneId ?? null
+    if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
+    const now = Date.now()
+    const item: PlanningWorkItem = {
+      id: uuidv4(),
+      projectId,
+      milestoneId,
+      title: this.requiredText(input.title, 'Work item title', 200),
+      description: this.optionalText(input.description, 'Work item description', 8000),
+      status: this.enumValue(input.status ?? 'backlog', WORK_ITEM_STATUSES, 'work item status'),
+      priority: this.enumValue(input.priority ?? 'medium', PRIORITIES, 'work item priority'),
+      labels: this.textList(input.labels, 'Labels', 20, 80),
+      acceptanceCriteria: this.textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
+      dependencyIds: this.uniqueIds(input.dependencyIds),
+      targetDate: this.targetDate(input.targetDate),
+      origin: 'human',
+      linkedHarnessTaskId: null,
+      createdAt: now,
+      updatedAt: now
+    }
+    this.validateDependencies(item.id, projectId, item.dependencyIds)
+    const insert = this.db.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO planning_work_items
+            (id, project_id, milestone_id, title, description, status, priority, labels,
+             acceptance_criteria, target_date, origin, linked_harness_task_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          item.id,
+          item.projectId,
+          item.milestoneId,
+          item.title,
+          item.description,
+          item.status,
+          item.priority,
+          JSON.stringify(item.labels),
+          JSON.stringify(item.acceptanceCriteria),
+          item.targetDate,
+          item.origin,
+          item.linkedHarnessTaskId,
+          item.createdAt,
+          item.updatedAt
+        )
+      this.replaceDependencies(item.id, item.dependencyIds)
+    })
+    insert()
+    return item
+  }
+
+  updateWorkItem(workItemId: string, updates: UpdatePlanningWorkItemInput): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    const milestoneId =
+      updates.milestoneId === undefined ? current.milestoneId : updates.milestoneId
+    if (milestoneId) this.requireMilestoneForProject(milestoneId, current.projectId)
+    const dependencyIds =
+      updates.dependencyIds === undefined
+        ? current.dependencyIds
+        : this.uniqueIds(updates.dependencyIds)
+    this.validateDependencies(current.id, current.projectId, dependencyIds)
+    const item: PlanningWorkItem = {
+      ...current,
+      milestoneId,
+      title:
+        updates.title === undefined
+          ? current.title
+          : this.requiredText(updates.title, 'Work item title', 200),
+      description:
+        updates.description === undefined
+          ? current.description
+          : this.optionalText(updates.description, 'Work item description', 8000),
+      status:
+        updates.status === undefined
+          ? current.status
+          : this.enumValue(updates.status, WORK_ITEM_STATUSES, 'work item status'),
+      priority:
+        updates.priority === undefined
+          ? current.priority
+          : this.enumValue(updates.priority, PRIORITIES, 'work item priority'),
+      labels:
+        updates.labels === undefined
+          ? current.labels
+          : this.textList(updates.labels, 'Labels', 20, 80),
+      acceptanceCriteria:
+        updates.acceptanceCriteria === undefined
+          ? current.acceptanceCriteria
+          : this.textList(updates.acceptanceCriteria, 'Acceptance criteria', 30, 500),
+      dependencyIds,
+      targetDate:
+        updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
+      updatedAt: Date.now()
+    }
+    const update = this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE planning_work_items
+           SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
+               acceptance_criteria = ?, target_date = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          item.milestoneId,
+          item.title,
+          item.description,
+          item.status,
+          item.priority,
+          JSON.stringify(item.labels),
+          JSON.stringify(item.acceptanceCriteria),
+          item.targetDate,
+          item.updatedAt,
+          item.id
+        )
+      this.replaceDependencies(item.id, item.dependencyIds)
+    })
+    update()
+    return item
+  }
+
+  private migrate(): void {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS planning_goals (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        outcome TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS planning_milestones (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        goal_id TEXT,
+        name TEXT NOT NULL,
+        outcome TEXT NOT NULL DEFAULT '',
+        target_date TEXT,
+        success_criteria TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        FOREIGN KEY (goal_id) REFERENCES planning_goals(id) ON DELETE SET NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS planning_work_items (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        milestone_id TEXT,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        priority TEXT NOT NULL,
+        labels TEXT NOT NULL DEFAULT '[]',
+        acceptance_criteria TEXT NOT NULL DEFAULT '[]',
+        target_date TEXT,
+        origin TEXT NOT NULL,
+        linked_harness_task_id TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        FOREIGN KEY (milestone_id) REFERENCES planning_milestones(id) ON DELETE SET NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS planning_dependencies (
+        work_item_id TEXT NOT NULL,
+        depends_on_id TEXT NOT NULL,
+        PRIMARY KEY (work_item_id, depends_on_id),
+        CHECK (work_item_id <> depends_on_id),
+        FOREIGN KEY (work_item_id) REFERENCES planning_work_items(id) ON DELETE CASCADE,
+        FOREIGN KEY (depends_on_id) REFERENCES planning_work_items(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_planning_goals_project
+        ON planning_goals(project_id, updated_at);
+      CREATE INDEX IF NOT EXISTS idx_planning_milestones_project
+        ON planning_milestones(project_id, updated_at);
+      CREATE INDEX IF NOT EXISTS idx_planning_work_items_project
+        ON planning_work_items(project_id, status, updated_at);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_planning_harness_task_link
+        ON planning_work_items(linked_harness_task_id)
+        WHERE linked_harness_task_id IS NOT NULL;
+    `)
+  }
+
+  private requireGoal(id: string): PlanningGoal {
+    const row = this.db.prepare('SELECT * FROM planning_goals WHERE id = ?').get(id) as
+      GoalRow | undefined
+    if (!row) throw new Error('Planning goal not found')
+    return this.toGoal(row)
+  }
+
+  private requireMilestone(id: string): PlanningMilestone {
+    const row = this.db.prepare('SELECT * FROM planning_milestones WHERE id = ?').get(id) as
+      MilestoneRow | undefined
+    if (!row) throw new Error('Planning milestone not found')
+    return this.toMilestone(row)
+  }
+
+  private requireWorkItem(id: string): PlanningWorkItem {
+    const row = this.db.prepare('SELECT * FROM planning_work_items WHERE id = ?').get(id) as
+      WorkItemRow | undefined
+    if (!row) throw new Error('Planning work item not found')
+    const dependencies = this.db
+      .prepare('SELECT depends_on_id FROM planning_dependencies WHERE work_item_id = ?')
+      .all(id) as Pick<DependencyRow, 'depends_on_id'>[]
+    return this.toWorkItem(
+      row,
+      dependencies.map((dependency) => dependency.depends_on_id)
+    )
+  }
+
+  private requireGoalForProject(id: string, projectId: string): void {
+    if (this.requireGoal(id).projectId !== projectId) {
+      throw new Error('Planning goal belongs to another project')
+    }
+  }
+
+  private requireMilestoneForProject(id: string, projectId: string): void {
+    if (this.requireMilestone(id).projectId !== projectId) {
+      throw new Error('Planning milestone belongs to another project')
+    }
+  }
+
+  private requireProject(projectId: string): void {
+    if (!this.getProjectIds().includes(projectId)) throw new Error('Project not found')
+  }
+
+  private validateDependencies(itemId: string, projectId: string, dependencyIds: string[]): void {
+    if (dependencyIds.includes(itemId)) throw new Error('A work item cannot depend on itself')
+    const items = this.listWorkItems(projectId)
+    const itemIds = new Set(items.map((item) => item.id))
+    for (const dependencyId of dependencyIds) {
+      if (!itemIds.has(dependencyId)) {
+        const other = this.db
+          .prepare('SELECT project_id FROM planning_work_items WHERE id = ?')
+          .get(dependencyId) as { project_id: string } | undefined
+        if (other) throw new Error('Planning dependencies cannot cross projects')
+        throw new Error('Planning dependency not found')
+      }
+    }
+
+    const graph = new Map(items.map((item) => [item.id, item.dependencyIds]))
+    graph.set(itemId, dependencyIds)
+    const reachesItem = (current: string, seen: Set<string>): boolean => {
+      if (current === itemId) return true
+      if (seen.has(current)) return false
+      seen.add(current)
+      return (graph.get(current) ?? []).some((next) => reachesItem(next, seen))
+    }
+    if (dependencyIds.some((dependencyId) => reachesItem(dependencyId, new Set()))) {
+      throw new Error('Planning dependencies cannot contain a cycle')
+    }
+  }
+
+  private replaceDependencies(itemId: string, dependencyIds: string[]): void {
+    this.db.prepare('DELETE FROM planning_dependencies WHERE work_item_id = ?').run(itemId)
+    const insert = this.db.prepare(
+      'INSERT INTO planning_dependencies (work_item_id, depends_on_id) VALUES (?, ?)'
+    )
+    for (const dependencyId of dependencyIds) insert.run(itemId, dependencyId)
+  }
+
+  private dependenciesForProject(projectId: string): Map<string, string[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT dependency.work_item_id, dependency.depends_on_id
+         FROM planning_dependencies dependency
+         JOIN planning_work_items item ON item.id = dependency.work_item_id
+         WHERE item.project_id = ?`
+      )
+      .all(projectId) as DependencyRow[]
+    const result = new Map<string, string[]>()
+    for (const row of rows) {
+      const current = result.get(row.work_item_id) ?? []
+      current.push(row.depends_on_id)
+      result.set(row.work_item_id, current)
+    }
+    return result
+  }
+
+  private toGoal(row: GoalRow): PlanningGoal {
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      title: row.title,
+      outcome: row.outcome,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }
+  }
+
+  private toMilestone(row: MilestoneRow): PlanningMilestone {
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      goalId: row.goal_id,
+      name: row.name,
+      outcome: row.outcome,
+      targetDate: row.target_date,
+      successCriteria: this.jsonStringList(row.success_criteria),
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }
+  }
+
+  private toWorkItem(row: WorkItemRow, dependencyIds: string[]): PlanningWorkItem {
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      milestoneId: row.milestone_id,
+      title: row.title,
+      description: row.description,
+      status: row.status,
+      priority: row.priority,
+      labels: this.jsonStringList(row.labels),
+      acceptanceCriteria: this.jsonStringList(row.acceptance_criteria),
+      dependencyIds,
+      targetDate: row.target_date,
+      origin: row.origin,
+      linkedHarnessTaskId: row.linked_harness_task_id,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }
+  }
+
+  private requiredText(value: unknown, label: string, maximum: number): string {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`)
+    if (value.trim().length > maximum) throw new Error(`${label} is too long`)
+    return value.trim()
+  }
+
+  private optionalText(value: unknown, label: string, maximum: number): string {
+    if (value === undefined || value === null) return ''
+    if (typeof value !== 'string') throw new Error(`${label} must be text`)
+    if (value.trim().length > maximum) throw new Error(`${label} is too long`)
+    return value.trim()
+  }
+
+  private textList(
+    value: unknown,
+    label: string,
+    maximumItems: number,
+    maximumLength: number
+  ): string[] {
+    if (value === undefined) return []
+    if (!Array.isArray(value) || value.length > maximumItems) {
+      throw new Error(`${label} must contain at most ${maximumItems} items`)
+    }
+    const result = value.map((item) => this.requiredText(item, label, maximumLength))
+    return [...new Set(result)]
+  }
+
+  private uniqueIds(value: unknown): string[] {
+    if (value === undefined) return []
+    if (!Array.isArray(value) || value.length > 50) {
+      throw new Error('Dependencies must contain at most 50 items')
+    }
+    if (value.some((item) => typeof item !== 'string' || !item)) {
+      throw new Error('Dependency identifiers must be non-empty strings')
+    }
+    return [...new Set(value as string[])]
+  }
+
+  private targetDate(value: unknown): string | null {
+    if (value === undefined || value === null || value === '') return null
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new Error('Target date must use YYYY-MM-DD')
+    }
+    const parsed = new Date(`${value}T00:00:00.000Z`)
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      throw new Error('Target date is invalid')
+    }
+    return value
+  }
+
+  private enumValue<T extends string>(value: unknown, allowed: T[], label: string): T {
+    if (typeof value !== 'string' || !allowed.includes(value as T)) {
+      throw new Error(`Invalid ${label}`)
+    }
+    return value as T
+  }
+
+  private jsonStringList(value: string): string[] {
+    try {
+      const parsed = JSON.parse(value) as unknown
+      return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string') ? parsed : []
+    } catch {
+      return []
+    }
+  }
+}

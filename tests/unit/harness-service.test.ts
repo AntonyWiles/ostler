@@ -58,6 +58,27 @@ describe('harness-service.ts', () => {
     expect(fs.existsSync(path.join(tempDir, 'data', 'harness'))).toBe(true)
   })
 
+  it('idempotently reuses a caller-reserved task identifier', () => {
+    const first = service.addTask(
+      project,
+      'Planning handoff',
+      'Created from approved planning scope',
+      'planning-task-id'
+    )
+    const retried = service.addTask(
+      project,
+      'Planning handoff',
+      'Created from approved planning scope',
+      'planning-task-id'
+    )
+
+    expect(retried).toEqual(first)
+    expect(service.getState(project).taskQueue).toHaveLength(1)
+    expect(() => service.addTask(project, 'Different scope', '', 'planning-task-id')).toThrow(
+      'Harness task identifier is already in use'
+    )
+  })
+
   it('reserves a queued task until its session makes an authenticated request', async () => {
     const task = service.addTask(project, 'Fix the launch flow', 'Avoid idle polling')
 

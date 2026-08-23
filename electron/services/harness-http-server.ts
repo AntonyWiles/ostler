@@ -90,7 +90,12 @@ export class HarnessHttpServer {
     // token) tells us exactly which session just made a live call, so Nexus
     // can show when it last connected without the agent reporting that
     // itself.
-    if (auth.sessionId) this.harnessService.touchSessionConnection(project, auth.sessionId)
+    if (auth.sessionId) {
+      this.harnessService.touchSessionConnection(project, auth.sessionId)
+      // Authentication updates lastSeenAt and may convert a Nexus-reserved
+      // task into an agent-owned claim, so live monitors need the mutation.
+      this.onMutation(project)
+    }
 
     let body: Record<string, unknown>
     try {

@@ -22,11 +22,13 @@ async function launchApp(project?: WatchedProject) {
       JSON.stringify({ ...DEFAULT_CONFIG, projects: [project] }, null, 2)
     )
   }
+  const electronEnvironment = { ...process.env }
+  delete electronEnvironment.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    args: ['--no-sandbox', root],
+    args: [root],
     env: {
-      ...process.env,
+      ...electronEnvironment,
       NODE_ENV: 'production',
       NEXUS_USER_DATA: dataDir,
       ELECTRON_DISABLE_GPU: '1'
@@ -78,6 +80,220 @@ test('offers model presets and saves the selected model', async () => {
     .toBe('gpt-4.1-mini')
 })
 
+test('creates and moves persistent work from the Planning workspace', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-planning-project-'))
+  const project: WatchedProject = {
+    id: 'e2e-planning-project',
+    name: 'Planning project',
+    path: projectDir,
+    color: '#8b5cf6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'e2e-planning-token'
+  }
+  await launchApp(project)
+
+  await window.getByRole('link', { name: /Planning$/ }).click()
+  await expect(window.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
+
+  await window.getByRole('button', { name: 'New goal' }).click()
+  let dialog = window.getByRole('dialog', { name: 'New goal' })
+  await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
+  await dialog.getByLabel('Outcome').fill('Project work is visible and organized')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await expect(dialog).not.toBeVisible()
+
+  await window.getByRole('button', { name: 'New milestone' }).click()
+  dialog = window.getByRole('dialog', { name: 'New milestone' })
+  await dialog.getByLabel('Milestone name').fill('First usable board')
+  await dialog.getByLabel('Goal').selectOption({ label: 'Ship the planning workspace' })
+  await dialog.getByRole('button', { name: 'Create' }).click()
+
+  await window.getByRole('button', { name: 'New work item' }).click()
+  dialog = window.getByRole('dialog', { name: 'New work item' })
+  await dialog.getByLabel('Title').fill('Render planning cards')
+  await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
+  await dialog.getByLabel('Priority').selectOption('high')
+  await dialog.getByLabel('Milestone').selectOption({ label: 'First usable board' })
+  await dialog.getByLabel('Labels').fill('renderer, planning')
+  await dialog.getByLabel('Acceptance criteria').fill('Card survives restart')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+
+  const backlog = window.locator('.nexus-planning-column--backlog')
+  await expect(backlog.getByText('Render planning cards')).toBeVisible()
+  await backlog.getByLabel('Move Render planning cards').selectOption('ready')
+  await expect(
+    window.locator('.nexus-planning-column--ready').getByText('Render planning cards')
+  ).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      return window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const result = await api.getPlanningWorkItems('e2e-planning-project')
+        return result.ok ? result.value[0]?.status : null
+      })
+    })
+    .toBe('ready')
+
+  await window.getByRole('button', { name: 'New work item' }).click()
+  dialog = window.getByRole('dialog', { name: 'New work item' })
+  await dialog.getByLabel('Title').fill('Define planning contract')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+
+  await window.getByRole('button', { name: 'Edit Render planning cards' }).click()
+  let details = window.getByRole('dialog', { name: 'Edit details' })
+  await details.getByLabel('Target date').fill('2026-09-15')
+  await details.getByLabel('Labels').fill('renderer, planning, tested')
+  await details.getByLabel('Acceptance criteria').fill('Card survives restart\nStatus is visible')
+  await details.getByRole('checkbox', { name: /Define planning contract/ }).check()
+  await details.getByRole('button', { name: 'Save changes' }).click()
+  await expect(details).not.toBeVisible()
+  await expect(window.getByText('Due 2026-09-15')).toBeVisible()
+  await expect(window.getByText('1 dependency')).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      return window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const result = await api.getPlanningWorkItems('e2e-planning-project')
+        if (!result.ok) return null
+        const item = result.value.find((candidate) => candidate.title === 'Render planning cards')
+        const dependency = result.value.find(
+          (candidate) => candidate.title === 'Define planning contract'
+        )
+        return item && dependency
+          ? {
+              targetDate: item.targetDate,
+              labels: item.labels,
+              acceptanceCriteria: item.acceptanceCriteria,
+              dependsOnContract: item.dependencyIds.includes(dependency.id)
+            }
+          : null
+      })
+    })
+    .toEqual({
+      targetDate: '2026-09-15',
+      labels: ['renderer', 'planning', 'tested'],
+      acceptanceCriteria: ['Card survives restart', 'Status is visible'],
+      dependsOnContract: true
+    })
+
+  await window.getByRole('button', { name: 'Edit Define planning contract' }).click()
+  details = window.getByRole('dialog', { name: 'Edit details' })
+  await details.getByRole('checkbox', { name: /Render planning cards/ }).check()
+  await details.getByRole('button', { name: 'Save changes' }).click()
+  await expect(details.getByRole('alert')).toContainText(
+    'Planning dependencies cannot contain a cycle'
+  )
+  await details.getByRole('button', { name: 'Cancel' }).click()
+
+  const queueButton = window.getByRole('button', { name: 'Queue for agent' })
+  await expect(queueButton).toBeDisabled()
+  await window.getByLabel('Move Define planning contract').selectOption('done')
+  await expect(queueButton).toBeEnabled()
+  window.once('dialog', (confirmation) => confirmation.accept())
+  await queueButton.click()
+  await expect(window.getByText('Queued', { exact: true })).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      return window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
+        const harnessResult = await api.getHarnessState('e2e-planning-project')
+        if (!planningResult.ok || !harnessResult.ok) return null
+        const item = planningResult.value.find(
+          (candidate) => candidate.title === 'Render planning cards'
+        )
+        if (!item?.linkedHarnessTaskId) return null
+        await api.queuePlanningWorkItem('e2e-planning-project', item.id)
+        const afterRetry = await api.getHarnessState('e2e-planning-project')
+        if (!afterRetry.ok) return null
+        return {
+          linkedTaskId: item.linkedHarnessTaskId,
+          matchingTasks: afterRetry.value.taskQueue.filter(
+            (task) => task.id === item.linkedHarnessTaskId
+          ).length
+        }
+      })
+    })
+    .toEqual({
+      linkedTaskId: expect.any(String),
+      matchingTasks: 1
+    })
+
+  const execution = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
+    const configResult = await api.getConfig()
+    if (!planningResult.ok || !configResult.ok) return null
+    const item = planningResult.value.find(
+      (candidate) => candidate.title === 'Render planning cards'
+    )
+    if (!item?.linkedHarnessTaskId) return null
+    const sessionResult = await api.startHarnessTaskSession(
+      'e2e-planning-project',
+      item.linkedHarnessTaskId
+    )
+    return sessionResult.ok
+      ? { session: sessionResult.value, port: configResult.value.harness.port }
+      : null
+  })
+  expect(execution).not.toBeNull()
+  await expect(window.getByText('Agent starting', { exact: true })).toBeVisible()
+
+  const harnessBase = `http://127.0.0.1:${execution!.port}/harness/e2e-planning-project`
+  const authHeaders = { Authorization: `Bearer ${execution!.session.token}` }
+  const connectResponse = await fetch(`${harnessBase}/status`, { headers: authHeaders })
+  expect(connectResponse.ok).toBe(true)
+  await expect(window.getByText('Agent active', { exact: true })).toBeVisible()
+  await expect(
+    window.locator('.nexus-planning-column--active').getByText('Render planning cards')
+  ).toBeVisible()
+
+  const completeResponse = await fetch(`${harnessBase}/session/${execution!.session.id}/update`, {
+    method: 'POST',
+    headers: { ...authHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note: 'Planning E2E complete', done: true })
+  })
+  expect(completeResponse.ok).toBe(true)
+  await expect(window.getByText('Completed', { exact: true })).toBeVisible()
+  await expect(
+    window.locator('.nexus-planning-column--done').getByText('Render planning cards')
+  ).toBeVisible()
+
+  const storedPlanningStatus = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const result = await api.getPlanningWorkItems('e2e-planning-project')
+    return result.ok
+      ? result.value.find((candidate) => candidate.title === 'Render planning cards')?.status
+      : null
+  })
+  expect(storedPlanningStatus).toBe('ready')
+
+  await window.getByLabel('Goal status Ship the planning workspace').selectOption('achieved')
+  await window.getByLabel('Milestone status First usable board').selectOption('complete')
+  await expect
+    .poll(async () =>
+      window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const [goals, milestones] = await Promise.all([
+          api.getPlanningGoals('e2e-planning-project'),
+          api.getPlanningMilestones('e2e-planning-project')
+        ])
+        return goals.ok && milestones.ok
+          ? { goal: goals.value[0]?.status, milestone: milestones.value[0]?.status }
+          : null
+      })
+    )
+    .toEqual({ goal: 'achieved', milestone: 'complete' })
+})
+
 test('shows agent connection details and lets a human queue a task', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
@@ -98,15 +314,17 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await launchApp(project)
 
   await window.getByRole('link', { name: 'E2E project' }).click()
+  await window.getByRole('tab', { name: 'Agents' }).click()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
 
+  await window.getByText('Connect manually (advanced)').click()
   await expect(window.getByText('e2e-test-token')).toBeVisible()
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 
   await window.getByPlaceholder('New task').fill('E2E task')
   await window.getByPlaceholder('Task details').fill('Queued by a human for an agent to pick up')
   await window.getByRole('button', { name: 'Add task' }).click()
-  await expect(window.getByText('E2E task')).toBeVisible()
+  await expect(window.getByText('E2E task', { exact: true })).toBeVisible()
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {
@@ -128,6 +346,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   await launchApp(project)
 
   await window.getByRole('link', { name: 'E2E HTTP project' }).click()
+  await window.getByRole('tab', { name: 'Agents' }).click()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
 
   const port = await window.evaluate(async () => {

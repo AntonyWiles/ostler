@@ -22,11 +22,18 @@
 }
 
 .nexus-project-detail-tabs {
+  align-items: center;
+  box-sizing: border-box;
   display: flex;
   gap: 4px;
   margin: 0 0 20px;
+  min-height: 45px;
   overflow-x: auto;
   border-bottom: 1px solid var(--border-color, #333);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-primary, #1e1e1e);
 }
 
 .nexus-project-detail-tabs button {
@@ -63,6 +70,21 @@
   margin-left: 7px;
   min-width: 18px;
   padding: 0 5px;
+}
+
+.nexus-project-detail-tab-header {
+  margin: 0 0 18px;
+}
+
+.nexus-project-detail-tab-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.nexus-project-detail-tab-header p {
+  margin: 5px 0 0;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.9rem;
 }
 
 .nexus-project-detail-title-row {
@@ -189,6 +211,18 @@
 @media (min-width: 1024px) {
   .nexus-project-detail-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .nexus-project-detail-grid--agents,
+  .nexus-project-detail-grid--insights,
+  .nexus-project-detail-grid--activity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-project-detail-grid--agents .nexus-project-detail-col-right,
+  .nexus-project-detail-grid--insights .nexus-project-detail-col-left,
+  .nexus-project-detail-grid--activity .nexus-project-detail-col-left {
+    display: none;
   }
 }
 

@@ -2,9 +2,16 @@ import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  CreatePlanningGoalInput,
+  CreatePlanningMilestoneInput,
+  CreatePlanningWorkItemInput,
   EventQuery,
   ExportOptions,
   NexusConfigUpdate,
+  PlanningWorkItem,
+  UpdatePlanningGoalInput,
+  UpdatePlanningMilestoneInput,
+  UpdatePlanningWorkItemInput,
   WatchedProject
 } from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
@@ -17,6 +24,7 @@ import {
   normalizeRelativePath
 } from './services/harness-service'
 import { HarnessHttpServer } from './services/harness-http-server'
+import { PlanningService } from './services/planning-service'
 import { isWatchedProject } from './paths'
 import * as fs from 'fs'
 
@@ -36,6 +44,7 @@ let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
+let planningService!: PlanningService
 let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
 
 // Lazy-loaded AI service (needs mainWindow)
@@ -142,6 +151,7 @@ function stopServices(): void {
   harnessService.stopAll()
   harnessHttpServer.stop()
   improvementReviewService.stop()
+  planningService.close()
   database.close()
 }
 
@@ -785,6 +795,130 @@ function registerHandlers(): void {
     }
   )
 
+  // --- Planning ---
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_GOALS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.listGoals(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CREATE_PLANNING_GOAL,
+    async (_event, projectId: string, input: CreatePlanningGoalInput) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: planningService.createGoal(projectId, input) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PLANNING_GOAL,
+    async (_event, goalId: string, updates: UpdatePlanningGoalInput) => {
+      try {
+        return { ok: true, value: planningService.updateGoal(goalId, updates) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_MILESTONES, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.listMilestones(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CREATE_PLANNING_MILESTONE,
+    async (_event, projectId: string, input: CreatePlanningMilestoneInput) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: planningService.createMilestone(projectId, input) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PLANNING_MILESTONE,
+    async (_event, milestoneId: string, updates: UpdatePlanningMilestoneInput) => {
+      try {
+        return { ok: true, value: planningService.updateMilestone(milestoneId, updates) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.listWorkItems(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
+    async (_event, projectId: string, input: CreatePlanningWorkItemInput) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: planningService.createWorkItem(projectId, input) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
+    async (_event, workItemId: string, updates: UpdatePlanningWorkItemInput) => {
+      try {
+        return { ok: true, value: planningService.updateWorkItem(workItemId, updates) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
+    async (_event, projectId: string, workItemId: string) => {
+      try {
+        const project = getProject(projectId)
+        const workItem = planningService.prepareHarnessHandoff(projectId, workItemId)
+        const taskId = workItem.linkedHarnessTaskId
+        if (!taskId) throw new Error('Planning work item handoff reservation failed')
+        const existing = harnessService
+          .getState(project)
+          .taskQueue.find((task) => task.id === taskId)
+        const task =
+          existing ??
+          harnessService.addTask(
+            project,
+            workItem.title,
+            formatPlanningTaskDetails(workItem),
+            taskId
+          )
+        notifyHarnessState(project)
+        return { ok: true, value: { workItem, task } }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- Config ---
   ipcMain.handle(IPC_CHANNELS.GET_CONFIG, async () => {
     try {
@@ -889,6 +1023,18 @@ function notifyHarnessState(project: WatchedProject): void {
   })
 }
 
+function formatPlanningTaskDetails(item: PlanningWorkItem): string {
+  const sections = [item.description]
+  if (item.acceptanceCriteria.length > 0) {
+    sections.push(
+      `Acceptance criteria:\n${item.acceptanceCriteria.map((criterion) => `- ${criterion}`).join('\n')}`
+    )
+  }
+  if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
+  sections.push(`Nexus planning work item: ${item.id}`)
+  return sections.filter(Boolean).join('\n\n')
+}
+
 function startImprovementReviews(): void {
   improvementReviewService.start(configStore.getProjects())
 }
@@ -901,7 +1047,11 @@ app.whenReady().then(async () => {
   app.setPath('userData', dataDir)
 
   configStore = new ConfigStore(join(dataDir, 'config.json'))
-  database = new EventDatabase(join(dataDir, 'nexus.db'))
+  const databasePath = join(dataDir, 'nexus.db')
+  database = new EventDatabase(databasePath)
+  planningService = new PlanningService(databasePath, () =>
+    configStore.getProjects().map((project) => project.id)
+  )
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)

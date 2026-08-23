@@ -1,0 +1,719 @@
+.nexus-planning-view {
+  height: 100%;
+  overflow: auto;
+  padding: 28px;
+  background:
+    radial-gradient(circle at 88% 0%, rgb(59 130 246 / 9%), transparent 30%), var(--color-bg);
+}
+
+.nexus-planning-header,
+.nexus-planning-command-bar,
+.nexus-planning-context,
+.nexus-planning-actions,
+.nexus-planning-card-meta,
+.nexus-planning-move,
+.nexus-planning-modal header,
+.nexus-planning-modal footer {
+  display: flex;
+  align-items: center;
+}
+
+.nexus-planning-header {
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.nexus-planning-header h1 {
+  margin: 2px 0 4px;
+  font-size: 30px;
+}
+
+.nexus-planning-eyebrow {
+  color: var(--color-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.nexus-planning-project-picker,
+.nexus-planning-modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nexus-planning-project-picker select {
+  min-width: 220px;
+}
+
+.nexus-planning-command-bar {
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  background: rgb(25 29 38 / 90%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.nexus-planning-context {
+  gap: 10px;
+}
+
+.nexus-planning-context div {
+  display: flex;
+  flex-direction: column;
+}
+
+.nexus-planning-context span:last-child {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.nexus-planning-project-dot {
+  width: 10px;
+  height: 32px;
+  border-radius: 999px;
+}
+
+.nexus-planning-actions {
+  gap: 8px;
+}
+
+.nexus-planning-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, 1fr));
+  gap: 1px;
+  margin: 16px 0;
+  overflow: hidden;
+  background: var(--color-border);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.nexus-planning-summary div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--color-surface);
+}
+
+.nexus-planning-summary span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.nexus-planning-summary strong {
+  font-size: 20px;
+}
+
+.nexus-planning-structure {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.nexus-planning-structure-panel {
+  background: rgb(25 29 38 / 72%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.nexus-planning-structure-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nexus-planning-structure-panel h2 {
+  margin-top: 1px;
+  font-size: 14px;
+}
+
+.nexus-planning-structure-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 190px;
+  overflow: auto;
+}
+
+.nexus-planning-structure-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nexus-planning-structure-list article:last-child {
+  border-bottom: 0;
+}
+
+.nexus-planning-structure-list article > div {
+  min-width: 0;
+}
+
+.nexus-planning-structure-list strong {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-planning-structure-list p {
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-planning-structure-list select {
+  flex: 0 0 105px;
+  padding: 5px 7px;
+  font-size: 10px;
+}
+
+.nexus-planning-structure-empty {
+  padding: 18px 14px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.nexus-planning-error {
+  margin: 16px 0;
+  padding: 10px 14px;
+  color: var(--color-error);
+  background: var(--color-error-bg);
+  border: 1px solid rgb(239 68 68 / 35%);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-board {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(245px, 1fr));
+  gap: 12px;
+  min-width: 1540px;
+  padding-bottom: 20px;
+}
+
+.nexus-planning-column {
+  min-height: 430px;
+  background: rgb(25 29 38 / 72%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.nexus-planning-column > header {
+  min-height: 82px;
+  padding: 14px;
+  border-top: 3px solid var(--color-border-strong);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nexus-planning-column--ready > header {
+  border-top-color: #38bdf8;
+}
+.nexus-planning-column--active > header {
+  border-top-color: #8b5cf6;
+}
+.nexus-planning-column--blocked > header {
+  border-top-color: #f97316;
+}
+.nexus-planning-column--review > header {
+  border-top-color: #facc15;
+}
+.nexus-planning-column--done > header {
+  border-top-color: #22c55e;
+}
+
+.nexus-planning-column > header div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nexus-planning-column > header h2 {
+  font-size: 14px;
+}
+
+.nexus-planning-column > header span {
+  min-width: 24px;
+  padding: 2px 7px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.nexus-planning-column > header p {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.nexus-planning-column-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+.nexus-planning-card {
+  padding: 13px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
+}
+
+.nexus-planning-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.nexus-planning-card-meta {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.nexus-planning-priority {
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.nexus-planning-priority--low {
+  color: #94a3b8;
+  background: rgb(148 163 184 / 12%);
+}
+.nexus-planning-priority--medium {
+  color: #38bdf8;
+  background: rgb(56 189 248 / 12%);
+}
+.nexus-planning-priority--high {
+  color: #fb923c;
+  background: rgb(251 146 60 / 12%);
+}
+.nexus-planning-priority--critical {
+  color: #f87171;
+  background: rgb(248 113 113 / 12%);
+}
+
+.nexus-planning-card h3 {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.nexus-planning-card p {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 11px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.nexus-planning-execution-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #a5b4fc;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.nexus-planning-execution-state span {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.nexus-planning-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.nexus-planning-labels span {
+  padding: 2px 6px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+.nexus-planning-card-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.nexus-planning-card-signals span {
+  padding-right: 7px;
+  border-right: 1px solid var(--color-border);
+}
+
+.nexus-planning-move {
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.nexus-planning-move select {
+  max-width: 120px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.nexus-planning-card-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.nexus-planning-edit-button,
+.nexus-planning-queue-button {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+
+.nexus-planning-edit-button {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
+}
+
+.nexus-planning-edit-button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-active);
+}
+
+.nexus-planning-queue-button {
+  color: #dbeafe;
+  background: #2563eb;
+  font-weight: 600;
+}
+
+.nexus-planning-queue-button:hover:not(:disabled) {
+  background: #3b82f6;
+}
+
+.nexus-planning-queue-button:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-surface-hover);
+  cursor: not-allowed;
+}
+
+.nexus-planning-column-empty {
+  padding: 22px 8px;
+  text-align: center;
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 11px;
+}
+
+.nexus-planning-empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 440px;
+  text-align: center;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.nexus-planning-empty-mark {
+  margin-bottom: 12px;
+  color: var(--color-accent);
+  font-size: 40px;
+}
+
+.nexus-planning-empty p {
+  margin-top: 6px;
+}
+
+.nexus-planning-modal-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(4 7 12 / 75%);
+  backdrop-filter: blur(5px);
+}
+
+.nexus-planning-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
+}
+
+.nexus-planning-modal header {
+  justify-content: space-between;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nexus-planning-modal header button {
+  padding: 4px 8px;
+  color: var(--color-text-muted);
+  font-size: 24px;
+}
+
+.nexus-planning-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px;
+}
+
+.nexus-planning-modal input,
+.nexus-planning-modal textarea,
+.nexus-planning-modal select {
+  width: 100%;
+}
+
+.nexus-planning-modal textarea {
+  resize: vertical;
+}
+
+.nexus-planning-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.nexus-planning-modal footer {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.nexus-planning-drawer-backdrop {
+  position: fixed;
+  z-index: 105;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(4 7 12 / 55%);
+  backdrop-filter: blur(3px);
+}
+
+.nexus-planning-drawer {
+  width: min(620px, 92vw);
+  height: 100%;
+  overflow: auto;
+  background: var(--color-bg-secondary);
+  border-left: 1px solid var(--color-border-strong);
+  box-shadow: -20px 0 70px rgb(0 0 0 / 35%);
+  animation: nexus-planning-drawer-in 160ms ease-out;
+}
+
+@keyframes nexus-planning-drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.nexus-planning-drawer > header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 22px;
+  background: rgb(22 26 34 / 96%);
+  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: blur(8px);
+}
+
+.nexus-planning-drawer > header button {
+  padding: 4px 8px;
+  color: var(--color-text-muted);
+  font-size: 24px;
+}
+
+.nexus-planning-drawer form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+}
+
+.nexus-planning-drawer form > label,
+.nexus-planning-drawer .nexus-planning-form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nexus-planning-drawer input,
+.nexus-planning-drawer textarea,
+.nexus-planning-drawer select {
+  width: 100%;
+}
+
+.nexus-planning-drawer textarea {
+  resize: vertical;
+}
+
+.nexus-planning-dependencies {
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-dependencies legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.nexus-planning-dependencies > p {
+  margin-bottom: 10px;
+  font-size: 11px;
+}
+
+.nexus-planning-dependencies > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow: auto;
+}
+
+.nexus-planning-dependencies label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.nexus-planning-dependencies input {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.nexus-planning-dependencies label span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nexus-planning-dependencies small {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.nexus-planning-dependencies-empty {
+  padding: 12px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.nexus-planning-drawer footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.nexus-planning-drawer footer div {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .nexus-planning-view {
+    padding: 18px;
+  }
+  .nexus-planning-header,
+  .nexus-planning-command-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .nexus-planning-project-picker select {
+    width: 100%;
+  }
+  .nexus-planning-actions {
+    flex-wrap: wrap;
+  }
+  .nexus-planning-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .nexus-planning-structure {
+    grid-template-columns: 1fr;
+  }
+  .nexus-planning-form-row {
+    grid-template-columns: 1fr;
+  }
+  .nexus-planning-drawer {
+    width: 100%;
+  }
+  .nexus-planning-drawer footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .nexus-planning-drawer footer div {
+    justify-content: flex-end;
+  }
+}

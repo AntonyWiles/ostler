@@ -367,6 +367,111 @@ export interface ImprovementReview {
   error: string | null
 }
 
+// ─── Planning Types ─────────────────────────────────────────────────────────
+
+export type PlanningGoalStatus = 'active' | 'achieved' | 'archived'
+export type PlanningMilestoneStatus = 'planned' | 'active' | 'complete' | 'archived'
+export type PlanningWorkItemStatus = 'backlog' | 'ready' | 'active' | 'blocked' | 'review' | 'done'
+export type PlanningPriority = 'low' | 'medium' | 'high' | 'critical'
+export type PlanningWorkItemOrigin = 'human' | 'ai-approved' | 'imported'
+
+export interface PlanningGoal {
+  id: string
+  projectId: string
+  title: string
+  outcome: string
+  status: PlanningGoalStatus
+  createdAt: number
+  updatedAt: number
+}
+
+export interface PlanningMilestone {
+  id: string
+  projectId: string
+  goalId: string | null
+  name: string
+  outcome: string
+  targetDate: string | null
+  successCriteria: string[]
+  status: PlanningMilestoneStatus
+  createdAt: number
+  updatedAt: number
+}
+
+export interface PlanningWorkItem {
+  id: string
+  projectId: string
+  milestoneId: string | null
+  title: string
+  description: string
+  status: PlanningWorkItemStatus
+  priority: PlanningPriority
+  labels: string[]
+  acceptanceCriteria: string[]
+  dependencyIds: string[]
+  targetDate: string | null
+  origin: PlanningWorkItemOrigin
+  /** Set only by the later, explicit human-confirmed harness handoff flow. */
+  linkedHarnessTaskId: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CreatePlanningGoalInput {
+  title: string
+  outcome?: string
+}
+
+export type UpdatePlanningGoalInput = Partial<Pick<PlanningGoal, 'title' | 'outcome' | 'status'>>
+
+export interface CreatePlanningMilestoneInput {
+  name: string
+  outcome?: string
+  goalId?: string | null
+  targetDate?: string | null
+  successCriteria?: string[]
+}
+
+export type UpdatePlanningMilestoneInput = Partial<
+  Pick<
+    PlanningMilestone,
+    'name' | 'outcome' | 'goalId' | 'targetDate' | 'successCriteria' | 'status'
+  >
+>
+
+export interface CreatePlanningWorkItemInput {
+  title: string
+  description?: string
+  milestoneId?: string | null
+  status?: PlanningWorkItemStatus
+  priority?: PlanningPriority
+  labels?: string[]
+  acceptanceCriteria?: string[]
+  dependencyIds?: string[]
+  targetDate?: string | null
+}
+
+export type UpdatePlanningWorkItemInput = Partial<
+  Pick<
+    PlanningWorkItem,
+    | 'title'
+    | 'description'
+    | 'milestoneId'
+    | 'status'
+    | 'priority'
+    | 'labels'
+    | 'acceptanceCriteria'
+    | 'dependencyIds'
+    | 'targetDate'
+  >
+>
+
+/** Result of an explicit human-approved planning-to-harness handoff. */
+export interface PlanningHarnessHandoff {
+  workItem: PlanningWorkItem
+  task: HarnessTask
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -519,6 +624,18 @@ export const IPC_CHANNELS = {
   ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
   PREPARE_IMPROVEMENT_TASK_DRAFT: 'nexus:prepare-improvement-task-draft',
 
+  // Planning
+  GET_PLANNING_GOALS: 'nexus:get-planning-goals',
+  CREATE_PLANNING_GOAL: 'nexus:create-planning-goal',
+  UPDATE_PLANNING_GOAL: 'nexus:update-planning-goal',
+  GET_PLANNING_MILESTONES: 'nexus:get-planning-milestones',
+  CREATE_PLANNING_MILESTONE: 'nexus:create-planning-milestone',
+  UPDATE_PLANNING_MILESTONE: 'nexus:update-planning-milestone',
+  GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
+  CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
+  UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
+  QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
+
   // Config
   GET_CONFIG: 'nexus:get-config',
   UPDATE_CONFIG: 'nexus:update-config',
@@ -660,6 +777,40 @@ export interface NexusAPI {
     taskName: string,
     taskDescription: string
   ): Promise<Result<ImprovementTaskDraft>>
+
+  // --- Planning ---
+  getPlanningGoals(projectId: string): Promise<Result<PlanningGoal[]>>
+  createPlanningGoal(
+    projectId: string,
+    input: CreatePlanningGoalInput
+  ): Promise<Result<PlanningGoal>>
+  updatePlanningGoal(
+    goalId: string,
+    updates: UpdatePlanningGoalInput
+  ): Promise<Result<PlanningGoal>>
+  getPlanningMilestones(projectId: string): Promise<Result<PlanningMilestone[]>>
+  createPlanningMilestone(
+    projectId: string,
+    input: CreatePlanningMilestoneInput
+  ): Promise<Result<PlanningMilestone>>
+  updatePlanningMilestone(
+    milestoneId: string,
+    updates: UpdatePlanningMilestoneInput
+  ): Promise<Result<PlanningMilestone>>
+  getPlanningWorkItems(projectId: string): Promise<Result<PlanningWorkItem[]>>
+  createPlanningWorkItem(
+    projectId: string,
+    input: CreatePlanningWorkItemInput
+  ): Promise<Result<PlanningWorkItem>>
+  updatePlanningWorkItem(
+    workItemId: string,
+    updates: UpdatePlanningWorkItemInput
+  ): Promise<Result<PlanningWorkItem>>
+  /** Explicit human action: creates or returns the one harness task linked to this work item. */
+  queuePlanningWorkItem(
+    projectId: string,
+    workItemId: string
+  ): Promise<Result<PlanningHarnessHandoff>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

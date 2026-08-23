@@ -349,7 +349,7 @@ export function ProjectDetailView() {
         </div>
       </header>
 
-      <nav className="nexus-project-detail-tabs" aria-label="Project sections">
+      <div className="nexus-project-detail-tabs" role="tablist" aria-label="Project sections">
         {[
           ['overview', 'Overview'],
           ['agents', 'Agents'],
@@ -368,9 +368,36 @@ export function ProjectDetailView() {
             {tab === 'agents' && nextPendingTask && <span className="nexus-tab-count">1</span>}
           </button>
         ))}
-      </nav>
+      </div>
 
-      <div className="nexus-project-detail-grid">
+      <div className="nexus-project-detail-tab-header">
+        {activeTab === 'overview' && (
+          <>
+            <h2>Overview</h2>
+            <p>Project notes, Git state, and recent commits.</p>
+          </>
+        )}
+        {activeTab === 'agents' && (
+          <>
+            <h2>Agents</h2>
+            <p>Start queued work, review agent sessions, and handle agent coordination.</p>
+          </>
+        )}
+        {activeTab === 'insights' && (
+          <>
+            <h2>AI review</h2>
+            <p>Review evidence-based improvement suggestions before preparing a handoff.</p>
+          </>
+        )}
+        {activeTab === 'activity' && (
+          <>
+            <h2>Activity</h2>
+            <p>Watcher status and recent project changes.</p>
+          </>
+        )}
+      </div>
+
+      <div className={`nexus-project-detail-grid nexus-project-detail-grid--${activeTab}`}>
         <div className="nexus-project-detail-col-left">
           {activeTab === 'overview' && (
             <div className="nexus-project-detail-card">
