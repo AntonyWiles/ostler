@@ -936,6 +936,17 @@ export function ProjectDetailView() {
   })
   const selectedPlanningTask =
     planningWorkItems.find((task) => task.id === selectedPlanningTaskId) ?? null
+  const reviewWorkspaceForTask = (task: PlanningWorkItem) => {
+    const harnessTask = harnessState?.taskQueue.find(
+      (candidate) => candidate.id === task.linkedHarnessTaskId
+    )
+    const session = reviewSessions.find((candidate) => candidate.id === harnessTask?.claimedBy)
+    if (!session) return
+    document.getElementById(`harness-session-${session.id}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
+  }
   const planningTasksByStatus = new Map(
     PROJECT_TASK_STATUSES.map(({ value }) => [
       value,
@@ -1670,7 +1681,18 @@ export function ProjectDetailView() {
                           </button>
                         )}
                         {task.linkedHarnessTaskId && (
-                          <span className="nexus-project-task-linked">Linked to execution</span>
+                          <>
+                            {status === 'review' && (
+                              <button
+                                type="button"
+                                onClick={() => reviewWorkspaceForTask(task)}
+                                title="Review the finished agent workspace, then merge or discard it"
+                              >
+                                Review workspace
+                              </button>
+                            )}
+                            <span className="nexus-project-task-linked">Linked to execution</span>
+                          </>
                         )}
                       </div>
                     </article>
@@ -2832,7 +2854,7 @@ export function ProjectDetailView() {
                   {harnessState.activeSessions.length + reviewSessions.length > 0 ? (
                     <ul className="nexus-project-detail-session-list">
                       {[...harnessState.activeSessions, ...reviewSessions].map((s) => (
-                        <li key={s.id}>
+                        <li key={s.id} id={`harness-session-${s.id}`}>
                           <div className="nexus-project-detail-session-info">
                             <div className="nexus-project-detail-session-title-row">
                               <strong>{s.title}</strong>
