@@ -3,6 +3,7 @@ import type {
   AIPlanningSuggestion,
   AIProjectBrief,
   AIProjectBriefAction,
+  AIWorkItemImprovement,
   NexusConfig,
   PlanningGoal,
   PlanningPriority,
@@ -168,6 +169,95 @@ export class AIPlanningService {
     }
     this.storage.writeProjectBrief(brief)
     return brief
+  }
+
+  async improveWorkItem(
+    projectId: string,
+    projectName: string,
+    item: PlanningWorkItem,
+    existingItems: PlanningWorkItem[]
+  ): Promise<AIWorkItemImprovement> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const prompt = [
+      `Improve the supplied work item for project ${projectName}.`,
+      'Make the scope independently executable and the acceptance criteria observable. Use only the supplied planning evidence. Do not claim to inspect files or execute work.',
+      'Return JSON only with this exact shape:',
+      '{"title":"string","description":"string","priority":"low|medium|high|critical","acceptanceCriteria":["string"],"rationale":"string","assumptions":["string"],"warnings":["string"]}',
+      `Planning evidence:\n${JSON.stringify({
+        workItem: {
+          title: item.title,
+          description: item.description,
+          priority: item.priority,
+          acceptanceCriteria: item.acceptanceCriteria,
+          labels: item.labels
+        },
+        otherWorkTitles: existingItems
+          .filter((candidate) => candidate.id !== item.id)
+          .slice(0, 50)
+          .map((candidate) => candidate.title)
+      })}`
+    ].join('\n\n')
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: 'You are a read-only project planning assistant.' },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model,
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const json = response
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+    let parsed: Record<string, unknown>
+    try {
+      parsed = JSON.parse(json) as Record<string, unknown>
+    } catch {
+      throw new Error('AI returned an invalid work item improvement')
+    }
+    if (
+      typeof parsed.title !== 'string' ||
+      typeof parsed.description !== 'string' ||
+      typeof parsed.rationale !== 'string'
+    ) {
+      throw new Error('AI returned an incomplete work item improvement')
+    }
+    const priority: PlanningPriority =
+      parsed.priority === 'low' || parsed.priority === 'high' || parsed.priority === 'critical'
+        ? parsed.priority
+        : 'medium'
+    const draft: AIWorkItemImprovement = {
+      schemaVersion: 1,
+      promptVersion: 1,
+      projectId,
+      workItemId: item.id,
+      generatedAt: new Date().toISOString(),
+      provider: config.ai.provider,
+      model: model.slice(0, 200),
+      title: parsed.title.trim().slice(0, 200),
+      description: parsed.description.trim().slice(0, 8000),
+      priority,
+      acceptanceCriteria: this.stringList(parsed.acceptanceCriteria, 30),
+      rationale: parsed.rationale.trim().slice(0, 1500),
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10)
+    }
+    if (!draft.title || !draft.description) {
+      throw new Error('AI returned an incomplete work item improvement')
+    }
+    this.storage.writeWorkItemImprovement(draft)
+    return draft
   }
 
   private parse(

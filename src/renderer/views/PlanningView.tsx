@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import type {
   AIPlanningDraft,
   AIProjectBrief,
+  AIWorkItemImprovement,
   HarnessProjectState,
   PlanningGoal,
   PlanningGoalStatus,
@@ -49,6 +50,7 @@ export function PlanningView() {
   const [boardQuery, setBoardQuery] = useState('')
   const [boardPriority, setBoardPriority] = useState<PlanningPriority | 'all'>('all')
   const [boardMilestoneId, setBoardMilestoneId] = useState('all')
+  const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
 
   const [goalTitle, setGoalTitle] = useState('')
   const [goalOutcome, setGoalOutcome] = useState('')
@@ -122,6 +124,7 @@ export function PlanningView() {
     setSelectedWorkItemId(null)
     setAiDraft(null)
     setProjectBrief(null)
+    setAiWorkItemDraft(null)
   }, [projectId])
 
   useEffect(
@@ -236,10 +239,43 @@ export function PlanningView() {
     setEditLabels(item.labels.join(', '))
     setEditCriteria(item.acceptanceCriteria.join('\n'))
     setEditDependencyIds(item.dependencyIds)
+    setAiWorkItemDraft(null)
   }
 
   const closeWorkItem = () => {
-    if (!busy) setSelectedWorkItemId(null)
+    if (!busy) {
+      setSelectedWorkItemId(null)
+      setAiWorkItemDraft(null)
+    }
+  }
+
+  const improveWorkItem = async () => {
+    if (!selectedWorkItem) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.improvePlanningWorkItem(
+        selectedWorkItem.projectId,
+        selectedWorkItem.id
+      )
+      if (!result.ok) throw new Error(result.error)
+      setAiWorkItemDraft(result.value)
+    } catch (improvementError) {
+      setError(
+        improvementError instanceof Error ? improvementError.message : 'Failed to improve work item'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const applyWorkItemImprovement = () => {
+    if (!aiWorkItemDraft) return
+    setEditTitle(aiWorkItemDraft.title)
+    setEditDescription(aiWorkItemDraft.description)
+    setEditPriority(aiWorkItemDraft.priority)
+    setEditCriteria(aiWorkItemDraft.acceptanceCriteria.join('\n'))
+    setAiWorkItemDraft(null)
   }
 
   const createPlanningRecord = async (event: React.FormEvent) => {
@@ -1470,6 +1506,66 @@ export function PlanningView() {
                 <div className="nexus-planning-error" role="alert">
                   {error}
                 </div>
+              )}
+              <div className="nexus-planning-ai-improve-action">
+                <div>
+                  <strong>Scope assistant</strong>
+                  <span>Draft clearer scope and observable acceptance criteria.</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => void improveWorkItem()}
+                >
+                  {busy ? 'Improving…' : 'Improve with AI'}
+                </button>
+              </div>
+              {aiWorkItemDraft && (
+                <section
+                  className="nexus-planning-ai-improvement"
+                  aria-label="AI improvement draft"
+                >
+                  <header>
+                    <div>
+                      <span className="nexus-planning-eyebrow">REVIEW BEFORE APPLYING</span>
+                      <h3>{aiWorkItemDraft.title}</h3>
+                    </div>
+                    <span
+                      className={`nexus-planning-priority nexus-planning-priority--${aiWorkItemDraft.priority}`}
+                    >
+                      {aiWorkItemDraft.priority}
+                    </span>
+                  </header>
+                  <p>{aiWorkItemDraft.description}</p>
+                  {aiWorkItemDraft.acceptanceCriteria.length > 0 && (
+                    <ul>
+                      {aiWorkItemDraft.acceptanceCriteria.map((criterion) => (
+                        <li key={criterion}>{criterion}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <small>{aiWorkItemDraft.rationale}</small>
+                  {[...aiWorkItemDraft.assumptions, ...aiWorkItemDraft.warnings].map((caveat) => (
+                    <small key={caveat}>{caveat}</small>
+                  ))}
+                  <footer>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setAiWorkItemDraft(null)}
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={applyWorkItemImprovement}
+                    >
+                      Apply to editor
+                    </button>
+                  </footer>
+                </section>
               )}
               <label>
                 Title

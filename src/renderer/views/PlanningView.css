@@ -1062,6 +1062,80 @@
   resize: vertical;
 }
 
+.nexus-planning-ai-improve-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: rgb(37 99 235 / 9%);
+  border: 1px solid rgb(59 130 246 / 26%);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-ai-improve-action > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nexus-planning-ai-improve-action strong {
+  font-size: 12px;
+}
+
+.nexus-planning-ai-improve-action span {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.nexus-planning-ai-improvement {
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-ai-improvement > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nexus-planning-ai-improvement h3 {
+  margin-top: 3px;
+  font-size: 14px;
+}
+
+.nexus-planning-ai-improvement > p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.nexus-planning-ai-improvement ul {
+  margin: 9px 0 0 18px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.nexus-planning-ai-improvement > small {
+  display: block;
+  margin-top: 7px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.nexus-planning-ai-improvement > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
 .nexus-planning-dependencies {
   padding: 14px;
   border: 1px solid var(--color-border);

@@ -1036,6 +1036,30 @@ function registerHandlers(): void {
     }
   })
 
+  ipcMain.handle(
+    IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM,
+    async (_event, projectId: string, workItemId: string) => {
+      try {
+        const project = getProject(projectId)
+        const item = planningService.getWorkItem(workItemId)
+        if (item.projectId !== projectId) {
+          throw new Error('Planning work item belongs to another project')
+        }
+        return {
+          ok: true,
+          value: await aiPlanningService.improveWorkItem(
+            projectId,
+            project.name,
+            item,
+            planningService.listWorkItems(projectId)
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- Config ---
   ipcMain.handle(IPC_CHANNELS.GET_CONFIG, async () => {
     try {

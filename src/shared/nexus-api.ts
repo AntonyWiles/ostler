@@ -525,6 +525,23 @@ export interface AIProjectBrief {
   warnings: string[]
 }
 
+export interface AIWorkItemImprovement {
+  schemaVersion: 1
+  promptVersion: 1
+  projectId: string
+  workItemId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  title: string
+  description: string
+  priority: PlanningPriority
+  acceptanceCriteria: string[]
+  rationale: string
+  assumptions: string[]
+  warnings: string[]
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -691,6 +708,7 @@ export const IPC_CHANNELS = {
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
+  IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -874,6 +892,10 @@ export interface NexusAPI {
     suggestions: AIPlanningSuggestionApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
   generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
+  improvePlanningWorkItem(
+    projectId: string,
+    workItemId: string
+  ): Promise<Result<AIWorkItemImprovement>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

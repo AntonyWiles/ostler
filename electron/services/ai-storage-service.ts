@@ -3,6 +3,7 @@ import path from 'node:path'
 import type {
   AIPlanningDraft,
   AIProjectBrief,
+  AIWorkItemImprovement,
   ImprovementReview,
   ImprovementTaskDraft
 } from '@shared/nexus-api'
@@ -122,6 +123,23 @@ export class AIStorageService {
     }
     fs.writeFileSync(tempPath, JSON.stringify(brief, null, 2), 'utf8')
     fs.renameSync(tempPath, briefPath)
+  }
+
+  writeWorkItemImprovement(draft: AIWorkItemImprovement): void {
+    this.validateProjectId(draft.projectId)
+    if (!/^[a-f0-9-]{36}$/.test(draft.workItemId)) {
+      throw new Error('Invalid planning work item identifier')
+    }
+    const draftsDir = this.ensureDirectory('ai', 'work-item-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.workItemId}.json`)
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.workItemId}.json.tmp`)
+    for (const candidate of [draftPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
   }
 
   private improvementReviewPath(projectId: string): string {

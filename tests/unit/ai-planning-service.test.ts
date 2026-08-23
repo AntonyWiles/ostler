@@ -29,7 +29,7 @@ const goal: PlanningGoal = {
 }
 
 const existingItem: PlanningWorkItem = {
-  id: 'work-one',
+  id: '20000000-0000-4000-8000-000000000001',
   projectId: 'project-one',
   milestoneId: null,
   title: 'Existing work',
@@ -184,6 +184,45 @@ describe('AIPlanningService', () => {
     expect(brief.nextActions[0].evidence).toEqual(['One workspace is awaiting review.'])
     expect(
       fs.existsSync(path.join(directories[0], 'ai', 'project-briefs', 'project-one', 'latest.json'))
+    ).toBe(true)
+  })
+
+  it('returns a reviewable work-item improvement without saving planning changes', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          title: 'Define the interactive planning behavior',
+          description: 'Implement direct manipulation with a retained keyboard fallback.',
+          priority: 'high',
+          acceptanceCriteria: ['A card can move between columns.', 'The move survives reload.'],
+          rationale: 'The original scope was not observable.',
+          assumptions: ['The board remains the workflow editor.'],
+          warnings: ['No source files were inspected.']
+        })
+      )
+    )
+    const service = createService()
+
+    const draft = await service.improveWorkItem('project-one', 'Project One', existingItem, [
+      existingItem
+    ])
+
+    expect(draft).toMatchObject({
+      workItemId: existingItem.id,
+      priority: 'high',
+      title: 'Define the interactive planning behavior'
+    })
+    expect(draft.acceptanceCriteria).toHaveLength(2)
+    expect(
+      fs.existsSync(
+        path.join(
+          directories[0],
+          'ai',
+          'work-item-drafts',
+          'project-one',
+          `${existingItem.id}.json`
+        )
+      )
     ).toBe(true)
   })
 })

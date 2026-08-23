@@ -164,6 +164,8 @@ test('creates and moves persistent work from the Planning workspace', async () =
 
   await window.getByRole('button', { name: 'Edit Render planning cards' }).click()
   let details = window.getByRole('dialog', { name: 'Edit details' })
+  await details.getByRole('button', { name: 'Improve with AI' }).click()
+  await expect(details.getByRole('alert')).toContainText('API key is not configured')
   await details.getByLabel('Target date').fill('2026-09-15')
   await details.getByLabel('Labels').fill('renderer, planning, tested')
   await details.getByLabel('Acceptance criteria').fill('Card survives restart\nStatus is visible')
