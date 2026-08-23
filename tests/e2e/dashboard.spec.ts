@@ -3,6 +3,7 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import * as net from 'node:net'
 import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 
@@ -16,12 +17,31 @@ let projectDir: string | null = null
 
 async function launchApp(project?: WatchedProject) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
-  if (project) {
-    fs.writeFileSync(
-      path.join(dataDir, 'config.json'),
-      JSON.stringify({ ...DEFAULT_CONFIG, projects: [project] }, null, 2)
+  const port = await new Promise<number>((resolve, reject) => {
+    const probe = net.createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address()
+      if (!address || typeof address === 'string') {
+        probe.close()
+        reject(new Error('Failed to reserve an E2E harness port'))
+        return
+      }
+      probe.close((error) => (error ? reject(error) : resolve(address.port)))
+    })
+  })
+  fs.writeFileSync(
+    path.join(dataDir, 'config.json'),
+    JSON.stringify(
+      {
+        ...DEFAULT_CONFIG,
+        projects: project ? [project] : [],
+        harness: { ...DEFAULT_CONFIG.harness, port }
+      },
+      null,
+      2
     )
-  }
+  )
   const electronEnvironment = { ...process.env }
   delete electronEnvironment.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
@@ -344,16 +364,27 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByRole('button', { name: 'Plan work' })).toBeVisible()
   await window.getByRole('button', { name: 'Open project' }).click()
   await window.getByRole('tab', { name: 'Agents' }).click()
+  const taskCreate = window.getByRole('region', { name: 'Create project task' })
+  await expect(taskCreate.getByRole('heading', { name: 'Add project work' })).toBeVisible()
+  await taskCreate.getByLabel('Project task title').fill('E2E managed task')
+  await taskCreate.getByLabel('New project task status').selectOption('ready')
+  await taskCreate.getByLabel('New project task priority').selectOption('high')
+  await taskCreate.getByRole('button', { name: 'Add task' }).click()
+  const taskList = window.getByLabel('Project task list')
+  await expect(taskList.getByText('E2E managed task', { exact: true })).toBeVisible()
+
+  window.once('dialog', (confirmation) => confirmation.accept())
+  await taskList.getByRole('button', { name: 'Queue for agent' }).click()
+  await expect(taskList.getByText('Linked to execution')).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
 
   await window.getByText('Connect manually (advanced)').click()
   await expect(window.getByText('e2e-test-token')).toBeVisible()
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 
-  await window.getByPlaceholder('New task').fill('E2E task')
-  await window.getByPlaceholder('Task details').fill('Queued by a human for an agent to pick up')
-  await window.getByRole('button', { name: 'Add task' }).click()
-  await expect(window.getByText('E2E task', { exact: true })).toBeVisible()
+  await expect(
+    window.locator('.nexus-project-detail-task-list').getByText('E2E managed task', { exact: true })
+  ).toBeVisible()
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { format, formatDistanceToNow } from 'date-fns'
 import {
   WatchedProject,
@@ -10,15 +10,29 @@ import {
   HarnessSessionDiff,
   ImprovementReview,
   WatchEvent,
-  GitCommit
+  GitCommit,
+  PlanningMilestone,
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { ProjectNotesChat } from '../components/ProjectNotesChat'
 import { buildHarnessBaseUrl, isHarnessPort } from '../lib/harness-url'
 import './ProjectDetailView.css'
 
+const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] = [
+  { value: 'backlog', label: 'Backlog' },
+  { value: 'ready', label: 'Ready' },
+  { value: 'active', label: 'Active' },
+  { value: 'blocked', label: 'Blocked' },
+  { value: 'review', label: 'Review' },
+  { value: 'done', label: 'Done' }
+]
+
 export function ProjectDetailView() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const { projects, refreshProjects } = useNexus()
 
   const [project, setProject] = useState<WatchedProject | null>(null)
@@ -29,6 +43,8 @@ export function ProjectDetailView() {
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
   const [improvementReview, setImprovementReview] = useState<ImprovementReview | null>(null)
+  const [planningMilestones, setPlanningMilestones] = useState<PlanningMilestone[]>([])
+  const [planningWorkItems, setPlanningWorkItems] = useState<PlanningWorkItem[]>([])
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -54,6 +70,25 @@ export function ProjectDetailView() {
   const [activeTab, setActiveTab] = useState<'overview' | 'agents' | 'insights' | 'activity'>(
     'overview'
   )
+  const [planningTaskTitle, setPlanningTaskTitle] = useState('')
+  const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
+  const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
+  const [planningTaskMilestoneId, setPlanningTaskMilestoneId] = useState('')
+  const [planningTaskQuery, setPlanningTaskQuery] = useState('')
+  const [planningTaskFilter, setPlanningTaskFilter] = useState<PlanningWorkItemStatus | 'all'>(
+    'all'
+  )
+  const [selectedPlanningTaskId, setSelectedPlanningTaskId] = useState<string | null>(null)
+  const [planningTaskEditTitle, setPlanningTaskEditTitle] = useState('')
+  const [planningTaskEditDescription, setPlanningTaskEditDescription] = useState('')
+  const [planningTaskEditStatus, setPlanningTaskEditStatus] =
+    useState<PlanningWorkItemStatus>('backlog')
+  const [planningTaskEditPriority, setPlanningTaskEditPriority] =
+    useState<PlanningPriority>('medium')
+  const [planningTaskEditMilestoneId, setPlanningTaskEditMilestoneId] = useState('')
+  const [planningTaskEditCriteria, setPlanningTaskEditCriteria] = useState('')
+  const [planningTaskBusy, setPlanningTaskBusy] = useState(false)
+  const [planningTaskError, setPlanningTaskError] = useState<string | null>(null)
   // During development, the renderer can update before the main process has
   // restarted. Keep the monitor readable across that short IPC-contract gap.
   const reviewSessions = harnessState?.reviewSessions ?? []
@@ -108,6 +143,13 @@ export function ProjectDetailView() {
         )
       }
 
+      const [milestonesRes, workItemsRes] = await Promise.all([
+        window.nexusAPI.getPlanningMilestones(id),
+        window.nexusAPI.getPlanningWorkItems(id)
+      ])
+      if (milestonesRes.ok) setPlanningMilestones(milestonesRes.value)
+      if (workItemsRes.ok) setPlanningWorkItems(workItemsRes.value)
+
       const configRes = await window.nexusAPI.getConfig()
       if (configRes.ok) {
         setHarnessPort(configRes.value.harness.port)
@@ -139,6 +181,101 @@ export function ProjectDetailView() {
   const handleOpenInExplorer = () => {
     if (project) {
       window.nexusAPI.openInExplorer(project.path)
+    }
+  }
+
+  const createPlanningTask = async () => {
+    if (!id || !planningTaskTitle.trim()) return
+    setPlanningTaskBusy(true)
+    setPlanningTaskError(null)
+    try {
+      const result = await window.nexusAPI.createPlanningWorkItem(id, {
+        title: planningTaskTitle,
+        status: planningTaskStatus,
+        priority: planningTaskPriority,
+        milestoneId: planningTaskMilestoneId || null
+      })
+      if (!result.ok) throw new Error(result.error)
+      setPlanningWorkItems((current) => [result.value, ...current])
+      setPlanningTaskTitle('')
+    } catch (error) {
+      setPlanningTaskError(error instanceof Error ? error.message : 'Failed to create task')
+    } finally {
+      setPlanningTaskBusy(false)
+    }
+  }
+
+  const openPlanningTask = (task: PlanningWorkItem) => {
+    setSelectedPlanningTaskId(task.id)
+    setPlanningTaskEditTitle(task.title)
+    setPlanningTaskEditDescription(task.description)
+    setPlanningTaskEditStatus(task.status)
+    setPlanningTaskEditPriority(task.priority)
+    setPlanningTaskEditMilestoneId(task.milestoneId ?? '')
+    setPlanningTaskEditCriteria(task.acceptanceCriteria.join('\n'))
+    setPlanningTaskError(null)
+  }
+
+  const updatePlanningTask = async (
+    task: PlanningWorkItem,
+    updates: Parameters<typeof window.nexusAPI.updatePlanningWorkItem>[1]
+  ) => {
+    setPlanningTaskBusy(true)
+    setPlanningTaskError(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningWorkItem(task.id, updates)
+      if (!result.ok) throw new Error(result.error)
+      setPlanningWorkItems((current) =>
+        current.map((candidate) => (candidate.id === result.value.id ? result.value : candidate))
+      )
+      return result.value
+    } catch (error) {
+      setPlanningTaskError(error instanceof Error ? error.message : 'Failed to update task')
+      return null
+    } finally {
+      setPlanningTaskBusy(false)
+    }
+  }
+
+  const savePlanningTask = async () => {
+    const task = planningWorkItems.find((candidate) => candidate.id === selectedPlanningTaskId)
+    if (!task) return
+    const saved = await updatePlanningTask(task, {
+      title: planningTaskEditTitle,
+      description: planningTaskEditDescription,
+      status: task.linkedHarnessTaskId ? undefined : planningTaskEditStatus,
+      priority: planningTaskEditPriority,
+      milestoneId: planningTaskEditMilestoneId || null,
+      acceptanceCriteria: planningTaskEditCriteria
+        .split('\n')
+        .map((criterion) => criterion.trim())
+        .filter(Boolean)
+    })
+    if (saved) setSelectedPlanningTaskId(null)
+  }
+
+  const queuePlanningTask = async (task: PlanningWorkItem) => {
+    if (
+      !confirm(
+        `Queue "${task.title}" for an agent?\n\nThis creates one linked harness task. It does not launch an agent.`
+      )
+    )
+      return
+    setPlanningTaskBusy(true)
+    setPlanningTaskError(null)
+    try {
+      const result = await window.nexusAPI.queuePlanningWorkItem(task.projectId, task.id)
+      if (!result.ok) throw new Error(result.error)
+      setPlanningWorkItems((current) =>
+        current.map((candidate) =>
+          candidate.id === result.value.workItem.id ? result.value.workItem : candidate
+        )
+      )
+      await loadProjectData()
+    } catch (error) {
+      setPlanningTaskError(error instanceof Error ? error.message : 'Failed to queue task')
+    } finally {
+      setPlanningTaskBusy(false)
     }
   }
 
@@ -284,6 +421,36 @@ export function ProjectDetailView() {
     }
   }
 
+  const projectedPlanningTaskStatus = (task: PlanningWorkItem): PlanningWorkItemStatus => {
+    if (!task.linkedHarnessTaskId) return task.status
+    const harnessTask = harnessState?.taskQueue.find(
+      (candidate) => candidate.id === task.linkedHarnessTaskId
+    )
+    if (!harnessTask || harnessTask.status === 'pending') return 'ready'
+    if (harnessTask.status === 'claimed') return 'active'
+    return harnessState?.reviewSessions.some((session) => session.id === harnessTask.claimedBy)
+      ? 'review'
+      : 'done'
+  }
+  const filteredPlanningTasks = planningWorkItems.filter((task) => {
+    const query = planningTaskQuery.trim().toLowerCase()
+    return (
+      (planningTaskFilter === 'all' || projectedPlanningTaskStatus(task) === planningTaskFilter) &&
+      (!query ||
+        task.title.toLowerCase().includes(query) ||
+        task.description.toLowerCase().includes(query) ||
+        task.labels.some((label) => label.toLowerCase().includes(query)))
+    )
+  })
+  const selectedPlanningTask =
+    planningWorkItems.find((task) => task.id === selectedPlanningTaskId) ?? null
+  const planningTasksByStatus = new Map(
+    PROJECT_TASK_STATUSES.map(({ value }) => [
+      value,
+      planningWorkItems.filter((task) => projectedPlanningTaskStatus(task) === value).length
+    ])
+  )
+
   if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
 
   return (
@@ -365,7 +532,14 @@ export function ProjectDetailView() {
             onClick={() => setActiveTab(tab as typeof activeTab)}
           >
             {label}
-            {tab === 'agents' && nextPendingTask && <span className="nexus-tab-count">1</span>}
+            {tab === 'agents' && planningWorkItems.length > 0 && (
+              <span className="nexus-tab-count">
+                {
+                  planningWorkItems.filter((task) => projectedPlanningTaskStatus(task) !== 'done')
+                    .length
+                }
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -380,7 +554,7 @@ export function ProjectDetailView() {
         {activeTab === 'agents' && (
           <>
             <h2>Agents</h2>
-            <p>Start queued work, review agent sessions, and handle agent coordination.</p>
+            <p>Plan and prioritize project tasks, queue ready work, and manage agent execution.</p>
           </>
         )}
         {activeTab === 'insights' && (
@@ -467,6 +641,326 @@ export function ProjectDetailView() {
                 </div>
               ) : (
                 <p className="nexus-project-detail-empty">No Git repository detected.</p>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'agents' && (
+            <div className="nexus-project-detail-card nexus-project-tasks">
+              {planningTaskError && (
+                <div className="nexus-project-tasks-error" role="alert">
+                  {planningTaskError}
+                </div>
+              )}
+              <section className="nexus-project-task-create" aria-label="Create project task">
+                <div>
+                  <span className="nexus-project-task-kicker">QUICK ADD</span>
+                  <h2>Add project work</h2>
+                </div>
+                <input
+                  value={planningTaskTitle}
+                  onChange={(event) => setPlanningTaskTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void createPlanningTask()
+                  }}
+                  placeholder="What needs to be done?"
+                  aria-label="Project task title"
+                />
+                <select
+                  aria-label="New project task status"
+                  value={planningTaskStatus}
+                  onChange={(event) =>
+                    setPlanningTaskStatus(event.target.value as PlanningWorkItemStatus)
+                  }
+                >
+                  {PROJECT_TASK_STATUSES.map((status) => (
+                    <option key={status.value} value={status.value}>
+                      {status.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="New project task priority"
+                  value={planningTaskPriority}
+                  onChange={(event) =>
+                    setPlanningTaskPriority(event.target.value as PlanningPriority)
+                  }
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
+                </select>
+                <select
+                  aria-label="New project task milestone"
+                  value={planningTaskMilestoneId}
+                  onChange={(event) => setPlanningTaskMilestoneId(event.target.value)}
+                >
+                  <option value="">No milestone</option>
+                  {planningMilestones.map((milestone) => (
+                    <option key={milestone.id} value={milestone.id}>
+                      {milestone.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="nexus-project-detail-btn-primary"
+                  disabled={planningTaskBusy || !planningTaskTitle.trim()}
+                  onClick={() => void createPlanningTask()}
+                >
+                  Add task
+                </button>
+              </section>
+
+              <div className="nexus-project-task-summary">
+                {PROJECT_TASK_STATUSES.map((status) => (
+                  <button
+                    type="button"
+                    key={status.value}
+                    className={planningTaskFilter === status.value ? 'active' : ''}
+                    onClick={() =>
+                      setPlanningTaskFilter((current) =>
+                        current === status.value ? 'all' : status.value
+                      )
+                    }
+                  >
+                    <strong>{planningTasksByStatus.get(status.value) ?? 0}</strong>
+                    <span>{status.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="nexus-project-task-toolbar">
+                <input
+                  value={planningTaskQuery}
+                  onChange={(event) => setPlanningTaskQuery(event.target.value)}
+                  placeholder="Search title, description, or label"
+                  aria-label="Search project tasks"
+                />
+                <span>
+                  {filteredPlanningTasks.length} of {planningWorkItems.length} tasks
+                </span>
+                {(planningTaskQuery || planningTaskFilter !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlanningTaskQuery('')
+                      setPlanningTaskFilter('all')
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+                <button type="button" onClick={() => navigate(`/planning?project=${project.id}`)}>
+                  Open full planner
+                </button>
+              </div>
+
+              <div className="nexus-project-task-list" aria-label="Project task list">
+                {filteredPlanningTasks.map((task) => {
+                  const status = projectedPlanningTaskStatus(task)
+                  const milestone = planningMilestones.find(
+                    (candidate) => candidate.id === task.milestoneId
+                  )
+                  const dependenciesComplete = task.dependencyIds.every((dependencyId) => {
+                    const dependency = planningWorkItems.find(
+                      (candidate) => candidate.id === dependencyId
+                    )
+                    return dependency ? projectedPlanningTaskStatus(dependency) === 'done' : false
+                  })
+                  return (
+                    <article
+                      key={task.id}
+                      className={`nexus-project-task nexus-project-task--${status}`}
+                    >
+                      <button
+                        type="button"
+                        className="nexus-project-task-main"
+                        onClick={() => openPlanningTask(task)}
+                      >
+                        <span
+                          className={`nexus-project-task-status nexus-project-task-status--${status}`}
+                        >
+                          {
+                            PROJECT_TASK_STATUSES.find((candidate) => candidate.value === status)
+                              ?.label
+                          }
+                        </span>
+                        <span className="nexus-project-task-copy">
+                          <strong>{task.title}</strong>
+                          {task.description && <small>{task.description}</small>}
+                          <span>
+                            {task.priority} priority
+                            {milestone ? ` · ${milestone.name}` : ''}
+                            {task.dependencyIds.length > 0
+                              ? ` · ${task.dependencyIds.length} dependencies`
+                              : ''}
+                          </span>
+                        </span>
+                      </button>
+                      <div className="nexus-project-task-actions">
+                        <select
+                          aria-label={`Project task status ${task.title}`}
+                          value={status}
+                          disabled={planningTaskBusy || task.linkedHarnessTaskId !== null}
+                          onChange={(event) =>
+                            void updatePlanningTask(task, {
+                              status: event.target.value as PlanningWorkItemStatus
+                            })
+                          }
+                        >
+                          {PROJECT_TASK_STATUSES.map((candidate) => (
+                            <option key={candidate.value} value={candidate.value}>
+                              {candidate.label}
+                            </option>
+                          ))}
+                        </select>
+                        {task.status === 'ready' && !task.linkedHarnessTaskId && (
+                          <button
+                            type="button"
+                            disabled={planningTaskBusy || !dependenciesComplete}
+                            title={
+                              dependenciesComplete
+                                ? 'Create one linked harness task'
+                                : 'Complete dependencies before queuing'
+                            }
+                            onClick={() => void queuePlanningTask(task)}
+                          >
+                            Queue for agent
+                          </button>
+                        )}
+                        {task.linkedHarnessTaskId && (
+                          <span className="nexus-project-task-linked">Linked to execution</span>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+                {filteredPlanningTasks.length === 0 && (
+                  <div className="nexus-project-tasks-empty">
+                    {planningWorkItems.length === 0
+                      ? 'No project tasks yet. Add the first one above.'
+                      : 'No tasks match the current filters.'}
+                  </div>
+                )}
+              </div>
+
+              {selectedPlanningTask && (
+                <div className="nexus-project-task-editor-backdrop" role="presentation">
+                  <section
+                    className="nexus-project-task-editor"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="project-task-editor-title"
+                  >
+                    <header>
+                      <div>
+                        <span className="nexus-project-task-kicker">PROJECT TASK</span>
+                        <h2 id="project-task-editor-title">Edit task</h2>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Close project task editor"
+                        disabled={planningTaskBusy}
+                        onClick={() => setSelectedPlanningTaskId(null)}
+                      >
+                        ×
+                      </button>
+                    </header>
+                    <div className="nexus-project-task-editor-form">
+                      <label>
+                        Title
+                        <input
+                          value={planningTaskEditTitle}
+                          onChange={(event) => setPlanningTaskEditTitle(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Description
+                        <textarea
+                          rows={5}
+                          value={planningTaskEditDescription}
+                          onChange={(event) => setPlanningTaskEditDescription(event.target.value)}
+                        />
+                      </label>
+                      <div>
+                        <label>
+                          Status
+                          <select
+                            value={planningTaskEditStatus}
+                            disabled={selectedPlanningTask.linkedHarnessTaskId !== null}
+                            onChange={(event) =>
+                              setPlanningTaskEditStatus(
+                                event.target.value as PlanningWorkItemStatus
+                              )
+                            }
+                          >
+                            {PROJECT_TASK_STATUSES.map((status) => (
+                              <option key={status.value} value={status.value}>
+                                {status.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Priority
+                          <select
+                            value={planningTaskEditPriority}
+                            onChange={(event) =>
+                              setPlanningTaskEditPriority(event.target.value as PlanningPriority)
+                            }
+                          >
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                            <option value="critical">Critical</option>
+                          </select>
+                        </label>
+                      </div>
+                      <label>
+                        Milestone
+                        <select
+                          value={planningTaskEditMilestoneId}
+                          onChange={(event) => setPlanningTaskEditMilestoneId(event.target.value)}
+                        >
+                          <option value="">No milestone</option>
+                          {planningMilestones.map((milestone) => (
+                            <option key={milestone.id} value={milestone.id}>
+                              {milestone.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Acceptance criteria
+                        <textarea
+                          rows={5}
+                          value={planningTaskEditCriteria}
+                          onChange={(event) => setPlanningTaskEditCriteria(event.target.value)}
+                          placeholder="One observable condition per line"
+                        />
+                      </label>
+                    </div>
+                    <footer>
+                      <button
+                        type="button"
+                        disabled={planningTaskBusy}
+                        onClick={() => setSelectedPlanningTaskId(null)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="nexus-project-detail-btn-primary"
+                        disabled={planningTaskBusy || !planningTaskEditTitle.trim()}
+                        onClick={() => void savePlanningTask()}
+                      >
+                        {planningTaskBusy ? 'Saving…' : 'Save changes'}
+                      </button>
+                    </footer>
+                  </section>
+                </div>
               )}
             </div>
           )}
