@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type {
   AIPlanningDraft,
   AIProjectBrief,
@@ -29,6 +29,7 @@ type CreateMode = 'goal' | 'milestone' | 'work-item' | null
 
 export function PlanningView() {
   const { projects } = useNexus()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [projectId, setProjectId] = useState(() => searchParams.get('project') ?? '')
   const [goals, setGoals] = useState<PlanningGoal[]>([])
@@ -779,6 +780,7 @@ export function PlanningView() {
     harnessState?.questions.filter((question) => question.status === 'pending') ?? []
   const reviewSessions = harnessState?.reviewSessions ?? []
   const activeNow = workItems.filter((item) => projectedStatus(item) === 'active')
+  const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)
 
   return (
     <div className="nexus-planning-view">
@@ -1016,22 +1018,22 @@ export function PlanningView() {
                       </button>
                     ))}
                     {pendingQuestions.map((question) => (
-                      <div key={question.id}>
+                      <button key={question.id} type="button" onClick={openAgentAttention}>
                         <span className="nexus-planning-focus-signal nexus-planning-focus-signal--question" />
                         <span>
                           <strong>{question.question}</strong>
-                          <small>Question from {question.sessionTitle}</small>
+                          <small>Answer agent question →</small>
                         </span>
-                      </div>
+                      </button>
                     ))}
                     {reviewSessions.map((session) => (
-                      <div key={session.id}>
+                      <button key={session.id} type="button" onClick={openAgentAttention}>
                         <span className="nexus-planning-focus-signal nexus-planning-focus-signal--review" />
                         <span>
                           <strong>{session.title}</strong>
-                          <small>Workspace awaiting merge or discard</small>
+                          <small>Review workspace: merge or discard →</small>
                         </span>
-                      </div>
+                      </button>
                     ))}
                     {blockedNow.length + pendingQuestions.length + reviewSessions.length === 0 && (
                       <p>No blockers, questions, or agent workspaces need attention.</p>

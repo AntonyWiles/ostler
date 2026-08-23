@@ -821,10 +821,13 @@ export class HarnessService {
   ): HarnessTask {
     if (!sessionId.trim()) throw new Error('Session ID is required')
     let updated: StoredTask | undefined
+    let actor: StoredSession | undefined
     this.mutate(project, (state) => {
       updated = state.tasks.find((task) => task.id === taskId)
       if (!updated) throw new Error(`Task ${taskId} not found`)
       if (updated.status === 'cancelled') throw new Error('Cancelled tasks cannot be updated')
+      actor = state.sessions.find((session) => session.id === sessionId)
+      if (actor) actor.lastSeenAt = new Date().toISOString()
       if (updated.reservedBy && updated.reservedBy !== sessionId) {
         throw new Error('Task is awaiting its assigned agent connection')
       }
@@ -858,7 +861,7 @@ export class HarnessService {
     this.recordEvent(
       project,
       eventType,
-      { id: sessionId, title: sessionId },
+      actor ? { id: actor.id, title: actor.title } : { id: sessionId, title: sessionId },
       `${action} task ${taskId}`
     )
     return updated

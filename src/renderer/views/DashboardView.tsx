@@ -38,6 +38,18 @@ export const DashboardView: React.FC = () => {
     return () => clearInterval(interval)
   }, [projects])
 
+  useEffect(
+    () =>
+      window.nexusAPI.onProjectStateChange((update) => {
+        if (update.field !== 'harness') return
+        setHarnessStates((previous) => ({
+          ...previous,
+          [update.projectId]: update.data as HarnessProjectState
+        }))
+      }),
+    []
+  )
+
   const sparklineData = useMemo(() => {
     const data = new Array(24).fill(0)
     const now = Date.now()

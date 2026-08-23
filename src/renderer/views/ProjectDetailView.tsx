@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { format, formatDistanceToNow } from 'date-fns'
 import {
   AINextTasksDraft,
@@ -68,6 +68,7 @@ function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
 export function ProjectDetailView() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { projects, refreshProjects } = useNexus()
 
   const [project, setProject] = useState<WatchedProject | null>(null)
@@ -126,7 +127,11 @@ export function ProjectDetailView() {
   } | null>(null)
   const [activeTab, setActiveTab] = useState<
     'overview' | 'agents' | 'knowledge' | 'insights' | 'activity'
-  >('overview')
+  >(() => (searchParams.get('tab') === 'agents' ? 'agents' : 'overview'))
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'agents') setActiveTab('agents')
+  }, [searchParams])
   const [planningTaskTitle, setPlanningTaskTitle] = useState('')
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
   const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
@@ -242,6 +247,15 @@ export function ProjectDetailView() {
       return () => clearInterval(interval)
     }
   }, [id, loadProjectData])
+
+  useEffect(
+    () =>
+      window.nexusAPI.onProjectStateChange((update) => {
+        if (update.projectId !== id || update.field !== 'harness') return
+        setHarnessState(update.data as HarnessProjectState)
+      }),
+    [id]
+  )
 
   useEffect(() => {
     if (!agentTaskMenu) return
@@ -2845,9 +2859,11 @@ export function ProjectDetailView() {
                               </span>
                             )}
                             <span className="nexus-project-detail-session-time">
-                              {s.lastSeenAt
-                                ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
-                                : 'Agent has not connected yet'}
+                              {s.status === 'done'
+                                ? 'Agent finished'
+                                : s.lastSeenAt
+                                  ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
+                                  : 'Agent has not connected yet'}
                             </span>
                           </div>
                           {s.workspace && s.status !== 'done' && (

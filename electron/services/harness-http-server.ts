@@ -196,12 +196,11 @@ export class HarnessHttpServer {
     // POST /harness/:projectId/tasks/:taskId/:action
     if (method === 'POST' && segments.length === 3 && segments[0] === 'tasks') {
       const [, taskId, action] = segments
-      const result = service.updateTask(
-        project,
-        taskId,
-        requireTaskAction(action),
-        str(body.sessionId)
-      )
+      const sessionId = str(body.sessionId)
+      if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
+        throw new Error('Task updates require an active harness session')
+      }
+      const result = service.updateTask(project, taskId, requireTaskAction(action), sessionId)
       this.onMutation(project)
       return result
     }
@@ -214,13 +213,18 @@ export class HarnessHttpServer {
       segments[1] === 'start'
     ) {
       const result = await service.startSession(project, str(body.title), str(body.overview))
+      // A bootstrap-token caller has just proved it is the external agent for
+      // this new session. Record that connection just as we do for calls made
+      // with a session-scoped token.
+      service.touchSessionConnection(project, result.id)
       this.onMutation(project)
-      return result
+      return service.getState(project).activeSessions.find((session) => session.id === result.id)!
     }
 
     // GET /harness/:projectId/session/:sessionId
     if (method === 'GET' && segments.length === 2 && segments[0] === 'session') {
       const sessionId = segments[1]
+      service.touchSessionConnection(project, sessionId)
       const state = service.getState(project)
       const session = state.activeSessions.find((s) => s.id === sessionId)
       const questions = state.questions.filter((q) => q.sessionId === sessionId)
@@ -235,6 +239,7 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[2] === 'update'
     ) {
+      service.touchSessionConnection(project, segments[1])
       if (body.done === true) {
         const completed = service.completeSessionWithAutoContinuation(
           project,
@@ -271,6 +276,7 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[2] === 'ask'
     ) {
+      service.touchSessionConnection(project, segments[1])
       const result = service.askQuestion(project, segments[1], str(body.question))
       this.onMutation(project)
       return result
@@ -278,6 +284,7 @@ export class HarnessHttpServer {
 
     // POST /harness/:projectId/files/:action
     if (method === 'POST' && segments.length === 2 && segments[0] === 'files') {
+      service.touchSessionConnection(project, str(body.sessionId))
       service.setFilePresence(
         project,
         str(body.path),

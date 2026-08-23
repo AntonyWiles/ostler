@@ -137,6 +137,7 @@ describe('harness-http-server.ts', () => {
       sessionId
     })
     expect(claimRes.status).toBe(200)
+    expect(harnessService.getState(project).activeSessions[0].lastSeenAt).toBeTruthy()
 
     const conflictRes = await call('POST', `/harness/${project.id}/tasks/${taskId}/claim`, {
       sessionId: 'other-session'

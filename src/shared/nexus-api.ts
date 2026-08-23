@@ -172,7 +172,7 @@ export interface HarnessSession {
    * (or a session ending) never disconnects any other session.
    */
   token: string
-  /** Set the first time a request authenticates with this session's token, and on every one after. Null until the agent connects. */
+  /** Set whenever the agent identifies this session in an authenticated harness request. Null until the agent connects. */
   lastSeenAt: string | null
 }
 
