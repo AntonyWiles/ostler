@@ -154,6 +154,21 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId),
   getAIProjectBrief: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, projectId),
+  reviewAIProjectBriefAction: (projectId, actionId, reviewStatus, reviewNotes) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.REVIEW_AI_PROJECT_BRIEF_ACTION,
+      projectId,
+      actionId,
+      reviewStatus,
+      reviewNotes
+    ),
+  regenerateAIProjectBriefAction: (projectId, actionId, reviewNotes) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.REGENERATE_AI_PROJECT_BRIEF_ACTION,
+      projectId,
+      actionId,
+      reviewNotes
+    ),
   getProjectKnowledge: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, projectId),
   scanProjectKnowledge: (projectId) =>

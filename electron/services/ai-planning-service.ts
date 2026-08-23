@@ -153,7 +153,17 @@ export class AIPlanningService {
   }
 
   getProjectBrief(projectId: string): AIProjectBrief | null {
-    return this.storage.readProjectBrief(projectId)
+    const brief = this.storage.readProjectBrief(projectId)
+    if (!brief) return null
+    return {
+      ...brief,
+      nextActions: brief.nextActions.map((action, index) => ({
+        ...action,
+        id: action.id || `legacy-brief-action-${index + 1}`,
+        reviewStatus: action.reviewStatus || 'pending',
+        reviewNotes: action.reviewNotes || ''
+      }))
+    }
   }
 
   async regenerateKnowledge(content: string, instruction: string): Promise<string> {
@@ -232,15 +242,18 @@ export class AIPlanningService {
     const health =
       parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
     const nextActions: AIProjectBriefAction[] = Array.isArray(parsed.nextActions)
-      ? parsed.nextActions.slice(0, 3).flatMap((value) => {
+      ? parsed.nextActions.slice(0, 3).flatMap((value, index) => {
           if (!value || typeof value !== 'object') return []
           const action = value as Record<string, unknown>
           if (typeof action.title !== 'string' || typeof action.rationale !== 'string') return []
           return [
             {
+              id: `brief-action-${Date.now()}-${index + 1}`,
               title: action.title.trim().slice(0, 200),
               rationale: action.rationale.trim().slice(0, 1000),
-              evidence: this.stringList(action.evidence, 10)
+              evidence: this.stringList(action.evidence, 10),
+              reviewStatus: 'pending',
+              reviewNotes: ''
             }
           ]
         })
@@ -268,6 +281,99 @@ export class AIPlanningService {
     })
     this.storage.writeProjectBrief(brief)
     return brief
+  }
+
+  updateProjectBriefActionReview(
+    projectId: string,
+    actionId: string,
+    reviewStatus: 'approved' | 'rejected',
+    reviewNotes: string
+  ): AIProjectBrief {
+    const brief = this.getProjectBrief(projectId)
+    if (!brief) throw new Error('Generate a project brief first')
+    const found = brief.nextActions.some((action) => action.id === actionId)
+    if (!found) throw new Error('Brief recommendation was not found')
+    const updated = {
+      ...brief,
+      nextActions: brief.nextActions.map((action) =>
+        action.id === actionId
+          ? { ...action, reviewStatus, reviewNotes: reviewNotes.trim().slice(0, 2000) }
+          : action
+      )
+    }
+    this.storage.writeProjectBrief(updated)
+    return updated
+  }
+
+  async regenerateProjectBriefAction(
+    projectId: string,
+    projectName: string,
+    actionId: string,
+    reviewNotes: string
+  ): Promise<AIProjectBrief> {
+    const brief = this.getProjectBrief(projectId)
+    if (!brief) throw new Error('Generate a project brief first')
+    const action = brief.nextActions.find((candidate) => candidate.id === actionId)
+    if (!action) throw new Error('Brief recommendation was not found')
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        {
+          role: 'system',
+          content: 'You revise one human-reviewable project recommendation. Return JSON only.'
+        },
+        {
+          role: 'user',
+          content: [
+            `For project ${projectName}, revise only this recommendation.`,
+            `Current recommendation: ${JSON.stringify({ title: action.title, rationale: action.rationale, evidence: action.evidence })}`,
+            `Human notes: ${reviewNotes.trim().slice(0, 2000) || 'Improve clarity and actionability.'}`,
+            'Use only the supplied recommendation and notes; do not invent project facts.',
+            'Return exactly: {"title":"string","rationale":"string","evidence":["string"]}'
+          ].join('\n\n')
+        }
+      ],
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
+    ))
+      response += chunk
+    let parsed: Record<string, unknown>
+    try {
+      parsed = JSON.parse(
+        response
+          .trim()
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/, '')
+      ) as Record<string, unknown>
+    } catch {
+      throw new Error('AI returned an invalid recommendation')
+    }
+    const title = parsed.title
+    const rationale = parsed.rationale
+    if (typeof title !== 'string' || typeof rationale !== 'string')
+      throw new Error('AI returned an incomplete recommendation')
+    const updated = {
+      ...brief,
+      generatedAt: new Date().toISOString(),
+      nextActions: brief.nextActions.map((candidate) =>
+        candidate.id === actionId
+          ? {
+              ...candidate,
+              title: title.trim().slice(0, 200),
+              rationale: rationale.trim().slice(0, 1000),
+              evidence: this.stringList(parsed.evidence, 10),
+              reviewStatus: 'pending' as const,
+              reviewNotes: reviewNotes.trim().slice(0, 2000)
+            }
+          : candidate
+      )
+    }
+    this.storage.writeProjectBrief(updated)
+    return updated
   }
 
   async improveWorkItem(

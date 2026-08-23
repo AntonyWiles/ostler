@@ -364,6 +364,148 @@
 .nexus-planning-brief-content {
   padding: 20px;
 }
+.nexus-planning-brief-tabs {
+  display: flex;
+  gap: 4px;
+  margin: -4px 0 16px;
+  padding: 3px;
+  width: fit-content;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(15 23 42 / 55%);
+}
+.nexus-planning-brief-tabs button {
+  padding: 6px 10px;
+  border-radius: 5px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.nexus-planning-brief-tabs button.active {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+.nexus-planning-brief-tabs span {
+  display: inline-grid;
+  min-width: 16px;
+  place-items: center;
+  margin-left: 3px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: white;
+}
+.nexus-planning-brief-overview-actions p {
+  margin: 0 0 10px;
+  font-size: 11px;
+}
+.nexus-planning-brief-overview-actions article {
+  display: none;
+}
+.nexus-planning-brief-actions-panel {
+  max-height: 430px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.nexus-planning-brief-actions-intro {
+  margin: 0 0 12px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+.nexus-planning-brief-action {
+  padding: 13px;
+  margin-top: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(15 23 42 / 38%);
+}
+.nexus-planning-brief-action > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nexus-planning-brief-action h4 {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.nexus-planning-brief-action > p {
+  margin: 7px 0 4px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.nexus-planning-brief-action > small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+.nexus-planning-brief-action > label {
+  display: block;
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+}
+.nexus-planning-brief-action textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  resize: vertical;
+  font: inherit;
+  font-size: 11px;
+}
+.nexus-planning-brief-action-status {
+  padding: 3px 7px;
+  height: fit-content;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.nexus-planning-brief-action-status--pending {
+  color: #bfdbfe;
+  background: rgb(59 130 246 / 18%);
+}
+.nexus-planning-brief-action-status--approved {
+  color: #86efac;
+  background: rgb(34 197 94 / 16%);
+}
+.nexus-planning-brief-action-status--rejected {
+  color: #fca5a5;
+  background: rgb(239 68 68 / 16%);
+}
+.nexus-planning-brief-review-actions,
+.nexus-planning-brief-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  margin-top: 10px;
+}
+.nexus-planning-brief-review-actions .btn {
+  padding: 6px 9px;
+  font-size: 10px;
+}
+.nexus-planning-brief-create-actions {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+.nexus-planning-brief-create-actions > span {
+  margin-right: 2px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.nexus-planning-brief-create-actions button {
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+.nexus-planning-brief-create-actions button:not(:disabled):hover {
+  color: white;
+  border-color: #3b82f6;
+  background: rgb(59 130 246 / 17%);
+}
 .nexus-planning-brief-health {
   display: inline-block;
   padding: 4px 8px;

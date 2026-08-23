@@ -569,9 +569,12 @@ export interface AINextTaskApproval {
 }
 
 export interface AIProjectBriefAction {
+  id: string
   title: string
   rationale: string
   evidence: string[]
+  reviewStatus: 'pending' | 'approved' | 'rejected'
+  reviewNotes: string
 }
 
 export interface AIProjectBrief {
@@ -817,6 +820,8 @@ export const IPC_CHANNELS = {
   APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
   GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
+  REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
+  REGENERATE_AI_PROJECT_BRIEF_ACTION: 'nexus:regenerate-ai-project-brief-action',
   GET_PROJECT_KNOWLEDGE: 'nexus:get-project-knowledge',
   SCAN_PROJECT_KNOWLEDGE: 'nexus:scan-project-knowledge',
   UPDATE_PROJECT_KNOWLEDGE: 'nexus:update-project-knowledge',
@@ -1036,6 +1041,17 @@ export interface NexusAPI {
   ): Promise<Result<PlanningWorkItem[]>>
   generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
   getAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief | null>>
+  reviewAIProjectBriefAction(
+    projectId: string,
+    actionId: string,
+    reviewStatus: 'approved' | 'rejected',
+    reviewNotes: string
+  ): Promise<Result<AIProjectBrief>>
+  regenerateAIProjectBriefAction(
+    projectId: string,
+    actionId: string,
+    reviewNotes: string
+  ): Promise<Result<AIProjectBrief>>
   getProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeState>>
   scanProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeScanResult>>
   updateProjectKnowledge(

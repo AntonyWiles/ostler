@@ -1401,6 +1401,54 @@ function registerHandlers(): void {
     }
   })
 
+  ipcMain.handle(
+    IPC_CHANNELS.REVIEW_AI_PROJECT_BRIEF_ACTION,
+    async (
+      _event,
+      projectId: string,
+      actionId: string,
+      reviewStatus: 'approved' | 'rejected',
+      reviewNotes: string
+    ) => {
+      try {
+        getProject(projectId)
+        if (reviewStatus !== 'approved' && reviewStatus !== 'rejected')
+          throw new Error('Invalid review status')
+        return {
+          ok: true,
+          value: aiPlanningService.updateProjectBriefActionReview(
+            projectId,
+            actionId,
+            reviewStatus,
+            reviewNotes
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.REGENERATE_AI_PROJECT_BRIEF_ACTION,
+    async (_event, projectId: string, actionId: string, reviewNotes: string) => {
+      try {
+        const project = getProject(projectId)
+        return {
+          ok: true,
+          value: await aiPlanningService.regenerateProjectBriefAction(
+            projectId,
+            project.name,
+            actionId,
+            reviewNotes
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   ipcMain.handle(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, async (_event, projectId: string) => {
     try {
       getProject(projectId)
@@ -1698,7 +1746,11 @@ function formatPlanningAgentHandoff(
     `Base URL: ${baseUrl}`,
     `Authorization: Bearer ${project.harnessToken}`,
     '',
-    'First call GET /help with the Authorization header and follow the returned API contract.',
+    'FIRST ACTION — REQUIRED BEFORE STARTING WORK:',
+    'Run this command now:',
+    `curl.exe -fsS -H "Authorization: Bearer ${project.harnessToken}" "${baseUrl}/help"`,
+    '',
+    'Do not inspect files or begin the task until that request succeeds. Follow the returned API contract.',
     'Create exactly one session with POST /session/start, save the returned session ID, then claim only the assigned task below using POST /tasks/:taskId/claim. Do not create another task.',
     '',
     `Assigned harness task ID: ${task.id}`,

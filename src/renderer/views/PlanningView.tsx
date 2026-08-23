@@ -45,6 +45,8 @@ export function PlanningView() {
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
   const [workspaceView, setWorkspaceView] = useState<'today' | 'board' | 'milestones'>('today')
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
+  const [briefTab, setBriefTab] = useState<'overview' | 'recommendations'>('overview')
+  const [briefActionNotes, setBriefActionNotes] = useState<Record<string, string>>({})
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [boardQuery, setBoardQuery] = useState('')
@@ -133,6 +135,19 @@ export function PlanningView() {
     setAiDraft(null)
     setProjectBrief(null)
     setAiWorkItemDraft(null)
+  }, [projectId])
+
+  useEffect(() => {
+    if (!projectId) return
+    void window.nexusAPI.getAIProjectBrief(projectId).then((result) => {
+      if (!result.ok || !result.value) return
+      setProjectBrief(result.value)
+      setBriefActionNotes(
+        Object.fromEntries(
+          result.value.nextActions.map((action) => [action.id, action.reviewNotes])
+        )
+      )
+    })
   }, [projectId])
 
   useEffect(
@@ -604,10 +619,114 @@ export function PlanningView() {
       const result = await window.nexusAPI.generateAIProjectBrief(projectId)
       if (!result.ok) throw new Error(result.error)
       setProjectBrief(result.value)
+      setBriefTab('overview')
+      setBriefActionNotes(
+        Object.fromEntries(
+          result.value.nextActions.map((action) => [action.id, action.reviewNotes])
+        )
+      )
     } catch (briefError) {
       setError(
         briefError instanceof Error ? briefError.message : 'Failed to generate project brief'
       )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reviewBriefAction = async (
+    action: AIProjectBrief['nextActions'][number],
+    reviewStatus: 'approved' | 'rejected'
+  ) => {
+    if (!projectId) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.reviewAIProjectBriefAction(
+        projectId,
+        action.id,
+        reviewStatus,
+        briefActionNotes[action.id] ?? action.reviewNotes
+      )
+      if (!result.ok) throw new Error(result.error)
+      setProjectBrief(result.value)
+    } catch (reviewError) {
+      setError(
+        reviewError instanceof Error ? reviewError.message : 'Failed to save recommendation review'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const regenerateBriefAction = async (action: AIProjectBrief['nextActions'][number]) => {
+    if (!projectId) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.regenerateAIProjectBriefAction(
+        projectId,
+        action.id,
+        briefActionNotes[action.id] ?? action.reviewNotes
+      )
+      if (!result.ok) throw new Error(result.error)
+      setProjectBrief(result.value)
+    } catch (regenerateError) {
+      setError(
+        regenerateError instanceof Error
+          ? regenerateError.message
+          : 'Failed to regenerate recommendation'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const createFromBriefAction = async (
+    action: AIProjectBrief['nextActions'][number],
+    type: 'goal' | 'milestone' | 'work-item'
+  ) => {
+    if (!projectId || action.reviewStatus !== 'approved') return
+    if (type === 'goal') {
+      setGoalTitle(action.title)
+      setGoalOutcome(action.rationale)
+      setCreateMode('goal')
+      return
+    }
+    if (type === 'milestone') {
+      setMilestoneName(action.title)
+      setMilestoneOutcome(action.rationale)
+      setCreateMode('milestone')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const createResult = await window.nexusAPI.createPlanningWorkItem(projectId, {
+        title: action.title,
+        description: action.rationale,
+        status: 'ready',
+        priority: 'high',
+        labels: ['ai-brief'],
+        acceptanceCriteria: action.evidence
+      })
+      if (!createResult.ok) throw new Error(createResult.error)
+      const queueResult = await window.nexusAPI.queuePlanningWorkItem(
+        projectId,
+        createResult.value.id
+      )
+      if (!queueResult.ok) throw new Error(queueResult.error)
+      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
+      await loadPlanning()
+      setWorkItems((current) => [
+        ...current.filter((item) => item.id !== queueResult.value.workItem.id),
+        queueResult.value.workItem
+      ])
+      openWorkItem(queueResult.value.workItem)
+      setWorkspaceView('board')
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : 'Failed to create agent task')
     } finally {
       setBusy(false)
     }
@@ -983,39 +1102,178 @@ export function PlanningView() {
                 {projectBrief ? (
                   <div className="nexus-planning-brief-content">
                     <div
-                      className={`nexus-planning-brief-health nexus-planning-brief-health--${projectBrief.health}`}
+                      className="nexus-planning-brief-tabs"
+                      role="tablist"
+                      aria-label="Project brief sections"
                     >
-                      {projectBrief.health.replace('-', ' ')}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={briefTab === 'overview'}
+                        className={briefTab === 'overview' ? 'active' : ''}
+                        onClick={() => setBriefTab('overview')}
+                      >
+                        Overview
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={briefTab === 'recommendations'}
+                        className={briefTab === 'recommendations' ? 'active' : ''}
+                        onClick={() => setBriefTab('recommendations')}
+                      >
+                        Action items <span>{projectBrief.nextActions.length}</span>
+                      </button>
                     </div>
-                    <h3>{projectBrief.headline}</h3>
-                    <p>{projectBrief.summary}</p>
-                    <div className="nexus-planning-brief-columns">
-                      <div>
-                        <h4>Recommended next actions</h4>
+                    {briefTab === 'overview' && (
+                      <>
+                        <div
+                          className={`nexus-planning-brief-health nexus-planning-brief-health--${projectBrief.health}`}
+                        >
+                          {projectBrief.health.replace('-', ' ')}
+                        </div>
+                        <h3>{projectBrief.headline}</h3>
+                        <p>{projectBrief.summary}</p>
+                        <div className="nexus-planning-brief-columns">
+                          <div className="nexus-planning-brief-overview-actions">
+                            <h4>Action items</h4>
+                            <p>
+                              {projectBrief.nextActions.length} AI recommendations are ready for
+                              review.
+                            </p>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => setBriefTab('recommendations')}
+                            >
+                              Review action items
+                            </button>
+                            {projectBrief.nextActions.map((action, index) => (
+                              <article key={`${action.title}-${index}`}>
+                                <strong>
+                                  {index + 1}. {action.title}
+                                </strong>
+                                <p>{action.rationale}</p>
+                                {action.evidence.length > 0 && (
+                                  <small>{action.evidence.join(' · ')}</small>
+                                )}
+                              </article>
+                            ))}
+                          </div>
+                          <div>
+                            <h4>Risks and caveats</h4>
+                            <ul>
+                              {projectBrief.risks.map((risk) => (
+                                <li key={risk}>{risk}</li>
+                              ))}
+                              {projectBrief.warnings.map((warning) => (
+                                <li key={warning}>{warning}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                    {briefTab === 'recommendations' && (
+                      <div className="nexus-planning-brief-actions-panel">
+                        <p className="nexus-planning-brief-actions-intro">
+                          Review each recommendation independently. Approve one before creating a
+                          planning record from it.
+                        </p>
                         {projectBrief.nextActions.map((action, index) => (
-                          <article key={`${action.title}-${index}`}>
-                            <strong>
-                              {index + 1}. {action.title}
-                            </strong>
+                          <article
+                            className="nexus-planning-brief-action"
+                            key={action.id || `${action.title}-${index}`}
+                          >
+                            <header>
+                              <div>
+                                <span className="nexus-planning-eyebrow">ACTION {index + 1}</span>
+                                <h4>{action.title}</h4>
+                              </div>
+                              <span
+                                className={`nexus-planning-brief-action-status nexus-planning-brief-action-status--${action.reviewStatus || 'pending'}`}
+                              >
+                                {action.reviewStatus || 'pending'}
+                              </span>
+                            </header>
                             <p>{action.rationale}</p>
                             {action.evidence.length > 0 && (
-                              <small>{action.evidence.join(' · ')}</small>
+                              <small>Evidence: {action.evidence.join(' · ')}</small>
                             )}
+                            <label>
+                              Notes for Nexus AI
+                              <textarea
+                                value={briefActionNotes[action.id] ?? action.reviewNotes ?? ''}
+                                onChange={(event) =>
+                                  setBriefActionNotes((current) => ({
+                                    ...current,
+                                    [action.id]: event.target.value
+                                  }))
+                                }
+                                placeholder="Add constraints or feedback before regenerating"
+                                rows={2}
+                              />
+                            </label>
+                            <div className="nexus-planning-brief-review-actions">
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={busy}
+                                onClick={() => void reviewBriefAction(action, 'approved')}
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={busy}
+                                onClick={() => void reviewBriefAction(action, 'rejected')}
+                              >
+                                Reject
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={busy}
+                                onClick={() => void regenerateBriefAction(action)}
+                              >
+                                ↻ Regenerate
+                              </button>
+                            </div>
+                            <div
+                              className="nexus-planning-brief-create-actions"
+                              aria-label={`Create planning record from ${action.title}`}
+                            >
+                              <span>Create as</span>
+                              <button
+                                type="button"
+                                title="Create a goal"
+                                disabled={busy || action.reviewStatus !== 'approved'}
+                                onClick={() => void createFromBriefAction(action, 'goal')}
+                              >
+                                ◎ Goal
+                              </button>
+                              <button
+                                type="button"
+                                title="Create a milestone"
+                                disabled={busy || action.reviewStatus !== 'approved'}
+                                onClick={() => void createFromBriefAction(action, 'milestone')}
+                              >
+                                ◇ Milestone
+                              </button>
+                              <button
+                                type="button"
+                                title="Create and queue a task, then show its agent prompt"
+                                disabled={busy || action.reviewStatus !== 'approved'}
+                                onClick={() => void createFromBriefAction(action, 'work-item')}
+                              >
+                                ▣ Task + prompt
+                              </button>
+                            </div>
                           </article>
                         ))}
                       </div>
-                      <div>
-                        <h4>Risks and caveats</h4>
-                        <ul>
-                          {projectBrief.risks.map((risk) => (
-                            <li key={risk}>{risk}</li>
-                          ))}
-                          {projectBrief.warnings.map((warning) => (
-                            <li key={warning}>{warning}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
+                    )}
                     <footer>
                       {projectBrief.provider} · {projectBrief.model} ·{' '}
                       {new Date(projectBrief.generatedAt).toLocaleString()}
