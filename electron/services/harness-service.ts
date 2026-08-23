@@ -492,12 +492,9 @@ export class HarnessService {
   }
 
   /**
-   * Read-only: what a session's branch would bring in if merged. Diffs
-   * against the merge-base (`baseBranch...branchName`, three dots) rather
-   * than the base branch's current tip, so this stays accurate even if the
-   * base branch has moved on since the session forked from it - it always
-   * shows exactly what the session itself changed, matching what a
-   * `--no-ff` merge would actually introduce.
+   * Read-only: the changes in a session workspace. The comparison begins at
+   * the merge-base so it remains accurate if the base branch moves; using the
+   * worktree also includes an agent's uncommitted changes in the live preview.
    */
   async getSessionDiff(project: WatchedProject, sessionId: string): Promise<HarnessSessionDiff> {
     const state = this.loadState(project.id) ?? this.emptyState()
@@ -505,10 +502,16 @@ export class HarnessService {
     if (!session.workspace) {
       throw new Error('This session has no workspace to diff (the project is not a Git repo)')
     }
-    const { branchName, baseBranch } = session.workspace
+    const { branchName, baseBranch, worktreePath } = session.workspace
 
-    const git = simpleGit(project.path)
-    const summary = await git.diffSummary([`${baseBranch}...${branchName}`])
+    const worktreeGit = simpleGit(worktreePath)
+    const mergeBase = (await worktreeGit.raw(['merge-base', baseBranch, branchName])).trim()
+    const summary = await worktreeGit.diffSummary([mergeBase])
+    // This is intentionally a bounded, read-only preview. Full diffs can be
+    // arbitrarily large and should not make the renderer unresponsive.
+    const patchLimit = 200_000
+    const rawPatch = await worktreeGit.raw(['diff', '--no-ext-diff', '--unified=3', mergeBase])
+    const patchTruncated = rawPatch.length > patchLimit
 
     return {
       branchName,
@@ -525,7 +528,9 @@ export class HarnessService {
               deletions: file.deletions,
               binary: false
             }
-      )
+      ),
+      patch: patchTruncated ? rawPatch.slice(0, patchLimit) : rawPatch,
+      patchTruncated
     }
   }
 

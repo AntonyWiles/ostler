@@ -146,7 +146,7 @@ export interface HarnessSessionDiffFile {
   binary: boolean
 }
 
-/** What a session's branch would bring in if merged, read-only - diffed against the merge-base, not just the base branch's current tip. */
+/** Read-only session-workspace changes, diffed from the merge-base so the live preview excludes unrelated base-branch changes. */
 export interface HarnessSessionDiff {
   branchName: string
   baseBranch: string
@@ -154,6 +154,10 @@ export interface HarnessSessionDiff {
   insertions: number
   deletions: number
   files: HarnessSessionDiffFile[]
+  /** Bounded unified patch for an in-app, read-only code review preview. */
+  patch: string
+  /** True when the preview was clipped to keep the renderer responsive. */
+  patchTruncated: boolean
 }
 
 export interface HarnessSession {

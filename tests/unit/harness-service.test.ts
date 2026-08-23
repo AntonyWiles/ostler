@@ -538,6 +538,8 @@ describe('harness-service.ts session workspaces', () => {
     expect(diff.insertions).toBe(0)
     expect(diff.deletions).toBe(0)
     expect(diff.files).toHaveLength(0)
+    expect(diff.patch).toBe('')
+    expect(diff.patchTruncated).toBe(false)
   })
 
   it('reports what a session changed, matching what a merge would bring in', async () => {
@@ -561,6 +563,8 @@ describe('harness-service.ts session workspaces', () => {
     expect(newFile.binary).toBe(false)
     expect(newFile.insertions).toBe(2)
     expect(newFile.deletions).toBe(0)
+    expect(diff.patch).toContain('diff --git a/src/app.ts b/src/app.ts')
+    expect(diff.patch).toContain('+brand new')
   })
 
   it('keeps showing the same diff even after the base branch moves on independently', async () => {

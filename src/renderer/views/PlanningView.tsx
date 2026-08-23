@@ -5,6 +5,8 @@ import type {
   AIProjectBrief,
   AIWorkItemImprovement,
   HarnessProjectState,
+  HarnessSession,
+  HarnessSessionDiff,
   PlanningGoal,
   PlanningGoalStatus,
   PlanningMilestone,
@@ -27,6 +29,15 @@ const COLUMNS: { status: PlanningWorkItemStatus; label: string; hint: string }[]
 
 type CreateMode = 'goal' | 'milestone' | 'work-item' | null
 
+function diffLineClass(line: string): string {
+  if (line.startsWith('+++') || line.startsWith('---')) return 'meta'
+  if (line.startsWith('+')) return 'addition'
+  if (line.startsWith('-')) return 'deletion'
+  if (line.startsWith('@@')) return 'hunk'
+  if (line.startsWith('diff --git') || line.startsWith('index ')) return 'meta'
+  return 'context'
+}
+
 export function PlanningView() {
   const { projects } = useNexus()
   const navigate = useNavigate()
@@ -36,6 +47,8 @@ export function PlanningView() {
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
+  const [sessionDiff, setSessionDiff] = useState<HarnessSessionDiff | null>(null)
+  const [sessionDiffLoading, setSessionDiffLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -753,6 +766,101 @@ export function PlanningView() {
   }
 
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
+  const selectedHarnessTask = selectedWorkItem?.linkedHarnessTaskId
+    ? (harnessState?.taskQueue.find((task) => task.id === selectedWorkItem.linkedHarnessTaskId) ??
+      null)
+    : null
+  const selectedHarnessSession: HarnessSession | null = selectedHarnessTask?.claimedBy
+    ? ([...(harnessState?.reviewSessions ?? []), ...(harnessState?.activeSessions ?? [])].find(
+        (session) => session.id === selectedHarnessTask.claimedBy
+      ) ?? null)
+    : null
+
+  useEffect(() => {
+    if (!selectedHarnessSession || !projectId) {
+      setSessionDiff(null)
+      setSessionDiffLoading(false)
+      return
+    }
+    let cancelled = false
+    setSessionDiff(null)
+    const loadDiff = async () => {
+      setSessionDiffLoading(true)
+      const result = await window.nexusAPI.getHarnessSessionDiff(
+        projectId,
+        selectedHarnessSession.id
+      )
+      if (!cancelled) {
+        if (result.ok) setSessionDiff(result.value)
+        else setError(result.error || 'Failed to load session diff')
+        setSessionDiffLoading(false)
+      }
+    }
+    void loadDiff()
+    const interval = window.setInterval(() => void loadDiff(), 7500)
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
+  }, [projectId, selectedHarnessSession?.id])
+
+  const mergeSelectedSession = async () => {
+    if (!selectedHarnessSession?.workspace || !projectId) return
+    const { branchName, baseBranch } = selectedHarnessSession.workspace
+    if (
+      !confirm(
+        `Merge "${branchName}" into "${baseBranch}"? This brings the agent's committed work into the real project.`
+      )
+    )
+      return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.mergeHarnessSessionWorkspace(
+        projectId,
+        selectedHarnessSession.id
+      )
+      if (!result.ok) throw new Error(result.error)
+      await loadPlanning()
+    } catch (mergeError) {
+      setError(
+        mergeError instanceof Error ? mergeError.message : 'Failed to merge session workspace'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const discardSelectedSession = async () => {
+    if (!selectedHarnessSession?.workspace || !projectId) return
+    const changes = sessionDiff
+      ? sessionDiff.filesChanged === 0
+        ? `No changes relative to ${sessionDiff.baseBranch} will be lost.`
+        : `${sessionDiff.filesChanged} changed ${sessionDiff.filesChanged === 1 ? 'file' : 'files'} will be permanently discarded.`
+      : 'Review the code preview before discarding if you need to keep any session changes.'
+    if (
+      !confirm(
+        `Discard completed workspace for "${selectedHarnessSession.title}"?\n\n${changes}\n\nThis removes only this isolated branch and workspace.`
+      )
+    )
+      return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.discardHarnessSessionWorkspace(
+        projectId,
+        selectedHarnessSession.id
+      )
+      if (!result.ok) throw new Error(result.error)
+      await loadPlanning()
+    } catch (discardError) {
+      setError(
+        discardError instanceof Error ? discardError.message : 'Failed to discard session workspace'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const selectedProject = projects.find((project) => project.id === projectId)
 
@@ -2202,6 +2310,89 @@ export function PlanningView() {
                     </button>
                   </div>
                 )}
+              {selectedHarnessSession?.workspace && (
+                <section
+                  className="nexus-planning-git-review"
+                  aria-label="Git changes and merge options"
+                >
+                  <header>
+                    <div>
+                      <span className="nexus-planning-eyebrow">GIT REVIEW</span>
+                      <h3>Agent workspace changes</h3>
+                      <p>
+                        {selectedHarnessSession.status === 'done'
+                          ? 'Review the branch before choosing how to resolve it.'
+                          : 'Live preview refreshes while the agent works.'}
+                      </p>
+                    </div>
+                    <span
+                      className={`nexus-planning-session-status ${selectedHarnessSession.status}`}
+                    >
+                      <i /> {selectedHarnessSession.status === 'done' ? 'Ready to merge' : 'Live'}
+                    </span>
+                  </header>
+                  {sessionDiffLoading && !sessionDiff ? (
+                    <p className="nexus-planning-git-loading">Loading code changes…</p>
+                  ) : sessionDiff ? (
+                    <>
+                      <div className="nexus-planning-diff-summary">
+                        <span>
+                          <strong>{sessionDiff.filesChanged}</strong> file
+                          {sessionDiff.filesChanged === 1 ? '' : 's'}
+                        </span>
+                        <span className="addition">+{sessionDiff.insertions}</span>
+                        <span className="deletion">-{sessionDiff.deletions}</span>
+                        <code>
+                          {sessionDiff.branchName} → {sessionDiff.baseBranch}
+                        </code>
+                      </div>
+                      {sessionDiff.patch ? (
+                        <pre
+                          className="nexus-planning-code-preview"
+                          aria-label="Changed code preview"
+                        >
+                          <code>
+                            {sessionDiff.patch.split('\n').map((line, index) => (
+                              <span className={diffLineClass(line)} key={`${index}-${line}`}>
+                                {line || ' '}
+                                {'\n'}
+                              </span>
+                            ))}
+                          </code>
+                        </pre>
+                      ) : (
+                        <p className="nexus-planning-git-loading">
+                          No committed changes relative to {sessionDiff.baseBranch}.
+                        </p>
+                      )}
+                      {sessionDiff.patchTruncated && (
+                        <p className="nexus-planning-diff-truncated">
+                          Preview limited to the first 200 KB of the patch.
+                        </p>
+                      )}
+                    </>
+                  ) : null}
+                  <div className="nexus-planning-merge-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busy}
+                      title={`git merge --no-ff ${selectedHarnessSession.workspace.branchName} into ${selectedHarnessSession.workspace.baseBranch}`}
+                      onClick={() => void mergeSelectedSession()}
+                    >
+                      Merge to {selectedHarnessSession.workspace.baseBranch}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary nexus-planning-discard-button"
+                      disabled={busy}
+                      onClick={() => void discardSelectedSession()}
+                    >
+                      Discard workspace
+                    </button>
+                  </div>
+                </section>
+              )}
               {aiWorkItemDraft && (
                 <section
                   className="nexus-planning-ai-improvement"
