@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
+  AIPlanningDraft,
   HarnessProjectState,
   PlanningGoal,
   PlanningGoalStatus,
@@ -35,6 +36,9 @@ export function PlanningView() {
   const [error, setError] = useState<string | null>(null)
   const [createMode, setCreateMode] = useState<CreateMode>(null)
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
+  const [aiDraft, setAiDraft] = useState<AIPlanningDraft | null>(null)
+  const [aiGoalTitle, setAiGoalTitle] = useState('')
+  const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
 
   const [goalTitle, setGoalTitle] = useState('')
   const [goalOutcome, setGoalOutcome] = useState('')
@@ -105,6 +109,7 @@ export function PlanningView() {
 
   useEffect(() => {
     setSelectedWorkItemId(null)
+    setAiDraft(null)
   }, [projectId])
 
   useEffect(
@@ -356,6 +361,54 @@ export function PlanningView() {
     }
   }
 
+  const breakDownGoal = async (goal: PlanningGoal) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.breakDownPlanningGoal(goal.projectId, goal.id)
+      if (!result.ok) throw new Error(result.error)
+      setAiGoalTitle(goal.title)
+      setAiDraft(result.value)
+      setSelectedSuggestions(result.value.suggestions.map((_, index) => index))
+    } catch (breakdownError) {
+      setError(
+        breakdownError instanceof Error ? breakdownError.message : 'Failed to break down goal'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const closeAiDraft = () => {
+    if (!busy) {
+      setAiDraft(null)
+      setSelectedSuggestions([])
+    }
+  }
+
+  const addAiSuggestions = async () => {
+    if (!aiDraft || selectedSuggestions.length === 0) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.approveAIPlanningDraft(
+        aiDraft.projectId,
+        aiDraft.goalId,
+        selectedSuggestions
+      )
+      if (!result.ok) throw new Error(result.error)
+      setAiDraft(null)
+      setSelectedSuggestions([])
+      await loadPlanning()
+    } catch (approvalError) {
+      setError(
+        approvalError instanceof Error ? approvalError.message : 'Failed to add AI suggestions'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const setMilestoneStatus = async (
     milestone: PlanningMilestone,
     status: PlanningMilestoneStatus
@@ -476,18 +529,28 @@ export function PlanningView() {
                         <strong>{goal.title}</strong>
                         {goal.outcome && <p>{goal.outcome}</p>}
                       </div>
-                      <select
-                        aria-label={`Goal status ${goal.title}`}
-                        value={goal.status}
-                        disabled={busy}
-                        onChange={(event) =>
-                          void setGoalStatus(goal, event.target.value as PlanningGoalStatus)
-                        }
-                      >
-                        <option value="active">Active</option>
-                        <option value="achieved">Achieved</option>
-                        <option value="archived">Archived</option>
-                      </select>
+                      <div className="nexus-planning-goal-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={() => void breakDownGoal(goal)}
+                        >
+                          {busy ? 'Working…' : 'Break down with AI'}
+                        </button>
+                        <select
+                          aria-label={`Goal status ${goal.title}`}
+                          value={goal.status}
+                          disabled={busy}
+                          onChange={(event) =>
+                            void setGoalStatus(goal, event.target.value as PlanningGoalStatus)
+                          }
+                        >
+                          <option value="active">Active</option>
+                          <option value="achieved">Achieved</option>
+                          <option value="archived">Archived</option>
+                        </select>
+                      </div>
                     </article>
                   ))}
                   {goals.length === 0 && (
@@ -845,6 +908,115 @@ export function PlanningView() {
                 </button>
               </footer>
             </form>
+          </section>
+        </div>
+      )}
+
+      {aiDraft && (
+        <div
+          className="nexus-planning-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeAiDraft()
+          }}
+        >
+          <section
+            className="nexus-planning-modal nexus-planning-ai-review"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="planning-ai-title"
+          >
+            <header>
+              <div>
+                <span className="nexus-planning-eyebrow">AI PLANNING DRAFT</span>
+                <h2 id="planning-ai-title">Break down “{aiGoalTitle}”</h2>
+              </div>
+              <button aria-label="Close AI draft" onClick={closeAiDraft} disabled={busy}>
+                ×
+              </button>
+            </header>
+            <div className="nexus-planning-ai-review-body">
+              {error && (
+                <div className="nexus-planning-error" role="alert">
+                  {error}
+                </div>
+              )}
+              <p className="nexus-planning-ai-summary">{aiDraft.summary}</p>
+              <div className="nexus-planning-ai-notice">
+                Review the suggestions below. Only selected items are added to the backlog; nothing
+                is queued for an agent.
+              </div>
+              {(aiDraft.assumptions.length > 0 || aiDraft.warnings.length > 0) && (
+                <div className="nexus-planning-ai-caveats">
+                  {aiDraft.assumptions.map((assumption) => (
+                    <span key={`assumption-${assumption}`}>Assumption: {assumption}</span>
+                  ))}
+                  {aiDraft.warnings.map((warning) => (
+                    <span key={`warning-${warning}`}>Warning: {warning}</span>
+                  ))}
+                </div>
+              )}
+              <div className="nexus-planning-ai-suggestions">
+                {aiDraft.suggestions.map((suggestion, index) => (
+                  <label key={`${suggestion.title}-${index}`}>
+                    <input
+                      type="checkbox"
+                      checked={selectedSuggestions.includes(index)}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setSelectedSuggestions((current) =>
+                          event.target.checked
+                            ? [...current, index]
+                            : current.filter((value) => value !== index)
+                        )
+                      }
+                    />
+                    <span>
+                      <span className="nexus-planning-ai-suggestion-heading">
+                        <strong>{suggestion.title}</strong>
+                        <span
+                          className={`nexus-planning-priority nexus-planning-priority--${suggestion.priority}`}
+                        >
+                          {suggestion.priority}
+                        </span>
+                      </span>
+                      <p>{suggestion.description}</p>
+                      {suggestion.acceptanceCriteria.length > 0 && (
+                        <ul>
+                          {suggestion.acceptanceCriteria.map((criterion) => (
+                            <li key={criterion}>{criterion}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {suggestion.rationale && <small>{suggestion.rationale}</small>}
+                      {suggestion.evidence.length > 0 && (
+                        <small>Evidence: {suggestion.evidence.join(' · ')}</small>
+                      )}
+                    </span>
+                  </label>
+                ))}
+                {aiDraft.suggestions.length === 0 && (
+                  <div className="nexus-planning-dependencies-empty">
+                    The AI did not suggest any additional work for this goal.
+                  </div>
+                )}
+              </div>
+            </div>
+            <footer>
+              <span className="nexus-planning-ai-model">
+                {aiDraft.provider} · {aiDraft.model} · schema v{aiDraft.schemaVersion}
+              </span>
+              <button className="btn btn-secondary" onClick={closeAiDraft} disabled={busy}>
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => void addAiSuggestions()}
+                disabled={busy || selectedSuggestions.length === 0}
+              >
+                {busy ? 'Adding…' : `Add ${selectedSuggestions.length} to backlog`}
+              </button>
+            </footer>
           </section>
         </div>
       )}

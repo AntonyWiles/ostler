@@ -1,0 +1,170 @@
+import type {
+  AIPlanningDraft,
+  AIPlanningSuggestion,
+  NexusConfig,
+  PlanningGoal,
+  PlanningPriority,
+  PlanningWorkItem
+} from '@shared/nexus-api'
+import { createProvider } from './ai-provider'
+import { AIStorageService } from './ai-storage-service'
+import { getRuntimeApiKey } from './runtime-credentials'
+
+/** Structured advisory planning only; deliberately has no harness dependency. */
+export class AIPlanningService {
+  private readonly storage: AIStorageService
+
+  constructor(
+    dataDir: string,
+    private readonly getConfig: () => NexusConfig
+  ) {
+    this.storage = new AIStorageService(dataDir)
+  }
+
+  async breakDownGoal(
+    projectId: string,
+    projectName: string,
+    goal: PlanningGoal,
+    existingItems: PlanningWorkItem[]
+  ): Promise<AIPlanningDraft> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const provider = createProvider(
+      config.ai.provider,
+      config.ai.baseUrl || '',
+      apiKey,
+      config.ai.model || 'gpt-4o'
+    )
+    const evidence = {
+      projectName,
+      goal: { title: goal.title, outcome: goal.outcome },
+      existingWork: existingItems.slice(0, 50).map((item) => ({
+        title: item.title,
+        status: item.status,
+        priority: item.priority
+      }))
+    }
+    const prompt = [
+      'Break the supplied project goal into small, independently executable work-item drafts.',
+      'Use only the supplied planning evidence. Do not claim to inspect files or execute work.',
+      'Avoid duplicating existing work. Return JSON only with this exact shape:',
+      '{"summary":"string","assumptions":["string"],"warnings":["string"],"suggestions":[{"title":"string","description":"string","priority":"low|medium|high|critical","acceptanceCriteria":["string"],"rationale":"string","evidence":["goal or existing-work reference"]}]}',
+      'Return at most eight suggestions.',
+      `Planning evidence:\n${JSON.stringify(evidence)}`
+    ].join('\n\n')
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: 'You are a read-only project planning assistant.' },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model: config.ai.model || 'gpt-4o',
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const draft = this.parse(
+      projectId,
+      goal.id,
+      config.ai.provider,
+      config.ai.model || 'gpt-4o',
+      response
+    )
+    this.storage.writePlanningDraft(draft)
+    return draft
+  }
+
+  getDraft(projectId: string, goalId: string): AIPlanningDraft {
+    const draft = this.storage.readPlanningDraft(projectId, goalId)
+    if (!draft || draft.projectId !== projectId || draft.goalId !== goalId) {
+      throw new Error('AI planning draft was not found; generate it again')
+    }
+    return draft
+  }
+
+  private parse(
+    projectId: string,
+    goalId: string,
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string
+  ): AIPlanningDraft {
+    const json = response
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+    let parsed: {
+      summary?: unknown
+      assumptions?: unknown
+      warnings?: unknown
+      suggestions?: unknown
+    }
+    try {
+      parsed = JSON.parse(json) as typeof parsed
+    } catch {
+      throw new Error('AI returned an invalid planning draft')
+    }
+    if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
+      throw new Error('AI returned an incomplete planning draft')
+    }
+    const suggestions: AIPlanningSuggestion[] = parsed.suggestions
+      .slice(0, 8)
+      .flatMap((value) => {
+        if (!value || typeof value !== 'object') return []
+        const item = value as Record<string, unknown>
+        if (typeof item.title !== 'string' || typeof item.description !== 'string') return []
+        const priority: PlanningPriority =
+          item.priority === 'low' || item.priority === 'high' || item.priority === 'critical'
+            ? item.priority
+            : 'medium'
+        const acceptanceCriteria = Array.isArray(item.acceptanceCriteria)
+          ? item.acceptanceCriteria
+              .filter((entry): entry is string => typeof entry === 'string')
+              .slice(0, 20)
+          : []
+        const evidence = Array.isArray(item.evidence)
+          ? item.evidence.filter((entry): entry is string => typeof entry === 'string').slice(0, 10)
+          : []
+        return [
+          {
+            title: item.title.trim().slice(0, 200),
+            description: item.description.trim().slice(0, 8000),
+            priority,
+            acceptanceCriteria: acceptanceCriteria.map((entry) => entry.trim().slice(0, 500)),
+            rationale:
+              typeof item.rationale === 'string' ? item.rationale.trim().slice(0, 1000) : '',
+            evidence: evidence.map((entry) => entry.trim().slice(0, 500)).filter(Boolean)
+          }
+        ]
+      })
+      .filter((item) => item.title && item.description)
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      projectId,
+      goalId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      summary: parsed.summary.trim().slice(0, 2000),
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10),
+      suggestions
+    }
+  }
+
+  private stringList(value: unknown, limit: number): string[] {
+    return Array.isArray(value)
+      ? value
+          .filter((entry): entry is string => typeof entry === 'string')
+          .slice(0, limit)
+          .map((entry) => entry.trim().slice(0, 500))
+          .filter(Boolean)
+      : []
+  }
+}

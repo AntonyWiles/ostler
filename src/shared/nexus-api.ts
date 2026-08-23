@@ -472,6 +472,29 @@ export interface PlanningHarnessHandoff {
   task: HarnessTask
 }
 
+export interface AIPlanningSuggestion {
+  title: string
+  description: string
+  priority: PlanningPriority
+  acceptanceCriteria: string[]
+  rationale: string
+  evidence: string[]
+}
+
+export interface AIPlanningDraft {
+  schemaVersion: 1
+  promptVersion: 1
+  projectId: string
+  goalId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  summary: string
+  assumptions: string[]
+  warnings: string[]
+  suggestions: AIPlanningSuggestion[]
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -635,6 +658,8 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
+  BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
+  APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -811,6 +836,12 @@ export interface NexusAPI {
     projectId: string,
     workItemId: string
   ): Promise<Result<PlanningHarnessHandoff>>
+  breakDownPlanningGoal(projectId: string, goalId: string): Promise<Result<AIPlanningDraft>>
+  approveAIPlanningDraft(
+    projectId: string,
+    goalId: string,
+    suggestionIndices: number[]
+  ): Promise<Result<PlanningWorkItem[]>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

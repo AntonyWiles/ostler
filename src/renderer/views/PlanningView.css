@@ -159,8 +159,19 @@
   border-bottom: 0;
 }
 
-.nexus-planning-structure-list article > div {
+.nexus-planning-structure-list article > div:first-child {
   min-width: 0;
+}
+
+.nexus-planning-goal-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.nexus-planning-goal-actions button {
+  white-space: nowrap;
 }
 
 .nexus-planning-structure-list strong {
@@ -526,6 +537,111 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+.nexus-planning-ai-review {
+  width: min(720px, 100%);
+}
+
+.nexus-planning-ai-review-body {
+  padding: 20px;
+}
+
+.nexus-planning-ai-summary {
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.nexus-planning-ai-notice {
+  margin: 14px 0;
+  padding: 10px 12px;
+  color: #bfdbfe;
+  background: rgb(37 99 235 / 12%);
+  border: 1px solid rgb(59 130 246 / 28%);
+  border-radius: var(--radius-md);
+  font-size: 11px;
+}
+
+.nexus-planning-ai-caveats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -5px 0 14px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.nexus-planning-ai-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nexus-planning-ai-suggestions > label {
+  display: flex;
+  flex-direction: row;
+  gap: 11px;
+  padding: 13px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.nexus-planning-ai-suggestions > label:has(input:checked) {
+  border-color: rgb(59 130 246 / 55%);
+}
+
+.nexus-planning-ai-suggestions input {
+  width: auto;
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.nexus-planning-ai-suggestions label > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.nexus-planning-ai-suggestion-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nexus-planning-ai-suggestions p {
+  margin-top: 5px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.nexus-planning-ai-suggestions ul {
+  margin: 8px 0 0 18px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.nexus-planning-ai-suggestions small {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-style: italic;
+}
+
+.nexus-planning-ai-review > footer {
+  display: flex;
+  padding: 16px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.nexus-planning-ai-model {
+  margin-right: auto;
+  color: var(--color-text-muted);
+  font-size: 10px;
 }
 
 .nexus-planning-drawer-backdrop {

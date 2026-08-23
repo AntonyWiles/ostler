@@ -25,6 +25,7 @@ import {
 } from './services/harness-service'
 import { HarnessHttpServer } from './services/harness-http-server'
 import { PlanningService } from './services/planning-service'
+import { AIPlanningService } from './services/ai-planning-service'
 import { isWatchedProject } from './paths'
 import * as fs from 'fs'
 
@@ -45,6 +46,7 @@ let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
 let planningService!: PlanningService
+let aiPlanningService!: AIPlanningService
 let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
 
 // Lazy-loaded AI service (needs mainWindow)
@@ -919,6 +921,72 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL,
+    async (_event, projectId: string, goalId: string) => {
+      try {
+        const project = getProject(projectId)
+        const goal = planningService.getGoal(goalId)
+        if (goal.projectId !== projectId)
+          throw new Error('Planning goal belongs to another project')
+        return {
+          ok: true,
+          value: await aiPlanningService.breakDownGoal(
+            projectId,
+            project.name,
+            goal,
+            planningService.listWorkItems(projectId)
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT,
+    async (_event, projectId: string, goalId: string, suggestionIndices: number[]) => {
+      try {
+        getProject(projectId)
+        const goal = planningService.getGoal(goalId)
+        if (goal.projectId !== projectId)
+          throw new Error('Planning goal belongs to another project')
+        if (!Array.isArray(suggestionIndices) || suggestionIndices.length === 0) {
+          throw new Error('Select at least one AI suggestion')
+        }
+        const draft = aiPlanningService.getDraft(projectId, goalId)
+        const indices = [...new Set(suggestionIndices)]
+        if (
+          indices.length > draft.suggestions.length ||
+          indices.some(
+            (index) => !Number.isInteger(index) || index < 0 || index >= draft.suggestions.length
+          )
+        ) {
+          throw new Error('Invalid AI planning suggestion selection')
+        }
+        return {
+          ok: true,
+          value: planningService.createAIApprovedWorkItems(
+            projectId,
+            indices.map((index) => {
+              const suggestion = draft.suggestions[index]
+              return {
+                title: suggestion.title,
+                description: suggestion.description,
+                priority: suggestion.priority,
+                acceptanceCriteria: suggestion.acceptanceCriteria,
+                labels: ['ai-draft']
+              }
+            })
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- Config ---
   ipcMain.handle(IPC_CHANNELS.GET_CONFIG, async () => {
     try {
@@ -1052,6 +1120,7 @@ app.whenReady().then(async () => {
   planningService = new PlanningService(databasePath, () =>
     configStore.getProjects().map((project) => project.id)
   )
+  aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)

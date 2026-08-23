@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ImprovementReview, ImprovementTaskDraft } from '@shared/nexus-api'
+import type { AIPlanningDraft, ImprovementReview, ImprovementTaskDraft } from '@shared/nexus-api'
 
 /**
  * The only filesystem writer available to the built-in AI feature.
@@ -77,10 +77,47 @@ export class AIStorageService {
     return draftPath
   }
 
+  writePlanningDraft(draft: AIPlanningDraft): string {
+    this.validateProjectId(draft.projectId)
+    if (!/^[a-f0-9-]{36}$/.test(draft.goalId)) {
+      throw new Error('Invalid planning goal identifier')
+    }
+    const draftsDir = this.ensureDirectory('ai', 'planning-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.goalId}.json`)
+    if (fs.existsSync(draftPath) && fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.goalId}.json.tmp`)
+    if (fs.existsSync(tempPath) && fs.lstatSync(tempPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
+  }
+
+  readPlanningDraft(projectId: string, goalId: string): AIPlanningDraft | null {
+    const draftPath = this.planningDraftPath(projectId, goalId)
+    if (!fs.existsSync(draftPath)) return null
+    if (fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AIPlanningDraft
+  }
+
   private improvementReviewPath(projectId: string): string {
     this.validateProjectId(projectId)
     const reviewsDir = this.ensureDirectory('ai', 'improvement-reviews', projectId)
     return this.resolveWithinRoot(reviewsDir, 'latest.json')
+  }
+
+  private planningDraftPath(projectId: string, goalId: string): string {
+    this.validateProjectId(projectId)
+    if (!/^[a-f0-9-]{36}$/.test(goalId)) {
+      throw new Error('Invalid planning goal identifier')
+    }
+    const draftsDir = this.ensureDirectory('ai', 'planning-drafts', projectId)
+    return this.resolveWithinRoot(draftsDir, `${goalId}.json`)
   }
 
   private validateProjectId(projectId: string): void {

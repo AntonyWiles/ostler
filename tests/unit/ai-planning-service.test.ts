@@ -1,0 +1,151 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  DEFAULT_CONFIG,
+  type NexusConfig,
+  type PlanningGoal,
+  type PlanningWorkItem
+} from '../../src/shared/nexus-api'
+
+const chat = vi.fn()
+const directories: string[] = []
+
+vi.mock('../../electron/services/ai-provider', () => ({
+  createProvider: () => ({ chat })
+}))
+
+import { AIPlanningService } from '../../electron/services/ai-planning-service'
+
+const goal: PlanningGoal = {
+  id: '10000000-0000-4000-8000-000000000001',
+  projectId: 'project-one',
+  title: 'Ship planning',
+  outcome: 'Teams can turn goals into reviewed work.',
+  status: 'active',
+  createdAt: 0,
+  updatedAt: 0
+}
+
+const existingItem: PlanningWorkItem = {
+  id: 'work-one',
+  projectId: 'project-one',
+  milestoneId: null,
+  title: 'Existing work',
+  description: 'Do not duplicate this.',
+  status: 'backlog',
+  priority: 'medium',
+  labels: [],
+  acceptanceCriteria: [],
+  dependencyIds: [],
+  targetDate: null,
+  origin: 'human',
+  linkedHarnessTaskId: null,
+  createdAt: 0,
+  updatedAt: 0
+}
+
+function configured(): NexusConfig {
+  const config = structuredClone(DEFAULT_CONFIG)
+  config.ai.provider = 'openai'
+  config.ai.apiKey = 'encrypted-key-loaded-in-memory'
+  config.ai.model = 'test-model'
+  return config
+}
+
+function response(value: string): AsyncGenerator<string> {
+  return (async function* () {
+    yield value.slice(0, Math.floor(value.length / 2))
+    yield value.slice(Math.floor(value.length / 2))
+  })()
+}
+
+function createService(config: () => NexusConfig = configured): AIPlanningService {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-'))
+  directories.push(directory)
+  return new AIPlanningService(directory, config)
+}
+
+beforeEach(() => chat.mockReset())
+
+afterEach(() => {
+  for (const directory of directories.splice(0)) {
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+describe('AIPlanningService', () => {
+  it('validates and stores a bounded structured draft without changing planning state', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          summary: 'Two useful slices.',
+          assumptions: ['The goal outcome is current.'],
+          warnings: ['No repository files were inspected.'],
+          suggestions: [
+            {
+              title: 'Build review dialog',
+              description: 'Let a person inspect proposed work.',
+              priority: 'high',
+              acceptanceCriteria: ['Nothing is saved before approval.'],
+              rationale: 'Human control is required.',
+              evidence: ['Goal: Ship planning']
+            },
+            {
+              title: 'Add tests',
+              description: 'Cover parsing and validation.',
+              priority: 'unexpected',
+              acceptanceCriteria: ['Invalid JSON is rejected.'],
+              rationale: 'Keep the boundary durable.',
+              evidence: ['Existing work: Existing work']
+            }
+          ]
+        })
+      )
+    )
+    const service = createService()
+
+    const draft = await service.breakDownGoal('project-one', 'Project One', goal, [existingItem])
+
+    expect(draft).toMatchObject({
+      schemaVersion: 1,
+      promptVersion: 1,
+      projectId: 'project-one',
+      goalId: goal.id,
+      provider: 'openai',
+      model: 'test-model',
+      summary: 'Two useful slices.',
+      assumptions: ['The goal outcome is current.'],
+      warnings: ['No repository files were inspected.']
+    })
+    expect(draft.suggestions).toHaveLength(2)
+    expect(draft.suggestions[0].priority).toBe('high')
+    expect(draft.suggestions[1].priority).toBe('medium')
+    expect(draft.suggestions[0].evidence).toEqual(['Goal: Ship planning'])
+    expect(service.getDraft('project-one', goal.id)).toEqual(draft)
+    expect(chat).toHaveBeenCalledOnce()
+    expect(JSON.stringify(chat.mock.calls[0])).toContain('Existing work')
+    expect(
+      fs.existsSync(
+        path.join(directories[0], 'ai', 'planning-drafts', 'project-one', `${goal.id}.json`)
+      )
+    ).toBe(true)
+  })
+
+  it('rejects malformed provider output', async () => {
+    chat.mockReturnValue(response('This is not JSON.'))
+    const service = createService()
+    await expect(service.breakDownGoal('project-one', 'Project One', goal, [])).rejects.toThrow(
+      'invalid planning draft'
+    )
+  })
+
+  it('requires an API key before contacting a provider', async () => {
+    const service = createService(() => structuredClone(DEFAULT_CONFIG))
+    await expect(service.breakDownGoal('project-one', 'Project One', goal, [])).rejects.toThrow(
+      'API key'
+    )
+    expect(chat).not.toHaveBeenCalled()
+  })
+})

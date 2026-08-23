@@ -107,6 +107,9 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await dialog.getByRole('button', { name: 'Create' }).click()
   await expect(dialog).not.toBeVisible()
 
+  await window.getByRole('button', { name: 'Break down with AI' }).click()
+  await expect(window.getByRole('alert')).toContainText('API key is not configured')
+
   await window.getByRole('button', { name: 'New milestone' }).click()
   dialog = window.getByRole('dialog', { name: 'New milestone' })
   await dialog.getByLabel('Milestone name').fill('First usable board')

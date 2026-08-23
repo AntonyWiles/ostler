@@ -10,6 +10,7 @@ import type {
   PlanningMilestoneStatus,
   PlanningPriority,
   PlanningWorkItem,
+  PlanningWorkItemOrigin,
   PlanningWorkItemStatus,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
@@ -101,6 +102,12 @@ export class PlanningService {
       .prepare('SELECT * FROM planning_goals WHERE project_id = ? ORDER BY updated_at DESC')
       .all(projectId) as GoalRow[]
     return rows.map((row) => this.toGoal(row))
+  }
+
+  getGoal(goalId: string): PlanningGoal {
+    const goal = this.requireGoal(goalId)
+    this.requireProject(goal.projectId)
+    return goal
   }
 
   createGoal(projectId: string, input: CreatePlanningGoalInput): PlanningGoal {
@@ -305,7 +312,11 @@ export class PlanningService {
     return { ...item, linkedHarnessTaskId: taskId, updatedAt }
   }
 
-  createWorkItem(projectId: string, input: CreatePlanningWorkItemInput): PlanningWorkItem {
+  createWorkItem(
+    projectId: string,
+    input: CreatePlanningWorkItemInput,
+    origin: PlanningWorkItemOrigin = 'human'
+  ): PlanningWorkItem {
     this.requireProject(projectId)
     const milestoneId = input.milestoneId ?? null
     if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
@@ -322,7 +333,7 @@ export class PlanningService {
       acceptanceCriteria: this.textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
       dependencyIds: this.uniqueIds(input.dependencyIds),
       targetDate: this.targetDate(input.targetDate),
-      origin: 'human',
+      origin,
       linkedHarnessTaskId: null,
       createdAt: now,
       updatedAt: now
@@ -356,6 +367,18 @@ export class PlanningService {
     })
     insert()
     return item
+  }
+
+  createAIApprovedWorkItems(
+    projectId: string,
+    inputs: CreatePlanningWorkItemInput[]
+  ): PlanningWorkItem[] {
+    if (inputs.length === 0 || inputs.length > 8) {
+      throw new Error('AI planning approval must contain between one and eight suggestions')
+    }
+    return this.db.transaction(() =>
+      inputs.map((input) => this.createWorkItem(projectId, input, 'ai-approved'))
+    )()
   }
 
   updateWorkItem(workItemId: string, updates: UpdatePlanningWorkItemInput): PlanningWorkItem {

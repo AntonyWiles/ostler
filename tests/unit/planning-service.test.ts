@@ -103,6 +103,24 @@ describe('PlanningService', () => {
     })
   })
 
+  it('creates human-approved AI suggestions atomically with attributable origins', () => {
+    const approved = service.createAIApprovedWorkItems('project-one', [
+      { title: 'First suggested slice', priority: 'high' },
+      { title: 'Second suggested slice', acceptanceCriteria: ['The behavior is tested'] }
+    ])
+
+    expect(approved).toHaveLength(2)
+    expect(approved.every((item) => item.origin === 'ai-approved')).toBe(true)
+
+    expect(() =>
+      service.createAIApprovedWorkItems('project-one', [
+        { title: 'Would otherwise be inserted' },
+        { title: '   ' }
+      ])
+    ).toThrow('Work item title is required')
+    expect(service.listWorkItems('project-one')).toHaveLength(2)
+  })
+
   it('rejects unknown projects and cross-project relationships', () => {
     expect(() => service.createGoal('missing-project', { title: 'Unsafe goal' })).toThrow(
       'Project not found'
