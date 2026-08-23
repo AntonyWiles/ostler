@@ -10,6 +10,8 @@ import { createProvider } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
 import type { EventDatabase } from './event-database'
 import { getRuntimeApiKey } from './runtime-credentials'
+import { containsNexusSelfManagement } from './ai-project-boundary'
+import { assertDestinationProjectOutput } from './ai-project-boundary'
 
 const REVIEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 const MIN_REVIEW_INTERVAL_MS = 15 * 60 * 1000
@@ -29,7 +31,10 @@ export class ImprovementReviewService {
     dataDir: string,
     private readonly database: EventDatabase,
     private readonly getConfig: () => NexusConfig,
-    private readonly onUpdated: (projectId: string) => void
+    private readonly onUpdated: (projectId: string) => void,
+    private readonly getAdditionalEvidence: (
+      project: WatchedProject
+    ) => Record<string, unknown> = () => ({})
   ) {
     this.storage = new AIStorageService(dataDir)
   }
@@ -59,7 +64,16 @@ export class ImprovementReviewService {
     if (this.running.has(project.id)) throw new Error('An improvement review is already running')
     this.running.add(project.id)
     try {
-      const review = await this.generate(project)
+      const previous = this.getReview(project.id)
+      const evidence = this.buildEvidence(project)
+      const evidenceFingerprint = this.fingerprint(evidence.snapshot)
+      if (previous?.evidenceFingerprint === evidenceFingerprint && !previous.error) {
+        return previous
+      }
+      const review = await this.generate(project, evidence, evidenceFingerprint, previous)
+      if (previous && this.reviewFingerprint(previous) === this.reviewFingerprint(review)) {
+        return previous
+      }
       this.storage.writeImprovementReview(project.id, review)
       this.onUpdated(project.id)
       return review
@@ -72,6 +86,7 @@ export class ImprovementReviewService {
     const review = this.requireReview(projectId)
     const suggestion = review.suggestions.find((candidate) => candidate.id === suggestionId)
     if (!suggestion) throw new Error('Improvement suggestion not found')
+    assertDestinationProjectOutput(suggestion)
     suggestion.annotation = annotation.trim()
     this.storage.writeImprovementReview(projectId, review)
     this.onUpdated(projectId)
@@ -87,6 +102,7 @@ export class ImprovementReviewService {
     const review = this.requireReview(projectId)
     const suggestion = review.suggestions.find((candidate) => candidate.id === suggestionId)
     if (!suggestion) throw new Error('Improvement suggestion not found')
+    assertDestinationProjectOutput(suggestion)
     const approvedTaskName = this.shortText(taskName, 140)
     const approvedTaskDescription = this.shortText(taskDescription, 2000)
     if (!approvedTaskName || !approvedTaskDescription) {
@@ -117,7 +133,70 @@ export class ImprovementReviewService {
     }
   }
 
-  private async generate(project: WatchedProject): Promise<ImprovementReview> {
+  private buildEvidence(project: WatchedProject): {
+    snapshot: Record<string, unknown>
+    latestAt: string | null
+    meaningfulEventCount: number
+    ignoredSmallEventCount: number
+  } {
+    const windowStart = Date.now() - REVIEW_WINDOW_MS
+    const events = this.database.getRecentEvents({
+      projectId: project.id,
+      since: windowStart,
+      limit: 100
+    })
+    const latestByPath = new Map<string, (typeof events)[number]>()
+    let ignoredSmallEventCount = 0
+    for (const event of events) {
+      const prior = latestByPath.get(event.relativePath)
+      if (
+        event.type === 'change' &&
+        prior?.sizeBytes != null &&
+        event.sizeBytes != null &&
+        Math.abs(event.sizeBytes - prior.sizeBytes) < 64
+      ) {
+        ignoredSmallEventCount++
+        continue
+      }
+      latestByPath.set(event.relativePath, event)
+    }
+    const meaningfulEvents = [...latestByPath.values()].map(
+      ({ type, relativePath, category, sizeBytes }) => ({ type, relativePath, category, sizeBytes })
+    )
+    const gitEvents = this.database.getGitEvents(project.id, 20)
+    const sourceTimes = events
+      .map((event) => event.timestamp)
+      .concat(gitEvents.map((event) => Date.parse(event.date) || 0))
+    return {
+      snapshot: {
+        projectName: project.name,
+        eventStats: this.database.getEventStats(project.id, REVIEW_WINDOW_MS),
+        meaningfulEvents,
+        recentGitEvents: gitEvents.map(
+          ({ hash, message, author, date, filesChanged, insertions, deletions }) => ({
+            hash,
+            message,
+            author,
+            date,
+            filesChanged,
+            insertions,
+            deletions
+          })
+        ),
+        ...this.getAdditionalEvidence(project)
+      },
+      latestAt: sourceTimes.length ? new Date(Math.max(...sourceTimes)).toISOString() : null,
+      meaningfulEventCount: meaningfulEvents.length,
+      ignoredSmallEventCount
+    }
+  }
+
+  private async generate(
+    project: WatchedProject,
+    evidenceState: ReturnType<ImprovementReviewService['buildEvidence']>,
+    evidenceFingerprint: string,
+    previous: ImprovementReview | null
+  ): Promise<ImprovementReview> {
     const now = new Date()
     const windowStart = new Date(now.getTime() - REVIEW_WINDOW_MS)
     const config = this.getConfig()
@@ -132,24 +211,33 @@ export class ImprovementReviewService {
     }
 
     const evidence = {
-      projectName: project.name,
+      ...evidenceState.snapshot,
       windowStart: windowStart.toISOString(),
       generatedAt: now.toISOString(),
-      eventStats: this.database.getEventStats(project.id, REVIEW_WINDOW_MS),
-      recentWatchEvents: this.database.getRecentEvents({
-        projectId: project.id,
-        since: windowStart.getTime(),
-        limit: 50
-      }),
-      recentGitEvents: this.database.getGitEvents(project.id, 20)
+      previousReview: previous
+        ? {
+            generatedAt: previous.generatedAt,
+            summary: previous.summary,
+            suggestions: previous.suggestions.map(
+              ({ taskName, taskDescription, rationale, priority }) => ({
+                taskName,
+                taskDescription,
+                rationale,
+                priority
+              })
+            )
+          }
+        : null
     }
 
     const prompt = [
       'You are Nexus Improvement Review. Produce advisory project-improvement candidates.',
       'Use only the supplied historical Nexus evidence. Do not claim to inspect files, execute commands, or make changes.',
+      'Nexus is only the reporting tool. Never suggest work on Nexus itself, its dashboard, planning/knowledge UI, agent sessions, harness, tokens, queues, routes, or internal controls.',
       'Return JSON only, with this exact shape:',
       '{"summary":"string","suggestions":[{"taskName":"string","taskDescription":"string","rationale":"string","priority":"low|medium|high","evidence":["string"]}]}',
       'Return at most five suggestions. If the evidence is insufficient, return an empty suggestions array.',
+      'Compare the evidence with previousReview. Preserve still-valid conclusions. Only make materially different suggestions when changed evidence justifies them.',
       `Evidence:\n${JSON.stringify(evidence)}`
     ].join('\n\n')
 
@@ -175,7 +263,17 @@ export class ImprovementReviewService {
       )) {
         response += chunk
       }
-      return this.parseReview(project.id, now, windowStart, response)
+      const review = this.parseReview(project.id, now, windowStart, response)
+      review.evidenceFingerprint = evidenceFingerprint
+      review.sourceLatestAt = evidenceState.latestAt
+      review.previousGeneratedAt = previous?.generatedAt ?? null
+      review.changeSummary = `${evidenceState.meaningfulEventCount} meaningful file records; ${evidenceState.ignoredSmallEventCount} small changes ignored; planning, knowledge, Git, and execution state compared.`
+      review.outputComparison = previous
+        ? this.reviewSimilarity(previous, review) < 0.35
+          ? 'major-update'
+          : 'minor-update'
+        : 'first-generation'
+      return review
     } catch (error) {
       return this.errorReview(
         project.id,
@@ -236,6 +334,7 @@ export class ImprovementReviewService {
             .slice(0, 6)
         : []
       if (!taskName || !taskDescription || !rationale) continue
+      if (containsNexusSelfManagement({ taskName, taskDescription, rationale, evidence })) continue
       const id = createHash('sha256')
         .update(`${taskName}\n${taskDescription}`)
         .digest('hex')
@@ -287,5 +386,40 @@ export class ImprovementReviewService {
 
   private shortText(value: unknown, maximum: number): string {
     return typeof value === 'string' ? value.trim().slice(0, maximum) : ''
+  }
+
+  private fingerprint(value: unknown): string {
+    return createHash('sha256').update(JSON.stringify(value)).digest('hex')
+  }
+
+  private reviewFingerprint(review: ImprovementReview): string {
+    return this.fingerprint({
+      summary: review.summary,
+      suggestions: review.suggestions.map(
+        ({ taskName, taskDescription, rationale, priority, evidence }) => ({
+          taskName,
+          taskDescription,
+          rationale,
+          priority,
+          evidence
+        })
+      )
+    })
+  }
+
+  private reviewSimilarity(left: ImprovementReview, right: ImprovementReview): number {
+    const words = (review: ImprovementReview) =>
+      new Set(
+        `${review.summary} ${review.suggestions.map((item) => `${item.taskName} ${item.taskDescription} ${item.rationale}`).join(' ')}`
+          .toLowerCase()
+          .match(/[a-z0-9]{3,}/g) ?? []
+      )
+    const leftWords = words(left)
+    const rightWords = words(right)
+    const union = new Set([...leftWords, ...rightWords])
+    if (!union.size) return 1
+    let intersection = 0
+    for (const word of leftWords) if (rightWords.has(word)) intersection++
+    return intersection / union.size
   }
 }

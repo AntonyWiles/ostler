@@ -15,6 +15,7 @@ import type {
 import { createProvider } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
 import { getRuntimeApiKey } from './runtime-credentials'
+import { assertDestinationProjectOutput } from './ai-project-boundary'
 
 /** Structured advisory planning only; deliberately has no harness dependency. */
 export class AIPlanningService {
@@ -81,6 +82,7 @@ export class AIPlanningService {
       config.ai.model || 'gpt-4o',
       response
     )
+    assertDestinationProjectOutput(draft.suggestions)
     this.storage.writePlanningDraft(draft)
     return draft
   }
@@ -106,7 +108,8 @@ export class AIPlanningService {
     const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const prompt = [
       `Recommend exactly five concrete next project tasks for ${projectName}.`,
-      'Use only the supplied bounded records read from Nexus planning and event databases. Do not claim to inspect project files, run commands, or know anything outside this evidence.',
+      'Use only the supplied bounded records for the destination project. Nexus is merely the reporting tool and is never the subject of the work.',
+      'Never propose changes to Nexus, its dashboard, planning or knowledge pages, agent-session management, harness, tokens, queues, routes, workspaces, or internal controls. If evidence mentions those systems, treat it only as execution metadata, not product scope.',
       'Avoid duplicating existing work, completed work, or another suggestion. Each task must be independently understandable and have observable acceptance criteria.',
       'Return JSON only with this exact shape:',
       '{"summary":"string","assumptions":["string"],"warnings":["string"],"suggestions":[{"title":"string","description":"string","priority":"low|medium|high|critical","acceptanceCriteria":["string"],"rationale":"string","evidence":["specific Nexus record reference"]}]}',
@@ -136,6 +139,7 @@ export class AIPlanningService {
       response,
       evidenceSummary
     )
+    assertDestinationProjectOutput(draft.suggestions)
     this.storage.writeNextTasksDraft(draft)
     return draft
   }
@@ -146,6 +150,37 @@ export class AIPlanningService {
       throw new Error('AI next-task draft was not found; generate it again')
     }
     return draft
+  }
+
+  getProjectBrief(projectId: string): AIProjectBrief | null {
+    return this.storage.readProjectBrief(projectId)
+  }
+
+  async regenerateKnowledge(content: string, instruction: string): Promise<string> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    if (!instruction.trim()) throw new Error('Tell Nexus what should change first')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        {
+          role: 'system',
+          content:
+            'Rewrite project knowledge faithfully. Do not invent facts. Return only the revised text.'
+        },
+        {
+          role: 'user',
+          content: `Instruction:\n${instruction.slice(0, 4000)}\n\nCurrent knowledge:\n${content.slice(0, 120000)}`
+        }
+      ],
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
+    ))
+      response += chunk
+    if (!response.trim()) throw new Error('AI returned no revised content')
+    return response.trim().slice(0, 120000)
   }
 
   async generateProjectBrief(
@@ -225,6 +260,12 @@ export class AIPlanningService {
       assumptions: this.stringList(parsed.assumptions, 10),
       warnings: this.stringList(parsed.warnings, 10)
     }
+    assertDestinationProjectOutput({
+      headline: brief.headline,
+      summary: brief.summary,
+      nextActions: brief.nextActions,
+      risks: brief.risks
+    })
     this.storage.writeProjectBrief(brief)
     return brief
   }
@@ -314,6 +355,7 @@ export class AIPlanningService {
     if (!draft.title || !draft.description) {
       throw new Error('AI returned an incomplete work item improvement')
     }
+    assertDestinationProjectOutput(draft)
     this.storage.writeWorkItemImprovement(draft)
     return draft
   }

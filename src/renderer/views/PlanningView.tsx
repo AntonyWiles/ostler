@@ -51,6 +51,12 @@ export function PlanningView() {
   const [boardPriority, setBoardPriority] = useState<PlanningPriority | 'all'>('all')
   const [boardMilestoneId, setBoardMilestoneId] = useState('all')
   const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
+  const [handoffCopied, setHandoffCopied] = useState(false)
+  const [workItemMenu, setWorkItemMenu] = useState<{
+    itemId: string
+    x: number
+    y: number
+  } | null>(null)
 
   const [goalTitle, setGoalTitle] = useState('')
   const [goalOutcome, setGoalOutcome] = useState('')
@@ -136,6 +142,22 @@ export function PlanningView() {
       }),
     [projectId]
   )
+
+  useEffect(() => {
+    if (!workItemMenu) return
+    const close = () => setWorkItemMenu(null)
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    window.addEventListener('click', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [workItemMenu])
 
   const milestoneNames = useMemo(
     () => new Map(milestones.map((milestone) => [milestone.id, milestone.name])),
@@ -265,6 +287,25 @@ export function PlanningView() {
     } catch (improvementError) {
       setError(
         improvementError instanceof Error ? improvementError.message : 'Failed to improve work item'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const improveSpecificWorkItem = async (item: PlanningWorkItem) => {
+    openWorkItem(item)
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
+      if (!result.ok) throw new Error(result.error)
+      setAiWorkItemDraft(result.value)
+    } catch (improvementError) {
+      setError(
+        improvementError instanceof Error
+          ? improvementError.message
+          : 'Failed to improve the work item'
       )
     } finally {
       setBusy(false)
@@ -424,6 +465,42 @@ export function PlanningView() {
     }
   }
 
+  const deleteWorkItem = async (item: PlanningWorkItem) => {
+    if (item.linkedHarnessTaskId) {
+      setError('Linked agent work cannot be deleted; cancel its execution handoff first.')
+      return
+    }
+    if (!confirm(`Delete "${item.title}"?\n\nThis removes the planning record permanently.`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+      if (!result.ok) throw new Error(result.error)
+      setWorkItems((current) => current.filter((candidate) => candidate.id !== item.id))
+      if (selectedWorkItemId === item.id) closeWorkItem()
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete work item')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
+      if (!result.ok) throw new Error(result.error)
+      setWorkItems((current) =>
+        current.map((candidate) => (candidate.id === result.value.id ? result.value : candidate))
+      )
+    } catch (assignError) {
+      setError(assignError instanceof Error ? assignError.message : 'Failed to assign milestone')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const setGoalStatus = async (goal: PlanningGoal, status: PlanningGoalStatus) => {
     setBusy(true)
     setError(null)
@@ -552,6 +629,18 @@ export function PlanningView() {
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
 
   const selectedProject = projects.find((project) => project.id === projectId)
+
+  const copyAgentHandoff = async (item: PlanningWorkItem) => {
+    setError(null)
+    const result = await window.nexusAPI.getPlanningAgentHandoff(item.projectId, item.id)
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    await navigator.clipboard.writeText(result.value)
+    setHandoffCopied(true)
+    setTimeout(() => setHandoffCopied(false), 2000)
+  }
   const readyNow = workItems.filter(
     (item) =>
       projectedStatus(item) === 'ready' && !item.linkedHarnessTaskId && dependenciesComplete(item)
@@ -1167,6 +1256,14 @@ export function PlanningView() {
                             className={`nexus-planning-card${draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}`}
                             key={item.id}
                             draggable={!busy && item.linkedHarnessTaskId === null}
+                            onContextMenu={(event) => {
+                              event.preventDefault()
+                              setWorkItemMenu({
+                                itemId: item.id,
+                                x: event.clientX,
+                                y: event.clientY
+                              })
+                            }}
                             onDragStart={(event) => {
                               setDraggingWorkItemId(item.id)
                               event.dataTransfer.effectAllowed = 'move'
@@ -1186,6 +1283,48 @@ export function PlanningView() {
                               {item.milestoneId && (
                                 <span>{milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
                               )}
+                              <div className="nexus-planning-card-glyphs">
+                                {projectedStatus(item) !== 'done' && !item.linkedHarnessTaskId && (
+                                  <button
+                                    title="Mark done"
+                                    aria-label={`Mark ${item.title} done`}
+                                    onClick={() => void moveWorkItem(item, 'done')}
+                                  >
+                                    ✓
+                                  </button>
+                                )}
+                                <button
+                                  title="Edit with AI"
+                                  aria-label={`Edit ${item.title} with AI`}
+                                  onClick={() => void improveSpecificWorkItem(item)}
+                                >
+                                  ✦
+                                </button>
+                                <button
+                                  title="More actions"
+                                  aria-label={`More actions for ${item.title}`}
+                                  onClick={(event) => {
+                                    const rect = event.currentTarget.getBoundingClientRect()
+                                    setWorkItemMenu({
+                                      itemId: item.id,
+                                      x: rect.right,
+                                      y: rect.bottom
+                                    })
+                                  }}
+                                >
+                                  ⋯
+                                </button>
+                                {!item.linkedHarnessTaskId && (
+                                  <button
+                                    className="danger"
+                                    title="Delete"
+                                    aria-label={`Delete ${item.title}`}
+                                    onClick={() => void deleteWorkItem(item)}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
                             </div>
                             <h3>
                               <button type="button" onClick={() => openWorkItem(item)}>
@@ -1277,6 +1416,95 @@ export function PlanningView() {
           )}
         </>
       )}
+
+      {workItemMenu &&
+        (() => {
+          const item = workItemsById.get(workItemMenu.itemId)
+          if (!item) return null
+          return (
+            <div
+              className="nexus-planning-context-menu"
+              role="menu"
+              style={{
+                left: Math.min(workItemMenu.x, window.innerWidth - 260),
+                top: Math.min(workItemMenu.y, window.innerHeight - 420)
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setWorkItemMenu(null)
+                  openWorkItem(item)
+                }}
+              >
+                Edit details
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setWorkItemMenu(null)
+                  void improveSpecificWorkItem(item)
+                }}
+              >
+                ✦ Edit with AI
+              </button>
+              <div className="nexus-planning-context-label">Move to</div>
+              <div className="nexus-planning-context-grid">
+                {COLUMNS.map((column) => (
+                  <button
+                    key={column.status}
+                    disabled={
+                      busy ||
+                      item.linkedHarnessTaskId !== null ||
+                      projectedStatus(item) === column.status
+                    }
+                    onClick={() => {
+                      setWorkItemMenu(null)
+                      void moveWorkItem(item, column.status)
+                    }}
+                  >
+                    {column.label}
+                  </button>
+                ))}
+              </div>
+              <div className="nexus-planning-context-label">Add to milestone</div>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setWorkItemMenu(null)
+                  void assignWorkItemMilestone(item, null)
+                }}
+              >
+                No milestone
+              </button>
+              {milestones.map((milestone) => (
+                <button
+                  key={milestone.id}
+                  disabled={busy || item.milestoneId === milestone.id}
+                  onClick={() => {
+                    setWorkItemMenu(null)
+                    void assignWorkItemMilestone(item, milestone.id)
+                  }}
+                >
+                  {milestone.name}
+                </button>
+              ))}
+              <div className="nexus-planning-context-separator" />
+              <button
+                className="danger"
+                role="menuitem"
+                disabled={busy || item.linkedHarnessTaskId !== null}
+                onClick={() => {
+                  setWorkItemMenu(null)
+                  void deleteWorkItem(item)
+                }}
+              >
+                × Delete task
+              </button>
+            </div>
+          )
+        })()}
 
       {createMode && (
         <div
@@ -1662,6 +1890,31 @@ export function PlanningView() {
                   {busy ? 'Improving…' : 'Improve with AI'}
                 </button>
               </div>
+              {selectedWorkItem.linkedHarnessTaskId &&
+                harnessState?.taskQueue.some(
+                  (task) =>
+                    task.id === selectedWorkItem.linkedHarnessTaskId &&
+                    task.status === 'pending' &&
+                    !task.reservedBy &&
+                    !task.claimedBy
+                ) && (
+                  <div className="nexus-planning-agent-handoff">
+                    <div>
+                      <strong>External agent handoff</strong>
+                      <span>
+                        Copies the saved task scope, harness URL, and token as one paste-ready
+                        instruction.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void copyAgentHandoff(selectedWorkItem)}
+                    >
+                      {handoffCopied ? 'Copied' : 'Copy prompt + token'}
+                    </button>
+                  </div>
+                )}
               {aiWorkItemDraft && (
                 <section
                   className="nexus-planning-ai-improvement"

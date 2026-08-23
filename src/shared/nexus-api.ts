@@ -371,6 +371,11 @@ export interface ImprovementReview {
   summary: string
   suggestions: ImprovementSuggestion[]
   error: string | null
+  evidenceFingerprint?: string
+  sourceLatestAt?: string | null
+  previousGeneratedAt?: string | null
+  changeSummary?: string
+  outputComparison?: 'first-generation' | 'minor-update' | 'major-update' | 'unchanged'
 }
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
@@ -575,6 +580,41 @@ export interface AIProjectBrief {
   warnings: string[]
 }
 
+export type KnowledgeItemStatus = 'accepted' | 'needs-review' | 'rejected'
+
+export interface ProjectKnowledgeDocument {
+  id: string
+  projectId: string
+  relativePath: string
+  extension: string
+  title: string
+  content: string
+  sizeBytes: number
+  modifiedAt: number
+  indexedAt: number
+  status: KnowledgeItemStatus
+  feedback: string
+}
+
+export interface ProjectKnowledgeState {
+  documents: ProjectKnowledgeDocument[]
+  lastScanAt: number | null
+  summary: AIProjectBrief | null
+}
+
+export interface ProjectKnowledgeScanResult {
+  scanned: number
+  indexed: number
+  skipped: number
+  errors: string[]
+}
+
+export interface ProjectKnowledgeIgnore {
+  projectId: string
+  relativePath: string
+  ignoredAt: number
+}
+
 export interface AIWorkItemImprovement {
   schemaVersion: 1
   promptVersion: 1
@@ -757,12 +797,23 @@ export const IPC_CHANNELS = {
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
+  DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
+  GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
   GENERATE_AI_NEXT_TASKS: 'nexus:generate-ai-next-tasks',
   APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
+  GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
+  GET_PROJECT_KNOWLEDGE: 'nexus:get-project-knowledge',
+  SCAN_PROJECT_KNOWLEDGE: 'nexus:scan-project-knowledge',
+  UPDATE_PROJECT_KNOWLEDGE: 'nexus:update-project-knowledge',
+  GENERATE_KNOWLEDGE_PROMPT: 'nexus:generate-knowledge-prompt',
+  REGENERATE_PROJECT_KNOWLEDGE: 'nexus:regenerate-project-knowledge',
+  GET_PROJECT_KNOWLEDGE_IGNORES: 'nexus:get-project-knowledge-ignores',
+  IGNORE_PROJECT_KNOWLEDGE_FILE: 'nexus:ignore-project-knowledge-file',
+  RESTORE_PROJECT_KNOWLEDGE_FILE: 'nexus:restore-project-knowledge-file',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
 
   // Config
@@ -947,11 +998,13 @@ export interface NexusAPI {
     workItemId: string,
     updates: UpdatePlanningWorkItemInput
   ): Promise<Result<PlanningWorkItem>>
+  deletePlanningWorkItem(workItemId: string): Promise<Result<void>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,
     workItemId: string
   ): Promise<Result<PlanningHarnessHandoff>>
+  getPlanningAgentHandoff(projectId: string, workItemId: string): Promise<Result<string>>
   breakDownPlanningGoal(projectId: string, goalId: string): Promise<Result<AIPlanningDraft>>
   approveAIPlanningDraft(
     projectId: string,
@@ -965,6 +1018,26 @@ export interface NexusAPI {
     suggestions: AINextTaskApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
   generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
+  getAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief | null>>
+  getProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeState>>
+  scanProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeScanResult>>
+  updateProjectKnowledge(
+    projectId: string,
+    documentId: string,
+    updates: { status?: KnowledgeItemStatus; feedback?: string; content?: string }
+  ): Promise<Result<ProjectKnowledgeDocument>>
+  generateKnowledgePrompt(projectId: string, documentId: string): Promise<Result<string>>
+  regenerateProjectKnowledge(
+    projectId: string,
+    documentId: string,
+    instruction: string
+  ): Promise<Result<ProjectKnowledgeDocument>>
+  getProjectKnowledgeIgnores(projectId: string): Promise<Result<ProjectKnowledgeIgnore[]>>
+  ignoreProjectKnowledgeFile(
+    projectId: string,
+    documentId: string
+  ): Promise<Result<ProjectKnowledgeIgnore>>
+  restoreProjectKnowledgeFile(projectId: string, relativePath: string): Promise<Result<void>>
   improvePlanningWorkItem(
     projectId: string,
     workItemId: string

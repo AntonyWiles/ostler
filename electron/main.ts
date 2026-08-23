@@ -12,6 +12,7 @@ import type {
   NexusConfigUpdate,
   PlanningPriority,
   PlanningWorkItem,
+  HarnessTask,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
@@ -29,6 +30,11 @@ import {
 import { HarnessHttpServer } from './services/harness-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
+import { ProjectKnowledgeService } from './services/project-knowledge-service'
+import {
+  assertDestinationProjectOutput,
+  containsNexusSelfManagement
+} from './services/ai-project-boundary'
 import { isWatchedProject } from './paths'
 import * as fs from 'fs'
 
@@ -50,6 +56,7 @@ let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
+let projectKnowledgeService!: ProjectKnowledgeService
 let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
 
 // Lazy-loaded AI service (needs mainWindow)
@@ -973,11 +980,39 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+    try {
+      const item = planningService.getWorkItem(workItemId)
+      if (item.linkedHarnessTaskId) {
+        const project = getProject(item.projectId)
+        const linkedTask = harnessService
+          .getState(project)
+          .taskQueue.find((task) => task.id === item.linkedHarnessTaskId)
+        if (linkedTask && linkedTask.status !== 'cancelled') {
+          throw new Error('Active or queued agent work cannot be deleted; cancel it first')
+        }
+        planningService.clearHarnessHandoff(item.projectId, item.id, item.linkedHarnessTaskId)
+      }
+      planningService.deleteWorkItem(workItemId)
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
   ipcMain.handle(
     IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
     async (_event, projectId: string, workItemId: string) => {
       try {
         const project = getProject(projectId)
+        const sourceItem = planningService.getWorkItem(workItemId)
+        if (sourceItem.origin === 'ai-approved') {
+          assertDestinationProjectOutput({
+            title: sourceItem.title,
+            description: sourceItem.description,
+            acceptanceCriteria: sourceItem.acceptanceCriteria
+          })
+        }
         const workItem = planningService.prepareHarnessHandoff(projectId, workItemId)
         const taskId = workItem.linkedHarnessTaskId
         if (!taskId) throw new Error('Planning work item handoff reservation failed')
@@ -999,6 +1034,40 @@ function registerHandlers(): void {
             )
         notifyHarnessState(project)
         return { ok: true, value: { workItem, task } }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF,
+    async (_event, projectId: string, workItemId: string) => {
+      try {
+        const project = getProject(projectId)
+        const item = planningService.getWorkItem(workItemId)
+        if (item.projectId !== projectId)
+          throw new Error('Planning work item belongs to another project')
+        if (item.origin === 'ai-approved') {
+          assertDestinationProjectOutput({
+            title: item.title,
+            description: item.description,
+            acceptanceCriteria: item.acceptanceCriteria
+          })
+        }
+        if (!item.linkedHarnessTaskId)
+          throw new Error('Queue this work item before copying an agent handoff')
+        const task = harnessService
+          .getState(project)
+          .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
+        if (!task || task.status === 'cancelled')
+          throw new Error('The linked harness task is not available')
+        if (task.status !== 'pending' || task.reservedBy || task.claimedBy)
+          throw new Error('The linked task has already been assigned to an agent')
+        return {
+          ok: true,
+          value: formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port)
+        }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -1044,6 +1113,7 @@ function registerHandlers(): void {
         if (!Array.isArray(suggestions) || suggestions.length === 0) {
           throw new Error('Select at least one AI suggestion')
         }
+        assertDestinationProjectOutput(suggestions)
         const draft = aiPlanningService.getDraft(projectId, goalId)
         const indices = suggestions.map((suggestion) => suggestion.suggestionIndex)
         if (
@@ -1083,7 +1153,18 @@ function registerHandlers(): void {
       const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
       const goals = planningService.listGoals(projectId).slice(0, 25)
       const milestones = planningService.listMilestones(projectId).slice(0, 25)
-      const workItems = planningService.listWorkItems(projectId).slice(0, 100)
+      const workItems = planningService
+        .listWorkItems(projectId)
+        .filter(
+          (item) =>
+            item.origin !== 'ai-approved' ||
+            !containsNexusSelfManagement({
+              title: item.title,
+              description: item.description,
+              acceptanceCriteria: item.acceptanceCriteria
+            })
+        )
+        .slice(0, 100)
       const watchEvents = database.getRecentEvents({ projectId, since, limit: 50 })
       const gitCommits = database
         .getGitEvents(projectId, 40)
@@ -1195,6 +1276,7 @@ function registerHandlers(): void {
         if (!Array.isArray(suggestions) || suggestions.length === 0) {
           throw new Error('Select at least one AI next-task suggestion')
         }
+        assertDestinationProjectOutput(suggestions)
         const draft = aiPlanningService.getNextTasksDraft(projectId, draftId)
         const indices = suggestions.map((suggestion) => suggestion.suggestionIndex)
         if (
@@ -1244,6 +1326,9 @@ function registerHandlers(): void {
       const milestones = planningService.listMilestones(projectId)
       const workItems = planningService.listWorkItems(projectId)
       const harness = harnessService.getState(project)
+      const knowledge = database
+        .getProjectKnowledge(projectId)
+        .filter((item) => item.status !== 'rejected')
       return {
         ok: true,
         value: await aiPlanningService.generateProjectBrief(projectId, project.name, {
@@ -1272,13 +1357,162 @@ function registerHandlers(): void {
               (question) => question.status === 'pending'
             ).length,
             workspaceCapacity: harness.workspaceCapacity
-          }
+          },
+          indexedDocuments: knowledge.slice(0, 40).map((item) => ({
+            source: item.relativePath,
+            reviewStatus: item.status,
+            humanFeedback: item.feedback,
+            excerpt: item.content.slice(0, 2500)
+          }))
         })
       }
     } catch (e) {
       return { ok: false, error: String(e) }
     }
   })
+
+  ipcMain.handle(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: aiPlanningService.getProjectBrief(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      const documents = database.getProjectKnowledge(projectId)
+      return {
+        ok: true,
+        value: {
+          documents,
+          lastScanAt: documents.length
+            ? Math.max(...documents.map((item) => item.indexedAt))
+            : null,
+          summary: aiPlanningService.getProjectBrief(projectId)
+        }
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SCAN_PROJECT_KNOWLEDGE, async (_event, projectId: string) => {
+    try {
+      return { ok: true, value: await projectKnowledgeService.scan(getProject(projectId)) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PROJECT_KNOWLEDGE,
+    async (
+      _event,
+      projectId: string,
+      documentId: string,
+      updates: {
+        status?: 'accepted' | 'needs-review' | 'rejected'
+        feedback?: string
+        content?: string
+      }
+    ) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: database.updateProjectKnowledge(projectId, documentId, updates) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GENERATE_KNOWLEDGE_PROMPT,
+    async (_event, projectId: string, documentId: string) => {
+      try {
+        const project = getProject(projectId)
+        const item = database
+          .getProjectKnowledge(projectId)
+          .find((candidate) => candidate.id === documentId)
+        if (!item) throw new Error('Knowledge document not found')
+        const prompt = [
+          `Project: ${project.name}`,
+          `Source: ${item.relativePath}`,
+          `Review status: ${item.status}`,
+          item.feedback ? `Nexus review feedback: ${item.feedback}` : '',
+          'Engineering task:',
+          `Review and implement the validated intent below. Treat rejected claims as explicitly out of scope.`,
+          item.content
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+        return { ok: true, value: prompt }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.REGENERATE_PROJECT_KNOWLEDGE,
+    async (_event, projectId: string, documentId: string, instruction: string) => {
+      try {
+        getProject(projectId)
+        const item = database
+          .getProjectKnowledge(projectId)
+          .find((candidate) => candidate.id === documentId)
+        if (!item) throw new Error('Knowledge document not found')
+        const content = await aiPlanningService.regenerateKnowledge(item.content, instruction)
+        return {
+          ok: true,
+          value: database.updateProjectKnowledge(projectId, documentId, {
+            content,
+            feedback: instruction,
+            status: 'needs-review'
+          })
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE_IGNORES, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: database.getProjectKnowledgeIgnores(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.IGNORE_PROJECT_KNOWLEDGE_FILE,
+    async (_event, projectId: string, documentId: string) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: database.ignoreProjectKnowledgeFile(projectId, documentId) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.RESTORE_PROJECT_KNOWLEDGE_FILE,
+    async (_event, projectId: string, relativePath: string) => {
+      try {
+        const project = getProject(projectId)
+        validateProjectRelativePath(project, relativePath)
+        database.restoreProjectKnowledgeFile(projectId, relativePath)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
 
   ipcMain.handle(
     IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM,
@@ -1420,6 +1654,31 @@ function formatPlanningTaskDetails(item: PlanningWorkItem): string {
   return sections.filter(Boolean).join('\n\n')
 }
 
+function formatPlanningAgentHandoff(
+  project: WatchedProject,
+  item: PlanningWorkItem,
+  task: HarnessTask,
+  port: number
+): string {
+  const baseUrl = `http://127.0.0.1:${port}/harness/${project.id}`
+  return [
+    'You are an external engineering agent connecting to the Nexus project harness.',
+    `Base URL: ${baseUrl}`,
+    `Authorization: Bearer ${project.harnessToken}`,
+    '',
+    'First call GET /help with the Authorization header and follow the returned API contract.',
+    'Create exactly one session with POST /session/start, save the returned session ID, then claim only the assigned task below using POST /tasks/:taskId/claim. Do not create another task.',
+    '',
+    `Assigned harness task ID: ${task.id}`,
+    `Planning work item ID: ${item.id}`,
+    `Title: ${task.title}`,
+    `Priority: ${task.priority}`,
+    `Saved execution scope:\n${task.details || 'No additional execution scope.'}`,
+    '',
+    'Work only in the isolated workspace returned by session/start. Use the harness question route if blocked. When finished, commit and verify your work, then report completion through the documented session update route.'
+  ].join('\n')
+}
+
 function startImprovementReviews(): void {
   improvementReviewService.start(configStore.getProjects())
 }
@@ -1438,6 +1697,7 @@ app.whenReady().then(async () => {
     configStore.getProjects().map((project) => project.id)
   )
   aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
+  projectKnowledgeService = new ProjectKnowledgeService(database)
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
@@ -1452,6 +1712,71 @@ app.whenReady().then(async () => {
         field: 'improvementReview',
         data: null
       })
+    },
+    (project) => {
+      const harness = harnessService.getState(project)
+      return {
+        planning: {
+          goals: planningService
+            .listGoals(project.id)
+            .map(({ id, title, outcome, status, updatedAt }) => ({
+              id,
+              title,
+              outcome,
+              status,
+              updatedAt
+            })),
+          milestones: planningService
+            .listMilestones(project.id)
+            .map(({ id, name, outcome, status, targetDate, updatedAt }) => ({
+              id,
+              name,
+              outcome,
+              status,
+              targetDate,
+              updatedAt
+            })),
+          workItems: planningService
+            .listWorkItems(project.id)
+            .filter(
+              (item) =>
+                item.origin !== 'ai-approved' ||
+                !containsNexusSelfManagement({
+                  title: item.title,
+                  description: item.description,
+                  acceptanceCriteria: item.acceptanceCriteria
+                })
+            )
+            .map(
+              ({ id, title, description, status, priority, updatedAt, linkedHarnessTaskId }) => ({
+                id,
+                title,
+                description,
+                status,
+                priority,
+                updatedAt,
+                linkedHarnessTaskId
+              })
+            )
+        },
+        knowledge: database
+          .getProjectKnowledge(project.id)
+          .filter((item) => item.status !== 'rejected')
+          .map(({ relativePath, modifiedAt, status, feedback, content }) => ({
+            relativePath,
+            modifiedAt,
+            status,
+            feedback,
+            excerpt: content.slice(0, 1500)
+          })),
+        execution: {
+          activeSessions: harness.activeSessions.length,
+          reviewSessions: harness.reviewSessions.length,
+          queuedTasks: harness.taskQueue.filter((task) => task.status === 'pending').length,
+          unansweredQuestions: harness.questions.filter((question) => question.status === 'pending')
+            .length
+        }
+      }
     }
   )
   harnessHttpServer = new HarnessHttpServer(

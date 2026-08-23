@@ -154,6 +154,16 @@ export class AIStorageService {
     fs.renameSync(tempPath, briefPath)
   }
 
+  readProjectBrief(projectId: string): AIProjectBrief | null {
+    this.validateProjectId(projectId)
+    const briefsDir = this.ensureDirectory('ai', 'project-briefs', projectId)
+    const briefPath = this.resolveWithinRoot(briefsDir, 'latest.json')
+    if (!fs.existsSync(briefPath)) return null
+    if (fs.lstatSync(briefPath).isSymbolicLink())
+      throw new Error('AI storage file must not be a symbolic link')
+    return JSON.parse(fs.readFileSync(briefPath, 'utf8')) as AIProjectBrief
+  }
+
   writeWorkItemImprovement(draft: AIWorkItemImprovement): void {
     this.validateProjectId(draft.projectId)
     if (!/^[a-f0-9-]{36}$/.test(draft.workItemId)) {

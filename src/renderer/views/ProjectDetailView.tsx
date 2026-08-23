@@ -16,7 +16,11 @@ import {
   PlanningMilestone,
   PlanningPriority,
   PlanningWorkItem,
-  PlanningWorkItemStatus
+  PlanningWorkItemStatus,
+  AIProjectBrief,
+  ProjectKnowledgeDocument,
+  ProjectKnowledgeIgnore,
+  ProjectKnowledgeState
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { ProjectNotesChat } from '../components/ProjectNotesChat'
@@ -35,7 +39,7 @@ const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] 
 type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete' | 'cancelled'
 
 const HARNESS_TASK_FILTERS: { value: HarnessTaskStage | 'all'; label: string }[] = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'Open' },
   { value: 'queued', label: 'Queued' },
   { value: 'starting', label: 'Starting' },
   { value: 'claimed', label: 'In progress' },
@@ -76,6 +80,15 @@ export function ProjectDetailView() {
   const [improvementReview, setImprovementReview] = useState<ImprovementReview | null>(null)
   const [planningMilestones, setPlanningMilestones] = useState<PlanningMilestone[]>([])
   const [planningWorkItems, setPlanningWorkItems] = useState<PlanningWorkItem[]>([])
+  const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
+  const [knowledge, setKnowledge] = useState<ProjectKnowledgeState | null>(null)
+  const [selectedKnowledgeId, setSelectedKnowledgeId] = useState<string | null>(null)
+  const [knowledgeBusy, setKnowledgeBusy] = useState(false)
+  const [knowledgeError, setKnowledgeError] = useState<string | null>(null)
+  const [knowledgeFeedback, setKnowledgeFeedback] = useState('')
+  const [knowledgeIgnores, setKnowledgeIgnores] = useState<ProjectKnowledgeIgnore[]>([])
+  const [ignoreKnowledgeTarget, setIgnoreKnowledgeTarget] =
+    useState<ProjectKnowledgeDocument | null>(null)
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -97,6 +110,12 @@ export function ProjectDetailView() {
   const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
   const [startedSessionPrompt, setStartedSessionPrompt] = useState<string | null>(null)
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
+  const [agentTaskMenu, setAgentTaskMenu] = useState<{
+    kind: 'planning' | 'execution'
+    id: string
+    x: number
+    y: number
+  } | null>(null)
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [annotationDrafts, setAnnotationDrafts] = useState<Record<string, string>>({})
@@ -105,9 +124,9 @@ export function ProjectDetailView() {
     taskName: string
     taskDescription: string
   } | null>(null)
-  const [activeTab, setActiveTab] = useState<'overview' | 'agents' | 'insights' | 'activity'>(
-    'overview'
-  )
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'agents' | 'knowledge' | 'insights' | 'activity'
+  >('overview')
   const [planningTaskTitle, setPlanningTaskTitle] = useState('')
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
   const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
@@ -189,6 +208,22 @@ export function ProjectDetailView() {
       if (milestonesRes.ok) setPlanningMilestones(milestonesRes.value)
       if (workItemsRes.ok) setPlanningWorkItems(workItemsRes.value)
 
+      if (
+        typeof window.nexusAPI.getAIProjectBrief === 'function' &&
+        typeof window.nexusAPI.getProjectKnowledge === 'function'
+      ) {
+        const [briefRes, knowledgeRes, ignoresRes] = await Promise.all([
+          window.nexusAPI.getAIProjectBrief(id),
+          window.nexusAPI.getProjectKnowledge(id),
+          typeof window.nexusAPI.getProjectKnowledgeIgnores === 'function'
+            ? window.nexusAPI.getProjectKnowledgeIgnores(id)
+            : Promise.resolve({ ok: true as const, value: [] })
+        ])
+        if (briefRes.ok) setProjectBrief(briefRes.value)
+        if (knowledgeRes.ok) setKnowledge(knowledgeRes.value)
+        if (ignoresRes.ok) setKnowledgeIgnores(ignoresRes.value)
+      }
+
       const configRes = await window.nexusAPI.getConfig()
       if (configRes.ok) {
         setHarnessPort(configRes.value.harness.port)
@@ -206,6 +241,22 @@ export function ProjectDetailView() {
     }
   }, [id, loadProjectData])
 
+  useEffect(() => {
+    if (!agentTaskMenu) return
+    const close = () => setAgentTaskMenu(null)
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    window.addEventListener('click', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('keydown', escape)
+    }
+  }, [agentTaskMenu])
+
   const handleSaveNotes = async () => {
     if (project) {
       const res = await window.nexusAPI.updateProject(project.id, { notes })
@@ -221,6 +272,148 @@ export function ProjectDetailView() {
     if (project) {
       window.nexusAPI.openInExplorer(project.path)
     }
+  }
+
+  const scanKnowledge = async () => {
+    if (!id) return
+    if (typeof window.nexusAPI.scanProjectKnowledge !== 'function') {
+      setKnowledgeError(
+        'Nexus was updated while this window was open. Fully restart the desktop app to load the new document scanner.'
+      )
+      return
+    }
+    setKnowledgeBusy(true)
+    setKnowledgeError(null)
+    try {
+      const result = await window.nexusAPI.scanProjectKnowledge(id)
+      if (!result.ok) throw new Error(result.error)
+      const refreshed = await window.nexusAPI.getProjectKnowledge(id)
+      if (refreshed.ok) setKnowledge(refreshed.value)
+      if (result.value.errors.length)
+        setKnowledgeError(
+          `${result.value.indexed} documents indexed; ${result.value.errors.length} could not be read.`
+        )
+    } catch (error) {
+      setKnowledgeError(error instanceof Error ? error.message : 'Document scan failed')
+    } finally {
+      setKnowledgeBusy(false)
+    }
+  }
+
+  const reviewKnowledge = async (
+    document: ProjectKnowledgeDocument,
+    status: ProjectKnowledgeDocument['status']
+  ) => {
+    if (!id) return
+    if (typeof window.nexusAPI.updateProjectKnowledge !== 'function') {
+      setKnowledgeError('Fully restart Nexus to load the updated Knowledge controls.')
+      return
+    }
+    const result = await window.nexusAPI.updateProjectKnowledge(id, document.id, {
+      status,
+      feedback: knowledgeFeedback
+    })
+    if (!result.ok) {
+      setKnowledgeError(result.error)
+      return
+    }
+    setKnowledge((current) =>
+      current
+        ? {
+            ...current,
+            documents: current.documents.map((item) =>
+              item.id === result.value.id ? result.value : item
+            )
+          }
+        : current
+    )
+  }
+
+  const copyEngineeringPrompt = async (document: ProjectKnowledgeDocument) => {
+    if (!id) return
+    if (typeof window.nexusAPI.generateKnowledgePrompt !== 'function') {
+      setKnowledgeError('Fully restart Nexus to load engineering prompt generation.')
+      return
+    }
+    const result = await window.nexusAPI.generateKnowledgePrompt(id, document.id)
+    if (!result.ok) {
+      setKnowledgeError(result.error)
+      return
+    }
+    await navigator.clipboard.writeText(result.value)
+  }
+
+  const regenerateKnowledge = async (document: ProjectKnowledgeDocument) => {
+    if (!id) return
+    if (typeof window.nexusAPI.regenerateProjectKnowledge !== 'function') {
+      setKnowledgeError('Fully restart Nexus to load AI knowledge regeneration.')
+      return
+    }
+    setKnowledgeBusy(true)
+    setKnowledgeError(null)
+    try {
+      const result = await window.nexusAPI.regenerateProjectKnowledge(
+        id,
+        document.id,
+        knowledgeFeedback
+      )
+      if (!result.ok) throw new Error(result.error)
+      setKnowledge((current) =>
+        current
+          ? {
+              ...current,
+              documents: current.documents.map((item) =>
+                item.id === result.value.id ? result.value : item
+              )
+            }
+          : current
+      )
+    } catch (error) {
+      setKnowledgeError(error instanceof Error ? error.message : 'Could not regenerate knowledge')
+    } finally {
+      setKnowledgeBusy(false)
+    }
+  }
+
+  const confirmIgnoreKnowledge = async () => {
+    if (!id || !ignoreKnowledgeTarget) return
+    if (typeof window.nexusAPI.ignoreProjectKnowledgeFile !== 'function') {
+      setKnowledgeError('Fully restart Nexus to load permanent Knowledge ignores.')
+      return
+    }
+    setKnowledgeBusy(true)
+    const result = await window.nexusAPI.ignoreProjectKnowledgeFile(id, ignoreKnowledgeTarget.id)
+    setKnowledgeBusy(false)
+    if (!result.ok) {
+      setKnowledgeError(result.error)
+      return
+    }
+    setKnowledgeIgnores((current) =>
+      [
+        ...current.filter((item) => item.relativePath !== result.value.relativePath),
+        result.value
+      ].sort((left, right) => left.relativePath.localeCompare(right.relativePath))
+    )
+    setKnowledge((current) =>
+      current
+        ? {
+            ...current,
+            documents: current.documents.filter((item) => item.id !== ignoreKnowledgeTarget.id)
+          }
+        : current
+    )
+    setSelectedKnowledgeId(null)
+    setIgnoreKnowledgeTarget(null)
+  }
+
+  const restoreKnowledgeFile = async (relativePath: string) => {
+    if (!id || typeof window.nexusAPI.restoreProjectKnowledgeFile !== 'function') return
+    const result = await window.nexusAPI.restoreProjectKnowledgeFile(id, relativePath)
+    if (!result.ok) {
+      setKnowledgeError(result.error)
+      return
+    }
+    setKnowledgeIgnores((current) => current.filter((item) => item.relativePath !== relativePath))
   }
 
   const createPlanningTask = async () => {
@@ -403,6 +596,25 @@ export function ProjectDetailView() {
     } finally {
       setPlanningTaskBusy(false)
     }
+  }
+
+  const deletePlanningTask = async (task: PlanningWorkItem) => {
+    if (!confirm(`Delete "${task.title}"?\n\nThis permanently removes the planning record.`)) return
+    const result = await window.nexusAPI.deletePlanningWorkItem(task.id)
+    if (!result.ok) {
+      setPlanningTaskError(result.error)
+      return
+    }
+    setPlanningWorkItems((current) => current.filter((item) => item.id !== task.id))
+  }
+
+  const copyPlanningTaskHandoff = async (task: PlanningWorkItem) => {
+    const result = await window.nexusAPI.getPlanningAgentHandoff(task.projectId, task.id)
+    if (!result.ok) {
+      setPlanningTaskError(result.error)
+      return
+    }
+    await navigator.clipboard.writeText(result.value)
   }
 
   const runHarnessAction = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
@@ -659,6 +871,11 @@ export function ProjectDetailView() {
       ? 'review'
       : 'done'
   }
+  const canDeletePlanningTask = (task: PlanningWorkItem): boolean => {
+    if (!task.linkedHarnessTaskId) return true
+    const linked = harnessState?.taskQueue.find((item) => item.id === task.linkedHarnessTaskId)
+    return !linked || linked.status === 'cancelled'
+  }
   const filteredPlanningTasks = planningWorkItems.filter((task) => {
     const query = planningTaskQuery.trim().toLowerCase()
     return (
@@ -683,7 +900,9 @@ export function ProjectDetailView() {
     HARNESS_TASK_FILTERS.map(({ value }) => [
       value,
       value === 'all'
-        ? (harnessState?.taskQueue.length ?? 0)
+        ? (harnessState?.taskQueue.filter((task) =>
+            ['queued', 'starting', 'claimed'].includes(getHarnessTaskStage(task))
+          ).length ?? 0)
         : (harnessState?.taskQueue.filter((task) => getHarnessTaskStage(task) === value).length ??
           0)
     ])
@@ -695,7 +914,9 @@ export function ProjectDetailView() {
     )
     const priority = linkedWork?.priority ?? task.priority
     return (
-      (harnessTaskFilter === 'all' || getHarnessTaskStage(task) === harnessTaskFilter) &&
+      (harnessTaskFilter === 'all'
+        ? !['complete', 'cancelled'].includes(getHarnessTaskStage(task))
+        : getHarnessTaskStage(task) === harnessTaskFilter) &&
       (harnessTaskPriorityFilter === 'all' || priority === harnessTaskPriorityFilter) &&
       (!query ||
         task.title.toLowerCase().includes(query) ||
@@ -773,6 +994,7 @@ export function ProjectDetailView() {
         {[
           ['overview', 'Overview'],
           ['agents', 'Agents'],
+          ['knowledge', 'Knowledge'],
           ['insights', 'AI review'],
           ['activity', 'Activity']
         ].map(([tab, label]) => (
@@ -810,6 +1032,12 @@ export function ProjectDetailView() {
             <p>Plan and prioritize project tasks, queue ready work, and manage agent execution.</p>
           </>
         )}
+        {activeTab === 'knowledge' && (
+          <>
+            <h2>Knowledge</h2>
+            <p>Read-only document index, review decisions, and engineering handoffs.</p>
+          </>
+        )}
         {activeTab === 'insights' && (
           <>
             <h2>AI review</h2>
@@ -827,167 +1055,373 @@ export function ProjectDetailView() {
       <div className={`nexus-project-detail-grid nexus-project-detail-grid--${activeTab}`}>
         <div className="nexus-project-detail-col-left">
           {activeTab === 'overview' && (
-            <div className="nexus-project-detail-card">
-              <h2>Git Status</h2>
-              {gitState && gitState.isGitRepo ? (
-                <div className="nexus-project-detail-git">
-                  <div className="nexus-project-detail-git-branch">
-                    <span className="nexus-project-detail-icon">ᚠ</span>{' '}
-                    {gitState.currentBranch || 'N/A'}
+            <>
+              <div className="nexus-project-detail-card nexus-project-summary">
+                <div className="nexus-knowledge-toolbar">
+                  <div>
+                    <span className="nexus-project-task-kicker">LATEST AI SUMMARY</span>
+                    <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
                   </div>
+                  <button
+                    className="nexus-project-detail-btn-secondary"
+                    disabled={knowledgeBusy}
+                    onClick={async () => {
+                      if (!id) return
+                      setKnowledgeBusy(true)
+                      const result = await window.nexusAPI.generateAIProjectBrief(id)
+                      if (result.ok) setProjectBrief(result.value)
+                      else setKnowledgeError(result.error)
+                      setKnowledgeBusy(false)
+                    }}
+                  >
+                    {projectBrief ? 'Refresh summary' : 'Generate summary'}
+                  </button>
+                </div>
+                {projectBrief ? (
+                  <>
+                    <p>{projectBrief.summary}</p>
+                    <small>
+                      Generated {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago ·{' '}
+                      {projectBrief.model}
+                    </small>
+                  </>
+                ) : (
+                  <p className="nexus-project-detail-empty">
+                    Generate an evidence-bounded summary from Nexus planning and agent records.
+                  </p>
+                )}
+              </div>
+              <div className="nexus-project-detail-card">
+                <h2>Git Status</h2>
+                {gitState && gitState.isGitRepo ? (
+                  <div className="nexus-project-detail-git">
+                    <div className="nexus-project-detail-git-branch">
+                      <span className="nexus-project-detail-icon">ᚠ</span>{' '}
+                      {gitState.currentBranch || 'N/A'}
+                    </div>
 
-                  <div className="nexus-project-detail-git-stats">
-                    <div className="nexus-project-detail-git-stat">
-                      <span className="label">Modified</span>
-                      <span
-                        className={`value ${gitState.workingTreeStatus.modified > 0 ? 'warning' : ''}`}
-                      >
-                        {gitState.workingTreeStatus.modified}
-                      </span>
+                    <div className="nexus-project-detail-git-stats">
+                      <div className="nexus-project-detail-git-stat">
+                        <span className="label">Modified</span>
+                        <span
+                          className={`value ${gitState.workingTreeStatus.modified > 0 ? 'warning' : ''}`}
+                        >
+                          {gitState.workingTreeStatus.modified}
+                        </span>
+                      </div>
+                      <div className="nexus-project-detail-git-stat">
+                        <span className="label">Untracked</span>
+                        <span
+                          className={`value ${gitState.workingTreeStatus.untracked > 0 ? 'info' : ''}`}
+                        >
+                          {gitState.workingTreeStatus.untracked}
+                        </span>
+                      </div>
+                      <div className="nexus-project-detail-git-stat">
+                        <span className="label">Staged</span>
+                        <span
+                          className={`value ${gitState.workingTreeStatus.staged > 0 ? 'success' : ''}`}
+                        >
+                          {gitState.workingTreeStatus.staged}
+                        </span>
+                      </div>
+                      <div className="nexus-project-detail-git-stat">
+                        <span className="label">Conflicted</span>
+                        <span
+                          className={`value ${gitState.workingTreeStatus.conflicted > 0 ? 'danger' : ''}`}
+                        >
+                          {gitState.workingTreeStatus.conflicted}
+                        </span>
+                      </div>
                     </div>
-                    <div className="nexus-project-detail-git-stat">
-                      <span className="label">Untracked</span>
-                      <span
-                        className={`value ${gitState.workingTreeStatus.untracked > 0 ? 'info' : ''}`}
-                      >
-                        {gitState.workingTreeStatus.untracked}
-                      </span>
-                    </div>
-                    <div className="nexus-project-detail-git-stat">
-                      <span className="label">Staged</span>
-                      <span
-                        className={`value ${gitState.workingTreeStatus.staged > 0 ? 'success' : ''}`}
-                      >
-                        {gitState.workingTreeStatus.staged}
-                      </span>
-                    </div>
-                    <div className="nexus-project-detail-git-stat">
-                      <span className="label">Conflicted</span>
-                      <span
-                        className={`value ${gitState.workingTreeStatus.conflicted > 0 ? 'danger' : ''}`}
-                      >
-                        {gitState.workingTreeStatus.conflicted}
-                      </span>
-                    </div>
+
+                    {recentCommits.length > 0 && (
+                      <div className="nexus-project-detail-commits">
+                        <h3>Recent Commits</h3>
+                        <ul className="nexus-project-detail-commit-list">
+                          {recentCommits.map((c) => (
+                            <li key={c.hash}>
+                              <span className="nexus-project-detail-commit-hash">
+                                {c.abbreviatedHash || c.hash.substring(0, 7)}
+                              </span>
+                              <span className="nexus-project-detail-commit-msg" title={c.message}>
+                                {c.message}
+                              </span>
+                              <span className="nexus-project-detail-commit-time">
+                                {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
+                ) : (
+                  <p className="nexus-project-detail-empty">No Git repository detected.</p>
+                )}
+              </div>
+            </>
+          )}
 
-                  {recentCommits.length > 0 && (
-                    <div className="nexus-project-detail-commits">
-                      <h3>Recent Commits</h3>
-                      <ul className="nexus-project-detail-commit-list">
-                        {recentCommits.map((c) => (
-                          <li key={c.hash}>
-                            <span className="nexus-project-detail-commit-hash">
-                              {c.abbreviatedHash || c.hash.substring(0, 7)}
+          {activeTab === 'knowledge' &&
+            (() => {
+              const selected =
+                knowledge?.documents.find((item) => item.id === selectedKnowledgeId) ??
+                knowledge?.documents[0]
+              return (
+                <div className="nexus-project-detail-card nexus-knowledge-card">
+                  <div className="nexus-knowledge-toolbar">
+                    <div>
+                      <h2>Project documents</h2>
+                      <p>{knowledge?.documents.length ?? 0} indexed · text/document formats only</p>
+                    </div>
+                    <button
+                      className="nexus-project-detail-btn-primary"
+                      disabled={knowledgeBusy}
+                      onClick={() => void scanKnowledge()}
+                    >
+                      {knowledgeBusy ? 'Scanning…' : 'Scan documents'}
+                    </button>
+                  </div>
+                  <p className="nexus-knowledge-safety">
+                    Reads MD, MDX, TXT, CSV, TSV, PDF, JSON, YAML, RST and AsciiDoc up to 5 MB.
+                    Code, styles, dependencies, build output and symlinks are excluded.
+                  </p>
+                  {knowledgeError && (
+                    <div className="nexus-project-tasks-error">{knowledgeError}</div>
+                  )}
+                  <div className="nexus-knowledge-browser">
+                    <nav className="nexus-knowledge-files" aria-label="Indexed project documents">
+                      {knowledge?.documents.map((item) => (
+                        <button
+                          key={item.id}
+                          className={selected?.id === item.id ? 'active' : ''}
+                          onClick={() => {
+                            setSelectedKnowledgeId(item.id)
+                            setKnowledgeFeedback(item.feedback)
+                          }}
+                        >
+                          <span>{item.relativePath}</span>
+                          <small>{item.status}</small>
+                        </button>
+                      ))}
+                      {!knowledge?.documents.length && <p>No documents indexed yet.</p>}
+                    </nav>
+                    <section className="nexus-knowledge-viewer">
+                      {selected ? (
+                        <>
+                          <header>
+                            <div>
+                              <h3>{selected.title}</h3>
+                              <small>
+                                {selected.relativePath} · {(selected.sizeBytes / 1024).toFixed(1)}{' '}
+                                KB
+                              </small>
+                            </div>
+                            <span className={`nexus-knowledge-status ${selected.status}`}>
+                              {selected.status}
                             </span>
-                            <span className="nexus-project-detail-commit-msg" title={c.message}>
-                              {c.message}
-                            </span>
-                            <span className="nexus-project-detail-commit-time">
-                              {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
-                            </span>
+                          </header>
+                          <pre>{selected.content}</pre>
+                          <label>
+                            Tell Nexus what to change or remember
+                            <textarea
+                              value={knowledgeFeedback}
+                              onChange={(event) => setKnowledgeFeedback(event.target.value)}
+                              placeholder="This idea is wrong because… / Keep this, but remove…"
+                            />
+                          </label>
+                          <div className="nexus-knowledge-actions">
+                            <button onClick={() => void reviewKnowledge(selected, 'rejected')}>
+                              Reject
+                            </button>
+                            <button onClick={() => void reviewKnowledge(selected, 'needs-review')}>
+                              Save feedback
+                            </button>
+                            <button onClick={() => void reviewKnowledge(selected, 'accepted')}>
+                              Accept
+                            </button>
+                            <button
+                              disabled={knowledgeBusy || !knowledgeFeedback.trim()}
+                              onClick={() => void regenerateKnowledge(selected)}
+                            >
+                              {knowledgeBusy ? 'Regenerating…' : 'Regenerate with feedback'}
+                            </button>
+                            <button
+                              className="nexus-project-detail-btn-primary"
+                              onClick={() => void copyEngineeringPrompt(selected)}
+                            >
+                              Copy engineering prompt
+                            </button>
+                            <button
+                              className="nexus-knowledge-ignore-button"
+                              onClick={() => setIgnoreKnowledgeTarget(selected)}
+                            >
+                              Ignore file...
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <p>Select a document to review it.</p>
+                      )}
+                    </section>
+                  </div>
+                  <details className="nexus-knowledge-ignores">
+                    <summary>Ignored files ({knowledgeIgnores.length})</summary>
+                    {knowledgeIgnores.length ? (
+                      <ul>
+                        {knowledgeIgnores.map((item) => (
+                          <li key={item.relativePath}>
+                            <span>{item.relativePath}</span>
+                            <button onClick={() => void restoreKnowledgeFile(item.relativePath)}>
+                              Restore
+                            </button>
                           </li>
                         ))}
                       </ul>
-                    </div>
-                  )}
+                    ) : (
+                      <p>No files are permanently ignored.</p>
+                    )}
+                  </details>
                 </div>
-              ) : (
-                <p className="nexus-project-detail-empty">No Git repository detected.</p>
-              )}
+              )
+            })()}
+
+          {ignoreKnowledgeTarget && (
+            <div
+              className="nexus-project-detail-modal-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !knowledgeBusy)
+                  setIgnoreKnowledgeTarget(null)
+              }}
+            >
+              <div
+                className="nexus-project-detail-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="ignore-knowledge-title"
+              >
+                <h2 id="ignore-knowledge-title">Ignore this file?</h2>
+                <p>
+                  <strong>{ignoreKnowledgeTarget.relativePath}</strong> will be removed from
+                  Knowledge and skipped by every future scan. The source file will not be changed or
+                  deleted.
+                </p>
+                <p>You can restore it later from the ignored-files list.</p>
+                <div className="nexus-project-detail-modal-actions">
+                  <button disabled={knowledgeBusy} onClick={() => setIgnoreKnowledgeTarget(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    disabled={knowledgeBusy}
+                    className="nexus-harness-danger"
+                    onClick={() => void confirmIgnoreKnowledge()}
+                  >
+                    {knowledgeBusy ? 'Ignoring...' : 'Ignore forever'}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
           {activeTab === 'agents' && (
             <div className="nexus-project-detail-card nexus-project-tasks">
-              <section className="nexus-next-tasks-launch" aria-label="Nexus AI next task planner">
-                <div>
-                  <span className="nexus-project-task-kicker">NEXUS AI PLANNER</span>
-                  <h2>Draft the next five tasks</h2>
-                  <p>
-                    Uses this project's Nexus planning, activity, Git, and agent-event database
-                    records. Review and edit everything before any project work is created.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="nexus-project-detail-btn-primary"
-                  disabled={nextTasksBusy}
-                  onClick={() => void generateNextTasks()}
+              <details className="nexus-agent-task-creation">
+                <summary>Add or generate project tasks</summary>
+                <section
+                  className="nexus-next-tasks-launch"
+                  aria-label="Nexus AI next task planner"
                 >
-                  {nextTasksBusy && !nextTasksDraft ? 'Reading database...' : 'Draft next 5 tasks'}
-                </button>
-              </section>
-              {nextTasksError && !nextTasksDraft && (
-                <div className="nexus-project-tasks-error" role="alert">
-                  {nextTasksError}
-                </div>
-              )}
-              {planningTaskError && (
-                <div className="nexus-project-tasks-error" role="alert">
-                  {planningTaskError}
-                </div>
-              )}
-              <section className="nexus-project-task-create" aria-label="Create project task">
-                <div>
-                  <span className="nexus-project-task-kicker">QUICK ADD</span>
-                  <h2>Add project work</h2>
-                </div>
-                <input
-                  value={planningTaskTitle}
-                  onChange={(event) => setPlanningTaskTitle(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') void createPlanningTask()
-                  }}
-                  placeholder="What needs to be done?"
-                  aria-label="Project task title"
-                />
-                <select
-                  aria-label="New project task status"
-                  value={planningTaskStatus}
-                  onChange={(event) =>
-                    setPlanningTaskStatus(event.target.value as PlanningWorkItemStatus)
-                  }
-                >
-                  {PROJECT_TASK_STATUSES.map((status) => (
-                    <option key={status.value} value={status.value}>
-                      {status.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="New project task priority"
-                  value={planningTaskPriority}
-                  onChange={(event) =>
-                    setPlanningTaskPriority(event.target.value as PlanningPriority)
-                  }
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
-                <select
-                  aria-label="New project task milestone"
-                  value={planningTaskMilestoneId}
-                  onChange={(event) => setPlanningTaskMilestoneId(event.target.value)}
-                >
-                  <option value="">No milestone</option>
-                  {planningMilestones.map((milestone) => (
-                    <option key={milestone.id} value={milestone.id}>
-                      {milestone.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="nexus-project-detail-btn-primary"
-                  disabled={planningTaskBusy || !planningTaskTitle.trim()}
-                  onClick={() => void createPlanningTask()}
-                >
-                  Add task
-                </button>
-              </section>
+                  <div>
+                    <span className="nexus-project-task-kicker">NEXUS AI PLANNER</span>
+                    <h2>Draft the next five tasks</h2>
+                    <p>
+                      Uses this project's Nexus planning, activity, Git, and agent-event database
+                      records. Review and edit everything before any project work is created.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="nexus-project-detail-btn-primary"
+                    disabled={nextTasksBusy}
+                    onClick={() => void generateNextTasks()}
+                  >
+                    {nextTasksBusy && !nextTasksDraft
+                      ? 'Reading database...'
+                      : 'Draft next 5 tasks'}
+                  </button>
+                </section>
+                {nextTasksError && !nextTasksDraft && (
+                  <div className="nexus-project-tasks-error" role="alert">
+                    {nextTasksError}
+                  </div>
+                )}
+                {planningTaskError && (
+                  <div className="nexus-project-tasks-error" role="alert">
+                    {planningTaskError}
+                  </div>
+                )}
+                <section className="nexus-project-task-create" aria-label="Create project task">
+                  <div>
+                    <span className="nexus-project-task-kicker">QUICK ADD</span>
+                    <h2>Add project work</h2>
+                  </div>
+                  <input
+                    value={planningTaskTitle}
+                    onChange={(event) => setPlanningTaskTitle(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void createPlanningTask()
+                    }}
+                    placeholder="What needs to be done?"
+                    aria-label="Project task title"
+                  />
+                  <select
+                    aria-label="New project task status"
+                    value={planningTaskStatus}
+                    onChange={(event) =>
+                      setPlanningTaskStatus(event.target.value as PlanningWorkItemStatus)
+                    }
+                  >
+                    {PROJECT_TASK_STATUSES.map((status) => (
+                      <option key={status.value} value={status.value}>
+                        {status.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="New project task priority"
+                    value={planningTaskPriority}
+                    onChange={(event) =>
+                      setPlanningTaskPriority(event.target.value as PlanningPriority)
+                    }
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                  </select>
+                  <select
+                    aria-label="New project task milestone"
+                    value={planningTaskMilestoneId}
+                    onChange={(event) => setPlanningTaskMilestoneId(event.target.value)}
+                  >
+                    <option value="">No milestone</option>
+                    {planningMilestones.map((milestone) => (
+                      <option key={milestone.id} value={milestone.id}>
+                        {milestone.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="nexus-project-detail-btn-primary"
+                    disabled={planningTaskBusy || !planningTaskTitle.trim()}
+                    onClick={() => void createPlanningTask()}
+                  >
+                    Add task
+                  </button>
+                </section>
+              </details>
 
               <div className="nexus-project-task-summary">
                 {PROJECT_TASK_STATUSES.map((status) => (
@@ -1049,6 +1483,15 @@ export function ProjectDetailView() {
                     <article
                       key={task.id}
                       className={`nexus-project-task nexus-project-task--${status}`}
+                      onContextMenu={(event) => {
+                        event.preventDefault()
+                        setAgentTaskMenu({
+                          kind: 'planning',
+                          id: task.id,
+                          x: event.clientX,
+                          y: event.clientY
+                        })
+                      }}
                     >
                       <button
                         type="button"
@@ -1076,6 +1519,69 @@ export function ProjectDetailView() {
                         </span>
                       </button>
                       <div className="nexus-project-task-actions">
+                        <div className="nexus-agent-task-glyphs">
+                          {status !== 'done' && !task.linkedHarnessTaskId && (
+                            <button
+                              title="Mark done"
+                              aria-label={`Mark ${task.title} done`}
+                              onClick={() => void updatePlanningTask(task, { status: 'done' })}
+                            >
+                              ✓
+                            </button>
+                          )}
+                          <button
+                            title="Edit task"
+                            aria-label={`Edit ${task.title}`}
+                            onClick={() => openPlanningTask(task)}
+                          >
+                            ✎
+                          </button>
+                          {task.status === 'ready' &&
+                            !task.linkedHarnessTaskId &&
+                            dependenciesComplete && (
+                              <button
+                                title="Queue for agent"
+                                aria-label={`Queue ${task.title}`}
+                                onClick={() => void queuePlanningTask(task)}
+                              >
+                                ▶
+                              </button>
+                            )}
+                          {task.linkedHarnessTaskId && (
+                            <button
+                              title="Copy prompt and token"
+                              aria-label={`Copy agent handoff for ${task.title}`}
+                              onClick={() => void copyPlanningTaskHandoff(task)}
+                            >
+                              ⧉
+                            </button>
+                          )}
+                          <button
+                            title="More actions"
+                            aria-label={`More actions for ${task.title}`}
+                            onClick={(event) => {
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              setAgentTaskMenu({
+                                kind: 'planning',
+                                id: task.id,
+                                x: rect.right,
+                                y: rect.bottom
+                              })
+                            }}
+                          >
+                            ⋯
+                          </button>
+                          {canDeletePlanningTask(task) && (
+                            <button
+                              className="danger"
+                              title="Delete task"
+                              aria-label={`Delete ${task.title}`}
+                              onClick={() => void deletePlanningTask(task)}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
                         <select
                           aria-label={`Project task status ${task.title}`}
                           value={status}
@@ -1539,8 +2045,11 @@ export function ProjectDetailView() {
                   <p className="nexus-project-detail-harness-error">{harnessError}</p>
                 )}
 
-                <div className="nexus-project-detail-agent-section">
-                  <h3>Start queued task</h3>
+                <details
+                  className="nexus-project-detail-agent-section nexus-agent-launch-disclosure"
+                  open={startedSessionPrompt ? true : undefined}
+                >
+                  <summary>Start an isolated agent workspace</summary>
                   <p
                     className="nexus-project-detail-harness-help"
                     style={{ margin: '-4px 0 10px' }}
@@ -1591,7 +2100,7 @@ export function ProjectDetailView() {
                       </button>
                     </div>
                   )}
-                </div>
+                </details>
 
                 <section
                   className="nexus-project-detail-agent-section nexus-execution-queue"
@@ -1700,6 +2209,15 @@ export function ProjectDetailView() {
                             key={task.id}
                             className={`nexus-execution-task nexus-execution-task--${stage}${draggedHarnessTaskId === task.id ? ' nexus-execution-task--dragging' : ''}`}
                             draggable={stage === 'queued' && !harnessBusy}
+                            onContextMenu={(event) => {
+                              event.preventDefault()
+                              setAgentTaskMenu({
+                                kind: 'execution',
+                                id: task.id,
+                                x: event.clientX,
+                                y: event.clientY
+                              })
+                            }}
                             onDragStart={(event) => {
                               if (stage !== 'queued') return
                               setDraggedHarnessTaskId(task.id)
@@ -1800,6 +2318,52 @@ export function ProjectDetailView() {
                             </div>
 
                             <div className="nexus-execution-task-actions">
+                              <div className="nexus-agent-task-glyphs">
+                                {stage === 'queued' && queuePosition === 0 && (
+                                  <button
+                                    title="Start task"
+                                    aria-label={`Start ${task.title}`}
+                                    disabled={harnessBusy || workspaceSlotsFull}
+                                    onClick={startSandboxedSession}
+                                  >
+                                    ▶
+                                  </button>
+                                )}
+                                {linkedWork && stage === 'queued' && (
+                                  <button
+                                    title="Copy prompt and token"
+                                    aria-label={`Copy handoff for ${task.title}`}
+                                    onClick={() => void copyPlanningTaskHandoff(linkedWork)}
+                                  >
+                                    ⧉
+                                  </button>
+                                )}
+                                <button
+                                  title="More actions"
+                                  aria-label={`More actions for ${task.title}`}
+                                  onClick={(event) => {
+                                    const rect = event.currentTarget.getBoundingClientRect()
+                                    setAgentTaskMenu({
+                                      kind: 'execution',
+                                      id: task.id,
+                                      x: rect.right,
+                                      y: rect.bottom
+                                    })
+                                  }}
+                                >
+                                  ⋯
+                                </button>
+                                {stage === 'queued' && (
+                                  <button
+                                    className="danger"
+                                    title="Cancel task"
+                                    aria-label={`Cancel ${task.title}`}
+                                    onClick={() => void cancelHarnessTask(task)}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
                               {stage === 'queued' && (
                                 <div className="nexus-execution-task-order-actions">
                                   <button
@@ -2488,6 +3052,17 @@ export function ProjectDetailView() {
                     Generated {formatDistanceToNow(new Date(improvementReview.generatedAt))} ago ·
                     evidence since {format(new Date(improvementReview.evidenceWindowStart), 'PP')}
                   </p>
+                  {improvementReview.changeSummary && (
+                    <p className="nexus-improvement-review-meta">
+                      {improvementReview.changeSummary}
+                      {improvementReview.sourceLatestAt
+                        ? ` Latest source evidence ${formatDistanceToNow(new Date(improvementReview.sourceLatestAt))} ago.`
+                        : ' No dated source changes were found.'}
+                      {improvementReview.outputComparison
+                        ? ` Output comparison: ${improvementReview.outputComparison.replace('-', ' ')}.`
+                        : ''}
+                    </p>
+                  )}
                   {improvementReview.error ? (
                     <p className="nexus-project-detail-harness-error">{improvementReview.error}</p>
                   ) : improvementReview.suggestions.length === 0 ? (
@@ -2740,6 +3315,211 @@ export function ProjectDetailView() {
           )}
         </div>
       </div>
+      {agentTaskMenu &&
+        (() => {
+          const planningTask =
+            agentTaskMenu.kind === 'planning'
+              ? planningWorkItems.find((item) => item.id === agentTaskMenu.id)
+              : null
+          const executionTask =
+            agentTaskMenu.kind === 'execution'
+              ? harnessState?.taskQueue.find((item) => item.id === agentTaskMenu.id)
+              : null
+          if (!planningTask && !executionTask) return null
+          const stage = executionTask ? getHarnessTaskStage(executionTask) : null
+          const linkedWork = executionTask
+            ? planningWorkItems.find(
+                (item) =>
+                  item.linkedHarnessTaskId === executionTask.id ||
+                  item.id === executionTask.planningWorkItemId
+              )
+            : null
+          const queuePosition = executionTask
+            ? runnableHarnessTasks.findIndex((item) => item.id === executionTask.id)
+            : -1
+          return (
+            <div
+              className="nexus-agent-task-menu"
+              role="menu"
+              style={{
+                left: Math.min(agentTaskMenu.x, window.innerWidth - 255),
+                top: Math.min(agentTaskMenu.y, window.innerHeight - 430)
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {planningTask && (
+                <>
+                  <button
+                    onClick={() => {
+                      setAgentTaskMenu(null)
+                      openPlanningTask(planningTask)
+                    }}
+                  >
+                    ✎ Edit details
+                  </button>
+                  <div className="label">Move to</div>
+                  <div className="grid">
+                    {PROJECT_TASK_STATUSES.map((status) => (
+                      <button
+                        key={status.value}
+                        disabled={
+                          planningTaskBusy ||
+                          !!planningTask.linkedHarnessTaskId ||
+                          projectedPlanningTaskStatus(planningTask) === status.value
+                        }
+                        onClick={() => {
+                          setAgentTaskMenu(null)
+                          void updatePlanningTask(planningTask, { status: status.value })
+                        }}
+                      >
+                        {status.label}
+                      </button>
+                    ))}
+                  </div>
+                  {!planningTask.linkedHarnessTaskId && planningTask.status === 'ready' && (
+                    <button
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void queuePlanningTask(planningTask)
+                      }}
+                    >
+                      ▶ Queue for agent
+                    </button>
+                  )}
+                  {planningTask.linkedHarnessTaskId && (
+                    <button
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void copyPlanningTaskHandoff(planningTask)
+                      }}
+                    >
+                      ⧉ Copy prompt + token
+                    </button>
+                  )}
+                  <div className="separator" />
+                  <button
+                    className="danger"
+                    disabled={!canDeletePlanningTask(planningTask)}
+                    onClick={() => {
+                      setAgentTaskMenu(null)
+                      void deletePlanningTask(planningTask)
+                    }}
+                  >
+                    × Delete task
+                  </button>
+                </>
+              )}
+              {executionTask && (
+                <>
+                  {linkedWork && (
+                    <button
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        openPlanningTask(linkedWork)
+                      }}
+                    >
+                      Open linked project task
+                    </button>
+                  )}
+                  {linkedWork && stage === 'queued' && (
+                    <button
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void copyPlanningTaskHandoff(linkedWork)
+                      }}
+                    >
+                      ⧉ Copy prompt + token
+                    </button>
+                  )}
+                  {stage === 'queued' && queuePosition === 0 && (
+                    <button
+                      disabled={workspaceSlotsFull}
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void startSandboxedSession()
+                      }}
+                    >
+                      ▶ Start task
+                    </button>
+                  )}
+                  {stage === 'queued' && (
+                    <>
+                      <div className="label">Queue position</div>
+                      <div className="grid">
+                        <button
+                          disabled={queuePosition <= 0}
+                          onClick={() => {
+                            setAgentTaskMenu(null)
+                            void nudgeHarnessTask(executionTask.id, -1)
+                          }}
+                        >
+                          Move earlier
+                        </button>
+                        <button
+                          disabled={
+                            queuePosition < 0 || queuePosition >= runnableHarnessTasks.length - 1
+                          }
+                          onClick={() => {
+                            setAgentTaskMenu(null)
+                            void nudgeHarnessTask(executionTask.id, 1)
+                          }}
+                        >
+                          Move later
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  <div className="label">Priority</div>
+                  <div className="grid">
+                    {(['critical', 'high', 'medium', 'low'] as PlanningPriority[]).map(
+                      (priority) => (
+                        <button
+                          key={priority}
+                          disabled={
+                            stage === 'cancelled' ||
+                            (linkedWork?.priority ?? executionTask.priority) === priority
+                          }
+                          onClick={() => {
+                            setAgentTaskMenu(null)
+                            void changeHarnessTaskPriority(executionTask, priority)
+                          }}
+                        >
+                          {priority}
+                        </button>
+                      )
+                    )}
+                  </div>
+                  <div className="separator" />
+                  {stage === 'queued' && (
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void cancelHarnessTask(executionTask)
+                      }}
+                    >
+                      × Cancel task
+                    </button>
+                  )}
+                  {stage === 'claimed' && (
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        if (confirm(`Force-release task "${executionTask.title}"?`))
+                          void runHarnessAction(() =>
+                            window.nexusAPI.forceReleaseHarnessTask(id!, executionTask.id)
+                          )
+                      }}
+                    >
+                      Force release
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )
+        })()}
     </div>
   )
 }

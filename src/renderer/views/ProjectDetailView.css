@@ -230,6 +230,32 @@
   padding: 0;
   overflow: hidden;
 }
+.nexus-agent-task-creation {
+  border-bottom: 1px solid var(--border-color, #333);
+}
+.nexus-agent-task-creation > summary {
+  padding: 11px 18px;
+  color: #93c5fd;
+  background: linear-gradient(100deg, rgb(37 99 235 / 10%), transparent 55%);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.nexus-agent-task-creation[open] > summary {
+  border-bottom: 1px solid var(--border-color, #333);
+}
+.nexus-agent-launch-disclosure {
+  padding: 10px 0 !important;
+}
+.nexus-agent-launch-disclosure > summary {
+  color: #93c5fd;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.nexus-agent-launch-disclosure[open] > summary {
+  margin-bottom: 12px;
+}
 
 .nexus-next-tasks-launch {
   display: flex;
@@ -333,7 +359,7 @@
   align-items: baseline;
   justify-content: center;
   gap: 7px;
-  padding: 11px;
+  padding: 7px;
   color: var(--text-secondary, #a0a0a0);
   background: var(--bg-secondary, #252526);
 }
@@ -357,7 +383,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 18px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--border-color, #333);
 }
 
@@ -389,8 +415,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  min-height: 76px;
-  padding: 10px 18px;
+  min-height: 58px;
+  padding: 7px 14px;
   border-bottom: 1px solid var(--border-color, #333);
   border-left: 3px solid transparent;
 }
@@ -475,6 +501,7 @@
   color: var(--text-secondary, #a0a0a0);
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 720px;
 }
 
 .nexus-project-task-copy > span {
@@ -2175,4 +2202,280 @@
 
 .nexus-project-detail-activity-type {
   text-transform: uppercase;
+}
+
+.nexus-project-detail-grid--knowledge .nexus-project-detail-col-left {
+  grid-column: 1 / -1;
+}
+.nexus-project-detail-grid--knowledge .nexus-project-detail-col-right {
+  display: none;
+}
+.nexus-project-summary small,
+.nexus-knowledge-card small {
+  color: var(--text-secondary, #a0a0a0);
+}
+.nexus-knowledge-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 16px;
+}
+.nexus-knowledge-toolbar h2,
+.nexus-knowledge-toolbar p {
+  margin: 0;
+}
+.nexus-knowledge-safety {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+}
+.nexus-knowledge-browser {
+  display: grid;
+  grid-template-columns: minmax(210px, 30%) 1fr;
+  min-height: 540px;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.nexus-knowledge-files {
+  background: var(--bg-input, #272727);
+  border-right: 1px solid var(--border-color, #333);
+  overflow: auto;
+}
+.nexus-knowledge-files > button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-color, #333);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nexus-knowledge-files > button:hover,
+.nexus-knowledge-files > button.active {
+  background: rgba(59, 130, 246, 0.14);
+}
+.nexus-knowledge-files > button span {
+  overflow-wrap: anywhere;
+}
+.nexus-knowledge-files > button small {
+  text-transform: capitalize;
+}
+.nexus-knowledge-files > p {
+  padding: 16px;
+  color: var(--text-secondary, #a0a0a0);
+}
+.nexus-knowledge-viewer {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+.nexus-knowledge-viewer header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nexus-knowledge-viewer h3 {
+  margin: 0 0 4px;
+}
+.nexus-knowledge-viewer pre {
+  flex: 1;
+  max-height: 440px;
+  overflow: auto;
+  margin: 0;
+  padding: 16px;
+  border-radius: 6px;
+  background: #151515;
+  color: #ddd;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.55 ui-monospace,
+    monospace;
+}
+.nexus-knowledge-viewer label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.85rem;
+}
+.nexus-knowledge-viewer textarea {
+  min-height: 82px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 6px;
+  background: var(--bg-input, #272727);
+  color: inherit;
+}
+.nexus-knowledge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nexus-knowledge-actions button {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 5px;
+  background: var(--bg-input, #333);
+  color: inherit;
+  cursor: pointer;
+}
+.nexus-knowledge-status {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #444;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.nexus-knowledge-status.accepted {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+.nexus-knowledge-status.rejected {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+.nexus-knowledge-ignore-button {
+  margin-left: auto;
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  color: #fca5a5 !important;
+}
+.nexus-knowledge-ignores {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 7px;
+}
+.nexus-knowledge-ignores summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.nexus-knowledge-ignores ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nexus-knowledge-ignores li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  background: var(--bg-input, #272727);
+  border-radius: 5px;
+}
+.nexus-knowledge-ignores li span {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: 0.82rem;
+}
+.nexus-knowledge-ignores button {
+  padding: 6px 10px;
+}
+.nexus-agent-task-glyphs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nexus-project-task .nexus-agent-task-glyphs {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.nexus-project-task:hover .nexus-agent-task-glyphs,
+.nexus-project-task:focus-within .nexus-agent-task-glyphs {
+  opacity: 1;
+}
+.nexus-agent-task-glyphs button {
+  min-width: 27px;
+  height: 27px;
+  padding: 0 6px;
+  border: 1px solid var(--border-color, #3c4658);
+  border-radius: 5px;
+  background: var(--bg-input, #263248);
+  color: var(--text-secondary, #aab4c5);
+  cursor: pointer;
+}
+.nexus-agent-task-glyphs button:hover:not(:disabled) {
+  border-color: #60a5fa;
+  color: #fff;
+}
+.nexus-agent-task-glyphs button.danger:hover:not(:disabled) {
+  border-color: #ef4444;
+  color: #f87171;
+}
+.nexus-agent-task-menu {
+  position: fixed;
+  z-index: 1200;
+  width: 250px;
+  max-height: min(430px, calc(100vh - 20px));
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid var(--border-color, #3c4658);
+  border-radius: 8px;
+  background: var(--bg-card, #172033);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+.nexus-agent-task-menu > button,
+.nexus-agent-task-menu .grid button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary, #fff);
+  text-align: left;
+  cursor: pointer;
+  text-transform: capitalize;
+}
+.nexus-agent-task-menu button:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.16);
+}
+.nexus-agent-task-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.nexus-agent-task-menu .danger {
+  color: #f87171;
+}
+.nexus-agent-task-menu .label {
+  padding: 9px 10px 5px;
+  color: var(--text-secondary, #aab4c5);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nexus-agent-task-menu .grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.nexus-agent-task-menu .separator {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--border-color, #3c4658);
+}
+@media (max-width: 900px) {
+  .nexus-knowledge-browser {
+    grid-template-columns: 1fr;
+  }
+  .nexus-knowledge-files {
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color, #333);
+  }
 }

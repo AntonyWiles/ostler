@@ -1,13 +1,18 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CONFIG,
   type ImprovementReview,
   type NexusConfig,
   type WatchedProject
 } from '../../src/shared/nexus-api'
+const chat = vi.fn()
+vi.mock('../../electron/services/ai-provider', () => ({
+  createProvider: () => ({ chat })
+}))
+
 import { ImprovementReviewService } from '../../electron/services/improvement-review-service'
 
 const directories: string[] = []
@@ -49,7 +54,34 @@ afterEach(() => {
     fs.rmSync(directory, { recursive: true, force: true })
 })
 
+beforeEach(() => chat.mockReset())
+
 describe('ImprovementReviewService', () => {
+  it('does not call AI or rewrite a review when meaningful evidence is unchanged', async () => {
+    const dataDir = tempDir()
+    const config: NexusConfig = structuredClone(DEFAULT_CONFIG)
+    config.ai.provider = 'openai'
+    config.ai.apiKey = 'runtime-key'
+    chat.mockReturnValue(
+      (async function* () {
+        yield JSON.stringify({ summary: 'Stable review', suggestions: [] })
+      })()
+    )
+    const service = new ImprovementReviewService(
+      dataDir,
+      database as never,
+      () => config,
+      () => undefined
+    )
+
+    const first = await service.refresh(project)
+    const second = await service.refresh(project)
+
+    expect(chat).toHaveBeenCalledTimes(1)
+    expect(second.generatedAt).toBe(first.generatedAt)
+    expect(second.evidenceFingerprint).toBe(first.evidenceFingerprint)
+  })
+
   it('persists a configuration error only under the Nexus data directory', async () => {
     const dataDir = tempDir()
     const config: NexusConfig = structuredClone(DEFAULT_CONFIG)

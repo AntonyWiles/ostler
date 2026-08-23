@@ -103,6 +103,21 @@ describe('PlanningService', () => {
     })
   })
 
+  it('deletes unlinked work but protects linked agent execution records', () => {
+    const disposable = service.createWorkItem('project-one', { title: 'Discard this' })
+    service.deleteWorkItem(disposable.id)
+    expect(service.listWorkItems('project-one')).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: disposable.id })])
+    )
+
+    const linked = service.createWorkItem('project-one', {
+      title: 'Agent-owned work',
+      status: 'ready'
+    })
+    service.prepareHarnessHandoff('project-one', linked.id)
+    expect(() => service.deleteWorkItem(linked.id)).toThrow(/Linked agent work/)
+  })
+
   it('creates human-approved AI suggestions atomically with attributable origins', () => {
     const approved = service.createAIApprovedWorkItems('project-one', [
       { title: 'First suggested slice', priority: 'high' },

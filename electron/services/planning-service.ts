@@ -477,6 +477,15 @@ export class PlanningService {
     return item
   }
 
+  deleteWorkItem(workItemId: string): void {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    if (current.linkedHarnessTaskId) {
+      throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
+    }
+    this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
+  }
+
   private migrate(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS planning_goals (

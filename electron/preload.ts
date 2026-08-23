@@ -134,8 +134,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM, projectId, input),
   updatePlanningWorkItem: (workItemId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM, workItemId, updates),
+  deletePlanningWorkItem: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, workItemId),
   queuePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
+  getPlanningAgentHandoff: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF, projectId, workItemId),
   breakDownPlanningGoal: (projectId, goalId) =>
     ipcRenderer.invoke(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, projectId, goalId),
   approveAIPlanningDraft: (projectId, goalId, suggestions) =>
@@ -146,6 +150,29 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_NEXT_TASKS, projectId, draftId, suggestions),
   generateAIProjectBrief: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId),
+  getAIProjectBrief: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, projectId),
+  getProjectKnowledge: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, projectId),
+  scanProjectKnowledge: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SCAN_PROJECT_KNOWLEDGE, projectId),
+  updateProjectKnowledge: (projectId, documentId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_KNOWLEDGE, projectId, documentId, updates),
+  generateKnowledgePrompt: (projectId, documentId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_KNOWLEDGE_PROMPT, projectId, documentId),
+  regenerateProjectKnowledge: (projectId, documentId, instruction) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.REGENERATE_PROJECT_KNOWLEDGE,
+      projectId,
+      documentId,
+      instruction
+    ),
+  getProjectKnowledgeIgnores: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE_IGNORES, projectId),
+  ignoreProjectKnowledgeFile: (projectId, documentId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.IGNORE_PROJECT_KNOWLEDGE_FILE, projectId, documentId),
+  restoreProjectKnowledgeFile: (projectId, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PROJECT_KNOWLEDGE_FILE, projectId, relativePath),
   improvePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM, projectId, workItemId),
 
