@@ -611,6 +611,26 @@
   gap: 12px;
 }
 
+.nexus-planning-ai-suggestion-heading input {
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+}
+
+.nexus-planning-ai-suggestion-heading select {
+  width: 105px;
+  flex: 0 0 auto;
+}
+
+.nexus-planning-ai-suggestions textarea {
+  width: 100%;
+  margin-top: 7px;
+  resize: vertical;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .nexus-planning-ai-suggestions p {
   margin-top: 5px;
   color: var(--color-text-secondary);

@@ -394,7 +394,16 @@ export function PlanningView() {
       const result = await window.nexusAPI.approveAIPlanningDraft(
         aiDraft.projectId,
         aiDraft.goalId,
-        selectedSuggestions
+        selectedSuggestions.map((suggestionIndex) => {
+          const suggestion = aiDraft.suggestions[suggestionIndex]
+          return {
+            suggestionIndex,
+            title: suggestion.title,
+            description: suggestion.description,
+            priority: suggestion.priority,
+            acceptanceCriteria: suggestion.acceptanceCriteria
+          }
+        })
       )
       if (!result.ok) throw new Error(result.error)
       setAiDraft(null)
@@ -407,6 +416,22 @@ export function PlanningView() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const updateAiSuggestion = (
+    index: number,
+    update: Partial<AIPlanningDraft['suggestions'][number]>
+  ) => {
+    setAiDraft((current) =>
+      current
+        ? {
+            ...current,
+            suggestions: current.suggestions.map((suggestion, suggestionIndex) =>
+              suggestionIndex === index ? { ...suggestion, ...update } : suggestion
+            )
+          }
+        : current
+    )
   }
 
   const setMilestoneStatus = async (
@@ -973,21 +998,51 @@ export function PlanningView() {
                     />
                     <span>
                       <span className="nexus-planning-ai-suggestion-heading">
-                        <strong>{suggestion.title}</strong>
-                        <span
-                          className={`nexus-planning-priority nexus-planning-priority--${suggestion.priority}`}
+                        <input
+                          aria-label={`Suggestion ${index + 1} title`}
+                          value={suggestion.title}
+                          disabled={busy}
+                          onChange={(event) =>
+                            updateAiSuggestion(index, { title: event.target.value })
+                          }
+                        />
+                        <select
+                          aria-label={`Suggestion ${index + 1} priority`}
+                          value={suggestion.priority}
+                          disabled={busy}
+                          onChange={(event) =>
+                            updateAiSuggestion(index, {
+                              priority: event.target.value as PlanningPriority
+                            })
+                          }
                         >
-                          {suggestion.priority}
-                        </span>
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
+                          <option value="critical">Critical</option>
+                        </select>
                       </span>
-                      <p>{suggestion.description}</p>
-                      {suggestion.acceptanceCriteria.length > 0 && (
-                        <ul>
-                          {suggestion.acceptanceCriteria.map((criterion) => (
-                            <li key={criterion}>{criterion}</li>
-                          ))}
-                        </ul>
-                      )}
+                      <textarea
+                        aria-label={`Suggestion ${index + 1} description`}
+                        value={suggestion.description}
+                        disabled={busy}
+                        rows={3}
+                        onChange={(event) =>
+                          updateAiSuggestion(index, { description: event.target.value })
+                        }
+                      />
+                      <textarea
+                        aria-label={`Suggestion ${index + 1} acceptance criteria`}
+                        value={suggestion.acceptanceCriteria.join('\n')}
+                        disabled={busy}
+                        rows={2}
+                        placeholder="One acceptance criterion per line"
+                        onChange={(event) =>
+                          updateAiSuggestion(index, {
+                            acceptanceCriteria: event.target.value.split('\n')
+                          })
+                        }
+                      />
                       {suggestion.rationale && <small>{suggestion.rationale}</small>}
                       {suggestion.evidence.length > 0 && (
                         <small>Evidence: {suggestion.evidence.join(' · ')}</small>

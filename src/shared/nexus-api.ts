@@ -495,6 +495,14 @@ export interface AIPlanningDraft {
   suggestions: AIPlanningSuggestion[]
 }
 
+export interface AIPlanningSuggestionApproval {
+  suggestionIndex: number
+  title: string
+  description: string
+  priority: PlanningPriority
+  acceptanceCriteria: string[]
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -840,7 +848,7 @@ export interface NexusAPI {
   approveAIPlanningDraft(
     projectId: string,
     goalId: string,
-    suggestionIndices: number[]
+    suggestions: AIPlanningSuggestionApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
 
   // --- Config ---

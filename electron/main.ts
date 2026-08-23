@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  AIPlanningSuggestionApproval,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
@@ -946,19 +947,25 @@ function registerHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT,
-    async (_event, projectId: string, goalId: string, suggestionIndices: number[]) => {
+    async (
+      _event,
+      projectId: string,
+      goalId: string,
+      suggestions: AIPlanningSuggestionApproval[]
+    ) => {
       try {
         getProject(projectId)
         const goal = planningService.getGoal(goalId)
         if (goal.projectId !== projectId)
           throw new Error('Planning goal belongs to another project')
-        if (!Array.isArray(suggestionIndices) || suggestionIndices.length === 0) {
+        if (!Array.isArray(suggestions) || suggestions.length === 0) {
           throw new Error('Select at least one AI suggestion')
         }
         const draft = aiPlanningService.getDraft(projectId, goalId)
-        const indices = [...new Set(suggestionIndices)]
+        const indices = suggestions.map((suggestion) => suggestion.suggestionIndex)
         if (
           indices.length > draft.suggestions.length ||
+          new Set(indices).size !== indices.length ||
           indices.some(
             (index) => !Number.isInteger(index) || index < 0 || index >= draft.suggestions.length
           )
@@ -969,8 +976,7 @@ function registerHandlers(): void {
           ok: true,
           value: planningService.createAIApprovedWorkItems(
             projectId,
-            indices.map((index) => {
-              const suggestion = draft.suggestions[index]
+            suggestions.map((suggestion) => {
               return {
                 title: suggestion.title,
                 description: suggestion.description,
