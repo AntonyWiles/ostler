@@ -97,8 +97,9 @@ test('creates and moves persistent work from the Planning workspace', async () =
   }
   await launchApp(project)
 
-  await window.getByRole('link', { name: /Planning$/ }).click()
+  await window.getByRole('button', { name: 'Plan work' }).click()
   await expect(window.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
+  await expect(window.getByLabel('Project')).toHaveValue('e2e-planning-project')
   await expect(window.getByRole('region', { name: 'Today coordinator view' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Needs a decision' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Project brief' })).toBeVisible()
@@ -320,7 +321,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
   }
   await launchApp(project)
 
-  await window.getByRole('link', { name: 'E2E project' }).click()
+  await expect(window.getByRole('button', { name: 'Open project' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Plan work' })).toBeVisible()
+  await window.getByRole('button', { name: 'Open project' }).click()
   await window.getByRole('tab', { name: 'Agents' }).click()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
 

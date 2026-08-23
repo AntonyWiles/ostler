@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type {
   AIPlanningDraft,
   AIProjectBrief,
@@ -27,7 +28,8 @@ type CreateMode = 'goal' | 'milestone' | 'work-item' | null
 
 export function PlanningView() {
   const { projects } = useNexus()
-  const [projectId, setProjectId] = useState('')
+  const [searchParams] = useSearchParams()
+  const [projectId, setProjectId] = useState(() => searchParams.get('project') ?? '')
   const [goals, setGoals] = useState<PlanningGoal[]>([])
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])

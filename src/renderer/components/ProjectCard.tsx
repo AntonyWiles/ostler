@@ -8,7 +8,8 @@ interface ProjectCardProps {
   gitState?: GitProjectState | null
   harnessState?: HarnessProjectState | null
   eventCount: number
-  onClick: () => void
+  onOpen: () => void
+  onPlan: () => void
 }
 
 export const ProjectCard: React.FC<ProjectCardProps> = ({
@@ -16,7 +17,8 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   gitState,
   harnessState,
   eventCount,
-  onClick
+  onOpen,
+  onPlan
 }) => {
   let status: 'healthy' | 'warning' | 'error' | 'unknown' = 'unknown'
 
@@ -41,11 +43,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   const watcherActive = project.enabled
 
   return (
-    <div
-      className="nexus-project-card"
-      onClick={onClick}
-      style={{ borderLeftColor: project.color }}
-    >
+    <article className="nexus-project-card" style={{ borderLeftColor: project.color }}>
       <div className="nexus-project-card-header">
         <h3 className="nexus-project-card-title">{project.name}</h3>
         <div
@@ -76,11 +74,21 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
       </div>
 
       <div className="nexus-project-card-footer">
-        <StatusBadge status={status} />
-        <div className="nexus-project-card-path" title={project.path}>
-          {project.path}
+        <div className="nexus-project-card-footer-status">
+          <StatusBadge status={status} />
+          <div className="nexus-project-card-path" title={project.path}>
+            {project.path}
+          </div>
+        </div>
+        <div className="nexus-project-card-actions">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpen}>
+            Open project
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onPlan}>
+            Plan work
+          </button>
         </div>
       </div>
-    </div>
+    </article>
   )
 }

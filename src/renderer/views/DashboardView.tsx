@@ -84,7 +84,8 @@ export const DashboardView: React.FC = () => {
                 gitState={gitStates[project.id]}
                 harnessState={harnessStates[project.id]}
                 eventCount={eventsLast24h}
-                onClick={() => navigate(`/project/${project.id}`)}
+                onOpen={() => navigate(`/project/${project.id}`)}
+                onPlan={() => navigate(`/planning?project=${project.id}`)}
               />
             )
           })}

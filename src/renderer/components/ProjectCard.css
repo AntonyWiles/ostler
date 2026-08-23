@@ -71,11 +71,24 @@
 
 .nexus-project-card-footer {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 12px;
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--color-border);
+}
+
+.nexus-project-card-footer-status,
+.nexus-project-card-actions {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nexus-project-card-actions button {
+  flex: 1;
 }
 
 .nexus-project-card-path {
