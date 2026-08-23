@@ -8,6 +8,7 @@ import {
   HarnessProjectState,
   HarnessSession,
   HarnessSessionDiff,
+  HarnessTask,
   ImprovementReview,
   WatchEvent,
   GitCommit,
@@ -30,6 +31,22 @@ const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] 
   { value: 'done', label: 'Done' }
 ]
 
+type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete'
+
+const HARNESS_TASK_FILTERS: { value: HarnessTaskStage | 'all'; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'queued', label: 'Queued' },
+  { value: 'starting', label: 'Starting' },
+  { value: 'claimed', label: 'In progress' },
+  { value: 'complete', label: 'Complete' }
+]
+
+function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
+  if (task.status === 'complete') return 'complete'
+  if (task.status === 'claimed') return 'claimed'
+  return task.reservedBy ? 'starting' : 'queued'
+}
+
 export function ProjectDetailView() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -50,6 +67,8 @@ export function ProjectDetailView() {
   const [isEditingNotes, setIsEditingNotes] = useState(false)
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
+  const [harnessTaskQuery, setHarnessTaskQuery] = useState('')
+  const [harnessTaskFilter, setHarnessTaskFilter] = useState<HarnessTaskStage | 'all'>('all')
   const [snapshotPath, setSnapshotPath] = useState('')
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({})
   const [tokenCopied, setTokenCopied] = useState(false)
@@ -95,9 +114,6 @@ export function ProjectDetailView() {
   const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
   const workspaceSlotsFull =
     harnessState !== null && workspaceCapacity.used >= workspaceCapacity.maximum
-  const nextPendingTask =
-    harnessState?.taskQueue.find((task) => task.status === 'pending' && !task.reservedBy) ?? null
-
   const loadProjectData = useCallback(async () => {
     if (!id) return
     const found = projects.find((p) => p.id === id)
@@ -450,6 +466,28 @@ export function ProjectDetailView() {
       planningWorkItems.filter((task) => projectedPlanningTaskStatus(task) === value).length
     ])
   )
+  const runnableHarnessTasks =
+    harnessState?.taskQueue.filter((task) => task.status === 'pending' && !task.reservedBy) ?? []
+  const harnessTaskCounts = new Map(
+    HARNESS_TASK_FILTERS.map(({ value }) => [
+      value,
+      value === 'all'
+        ? (harnessState?.taskQueue.length ?? 0)
+        : (harnessState?.taskQueue.filter((task) => getHarnessTaskStage(task) === value).length ??
+          0)
+    ])
+  )
+  const filteredHarnessTasks = (harnessState?.taskQueue ?? []).filter((task) => {
+    const query = harnessTaskQuery.trim().toLowerCase()
+    const linkedWork = planningWorkItems.find((item) => item.linkedHarnessTaskId === task.id)
+    return (
+      (harnessTaskFilter === 'all' || getHarnessTaskStage(task) === harnessTaskFilter) &&
+      (!query ||
+        task.title.toLowerCase().includes(query) ||
+        task.details.toLowerCase().includes(query) ||
+        linkedWork?.title.toLowerCase().includes(query))
+    )
+  })
 
   if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
 
@@ -1032,6 +1070,224 @@ export function ProjectDetailView() {
                   )}
                 </div>
 
+                <section
+                  className="nexus-project-detail-agent-section nexus-execution-queue"
+                  aria-label="Agent execution queue"
+                >
+                  <header className="nexus-execution-queue-header">
+                    <div>
+                      <span className="nexus-project-task-kicker">AGENT EXECUTION</span>
+                      <h3>Task Queue</h3>
+                      <p>
+                        Work agents can claim now. Use project tasks above for planning, then queue
+                        Ready work here when it is ready to execute.
+                      </p>
+                    </div>
+                    <span className="nexus-execution-queue-total">
+                      <strong>{harnessState.taskQueue.length}</strong>
+                      {harnessState.taskQueue.length === 1 ? ' task' : ' tasks'}
+                    </span>
+                  </header>
+
+                  <div className="nexus-execution-queue-stats" aria-label="Execution task status">
+                    {HARNESS_TASK_FILTERS.map((filter) => (
+                      <button
+                        type="button"
+                        key={filter.value}
+                        className={harnessTaskFilter === filter.value ? 'active' : ''}
+                        aria-pressed={harnessTaskFilter === filter.value}
+                        onClick={() => setHarnessTaskFilter(filter.value)}
+                      >
+                        <strong>{harnessTaskCounts.get(filter.value) ?? 0}</strong>
+                        <span>{filter.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="nexus-execution-queue-toolbar">
+                    <input
+                      value={harnessTaskQuery}
+                      onChange={(event) => setHarnessTaskQuery(event.target.value)}
+                      placeholder="Search execution tasks"
+                      aria-label="Search execution tasks"
+                    />
+                    <span>
+                      Showing {filteredHarnessTasks.length} of {harnessState.taskQueue.length}
+                    </span>
+                    {(harnessTaskQuery || harnessTaskFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHarnessTaskQuery('')
+                          setHarnessTaskFilter('all')
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
+
+                  {filteredHarnessTasks.length > 0 ? (
+                    <ol className="nexus-execution-task-list" aria-label="Execution task list">
+                      {filteredHarnessTasks.map((task) => {
+                        const stage = getHarnessTaskStage(task)
+                        const linkedWork = planningWorkItems.find(
+                          (item) => item.linkedHarnessTaskId === task.id
+                        )
+                        const linkedMilestone = linkedWork
+                          ? planningMilestones.find(
+                              (milestone) => milestone.id === linkedWork.milestoneId
+                            )
+                          : null
+                        const session = [...harnessState.activeSessions, ...reviewSessions].find(
+                          (candidate) =>
+                            candidate.id === task.claimedBy || candidate.id === task.reservedBy
+                        )
+                        const queuePosition = runnableHarnessTasks.findIndex(
+                          (candidate) => candidate.id === task.id
+                        )
+                        return (
+                          <li
+                            key={task.id}
+                            className={`nexus-execution-task nexus-execution-task--${stage}`}
+                          >
+                            <div className="nexus-execution-task-heading">
+                              <span
+                                className={`nexus-execution-task-state nexus-execution-task-state--${stage}`}
+                              >
+                                {stage === 'queued'
+                                  ? queuePosition === 0
+                                    ? 'Next to start'
+                                    : `Queued #${queuePosition + 1}`
+                                  : stage === 'starting'
+                                    ? 'Starting'
+                                    : stage === 'claimed'
+                                      ? 'In progress'
+                                      : 'Complete'}
+                              </span>
+                              <div>
+                                <h4>{task.title}</h4>
+                                <p>{task.details || 'No execution details were provided.'}</p>
+                              </div>
+                            </div>
+
+                            <div className="nexus-execution-task-context">
+                              {linkedWork ? (
+                                <button type="button" onClick={() => openPlanningTask(linkedWork)}>
+                                  Planned work · {linkedWork.priority}
+                                  {linkedMilestone ? ` · ${linkedMilestone.name}` : ''}
+                                </button>
+                              ) : (
+                                <span>One-off execution task</span>
+                              )}
+                              {stage === 'starting' && (
+                                <span>
+                                  {session?.title || 'Agent session'} is waiting to connect
+                                </span>
+                              )}
+                              {stage === 'claimed' && (
+                                <span>{session?.title || 'Agent session'} owns this task</span>
+                              )}
+                              {stage === 'complete' && task.claimedBy && (
+                                <span>Completed by {session?.title || 'agent session'}</span>
+                              )}
+                            </div>
+
+                            <div className="nexus-execution-task-actions">
+                              {stage === 'queued' && queuePosition === 0 && (
+                                <button
+                                  type="button"
+                                  disabled={harnessBusy || workspaceSlotsFull}
+                                  title={
+                                    workspaceSlotsFull
+                                      ? 'Review a completed workspace before starting another task.'
+                                      : 'Creates a new agent session for this task.'
+                                  }
+                                  onClick={startSandboxedSession}
+                                >
+                                  Start this task
+                                </button>
+                              )}
+                              {stage === 'queued' && queuePosition > 0 && (
+                                <span>
+                                  {queuePosition} task{queuePosition === 1 ? '' : 's'} ahead
+                                </span>
+                              )}
+                              {stage === 'starting' && (
+                                <span>Prompt created · waiting for first agent connection</span>
+                              )}
+                              {stage === 'claimed' && (
+                                <button
+                                  type="button"
+                                  disabled={harnessBusy}
+                                  className="nexus-harness-danger"
+                                  onClick={() => {
+                                    if (
+                                      !confirm(
+                                        `Force-release task "${task.title}"? Use this only if its agent is stuck or gone.`
+                                      )
+                                    )
+                                      return
+                                    runHarnessAction(() =>
+                                      window.nexusAPI.forceReleaseHarnessTask(id!, task.id)
+                                    )
+                                  }}
+                                >
+                                  Force release
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  ) : (
+                    <div className="nexus-execution-queue-empty">
+                      {harnessState.taskQueue.length === 0
+                        ? 'The execution queue is empty. Queue a Ready project task above or add a one-off task below.'
+                        : 'No execution tasks match the current filters.'}
+                    </div>
+                  )}
+
+                  <details className="nexus-execution-task-add">
+                    <summary>Queue a one-off execution task</summary>
+                    <p>
+                      For unplanned work only. Project work should be created and prioritized in the
+                      task manager above.
+                    </p>
+                    <div className="nexus-harness-form">
+                      <input
+                        value={taskTitle}
+                        onChange={(event) => setTaskTitle(event.target.value)}
+                        placeholder="Execution task title"
+                        aria-label="Execution task title"
+                      />
+                      <textarea
+                        rows={2}
+                        value={taskDetails}
+                        onChange={(event) => setTaskDetails(event.target.value)}
+                        placeholder="Scope, constraints, and expected result"
+                        aria-label="Execution task details"
+                      />
+                      <button
+                        type="button"
+                        disabled={harnessBusy || !taskTitle.trim()}
+                        onClick={async () => {
+                          const ok = await runHarnessAction(() =>
+                            window.nexusAPI.addHarnessTask(id!, taskTitle, taskDetails)
+                          )
+                          if (ok) {
+                            setTaskTitle('')
+                            setTaskDetails('')
+                          }
+                        }}
+                      >
+                        Add to queue
+                      </button>
+                    </div>
+                  </details>
+                </section>
+
                 <details className="nexus-project-detail-agent-section">
                   <summary style={{ cursor: 'pointer' }}>
                     <h3 style={{ display: 'inline' }}>Connect manually (advanced)</h3>
@@ -1420,103 +1676,6 @@ export function ProjectDetailView() {
                     </ul>
                   ) : (
                     <p className="nexus-project-detail-empty">No active sessions.</p>
-                  )}
-                </div>
-
-                <div className="nexus-project-detail-agent-section">
-                  <h3>Task Queue</h3>
-                  <div className="nexus-harness-form">
-                    <input
-                      value={taskTitle}
-                      onChange={(event) => setTaskTitle(event.target.value)}
-                      placeholder="New task"
-                      aria-label="New task"
-                    />
-                    <input
-                      value={taskDetails}
-                      onChange={(event) => setTaskDetails(event.target.value)}
-                      placeholder="Task details"
-                      aria-label="Task details"
-                    />
-                    <button
-                      type="button"
-                      disabled={harnessBusy}
-                      onClick={async () => {
-                        const ok = await runHarnessAction(() =>
-                          window.nexusAPI.addHarnessTask(id!, taskTitle, taskDetails)
-                        )
-                        if (ok) {
-                          setTaskTitle('')
-                          setTaskDetails('')
-                        }
-                      }}
-                    >
-                      Add task
-                    </button>
-                  </div>
-                  {harnessState.taskQueue.length > 0 ? (
-                    <ul className="nexus-project-detail-task-list">
-                      {harnessState.taskQueue.map((t) => (
-                        <li key={t.id} className={`nexus-project-detail-task-${t.status}`}>
-                          <span className="nexus-project-detail-task-desc">{t.title}</span>
-                          <div className="nexus-project-detail-task-meta">
-                            <span className={`nexus-project-detail-task-badge ${t.status}`}>
-                              {t.reservedBy ? 'awaiting agent' : t.status}
-                            </span>
-                            {t.reservedBy && (
-                              <span className="nexus-project-detail-task-owner">
-                                waiting for the agent to connect
-                              </span>
-                            )}
-                            {t.claimedBy && (
-                              <span className="nexus-project-detail-task-owner">
-                                by {t.claimedBy}
-                              </span>
-                            )}
-                          </div>
-                          {t.status === 'claimed' && (
-                            <div className="nexus-harness-task-actions">
-                              <button
-                                type="button"
-                                disabled={harnessBusy}
-                                className="nexus-harness-danger"
-                                onClick={() => {
-                                  if (
-                                    !confirm(
-                                      `Force-release task "${t.title}"? Use this only if it's stuck.`
-                                    )
-                                  )
-                                    return
-                                  runHarnessAction(() =>
-                                    window.nexusAPI.forceReleaseHarnessTask(id!, t.id)
-                                  )
-                                }}
-                              >
-                                Force release
-                              </button>
-                            </div>
-                          )}
-                          {t.status === 'pending' && t.id === nextPendingTask?.id && (
-                            <div className="nexus-harness-task-actions">
-                              <button
-                                type="button"
-                                disabled={harnessBusy || workspaceSlotsFull}
-                                title={
-                                  workspaceSlotsFull
-                                    ? 'Review a completed workspace before starting another task.'
-                                    : 'Creates a new agent session for this task.'
-                                }
-                                onClick={startSandboxedSession}
-                              >
-                                Start this task
-                              </button>
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="nexus-project-detail-empty">Queue is empty.</p>
                   )}
                 </div>
 

@@ -382,9 +382,34 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByText('e2e-test-token')).toBeVisible()
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 
+  const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
+  await expect(executionQueue.getByRole('heading', { name: 'Task Queue' })).toBeVisible()
   await expect(
-    window.locator('.nexus-project-detail-task-list').getByText('E2E managed task', { exact: true })
+    executionQueue
+      .getByRole('list', { name: 'Execution task list' })
+      .getByText('E2E managed task', {
+        exact: true
+      })
   ).toBeVisible()
+  await expect(executionQueue.getByText('Next to start')).toBeVisible()
+  await expect(executionQueue.getByRole('button', { name: 'Planned work · high' })).toBeVisible()
+
+  await executionQueue.getByText('Queue a one-off execution task').click()
+  await executionQueue.getByLabel('Execution task title').fill('Investigate deployment alert')
+  await executionQueue
+    .getByLabel('Execution task details')
+    .fill('Find the failing check and report the evidence.')
+  await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
+  await expect(executionQueue.getByText('Investigate deployment alert')).toBeVisible()
+  await expect(
+    executionQueue.getByText('Find the failing check and report the evidence.')
+  ).toBeVisible()
+
+  await executionQueue.getByLabel('Search execution tasks').fill('deployment')
+  await expect(executionQueue.getByText('Showing 1 of 2')).toBeVisible()
+  await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
+  await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(executionQueue.getByText('Showing 2 of 2')).toBeVisible()
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {

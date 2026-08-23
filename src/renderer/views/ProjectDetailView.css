@@ -973,6 +973,7 @@
 }
 
 .nexus-harness-form input,
+.nexus-harness-form textarea,
 .nexus-harness-form select {
   min-width: 150px;
   flex: 1;
@@ -981,6 +982,12 @@
   color: var(--text-primary, #e0e0e0);
   border-radius: 5px;
   padding: 8px;
+  font: inherit;
+}
+
+.nexus-harness-form textarea {
+  min-height: 42px;
+  resize: vertical;
 }
 
 .nexus-harness-form button,
@@ -1011,6 +1018,329 @@
 
 .nexus-harness-task-actions button:last-child {
   background: #4b5563;
+}
+
+.nexus-execution-queue {
+  background:
+    linear-gradient(135deg, rgb(37 99 235 / 9%), transparent 48%), var(--bg-primary, #111827);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.nexus-execution-queue-header {
+  align-items: flex-start;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.nexus-project-detail-agent-section .nexus-execution-queue-header h3 {
+  font-size: 1.18rem;
+  margin: 3px 0 4px;
+}
+
+.nexus-execution-queue-header p {
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.83rem;
+  line-height: 1.45;
+  margin: 0;
+  max-width: 680px;
+}
+
+.nexus-execution-queue-total {
+  align-items: baseline;
+  background: rgb(15 23 42 / 65%);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 999px;
+  color: var(--text-secondary, #94a3b8);
+  display: flex;
+  font-size: 0.75rem;
+  gap: 5px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.nexus-execution-queue-total strong {
+  color: var(--text-primary, #f8fafc);
+  font-size: 0.95rem;
+}
+
+.nexus-execution-queue-stats {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+
+.nexus-execution-queue-stats button {
+  background: rgb(15 23 42 / 48%);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 7px;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.nexus-execution-queue-stats button:hover,
+.nexus-execution-queue-stats button.active {
+  background: rgb(37 99 235 / 16%);
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
+
+.nexus-execution-queue-stats strong {
+  color: var(--text-primary, #f8fafc);
+  font-size: 1.05rem;
+}
+
+.nexus-execution-queue-stats span {
+  font-size: 0.72rem;
+}
+
+.nexus-execution-queue-toolbar {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.nexus-execution-queue-toolbar input {
+  background: var(--bg-input, #1e293b);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 6px;
+  color: var(--text-primary, #f8fafc);
+  flex: 1;
+  font: inherit;
+  min-width: 160px;
+  padding: 8px 10px;
+}
+
+.nexus-execution-queue-toolbar span {
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.nexus-execution-queue-toolbar button,
+.nexus-execution-task-context button {
+  background: transparent;
+  border: 0;
+  color: #93c5fd;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 5px;
+}
+
+.nexus-execution-queue-toolbar button:hover,
+.nexus-execution-task-context button:hover {
+  color: #dbeafe;
+  text-decoration: underline;
+}
+
+.nexus-execution-task-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nexus-execution-task {
+  align-items: center;
+  background: rgb(15 23 42 / 58%);
+  border: 1px solid var(--border-color, #334155);
+  border-left: 3px solid #64748b;
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(150px, 0.8fr) auto;
+  padding: 12px;
+}
+
+.nexus-execution-task--starting {
+  border-left-color: #a78bfa;
+}
+
+.nexus-execution-task--claimed {
+  border-left-color: #38bdf8;
+}
+
+.nexus-execution-task--complete {
+  border-left-color: #34d399;
+  opacity: 0.82;
+}
+
+.nexus-execution-task-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nexus-execution-task-heading > div {
+  min-width: 0;
+}
+
+.nexus-execution-task-heading h4 {
+  color: var(--text-primary, #f8fafc);
+  font-size: 0.9rem;
+  margin: 0 0 3px;
+  overflow-wrap: anywhere;
+}
+
+.nexus-execution-task-heading p {
+  color: var(--text-secondary, #94a3b8);
+  display: -webkit-box;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.nexus-execution-task-state {
+  background: rgb(100 116 139 / 18%);
+  border-radius: 999px;
+  color: #cbd5e1;
+  flex: none;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 4px 7px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nexus-execution-task-state--starting {
+  background: rgb(139 92 246 / 18%);
+  color: #c4b5fd;
+}
+
+.nexus-execution-task-state--claimed {
+  background: rgb(14 165 233 / 18%);
+  color: #7dd3fc;
+}
+
+.nexus-execution-task-state--complete {
+  background: rgb(16 185 129 / 18%);
+  color: #6ee7b7;
+}
+
+.nexus-execution-task-context {
+  align-items: flex-start;
+  color: var(--text-secondary, #94a3b8);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nexus-execution-task-context button {
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.nexus-execution-task-actions {
+  align-items: flex-end;
+  color: var(--text-secondary, #94a3b8);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.72rem;
+  gap: 6px;
+  text-align: right;
+}
+
+.nexus-execution-task-actions button {
+  background: #2563eb;
+  border: 0;
+  border-radius: 5px;
+  color: white;
+  cursor: pointer;
+  padding: 7px 10px;
+  white-space: nowrap;
+}
+
+.nexus-execution-task-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.nexus-execution-queue-empty {
+  border: 1px dashed var(--border-color, #334155);
+  border-radius: 8px;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.82rem;
+  padding: 22px;
+  text-align: center;
+}
+
+.nexus-execution-task-add {
+  border-top: 1px solid var(--border-color, #334155);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+.nexus-execution-task-add summary {
+  color: #93c5fd;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.nexus-execution-task-add p {
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.76rem;
+  margin: 7px 0 9px;
+}
+
+.nexus-execution-task-add .nexus-harness-form {
+  align-items: stretch;
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .nexus-execution-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-execution-task-actions {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .nexus-execution-queue-header,
+  .nexus-execution-queue-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nexus-execution-queue-total {
+    align-self: flex-start;
+  }
+
+  .nexus-execution-queue-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nexus-execution-task-heading {
+    flex-direction: column;
+  }
 }
 
 .nexus-harness-snapshot-list {
