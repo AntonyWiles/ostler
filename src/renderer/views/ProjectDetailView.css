@@ -548,7 +548,7 @@
   place-items: center;
   padding: 24px;
   background: rgb(4 7 12 / 72%);
-  backdrop-filter: blur(4px);
+  /* Avoid a filtered compositor layer around native Windows select popups. */
 }
 
 .nexus-project-task-editor {
