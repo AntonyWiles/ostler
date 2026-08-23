@@ -160,6 +160,13 @@ export interface HarnessSessionDiff {
   patchTruncated: boolean
 }
 
+/** An isolated worktree where a human can resolve a session merge conflict safely. */
+export interface HarnessMergeReviewWorkspace {
+  branchName: string
+  worktreePath: string
+  conflictFiles: string[]
+}
+
 export interface HarnessSession {
   id: string
   title: string
@@ -791,6 +798,7 @@ export const IPC_CHANNELS = {
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
+  HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -967,6 +975,11 @@ export interface NexusAPI {
     projectId: string,
     sessionId: string
   ): Promise<Result<HarnessSession>>
+  /** Creates and opens an isolated conflict-resolution worktree; never writes the checked-out project branch. */
+  prepareHarnessMergeReview(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessMergeReviewWorkspace>>
   forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
 
   // --- AI Chat ---

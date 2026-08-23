@@ -14,6 +14,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessSession,
   HarnessSessionDiff,
+  HarnessMergeReviewWorkspace,
   HarnessSnapshot,
   HarnessTask,
   HarnessWorkspace,
@@ -532,6 +533,42 @@ export class HarnessService {
       patch: patchTruncated ? rawPatch.slice(0, patchLimit) : rawPatch,
       patchTruncated
     }
+  }
+
+  /**
+   * Human-confirmed recovery: reproduce a merge conflict in a separate Nexus
+   * worktree. The watched project's branch is never checked out, merged, or
+   * modified by this method; the agent branch also remains untouched.
+   */
+  async prepareMergeReview(
+    project: WatchedProject,
+    sessionId: string
+  ): Promise<HarnessMergeReviewWorkspace> {
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = this.requireSession(state, sessionId)
+    if (!session.workspace) throw new Error('This session has no Git workspace to review')
+    const { branchName, baseBranch } = session.workspace
+    const reviewBranch = `nexus/merge-review/${sessionId}`
+    const reviewPath = path.join(this.root, project.id, 'merge-reviews', sessionId)
+    const git = simpleGit(project.path)
+
+    if (!fs.existsSync(reviewPath)) {
+      fs.mkdirSync(path.dirname(reviewPath), { recursive: true })
+      await git.raw(['worktree', 'add', reviewPath, '-b', reviewBranch, baseBranch])
+      const reviewGit = simpleGit(reviewPath)
+      try {
+        await reviewGit.merge(['--no-commit', '--no-ff', branchName])
+      } catch {
+        // Expected for a conflict. Leave it intact in this isolated worktree.
+      }
+    }
+    const reviewGit = simpleGit(reviewPath)
+    const conflictFiles = (await reviewGit.raw(['diff', '--name-only', '--diff-filter=U']))
+      .split(/\r?\n/)
+      .map((file) => file.trim())
+      .filter(Boolean)
+    await launchLowIntegrityTerminal(this.dataDir, reviewPath)
+    return { branchName: reviewBranch, worktreePath: reviewPath, conflictFiles }
   }
 
   /**

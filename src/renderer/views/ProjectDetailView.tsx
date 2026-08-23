@@ -3056,6 +3056,32 @@ export function ProjectDetailView() {
                               Merge to {s.workspace.baseBranch}
                             </button>
                           )}
+                          {s.workspace && s.status === 'done' && (
+                            <button
+                              type="button"
+                              disabled={harnessBusy}
+                              className="nexus-harness-small-button"
+                              title="Creates an isolated conflict-resolution worktree and opens a sandboxed terminal. It never touches the checked-out project branch."
+                              onClick={() =>
+                                runHarnessAction(async () => {
+                                  const result = await window.nexusAPI.prepareHarnessMergeReview(
+                                    id!,
+                                    s.id
+                                  )
+                                  if (result.ok) {
+                                    setHarnessError(
+                                      result.value.conflictFiles.length
+                                        ? `Conflict review opened for: ${result.value.conflictFiles.join(', ')}`
+                                        : 'Conflict review workspace opened. Resolve and commit there before applying it manually.'
+                                    )
+                                  }
+                                  return result
+                                })
+                              }
+                            >
+                              Resolve conflict safely
+                            </button>
+                          )}
                           {s.workspace && (
                             <button
                               type="button"

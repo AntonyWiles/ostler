@@ -726,6 +726,18 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        return { ok: true, value: await harnessService.prepareMergeReview(project, sessionId) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE,
     async (_event, projectId: string, relativePath: string) => {
       try {
