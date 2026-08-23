@@ -99,6 +99,9 @@ test('creates and moves persistent work from the Planning workspace', async () =
 
   await window.getByRole('link', { name: /Planning$/ }).click()
   await expect(window.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
+  await expect(window.getByRole('region', { name: 'Today coordinator view' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Needs a decision' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Project brief' })).toBeVisible()
 
   await window.getByRole('button', { name: 'New goal' }).click()
   let dialog = window.getByRole('dialog', { name: 'New goal' })
@@ -126,6 +129,7 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await dialog.getByLabel('Acceptance criteria').fill('Card survives restart')
   await dialog.getByRole('button', { name: 'Create' }).click()
 
+  await window.getByRole('tab', { name: 'Board' }).click()
   const backlog = window.locator('.nexus-planning-column--backlog')
   await expect(backlog.getByText('Render planning cards')).toBeVisible()
   await backlog.getByLabel('Move Render planning cards').selectOption('ready')

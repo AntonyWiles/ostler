@@ -148,4 +148,42 @@ describe('AIPlanningService', () => {
     )
     expect(chat).not.toHaveBeenCalled()
   })
+
+  it('validates and stores an evidence-bounded project brief', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          health: 'at-risk',
+          headline: 'Review pressure is rising',
+          summary: 'One workspace needs a human decision.',
+          nextActions: [
+            {
+              title: 'Review the completed workspace',
+              rationale: 'It is holding execution capacity.',
+              evidence: ['One workspace is awaiting review.']
+            }
+          ],
+          risks: ['New work may wait for capacity.'],
+          assumptions: ['Workspace limits are unchanged.'],
+          warnings: ['No project files were inspected.']
+        })
+      )
+    )
+    const service = createService()
+
+    const brief = await service.generateProjectBrief('project-one', 'Project One', {
+      execution: { workspacesAwaitingReview: 1 }
+    })
+
+    expect(brief).toMatchObject({
+      health: 'at-risk',
+      headline: 'Review pressure is rising',
+      provider: 'openai',
+      model: 'test-model'
+    })
+    expect(brief.nextActions[0].evidence).toEqual(['One workspace is awaiting review.'])
+    expect(
+      fs.existsSync(path.join(directories[0], 'ai', 'project-briefs', 'project-one', 'latest.json'))
+    ).toBe(true)
+  })
 })

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   AIPlanningDraft,
+  AIProjectBrief,
   HarnessProjectState,
   PlanningGoal,
   PlanningGoalStatus,
@@ -39,6 +40,8 @@ export function PlanningView() {
   const [aiDraft, setAiDraft] = useState<AIPlanningDraft | null>(null)
   const [aiGoalTitle, setAiGoalTitle] = useState('')
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
+  const [workspaceView, setWorkspaceView] = useState<'today' | 'board'>('today')
+  const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
 
   const [goalTitle, setGoalTitle] = useState('')
   const [goalOutcome, setGoalOutcome] = useState('')
@@ -110,6 +113,7 @@ export function PlanningView() {
   useEffect(() => {
     setSelectedWorkItemId(null)
     setAiDraft(null)
+    setProjectBrief(null)
   }, [projectId])
 
   useEffect(
@@ -434,6 +438,23 @@ export function PlanningView() {
     )
   }
 
+  const generateProjectBrief = async () => {
+    if (!projectId) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.generateAIProjectBrief(projectId)
+      if (!result.ok) throw new Error(result.error)
+      setProjectBrief(result.value)
+    } catch (briefError) {
+      setError(
+        briefError instanceof Error ? briefError.message : 'Failed to generate project brief'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const setMilestoneStatus = async (
     milestone: PlanningMilestone,
     status: PlanningMilestoneStatus
@@ -456,6 +477,15 @@ export function PlanningView() {
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
 
   const selectedProject = projects.find((project) => project.id === projectId)
+  const readyNow = workItems.filter(
+    (item) =>
+      projectedStatus(item) === 'ready' && !item.linkedHarnessTaskId && dependenciesComplete(item)
+  )
+  const blockedNow = workItems.filter((item) => projectedStatus(item) === 'blocked')
+  const pendingQuestions =
+    harnessState?.questions.filter((question) => question.status === 'pending') ?? []
+  const reviewSessions = harnessState?.reviewSessions ?? []
+  const activeNow = workItems.filter((item) => projectedStatus(item) === 'active')
 
   return (
     <div className="nexus-planning-view">
@@ -642,111 +672,295 @@ export function PlanningView() {
             </div>
           )}
 
-          <section className="nexus-planning-board" aria-label="Planning board" aria-busy={loading}>
-            {COLUMNS.map((column) => {
-              const items = itemsByStatus.get(column.status) ?? []
-              return (
-                <div
-                  className={`nexus-planning-column nexus-planning-column--${column.status}`}
-                  key={column.status}
-                >
+          <div className="nexus-planning-view-switcher" role="tablist" aria-label="Planning view">
+            <button
+              role="tab"
+              aria-selected={workspaceView === 'today'}
+              className={workspaceView === 'today' ? 'active' : ''}
+              onClick={() => setWorkspaceView('today')}
+            >
+              Today
+            </button>
+            <button
+              role="tab"
+              aria-selected={workspaceView === 'board'}
+              className={workspaceView === 'board' ? 'active' : ''}
+              onClick={() => setWorkspaceView('board')}
+            >
+              Board
+            </button>
+          </div>
+
+          {workspaceView === 'today' ? (
+            <section className="nexus-planning-today" aria-label="Today coordinator view">
+              <div className="nexus-planning-today-grid">
+                <article className="nexus-planning-focus nexus-planning-focus--attention">
                   <header>
                     <div>
-                      <h2>{column.label}</h2>
-                      <span>{items.length}</span>
+                      <span className="nexus-planning-eyebrow">HUMAN ATTENTION</span>
+                      <h2>Needs a decision</h2>
                     </div>
-                    <p>{column.hint}</p>
+                    <strong>
+                      {blockedNow.length + pendingQuestions.length + reviewSessions.length}
+                    </strong>
                   </header>
-                  <div className="nexus-planning-column-items">
-                    {items.map((item) => (
-                      <article className="nexus-planning-card" key={item.id}>
-                        <div className="nexus-planning-card-meta">
-                          <span
-                            className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}
-                          >
-                            {item.priority}
-                          </span>
-                          {item.milestoneId && (
-                            <span>{milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
-                          )}
-                        </div>
-                        <h3>{item.title}</h3>
-                        {executionLabel(item) && (
-                          <div className="nexus-planning-execution-state">
-                            <span /> {executionLabel(item)}
-                          </div>
-                        )}
-                        {item.description && <p>{item.description}</p>}
-                        {(item.targetDate || item.dependencyIds.length > 0) && (
-                          <div className="nexus-planning-card-signals">
-                            {item.targetDate && <span>Due {item.targetDate}</span>}
-                            {item.dependencyIds.length > 0 && (
-                              <span>
-                                {item.dependencyIds.length}{' '}
-                                {item.dependencyIds.length === 1 ? 'dependency' : 'dependencies'}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {item.labels.length > 0 && (
-                          <div className="nexus-planning-labels">
-                            {item.labels.map((label) => (
-                              <span key={label}>{label}</span>
-                            ))}
-                          </div>
-                        )}
-                        <label className="nexus-planning-move">
-                          <span>Move to</span>
-                          <select
-                            aria-label={`Move ${item.title}`}
-                            value={projectedStatus(item)}
-                            disabled={busy || item.linkedHarnessTaskId !== null}
-                            onChange={(event) =>
-                              void moveWorkItem(item, event.target.value as PlanningWorkItemStatus)
-                            }
-                          >
-                            {COLUMNS.map((option) => (
-                              <option key={option.status} value={option.status}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <div className="nexus-planning-card-actions">
-                          <button
-                            type="button"
-                            className="nexus-planning-edit-button"
-                            aria-label={`Edit ${item.title}`}
-                            onClick={() => openWorkItem(item)}
-                          >
-                            Open details
-                          </button>
-                          {item.status === 'ready' && !item.linkedHarnessTaskId && (
-                            <button
-                              type="button"
-                              className="nexus-planning-queue-button"
-                              disabled={busy || !dependenciesComplete(item)}
-                              title={
-                                dependenciesComplete(item)
-                                  ? 'Create one linked harness task'
-                                  : 'Complete dependencies before queuing'
-                              }
-                              onClick={() => void queueWorkItem(item)}
-                            >
-                              Queue for agent
-                            </button>
-                          )}
-                        </div>
-                      </article>
+                  <div className="nexus-planning-focus-list">
+                    {blockedNow.map((item) => (
+                      <button key={item.id} onClick={() => openWorkItem(item)}>
+                        <span className="nexus-planning-focus-signal nexus-planning-focus-signal--blocked" />
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>Blocked planning work</small>
+                        </span>
+                      </button>
                     ))}
-                    {!loading && items.length === 0 && (
-                      <div className="nexus-planning-column-empty">No work here</div>
+                    {pendingQuestions.map((question) => (
+                      <div key={question.id}>
+                        <span className="nexus-planning-focus-signal nexus-planning-focus-signal--question" />
+                        <span>
+                          <strong>{question.question}</strong>
+                          <small>Question from {question.sessionTitle}</small>
+                        </span>
+                      </div>
+                    ))}
+                    {reviewSessions.map((session) => (
+                      <div key={session.id}>
+                        <span className="nexus-planning-focus-signal nexus-planning-focus-signal--review" />
+                        <span>
+                          <strong>{session.title}</strong>
+                          <small>Workspace awaiting merge or discard</small>
+                        </span>
+                      </div>
+                    ))}
+                    {blockedNow.length + pendingQuestions.length + reviewSessions.length === 0 && (
+                      <p>No blockers, questions, or agent workspaces need attention.</p>
                     )}
                   </div>
-                </div>
-              )
-            })}
-          </section>
+                </article>
+
+                <article className="nexus-planning-focus nexus-planning-focus--ready">
+                  <header>
+                    <div>
+                      <span className="nexus-planning-eyebrow">EXECUTION READY</span>
+                      <h2>Ready to run</h2>
+                    </div>
+                    <strong>{readyNow.length}</strong>
+                  </header>
+                  <div className="nexus-planning-focus-list">
+                    {readyNow.map((item) => (
+                      <button key={item.id} onClick={() => openWorkItem(item)}>
+                        <span className="nexus-planning-focus-signal nexus-planning-focus-signal--ready" />
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>{item.priority} priority · dependencies clear</small>
+                        </span>
+                      </button>
+                    ))}
+                    {readyNow.length === 0 && <p>No unblocked work is ready to queue.</p>}
+                  </div>
+                </article>
+
+                <article className="nexus-planning-focus nexus-planning-focus--active">
+                  <header>
+                    <div>
+                      <span className="nexus-planning-eyebrow">IN MOTION</span>
+                      <h2>Active work</h2>
+                    </div>
+                    <strong>{activeNow.length}</strong>
+                  </header>
+                  <div className="nexus-planning-focus-list">
+                    {activeNow.map((item) => (
+                      <button key={item.id} onClick={() => openWorkItem(item)}>
+                        <span className="nexus-planning-focus-signal nexus-planning-focus-signal--active" />
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>{executionLabel(item) ?? 'In progress'}</small>
+                        </span>
+                      </button>
+                    ))}
+                    {activeNow.length === 0 && <p>No planning work is currently active.</p>}
+                  </div>
+                </article>
+              </div>
+
+              <article className="nexus-planning-brief">
+                <header>
+                  <div>
+                    <span className="nexus-planning-eyebrow">NEXUS AI</span>
+                    <h2>Project brief</h2>
+                    <p>Planning and harness evidence distilled into risks and next actions.</p>
+                  </div>
+                  <button
+                    className="btn btn-primary"
+                    disabled={busy}
+                    onClick={() => void generateProjectBrief()}
+                  >
+                    {busy ? 'Generating…' : projectBrief ? 'Refresh brief' : 'Generate brief'}
+                  </button>
+                </header>
+                {projectBrief ? (
+                  <div className="nexus-planning-brief-content">
+                    <div
+                      className={`nexus-planning-brief-health nexus-planning-brief-health--${projectBrief.health}`}
+                    >
+                      {projectBrief.health.replace('-', ' ')}
+                    </div>
+                    <h3>{projectBrief.headline}</h3>
+                    <p>{projectBrief.summary}</p>
+                    <div className="nexus-planning-brief-columns">
+                      <div>
+                        <h4>Recommended next actions</h4>
+                        {projectBrief.nextActions.map((action, index) => (
+                          <article key={`${action.title}-${index}`}>
+                            <strong>
+                              {index + 1}. {action.title}
+                            </strong>
+                            <p>{action.rationale}</p>
+                            {action.evidence.length > 0 && (
+                              <small>{action.evidence.join(' · ')}</small>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                      <div>
+                        <h4>Risks and caveats</h4>
+                        <ul>
+                          {projectBrief.risks.map((risk) => (
+                            <li key={risk}>{risk}</li>
+                          ))}
+                          {projectBrief.warnings.map((warning) => (
+                            <li key={warning}>{warning}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    <footer>
+                      {projectBrief.provider} · {projectBrief.model} ·{' '}
+                      {new Date(projectBrief.generatedAt).toLocaleString()}
+                    </footer>
+                  </div>
+                ) : (
+                  <div className="nexus-planning-brief-empty">
+                    Generate an evidence-bounded status brief. Nexus AI cannot queue work or control
+                    agents.
+                  </div>
+                )}
+              </article>
+            </section>
+          ) : (
+            <section
+              className="nexus-planning-board"
+              aria-label="Planning board"
+              aria-busy={loading}
+            >
+              {COLUMNS.map((column) => {
+                const items = itemsByStatus.get(column.status) ?? []
+                return (
+                  <div
+                    className={`nexus-planning-column nexus-planning-column--${column.status}`}
+                    key={column.status}
+                  >
+                    <header>
+                      <div>
+                        <h2>{column.label}</h2>
+                        <span>{items.length}</span>
+                      </div>
+                      <p>{column.hint}</p>
+                    </header>
+                    <div className="nexus-planning-column-items">
+                      {items.map((item) => (
+                        <article className="nexus-planning-card" key={item.id}>
+                          <div className="nexus-planning-card-meta">
+                            <span
+                              className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}
+                            >
+                              {item.priority}
+                            </span>
+                            {item.milestoneId && (
+                              <span>{milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
+                            )}
+                          </div>
+                          <h3>{item.title}</h3>
+                          {executionLabel(item) && (
+                            <div className="nexus-planning-execution-state">
+                              <span /> {executionLabel(item)}
+                            </div>
+                          )}
+                          {item.description && <p>{item.description}</p>}
+                          {(item.targetDate || item.dependencyIds.length > 0) && (
+                            <div className="nexus-planning-card-signals">
+                              {item.targetDate && <span>Due {item.targetDate}</span>}
+                              {item.dependencyIds.length > 0 && (
+                                <span>
+                                  {item.dependencyIds.length}{' '}
+                                  {item.dependencyIds.length === 1 ? 'dependency' : 'dependencies'}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {item.labels.length > 0 && (
+                            <div className="nexus-planning-labels">
+                              {item.labels.map((label) => (
+                                <span key={label}>{label}</span>
+                              ))}
+                            </div>
+                          )}
+                          <label className="nexus-planning-move">
+                            <span>Move to</span>
+                            <select
+                              aria-label={`Move ${item.title}`}
+                              value={projectedStatus(item)}
+                              disabled={busy || item.linkedHarnessTaskId !== null}
+                              onChange={(event) =>
+                                void moveWorkItem(
+                                  item,
+                                  event.target.value as PlanningWorkItemStatus
+                                )
+                              }
+                            >
+                              {COLUMNS.map((option) => (
+                                <option key={option.status} value={option.status}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <div className="nexus-planning-card-actions">
+                            <button
+                              type="button"
+                              className="nexus-planning-edit-button"
+                              aria-label={`Edit ${item.title}`}
+                              onClick={() => openWorkItem(item)}
+                            >
+                              Open details
+                            </button>
+                            {item.status === 'ready' && !item.linkedHarnessTaskId && (
+                              <button
+                                type="button"
+                                className="nexus-planning-queue-button"
+                                disabled={busy || !dependenciesComplete(item)}
+                                title={
+                                  dependenciesComplete(item)
+                                    ? 'Create one linked harness task'
+                                    : 'Complete dependencies before queuing'
+                                }
+                                onClick={() => void queueWorkItem(item)}
+                              >
+                                Queue for agent
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                      {!loading && items.length === 0 && (
+                        <div className="nexus-planning-column-empty">No work here</div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </section>
+          )}
         </>
       )}
 

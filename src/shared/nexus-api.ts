@@ -503,6 +503,28 @@ export interface AIPlanningSuggestionApproval {
   acceptanceCriteria: string[]
 }
 
+export interface AIProjectBriefAction {
+  title: string
+  rationale: string
+  evidence: string[]
+}
+
+export interface AIProjectBrief {
+  schemaVersion: 1
+  promptVersion: 1
+  projectId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  health: 'on-track' | 'at-risk' | 'blocked'
+  headline: string
+  summary: string
+  nextActions: AIProjectBriefAction[]
+  risks: string[]
+  assumptions: string[]
+  warnings: string[]
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -668,6 +690,7 @@ export const IPC_CHANNELS = {
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
+  GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -850,6 +873,7 @@ export interface NexusAPI {
     goalId: string,
     suggestions: AIPlanningSuggestionApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
+  generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

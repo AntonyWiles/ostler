@@ -1,6 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { AIPlanningDraft, ImprovementReview, ImprovementTaskDraft } from '@shared/nexus-api'
+import type {
+  AIPlanningDraft,
+  AIProjectBrief,
+  ImprovementReview,
+  ImprovementTaskDraft
+} from '@shared/nexus-api'
 
 /**
  * The only filesystem writer available to the built-in AI feature.
@@ -103,6 +108,20 @@ export class AIStorageService {
       throw new Error('AI storage file must not be a symbolic link')
     }
     return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AIPlanningDraft
+  }
+
+  writeProjectBrief(brief: AIProjectBrief): void {
+    this.validateProjectId(brief.projectId)
+    const briefsDir = this.ensureDirectory('ai', 'project-briefs', brief.projectId)
+    const briefPath = this.resolveWithinRoot(briefsDir, 'latest.json')
+    const tempPath = this.resolveWithinRoot(briefsDir, 'latest.json.tmp')
+    for (const candidate of [briefPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(brief, null, 2), 'utf8')
+    fs.renameSync(tempPath, briefPath)
   }
 
   private improvementReviewPath(projectId: string): string {

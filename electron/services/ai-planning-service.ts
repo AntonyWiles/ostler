@@ -1,6 +1,8 @@
 import type {
   AIPlanningDraft,
   AIPlanningSuggestion,
+  AIProjectBrief,
+  AIProjectBriefAction,
   NexusConfig,
   PlanningGoal,
   PlanningPriority,
@@ -85,6 +87,87 @@ export class AIPlanningService {
       throw new Error('AI planning draft was not found; generate it again')
     }
     return draft
+  }
+
+  async generateProjectBrief(
+    projectId: string,
+    projectName: string,
+    evidence: Record<string, unknown>
+  ): Promise<AIProjectBrief> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const prompt = [
+      `Prepare a concise project coordinator brief for ${projectName}.`,
+      'Use only the supplied Nexus evidence. Separate facts from assumptions. Do not claim to inspect files or execute work.',
+      'Return JSON only with this exact shape:',
+      '{"health":"on-track|at-risk|blocked","headline":"string","summary":"string","nextActions":[{"title":"string","rationale":"string","evidence":["string"]}],"risks":["string"],"assumptions":["string"],"warnings":["string"]}',
+      'Return at most three next actions and five risks.',
+      `Nexus evidence:\n${JSON.stringify(evidence)}`
+    ].join('\n\n')
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: 'You are a read-only project coordination assistant.' },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model,
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const json = response
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+    let parsed: Record<string, unknown>
+    try {
+      parsed = JSON.parse(json) as Record<string, unknown>
+    } catch {
+      throw new Error('AI returned an invalid project brief')
+    }
+    if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
+      throw new Error('AI returned an incomplete project brief')
+    }
+    const health =
+      parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
+    const nextActions: AIProjectBriefAction[] = Array.isArray(parsed.nextActions)
+      ? parsed.nextActions.slice(0, 3).flatMap((value) => {
+          if (!value || typeof value !== 'object') return []
+          const action = value as Record<string, unknown>
+          if (typeof action.title !== 'string' || typeof action.rationale !== 'string') return []
+          return [
+            {
+              title: action.title.trim().slice(0, 200),
+              rationale: action.rationale.trim().slice(0, 1000),
+              evidence: this.stringList(action.evidence, 10)
+            }
+          ]
+        })
+      : []
+    const brief: AIProjectBrief = {
+      schemaVersion: 1,
+      promptVersion: 1,
+      projectId,
+      generatedAt: new Date().toISOString(),
+      provider: config.ai.provider,
+      model: model.slice(0, 200),
+      health,
+      headline: parsed.headline.trim().slice(0, 300),
+      summary: parsed.summary.trim().slice(0, 3000),
+      nextActions: nextActions.filter((action) => action.title && action.rationale),
+      risks: this.stringList(parsed.risks, 5),
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10)
+    }
+    this.storage.writeProjectBrief(brief)
+    return brief
   }
 
   private parse(

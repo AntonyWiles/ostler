@@ -134,6 +134,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, projectId, goalId),
   approveAIPlanningDraft: (projectId, goalId, suggestions) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT, projectId, goalId, suggestions),
+  generateAIProjectBrief: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId),
 
   // --- Config ---
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),

@@ -993,6 +993,49 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, async (_event, projectId: string) => {
+    try {
+      const project = getProject(projectId)
+      const goals = planningService.listGoals(projectId)
+      const milestones = planningService.listMilestones(projectId)
+      const workItems = planningService.listWorkItems(projectId)
+      const harness = harnessService.getState(project)
+      return {
+        ok: true,
+        value: await aiPlanningService.generateProjectBrief(projectId, project.name, {
+          goals: goals.slice(0, 25).map(({ title, outcome, status }) => ({
+            title,
+            outcome,
+            status
+          })),
+          milestones: milestones.slice(0, 25).map(({ name, outcome, status, targetDate }) => ({
+            name,
+            outcome,
+            status,
+            targetDate
+          })),
+          workItems: workItems.slice(0, 100).map(({ title, status, priority, targetDate }) => ({
+            title,
+            status,
+            priority,
+            targetDate
+          })),
+          execution: {
+            activeSessions: harness.activeSessions.length,
+            workspacesAwaitingReview: harness.reviewSessions.length,
+            pendingTasks: harness.taskQueue.filter((task) => task.status === 'pending').length,
+            unansweredQuestions: harness.questions.filter(
+              (question) => question.status === 'pending'
+            ).length,
+            workspaceCapacity: harness.workspaceCapacity
+          }
+        })
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
   // --- Config ---
   ipcMain.handle(IPC_CHANNELS.GET_CONFIG, async () => {
     try {
