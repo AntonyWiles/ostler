@@ -43,7 +43,7 @@ export function PlanningView() {
   const [aiDraft, setAiDraft] = useState<AIPlanningDraft | null>(null)
   const [aiGoalTitle, setAiGoalTitle] = useState('')
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
-  const [workspaceView, setWorkspaceView] = useState<'today' | 'board'>('today')
+  const [workspaceView, setWorkspaceView] = useState<'today' | 'board' | 'milestones'>('today')
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
@@ -222,8 +222,9 @@ export function PlanningView() {
     resetCreateForm()
   }
 
-  const openWorkItemCreate = (status: PlanningWorkItemStatus = 'backlog') => {
+  const openWorkItemCreate = (status: PlanningWorkItemStatus = 'backlog', milestoneId = '') => {
     setItemStatus(status)
+    setItemMilestoneId(milestoneId)
     setCreateMode('work-item')
   }
 
@@ -638,7 +639,7 @@ export function PlanningView() {
             </div>
           </section>
 
-          {(goals.length > 0 || milestones.length > 0) && (
+          {workspaceView !== 'milestones' && (goals.length > 0 || milestones.length > 0) && (
             <section className="nexus-planning-structure" aria-label="Goals and milestones">
               <div className="nexus-planning-structure-panel">
                 <header>
@@ -761,6 +762,14 @@ export function PlanningView() {
               onClick={() => setWorkspaceView('board')}
             >
               Board
+            </button>
+            <button
+              role="tab"
+              aria-selected={workspaceView === 'milestones'}
+              className={workspaceView === 'milestones' ? 'active' : ''}
+              onClick={() => setWorkspaceView('milestones')}
+            >
+              Milestones
             </button>
           </div>
 
@@ -919,6 +928,137 @@ export function PlanningView() {
                   </div>
                 )}
               </article>
+            </section>
+          ) : workspaceView === 'milestones' ? (
+            <section className="nexus-planning-milestones-view" aria-label="Milestone portfolio">
+              <header>
+                <div>
+                  <span className="nexus-planning-eyebrow">DELIVERY OUTCOMES</span>
+                  <h2>Milestone portfolio</h2>
+                  <p>Progress is derived from linked work; risk flags are deterministic.</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setCreateMode('milestone')}
+                >
+                  + New milestone
+                </button>
+              </header>
+              <div className="nexus-planning-milestone-grid">
+                {milestones.map((milestone) => {
+                  const linkedItems = workItems.filter((item) => item.milestoneId === milestone.id)
+                  const doneItems = linkedItems.filter((item) => projectedStatus(item) === 'done')
+                  const blockedItems = linkedItems.filter(
+                    (item) => projectedStatus(item) === 'blocked'
+                  )
+                  const activeItems = linkedItems.filter(
+                    (item) => projectedStatus(item) === 'active'
+                  )
+                  const progress =
+                    linkedItems.length === 0
+                      ? 0
+                      : Math.round((doneItems.length / linkedItems.length) * 100)
+                  const overdue =
+                    milestone.targetDate !== null &&
+                    milestone.status !== 'complete' &&
+                    milestone.status !== 'archived' &&
+                    milestone.targetDate < new Date().toISOString().slice(0, 10)
+                  const risk = overdue
+                    ? 'Overdue'
+                    : blockedItems.length > 0
+                      ? `${blockedItems.length} blocked`
+                      : linkedItems.length === 0
+                        ? 'No linked work'
+                        : 'On track'
+                  return (
+                    <article className="nexus-planning-milestone-card" key={milestone.id}>
+                      <header>
+                        <div>
+                          <span
+                            className={`nexus-planning-milestone-risk nexus-planning-milestone-risk--${overdue || blockedItems.length > 0 ? 'risk' : risk === 'On track' ? 'healthy' : 'empty'}`}
+                          >
+                            {risk}
+                          </span>
+                          <h3>{milestone.name}</h3>
+                        </div>
+                        <select
+                          aria-label={`Milestone portfolio status ${milestone.name}`}
+                          value={milestone.status}
+                          disabled={busy}
+                          onChange={(event) =>
+                            void setMilestoneStatus(
+                              milestone,
+                              event.target.value as PlanningMilestoneStatus
+                            )
+                          }
+                        >
+                          <option value="planned">Planned</option>
+                          <option value="active">Active</option>
+                          <option value="complete">Complete</option>
+                          <option value="archived">Archived</option>
+                        </select>
+                      </header>
+                      {milestone.outcome && <p>{milestone.outcome}</p>}
+                      <div className="nexus-planning-milestone-progress-label">
+                        <span>
+                          {doneItems.length} of {linkedItems.length} complete
+                        </span>
+                        <strong>{progress}%</strong>
+                      </div>
+                      <div className="nexus-planning-milestone-progress">
+                        <span style={{ width: `${progress}%` }} />
+                      </div>
+                      <div className="nexus-planning-milestone-metrics">
+                        <span>
+                          <strong>{activeItems.length}</strong> active
+                        </span>
+                        <span>
+                          <strong>{blockedItems.length}</strong> blocked
+                        </span>
+                        <span>
+                          <strong>{linkedItems.length}</strong> total
+                        </span>
+                      </div>
+                      {milestone.targetDate && (
+                        <div className="nexus-planning-milestone-target">
+                          Target {milestone.targetDate}
+                        </div>
+                      )}
+                      <div className="nexus-planning-milestone-work">
+                        {linkedItems.map((item) => (
+                          <button key={item.id} type="button" onClick={() => openWorkItem(item)}>
+                            <span>{item.title}</span>
+                            <small>
+                              {
+                                COLUMNS.find((column) => column.status === projectedStatus(item))
+                                  ?.label
+                              }
+                            </small>
+                          </button>
+                        ))}
+                        {linkedItems.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => openWorkItemCreate('backlog', milestone.id)}
+                          >
+                            + Add the first linked work item
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+                {milestones.length === 0 && (
+                  <div className="nexus-planning-milestones-empty">
+                    <h3>No milestones yet</h3>
+                    <p>Create an outcome and link work to start measuring delivery progress.</p>
+                    <button className="btn btn-primary" onClick={() => setCreateMode('milestone')}>
+                      Create milestone
+                    </button>
+                  </div>
+                )}
+              </div>
             </section>
           ) : (
             <>

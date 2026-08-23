@@ -311,6 +311,14 @@ test('creates and moves persistent work from the Planning workspace', async () =
       })
     )
     .toEqual({ goal: 'achieved', milestone: 'complete' })
+
+  await window.getByRole('tab', { name: 'Milestones' }).click()
+  const milestonePortfolio = window.getByRole('region', { name: 'Milestone portfolio' })
+  await expect(
+    milestonePortfolio.getByRole('heading', { name: 'First usable board' })
+  ).toBeVisible()
+  await expect(milestonePortfolio.getByText('100%')).toBeVisible()
+  await expect(milestonePortfolio.getByText('1 of 1 complete')).toBeVisible()
 })
 
 test('shows agent connection details and lets a human queue a task', async () => {
