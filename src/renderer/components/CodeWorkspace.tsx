@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState } from 'react'
+import Editor from '@monaco-editor/react'
+import '../lib/monaco-setup'
+import type { CodeDirEntry } from '@shared/nexus-api'
+import './CodeWorkspace.css'
+
+export interface CodeWorkspaceRoot {
+  label: string
+  path: string
+}
+
+interface CodeWorkspaceProps {
+  projectId: string
+  roots: CodeWorkspaceRoot[]
+  selectedRoot: CodeWorkspaceRoot | undefined
+  onSelectRoot: (root: CodeWorkspaceRoot) => void
+}
+
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
+  ts: 'typescript',
+  tsx: 'typescript',
+  js: 'javascript',
+  jsx: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  json: 'json',
+  css: 'css',
+  scss: 'scss',
+  html: 'html',
+  htm: 'html',
+  md: 'markdown',
+  mdx: 'markdown',
+  py: 'python',
+  go: 'go',
+  rs: 'rust',
+  java: 'java',
+  c: 'c',
+  h: 'c',
+  cpp: 'cpp',
+  hpp: 'cpp',
+  cs: 'csharp',
+  rb: 'ruby',
+  php: 'php',
+  sh: 'shell',
+  bash: 'shell',
+  ps1: 'powershell',
+  yml: 'yaml',
+  yaml: 'yaml',
+  sql: 'sql',
+  xml: 'xml',
+  toml: 'ini'
+}
+
+function languageForPath(relativePath: string): string {
+  const ext = relativePath.split('.').pop()?.toLowerCase() ?? ''
+  return LANGUAGE_BY_EXTENSION[ext] ?? 'plaintext'
+}
+
+/** Embedded file browser, Monaco editor, and streamed command runner for one workspace root. */
+export function CodeWorkspace({ projectId, roots, selectedRoot, onSelectRoot }: CodeWorkspaceProps) {
+  const [currentPath, setCurrentPath] = useState('')
+  const [entries, setEntries] = useState<CodeDirEntry[]>([])
+  const [browseError, setBrowseError] = useState<string | null>(null)
+  const [selectedFile, setSelectedFile] = useState<string | null>(null)
+  const [fileContent, setFileContent] = useState('')
+  const [originalContent, setOriginalContent] = useState('')
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const [command, setCommand] = useState('')
+  const [commandOutput, setCommandOutput] = useState('')
+  const [running, setRunning] = useState(false)
+  const runIdRef = useRef<string | null>(null)
+  const outputRef = useRef<HTMLPreElement>(null)
+
+  const rootPath = selectedRoot?.path
+
+  useEffect(() => {
+    setCurrentPath('')
+    setSelectedFile(null)
+    setFileContent('')
+    setOriginalContent('')
+    setFileError(null)
+  }, [rootPath])
+
+  useEffect(() => {
+    if (!rootPath) return
+    let active = true
+    setBrowseError(null)
+    window.nexusAPI.listCodeDirectory(projectId, rootPath, currentPath).then((result) => {
+      if (!active) return
+      if (result.ok) setEntries(result.value)
+      else setBrowseError(result.error)
+    })
+    return () => {
+      active = false
+    }
+  }, [projectId, rootPath, currentPath])
+
+  useEffect(
+    () =>
+      window.nexusAPI.onCodeCommandOutput((event) => {
+        if (event.runId !== runIdRef.current) return
+        if (event.stream === 'exit') {
+          setCommandOutput((prev) => prev + `\n[exited with code ${event.exitCode}]\n`)
+          setRunning(false)
+          runIdRef.current = null
+        } else {
+          setCommandOutput((prev) => prev + event.data)
+        }
+      }),
+    []
+  )
+
+  useEffect(() => {
+    outputRef.current?.scrollTo(0, outputRef.current.scrollHeight)
+  }, [commandOutput])
+
+  const openFile = async (relativePath: string) => {
+    if (!rootPath) return
+    setFileError(null)
+    const result = await window.nexusAPI.readCodeFile(projectId, rootPath, relativePath)
+    if (!result.ok) {
+      setFileError(result.error)
+      return
+    }
+    setSelectedFile(relativePath)
+    setFileContent(result.value)
+    setOriginalContent(result.value)
+  }
+
+  const saveFile = async () => {
+    if (!rootPath || !selectedFile) return
+    setSaving(true)
+    setFileError(null)
+    try {
+      const result = await window.nexusAPI.writeCodeFile(
+        projectId,
+        rootPath,
+        selectedFile,
+        fileContent
+      )
+      if (!result.ok) {
+        setFileError(result.error)
+        return
+      }
+      setOriginalContent(fileContent)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const runCommand = async () => {
+    if (!rootPath || !command.trim() || running) return
+    const runId = crypto.randomUUID()
+    runIdRef.current = runId
+    setRunning(true)
+    setCommandOutput((prev) => (prev ? prev + `\n$ ${command}\n` : `$ ${command}\n`))
+    const result = await window.nexusAPI.runCodeCommand(projectId, rootPath, runId, command)
+    if (!result.ok) {
+      setCommandOutput((prev) => prev + `${result.error}\n`)
+      setRunning(false)
+      runIdRef.current = null
+    }
+  }
+
+  const cancelCommand = async () => {
+    if (!runIdRef.current) return
+    await window.nexusAPI.cancelCodeCommand(runIdRef.current)
+  }
+
+  const dirty = fileContent !== originalContent
+
+  return (
+    <div className="nexus-code-workspace">
+      <div className="nexus-code-toolbar">
+        <select
+          aria-label="Code workspace root"
+          value={rootPath ?? ''}
+          onChange={(event) => {
+            const next = roots.find((r) => r.path === event.target.value)
+            if (next) onSelectRoot(next)
+          }}
+        >
+          {roots.map((root) => (
+            <option key={root.path} value={root.path}>
+              {root.label}
+            </option>
+          ))}
+        </select>
+        <div className="nexus-code-breadcrumb">
+          <button type="button" onClick={() => setCurrentPath('')} disabled={!currentPath}>
+            root
+          </button>
+          {currentPath
+            .split('/')
+            .filter(Boolean)
+            .map((segment, index, segments) => {
+              const path = segments.slice(0, index + 1).join('/')
+              return (
+                <span key={path}>
+                  {' / '}
+                  <button type="button" onClick={() => setCurrentPath(path)}>
+                    {segment}
+                  </button>
+                </span>
+              )
+            })}
+        </div>
+      </div>
+
+      {!rootPath ? (
+        <p className="nexus-code-empty">No workspace selected.</p>
+      ) : (
+        <>
+          <div className="nexus-code-body">
+            <nav className="nexus-code-tree" aria-label="Workspace files">
+              {browseError && <p className="nexus-project-tasks-error">{browseError}</p>}
+              {entries.map((entry) => (
+                <button
+                  key={entry.relativePath}
+                  type="button"
+                  className={selectedFile === entry.relativePath ? 'active' : ''}
+                  onClick={() =>
+                    entry.isDirectory ? setCurrentPath(entry.relativePath) : openFile(entry.relativePath)
+                  }
+                >
+                  {entry.isDirectory ? '📁 ' : '📄 '}
+                  {entry.name}
+                </button>
+              ))}
+              {!entries.length && !browseError && <p>Empty directory.</p>}
+            </nav>
+            <section className="nexus-code-editor">
+              {selectedFile ? (
+                <>
+                  <header>
+                    <span title={selectedFile}>
+                      {selectedFile}
+                      {dirty ? ' •' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="nexus-project-detail-btn-primary"
+                      disabled={!dirty || saving}
+                      onClick={() => void saveFile()}
+                    >
+                      {saving ? 'Saving…' : 'Save'}
+                    </button>
+                  </header>
+                  {fileError && <p className="nexus-project-tasks-error">{fileError}</p>}
+                  <Editor
+                    height="100%"
+                    language={languageForPath(selectedFile)}
+                    value={fileContent}
+                    onChange={(value) => setFileContent(value ?? '')}
+                    theme="vs-dark"
+                    options={{ minimap: { enabled: true }, fontSize: 13, automaticLayout: true }}
+                  />
+                </>
+              ) : (
+                <p className="nexus-code-empty">Select a file to edit it.</p>
+              )}
+            </section>
+          </div>
+
+          <div className="nexus-code-runner">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault()
+                void runCommand()
+              }}
+            >
+              <input
+                value={command}
+                onChange={(event) => setCommand(event.target.value)}
+                placeholder={`Run a command in ${selectedRoot?.label ?? ''}`}
+                disabled={running}
+              />
+              <button type="submit" disabled={running || !command.trim()}>
+                {running ? 'Running…' : 'Run'}
+              </button>
+              {running && (
+                <button type="button" onClick={() => void cancelCommand()}>
+                  Cancel
+                </button>
+              )}
+              <button type="button" onClick={() => setCommandOutput('')} disabled={!commandOutput}>
+                Clear
+              </button>
+            </form>
+            <pre ref={outputRef} className="nexus-code-output">
+              {commandOutput || 'Output streams here — not an interactive shell.'}
+            </pre>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

@@ -749,6 +749,21 @@ export interface ProjectStateUpdate {
   data: unknown
 }
 
+// ─── Code Workspace Types ───────────────────────────────────────────────────
+
+export interface CodeDirEntry {
+  name: string
+  relativePath: string
+  isDirectory: boolean
+}
+
+export interface CodeCommandOutputEvent {
+  runId: string
+  stream: 'stdout' | 'stderr' | 'exit'
+  data: string
+  exitCode?: number
+}
+
 // ─── IPC Channel Names ─────────────────────────────────────────────────────
 
 export const IPC_CHANNELS = {
@@ -794,7 +809,6 @@ export const IPC_CHANNELS = {
   HARNESS_SET_TASK_AUTO_CONTINUE: 'nexus:harness-set-task-auto-continue',
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
-  HARNESS_OPEN_SESSION_TERMINAL: 'nexus:harness-open-session-terminal',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
@@ -854,11 +868,19 @@ export const IPC_CHANNELS = {
   GET_DATABASE_STATS: 'nexus:get-database-stats',
   PRUNE_DATABASE: 'nexus:prune-database',
 
+  // Code workspace (embedded file browser/editor/command runner)
+  CODE_LIST_DIRECTORY: 'nexus:code-list-directory',
+  CODE_READ_FILE: 'nexus:code-read-file',
+  CODE_WRITE_FILE: 'nexus:code-write-file',
+  CODE_RUN_COMMAND: 'nexus:code-run-command',
+  CODE_CANCEL_COMMAND: 'nexus:code-cancel-command',
+
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'nexus:on-watch-event',
   ON_AI_STREAM_CHUNK: 'nexus:on-ai-stream-chunk',
   ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
-  ON_NOTIFICATION: 'nexus:on-notification'
+  ON_NOTIFICATION: 'nexus:on-notification',
+  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -950,14 +972,6 @@ export interface NexusAPI {
     enabled: boolean
   ): Promise<Result<HarnessTaskPlanningUpdate>>
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
-  /**
-   * Opens a visible, Low-integrity terminal at the session's Git worktree
-   * (Windows only). Labeling the workspace folder Low integrity happens
-   * automatically at session start; this is the separate step that makes it
-   * meaningful, by launching the process the human works in at Low integrity
-   * too - see docs/proposals/spike-a1-low-integrity.md.
-   */
-  openHarnessSessionTerminal(projectId: string, sessionId: string): Promise<Result<void>>
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
   /**
@@ -1103,11 +1117,37 @@ export interface NexusAPI {
   getDatabaseStats(): Promise<Result<DatabaseStats>>
   pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>
 
+  // --- Code workspace ---
+  listCodeDirectory(
+    projectId: string,
+    rootPath: string,
+    relativePath: string
+  ): Promise<Result<CodeDirEntry[]>>
+  readCodeFile(
+    projectId: string,
+    rootPath: string,
+    relativePath: string
+  ): Promise<Result<string>>
+  writeCodeFile(
+    projectId: string,
+    rootPath: string,
+    relativePath: string,
+    content: string
+  ): Promise<Result<void>>
+  runCodeCommand(
+    projectId: string,
+    rootPath: string,
+    runId: string,
+    command: string
+  ): Promise<Result<void>>
+  cancelCodeCommand(runId: string): Promise<Result<void>>
+
   // --- Subscriptions (returns unsubscribe function) ---
   onWatchEvent(callback: (event: WatchEvent) => void): () => void
   onAIStreamChunk(callback: (chunk: AIStreamChunk) => void): () => void
   onProjectStateChange(callback: (state: ProjectStateUpdate) => void): () => void
   onNotification(callback: (notification: NexusNotification) => void): () => void
+  onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
 }
 
 // ─── Default Configuration ──────────────────────────────────────────────────

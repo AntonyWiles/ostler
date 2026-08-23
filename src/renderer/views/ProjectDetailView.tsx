@@ -24,6 +24,7 @@ import {
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { ProjectNotesChat } from '../components/ProjectNotesChat'
+import { CodeWorkspace } from '../components/CodeWorkspace'
 import { buildHarnessBaseUrl, isHarnessPort } from '../lib/harness-url'
 import './ProjectDetailView.css'
 
@@ -126,12 +127,21 @@ export function ProjectDetailView() {
     taskDescription: string
   } | null>(null)
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'agents' | 'knowledge' | 'insights' | 'activity'
+    'overview' | 'agents' | 'code' | 'knowledge' | 'insights' | 'activity'
   >(() => (searchParams.get('tab') === 'agents' ? 'agents' : 'overview'))
+  const [codeWorkspaceRoot, setCodeWorkspaceRoot] = useState<{
+    label: string
+    path: string
+  } | null>(null)
 
   useEffect(() => {
     if (searchParams.get('tab') === 'agents') setActiveTab('agents')
   }, [searchParams])
+
+  const openCodeWorkspace = (root: { label: string; path: string }) => {
+    setCodeWorkspaceRoot(root)
+    setActiveTab('code')
+  }
   const [planningTaskTitle, setPlanningTaskTitle] = useState('')
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
   const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
@@ -888,14 +898,10 @@ export function ProjectDetailView() {
   }
 
   /**
-   * OS enforcement only means anything if the agent's own process is BORN
-   * at Low integrity - a running Medium-integrity process can't be demoted
-   * retroactively just because it later cd's into a Low-labeled folder. So
-   * unlike "Connect an agent" above (which assumes the agent is already
-   * running somewhere by the time it calls in), this creates the session
-   * and opens its sandboxed terminal FIRST, then hands back a prompt meant
-   * to be pasted into that terminal - the agent's process starts inside the
-   * boundary instead of trying to enter it after the fact.
+   * Creates the session first, then hands back a prompt meant to be pasted
+   * into the Code tab's command runner (pointed at the session's isolated
+   * workspace) - the agent's work happens inside the boundary instead of
+   * trying to enter it after the fact.
    */
   const startSandboxedSession = async () => {
     setHarnessBusy(true)
@@ -940,17 +946,13 @@ export function ProjectDetailView() {
       const session = startResult.value
       let workspaceNote = ''
       if (session.workspace) {
-        const terminalResult = await window.nexusAPI.openHarnessSessionTerminal(id!, session.id)
-        if (!terminalResult.ok) {
-          // Don't leave an unused workspace behind if the terminal never opened.
-          await window.nexusAPI.discardHarnessSessionWorkspace(id!, session.id)
-          setHarnessError(`Failed to open a sandboxed terminal: ${terminalResult.error}`)
-          await loadProjectData()
-          return
-        }
+        openCodeWorkspace({
+          label: `${session.title} (${session.workspace.slotId})`,
+          path: session.workspace.worktreePath
+        })
       } else {
         workspaceNote =
-          'This project is not a Git repo, so there is no isolated workspace - paste this into any terminal, working directly in the project.\n\n'
+          'This project is not a Git repo, so there is no isolated workspace - use the Code tab, working directly in the project.\n\n'
       }
       setStartedSessionPrompt(
         workspaceNote +
@@ -1066,6 +1068,17 @@ export function ProjectDetailView() {
         linkedWork?.title.toLowerCase().includes(query))
     )
   })
+  const codeWorkspaceRoots = [
+    ...(project ? [{ label: `${project.name} (project root)`, path: project.path }] : []),
+    ...[...(harnessState?.activeSessions ?? []), ...reviewSessions]
+      .filter((session): session is typeof session & { workspace: NonNullable<typeof session.workspace> } =>
+        Boolean(session.workspace)
+      )
+      .map((session) => ({
+        label: `${session.title} (${session.workspace.slotId})`,
+        path: session.workspace.worktreePath
+      }))
+  ]
 
   if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
 
@@ -1136,6 +1149,7 @@ export function ProjectDetailView() {
         {[
           ['overview', 'Overview'],
           ['agents', 'Agents'],
+          ['code', 'Code'],
           ['knowledge', 'Knowledge'],
           ['insights', 'AI review'],
           ['activity', 'Activity']
@@ -1172,6 +1186,12 @@ export function ProjectDetailView() {
           <>
             <h2>Agents</h2>
             <p>Plan and prioritize project tasks, queue ready work, and manage agent execution.</p>
+          </>
+        )}
+        {activeTab === 'code' && (
+          <>
+            <h2>Code</h2>
+            <p>Browse and edit files, and run commands, directly in the project or an agent workspace.</p>
           </>
         )}
         {activeTab === 'knowledge' && (
@@ -1303,6 +1323,15 @@ export function ProjectDetailView() {
                 )}
               </div>
             </>
+          )}
+
+          {activeTab === 'code' && project && id && (
+            <CodeWorkspace
+              projectId={id}
+              roots={codeWorkspaceRoots}
+              selectedRoot={codeWorkspaceRoot ?? codeWorkspaceRoots[0]}
+              onSelectRoot={setCodeWorkspaceRoot}
+            />
           )}
 
           {activeTab === 'knowledge' &&
@@ -2255,11 +2284,11 @@ export function ProjectDetailView() {
                     style={{ margin: '-4px 0 10px' }}
                   >
                     Starts only the next pending task; Nexus will not launch an idle agent. One
-                    click: registers the session, opens a real terminal at Low integrity already
-                    cd'd into a fresh, isolated worktree/branch (it can only write inside that
-                    folder, not the real project — Windows only), and copies a ready-to-paste prompt
-                    with a token that belongs to this session alone. Paste it into a brand-new agent
-                    session — nothing to name or describe first.
+                    click: registers the session, switches to the Code tab already pointed at a
+                    fresh, isolated worktree/branch labeled Low integrity (Windows only), and
+                    prepares a ready-to-paste prompt with a token that belongs to this session
+                    alone. Paste it into a brand-new agent session — nothing to name or describe
+                    first.
                   </p>
                   <div className="nexus-harness-form">
                     <button
@@ -3011,14 +3040,15 @@ export function ProjectDetailView() {
                               type="button"
                               disabled={harnessBusy}
                               className="nexus-harness-small-button"
-                              title="Opens a visible terminal at this session's workspace, running at Low integrity so it can't write outside it (Windows only)"
+                              title="Opens this session's isolated workspace in the Code tab (labeled Low integrity so it can't write outside it — Windows only)"
                               onClick={() =>
-                                runHarnessAction(() =>
-                                  window.nexusAPI.openHarnessSessionTerminal(id!, s.id)
-                                )
+                                openCodeWorkspace({
+                                  label: `${s.title} (${s.workspace!.slotId})`,
+                                  path: s.workspace!.worktreePath
+                                })
                               }
                             >
-                              Open sandboxed terminal
+                              Open in Code tab
                             </button>
                           )}
                           {s.workspace && (
@@ -3061,7 +3091,7 @@ export function ProjectDetailView() {
                               type="button"
                               disabled={harnessBusy}
                               className="nexus-harness-small-button"
-                              title="Creates an isolated conflict-resolution worktree and opens a sandboxed terminal. It never touches the checked-out project branch."
+                              title="Creates an isolated conflict-resolution worktree and opens it in the Code tab. It never touches the checked-out project branch."
                               onClick={() =>
                                 runHarnessAction(async () => {
                                   const result = await window.nexusAPI.prepareHarnessMergeReview(
@@ -3069,6 +3099,10 @@ export function ProjectDetailView() {
                                     s.id
                                   )
                                   if (result.ok) {
+                                    openCodeWorkspace({
+                                      label: `${s.title} (merge review)`,
+                                      path: result.value.worktreePath
+                                    })
                                     setHarnessError(
                                       result.value.conflictFiles.length
                                         ? `Conflict review opened for: ${result.value.conflictFiles.join(', ')}`

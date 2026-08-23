@@ -35,12 +35,19 @@ import {
   assertDestinationProjectOutput,
   containsNexusSelfManagement
 } from './services/ai-project-boundary'
-import { isWatchedProject } from './paths'
+import { isWatchedProject, isWithinRoot } from './paths'
+import {
+  CommandRunner,
+  listDirectory,
+  readWorkspaceFile,
+  writeWorkspaceFile
+} from './services/code-workspace-service'
 import * as fs from 'fs'
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
 let mainWindow: BrowserWindow | null = null
+const commandRunner = new CommandRunner()
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
@@ -665,19 +672,6 @@ function registerHandlers(): void {
         const session = harnessService.forceEndSession(project, sessionId)
         notifyHarnessState(project)
         return { ok: true, value: session }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
-    }
-  )
-
-  ipcMain.handle(
-    IPC_CHANNELS.HARNESS_OPEN_SESSION_TERMINAL,
-    async (_event, projectId: string, sessionId: string) => {
-      try {
-        const project = getProject(projectId)
-        await harnessService.openSessionTerminal(project, sessionId)
-        return { ok: true, value: undefined }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -1689,6 +1683,105 @@ function registerHandlers(): void {
       return { ok: false, error: String(e) }
     }
   })
+
+  // --- Code workspace ---
+  ipcMain.handle(
+    IPC_CHANNELS.CODE_LIST_DIRECTORY,
+    async (_event, projectId: string, rootPath: string, relativePath: string) => {
+      try {
+        assertCodeWorkspaceRoot(projectId, rootPath)
+        return { ok: true, value: listDirectory(rootPath, relativePath) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.CODE_READ_FILE,
+    async (_event, projectId: string, rootPath: string, relativePath: string) => {
+      try {
+        assertCodeWorkspaceRoot(projectId, rootPath)
+        return { ok: true, value: readWorkspaceFile(rootPath, relativePath) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.CODE_WRITE_FILE,
+    async (
+      _event,
+      projectId: string,
+      rootPath: string,
+      relativePath: string,
+      content: string
+    ) => {
+      try {
+        assertCodeWorkspaceRoot(projectId, rootPath)
+        writeWorkspaceFile(rootPath, relativePath, content)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.CODE_RUN_COMMAND,
+    async (_event, projectId: string, rootPath: string, runId: string, command: string) => {
+      try {
+        assertCodeWorkspaceRoot(projectId, rootPath)
+        commandRunner.run(
+          runId,
+          rootPath,
+          command,
+          (stream, data) => {
+            mainWindow?.webContents.send(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, {
+              runId,
+              stream,
+              data
+            })
+          },
+          (exitCode) => {
+            mainWindow?.webContents.send(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, {
+              runId,
+              stream: 'exit',
+              data: '',
+              exitCode
+            })
+          }
+        )
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.CODE_CANCEL_COMMAND, async (_event, runId: string) => {
+    try {
+      commandRunner.cancel(runId)
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+}
+
+/**
+ * A Code tab root is either the project's own checkout or one of that
+ * project's harness-managed worktrees (session workspaces, merge-review
+ * worktrees) under dataDir/harness/<projectId>. Anything else is rejected
+ * before it reaches the filesystem.
+ */
+function assertCodeWorkspaceRoot(projectId: string, rootPath: string): void {
+  const project = getProject(projectId)
+  const harnessRoot = join(dataDir, 'harness', projectId)
+  if (!isWithinRoot(rootPath, project.path) && !isWithinRoot(rootPath, harnessRoot)) {
+    throw new Error('Workspace root is not part of this project')
+  }
 }
 
 function getProject(projectId: string): WatchedProject {

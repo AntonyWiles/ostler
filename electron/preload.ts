@@ -5,7 +5,8 @@ import {
   WatchEvent,
   AIStreamChunk,
   ProjectStateUpdate,
-  NexusNotification
+  NexusNotification,
+  CodeCommandOutputEvent
 } from '@shared/nexus-api'
 
 const api: NexusAPI = {
@@ -76,8 +77,6 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_AUTO_CONTINUE, projectId, taskId, enabled),
   forceEndHarnessSession: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
-  openHarnessSessionTerminal: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_OPEN_SESSION_TERMINAL, projectId, sessionId),
   getHarnessSessionDiff: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
@@ -205,6 +204,17 @@ const api: NexusAPI = {
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
   pruneDatabase: (olderThanDays) => ipcRenderer.invoke(IPC_CHANNELS.PRUNE_DATABASE, olderThanDays),
 
+  // --- Code workspace ---
+  listCodeDirectory: (projectId, rootPath, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CODE_LIST_DIRECTORY, projectId, rootPath, relativePath),
+  readCodeFile: (projectId, rootPath, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CODE_READ_FILE, projectId, rootPath, relativePath),
+  writeCodeFile: (projectId, rootPath, relativePath, content) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CODE_WRITE_FILE, projectId, rootPath, relativePath, content),
+  runCodeCommand: (projectId, rootPath, runId, command) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CODE_RUN_COMMAND, projectId, rootPath, runId, command),
+  cancelCodeCommand: (runId) => ipcRenderer.invoke(IPC_CHANNELS.CODE_CANCEL_COMMAND, runId),
+
   // --- Subscriptions ---
   onWatchEvent: (callback) => {
     const handler = (_event: Electron.IpcRendererEvent, data: WatchEvent) => callback(data)
@@ -225,6 +235,12 @@ const api: NexusAPI = {
     const handler = (_event: Electron.IpcRendererEvent, data: NexusNotification) => callback(data)
     ipcRenderer.on(IPC_CHANNELS.ON_NOTIFICATION, handler)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_NOTIFICATION, handler)
+  },
+  onCodeCommandOutput: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: CodeCommandOutputEvent) =>
+      callback(data)
+    ipcRenderer.on(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, handler)
   }
 }
 

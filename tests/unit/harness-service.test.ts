@@ -506,27 +506,6 @@ describe('harness-service.ts session workspaces', () => {
     }
   )
 
-  it.skipIf(process.platform !== 'win32')(
-    'openSessionTerminal rejects a session with no workspace',
-    async () => {
-      const nonRepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-non-repo-'))
-      const nonRepoProject: WatchedProject = {
-        ...project,
-        id: 'no-workspace-project',
-        path: nonRepoDir
-      }
-      try {
-        const session = await service.startSession(nonRepoProject, 'Agent one', 'Task')
-        expect(session.workspace).toBeNull()
-        await expect(service.openSessionTerminal(nonRepoProject, session.id)).rejects.toThrow(
-          /no workspace/
-        )
-      } finally {
-        fs.rmSync(nonRepoDir, { recursive: true, force: true })
-      }
-    }
-  )
-
   it('reports an empty diff for a session that has not changed anything yet', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
 

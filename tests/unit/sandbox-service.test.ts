@@ -5,16 +5,8 @@ import * as path from 'path'
 import {
   isSandboxSupported,
   labelPathLowIntegrity,
-  isPathLowIntegrity,
-  launchLowIntegrityTerminal
+  isPathLowIntegrity
 } from '../../electron/services/sandbox-service'
-
-// launchLowIntegrityTerminal opens a real, visible OS terminal window by
-// design - it's not exercised end-to-end here to avoid popping windows
-// during automated test runs. Its non-Windows guard clause is covered below;
-// the Windows launch path is covered by the manual spike
-// (spike/a1-low-integrity/) and by openSessionTerminal's integration test
-// in harness-service.test.ts, which stops short of actually calling it.
 
 describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)', () => {
   let tempDir: string
@@ -50,11 +42,5 @@ describe.skipIf(process.platform === 'win32')('sandbox-service.ts (non-Windows)'
   it('reports non-Windows as unsupported and labeling is a no-op', async () => {
     expect(isSandboxSupported).toBe(false)
     await expect(labelPathLowIntegrity('/tmp/whatever')).resolves.toBeUndefined()
-  })
-
-  it('rejects launching a terminal outside Windows', async () => {
-    await expect(launchLowIntegrityTerminal('/tmp/data', '/tmp/cwd')).rejects.toThrow(
-      /only supported on Windows/
-    )
   })
 })

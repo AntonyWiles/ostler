@@ -2,7 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import simpleGit from 'simple-git'
-import { labelPathLowIntegrity, launchLowIntegrityTerminal } from './sandbox-service'
+import { labelPathLowIntegrity } from './sandbox-service'
 import type {
   HarnessEventType,
   HarnessFilePresence,
@@ -474,25 +474,6 @@ export class HarnessService {
   }
 
   /**
-   * Opens a visible terminal at Low integrity, cwd set to the session's
-   * workspace. This is the piece that makes the write boundary meaningful:
-   * labeling the folder alone does nothing unless the process working in it
-   * also runs at Low integrity (Medium processes can write to Low-labeled
-   * objects fine - Mandatory Integrity Control only restricts a LOWER
-   * process writing to a HIGHER-labeled object). A human triggers this
-   * before pasting the agent's starter prompt into the terminal it opens.
-   */
-  async openSessionTerminal(project: WatchedProject, sessionId: string): Promise<void> {
-    const state = this.loadState(project.id) ?? this.emptyState()
-    const session = state.sessions.find((item) => item.id === sessionId)
-    if (!session) throw new Error(`Session ${sessionId} not found`)
-    if (!session.workspace) {
-      throw new Error('This session has no workspace (the project is not a Git repo)')
-    }
-    await launchLowIntegrityTerminal(this.dataDir, session.workspace.worktreePath)
-  }
-
-  /**
    * Read-only: the changes in a session workspace. The comparison begins at
    * the merge-base so it remains accurate if the base branch moves; using the
    * worktree also includes an agent's uncommitted changes in the live preview.
@@ -567,7 +548,6 @@ export class HarnessService {
       .split(/\r?\n/)
       .map((file) => file.trim())
       .filter(Boolean)
-    await launchLowIntegrityTerminal(this.dataDir, reviewPath)
     return { branchName: reviewBranch, worktreePath: reviewPath, conflictFiles }
   }
 

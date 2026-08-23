@@ -215,13 +215,15 @@
 
   .nexus-project-detail-grid--agents,
   .nexus-project-detail-grid--insights,
-  .nexus-project-detail-grid--activity {
+  .nexus-project-detail-grid--activity,
+  .nexus-project-detail-grid--code {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .nexus-project-detail-grid--agents .nexus-project-detail-col-right,
   .nexus-project-detail-grid--insights .nexus-project-detail-col-left,
-  .nexus-project-detail-grid--activity .nexus-project-detail-col-left {
+  .nexus-project-detail-grid--activity .nexus-project-detail-col-left,
+  .nexus-project-detail-grid--code .nexus-project-detail-col-right {
     display: none;
   }
 }
