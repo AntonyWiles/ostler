@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useHermesChat } from '../hooks/useHermesChat'
+import { useConfig } from '../hooks/useConfig'
+import { isChatSendShortcut } from '../utils/chatSendKey'
 import './HermesAgentView.css'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
@@ -7,6 +9,8 @@ import rehypeSanitize from 'rehype-sanitize'
 export function HermesAgentView() {
   const { messages, streaming, status, error, sendMessage, clearConversation, refreshStatus } =
     useHermesChat()
+  const { config } = useConfig()
+  const sendMessageOn = config?.ui.sendMessageOn ?? 'ctrlEnter'
   const [input, setInput] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -81,12 +85,16 @@ export function HermesAgentView() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              if (isChatSendShortcut(e, sendMessageOn)) {
                 e.preventDefault()
                 handleSend()
               }
             }}
-            placeholder="Message Hermes... (Ctrl+Enter to send)"
+            placeholder={
+              sendMessageOn === 'enter'
+                ? 'Message Hermes... (Enter to send, Shift+Enter for newline)'
+                : 'Message Hermes... (Ctrl+Enter to send)'
+            }
             rows={Math.max(1, Math.min(6, input.split('\n').length))}
           />
           <button onClick={handleSend} disabled={streaming || !input.trim()}>

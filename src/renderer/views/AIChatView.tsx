@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useAIChat } from '../hooks/useAIChat'
 import { useNexus } from '../context/NexusContext'
+import { useConfig } from '../hooks/useConfig'
+import { isChatSendShortcut } from '../utils/chatSendKey'
 import './AIChatView.css'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
@@ -16,6 +18,8 @@ export function AIChatView() {
     messages
   } = useAIChat()
   const { projects } = useNexus()
+  const { config } = useConfig()
+  const sendMessageOn = config?.ui.sendMessageOn ?? 'ctrlEnter'
   const [input, setInput] = useState('')
   const [scope, setScope] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -91,12 +95,16 @@ export function AIChatView() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  if (isChatSendShortcut(e, sendMessageOn)) {
                     e.preventDefault()
                     handleSend()
                   }
                 }}
-                placeholder="Ask about your projects... (Ctrl+Enter to send)"
+                placeholder={
+                  sendMessageOn === 'enter'
+                    ? 'Ask about your projects... (Enter to send, Shift+Enter for newline)'
+                    : 'Ask about your projects... (Ctrl+Enter to send)'
+                }
                 rows={Math.max(1, Math.min(6, input.split('\n').length))}
               />
               <button onClick={handleSend} disabled={streaming || !input.trim()}>

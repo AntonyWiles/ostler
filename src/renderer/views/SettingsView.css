@@ -4,7 +4,7 @@
   height: 100%;
   background-color: var(--bg-primary, #1e1e1e);
   color: var(--text-primary, #e0e0e0);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .nexus-settings-header {
@@ -56,6 +56,7 @@
 .nexus-settings-content {
   padding: 24px;
   flex: 1;
+  overflow-y: auto;
 }
 
 .nexus-settings-section {

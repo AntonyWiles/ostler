@@ -708,6 +708,8 @@ export interface NexusConfig {
     sidebarWidth: number
     refreshIntervalMs: number
     timelineMaxEvents: number
+    /** Whether Enter alone sends AI chat messages, or Ctrl/Cmd+Enter is required. */
+    sendMessageOn: 'enter' | 'ctrlEnter'
   }
   notifications: {
     enabled: boolean
@@ -1235,7 +1237,8 @@ export const DEFAULT_CONFIG: NexusConfig = {
     theme: 'dark',
     sidebarWidth: 240,
     refreshIntervalMs: 2000,
-    timelineMaxEvents: 10000
+    timelineMaxEvents: 10000,
+    sendMessageOn: 'ctrlEnter'
   },
   notifications: {
     enabled: true,

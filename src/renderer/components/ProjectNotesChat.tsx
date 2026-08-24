@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { AIConversation, AIMessage } from '@shared/nexus-api'
+import { useConfig } from '../hooks/useConfig'
+import { isChatSendShortcut } from '../utils/chatSendKey'
 import './ProjectNotesChat.css'
 
 interface ProjectNotesChatProps {
@@ -12,6 +14,8 @@ interface ProjectNotesChatProps {
 
 /** Project-scoped chat history and human-approved status-note export. */
 export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: ProjectNotesChatProps) {
+  const { config } = useConfig()
+  const sendMessageOn = config?.ui.sendMessageOn ?? 'ctrlEnter'
   const [conversations, setConversations] = useState<AIConversation[]>([])
   const [conversation, setConversation] = useState<AIConversation | null>(null)
   const [messages, setMessages] = useState<AIMessage[]>([])
@@ -219,10 +223,14 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
           <textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Add a note or ask Nexus about this project…"
+            placeholder={
+              sendMessageOn === 'enter'
+                ? 'Add a note or ask Nexus about this project… (Enter to send, Shift+Enter for newline)'
+                : 'Add a note or ask Nexus about this project… (Ctrl+Enter to send)'
+            }
             disabled={!conversation || streaming}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              if (isChatSendShortcut(event, sendMessageOn)) {
                 event.preventDefault()
                 void send()
               }

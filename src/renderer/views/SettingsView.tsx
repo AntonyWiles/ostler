@@ -501,6 +501,25 @@ export function SettingsView() {
             <h2>AI Provider Settings</h2>
 
             <div className="nexus-settings-form-group">
+              <label htmlFor="ai-send-message-on">Send message on</label>
+              <select
+                id="ai-send-message-on"
+                value={config.ui?.sendMessageOn || 'ctrlEnter'}
+                onChange={(e) =>
+                  void saveConfig({
+                    ui: { sendMessageOn: e.target.value as NexusConfig['ui']['sendMessageOn'] }
+                  })
+                }
+              >
+                <option value="enter">Enter (Shift+Enter for newline)</option>
+                <option value="ctrlEnter">Ctrl+Enter / Cmd+Enter</option>
+              </select>
+              <p className="nexus-settings-help-text">
+                Applies to every AI chat — the AI Assistant, Hermes Agent, and project notes chat.
+              </p>
+            </div>
+
+            <div className="nexus-settings-form-group">
               <label>Provider</label>
               <select
                 value={config.ai?.provider || 'openai'}
