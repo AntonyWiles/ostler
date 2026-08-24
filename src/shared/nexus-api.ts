@@ -154,6 +154,8 @@ export interface HarnessWorkspace {
 /** Read-only comparison between Nexus's private integration checkout and origin. */
 export interface NexusWorkspaceComparison {
   available: boolean
+  /** Nexus-owned checkout; always outside the watched project. */
+  controlPath: string | null
   controlBranch: string | null
   controlCommit: string | null
   originBranch: string | null

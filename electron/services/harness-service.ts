@@ -497,11 +497,11 @@ export class HarnessService {
     try {
       controlPath = await this.ensureControlRepository(project)
     } catch (error) {
-      return this.unavailableComparison(error)
+      return this.unavailableComparison(error, null)
     }
     const metadata = this.loadRepositoryMetadata(project.id)
     if (!metadata?.sourceRemoteUrl) {
-      return this.unavailableComparison('This project has no origin remote to compare.')
+      return this.unavailableComparison('This project has no origin remote to compare.', controlPath)
     }
 
     const git = simpleGit(controlPath)
@@ -541,6 +541,7 @@ export class HarnessService {
       this.saveComparisonHistory(project.id, history)
       return {
         available: true,
+        controlPath,
         controlBranch: 'nexus/control',
         controlCommit,
         originBranch: metadata.sourceBranch,
@@ -554,13 +555,14 @@ export class HarnessService {
         message: null
       }
     } catch (error) {
-      return this.unavailableComparison(error)
+      return this.unavailableComparison(error, controlPath)
     }
   }
 
-  private unavailableComparison(error: unknown): NexusWorkspaceComparison {
+  private unavailableComparison(error: unknown, controlPath: string | null): NexusWorkspaceComparison {
     return {
       available: false,
+      controlPath,
       controlBranch: null,
       controlCommit: null,
       originBranch: null,

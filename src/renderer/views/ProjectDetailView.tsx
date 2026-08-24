@@ -79,6 +79,7 @@ export function ProjectDetailView() {
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
   const [workspaceComparison, setWorkspaceComparison] = useState<NexusWorkspaceComparison | null>(null)
+  const [workspaceComparisonBusy, setWorkspaceComparisonBusy] = useState(false)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
   const [improvementReview, setImprovementReview] = useState<ImprovementReview | null>(null)
@@ -150,6 +151,21 @@ export function ProjectDetailView() {
   const openCodeWorkspace = (root: { label: string; path: string }) => {
     setCodeWorkspaceRoot(root)
     setActiveTab('code')
+  }
+  const refreshWorkspaceComparison = async () => {
+    if (!id) return
+    setWorkspaceComparisonBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.getHarnessWorkspaceComparison(id)
+      if (!result.ok) {
+        setHarnessError(result.error)
+        return
+      }
+      setWorkspaceComparison(result.value)
+    } finally {
+      setWorkspaceComparisonBusy(false)
+    }
   }
   const [planningTaskTitle, setPlanningTaskTitle] = useState('')
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
@@ -2446,29 +2462,78 @@ export function ProjectDetailView() {
                   <p className="nexus-project-detail-harness-error">{harnessError}</p>
                 )}
 
-                <section className="nexus-project-detail-agent-section" aria-label="Nexus workspace status">
-                  <h3>Private Nexus workspace</h3>
-                  <p className="nexus-project-detail-harness-help">
-                    Sessions use Nexus&apos;s private control repository. Nothing here creates a
-                    branch or worktree in your checked-out project, and agent workspaces have no
-                    origin remote to push.
-                  </p>
-                  {workspaceComparison?.available ? (
-                    <p className="nexus-project-detail-harness-help">
-                      <strong>{workspaceComparison.relationship}</strong> with origin/
-                      {workspaceComparison.originBranch}: {workspaceComparison.ahead} ahead,{' '}
-                      {workspaceComparison.behind} behind, {workspaceComparison.changedFiles} files
-                      changed. Last observed equal:{' '}
-                      {workspaceComparison.lastEqualAt
-                        ? formatDistanceToNow(new Date(workspaceComparison.lastEqualAt), {
-                            addSuffix: true
+                <section className="nexus-private-workspace" aria-label="Private Nexus workspace">
+                  <header>
+                    <div>
+                      <span className="nexus-private-workspace-eyebrow">Workspace boundary</span>
+                      <h3>Nexus owns agent Git work</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void refreshWorkspaceComparison()}
+                      disabled={workspaceComparisonBusy}
+                    >
+                      {workspaceComparisonBusy ? 'Checking origin…' : 'Refresh origin'}
+                    </button>
+                  </header>
+                  <div className="nexus-private-workspace-flow">
+                    <div>
+                      <strong>Your checkout</strong>
+                      <span>Read-only to Nexus</span>
+                    </div>
+                    <i aria-hidden="true">→</i>
+                    <div>
+                      <strong>Private Nexus control</strong>
+                      <span>{workspaceComparison?.controlBranch ?? 'Created on first use'}</span>
+                    </div>
+                    <i aria-hidden="true">→</i>
+                    <div>
+                      <strong>Agent sessions</strong>
+                      <span>Own branches · no origin remote</span>
+                    </div>
+                  </div>
+                  <div className="nexus-private-workspace-summary">
+                    {workspaceComparison?.available ? (
+                      <>
+                        <strong className={`is-${workspaceComparison.relationship}`}>
+                          {workspaceComparison.relationship}
+                        </strong>
+                        <span>origin/{workspaceComparison.originBranch}</span>
+                        <span>{workspaceComparison.ahead} ahead</span>
+                        <span>{workspaceComparison.behind} behind</span>
+                        <span>{workspaceComparison.changedFiles} changed files</span>
+                        <span>
+                          Equal{' '}
+                          {workspaceComparison.lastEqualAt
+                            ? formatDistanceToNow(new Date(workspaceComparison.lastEqualAt), {
+                                addSuffix: true
+                              })
+                            : 'not yet observed'}
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        Origin comparison unavailable: {workspaceComparison?.message ?? 'not checked yet'}
+                      </span>
+                    )}
+                  </div>
+                  {workspaceComparison?.controlPath && (
+                    <footer>
+                      <code title={workspaceComparison.controlPath}>
+                        {workspaceComparison.controlPath}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openCodeWorkspace({
+                            label: 'Nexus private control',
+                            path: workspaceComparison.controlPath!
                           })
-                        : 'not yet recorded'}.
-                    </p>
-                  ) : (
-                    <p className="nexus-project-detail-harness-help">
-                      Origin comparison unavailable: {workspaceComparison?.message ?? 'not checked yet'}
-                    </p>
+                        }
+                      >
+                        Open private control
+                      </button>
+                    </footer>
                   )}
                 </section>
 

@@ -2541,7 +2541,85 @@
   font-size: 0.65rem;
   font-weight: 700;
 }
+.nexus-private-workspace {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(120deg, rgba(30, 64, 175, 0.18), rgba(15, 23, 42, 0.4));
+}
+.nexus-private-workspace header,
+.nexus-private-workspace footer,
+.nexus-private-workspace-flow,
+.nexus-private-workspace-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nexus-private-workspace header {
+  justify-content: space-between;
+}
+.nexus-private-workspace h3 {
+  margin: 2px 0 0;
+}
+.nexus-private-workspace-eyebrow {
+  color: #93c5fd;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.nexus-private-workspace-flow {
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.nexus-private-workspace-flow > div {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.55);
+}
+.nexus-private-workspace-flow span,
+.nexus-private-workspace-summary,
+.nexus-private-workspace footer code {
+  color: var(--text-secondary, #aab4c5);
+  font-size: 0.78rem;
+}
+.nexus-private-workspace-flow > i {
+  color: #93c5fd;
+  font-style: normal;
+}
+.nexus-private-workspace-summary {
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+.nexus-private-workspace-summary strong {
+  text-transform: capitalize;
+}
+.nexus-private-workspace-summary .is-equal { color: #86efac; }
+.nexus-private-workspace-summary .is-ahead { color: #93c5fd; }
+.nexus-private-workspace-summary .is-behind,
+.nexus-private-workspace-summary .is-diverged { color: #fbbf24; }
+.nexus-private-workspace footer {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.nexus-private-workspace footer code {
+  overflow: hidden;
+  max-width: 70%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (max-width: 900px) {
+  .nexus-private-workspace-flow { align-items: stretch; flex-direction: column; }
+  .nexus-private-workspace-flow > i { display: none; }
+  .nexus-private-workspace footer { align-items: flex-start; flex-direction: column; }
+  .nexus-private-workspace footer code { max-width: 100%; }
   .nexus-knowledge-browser {
     grid-template-columns: 1fr;
   }
