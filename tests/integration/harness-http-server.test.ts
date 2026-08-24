@@ -131,6 +131,26 @@ describe('harness-http-server.ts', () => {
       true
     )
     expect(body.value.routes.some((r) => r.path === '/session/:sessionId/ask')).toBe(true)
+    expect(body.value.routes.some((r) => r.path === '/commit-rules')).toBe(true)
+  })
+
+  it('lists the effective agent commit rules over the self-service API', async () => {
+    project.harnessCommitRules = [
+      {
+        id: 'tests-required',
+        enabled: true,
+        kind: 'require-path',
+        pathPattern: 'tests/**',
+        errorMessage: 'Include a test with this change.'
+      }
+    ]
+
+    const res = await call('GET', `/harness/${project.id}/commit-rules`)
+    expect(res.status).toBe(200)
+    await expect(res.json()).resolves.toMatchObject({
+      ok: true,
+      value: [{ id: 'tests-required', kind: 'require-path' }]
+    })
   })
 
   it('drives a full session/task/file/question workflow over HTTP', async () => {

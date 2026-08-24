@@ -2,7 +2,13 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
-import { NexusConfig, NexusConfigUpdate, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api'
+import {
+  NexusConfig,
+  NexusConfigUpdate,
+  WatchedProject,
+  DEFAULT_CONFIG,
+  normalizeHarnessCommitRules
+} from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
@@ -109,6 +115,20 @@ export class ConfigStore {
       for (const project of merged.projects) {
         if (!project.harnessToken) {
           project.harnessToken = randomBytes(24).toString('hex')
+          needsSave = true
+        }
+        try {
+          const normalizedRules = normalizeHarnessCommitRules(project.harnessCommitRules ?? [])
+          if (
+            JSON.stringify(normalizedRules) !== JSON.stringify(project.harnessCommitRules ?? [])
+          ) {
+            needsSave = true
+          }
+          project.harnessCommitRules = normalizedRules
+        } catch {
+          // A malformed legacy config must not prevent Nexus from starting.
+          // Disable only the invalid policy rather than accepting it silently.
+          project.harnessCommitRules = []
           needsSave = true
         }
       }
@@ -228,7 +248,8 @@ export class ConfigStore {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: randomBytes(24).toString('hex')
+      harnessToken: randomBytes(24).toString('hex'),
+      harnessCommitRules: []
     }
 
     this.config.projects.push(newProject)
@@ -271,6 +292,12 @@ export class ConfigStore {
       throw new Error(`Project with ID ${id} not found`)
     }
 
+    if (updates.harnessCommitRules !== undefined) {
+      updates = {
+        ...updates,
+        harnessCommitRules: normalizeHarnessCommitRules(updates.harnessCommitRules)
+      }
+    }
     Object.assign(project, updates)
     this.save()
     return project

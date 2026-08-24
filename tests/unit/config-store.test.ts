@@ -166,6 +166,31 @@ describe('config-store.ts', () => {
     )
   })
 
+  it('persists validated agent commit rules with a project', () => {
+    const store = new ConfigStore(configFilePath)
+    const projectPath = path.join(tempDir, 'commit-policy-project')
+    fs.mkdirSync(projectPath)
+    const project = store.addProject(projectPath, 'Commit policy project')
+
+    store.updateProject(project.id, {
+      harnessCommitRules: [
+        {
+          id: 'no-secrets',
+          enabled: true,
+          kind: 'forbid-content',
+          pathPattern: 'src/**',
+          contentPattern: 'API_KEY\\s*=',
+          errorMessage: 'Remove credentials from staged source files.'
+        }
+      ]
+    })
+
+    const reloaded = new ConfigStore(configFilePath)
+    expect(reloaded.getProjects()[0].harnessCommitRules).toEqual([
+      expect.objectContaining({ id: 'no-secrets', kind: 'forbid-content' })
+    ])
+  })
+
   it('does not mutate or persist an API key when secure storage is unavailable', () => {
     if (isEncryptionAvailable()) return
     const store = new ConfigStore(configFilePath)

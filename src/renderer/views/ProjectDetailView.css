@@ -2245,6 +2245,17 @@
 .nexus-knowledge-toolbar p {
   margin: 0;
 }
+
+.nexus-harness-commit-rules {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
 .nexus-knowledge-toolbar-actions {
   display: flex;
   flex-wrap: wrap;

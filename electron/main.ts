@@ -256,6 +256,9 @@ function registerHandlers(): void {
         const previous = configStore.getProjects().find((item) => item.id === id)
         if (!previous) throw new Error('Project not found')
         const project = configStore.updateProject(id, updates)
+        // Live agent workspaces read their commit policy from Nexus user data,
+        // so an edit takes effect before the agent's next `git commit`.
+        harnessService.syncCommitRules(project)
         if (previous.enabled !== project.enabled) {
           if (project.enabled) startProjectMonitoring(project)
           else stopProjectMonitoring(project.id)

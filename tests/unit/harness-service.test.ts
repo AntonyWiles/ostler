@@ -526,6 +526,36 @@ describe('harness-service.ts session workspaces', () => {
     expect(branchLog.total).toBe(2)
   })
 
+  it('rejects an agent commit with the configured rule error, then accepts the corrected commit', async () => {
+    project.harnessCommitRules = [
+      {
+        id: 'no-env-files',
+        enabled: true,
+        kind: 'forbid-path',
+        pathPattern: '*.env',
+        errorMessage: 'Do not commit environment files; use the documented example file instead.'
+      }
+    ]
+    const session = await service.startSession(project, 'Policy agent', 'Follow commit policy')
+    const workspace = session.workspace!
+    const workspaceGit = simpleGit(workspace.worktreePath)
+    const hooksPath = (await workspaceGit.raw(['config', '--get', 'core.hooksPath'])).trim()
+    expect(hooksPath).toContain('commit-policy')
+    expect(fs.existsSync(path.join(hooksPath, 'pre-commit'))).toBe(true)
+
+    fs.writeFileSync(path.join(workspace.worktreePath, 'local.env'), 'TOKEN=secret\n')
+    await workspaceGit.add('.')
+    await expect(workspaceGit.commit('bad commit')).rejects.toThrow(
+      /NEXUS_COMMIT_REJECTED \[no-env-files\]/
+    )
+
+    await workspaceGit.raw(['restore', '--staged', 'local.env'])
+    fs.rmSync(path.join(workspace.worktreePath, 'local.env'))
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'policy-compliant\n')
+    await workspaceGit.add('.')
+    await expect(workspaceGit.commit('good commit')).resolves.toBeDefined()
+  })
+
   it('gives two concurrent sessions independent worktrees on independent branches', async () => {
     const sessionA = await service.startSession(project, 'Agent A', 'Task A')
     const sessionB = await service.startSession(project, 'Agent B', 'Task B')

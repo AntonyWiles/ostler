@@ -3,6 +3,7 @@ import * as path from 'path'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import simpleGit from 'simple-git'
 import { labelPathLowIntegrity } from './sandbox-service'
+import { writeCommitHook, writeCommitRules } from './harness-commit-hook'
 import { isWithinRoot, pathsEqual } from '../paths'
 import type {
   HarnessEventType,
@@ -257,6 +258,11 @@ export class HarnessService {
     return this.getReport(project)
   }
 
+  /** Updates the private policy file read by all active agent-worktree hooks. */
+  syncCommitRules(project: WatchedProject): void {
+    writeCommitRules(this.commitRulesPath(project.id), project.harnessCommitRules)
+  }
+
   async startSession(
     project: WatchedProject,
     title: string,
@@ -437,6 +443,34 @@ export class HarnessService {
       throw new Error(
         `Failed to provision a session workspace: ${error instanceof Error ? error.message : String(error)}`
       )
+    }
+
+    try {
+      this.syncCommitRules(project)
+      const hooksPath = this.commitHooksDir(project.id, sessionId)
+      const validatorPath = this.commitValidatorPath(project.id, sessionId)
+      writeCommitHook(hooksPath, validatorPath, this.commitRulesPath(project.id), process.execPath)
+      // Linked worktrees otherwise share the control repository's hook path.
+      // Make this setting worktree-specific so Nexus's own integration commits
+      // and every other session keep their own policy hook.
+      await git.raw(['config', '--local', 'extensions.worktreeConfig', 'true'])
+      await simpleGit(slot.worktreePath, {
+        unsafe: { allowUnsafeHooksPath: true }
+      }).raw(['config', '--worktree', 'core.hooksPath', hooksPath])
+    } catch (error) {
+      // A policy is an enforcement boundary, not an optional enhancement. Do
+      // not hand an agent a workspace when the pre-commit gate could not be
+      // installed.
+      try {
+        await git.raw(['worktree', 'remove', slot.worktreePath, '--force'])
+        await git.raw(['branch', '-D', branchName])
+      } catch {
+        // Preserve the original hook-installation error below.
+      }
+      this.releaseWorkspaceSlot(project, slot.slotId)
+      const thrownMessage = (error as { message?: unknown } | null)?.message
+      const message = thrownMessage === undefined ? String(error) : String(thrownMessage)
+      throw new Error(`Failed to install the agent commit policy: ${message}`)
     }
 
     // Best-effort: a workspace is fully usable without this label, it just
@@ -1871,6 +1905,18 @@ export class HarnessService {
       agentTitle: session.title,
       details
     })
+  }
+
+  private commitRulesPath(projectId: string): string {
+    return path.join(this.root, projectId, 'commit-policy', 'rules.json')
+  }
+
+  private commitHooksDir(projectId: string, sessionId: string): string {
+    return path.join(this.root, projectId, 'commit-policy', 'sessions', sessionId, 'hooks')
+  }
+
+  private commitValidatorPath(projectId: string, sessionId: string): string {
+    return path.join(this.root, projectId, 'commit-policy', 'sessions', sessionId, 'validate-commit.cjs')
   }
 
   private controlDir(projectId: string): string {

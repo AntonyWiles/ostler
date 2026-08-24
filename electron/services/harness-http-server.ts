@@ -180,6 +180,11 @@ export class HarnessHttpServer {
       return { state: service.getState(project), report: service.getReport(project) }
     }
 
+    // GET /harness/:projectId/commit-rules
+    if (method === 'GET' && segments.length === 1 && segments[0] === 'commit-rules') {
+      return project.harnessCommitRules ?? []
+    }
+
     // GET /harness/:projectId/tasks
     if (method === 'GET' && segments.length === 1 && segments[0] === 'tasks') {
       return service.getState(project).taskQueue
@@ -366,6 +371,12 @@ const HELP_ROUTES: HelpRoute[] = [
       'Full project state (sessions, tasks, file locks, pending questions) plus the latest automated health report. Call this first, and again whenever you need to see what else is in flight before acting.'
   },
   {
+    method: 'GET',
+    path: '/commit-rules',
+    description:
+      'List the commit rules installed in Nexus-provisioned agent workspaces. A failed git commit prints NEXUS_COMMIT_REJECTED with the rule id and the exact correction required; fix that issue and commit again.'
+  },
+  {
     method: 'POST',
     path: '/session/start',
     body: { title: 'string', overview: 'string' },
@@ -521,7 +532,12 @@ function endpointSignature(requestUrl: string | undefined): string {
       : '/harness/:project/session/:session/:action'
   }
   if (segments[0] === 'files') return '/harness/:project/files/:action'
-  if (segments[0] === 'help' || segments[0] === 'status' || segments[0] === 'snapshot') {
+  if (
+    segments[0] === 'help' ||
+    segments[0] === 'status' ||
+    segments[0] === 'snapshot' ||
+    segments[0] === 'commit-rules'
+  ) {
     return `/harness/:project/${segments[0]}`
   }
   return '/harness/:project/unknown'

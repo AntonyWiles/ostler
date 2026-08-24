@@ -21,7 +21,8 @@ import {
   AIProjectBrief,
   ProjectKnowledgeDocument,
   ProjectKnowledgeIgnore,
-  ProjectKnowledgeState
+  ProjectKnowledgeState,
+  normalizeHarnessCommitRules
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { ProjectNotesChat } from '../components/ProjectNotesChat'
@@ -110,6 +111,8 @@ export function ProjectDetailView() {
   const [snapshotPath, setSnapshotPath] = useState('')
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({})
   const [tokenCopied, setTokenCopied] = useState(false)
+  const [commitRulesDraft, setCommitRulesDraft] = useState('[]')
+  const [commitRulesDirty, setCommitRulesDirty] = useState(false)
   const [harnessError, setHarnessError] = useState<string | null>(null)
   const [harnessBusy, setHarnessBusy] = useState(false)
   const [sessionDiffs, setSessionDiffs] = useState<Record<string, HarnessSessionDiff>>({})
@@ -312,6 +315,11 @@ export function ProjectDetailView() {
       return () => clearInterval(interval)
     }
   }, [id, loadProjectData])
+
+  useEffect(() => {
+    if (!project || commitRulesDirty) return
+    setCommitRulesDraft(JSON.stringify(project.harnessCommitRules ?? [], null, 2))
+  }, [project, commitRulesDirty])
 
   useEffect(
     () =>
@@ -3100,6 +3108,65 @@ export function ProjectDetailView() {
                     </div>
                   </details>
                 </section>
+
+                <details className="nexus-project-detail-agent-section">
+                  <summary style={{ cursor: 'pointer' }}>
+                    <h3 style={{ display: 'inline' }}>Agent commit gate</h3>
+                  </summary>
+                  <p className="nexus-project-detail-harness-help" style={{ margin: '10px 0' }}>
+                    These rules run as a pre-commit hook only inside Nexus agent workspaces. A
+                    rejected commit tells the agent which rule failed and what to fix. Changes take
+                    effect for active sessions on their next commit.
+                  </p>
+                  <textarea
+                    className="nexus-harness-commit-rules"
+                    rows={14}
+                    value={commitRulesDraft}
+                    spellCheck={false}
+                    aria-label="Agent commit rules JSON"
+                    onChange={(event) => {
+                      setCommitRulesDraft(event.target.value)
+                      setCommitRulesDirty(true)
+                    }}
+                  />
+                  <p className="nexus-project-detail-harness-help">
+                    Supported kinds: <code>forbid-path</code>, <code>require-path</code>,{' '}
+                    <code>forbid-content</code>, <code>require-content</code>. Path patterns are
+                    globs; content patterns are regular expressions. Example:{' '}
+                    <code>{`[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`}</code>
+                  </p>
+                  <button
+                    type="button"
+                    disabled={harnessBusy || !commitRulesDirty}
+                    onClick={async () => {
+                      if (!project) return
+                      try {
+                        const rules = normalizeHarnessCommitRules(JSON.parse(commitRulesDraft))
+                        setHarnessBusy(true)
+                        setHarnessError(null)
+                        const result = await window.nexusAPI.updateProject(project.id, {
+                          harnessCommitRules: rules
+                        })
+                        if (!result.ok) {
+                          setHarnessError(result.error)
+                          return
+                        }
+                        setProject(result.value)
+                        setCommitRulesDraft(JSON.stringify(result.value.harnessCommitRules ?? [], null, 2))
+                        setCommitRulesDirty(false)
+                        refreshProjects()
+                      } catch (error) {
+                        setHarnessError(
+                          error instanceof Error ? error.message : 'Commit rules must be valid JSON.'
+                        )
+                      } finally {
+                        setHarnessBusy(false)
+                      }
+                    }}
+                  >
+                    Save commit rules
+                  </button>
+                </details>
 
                 <details className="nexus-project-detail-agent-section">
                   <summary style={{ cursor: 'pointer' }}>
