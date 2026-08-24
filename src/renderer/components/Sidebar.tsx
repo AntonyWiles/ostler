@@ -50,12 +50,6 @@ export function Sidebar() {
         >
           <span className="icon">🛰️</span> {!collapsed && 'Agent'}
         </Link>
-        <Link
-          to="/settings"
-          className={`nexus-sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}
-        >
-          <span className="icon">⚙️</span> {!collapsed && 'Settings'}
-        </Link>
       </nav>
 
       <div className="nexus-sidebar-divider" />
@@ -76,6 +70,17 @@ export function Sidebar() {
           ))}
         </ul>
       </div>
+
+      <div className="nexus-sidebar-divider" />
+
+      <nav className="nexus-sidebar-nav">
+        <Link
+          to="/settings"
+          className={`nexus-sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}
+        >
+          <span className="icon">⚙️</span> {!collapsed && 'Settings'}
+        </Link>
+      </nav>
 
       <div className="nexus-sidebar-footer">
         <div className="watcher-status">

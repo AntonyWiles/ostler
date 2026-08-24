@@ -5,18 +5,18 @@
   background-color: var(--bg-primary, #1e1e1e);
   color: var(--text-primary, #e0e0e0);
   overflow-y: auto;
-  padding: 24px;
+  padding: 18px 20px;
 }
 
 .nexus-project-detail-loading {
-  padding: 24px;
+  padding: 18px 20px;
   color: var(--text-secondary, #a0a0a0);
 }
 
 .nexus-project-detail-header {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   background-color: var(--bg-secondary, #252526);
-  padding: 20px;
+  padding: 14px 16px;
   border-radius: 8px;
   border: 1px solid var(--border-color, #333);
 }
@@ -423,6 +423,8 @@
 .nexus-project-task-list {
   display: flex;
   flex-direction: column;
+  max-height: 480px;
+  overflow-y: auto;
 }
 
 .nexus-project-task {
@@ -1505,6 +1507,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .nexus-execution-task {
@@ -2250,7 +2255,7 @@
 .nexus-knowledge-browser {
   display: grid;
   grid-template-columns: minmax(210px, 30%) 1fr;
-  min-height: 540px;
+  min-height: 360px;
   border: 1px solid var(--border-color, #333);
   border-radius: 8px;
   overflow: hidden;

@@ -1,15 +1,15 @@
 .nexus-dashboard-view {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 24px;
+  gap: 18px;
+  padding: 18px 20px;
   height: 100%;
   overflow-y: auto;
 }
 
 .dashboard-header {
   border-bottom: 1px solid var(--color-border);
-  padding-bottom: 16px;
+  padding-bottom: 12px;
 }
 
 .dashboard-header-title {
@@ -20,7 +20,7 @@
 
 .dashboard-header h1 {
   margin: 0;
-  font-size: 2rem;
+  font-size: 1.5rem;
   color: var(--color-text);
 }
 
