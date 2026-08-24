@@ -150,7 +150,15 @@ function normalizeModelBaseUrl(baseUrl: string): string {
 }
 
 type TabId =
-  'projects' | 'ai' | 'watcher' | 'harness' | 'notifications' | 'git' | 'database' | 'about'
+  | 'projects'
+  | 'ai'
+  | 'hermes'
+  | 'watcher'
+  | 'harness'
+  | 'notifications'
+  | 'git'
+  | 'database'
+  | 'about'
 
 export function SettingsView() {
   const { projects, refreshProjects } = useNexus()
@@ -159,6 +167,7 @@ export function SettingsView() {
   const [editingProject, setEditingProject] = useState<string | null>(null)
   const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
   const [testResult, setTestResult] = useState<string | null>(null)
+  const [hermesTestResult, setHermesTestResult] = useState<string | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
@@ -292,6 +301,21 @@ export function SettingsView() {
     setTimeout(() => setTestResult(null), 5000)
   }
 
+  const handleTestHermesConnection = async () => {
+    setHermesTestResult('Testing...')
+    try {
+      const res = await window.nexusAPI.testHermesConnection()
+      if (res.ok) {
+        setHermesTestResult(`Success! Model: ${res.value.model} (${res.value.responseMs}ms)`)
+      } else {
+        setHermesTestResult(`Error: ${res.error}`)
+      }
+    } catch (err) {
+      setHermesTestResult(`Error: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    setTimeout(() => setHermesTestResult(null), 5000)
+  }
+
   const handleProviderChange = (provider: AIProvider) => {
     if (!config) return
     let baseUrl = ''
@@ -347,6 +371,7 @@ export function SettingsView() {
           [
             'projects',
             'ai',
+            'hermes',
             'watcher',
             'harness',
             'notifications',
@@ -580,6 +605,63 @@ export function SettingsView() {
                 Test Connection
               </button>
               {testResult && <span className="nexus-settings-test-result">{testResult}</span>}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'hermes' && (
+          <div className="nexus-settings-section">
+            <h2>Hermes Agent Settings</h2>
+            <p className="nexus-settings-help-text">
+              Connects to a locally-running Hermes Agent gateway (a separate NousResearch
+              hermes-agent fork) via its built-in api_server platform. Nexus never embeds or
+              spawns Hermes itself — start/stop it with <code>hermes gateway start</code> /{' '}
+              <code>hermes gateway stop</code>.
+            </p>
+
+            <div className="nexus-settings-form-group">
+              <label>Gateway Base URL</label>
+              <input
+                type="text"
+                value={config.hermes?.baseUrl || ''}
+                onChange={(e) => void saveConfig({ hermes: { baseUrl: e.target.value } })}
+                placeholder="http://localhost:8642"
+              />
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>API Key</label>
+              <div className="nexus-settings-password-input">
+                <input
+                  type="password"
+                  value={config.hermes?.apiKey || ''}
+                  onChange={(e) => void saveConfig({ hermes: { apiKey: e.target.value } })}
+                  placeholder="Stored securely, or use NEXUS_HERMES_API_KEY for dev"
+                />
+              </div>
+              <p className="nexus-settings-help-text">
+                This is Hermes&apos;s local <code>API_SERVER_KEY</code> (set in Hermes&apos;s own{' '}
+                <code>.env</code>), not your LLM provider key.
+              </p>
+            </div>
+
+            <div className="nexus-settings-form-group">
+              <label>Model</label>
+              <input
+                type="text"
+                value={config.hermes?.model || ''}
+                onChange={(e) => void saveConfig({ hermes: { model: e.target.value } })}
+                placeholder="hermes"
+              />
+            </div>
+
+            <div className="nexus-settings-actions">
+              <button className="nexus-settings-btn-primary" onClick={handleTestHermesConnection}>
+                Test Connection
+              </button>
+              {hermesTestResult && (
+                <span className="nexus-settings-test-result">{hermesTestResult}</span>
+              )}
             </div>
           </div>
         )}

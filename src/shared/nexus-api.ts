@@ -656,6 +656,31 @@ export interface AIWorkItemImprovement {
   warnings: string[]
 }
 
+// ─── Hermes Agent Types ─────────────────────────────────────────────────────
+
+export interface HermesMessage {
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: number
+}
+
+export interface HermesStreamChunk {
+  content: string
+  done: boolean
+}
+
+export interface HermesStatus {
+  reachable: boolean
+  model?: string
+  version?: string
+  error?: string
+}
+
+export interface HermesConnectionTest {
+  model: string
+  responseMs: number
+}
+
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
@@ -705,6 +730,12 @@ export interface NexusConfig {
     /** Loopback-only port the agent-facing harness HTTP API listens on. */
     port: number
   }
+  hermes: {
+    /** Root URL of the Hermes gateway's api_server platform, no /v1 suffix. */
+    baseUrl: string
+    apiKey: string
+    model: string
+  }
 }
 
 /** Partial nested configuration update used by the settings UI. */
@@ -716,6 +747,7 @@ export type NexusConfigUpdate = {
   notifications?: Partial<NexusConfig['notifications']>
   git?: Partial<NexusConfig['git']>
   harness?: Partial<NexusConfig['harness']>
+  hermes?: Partial<NexusConfig['hermes']>
 }
 
 // ─── Notification Types ─────────────────────────────────────────────────────
@@ -822,6 +854,11 @@ export const IPC_CHANNELS = {
   DELETE_CONVERSATION: 'nexus:delete-conversation',
   SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
+  // Hermes Agent
+  HERMES_SEND_MESSAGE: 'nexus:hermes-send-message',
+  GET_HERMES_STATUS: 'nexus:get-hermes-status',
+  TEST_HERMES_CONNECTION: 'nexus:test-hermes-connection',
+
   GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
   REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
   ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
@@ -880,7 +917,8 @@ export const IPC_CHANNELS = {
   ON_AI_STREAM_CHUNK: 'nexus:on-ai-stream-chunk',
   ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
   ON_NOTIFICATION: 'nexus:on-notification',
-  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output'
+  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
+  ON_HERMES_STREAM_CHUNK: 'nexus:on-hermes-stream-chunk'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -1009,6 +1047,13 @@ export interface NexusAPI {
   /** Saves an AI-authored project status note outside the watched project directory. */
   saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
   testAIConnection(): Promise<Result<AIConnectionTest>>
+
+  // --- Hermes Agent ---
+  sendHermesMessage(messages: HermesMessage[]): Promise<Result<void>>
+  getHermesStatus(): Promise<Result<HermesStatus>>
+  testHermesConnection(): Promise<Result<HermesConnectionTest>>
+  onHermesStreamChunk(callback: (chunk: HermesStreamChunk) => void): () => void
+
   getImprovementReview(projectId: string): Promise<Result<ImprovementReview | null>>
   refreshImprovementReview(projectId: string): Promise<Result<ImprovementReview>>
   annotateImprovementSuggestion(
@@ -1209,5 +1254,10 @@ export const DEFAULT_CONFIG: NexusConfig = {
     staleSessionThresholdMs: 30 * 60 * 1000,
     reportRetentionDays: 30,
     port: 8934
+  },
+  hermes: {
+    baseUrl: 'http://localhost:8642',
+    apiKey: '',
+    model: 'hermes'
   }
 }

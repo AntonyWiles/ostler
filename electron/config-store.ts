@@ -92,9 +92,12 @@ export class ConfigStore {
       const data = fs.readFileSync(this.configPath, 'utf-8')
       const parsed = JSON.parse(data) as Partial<NexusConfig>
 
-      // Decrypt API key if present
+      // Decrypt API keys if present
       if (parsed.ai?.apiKey) {
         parsed.ai.apiKey = decryptApiKey(parsed.ai.apiKey)
+      }
+      if (parsed.hermes?.apiKey) {
+        parsed.hermes.apiKey = decryptApiKey(parsed.hermes.apiKey)
       }
 
       // Merge with defaults to ensure all fields exist
@@ -124,9 +127,12 @@ export class ConfigStore {
     try {
       const configToSave = deepMerge<NexusConfig>({}, config)
 
-      // Encrypt API key before saving
+      // Encrypt API keys before saving
       if (configToSave.ai?.apiKey) {
         configToSave.ai.apiKey = encryptApiKey(configToSave.ai.apiKey)
+      }
+      if (configToSave.hermes?.apiKey) {
+        configToSave.hermes.apiKey = encryptApiKey(configToSave.hermes.apiKey)
       }
 
       const tempPath = `${this.configPath}.tmp`
