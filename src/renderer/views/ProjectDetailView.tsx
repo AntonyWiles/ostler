@@ -1181,15 +1181,23 @@ export function ProjectDetailView() {
     )
   })
   const codeWorkspaceRoots = [
-    ...(project ? [{ label: `${project.name} (project root)`, path: project.path }] : []),
+    ...(workspaceComparison?.controlPath
+      ? [
+          {
+            label: 'Nexus private control (default)',
+            path: workspaceComparison.controlPath
+          }
+        ]
+      : []),
     ...[...(harnessState?.activeSessions ?? []), ...reviewSessions]
       .filter((session): session is typeof session & { workspace: NonNullable<typeof session.workspace> } =>
         Boolean(session.workspace)
       )
       .map((session) => ({
-        label: `${session.title} (${session.workspace.slotId})`,
+        label: `Agent: ${session.title} (${session.workspace.slotId})`,
         path: session.workspace.worktreePath
-      }))
+      })),
+    ...(project ? [{ label: `Human checkout: ${project.name}`, path: project.path }] : [])
   ]
 
   if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
@@ -1303,7 +1311,10 @@ export function ProjectDetailView() {
         {activeTab === 'code' && (
           <>
             <h2>Code</h2>
-            <p>Browse and edit files, and run commands, directly in the project or an agent workspace.</p>
+            <p>
+              Work in Nexus&apos;s private control checkout by default. Your project checkout remains
+              available as an explicit human workspace.
+            </p>
           </>
         )}
         {activeTab === 'knowledge' && (
