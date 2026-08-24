@@ -167,6 +167,27 @@ export function ProjectDetailView() {
       setWorkspaceComparisonBusy(false)
     }
   }
+  const importHumanCheckoutIntoControl = async () => {
+    if (!id) return
+    if (
+      !confirm(
+        'Import committed work from your human checkout into Nexus private control?\n\nThis reads only committed changes, never touches your checkout, and may stop if Nexus control has a merge conflict.'
+      )
+    )
+      return
+    setWorkspaceComparisonBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.importHarnessHumanCheckout(id)
+      if (!result.ok) {
+        setHarnessError(result.error)
+        return
+      }
+      setWorkspaceComparison(result.value)
+    } finally {
+      setWorkspaceComparisonBusy(false)
+    }
+  }
   const [planningTaskTitle, setPlanningTaskTitle] = useState('')
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
   const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
@@ -969,7 +990,11 @@ export function ProjectDetailView() {
 
   const buildSessionPrompt = (
     port: number,
-    session: { id: string; token: string; workspace: { worktreePath: string } | null },
+    session: {
+      id: string
+      token: string
+      workspace: { worktreePath: string; baseBranch: string; baseCommit: string } | null
+    },
     task: { title: string; details: string | null }
   ): string =>
     (session.workspace
@@ -987,7 +1012,7 @@ export function ProjectDetailView() {
     `This session already exists. Never call POST /session/start, and do not create or claim a task yourself.\n` +
     `Work only on the assigned task. REQUIRED HANDOFF DOCUMENTATION: before reporting completion, update the appropriate project documentation with what you changed, verification performed, issues or risks found, work that remains incomplete, and clear instructions or context for the next agent. Commit that documentation with your work. Then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
     (session.workspace
-      ? `You are already in the isolated working directory. Do all work here, not in the real project.`
+      ? `You are already in the isolated working directory. Your executable baseline is ${session.workspace.baseBranch} at ${session.workspace.baseCommit}. Do all work here, not in the human project checkout; human-only Git activity may be newer but is unavailable to you until Nexus explicitly imports it.`
       : `Work in the project directory directly.`)
 
   /**
@@ -999,7 +1024,11 @@ export function ProjectDetailView() {
    * regenerated - it's the exact same credential the agent should use.
    */
   const resumeSessionPrompt = async (
-    session: { id: string; token: string; workspace: { worktreePath: string } | null },
+    session: {
+      id: string
+      token: string
+      workspace: { worktreePath: string; baseBranch: string; baseCommit: string } | null
+    },
     task: { title: string; details: string | null }
   ) => {
     setHarnessError(null)
@@ -2528,6 +2557,22 @@ export function ProjectDetailView() {
                       </span>
                     )}
                   </div>
+                  {workspaceComparison && !workspaceComparison.agentStartAllowed && (
+                    <div className="nexus-private-workspace-warning">
+                      <strong>Agents paused: workspace is not fresh</strong>
+                      <span>{workspaceComparison.agentStartMessage}</span>
+                      {!workspaceComparison.humanWorkingTreeDirty &&
+                        ['human-ahead', 'diverged'].includes(workspaceComparison.humanRelationship) && (
+                          <button
+                            type="button"
+                            disabled={workspaceComparisonBusy}
+                            onClick={() => void importHumanCheckoutIntoControl()}
+                          >
+                            Import committed human work
+                          </button>
+                        )}
+                    </div>
+                  )}
                   {workspaceComparison?.controlPath && (
                     <footer>
                       <code title={workspaceComparison.controlPath}>

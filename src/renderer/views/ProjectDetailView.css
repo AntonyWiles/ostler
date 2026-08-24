@@ -2589,6 +2589,20 @@
   color: var(--text-secondary, #aab4c5);
   font-size: 0.78rem;
 }
+.nexus-private-workspace-warning {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  border-radius: 7px;
+  background: rgba(120, 74, 8, 0.2);
+  color: #fde68a;
+  font-size: 0.8rem;
+}
+.nexus-private-workspace-warning span { color: var(--text-secondary, #cbd5e1); }
 .nexus-private-workspace-flow > i {
   color: #93c5fd;
   font-style: normal;

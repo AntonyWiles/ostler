@@ -71,6 +71,15 @@ interface NexusRepositoryMetadata {
   createdAt: string
 }
 
+interface HumanCheckoutFreshness {
+  branch: string
+  commit: string
+  dirty: boolean
+  relationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged'
+  agentStartAllowed: boolean
+  agentStartMessage: string | null
+}
+
 interface StoredHarnessState {
   version: 1
   updatedAt: string
@@ -414,6 +423,7 @@ export class HarnessService {
 
     const controlPath = await this.ensureControlRepository(project)
     const git = simpleGit(controlPath)
+    await this.assertAgentStartSafe(project, controlPath)
     const baseBranch = 'nexus/control'
     const baseCommit = (await git.revparse(['HEAD'])).trim()
 
@@ -491,6 +501,94 @@ export class HarnessService {
     return controlPath
   }
 
+  private async readHumanCheckoutFreshness(
+    project: WatchedProject,
+    controlPath: string
+  ): Promise<HumanCheckoutFreshness> {
+    const humanGit = simpleGit(project.path)
+    const controlGit = simpleGit(controlPath)
+    const branch = (await humanGit.branch()).current
+    if (!branch) throw new Error('The human checkout is detached; check out a branch before starting agents.')
+    const [commit, status] = await Promise.all([humanGit.revparse(['HEAD']), humanGit.status()])
+    const humanRef = `refs/remotes/nexus-human/${branch}`
+    await controlGit.fetch([project.path, `+refs/heads/${branch}:${humanRef}`])
+    const counts = await controlGit.raw([
+      'rev-list',
+      '--left-right',
+      '--count',
+      `nexus/control...${humanRef}`
+    ])
+    const [controlAheadText, humanAheadText] = counts.trim().split(/\s+/)
+    const controlAhead = Number(controlAheadText) || 0
+    const humanAhead = Number(humanAheadText) || 0
+    const relationship =
+      controlAhead === 0 && humanAhead === 0
+        ? 'equal'
+        : controlAhead > 0 && humanAhead > 0
+          ? 'diverged'
+          : humanAhead > 0
+            ? 'human-ahead'
+            : 'control-ahead'
+    const dirty = !status.isClean()
+    const agentStartMessage = dirty
+      ? 'The human checkout has uncommitted changes. Commit or stash them; Nexus never gives uncommitted human work to agents.'
+      : relationship === 'human-ahead' || relationship === 'diverged'
+        ? 'The human checkout contains committed work missing from Nexus control. Import it into the private control workspace before starting an agent.'
+        : null
+    return {
+      branch,
+      commit: commit.trim(),
+      dirty,
+      relationship,
+      agentStartAllowed: agentStartMessage === null,
+      agentStartMessage
+    }
+  }
+
+  private async assertAgentStartSafe(project: WatchedProject, controlPath: string): Promise<void> {
+    const freshness = await this.readHumanCheckoutFreshness(project, controlPath)
+    if (!freshness.agentStartAllowed) throw new Error(freshness.agentStartMessage!)
+  }
+
+  /**
+   * Human-confirmed only: imports committed work from the watched checkout into
+   * Nexus control. The source checkout is read-only throughout this operation.
+   */
+  async importHumanCheckoutIntoControl(project: WatchedProject): Promise<NexusWorkspaceComparison> {
+    const controlPath = await this.ensureControlRepository(project)
+    const freshness = await this.readHumanCheckoutFreshness(project, controlPath)
+    if (freshness.dirty) {
+      throw new Error('Commit or stash the human checkout first. Nexus will not import uncommitted changes.')
+    }
+    if (freshness.relationship === 'equal' || freshness.relationship === 'control-ahead') {
+      return this.getWorkspaceComparison(project)
+    }
+    const controlGit = simpleGit(controlPath)
+    if (!(await controlGit.status()).isClean()) {
+      throw new Error('Nexus private control has uncommitted changes and cannot safely import human work.')
+    }
+    const importRef = `refs/remotes/nexus-human/${freshness.branch}`
+    await controlGit.fetch([project.path, `+refs/heads/${freshness.branch}:${importRef}`])
+    try {
+      await controlGit.merge([
+        '--no-ff',
+        importRef,
+        '-m',
+        `Import human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`
+      ])
+    } catch (error) {
+      try {
+        await controlGit.raw(['merge', '--abort'])
+      } catch {
+        // A failed pre-merge has nothing to abort.
+      }
+      throw new Error(
+        `Human-work import conflicts with Nexus control and was aborted. Your checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
+      )
+    }
+    return this.getWorkspaceComparison(project)
+  }
+
   /** Fetches origin only into the private control repository and never pushes. */
   async getWorkspaceComparison(project: WatchedProject): Promise<NexusWorkspaceComparison> {
     let controlPath: string
@@ -507,6 +605,7 @@ export class HarnessService {
     const git = simpleGit(controlPath)
     const remoteRef = `refs/remotes/nexus-origin/${metadata.sourceBranch}`
     try {
+      const human = await this.readHumanCheckoutFreshness(project, controlPath)
       await git.fetch([
         '--no-tags',
         metadata.sourceRemoteUrl,
@@ -552,7 +651,13 @@ export class HarnessService {
         changedFiles,
         lastEqualAt: history.lastEqualAt,
         checkedAt,
-        message: null
+        message: null,
+        humanBranch: human.branch,
+        humanCommit: human.commit,
+        humanWorkingTreeDirty: human.dirty,
+        humanRelationship: human.relationship,
+        agentStartAllowed: human.agentStartAllowed,
+        agentStartMessage: human.agentStartMessage
       }
     } catch (error) {
       return this.unavailableComparison(error, controlPath)
@@ -573,7 +678,13 @@ export class HarnessService {
       changedFiles: 0,
       lastEqualAt: null,
       checkedAt: null,
-      message: error instanceof Error ? error.message : String(error)
+      message: error instanceof Error ? error.message : String(error),
+      humanBranch: null,
+      humanCommit: null,
+      humanWorkingTreeDirty: false,
+      humanRelationship: 'unavailable',
+      agentStartAllowed: false,
+      agentStartMessage: 'Workspace freshness could not be verified.'
     }
   }
 

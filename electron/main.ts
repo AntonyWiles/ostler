@@ -752,6 +752,17 @@ function registerHandlers(): void {
     }
   })
 
+  ipcMain.handle(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, async (_event, projectId: string) => {
+    try {
+      return {
+        ok: true,
+        value: await harnessService.importHumanCheckoutIntoControl(getProject(projectId))
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
   ipcMain.handle(
     IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE,
     async (_event, projectId: string, sessionId: string) => {

@@ -482,6 +482,28 @@ describe('harness-service.ts session workspaces', () => {
     expect(ahead.ahead).toBeGreaterThanOrEqual(1)
   })
 
+  it('blocks agents until committed human work is explicitly imported into private control', async () => {
+    const initial = await service.startSession(project, 'Initial agent', '')
+    await service.discardSessionWorkspace(project, initial.id)
+
+    fs.writeFileSync(path.join(projectDir, 'src', 'human.ts'), 'human change\n')
+    const humanGit = simpleGit(projectDir)
+    await expect(service.startSession(project, 'Dirty agent', '')).rejects.toThrow(
+      /uncommitted changes/
+    )
+    await humanGit.add('.')
+    await humanGit.commit('human change')
+
+    await expect(service.startSession(project, 'Blocked agent', '')).rejects.toThrow(
+      /Import it into the private control workspace/
+    )
+    await service.importHumanCheckoutIntoControl(project)
+
+    const allowed = await service.startSession(project, 'Fresh agent', '')
+    expect(allowed.workspace?.baseBranch).toBe('nexus/control')
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'human.ts'), 'utf8')).toBe('human change\n')
+  })
+
   it("isolates an agent session's edits from the real project working tree", async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!

@@ -167,6 +167,14 @@ export interface NexusWorkspaceComparison {
   lastEqualAt: string | null
   checkedAt: string | null
   message: string | null
+  /** The watched human checkout is observed but never copied implicitly. */
+  humanBranch: string | null
+  humanCommit: string | null
+  humanWorkingTreeDirty: boolean
+  humanRelationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged' | 'unavailable'
+  /** True only when a new agent would receive a complete, committed baseline. */
+  agentStartAllowed: boolean
+  agentStartMessage: string | null
 }
 
 export interface HarnessSessionDiffFile {
@@ -896,6 +904,7 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_GET_WORKSPACE_COMPARISON: 'nexus:harness-get-workspace-comparison',
+  HARNESS_IMPORT_HUMAN_CHECKOUT: 'nexus:harness-import-human-checkout',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
@@ -1070,6 +1079,8 @@ export interface NexusAPI {
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
   getHarnessWorkspaceComparison(projectId: string): Promise<Result<NexusWorkspaceComparison>>
+  /** Human-confirmed: imports committed human work into private Nexus control. */
+  importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
   /**
    * Human-confirmed: merges a session's branch into the project's real
    * working tree (`git merge --no-ff`). Refuses if the project's working
