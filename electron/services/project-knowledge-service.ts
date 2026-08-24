@@ -15,12 +15,8 @@ const TEXT_EXTENSIONS = new Set([
   '.txt',
   '.csv',
   '.tsv',
-  '.json',
-  '.yaml',
-  '.yml',
   '.rst',
   '.adoc',
-  '.log'
 ])
 const DOCUMENT_EXTENSIONS = new Set([...TEXT_EXTENSIONS, '.pdf'])
 const IGNORED_DIRS = new Set([
@@ -46,7 +42,7 @@ export class ProjectKnowledgeService {
     const ignoredPaths = new Set(
       this.database.getProjectKnowledgeIgnores(project.id).map((item) => item.relativePath)
     )
-    const walk = async (directory: string): Promise<void> => {
+    const scanFolder = async (directory: string): Promise<void> => {
       for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
         if (entry.isSymbolicLink() || IGNORED_DIRS.has(entry.name)) {
           result.skipped++
@@ -55,10 +51,7 @@ export class ProjectKnowledgeService {
         const absolute = path.join(directory, entry.name)
         const resolved = path.resolve(absolute)
         if (resolved !== root && !resolved.startsWith(root + path.sep)) continue
-        if (entry.isDirectory()) {
-          await walk(absolute)
-          continue
-        }
+        if (entry.isDirectory()) continue
         result.scanned++
         const extension = path.extname(entry.name).toLowerCase()
         if (!DOCUMENT_EXTENSIONS.has(extension)) {
@@ -76,18 +69,20 @@ export class ProjectKnowledgeService {
             result.skipped++
             continue
           }
-          let content: string
-          if (extension === '.pdf') {
+          const existing = this.database
+            .getProjectKnowledge(project.id)
+            .find((item) => item.relativePath === relativePath)
+          const unchanged =
+            existing?.modifiedAt === stat.mtimeMs && existing.sizeBytes === stat.size
+          let content = existing?.content ?? ''
+          if (!unchanged && extension === '.pdf') {
             const parser = new PDFParse({ data: fs.readFileSync(absolute) })
             try {
               content = (await parser.getText()).text
             } finally {
               await parser.destroy()
             }
-          } else content = fs.readFileSync(absolute, 'utf8')
-          const existing = this.database
-            .getProjectKnowledge(project.id)
-            .find((item) => item.relativePath === relativePath)
+          } else if (!unchanged) content = fs.readFileSync(absolute, 'utf8')
           documents.push({
             id:
               existing?.id ??
@@ -112,7 +107,18 @@ export class ProjectKnowledgeService {
         }
       }
     }
-    await walk(root)
+    for (const folder of this.database.getProjectKnowledgeFolders(project.id)) {
+      try {
+        const directory = fs.realpathSync.native(folder.path)
+        if (directory !== root && !directory.startsWith(root + path.sep)) {
+          result.errors.push(`${folder.path}: folder is outside the project`)
+          continue
+        }
+        await scanFolder(directory)
+      } catch (error) {
+        result.errors.push(`${folder.path}: ${String(error)}`)
+      }
+    }
     this.database.replaceProjectKnowledge(project.id, documents)
     return result
   }

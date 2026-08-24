@@ -2245,6 +2245,24 @@
 .nexus-knowledge-toolbar p {
   margin: 0;
 }
+.nexus-knowledge-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.nexus-knowledge-reset-button {
+  padding: 8px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: 5px;
+  background: transparent;
+  color: #fca5a5;
+  cursor: pointer;
+}
+.nexus-knowledge-reset-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 .nexus-knowledge-safety {
   padding: 10px 12px;
   border: 1px solid var(--border-color, #333);

@@ -110,7 +110,10 @@ export interface ExportOptions {
 export interface GitCommit {
   hash: string
   abbreviatedHash: string
+  /** First line of the commit message. */
   message: string
+  /** Remaining commit-message text, retained for project-history context. */
+  body: string
   author: string
   date: string
   filesChanged: number
@@ -146,6 +149,22 @@ export interface HarnessWorkspace {
   baseCommit: string
   /** Which reusable slot this workspace's path belongs to - see HarnessService's slot pool. */
   slotId: string
+}
+
+/** Read-only comparison between Nexus's private integration checkout and origin. */
+export interface NexusWorkspaceComparison {
+  available: boolean
+  controlBranch: string | null
+  controlCommit: string | null
+  originBranch: string | null
+  originCommit: string | null
+  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
+  ahead: number
+  behind: number
+  changedFiles: number
+  lastEqualAt: string | null
+  checkedAt: string | null
+  message: string | null
 }
 
 export interface HarnessSessionDiffFile {
@@ -365,6 +384,20 @@ export interface AIStreamChunk {
 export interface AIConnectionTest {
   model: string
   responseMs: number
+}
+
+/** A bounded transcript entry voluntarily supplied by an external harness agent. */
+export interface SessionTranscriptEntry {
+  role: 'user' | 'assistant' | 'tool' | 'system'
+  content: string
+  timestamp: string
+}
+
+export interface SessionTranscript {
+  projectId: string
+  sessionId: string
+  receivedAt: string
+  entries: SessionTranscriptEntry[]
 }
 
 /** A human-reviewable task candidate produced from Nexus-owned historical data. */
@@ -631,6 +664,7 @@ export interface ProjectKnowledgeDocument {
 
 export interface ProjectKnowledgeState {
   documents: ProjectKnowledgeDocument[]
+  folders: ProjectKnowledgeFolder[]
   lastScanAt: number | null
   summary: AIProjectBrief | null
 }
@@ -646,6 +680,12 @@ export interface ProjectKnowledgeIgnore {
   projectId: string
   relativePath: string
   ignoredAt: number
+}
+
+export interface ProjectKnowledgeFolder {
+  projectId: string
+  path: string
+  addedAt: number
 }
 
 export interface AIWorkItemImprovement {
@@ -853,6 +893,7 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
+  HARNESS_GET_WORKSPACE_COMPARISON: 'nexus:harness-get-workspace-comparison',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
@@ -898,7 +939,9 @@ export const IPC_CHANNELS = {
   REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
   REGENERATE_AI_PROJECT_BRIEF_ACTION: 'nexus:regenerate-ai-project-brief-action',
   GET_PROJECT_KNOWLEDGE: 'nexus:get-project-knowledge',
-  SCAN_PROJECT_KNOWLEDGE: 'nexus:scan-project-knowledge',
+  ADD_PROJECT_KNOWLEDGE_FOLDER: 'nexus:add-project-knowledge-folder',
+  REMOVE_PROJECT_KNOWLEDGE_FOLDER: 'nexus:remove-project-knowledge-folder',
+  CLEAR_PROJECT_KNOWLEDGE: 'nexus:clear-project-knowledge',
   UPDATE_PROJECT_KNOWLEDGE: 'nexus:update-project-knowledge',
   GENERATE_KNOWLEDGE_PROMPT: 'nexus:generate-knowledge-prompt',
   REGENERATE_PROJECT_KNOWLEDGE: 'nexus:regenerate-project-knowledge',
@@ -1024,6 +1067,7 @@ export interface NexusAPI {
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
+  getHarnessWorkspaceComparison(projectId: string): Promise<Result<NexusWorkspaceComparison>>
   /**
    * Human-confirmed: merges a session's branch into the project's real
    * working tree (`git merge --no-ff`). Refuses if the project's working
@@ -1142,7 +1186,9 @@ export interface NexusAPI {
     reviewNotes: string
   ): Promise<Result<AIProjectBrief>>
   getProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeState>>
-  scanProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeScanResult>>
+  addProjectKnowledgeFolder(projectId: string): Promise<Result<ProjectKnowledgeScanResult | null>>
+  removeProjectKnowledgeFolder(projectId: string, folderPath: string): Promise<Result<void>>
+  clearProjectKnowledge(projectId: string): Promise<Result<void>>
   updateProjectKnowledge(
     projectId: string,
     documentId: string,

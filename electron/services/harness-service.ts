@@ -19,6 +19,8 @@ import type {
   HarnessSnapshot,
   HarnessTask,
   HarnessWorkspace,
+  NexusWorkspaceComparison,
+  SessionTranscriptEntry,
   PlanningPriority,
   WatchedProject
 } from '@shared/nexus-api'
@@ -60,6 +62,13 @@ interface StoredWorkspaceSlot {
   slotId: string
   worktreePath: string
   sessionId: string | null
+}
+
+/** Private control-repository provenance. Never stored in a watched project. */
+interface NexusRepositoryMetadata {
+  sourceRemoteUrl: string | null
+  sourceBranch: string
+  createdAt: string
 }
 
 interface StoredHarnessState {
@@ -274,6 +283,11 @@ export class HarnessService {
     }
   }
 
+  /** Backwards-compatible shorthand used by direct harness clients. */
+  async startTaskSession(project: WatchedProject, taskId: string): Promise<HarnessSession> {
+    return this.startSessionForTask(project, taskId)
+  }
+
   private async createSession(
     project: WatchedProject,
     id: string,
@@ -389,24 +403,19 @@ export class HarnessService {
     project: WatchedProject,
     sessionId: string
   ): Promise<HarnessWorkspace | null> {
-    const git = simpleGit(project.path)
+    const sourceGit = simpleGit(project.path)
     let isRepo = false
     try {
-      isRepo = await git.checkIsRepo()
+      isRepo = await sourceGit.checkIsRepo()
     } catch {
       isRepo = false
     }
     if (!isRepo) return null
 
-    let baseBranch: string | null = null
-    let baseCommit: string | null = null
-    try {
-      baseBranch = (await git.branch()).current || null
-      baseCommit = (await git.revparse(['HEAD'])).trim() || null
-    } catch {
-      return null
-    }
-    if (!baseBranch || !baseCommit) return null
+    const controlPath = await this.ensureControlRepository(project)
+    const git = simpleGit(controlPath)
+    const baseBranch = 'nexus/control'
+    const baseCommit = (await git.revparse(['HEAD'])).trim()
 
     const slot = this.claimWorkspaceSlot(project, sessionId)
     const branchName = `nexus/session/${sessionId}`
@@ -437,6 +446,132 @@ export class HarnessService {
       baseBranch,
       baseCommit,
       slotId: slot.slotId
+    }
+  }
+
+  /**
+   * Creates the Nexus-owned control checkout once. It is a separate Git
+   * repository, so `nexus/*` refs and worktree registrations cannot appear in
+   * the user's checkout. Its origin is removed immediately: session processes
+   * inherit no remote capable of pushing the user's default branch.
+   */
+  private async ensureControlRepository(project: WatchedProject): Promise<string> {
+    const controlPath = this.controlDir(project.id)
+    try {
+      if (fs.existsSync(controlPath) && (await simpleGit(controlPath).checkIsRepo())) return controlPath
+    } catch {
+      // A partial clone is never safe to reuse. It is wholly inside Nexus data.
+      fs.rmSync(controlPath, { recursive: true, force: true })
+    }
+
+    const sourceGit = simpleGit(project.path)
+    const sourceBranch = (await sourceGit.branch()).current
+    if (!sourceBranch) throw new Error('Cannot create Nexus workspace from a detached project HEAD')
+    let sourceRemoteUrl: string | null = null
+    try {
+      sourceRemoteUrl = (await sourceGit.raw(['remote', 'get-url', 'origin'])).trim() || null
+    } catch {
+      // Local-only repositories remain usable; they simply have no comparison remote.
+    }
+
+    fs.mkdirSync(path.dirname(controlPath), { recursive: true })
+    await simpleGit().clone(project.path, controlPath)
+    const createdGit = simpleGit(controlPath)
+    try {
+      await createdGit.remote(['remove', 'origin'])
+    } catch {
+      // A clone without origin is already in the intended safe state.
+    }
+    await createdGit.raw(['branch', '-M', 'nexus/control'])
+    this.saveRepositoryMetadata(project.id, {
+      sourceRemoteUrl,
+      sourceBranch,
+      createdAt: new Date().toISOString()
+    })
+    return controlPath
+  }
+
+  /** Fetches origin only into the private control repository and never pushes. */
+  async getWorkspaceComparison(project: WatchedProject): Promise<NexusWorkspaceComparison> {
+    let controlPath: string
+    try {
+      controlPath = await this.ensureControlRepository(project)
+    } catch (error) {
+      return this.unavailableComparison(error)
+    }
+    const metadata = this.loadRepositoryMetadata(project.id)
+    if (!metadata?.sourceRemoteUrl) {
+      return this.unavailableComparison('This project has no origin remote to compare.')
+    }
+
+    const git = simpleGit(controlPath)
+    const remoteRef = `refs/remotes/nexus-origin/${metadata.sourceBranch}`
+    try {
+      await git.fetch([
+        '--no-tags',
+        metadata.sourceRemoteUrl,
+        `+refs/heads/${metadata.sourceBranch}:${remoteRef}`
+      ])
+      const controlCommit = (await git.revparse(['nexus/control'])).trim()
+      const originCommit = (await git.revparse([remoteRef])).trim()
+      const [aheadText, behindText] = (
+        await git.raw(['rev-list', '--left-right', '--count', `nexus/control...${remoteRef}`])
+      )
+        .trim()
+        .split(/\s+/)
+      const ahead = Number(aheadText) || 0
+      const behind = Number(behindText) || 0
+      const relationship =
+        ahead === 0 && behind === 0
+          ? 'equal'
+          : ahead > 0 && behind > 0
+            ? 'diverged'
+            : ahead > 0
+              ? 'ahead'
+              : 'behind'
+      const changedFiles = Number(
+        (await git.raw(['diff', '--name-only', 'nexus/control', remoteRef]))
+          .split(/\r?\n/)
+          .filter(Boolean).length
+      )
+      const history = this.loadComparisonHistory(project.id)
+      const checkedAt = new Date().toISOString()
+      if (relationship === 'equal') history.lastEqualAt = checkedAt
+      history.checkedAt = checkedAt
+      this.saveComparisonHistory(project.id, history)
+      return {
+        available: true,
+        controlBranch: 'nexus/control',
+        controlCommit,
+        originBranch: metadata.sourceBranch,
+        originCommit,
+        relationship,
+        ahead,
+        behind,
+        changedFiles,
+        lastEqualAt: history.lastEqualAt,
+        checkedAt,
+        message: null
+      }
+    } catch (error) {
+      return this.unavailableComparison(error)
+    }
+  }
+
+  private unavailableComparison(error: unknown): NexusWorkspaceComparison {
+    return {
+      available: false,
+      controlBranch: null,
+      controlCommit: null,
+      originBranch: null,
+      originCommit: null,
+      relationship: 'unavailable',
+      ahead: 0,
+      behind: 0,
+      changedFiles: 0,
+      lastEqualAt: null,
+      checkedAt: null,
+      message: error instanceof Error ? error.message : String(error)
     }
   }
 
@@ -532,7 +667,7 @@ export class HarnessService {
     const { branchName, baseBranch } = session.workspace
     const reviewBranch = `nexus/merge-review/${sessionId}`
     const reviewPath = this.mergeReviewDir(project.id, sessionId)
-    const git = simpleGit(project.path)
+    const git = simpleGit(await this.ensureControlRepository(project))
 
     if (!fs.existsSync(reviewPath)) {
       fs.mkdirSync(path.dirname(reviewPath), { recursive: true })
@@ -553,13 +688,8 @@ export class HarnessService {
   }
 
   /**
-   * Human-confirmed: brings a session's branch into the project's real
-   * working tree with `git merge --no-ff`. This is the one place besides
-   * workspace provisioning that this service writes to the project's actual
-   * Git state, and the only place it ever touches the human's own checked-
-   * out branch - so it refuses outright if that working tree isn't clean,
-   * and cleanly aborts (never leaves conflict markers in the human's files)
-   * if the merge itself conflicts.
+   * Human-confirmed: merges only into Nexus's private `nexus/control`
+   * integration branch. The watched checkout is never merged or modified.
    */
   async mergeSessionWorkspace(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
     const state = this.loadState(project.id) ?? this.emptyState()
@@ -569,17 +699,17 @@ export class HarnessService {
     }
     const { branchName, worktreePath, baseBranch, slotId } = session.workspace
 
-    const git = simpleGit(project.path)
+    const git = simpleGit(await this.ensureControlRepository(project))
     const status = await git.status()
     if (!status.isClean()) {
       throw new Error(
-        `Cannot merge: the project's working tree has uncommitted changes. Commit or stash them first, then try again.`
+        `Cannot merge: Nexus's private control workspace has uncommitted changes.`
       )
     }
     const currentBranch = (await git.branch()).current
     if (currentBranch !== baseBranch) {
       throw new Error(
-        `Cannot merge: the project is currently on "${currentBranch}", but this session forked from "${baseBranch}". Check out "${baseBranch}" first.`
+        `Cannot merge: Nexus's control checkout is on "${currentBranch}", expected "${baseBranch}".`
       )
     }
 
@@ -592,7 +722,7 @@ export class HarnessService {
         // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
       }
       throw new Error(
-        `Merge conflict bringing "${branchName}" into "${baseBranch}" - aborted automatically, the project's working tree is unchanged. Resolve manually with a normal git merge if you want this session's work. (${error instanceof Error ? error.message : String(error)})`
+        `Merge conflict bringing "${branchName}" into private "${baseBranch}" - aborted automatically; your project checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
       )
     }
 
@@ -622,7 +752,7 @@ export class HarnessService {
 
   /**
    * Human-confirmed: discards a session's branch and worktree without
-   * merging anything. Nothing the agent did ever reaches the real project.
+   * merging anything. Nothing the agent did ever reaches the watched project.
    */
   async discardSessionWorkspace(
     project: WatchedProject,
@@ -635,7 +765,7 @@ export class HarnessService {
     }
     const { branchName, worktreePath, slotId } = session.workspace
 
-    const git = simpleGit(project.path)
+    const git = simpleGit(await this.ensureControlRepository(project))
     await this.discardMergeReview(project, sessionId)
     await this.removeWorktreeAndBranch(git, worktreePath, branchName)
     this.releaseWorkspaceSlot(project, slotId)
@@ -683,7 +813,9 @@ export class HarnessService {
   private async discardMergeReview(project: WatchedProject, sessionId: string): Promise<void> {
     const reviewPath = this.mergeReviewDir(project.id, sessionId)
     if (!fs.existsSync(reviewPath)) return
-    const git = simpleGit(project.path)
+    const controlPath = this.controlDir(project.id)
+    if (!fs.existsSync(controlPath)) return
+    const git = simpleGit(controlPath)
     try {
       await git.raw(['worktree', 'remove', reviewPath, '--force'])
     } catch (error) {
@@ -716,7 +848,9 @@ export class HarnessService {
    * left behind so callers can tell the user where that work went.
    */
   async releaseProjectWorktrees(project: WatchedProject): Promise<string[]> {
-    const git = simpleGit(project.path)
+    const controlPath = this.controlDir(project.id)
+    if (!fs.existsSync(controlPath)) return []
+    const git = simpleGit(controlPath)
     try {
       if (!(await git.checkIsRepo())) return []
     } catch {
@@ -733,7 +867,7 @@ export class HarnessService {
 
     for (const entry of parseWorktreeListing(listing)) {
       // Never the project's own checkout, whatever else is true of it.
-      if (pathsEqual(entry.worktreePath, project.path)) continue
+      if (pathsEqual(entry.worktreePath, controlPath)) continue
       // A `nexus/*` branch is Nexus-created by construction, so it identifies
       // our worktrees even when they were provisioned by a data directory
       // this instance knows nothing about. The root check additionally covers
@@ -1624,6 +1758,72 @@ export class HarnessService {
       agentTitle: session.title,
       details
     })
+  }
+
+  private controlDir(projectId: string): string {
+    return path.join(this.projectDir(projectId), 'control')
+  }
+
+  private repositoryMetadataPath(projectId: string): string {
+    return path.join(this.projectDir(projectId), 'control-repository.json')
+  }
+
+  private saveRepositoryMetadata(projectId: string, metadata: NexusRepositoryMetadata): void {
+    const directory = this.projectDir(projectId)
+    fs.mkdirSync(directory, { recursive: true })
+    fs.writeFileSync(this.repositoryMetadataPath(projectId), JSON.stringify(metadata, null, 2), 'utf8')
+  }
+
+  private loadRepositoryMetadata(projectId: string): NexusRepositoryMetadata | null {
+    try {
+      return JSON.parse(fs.readFileSync(this.repositoryMetadataPath(projectId), 'utf8')) as NexusRepositoryMetadata
+    } catch {
+      return null
+    }
+  }
+
+  private comparisonHistoryPath(projectId: string): string {
+    return path.join(this.projectDir(projectId), 'origin-comparison.json')
+  }
+
+  private loadComparisonHistory(projectId: string): { lastEqualAt: string | null; checkedAt: string | null } {
+    try {
+      return JSON.parse(fs.readFileSync(this.comparisonHistoryPath(projectId), 'utf8')) as {
+        lastEqualAt: string | null
+        checkedAt: string | null
+      }
+    } catch {
+      return { lastEqualAt: null, checkedAt: null }
+    }
+  }
+
+  private saveComparisonHistory(
+    projectId: string,
+    history: { lastEqualAt: string | null; checkedAt: string | null }
+  ): void {
+    fs.writeFileSync(this.comparisonHistoryPath(projectId), JSON.stringify(history, null, 2), 'utf8')
+  }
+
+  recordSessionTranscript(
+    project: WatchedProject,
+    sessionId: string,
+    entries: SessionTranscriptEntry[]
+  ): { accepted: number } {
+    const state = this.loadState(project.id) ?? this.emptyState()
+    const session = state.sessions.find((item) => item.id === sessionId && item.status !== 'done')
+    if (!session) throw new Error('Session not found or already ended')
+    const normalized = entries
+      .filter((entry) => entry && ['user', 'assistant', 'tool', 'system'].includes(entry.role))
+      .map((entry) => ({
+        role: entry.role,
+        content: String(entry.content || '').slice(0, 20_000),
+        timestamp: typeof entry.timestamp === 'string' ? entry.timestamp : new Date().toISOString()
+      }))
+      .filter((entry) => entry.content.trim())
+      .slice(0, 100)
+    if (!normalized.length) throw new Error('Transcript needs at least one non-empty entry')
+    this.database.insertSessionTranscript({ projectId: project.id, sessionId, receivedAt: new Date().toISOString(), entries: normalized })
+    return { accepted: normalized.length }
   }
 }
 

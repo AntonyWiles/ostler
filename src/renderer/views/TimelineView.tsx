@@ -32,7 +32,7 @@ export const TimelineView: React.FC = () => {
 
   useEffect(() => {
     window.nexusAPI.getProjects().then((res) => {
-      if (res.ok) setProjects(res.value)
+      if (res.ok) setProjects(res.value.filter((project) => project.enabled))
     })
   }, [])
 

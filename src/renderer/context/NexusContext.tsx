@@ -32,7 +32,10 @@ export function NexusProvider({ children }: { children: ReactNode }) {
     try {
       const res = await window.nexusAPI.getProjects()
       if (res.ok) {
-        setProjects(res.value)
+        // Settings obtains the full configuration separately so disabled
+        // projects remain manageable there, but every operational surface
+        // receives active projects only.
+        setProjects(res.value.filter((project) => project.enabled))
         setError(null)
       } else {
         setError(res.error)

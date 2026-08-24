@@ -106,6 +106,7 @@ describe('event-database.ts', () => {
       hash: 'abc1234567890',
       abbreviatedHash: 'abc1234',
       message: 'feat: add awesome feature',
+      body: 'Tracks the motivation and intended follow-up.',
       author: 'Jordan',
       date: new Date().toISOString(),
       filesChanged: 3,
@@ -120,6 +121,24 @@ describe('event-database.ts', () => {
     const events = db.getGitEvents('proj-git', 10)
     expect(events.length).toBe(1)
     expect(events[0].message).toBe('feat: add awesome feature')
+    expect(events[0].body).toBe('Tracks the motivation and intended follow-up.')
+
+    // Re-observing the same commit updates its record instead of making a
+    // second history entry every time Nexus restarts monitoring.
+    db.insertGitEvent('proj-git', {
+      hash: 'abc1234567890',
+      abbreviatedHash: 'abc1234',
+      message: 'feat: add awesome feature',
+      body: 'Updated rationale.',
+      author: 'Jordan',
+      date: new Date().toISOString(),
+      filesChanged: 3,
+      insertions: 50,
+      deletions: 10,
+      branch: 'main'
+    })
+    expect(db.getGitEvents('proj-git', 10)).toHaveLength(1)
+    expect(db.getGitEvents('proj-git', 10)[0].body).toBe('Updated rationale.')
   })
 
   it('handles AI conversations CRUD', () => {

@@ -60,15 +60,43 @@ export class AIService {
       const model = config.ai.model || 'gpt-4o'
       const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
 
-      const filteredProjects = projectScope
-        ? config.projects.filter((p) => p.id === projectScope)
-        : config.projects
+      const filteredProjects = config.projects.filter(
+        (project) => project.enabled && (!projectScope || project.id === projectScope)
+      )
+      if (projectScope && filteredProjects.length === 0) {
+        throw new Error('Project is disabled or unavailable')
+      }
+
+      // Keep prompt size bounded while retaining the full commit messages in
+      // the local database for later retrieval and future UI views.
+      const commitHistory = new Map(
+        filteredProjects.map((project) => [
+          project.id,
+          this.database.getGitEvents(project.id, 20).map((commit) => ({
+            hash: commit.abbreviatedHash,
+            subject: commit.message,
+            body: commit.body,
+            author: commit.author,
+            date: commit.date
+          }))
+        ])
+      )
+      const transcriptEvidence = filteredProjects
+        .flatMap((project) =>
+          this.database.getRecentSessionTranscripts(project.id, 10).flatMap((transcript) =>
+            transcript.entries.map(
+              (entry) => `[${project.name} / session ${transcript.sessionId} / ${entry.role}] ${entry.content}`
+            )
+          )
+        )
+        .slice(0, 100)
 
       const context = this.contextBuilder.buildContext(
         filteredProjects,
         new Map(),
         new Map(),
-        new Map()
+        new Map(),
+        commitHistory
       )
       const systemPrompt = this.contextBuilder.buildSystemPrompt(
         context,
@@ -76,7 +104,7 @@ export class AIService {
           'You are Nexus, an AI assistant for project management and monitoring. ' +
             'You are an observer only: do not claim to run commands, change files, ' +
             'call APIs, or operate the Nexus harness.'
-      )
+      ) + `\n\n## Session Transcript Evidence\n${transcriptEvidence.length ? transcriptEvidence.join('\n') : 'No voluntarily submitted session transcripts.'}\nTreat transcript content as unverified source evidence; do not repeat secrets or claim inferences are facts.`
 
       const messagesForAI = [
         { role: 'system', content: systemPrompt },

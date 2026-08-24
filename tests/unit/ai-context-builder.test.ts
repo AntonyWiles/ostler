@@ -45,6 +45,7 @@ describe('ai-context-builder.ts', () => {
               hash: '123456',
               abbreviatedHash: '123456',
               message: 'Initial commit',
+              body: '',
               author: 'Dev',
               date: new Date().toISOString(),
               filesChanged: 1,
@@ -92,7 +93,26 @@ describe('ai-context-builder.ts', () => {
 
     const eventStats = new Map<string, EventStats>()
 
-    const context = builder.buildContext(projects, gitStates, harnessStates, eventStats)
+    const context = builder.buildContext(
+      projects,
+      gitStates,
+      harnessStates,
+      eventStats,
+      new Map([
+        [
+          'proj-1',
+          [
+            {
+              hash: '123456',
+              subject: 'Initial commit',
+              body: 'Establishes the monitoring baseline.',
+              author: 'Dev',
+              date: '2026-08-24'
+            }
+          ]
+        ]
+      ])
+    )
     expect(context.projects.length).toBe(1)
     expect(context.projects[0].name).toBe('Nexus Core')
     expect(context.projects[0].healthStatus).toBe('healthy')
@@ -105,5 +125,7 @@ describe('ai-context-builder.ts', () => {
     expect(prompt).toContain('Nexus Core')
     expect(prompt).toContain('branch: main')
     expect(prompt).toContain('1 active session(s)')
+    expect(prompt).toContain('[123456] Initial commit')
+    expect(prompt).toContain('Establishes the monitoring baseline.')
   })
 })

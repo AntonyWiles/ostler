@@ -80,6 +80,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
   getHarnessSessionDiff: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
+  getHarnessWorkspaceComparison: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, projectId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>
@@ -180,8 +182,12 @@ const api: NexusAPI = {
     ),
   getProjectKnowledge: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, projectId),
-  scanProjectKnowledge: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.SCAN_PROJECT_KNOWLEDGE, projectId),
+  addProjectKnowledgeFolder: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT_KNOWLEDGE_FOLDER, projectId),
+  removeProjectKnowledgeFolder: (projectId, folderPath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT_KNOWLEDGE_FOLDER, projectId, folderPath),
+  clearProjectKnowledge: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLEAR_PROJECT_KNOWLEDGE, projectId),
   updateProjectKnowledge: (projectId, documentId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_KNOWLEDGE, projectId, documentId, updates),
   generateKnowledgePrompt: (projectId, documentId) =>

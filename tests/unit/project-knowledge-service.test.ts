@@ -13,14 +13,21 @@ afterEach(() => {
 })
 
 describe('ProjectKnowledgeService', () => {
-  it('indexes documents but excludes code, dependencies, and symlinks', async () => {
+  it('indexes supported documents but excludes code, JSON, YAML, logs, dependencies, and symlinks', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-knowledge-'))
     temporaryDirectories.push(root)
     fs.writeFileSync(path.join(root, 'vision.md'), '# Product vision\nUseful facts')
     fs.writeFileSync(path.join(root, 'app.js'), 'secret code')
+    fs.writeFileSync(path.join(root, 'package.json'), '{"name":"not-a-document"}')
+    fs.writeFileSync(path.join(root, 'settings.yaml'), 'enabled: true')
+    fs.writeFileSync(path.join(root, 'settings.yml'), 'enabled: true')
+    fs.writeFileSync(path.join(root, 'application.log'), 'not a document')
+    fs.mkdirSync(path.join(root, 'archive'))
+    fs.writeFileSync(path.join(root, 'archive', 'nested.txt'), 'not scanned recursively')
     fs.mkdirSync(path.join(root, 'node_modules'))
     fs.writeFileSync(path.join(root, 'node_modules', 'readme.md'), 'dependency docs')
     const database = new EventDatabase(path.join(root, 'events.db'))
+    database.addProjectKnowledgeFolder('project-one', root)
     const service = new ProjectKnowledgeService(database)
 
     const result = await service.scan({
@@ -48,6 +55,7 @@ describe('ProjectKnowledgeService', () => {
     temporaryDirectories.push(root)
     fs.writeFileSync(path.join(root, 'idea.txt'), 'An idea')
     const database = new EventDatabase(path.join(root, 'events.db'))
+    database.addProjectKnowledgeFolder('project-two', root)
     const service = new ProjectKnowledgeService(database)
     const project = {
       id: 'project-two',
@@ -72,6 +80,37 @@ describe('ProjectKnowledgeService', () => {
       status: 'accepted',
       feedback: 'Keep it'
     })
+    database.close()
+  })
+
+  it('clears document tracking without touching project files', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-knowledge-'))
+    temporaryDirectories.push(root)
+    fs.writeFileSync(path.join(root, 'idea.txt'), 'An idea')
+    const database = new EventDatabase(path.join(root, 'events.db'))
+    database.addProjectKnowledgeFolder('project-three', root)
+    const service = new ProjectKnowledgeService(database)
+    const project = {
+      id: 'project-three',
+      name: 'Three',
+      path: root,
+      color: '#fff',
+      enabled: true,
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'token'
+    }
+    await service.scan(project)
+    database.ignoreProjectKnowledgeFile(project.id, database.getProjectKnowledge(project.id)[0].id)
+
+    database.clearProjectKnowledge(project.id)
+
+    expect(database.getProjectKnowledge(project.id)).toEqual([])
+    expect(database.getProjectKnowledgeIgnores(project.id)).toEqual([])
+    expect(database.getProjectKnowledgeFolders(project.id)).toEqual([])
+    expect(fs.readFileSync(path.join(root, 'idea.txt'), 'utf8')).toBe('An idea')
     database.close()
   })
 })

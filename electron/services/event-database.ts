@@ -8,6 +8,7 @@ import {
   GitCommit,
   AIConversation,
   AIMessage,
+  SessionTranscript,
   DatabaseStats,
   FileCategory,
   FileChangeType
@@ -47,6 +48,7 @@ interface GitEventRow {
   abbreviated_hash: string
   author: string
   message: string
+  body: string
   date: string
   files_changed: number
   insertions: number
@@ -132,6 +134,7 @@ export class EventDatabase {
           abbreviated_hash TEXT DEFAULT '',
           author TEXT DEFAULT '',
           message TEXT DEFAULT '',
+          body TEXT DEFAULT '',
           date TEXT DEFAULT '',
           files_changed INTEGER DEFAULT 0,
           insertions INTEGER DEFAULT 0,
@@ -157,6 +160,14 @@ export class EventDatabase {
           messages TEXT NOT NULL DEFAULT '[]'
         );
 
+        CREATE TABLE IF NOT EXISTS session_transcripts (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          session_id TEXT NOT NULL,
+          received_at INTEGER NOT NULL,
+          entries TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS project_knowledge (
           id TEXT PRIMARY KEY,
           project_id TEXT NOT NULL,
@@ -180,16 +191,59 @@ export class EventDatabase {
           PRIMARY KEY(project_id, relative_path)
         );
 
+        CREATE TABLE IF NOT EXISTS project_knowledge_folders (
+          project_id TEXT NOT NULL,
+          path TEXT NOT NULL,
+          added_at INTEGER NOT NULL,
+          PRIMARY KEY(project_id, path)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_watch_events_project_time ON watch_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_watch_events_category ON watch_events(category, timestamp);
         CREATE INDEX IF NOT EXISTS idx_git_events_project_time ON git_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_harness_events_project ON harness_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_ai_conversations_time ON ai_conversations(timestamp);
+        CREATE INDEX IF NOT EXISTS idx_session_transcripts_project_session ON session_transcripts(project_id, session_id, received_at);
+      `)
+      // Existing installations predate commit bodies and allowed duplicate observations
+      // across application restarts. Keep the newest record before enforcing identity.
+      const columns = this.db.prepare('PRAGMA table_info(git_events)').all() as { name: string }[]
+      if (!columns.some((column) => column.name === 'body')) {
+        this.db.exec("ALTER TABLE git_events ADD COLUMN body TEXT DEFAULT ''")
+      }
+      this.db.exec(`
+        DELETE FROM git_events
+        WHERE rowid NOT IN (
+          SELECT MAX(rowid) FROM git_events GROUP BY project_id, hash
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_git_events_project_hash ON git_events(project_id, hash);
       `)
     } catch (error) {
       console.error('Failed to run database migrations:', error)
       throw error
     }
+  }
+
+  insertSessionTranscript(transcript: SessionTranscript): void {
+    this.db
+      .prepare(
+        'INSERT INTO session_transcripts (id, project_id, session_id, received_at, entries) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(uuidv4(), transcript.projectId, transcript.sessionId, Date.parse(transcript.receivedAt), JSON.stringify(transcript.entries))
+  }
+
+  getRecentSessionTranscripts(projectId: string, limit = 20): SessionTranscript[] {
+    const rows = this.db
+      .prepare('SELECT project_id, session_id, received_at, entries FROM session_transcripts WHERE project_id = ? ORDER BY received_at DESC LIMIT ?')
+      .all(projectId, limit) as { project_id: string; session_id: string; received_at: number; entries: string }[]
+    return rows.flatMap((row) => {
+      try {
+        const entries = JSON.parse(row.entries) as SessionTranscript['entries']
+        return [{ projectId: row.project_id, sessionId: row.session_id, receivedAt: new Date(row.received_at).toISOString(), entries }]
+      } catch {
+        return []
+      }
+    })
   }
 
   replaceProjectKnowledge(
@@ -237,6 +291,39 @@ export class EventDatabase {
       status: String(row.status) as import('@shared/nexus-api').KnowledgeItemStatus,
       feedback: String(row.feedback)
     }))
+  }
+
+  getProjectKnowledgeFolders(
+    projectId: string
+  ): import('@shared/nexus-api').ProjectKnowledgeFolder[] {
+    const rows = this.db
+      .prepare(
+        'SELECT project_id, path, added_at FROM project_knowledge_folders WHERE project_id = ? ORDER BY path'
+      )
+      .all(projectId) as { project_id: string; path: string; added_at: number }[]
+    return rows.map((row) => ({ projectId: row.project_id, path: row.path, addedAt: row.added_at }))
+  }
+
+  addProjectKnowledgeFolder(projectId: string, folderPath: string): void {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO project_knowledge_folders (project_id, path, added_at) VALUES (?, ?, ?)'
+      )
+      .run(projectId, folderPath, Date.now())
+  }
+
+  removeProjectKnowledgeFolder(projectId: string, folderPath: string): void {
+    this.db
+      .prepare('DELETE FROM project_knowledge_folders WHERE project_id = ? AND path = ?')
+      .run(projectId, folderPath)
+  }
+
+  clearProjectKnowledge(projectId: string): void {
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM project_knowledge WHERE project_id = ?').run(projectId)
+      this.db.prepare('DELETE FROM project_knowledge_ignores WHERE project_id = ?').run(projectId)
+      this.db.prepare('DELETE FROM project_knowledge_folders WHERE project_id = ?').run(projectId)
+    })()
   }
 
   updateProjectKnowledge(
@@ -504,8 +591,19 @@ export class EventDatabase {
   insertGitEvent(projectId: string, commit: GitCommit & { branch: string }): void {
     try {
       const stmt = this.db.prepare(`
-        INSERT INTO git_events (id, project_id, timestamp, hash, abbreviated_hash, author, message, date, files_changed, insertions, deletions, branch)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO git_events (id, project_id, timestamp, hash, abbreviated_hash, author, message, body, date, files_changed, insertions, deletions, branch)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(project_id, hash) DO UPDATE SET
+          timestamp=excluded.timestamp,
+          abbreviated_hash=excluded.abbreviated_hash,
+          author=excluded.author,
+          message=excluded.message,
+          body=excluded.body,
+          date=excluded.date,
+          files_changed=excluded.files_changed,
+          insertions=excluded.insertions,
+          deletions=excluded.deletions,
+          branch=excluded.branch
       `)
       stmt.run(
         uuidv4(),
@@ -515,6 +613,7 @@ export class EventDatabase {
         commit.abbreviatedHash || commit.hash.substring(0, 7),
         commit.author,
         commit.message,
+        commit.body || '',
         commit.date,
         commit.filesChanged || 0,
         commit.insertions || 0,
@@ -561,6 +660,7 @@ export class EventDatabase {
         hash: row.hash,
         abbreviatedHash: row.abbreviated_hash || (row.hash ? row.hash.substring(0, 7) : ''),
         message: row.message,
+        body: row.body || '',
         author: row.author,
         date: row.date || new Date(row.timestamp).toISOString(),
         filesChanged: row.files_changed,

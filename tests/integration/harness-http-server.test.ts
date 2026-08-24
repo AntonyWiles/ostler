@@ -76,6 +76,32 @@ describe('harness-http-server.ts', () => {
     expect(res.status).toBe(404)
   })
 
+  it('rejects all harness access for a disabled project', async () => {
+    project.enabled = false
+
+    const res = await call('GET', `/harness/${project.id}/help`)
+    expect(res.status).toBe(403)
+    await expect(res.json()).resolves.toMatchObject({ ok: false, error: 'Project is disabled' })
+  })
+
+  it('accepts bounded voluntary transcript evidence from an active session', async () => {
+    const start = await call('POST', `/harness/${project.id}/session/start`, {
+      title: 'Claude Code',
+      overview: 'Transcript capture test'
+    })
+    const session = (await start.json()) as { value: { id: string } }
+
+    const upload = await call('POST', `/harness/${project.id}/session/${session.value.id}/transcript`, {
+      entries: [
+        { role: 'user', content: 'Please investigate the failing test.', timestamp: new Date().toISOString() },
+        { role: 'assistant', content: 'I will inspect the test output.', timestamp: new Date().toISOString() }
+      ]
+    })
+    expect(upload.status).toBe(200)
+    await expect(upload.json()).resolves.toMatchObject({ ok: true, value: { accepted: 2 } })
+    expect(database.getRecentSessionTranscripts(project.id)[0].entries).toHaveLength(2)
+  })
+
   it('audits every request without recording authentication tokens or request bodies', async () => {
     const response = await call('POST', `/harness/${project.id}/tasks`, {
       title: 'Sensitive task title',

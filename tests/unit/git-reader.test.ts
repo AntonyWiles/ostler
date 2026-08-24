@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import simpleGit from 'simple-git'
 import { GitReaderService } from '../../electron/services/git-reader'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 
@@ -62,5 +63,26 @@ describe('git-reader.ts', () => {
 
     expect(state.isGitRepo).toBe(false)
     expect(await service.getLog('unknown-project', 10)).toEqual([])
+  })
+
+  it('reads both the commit subject and body without writing to the repository', async () => {
+    const repoPath = path.join(tempDir, 'repository')
+    fs.mkdirSync(repoPath)
+    const git = simpleGit(repoPath)
+    await git.init()
+    await git.addConfig('user.name', 'Nexus Test')
+    await git.addConfig('user.email', 'nexus@example.test')
+    fs.writeFileSync(path.join(repoPath, 'README.md'), '# Test\n')
+    await git.add('README.md')
+    await git.commit(
+      'feat: preserve commit context\n\nThis explains the project-management intent.'
+    )
+
+    project.path = repoPath
+    await service.startMonitoring(project, 60_000, () => undefined)
+
+    const [commit] = await service.getLog(project.id, 1)
+    expect(commit.message).toBe('feat: preserve commit context')
+    expect(commit.body).toBe('This explains the project-management intent.')
   })
 })

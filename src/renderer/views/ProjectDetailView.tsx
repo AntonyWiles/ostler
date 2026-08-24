@@ -9,6 +9,7 @@ import {
   HarnessProjectState,
   HarnessSession,
   HarnessSessionDiff,
+  NexusWorkspaceComparison,
   HarnessTask,
   ImprovementReview,
   WatchEvent,
@@ -70,13 +71,14 @@ export function ProjectDetailView() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { projects, refreshProjects } = useNexus()
+  const { projects, refreshProjects, loading: projectsLoading } = useNexus()
 
   const [project, setProject] = useState<WatchedProject | null>(null)
   const [gitState, setGitState] = useState<GitProjectState | null>(null)
   const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
+  const [workspaceComparison, setWorkspaceComparison] = useState<NexusWorkspaceComparison | null>(null)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
   const [improvementReview, setImprovementReview] = useState<ImprovementReview | null>(null)
@@ -91,6 +93,7 @@ export function ProjectDetailView() {
   const [knowledgeIgnores, setKnowledgeIgnores] = useState<ProjectKnowledgeIgnore[]>([])
   const [ignoreKnowledgeTarget, setIgnoreKnowledgeTarget] =
     useState<ProjectKnowledgeDocument | null>(null)
+  const [showClearKnowledgeConfirm, setShowClearKnowledgeConfirm] = useState(false)
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -137,6 +140,12 @@ export function ProjectDetailView() {
   useEffect(() => {
     if (searchParams.get('tab') === 'agents') setActiveTab('agents')
   }, [searchParams])
+
+  useEffect(() => {
+    if (!projectsLoading && id && !projects.some((project) => project.id === id)) {
+      navigate('/', { replace: true })
+    }
+  }, [id, navigate, projects, projectsLoading])
 
   const openCodeWorkspace = (root: { label: string; path: string }) => {
     setCodeWorkspaceRoot(root)
@@ -197,6 +206,8 @@ export function ProjectDetailView() {
       if (harnessRes.ok) {
         setHarnessState(harnessRes.value)
       }
+      const comparisonRes = await window.nexusAPI.getHarnessWorkspaceComparison(id)
+      if (comparisonRes.ok) setWorkspaceComparison(comparisonRes.value)
 
       const reportRes = await window.nexusAPI.getHarnessReport(id)
       if (reportRes.ok) {
@@ -307,19 +318,20 @@ export function ProjectDetailView() {
     }
   }
 
-  const scanKnowledge = async () => {
+  const addKnowledgeFolder = async () => {
     if (!id) return
-    if (typeof window.nexusAPI.scanProjectKnowledge !== 'function') {
+    if (typeof window.nexusAPI.addProjectKnowledgeFolder !== 'function') {
       setKnowledgeError(
-        'Nexus was updated while this window was open. Fully restart the desktop app to load the new document scanner.'
+        'Nexus was updated while this window was open. Fully restart the desktop app to add document folders.'
       )
       return
     }
     setKnowledgeBusy(true)
     setKnowledgeError(null)
     try {
-      const result = await window.nexusAPI.scanProjectKnowledge(id)
+      const result = await window.nexusAPI.addProjectKnowledgeFolder(id)
       if (!result.ok) throw new Error(result.error)
+      if (!result.value) return
       const refreshed = await window.nexusAPI.getProjectKnowledge(id)
       if (refreshed.ok) setKnowledge(refreshed.value)
       if (result.value.errors.length)
@@ -327,7 +339,49 @@ export function ProjectDetailView() {
           `${result.value.indexed} documents indexed; ${result.value.errors.length} could not be read.`
         )
     } catch (error) {
-      setKnowledgeError(error instanceof Error ? error.message : 'Document scan failed')
+      setKnowledgeError(error instanceof Error ? error.message : 'Could not add document folder')
+    } finally {
+      setKnowledgeBusy(false)
+    }
+  }
+
+  const removeKnowledgeFolder = async (folderPath: string) => {
+    if (!id || typeof window.nexusAPI.removeProjectKnowledgeFolder !== 'function') return
+    setKnowledgeBusy(true)
+    setKnowledgeError(null)
+    try {
+      const result = await window.nexusAPI.removeProjectKnowledgeFolder(id, folderPath)
+      if (!result.ok) throw new Error(result.error)
+      const refreshed = await window.nexusAPI.getProjectKnowledge(id)
+      if (refreshed.ok) setKnowledge(refreshed.value)
+    } catch (error) {
+      setKnowledgeError(error instanceof Error ? error.message : 'Could not remove document folder')
+    } finally {
+      setKnowledgeBusy(false)
+    }
+  }
+
+  const clearProjectKnowledge = async () => {
+    if (!id || typeof window.nexusAPI.clearProjectKnowledge !== 'function') return
+    setKnowledgeBusy(true)
+    setKnowledgeError(null)
+    try {
+      const result = await window.nexusAPI.clearProjectKnowledge(id)
+      if (!result.ok) throw new Error(result.error)
+      setKnowledge({
+        documents: [],
+        folders: [],
+        lastScanAt: null,
+        summary: knowledge?.summary ?? null
+      })
+      setKnowledgeIgnores([])
+      setSelectedKnowledgeId(null)
+      setKnowledgeFeedback('')
+      setShowClearKnowledgeConfirm(false)
+    } catch (error) {
+      setKnowledgeError(
+        error instanceof Error ? error.message : 'Could not reset document tracking'
+      )
     } finally {
       setKnowledgeBusy(false)
     }
@@ -915,7 +969,7 @@ export function ProjectDetailView() {
     `curl.exe -fsS -H "Authorization: Bearer ${session.token}" "${buildHarnessBaseUrl(port, id!)}/help"\n\n` +
     `Do not inspect files or begin the task until that request succeeds. The successful request claims your reserved task and returns the harness API contract. If it fails, stop and report the connection error instead of working outside Nexus.\n\n` +
     `This session already exists. Never call POST /session/start, and do not create or claim a task yourself.\n` +
-    `Work only on the assigned task. When finished, commit your changes, run relevant verification, then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
+    `Work only on the assigned task. REQUIRED HANDOFF DOCUMENTATION: before reporting completion, update the appropriate project documentation with what you changed, verification performed, issues or risks found, work that remains incomplete, and clear instructions or context for the next agent. Commit that documentation with your work. Then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
     (session.workspace
       ? `You are already in the isolated working directory. Do all work here, not in the real project.`
       : `Work in the project directory directly.`)
@@ -1388,21 +1442,58 @@ export function ProjectDetailView() {
                       <h2>Project documents</h2>
                       <p>{knowledge?.documents.length ?? 0} indexed · text/document formats only</p>
                     </div>
-                    <button
-                      className="nexus-project-detail-btn-primary"
-                      disabled={knowledgeBusy}
-                      onClick={() => void scanKnowledge()}
-                    >
-                      {knowledgeBusy ? 'Scanning…' : 'Scan documents'}
-                    </button>
+                    <div className="nexus-knowledge-toolbar-actions">
+                      <button
+                        className="nexus-project-detail-btn-primary"
+                        disabled={knowledgeBusy}
+                        onClick={() => void addKnowledgeFolder()}
+                      >
+                        {knowledgeBusy ? 'Adding…' : 'Add folder'}
+                      </button>
+                      <button
+                        className="nexus-knowledge-reset-button"
+                        disabled={
+                          knowledgeBusy ||
+                          !(
+                            knowledge?.documents.length ||
+                            knowledge?.folders.length ||
+                            knowledgeIgnores.length
+                          )
+                        }
+                        onClick={() => setShowClearKnowledgeConfirm(true)}
+                      >
+                        Reset tracking
+                      </button>
+                    </div>
                   </div>
                   <p className="nexus-knowledge-safety">
-                    Reads MD, MDX, TXT, CSV, TSV, PDF, JSON, YAML, RST and AsciiDoc up to 5 MB.
-                    Code, styles, dependencies, build output and symlinks are excluded.
+                    Reads MD, MDX, TXT, CSV, TSV, PDF, RST and AsciiDoc up to 5 MB. Folders are
+                    scanned non-recursively every 15 minutes. Code, styles, dependencies, build
+                    output and symlinks are excluded.
                   </p>
                   {knowledgeError && (
                     <div className="nexus-project-tasks-error">{knowledgeError}</div>
                   )}
+                  <details className="nexus-knowledge-ignores" open>
+                    <summary>Watched folders ({knowledge?.folders.length ?? 0})</summary>
+                    {knowledge?.folders.length ? (
+                      <ul>
+                        {knowledge.folders.map((folder) => (
+                          <li key={folder.path}>
+                            <span>{folder.path}</span>
+                            <button
+                              disabled={knowledgeBusy}
+                              onClick={() => void removeKnowledgeFolder(folder.path)}
+                            >
+                              Remove
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Add a folder to begin indexing its documents.</p>
+                    )}
+                  </details>
                   <div className="nexus-knowledge-browser">
                     <nav className="nexus-knowledge-files" aria-label="Indexed project documents">
                       {knowledge?.documents.map((item) => (
@@ -1531,6 +1622,45 @@ export function ProjectDetailView() {
                     onClick={() => void confirmIgnoreKnowledge()}
                   >
                     {knowledgeBusy ? 'Ignoring...' : 'Ignore forever'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showClearKnowledgeConfirm && (
+            <div
+              className="nexus-project-detail-modal-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !knowledgeBusy)
+                  setShowClearKnowledgeConfirm(false)
+              }}
+            >
+              <div
+                className="nexus-project-detail-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="clear-knowledge-title"
+              >
+                <h2 id="clear-knowledge-title">Reset document tracking?</h2>
+                <p>
+                  This clears all indexed documents, review statuses and feedback, ignored-file
+                  records, and watched folders for this project.
+                </p>
+                <p>Your source files and all other Nexus project data are unchanged.</p>
+                <div className="nexus-project-detail-modal-actions">
+                  <button
+                    disabled={knowledgeBusy}
+                    onClick={() => setShowClearKnowledgeConfirm(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={knowledgeBusy}
+                    className="nexus-harness-danger"
+                    onClick={() => void clearProjectKnowledge()}
+                  >
+                    {knowledgeBusy ? 'Resetting...' : 'Reset tracking'}
                   </button>
                 </div>
               </div>
@@ -1765,11 +1895,11 @@ export function ProjectDetailView() {
                       </button>
                       <div className="nexus-project-task-actions">
                         <div className="nexus-agent-task-glyphs">
-                          {status !== 'done' && !task.linkedHarnessTaskId && (
+                          {status === 'backlog' && !task.linkedHarnessTaskId && (
                             <button
-                              title="Mark done"
-                              aria-label={`Mark ${task.title} done`}
-                              onClick={() => void updatePlanningTask(task, { status: 'done' })}
+                              title="Mark ready"
+                              aria-label={`Mark ${task.title} ready`}
+                              onClick={() => void updatePlanningTask(task, { status: 'ready' })}
                             >
                               ✓
                             </button>
@@ -2315,6 +2445,32 @@ export function ProjectDetailView() {
                 {harnessError && (
                   <p className="nexus-project-detail-harness-error">{harnessError}</p>
                 )}
+
+                <section className="nexus-project-detail-agent-section" aria-label="Nexus workspace status">
+                  <h3>Private Nexus workspace</h3>
+                  <p className="nexus-project-detail-harness-help">
+                    Sessions use Nexus&apos;s private control repository. Nothing here creates a
+                    branch or worktree in your checked-out project, and agent workspaces have no
+                    origin remote to push.
+                  </p>
+                  {workspaceComparison?.available ? (
+                    <p className="nexus-project-detail-harness-help">
+                      <strong>{workspaceComparison.relationship}</strong> with origin/
+                      {workspaceComparison.originBranch}: {workspaceComparison.ahead} ahead,{' '}
+                      {workspaceComparison.behind} behind, {workspaceComparison.changedFiles} files
+                      changed. Last observed equal:{' '}
+                      {workspaceComparison.lastEqualAt
+                        ? formatDistanceToNow(new Date(workspaceComparison.lastEqualAt), {
+                            addSuffix: true
+                          })
+                        : 'not yet recorded'}.
+                    </p>
+                  ) : (
+                    <p className="nexus-project-detail-harness-help">
+                      Origin comparison unavailable: {workspaceComparison?.message ?? 'not checked yet'}
+                    </p>
+                  )}
+                </section>
 
                 <details
                   className="nexus-project-detail-agent-section nexus-agent-launch-disclosure"
@@ -3126,7 +3282,7 @@ export function ProjectDetailView() {
                               onClick={() => {
                                 if (
                                   !confirm(
-                                    `Merge "${s.workspace!.branchName}" into "${s.workspace!.baseBranch}"? This brings the agent's committed work into the real project.`
+                                    `Merge "${s.workspace!.branchName}" into Nexus's private "${s.workspace!.baseBranch}" integration branch? Your checked-out project is not changed.`
                                   )
                                 )
                                   return
@@ -3135,7 +3291,7 @@ export function ProjectDetailView() {
                                 )
                               }}
                             >
-                              Merge to {s.workspace.baseBranch}
+                              Accept into Nexus
                             </button>
                           )}
                           {s.workspace && s.status === 'done' && (

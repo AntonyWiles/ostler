@@ -434,13 +434,13 @@ describe('harness-service.ts session workspaces', () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it('provisions a dedicated branch and worktree for a session in a Git repo', async () => {
+  it('keeps Nexus session refs in a private control repository, not the watched checkout', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
 
     expect(session.workspace).not.toBeNull()
     const workspace = session.workspace!
     expect(workspace.branchName).toBe(`nexus/session/${session.id}`)
-    expect(workspace.baseBranch).toMatch(/^(main|master)$/)
+    expect(workspace.baseBranch).toBe('nexus/control')
     expect(workspace.worktreePath).not.toBe(projectDir)
 
     expect(fs.existsSync(workspace.worktreePath)).toBe(true)
@@ -454,9 +454,32 @@ describe('harness-service.ts session workspaces', () => {
     expect(branchSummary.current).toBe(workspace.branchName)
 
     const projectGit = simpleGit(projectDir)
-    const projectBranches = await projectGit.branch()
-    expect(projectBranches.all).toContain(workspace.branchName)
-    expect(projectBranches.current).toBe(workspace.baseBranch)
+    expect((await projectGit.branch()).all).not.toContain(workspace.branchName)
+    expect((await worktreeGit.getRemotes()).map((remote) => remote.name)).not.toContain('origin')
+  })
+
+  it('compares the private Nexus control branch to origin without adding origin to agents', async () => {
+    const projectGit = simpleGit(projectDir)
+    const sourceBranch = (await projectGit.branch()).current
+    const originPath = path.join(tempDir, 'origin.git')
+    await simpleGit().raw(['init', '--bare', originPath])
+    await projectGit.addRemote('origin', originPath)
+    await projectGit.push('origin', sourceBranch)
+
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const equal = await service.getWorkspaceComparison(project)
+    expect(equal).toMatchObject({ available: true, relationship: 'equal', ahead: 0, behind: 0 })
+    expect(equal.lastEqualAt).not.toBeNull()
+
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    const workspaceGit = simpleGit(session.workspace!.worktreePath)
+    await workspaceGit.add('.')
+    await workspaceGit.commit('agent edit')
+    await service.mergeSessionWorkspace(project, session.id)
+
+    const ahead = await service.getWorkspaceComparison(project)
+    expect(ahead).toMatchObject({ available: true, relationship: 'ahead', behind: 0 })
+    expect(ahead.ahead).toBeGreaterThanOrEqual(1)
   })
 
   it("isolates an agent session's edits from the real project working tree", async () => {

@@ -176,6 +176,7 @@ export function SettingsView() {
   const [pendingProjectName, setPendingProjectName] = useState('')
   const [isAddingProject, setIsAddingProject] = useState(false)
   const configSaveQueue = useRef(Promise.resolve())
+  const settingsProjects = config?.projects ?? projects
 
   const loadData = useCallback(async () => {
     try {
@@ -426,7 +427,7 @@ export function SettingsView() {
               </button>
             </div>
             <div className="nexus-settings-project-list">
-              {projects.map((p) => (
+              {settingsProjects.map((p) => (
                 <div key={p.id} className="nexus-settings-project-item">
                   {editingProject === p.id ? (
                     <div className="nexus-settings-project-edit">
@@ -508,7 +509,7 @@ export function SettingsView() {
                   )}
                 </div>
               ))}
-              {projects.length === 0 && <p>No projects added yet.</p>}
+              {settingsProjects.length === 0 && <p>No projects added yet.</p>}
             </div>
           </div>
         )}

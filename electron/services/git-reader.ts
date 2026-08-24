@@ -17,6 +17,7 @@ const STAT_LOG_OPTION = { '--stat': null } as unknown as Record<string, string |
 function mapToGitCommit(c: {
   hash: string
   message: string
+  body: string
   author_name: string
   date: string
   diff?: DiffResult | null
@@ -25,6 +26,7 @@ function mapToGitCommit(c: {
     hash: c.hash,
     abbreviatedHash: c.hash ? c.hash.substring(0, 7) : '',
     message: c.message,
+    body: (c.body || '').trim(),
     author: c.author_name,
     date: c.date,
     filesChanged: c.diff?.changed ?? c.diff?.files.length ?? 0,

@@ -69,6 +69,11 @@ export class HarnessHttpServer {
       respond(res, 404, { ok: false, error: 'Unknown project' })
       return
     }
+    if (!project.enabled) {
+      this.audit(req, endpoint, 'not_applicable', 403, project.id)
+      respond(res, 403, { ok: false, error: 'Project is disabled' })
+      return
+    }
 
     const authHeader = req.headers.authorization ?? ''
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : ''
@@ -313,6 +318,15 @@ export class HarnessHttpServer {
       return result
     }
 
+    // POST /harness/:projectId/session/:sessionId/transcript
+    if (method === 'POST' && segments.length === 3 && segments[0] === 'session' && segments[2] === 'transcript') {
+      service.touchSessionConnection(project, segments[1])
+      const entries = Array.isArray(body.entries) ? body.entries : []
+      const result = service.recordSessionTranscript(project, segments[1], entries as import('@shared/nexus-api').SessionTranscriptEntry[])
+      this.onMutation(project)
+      return result
+    }
+
     // POST /harness/:projectId/files/:action
     if (method === 'POST' && segments.length === 2 && segments[0] === 'files') {
       service.touchSessionConnection(project, str(body.sessionId))
@@ -356,7 +370,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/session/start',
     body: { title: 'string', overview: 'string' },
     description:
-      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit, slotId } — a dedicated branch and worktree forked from the project\'s current HEAD. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching anyone else\'s work. workspace is null for non-Git projects. Only a few sessions can run against a project at once — if this call fails with a "slots ... in use" error, an existing session needs to be merged or discarded first; that is not something you can do yourself, it is a human action from Nexus.'
+      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit, slotId } — a dedicated branch and worktree from Nexus\'s private control repository. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching the watched project. The workspace has no origin remote, so it cannot push the project\'s default branch. workspace is null for non-Git projects. Only a few sessions can run against a project at once — if this call fails with a "slots ... in use" error, an existing session needs to be merged or discarded first; that is not something you can do yourself, it is a human action from Nexus.'
   },
   {
     method: 'GET',
@@ -380,6 +394,12 @@ const HELP_ROUTES: HelpRoute[] = [
     body: { question: 'string' },
     description:
       'Block your session on a question for the human to answer. Use this when you\'re stuck or need a decision only they can make — don\'t guess. Poll GET /session/:sessionId until questions[].status is "answered".'
+  },
+  {
+    method: 'POST',
+    path: '/session/:sessionId/transcript',
+    body: { entries: '[{ role, content, timestamp }]' },
+    description: 'Voluntarily upload up to 100 transcript entries from this active session. Nexus stores them in local user data as source evidence for Session Review and its reporting AI; never include secrets.'
   },
   {
     method: 'GET',

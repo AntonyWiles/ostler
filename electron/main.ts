@@ -80,6 +80,7 @@ let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
 let projectKnowledgeService!: ProjectKnowledgeService
 let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
+let projectKnowledgeScanTimer: ReturnType<typeof setInterval> | null = null
 
 // Lazy-loaded AI service (needs mainWindow)
 let aiService: import('./services/ai-service').AIService | null = null
@@ -160,6 +161,7 @@ function startServices(): void {
         .startMonitoring(project, config.git.pollIntervalMs, (_projectId, commits) =>
           handleNewGitCommits(project, commits)
         )
+        .then(() => syncProjectGitHistory(project))
         .catch((err) => console.error(`Git monitoring error for ${project.name}:`, err))
     }
 
@@ -216,6 +218,7 @@ function registerHandlers(): void {
         await gitReader.startMonitoring(project, config.git.pollIntervalMs, (_projectId, commits) =>
           handleNewGitCommits(project, commits)
         )
+        await syncProjectGitHistory(project)
       }
       if (config.harness.enabled) {
         startHarnessMonitoring(project)
@@ -250,7 +253,14 @@ function registerHandlers(): void {
     IPC_CHANNELS.UPDATE_PROJECT,
     async (_event, id: string, updates: Record<string, unknown>) => {
       try {
+        const previous = configStore.getProjects().find((item) => item.id === id)
+        if (!previous) throw new Error('Project not found')
         const project = configStore.updateProject(id, updates)
+        if (previous.enabled !== project.enabled) {
+          if (project.enabled) startProjectMonitoring(project)
+          else stopProjectMonitoring(project.id)
+          startImprovementReviews()
+        }
         return { ok: true, value: project }
       } catch (e) {
         return { ok: false, error: String(e) }
@@ -281,6 +291,7 @@ function registerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.PAUSE_WATCHER, async (_event, projectId: string) => {
     try {
+      getProject(projectId)
       fileWatcher.pauseProject(projectId)
       return { ok: true, value: undefined }
     } catch (e) {
@@ -290,8 +301,7 @@ function registerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.RESUME_WATCHER, async (_event, projectId: string) => {
     try {
-      const project = configStore.getProjects().find((p) => p.id === projectId)
-      if (!project) throw new Error('Project not found')
+      const project = getProject(projectId)
       const config = configStore.get()
       fileWatcher.resumeProject(
         projectId,
@@ -308,7 +318,19 @@ function registerHandlers(): void {
   // --- Events ---
   ipcMain.handle(IPC_CHANNELS.GET_RECENT_EVENTS, async (_event, options: EventQuery) => {
     try {
-      return { ok: true, value: database.getRecentEvents(options) }
+      if (options.projectId) getProject(options.projectId)
+      const enabledProjectIds = new Set(
+        configStore
+          .getProjects()
+          .filter((project) => project.enabled)
+          .map((project) => project.id)
+      )
+      return {
+        ok: true,
+        value: database
+          .getRecentEvents(options)
+          .filter((event) => enabledProjectIds.has(event.projectId))
+      }
     } catch (e) {
       return { ok: false, error: String(e) }
     }
@@ -318,6 +340,7 @@ function registerHandlers(): void {
     IPC_CHANNELS.GET_EVENT_STATS,
     async (_event, projectId: string, windowMs: number) => {
       try {
+        getProject(projectId)
         return { ok: true, value: database.getEventStats(projectId, windowMs) }
       } catch (e) {
         return { ok: false, error: String(e) }
@@ -327,12 +350,21 @@ function registerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.EXPORT_EVENTS, async (_event, options: ExportOptions) => {
     try {
-      const events = database.getRecentEvents({
-        projectId: options.projectId,
-        since: options.since,
-        until: options.until,
-        limit: 100000
-      })
+      if (options.projectId) getProject(options.projectId)
+      const enabledProjectIds = new Set(
+        configStore
+          .getProjects()
+          .filter((project) => project.enabled)
+          .map((project) => project.id)
+      )
+      const events = database
+        .getRecentEvents({
+          projectId: options.projectId,
+          since: options.since,
+          until: options.until,
+          limit: 100000
+        })
+        .filter((event) => enabledProjectIds.has(event.projectId))
       const saveResult = await dialog.showSaveDialog(mainWindow!, {
         title: 'Export Events',
         defaultPath: `nexus-events-${Date.now()}.${options.format}`,
@@ -368,8 +400,7 @@ function registerHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.GET_GIT_STATE, async (_event, projectId: string) => {
     try {
       const config = configStore.get()
-      const project = configStore.getProjects().find((p) => p.id === projectId)
-      if (!project) throw new Error('Project not found')
+      const project = getProject(projectId)
       const state = await gitReader.getState(projectId, project.path, config.git.maxCommitsToFetch)
       return { ok: true, value: state }
     } catch (e) {
@@ -379,6 +410,7 @@ function registerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.GET_GIT_LOG, async (_event, projectId: string, limit: number) => {
     try {
+      getProject(projectId)
       const commits = await gitReader.getLog(projectId, limit)
       return { ok: true, value: commits }
     } catch (e) {
@@ -389,8 +421,7 @@ function registerHandlers(): void {
   // --- Harness ---
   ipcMain.handle(IPC_CHANNELS.GET_HARNESS_STATE, async (_event, projectId: string) => {
     try {
-      const project = configStore.getProjects().find((p) => p.id === projectId)
-      if (!project) throw new Error('Project not found')
+      const project = getProject(projectId)
       const state = harnessService.getState(project)
       return { ok: true, value: state }
     } catch (e) {
@@ -713,6 +744,14 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, async (_event, projectId: string) => {
+    try {
+      return { ok: true, value: await harnessService.getWorkspaceComparison(getProject(projectId)) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
   ipcMain.handle(
     IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE,
     async (_event, projectId: string, sessionId: string) => {
@@ -773,6 +812,7 @@ function registerHandlers(): void {
     IPC_CHANNELS.SEND_MESSAGE,
     async (_event, conversationId: string, message: string, projectScope: string | null) => {
       try {
+        if (projectScope) getProject(projectScope)
         if (!aiService) {
           const { AIService } = await import('./services/ai-service')
           aiService = new AIService(() => configStore.get(), database, mainWindow!)
@@ -1547,6 +1587,7 @@ function registerHandlers(): void {
         ok: true,
         value: {
           documents,
+          folders: database.getProjectKnowledgeFolders(projectId),
           lastScanAt: documents.length
             ? Math.max(...documents.map((item) => item.indexedAt))
             : null,
@@ -1558,9 +1599,48 @@ function registerHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.SCAN_PROJECT_KNOWLEDGE, async (_event, projectId: string) => {
+  ipcMain.handle(IPC_CHANNELS.ADD_PROJECT_KNOWLEDGE_FOLDER, async (_event, projectId: string) => {
     try {
-      return { ok: true, value: await projectKnowledgeService.scan(getProject(projectId)) }
+      const project = getProject(projectId)
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        defaultPath: project.path,
+        properties: ['openDirectory'],
+        title: 'Add document folder'
+      })
+      if (result.canceled || !result.filePaths[0]) return { ok: true, value: null }
+      const folderPath = fs.realpathSync.native(result.filePaths[0])
+      if (!isWithinRoot(folderPath, project.path))
+        throw new Error('Document folders must be inside the watched project.')
+      database.addProjectKnowledgeFolder(projectId, folderPath)
+      return { ok: true, value: await projectKnowledgeService.scan(project) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.REMOVE_PROJECT_KNOWLEDGE_FOLDER,
+    async (_event, projectId: string, folderPath: string) => {
+      try {
+        getProject(projectId)
+        const folder = database
+          .getProjectKnowledgeFolders(projectId)
+          .find((candidate) => candidate.path === folderPath)
+        if (!folder) throw new Error('Document folder not found')
+        database.removeProjectKnowledgeFolder(projectId, folder.path)
+        await projectKnowledgeService.scan(getProject(projectId))
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.CLEAR_PROJECT_KNOWLEDGE, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      database.clearProjectKnowledge(projectId)
+      return { ok: true, value: undefined }
     } catch (e) {
       return { ok: false, error: String(e) }
     }
@@ -1718,6 +1798,12 @@ function registerHandlers(): void {
           harnessHttpServer.start(config.harness.port)
         } else {
           harnessHttpServer.stop()
+        }
+      }
+      if (updates.projects) {
+        for (const project of config.projects) {
+          if (project.enabled) startProjectMonitoring(project)
+          else stopProjectMonitoring(project.id)
         }
       }
       if (updates.ai || updates.projects) startImprovementReviews()
@@ -1881,7 +1967,32 @@ function assertCodeWorkspaceRoot(projectId: string, rootPath: string): void {
 function getProject(projectId: string): WatchedProject {
   const project = configStore.getProjects().find((item) => item.id === projectId)
   if (!project) throw new Error('Project not found')
+  if (!project.enabled) throw new Error('Project is disabled')
   return project
+}
+
+/** Starts every runtime service that is permitted for an enabled project. */
+function startProjectMonitoring(project: WatchedProject): void {
+  if (!project.enabled) return
+  const config = configStore.get()
+  fileWatcher.startWatching(project, config.watcher.ignorePatterns, config.watcher.debounceMs)
+  if (config.git.enabled) {
+    void gitReader
+      .startMonitoring(project, config.git.pollIntervalMs, (_projectId, commits) =>
+        handleNewGitCommits(project, commits)
+      )
+      .then(() => syncProjectGitHistory(project))
+      .catch((err) => console.error(`Git monitoring error for ${project.name}:`, err))
+  }
+  if (config.harness.enabled) startHarnessMonitoring(project)
+}
+
+/** Stops observation and scheduled work without deleting the project's stored history. */
+function stopProjectMonitoring(projectId: string): void {
+  fileWatcher.stopWatching(projectId)
+  gitReader.stopMonitoring(projectId)
+  harnessService.stopMonitoring(projectId)
+  trackedHarnessSessions.delete(projectId)
 }
 
 function startHarnessMonitoring(project: WatchedProject): void {
@@ -2013,12 +2124,37 @@ function formatPlanningAgentHandoff(
     `Priority: ${task.priority}`,
     `Saved execution scope:\n${task.details || 'No additional execution scope.'}`,
     '',
-    'Work only in the isolated workspace returned by session/start. Use the harness question route if blocked. When finished, commit and verify your work, then report completion through the documented session update route.'
+    'Work only in the isolated workspace returned by session/start. Use the harness question route if blocked. REQUIRED HANDOFF DOCUMENTATION: before reporting completion, update the appropriate project documentation with what you changed, verification performed, issues or risks found, work that remains incomplete, and clear instructions or context for the next agent. Commit that documentation with your work. Then report completion through the documented session update route.'
   ].join('\n')
 }
 
 function startImprovementReviews(): void {
   improvementReviewService.start(configStore.getProjects())
+}
+
+/**
+ * Imports a bounded, read-only history when a project is first monitored.
+ * Repeated syncs are safe because git_events is keyed by project and commit SHA.
+ */
+async function syncProjectGitHistory(project: WatchedProject): Promise<void> {
+  const commits = await gitReader.getLog(project.id, 500)
+  for (const commit of commits) {
+    database.insertGitEvent(project.id, { ...commit, branch: '' })
+  }
+}
+
+function startProjectKnowledgeScanning(): void {
+  const scanAll = () => {
+    for (const project of configStore.getProjects()) {
+      if (!project.enabled) continue
+      void projectKnowledgeService
+        .scan(project)
+        .catch((error) =>
+          console.error(`Scheduled document scan failed for ${project.name}:`, error)
+        )
+    }
+  }
+  projectKnowledgeScanTimer = setInterval(scanAll, 15 * 60 * 1000)
 }
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
@@ -2136,6 +2272,7 @@ app.whenReady().then(async () => {
   mainWindow = createWindow()
   notificationService = new NotificationService(() => configStore.get(), mainWindow)
   startServices()
+  startProjectKnowledgeScanning()
 
   if (isSmokeTest) {
     console.log('NEXUS_READY')
@@ -2154,4 +2291,8 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+app.on('before-quit', () => {
+  if (projectKnowledgeScanTimer) clearInterval(projectKnowledgeScanTimer)
 })

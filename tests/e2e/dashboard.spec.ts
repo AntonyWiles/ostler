@@ -387,11 +387,16 @@ test('shows agent connection details and lets a human queue a task', async () =>
   const taskCreate = window.getByRole('region', { name: 'Create project task' })
   await expect(taskCreate.getByRole('heading', { name: 'Add project work' })).toBeVisible()
   await taskCreate.getByLabel('Project task title').fill('E2E managed task')
-  await taskCreate.getByLabel('New project task status').selectOption('ready')
+  await taskCreate.getByLabel('New project task status').selectOption('backlog')
   await taskCreate.getByLabel('New project task priority').selectOption('high')
   await taskCreate.getByRole('button', { name: 'Add task' }).click()
   const taskList = window.getByLabel('Project task list')
   await expect(taskList.getByText('E2E managed task', { exact: true })).toBeVisible()
+
+  await taskList.getByRole('button', { name: 'Mark E2E managed task ready' }).click()
+  await expect(
+    taskList.getByLabel('Project task status E2E managed task')
+  ).toHaveValue('ready')
 
   await taskList.getByRole('button', { name: 'Queue for agent' }).click()
   await expect(taskList.getByText('Linked to execution')).toBeVisible()

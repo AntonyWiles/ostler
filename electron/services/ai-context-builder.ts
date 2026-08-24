@@ -5,6 +5,14 @@ import type {
   EventStats
 } from '@shared/nexus-api'
 
+export interface AICommitContext {
+  hash: string
+  subject: string
+  body: string
+  author: string
+  date: string
+}
+
 export interface AIProjectContext {
   name: string
   path: string
@@ -19,25 +27,19 @@ export interface AIProjectContext {
 
 export interface AIContext {
   projects: AIProjectContext[]
+  recentCommits: { projectName: string; commits: AICommitContext[] }[]
   recentEventsSummary: string
   timestamp: string
 }
 
 export class AIContextBuilder {
-  private cachedContext: AIContext | null = null
-  private lastBuildTime = 0
-
   buildContext(
     projects: WatchedProject[],
     gitStates: Map<string, GitProjectState>,
     harnessStates: Map<string, HarnessProjectState>,
-    _eventStats: Map<string, EventStats>
+    _eventStats: Map<string, EventStats>,
+    commitHistory: Map<string, AICommitContext[]> = new Map()
   ): AIContext {
-    const now = Date.now()
-    if (this.cachedContext && now - this.lastBuildTime < 30000) {
-      return this.cachedContext
-    }
-
     const projectContexts: AIProjectContext[] = projects.map((p) => {
       const git = gitStates.get(p.id)
       const harness = harnessStates.get(p.id)
@@ -81,14 +83,15 @@ export class AIContextBuilder {
       }
     })
 
-    this.cachedContext = {
+    return {
       projects: projectContexts,
+      recentCommits: projects.map((project) => ({
+        projectName: project.name,
+        commits: commitHistory.get(project.id) || []
+      })),
       recentEventsSummary: `Monitoring ${projects.length} project(s).`,
       timestamp: new Date().toISOString()
     }
-    this.lastBuildTime = now
-
-    return this.cachedContext
   }
 
   buildSystemPrompt(context: AIContext, userSystemPrompt: string): string {
@@ -99,6 +102,19 @@ export class AIContextBuilder {
       )
       .join('\n')
 
-    return `${userSystemPrompt}\n\n## Current Monitored Projects\n${projectsTable}\n\nSummary: ${context.recentEventsSummary}\nTimestamp: ${context.timestamp}`
+    const commitHistory = context.recentCommits
+      .filter((project) => project.commits.length > 0)
+      .map((project) => {
+        const commits = project.commits
+          .map((commit) => {
+            const body = commit.body.trim() ? `\n  Details: ${commit.body.trim()}` : ''
+            return `- [${commit.hash}] ${commit.subject} — ${commit.author} (${commit.date})${body}`
+          })
+          .join('\n')
+        return `### ${project.projectName}\n${commits}`
+      })
+      .join('\n\n')
+
+    return `${userSystemPrompt}\n\n## Current Monitored Projects\n${projectsTable}\n\n## Recent Commit History (source evidence)\n${commitHistory || 'No indexed commits.'}\n\nUse commit history as evidence, cite commit hashes when drawing conclusions, and label inferences as inferences rather than confirmed facts.\n\nSummary: ${context.recentEventsSummary}\nTimestamp: ${context.timestamp}`
   }
 }
