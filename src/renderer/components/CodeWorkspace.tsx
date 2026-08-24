@@ -225,8 +225,11 @@ export function CodeWorkspace({ projectId, roots, selectedRoot, onSelectRoot }: 
                     entry.isDirectory ? setCurrentPath(entry.relativePath) : openFile(entry.relativePath)
                   }
                 >
-                  {entry.isDirectory ? '📁 ' : '📄 '}
-                  {entry.name}
+                  <span
+                    className={`nexus-code-tree-icon ${entry.isDirectory ? 'directory' : 'file'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="nexus-code-tree-name">{entry.name}</span>
                 </button>
               ))}
               {!entries.length && !browseError && <p>Empty directory.</p>}
