@@ -53,7 +53,7 @@
 .nexus-code-tree {
   width: 240px;
   flex-shrink: 0;
-  overflow-y: auto;
+  overflow: auto;
   border-right: 1px solid var(--border-color, #333);
   padding: 6px;
   display: flex;
@@ -62,10 +62,9 @@
 }
 
 .nexus-code-tree button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
+  display: block;
+  width: max-content;
+  min-width: 100%;
   text-align: left;
   background: none;
   border: none;
@@ -75,59 +74,6 @@
   cursor: pointer;
   font-size: 13px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.nexus-code-tree-icon {
-  position: relative;
-  display: inline-block;
-  width: 14px;
-  height: 16px;
-  flex: 0 0 14px;
-}
-
-.nexus-code-tree-icon.directory {
-  height: 10px;
-  margin-top: 4px;
-  border: 1px solid #fbbf24;
-  border-radius: 2px;
-  background: rgba(251, 191, 36, 0.18);
-}
-
-.nexus-code-tree-icon.directory::before {
-  position: absolute;
-  top: -4px;
-  left: 1px;
-  width: 6px;
-  height: 3px;
-  border: 1px solid #fbbf24;
-  border-bottom: 0;
-  border-radius: 2px 2px 0 0;
-  background: rgba(251, 191, 36, 0.25);
-  content: '';
-}
-
-.nexus-code-tree-icon.file {
-  border: 1px solid #cbd5e1;
-  border-radius: 2px;
-  background: rgba(203, 213, 225, 0.12);
-}
-
-.nexus-code-tree-icon.file::after {
-  position: absolute;
-  top: 4px;
-  left: 3px;
-  width: 6px;
-  height: 1px;
-  background: #cbd5e1;
-  box-shadow: 0 3px #cbd5e1, 0 6px #cbd5e1;
-  content: '';
-}
-
-.nexus-code-tree-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .nexus-code-tree button:hover {
