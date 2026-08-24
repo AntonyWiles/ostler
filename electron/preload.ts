@@ -106,6 +106,7 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HERMES_SEND_MESSAGE, messages),
   getHermesStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_HERMES_STATUS),
   testHermesConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_HERMES_CONNECTION),
+  openHermesConfigFolder: () => ipcRenderer.invoke(IPC_CHANNELS.OPEN_HERMES_CONFIG_FOLDER),
   getImprovementReview: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, projectId),
   refreshImprovementReview: (projectId) =>

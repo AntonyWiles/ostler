@@ -858,6 +858,7 @@ export const IPC_CHANNELS = {
   HERMES_SEND_MESSAGE: 'nexus:hermes-send-message',
   GET_HERMES_STATUS: 'nexus:get-hermes-status',
   TEST_HERMES_CONNECTION: 'nexus:test-hermes-connection',
+  OPEN_HERMES_CONFIG_FOLDER: 'nexus:open-hermes-config-folder',
 
   GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
   REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
@@ -1052,6 +1053,7 @@ export interface NexusAPI {
   sendHermesMessage(messages: HermesMessage[]): Promise<Result<void>>
   getHermesStatus(): Promise<Result<HermesStatus>>
   testHermesConnection(): Promise<Result<HermesConnectionTest>>
+  openHermesConfigFolder(): Promise<Result<void>>
   onHermesStreamChunk(callback: (chunk: HermesStreamChunk) => void): () => void
 
   getImprovementReview(projectId: string): Promise<Result<ImprovementReview | null>>

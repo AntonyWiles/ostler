@@ -168,6 +168,7 @@ export function SettingsView() {
   const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
   const [testResult, setTestResult] = useState<string | null>(null)
   const [hermesTestResult, setHermesTestResult] = useState<string | null>(null)
+  const [hermesFolderResult, setHermesFolderResult] = useState<string | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
@@ -314,6 +315,14 @@ export function SettingsView() {
       setHermesTestResult(`Error: ${err instanceof Error ? err.message : String(err)}`)
     }
     setTimeout(() => setHermesTestResult(null), 5000)
+  }
+
+  const handleOpenHermesConfigFolder = async () => {
+    const res = await window.nexusAPI.openHermesConfigFolder()
+    if (!res.ok) {
+      setHermesFolderResult(`Error: ${res.error}`)
+      setTimeout(() => setHermesFolderResult(null), 5000)
+    }
   }
 
   const handleProviderChange = (provider: AIProvider) => {
@@ -661,6 +670,10 @@ export function SettingsView() {
               </button>
               {hermesTestResult && (
                 <span className="nexus-settings-test-result">{hermesTestResult}</span>
+              )}
+              <button onClick={handleOpenHermesConfigFolder}>Open .env in Explorer</button>
+              {hermesFolderResult && (
+                <span className="nexus-settings-test-result">{hermesFolderResult}</span>
               )}
             </div>
           </div>

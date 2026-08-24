@@ -882,6 +882,25 @@ function registerHandlers(): void {
     }
   })
 
+  ipcMain.handle(IPC_CHANNELS.OPEN_HERMES_CONFIG_FOLDER, async () => {
+    try {
+      const hermesHome = process.env.LOCALAPPDATA
+        ? join(process.env.LOCALAPPDATA, 'hermes')
+        : join(app.getPath('home'), 'AppData', 'Local', 'hermes')
+      const envPath = join(hermesHome, '.env')
+      if (fs.existsSync(envPath)) {
+        shell.showItemInFolder(envPath)
+      } else if (fs.existsSync(hermesHome)) {
+        await shell.openPath(hermesHome)
+      } else {
+        throw new Error(`Hermes config folder not found at ${hermesHome}`)
+      }
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
   // --- Scheduled AI improvement reviews ---
   ipcMain.handle(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, async (_event, projectId: string) => {
     try {
