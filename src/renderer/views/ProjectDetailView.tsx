@@ -19,6 +19,7 @@ import {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   AIProjectBrief,
+  AgentConversationState,
   ProjectKnowledgeDocument,
   ProjectKnowledgeIgnore,
   ProjectKnowledgeState,
@@ -96,6 +97,9 @@ export function ProjectDetailView() {
   const [ignoreKnowledgeTarget, setIgnoreKnowledgeTarget] =
     useState<ProjectKnowledgeDocument | null>(null)
   const [showClearKnowledgeConfirm, setShowClearKnowledgeConfirm] = useState(false)
+  const [agentConversations, setAgentConversations] = useState<AgentConversationState | null>(null)
+  const [agentConversationBusy, setAgentConversationBusy] = useState(false)
+  const [agentConversationError, setAgentConversationError] = useState<string | null>(null)
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -134,7 +138,7 @@ export function ProjectDetailView() {
     taskDescription: string
   } | null>(null)
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'agents' | 'code' | 'knowledge' | 'insights' | 'activity'
+    'overview' | 'agents' | 'code' | 'knowledge' | 'conversations' | 'insights' | 'activity'
   >(() => (searchParams.get('tab') === 'agents' ? 'agents' : 'overview'))
   const [codeWorkspaceRoot, setCodeWorkspaceRoot] = useState<{
     label: string
@@ -306,6 +310,10 @@ export function ProjectDetailView() {
         if (knowledgeRes.ok) setKnowledge(knowledgeRes.value)
         if (ignoresRes.ok) setKnowledgeIgnores(ignoresRes.value)
       }
+      if (typeof window.nexusAPI.getAgentConversations === 'function') {
+        const conversationsRes = await window.nexusAPI.getAgentConversations(id)
+        if (conversationsRes.ok) setAgentConversations(conversationsRes.value)
+      }
 
       const configRes = await window.nexusAPI.getConfig()
       if (configRes.ok) {
@@ -368,6 +376,85 @@ export function ProjectDetailView() {
   const handleOpenInExplorer = () => {
     if (project) {
       window.nexusAPI.openInExplorer(project.path)
+    }
+  }
+
+  const refreshAgentConversations = async () => {
+    if (!id) return
+    const result = await window.nexusAPI.getAgentConversations(id)
+    if (!result.ok) throw new Error(result.error)
+    setAgentConversations(result.value)
+  }
+
+  const addAgentConversationFolder = async () => {
+    if (!id) return
+    setAgentConversationBusy(true)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.addAgentConversationSource(id)
+      if (!result.ok) throw new Error(result.error)
+      await refreshAgentConversations()
+      if (result.value?.errors.length) {
+        setAgentConversationError(
+          `${result.value.imported} conversations imported; ${result.value.errors.length} files could not be read.`
+        )
+      }
+    } catch (error) {
+      setAgentConversationError(
+        error instanceof Error ? error.message : 'Could not add an agent conversation folder'
+      )
+    } finally {
+      setAgentConversationBusy(false)
+    }
+  }
+
+  const importAgentConversations = async () => {
+    if (!id) return
+    setAgentConversationBusy(true)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.importAgentConversations(id)
+      if (!result.ok) throw new Error(result.error)
+      await refreshAgentConversations()
+      if (result.value.errors.length) setAgentConversationError(result.value.errors.join('\n'))
+    } catch (error) {
+      setAgentConversationError(error instanceof Error ? error.message : 'Could not import conversations')
+    } finally {
+      setAgentConversationBusy(false)
+    }
+  }
+
+  const removeAgentConversationFolder = async (folderPath: string) => {
+    if (!id) return
+    setAgentConversationBusy(true)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.removeAgentConversationSource(id, folderPath)
+      if (!result.ok) throw new Error(result.error)
+      await refreshAgentConversations()
+    } catch (error) {
+      setAgentConversationError(error instanceof Error ? error.message : 'Could not remove folder')
+    } finally {
+      setAgentConversationBusy(false)
+    }
+  }
+
+  const generateAgentConversationReport = async () => {
+    if (!id) return
+    setAgentConversationBusy(true)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.generateAgentConversationReport(id)
+      if (!result.ok) throw new Error(result.error)
+      setAgentConversations((current) =>
+        current ? { ...current, latestReport: result.value } : current
+      )
+    } catch (error) {
+      setAgentConversationError(
+        error instanceof Error ? error.message : 'Could not generate conversation report'
+      )
+    } finally {
+      setAgentConversationBusy(false)
     }
   }
 
@@ -1316,6 +1403,7 @@ export function ProjectDetailView() {
           ['agents', 'Agents'],
           ['code', 'Code'],
           ['knowledge', 'Knowledge'],
+          ['conversations', 'Agent conversations'],
           ['insights', 'AI review'],
           ['activity', 'Activity']
         ].map(([tab, label]) => (
@@ -1366,6 +1454,12 @@ export function ProjectDetailView() {
           <>
             <h2>Knowledge</h2>
             <p>Read-only document index, review decisions, and engineering handoffs.</p>
+          </>
+        )}
+        {activeTab === 'conversations' && (
+          <>
+            <h2>Agent conversations</h2>
+            <p>Read-only imports from user-approved Codex, Claude, or other JSONL session folders.</p>
           </>
         )}
         {activeTab === 'insights' && (
@@ -1662,6 +1756,102 @@ export function ProjectDetailView() {
                 </div>
               )
             })()}
+
+          {activeTab === 'conversations' && (
+            <div className="nexus-project-detail-card nexus-conversations-card">
+              <div className="nexus-knowledge-toolbar">
+                <div>
+                  <h2>Imported agent sessions</h2>
+                  <p>
+                    {agentConversations?.conversations.length ?? 0} conversations ·{' '}
+                    {agentConversations?.sources.length ?? 0} folders
+                  </p>
+                </div>
+                <div className="nexus-knowledge-toolbar-actions">
+                  <button
+                    className="nexus-project-detail-btn-primary"
+                    disabled={agentConversationBusy}
+                    onClick={() => void addAgentConversationFolder()}
+                  >
+                    Add watch folder
+                  </button>
+                  <button
+                    disabled={agentConversationBusy || !(agentConversations?.sources.length ?? 0)}
+                    onClick={() => void importAgentConversations()}
+                  >
+                    {agentConversationBusy ? 'Importing…' : 'Import now'}
+                  </button>
+                  <button
+                    disabled={agentConversationBusy || !(agentConversations?.conversations.length ?? 0)}
+                    onClick={() => void generateAgentConversationReport()}
+                  >
+                    Generate chat-only report
+                  </button>
+                </div>
+              </div>
+              <p className="nexus-knowledge-safety">
+                Nexus reads JSONL session files only from folders you select. Imports are stored in its
+                local database, refreshed every 15 minutes, and never modify the source folders.
+              </p>
+              {agentConversationError && (
+                <div className="nexus-project-tasks-error">{agentConversationError}</div>
+              )}
+              <details className="nexus-knowledge-ignores" open>
+                <summary>Watched conversation folders ({agentConversations?.sources.length ?? 0})</summary>
+                {agentConversations?.sources.length ? (
+                  <ul>
+                    {agentConversations.sources.map((source) => (
+                      <li key={source.path}>
+                        <span>{source.path}</span>
+                        <button
+                          disabled={agentConversationBusy}
+                          onClick={() => void removeAgentConversationFolder(source.path)}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Add your Codex or Claude sessions folder to begin importing.</p>
+                )}
+              </details>
+              <div className="nexus-conversation-list" aria-label="Imported agent conversations">
+                {agentConversations?.conversations.map((conversation) => (
+                  <article key={conversation.id}>
+                    <header>
+                      <strong>{conversation.title}</strong>
+                      <span>{conversation.provider}</span>
+                    </header>
+                    <small>{conversation.sourceFile}</small>
+                    <p>{conversation.messageCount} messages</p>
+                  </article>
+                ))}
+                {!agentConversations?.conversations.length && (
+                  <p>No sessions imported yet. Select a folder, then use Import now.</p>
+                )}
+              </div>
+              {agentConversations?.latestReport && (
+                <section className="nexus-conversation-report">
+                  <h3>Chat-only report</h3>
+                  <p>{agentConversations.latestReport.summary}</p>
+                  {([
+                    ['Decisions', agentConversations.latestReport.decisions],
+                    ['Open questions', agentConversations.latestReport.openQuestions],
+                    ['Suggested tasks', agentConversations.latestReport.suggestedTasks],
+                    ['Warnings', agentConversations.latestReport.warnings]
+                  ] as [string, string[]][]).map(([label, items]) =>
+                    items.length ? (
+                      <div key={label}>
+                        <h4>{label}</h4>
+                        <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+                      </div>
+                    ) : null
+                  )}
+                </section>
+              )}
+            </div>
+          )}
 
           {ignoreKnowledgeTarget && (
             <div

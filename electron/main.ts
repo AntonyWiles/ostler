@@ -32,6 +32,7 @@ import { HarnessHttpServer } from './services/harness-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
 import { ProjectKnowledgeService } from './services/project-knowledge-service'
+import { AgentConversationService } from './services/agent-conversation-service'
 import {
   assertDestinationProjectOutput,
   containsNexusSelfManagement
@@ -79,6 +80,7 @@ let harnessHttpServer!: HarnessHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
 let projectKnowledgeService!: ProjectKnowledgeService
+let agentConversationService!: AgentConversationService
 let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
 let projectKnowledgeScanTimer: ReturnType<typeof setInterval> | null = null
 
@@ -1339,6 +1341,7 @@ function registerHandlers(): void {
         .getHarnessEvents(projectId, 80)
         .filter((event) => event.timestamp >= since)
         .slice(0, 40)
+      const agentConversations = database.getAgentConversations(projectId, 12)
       const watchStats = database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
       return {
         ok: true,
@@ -1406,6 +1409,12 @@ function registerHandlers(): void {
               eventType: event.event_type,
               agentTitle: event.agent_title.slice(0, 200),
               details: event.details.slice(0, 500)
+            })),
+            importedAgentConversations: agentConversations.map((conversation) => ({
+              provider: conversation.provider,
+              title: conversation.title,
+              source: conversation.sourceFile,
+              excerpt: conversation.content.slice(0, 3_000)
             })),
             watchStats: {
               totalEvents: watchStats.totalEvents,
@@ -1494,6 +1503,7 @@ function registerHandlers(): void {
       const knowledge = database
         .getProjectKnowledge(projectId)
         .filter((item) => item.status !== 'rejected')
+      const agentConversations = database.getAgentConversations(projectId, 12)
       return {
         ok: true,
         value: await aiPlanningService.generateProjectBrief(projectId, project.name, {
@@ -1528,6 +1538,12 @@ function registerHandlers(): void {
             reviewStatus: item.status,
             humanFeedback: item.feedback,
             excerpt: item.content.slice(0, 2500)
+          })),
+          importedAgentConversations: agentConversations.map((conversation) => ({
+            provider: conversation.provider,
+            title: conversation.title,
+            source: conversation.sourceFile,
+            excerpt: conversation.content.slice(0, 3_000)
           }))
         })
       }
@@ -1761,6 +1777,90 @@ function registerHandlers(): void {
         validateProjectRelativePath(project, relativePath)
         database.restoreProjectKnowledgeFile(projectId, relativePath)
         return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.GET_AGENT_CONVERSATIONS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      const sources = database.getAgentConversationSources(projectId)
+      const conversations = database.getAgentConversations(projectId)
+      return {
+        ok: true,
+        value: {
+          sources,
+          conversations,
+          lastImportedAt: sources.reduce<number | null>(
+            (latest, source) =>
+              source.lastImportedAt && (!latest || source.lastImportedAt > latest)
+                ? source.lastImportedAt
+                : latest,
+            null
+          ),
+          latestReport: database.getAgentConversationReport(projectId)
+        }
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.ADD_AGENT_CONVERSATION_SOURCE, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        defaultPath: app.getPath('home'),
+        properties: ['openDirectory'],
+        title: 'Add agent conversation folder'
+      })
+      if (result.canceled || !result.filePaths[0]) return { ok: true, value: null }
+      const folderPath = fs.realpathSync.native(result.filePaths[0])
+      database.addAgentConversationSource(projectId, folderPath)
+      return { ok: true, value: await agentConversationService.scan(getProject(projectId)) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.REMOVE_AGENT_CONVERSATION_SOURCE,
+    async (_event, projectId: string, folderPath: string) => {
+      try {
+        getProject(projectId)
+        const source = database
+          .getAgentConversationSources(projectId)
+          .find((candidate) => candidate.path === folderPath)
+        if (!source) throw new Error('Agent conversation folder not found')
+        database.removeAgentConversationSource(projectId, source.path)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.IMPORT_AGENT_CONVERSATIONS, async (_event, projectId: string) => {
+    try {
+      return { ok: true, value: await agentConversationService.scan(getProject(projectId)) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.GENERATE_AGENT_CONVERSATION_REPORT,
+    async (_event, projectId: string) => {
+      try {
+        getProject(projectId)
+        const report = await aiPlanningService.generateAgentConversationReport(
+          projectId,
+          database.getAgentConversations(projectId)
+        )
+        database.saveAgentConversationReport(report)
+        return { ok: true, value: report }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -2166,6 +2266,9 @@ function startProjectKnowledgeScanning(): void {
         .catch((error) =>
           console.error(`Scheduled document scan failed for ${project.name}:`, error)
         )
+      void agentConversationService
+        .scan(project)
+        .catch((error) => console.error(`Scheduled conversation import failed for ${project.name}:`, error))
     }
   }
   projectKnowledgeScanTimer = setInterval(scanAll, 15 * 60 * 1000)
@@ -2186,6 +2289,7 @@ app.whenReady().then(async () => {
   )
   aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
   projectKnowledgeService = new ProjectKnowledgeService(database)
+  agentConversationService = new AgentConversationService(database)
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)

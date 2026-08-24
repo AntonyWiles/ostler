@@ -8,6 +8,9 @@ import {
   GitCommit,
   AIConversation,
   AIMessage,
+  AgentConversation,
+  AgentConversationReport,
+  AgentConversationSource,
   SessionTranscript,
   DatabaseStats,
   FileCategory,
@@ -198,6 +201,35 @@ export class EventDatabase {
           PRIMARY KEY(project_id, path)
         );
 
+        CREATE TABLE IF NOT EXISTS agent_conversation_sources (
+          project_id TEXT NOT NULL,
+          path TEXT NOT NULL,
+          added_at INTEGER NOT NULL,
+          last_imported_at INTEGER,
+          PRIMARY KEY(project_id, path)
+        );
+
+        CREATE TABLE IF NOT EXISTS agent_conversations (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          source_path TEXT NOT NULL,
+          source_file TEXT NOT NULL,
+          provider TEXT NOT NULL,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          message_count INTEGER NOT NULL,
+          modified_at INTEGER NOT NULL,
+          imported_at INTEGER NOT NULL,
+          UNIQUE(project_id, source_file)
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_conversations_project ON agent_conversations(project_id, modified_at DESC);
+
+        CREATE TABLE IF NOT EXISTS agent_conversation_reports (
+          project_id TEXT PRIMARY KEY,
+          report TEXT NOT NULL,
+          generated_at INTEGER NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_watch_events_project_time ON watch_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_watch_events_category ON watch_events(category, timestamp);
         CREATE INDEX IF NOT EXISTS idx_git_events_project_time ON git_events(project_id, timestamp);
@@ -385,6 +417,121 @@ export class EventDatabase {
     this.db
       .prepare('DELETE FROM project_knowledge_ignores WHERE project_id = ? AND relative_path = ?')
       .run(projectId, relativePath)
+  }
+
+  getAgentConversationSources(projectId: string): AgentConversationSource[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT project_id, path, added_at, last_imported_at FROM agent_conversation_sources WHERE project_id = ? ORDER BY path'
+        )
+        .all(projectId) as {
+        project_id: string
+        path: string
+        added_at: number
+        last_imported_at: number | null
+      }[]
+    ).map((row) => ({
+      projectId: row.project_id,
+      path: row.path,
+      addedAt: row.added_at,
+      lastImportedAt: row.last_imported_at
+    }))
+  }
+
+  addAgentConversationSource(projectId: string, folderPath: string): void {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO agent_conversation_sources (project_id, path, added_at) VALUES (?, ?, ?)'
+      )
+      .run(projectId, folderPath, Date.now())
+  }
+
+  removeAgentConversationSource(projectId: string, folderPath: string): void {
+    this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM agent_conversation_sources WHERE project_id = ? AND path = ?')
+        .run(projectId, folderPath)
+      this.db
+        .prepare('DELETE FROM agent_conversations WHERE project_id = ? AND source_path = ?')
+        .run(projectId, folderPath)
+    })()
+  }
+
+  replaceAgentConversationsForSource(
+    projectId: string,
+    sourcePath: string,
+    conversations: AgentConversation[]
+  ): void {
+    this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM agent_conversations WHERE project_id = ? AND source_path = ?')
+        .run(projectId, sourcePath)
+      const insert = this.db.prepare(`
+        INSERT INTO agent_conversations
+          (id, project_id, source_path, source_file, provider, title, content, message_count, modified_at, imported_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      for (const conversation of conversations) {
+        insert.run(
+          conversation.id,
+          conversation.projectId,
+          conversation.sourcePath,
+          conversation.sourceFile,
+          conversation.provider,
+          conversation.title,
+          conversation.content,
+          conversation.messageCount,
+          conversation.modifiedAt,
+          conversation.importedAt
+        )
+      }
+      this.db
+        .prepare(
+          'UPDATE agent_conversation_sources SET last_imported_at = ? WHERE project_id = ? AND path = ?'
+        )
+        .run(Date.now(), projectId, sourcePath)
+    })()
+  }
+
+  getAgentConversations(projectId: string, limit = 100): AgentConversation[] {
+    const rows = this.db
+      .prepare(
+        'SELECT * FROM agent_conversations WHERE project_id = ? ORDER BY modified_at DESC LIMIT ?'
+      )
+      .all(projectId, limit) as Record<string, unknown>[]
+    return rows.map((row) => ({
+      id: String(row.id),
+      projectId: String(row.project_id),
+      sourcePath: String(row.source_path),
+      sourceFile: String(row.source_file),
+      provider: String(row.provider) as AgentConversation['provider'],
+      title: String(row.title),
+      content: String(row.content),
+      messageCount: Number(row.message_count),
+      modifiedAt: Number(row.modified_at),
+      importedAt: Number(row.imported_at)
+    }))
+  }
+
+  saveAgentConversationReport(report: AgentConversationReport): void {
+    this.db
+      .prepare(
+        'INSERT OR REPLACE INTO agent_conversation_reports (project_id, report, generated_at) VALUES (?, ?, ?)'
+      )
+      .run(report.projectId, JSON.stringify(report), Date.parse(report.generatedAt))
+  }
+
+  getAgentConversationReport(projectId: string): AgentConversationReport | null {
+    const row = this.db
+      .prepare('SELECT report FROM agent_conversation_reports WHERE project_id = ?')
+      .get(projectId) as { report: string } | undefined
+    if (!row) return null
+    try {
+      return JSON.parse(row.report) as AgentConversationReport
+    } catch {
+      return null
+    }
   }
 
   /**

@@ -783,6 +783,55 @@ export interface ProjectKnowledgeFolder {
   addedAt: number
 }
 
+/** A user-approved external folder containing Codex, Claude, or other agent transcripts. */
+export interface AgentConversationSource {
+  projectId: string
+  path: string
+  addedAt: number
+  lastImportedAt: number | null
+}
+
+/** A normalized, read-only import of one external agent-session file. */
+export interface AgentConversation {
+  id: string
+  projectId: string
+  sourcePath: string
+  sourceFile: string
+  provider: 'codex' | 'claude' | 'other'
+  title: string
+  content: string
+  messageCount: number
+  modifiedAt: number
+  importedAt: number
+}
+
+export interface AgentConversationImportResult {
+  scanned: number
+  imported: number
+  skipped: number
+  errors: string[]
+}
+
+export interface AgentConversationReport {
+  projectId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  sourceConversationCount: number
+  summary: string
+  decisions: string[]
+  openQuestions: string[]
+  suggestedTasks: string[]
+  warnings: string[]
+}
+
+export interface AgentConversationState {
+  sources: AgentConversationSource[]
+  conversations: AgentConversation[]
+  lastImportedAt: number | null
+  latestReport: AgentConversationReport | null
+}
+
 export interface AIWorkItemImprovement {
   schemaVersion: 1
   promptVersion: 1
@@ -1044,6 +1093,11 @@ export const IPC_CHANNELS = {
   GET_PROJECT_KNOWLEDGE_IGNORES: 'nexus:get-project-knowledge-ignores',
   IGNORE_PROJECT_KNOWLEDGE_FILE: 'nexus:ignore-project-knowledge-file',
   RESTORE_PROJECT_KNOWLEDGE_FILE: 'nexus:restore-project-knowledge-file',
+  GET_AGENT_CONVERSATIONS: 'nexus:get-agent-conversations',
+  ADD_AGENT_CONVERSATION_SOURCE: 'nexus:add-agent-conversation-source',
+  REMOVE_AGENT_CONVERSATION_SOURCE: 'nexus:remove-agent-conversation-source',
+  IMPORT_AGENT_CONVERSATIONS: 'nexus:import-agent-conversations',
+  GENERATE_AGENT_CONVERSATION_REPORT: 'nexus:generate-agent-conversation-report',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
 
   // Config
@@ -1304,6 +1358,11 @@ export interface NexusAPI {
     documentId: string
   ): Promise<Result<ProjectKnowledgeIgnore>>
   restoreProjectKnowledgeFile(projectId: string, relativePath: string): Promise<Result<void>>
+  getAgentConversations(projectId: string): Promise<Result<AgentConversationState>>
+  addAgentConversationSource(projectId: string): Promise<Result<AgentConversationImportResult | null>>
+  removeAgentConversationSource(projectId: string, folderPath: string): Promise<Result<void>>
+  importAgentConversations(projectId: string): Promise<Result<AgentConversationImportResult>>
+  generateAgentConversationReport(projectId: string): Promise<Result<AgentConversationReport>>
   improvePlanningWorkItem(
     projectId: string,
     workItemId: string

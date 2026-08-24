@@ -3,6 +3,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { FileWatcherService } from '../../electron/services/file-watcher'
+import type { FSWatcher } from 'chokidar'
 import type { WatchedProject, WatchEvent } from '../../src/shared/nexus-api'
 
 function delay(milliseconds: number): Promise<void> {
@@ -83,6 +84,33 @@ describe('file-watcher.ts', () => {
         }
       ]
     })
+  })
+
+  it('does not recurse into ignored directories', async () => {
+    fs.mkdirSync(path.join(tempDir, 'node_modules', 'dependency'), { recursive: true })
+    fs.mkdirSync(path.join(tempDir, 'out', 'generated'), { recursive: true })
+
+    service.startWatching(project, ['node_modules/**', 'out/**'], 10)
+    await delay(250)
+
+    const watcher = (
+      service as unknown as { watchers: Map<string, FSWatcher> }
+    ).watchers.get(project.id)
+    const watchedDirectories = Object.keys(watcher!.getWatched()).map((directory) =>
+      directory.replace(/\\/g, '/')
+    )
+
+    expect(watchedDirectories).not.toContain(`${tempDir.replace(/\\/g, '/')}/node_modules`)
+    expect(watchedDirectories).not.toContain(`${tempDir.replace(/\\/g, '/')}/out`)
+
+    fs.writeFileSync(path.join(tempDir, 'node_modules', 'dependency', 'index.js'), 'module.exports = {}\n')
+    fs.writeFileSync(path.join(tempDir, 'out', 'generated', 'bundle.js'), 'console.log(1)\n')
+    await delay(150)
+    expect(service.getEventCount(project.id)).toBe(0)
+
+    const eventPromise = waitForWatchEvent(service)
+    fs.writeFileSync(path.join(tempDir, 'src', 'feature.ts'), 'export const feature = true\n')
+    await expect(eventPromise).resolves.toMatchObject({ relativePath: 'src/feature.ts' })
   })
 
   it('pauses and resumes a project without losing its watcher state', async () => {

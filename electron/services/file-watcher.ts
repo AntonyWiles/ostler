@@ -6,6 +6,38 @@ import * as fs from 'fs'
 import type { WatchEvent, WatcherStatus, FileChangeType, WatchedProject } from '@shared/nexus-api'
 import { classifyFile, getExtension } from './file-classifier'
 
+/**
+ * Chokidar 4 no longer supports glob paths itself. Match the configured relative
+ * patterns here, including the directory represented by a trailing `/**`, so
+ * excluded trees are never traversed or registered with fs.watch.
+ */
+function matchesGlob(value: string, pattern: string): boolean {
+  const escaped = pattern
+    .replace(/[|\\{}()[\]^$+?.]/g, '\\$&')
+    .replace(/\*\*\//g, '(?:.*/)?')
+    .replace(/\*\*/g, '.*')
+    .replace(/\*/g, '[^/]*')
+  return new RegExp(`^${escaped}$`, 'i').test(value)
+}
+
+function matchesIgnorePattern(relativePath: string, pattern: string): boolean {
+  const normalizedPattern = pattern.trim().replace(/\\/g, '/').replace(/^\.\//, '')
+  if (!normalizedPattern) return false
+
+  if (normalizedPattern.endsWith('/**')) {
+    const directoryPattern = normalizedPattern.slice(0, -3)
+    return (
+      matchesGlob(relativePath, directoryPattern) ||
+      matchesGlob(relativePath, `${directoryPattern}/**`)
+    )
+  }
+
+  return (
+    matchesGlob(relativePath, normalizedPattern) ||
+    (!normalizedPattern.includes('/') && matchesGlob(path.posix.basename(relativePath), normalizedPattern))
+  )
+}
+
 export class FileWatcherService extends EventEmitter {
   private watchers: Map<string, FSWatcher>
   private eventCounts: Map<string, number>
@@ -35,13 +67,22 @@ export class FileWatcherService extends EventEmitter {
     }
 
     const customIgnores = project.customIgnorePatterns || []
-    const ignored = [
+    const ignorePatterns = [
       ...globalIgnorePatterns,
       ...customIgnores,
+      '.git/**',
       '**/.git/**',
-      '**/node_modules/**',
-      /(^|[/\\])\../ // Dotfiles
+      'node_modules/**',
+      '**/node_modules/**'
     ]
+    const ignored = (filePath: string) => {
+      const relativePath = path.relative(project.path, filePath).replace(/\\/g, '/')
+      if (!relativePath.startsWith('..') && !path.isAbsolute(relativePath)) {
+        if (relativePath.split('/').some((segment) => segment.startsWith('.'))) return true
+        return ignorePatterns.some((pattern) => matchesIgnorePattern(relativePath, pattern))
+      }
+      return false
+    }
 
     const watcher = watch(project.path, {
       ignored,

@@ -226,6 +226,67 @@
   .nexus-project-detail-grid--code .nexus-project-detail-col-right {
     display: none;
   }
+
+  .nexus-project-detail-grid--conversations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-project-detail-grid--conversations .nexus-project-detail-col-right {
+    display: none;
+  }
+}
+
+.nexus-conversation-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.nexus-conversation-list article,
+.nexus-conversation-report {
+  background: var(--bg-input, #3c3c3c);
+  border: 1px solid var(--border-color, #555);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.nexus-conversation-list header {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.nexus-conversation-list header span {
+  color: var(--accent-color, #3b82f6);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+.nexus-conversation-list small {
+  color: var(--text-secondary, #a0a0a0);
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-conversation-list p,
+.nexus-conversation-report p {
+  margin: 8px 0 0;
+}
+
+.nexus-conversation-report {
+  margin-top: 16px;
+}
+
+.nexus-conversation-report h3,
+.nexus-conversation-report h4 {
+  margin: 0 0 8px;
+}
+
+.nexus-conversation-report h4 {
+  margin-top: 14px;
 }
 
 .nexus-project-tasks {

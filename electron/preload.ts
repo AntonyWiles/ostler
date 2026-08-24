@@ -207,6 +207,16 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.IGNORE_PROJECT_KNOWLEDGE_FILE, projectId, documentId),
   restoreProjectKnowledgeFile: (projectId, relativePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PROJECT_KNOWLEDGE_FILE, projectId, relativePath),
+  getAgentConversations: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_AGENT_CONVERSATIONS, projectId),
+  addAgentConversationSource: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_AGENT_CONVERSATION_SOURCE, projectId),
+  removeAgentConversationSource: (projectId, folderPath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_AGENT_CONVERSATION_SOURCE, projectId, folderPath),
+  importAgentConversations: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.IMPORT_AGENT_CONVERSATIONS, projectId),
+  generateAgentConversationReport: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AGENT_CONVERSATION_REPORT, projectId),
   improvePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM, projectId, workItemId),
 
