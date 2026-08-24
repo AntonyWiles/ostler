@@ -4,8 +4,13 @@ import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
-import { HarnessService } from '../../electron/services/harness-service'
+import {
+  HarnessService,
+  isNexusSessionBranch,
+  parseWorktreeListing
+} from '../../electron/services/harness-service'
 import { isPathLowIntegrity } from '../../electron/services/sandbox-service'
+import { isWithinRoot, pathsEqual } from '../../electron/paths'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 
 describe('harness-service.ts', () => {
@@ -696,5 +701,214 @@ describe('harness-service.ts session workspaces', () => {
     await service.discardSessionWorkspace(project, sessions[0].id)
     const fifth = await service.startSession(project, 'Agent 5 retry', 'Task 5')
     expect(fifth.workspace!.slotId).toBe(sessions[0].workspace!.slotId)
+  })
+})
+
+describe('harness-service.ts worktree lifecycle', () => {
+  let tempDir: string
+  let projectDir: string
+  let database: EventDatabase
+  let service: HarnessService
+  let project: WatchedProject
+
+  // A session whose change collides with one committed on the base branch,
+  // so prepareMergeReview has a genuine conflict to reproduce.
+  const conflictingSession = async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const worktreeGit = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    const projectGit = simpleGit(projectDir)
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human edit\n')
+    await projectGit.add('.')
+    await projectGit.commit('human change')
+    return session
+  }
+
+  const listWorktrees = async () =>
+    parseWorktreeListing(await simpleGit(projectDir).raw(['worktree', 'list', '--porcelain']))
+
+  beforeEach(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-lifecycle-'))
+    projectDir = path.join(tempDir, 'project')
+    fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')
+
+    const git = simpleGit(projectDir)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+
+    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    service = new HarnessService(path.join(tempDir, 'data'), database)
+    project = {
+      id: 'lifecycle-project',
+      name: 'Lifecycle project',
+      path: projectDir,
+      color: '#fff',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'test-token'
+    }
+  })
+
+  afterEach(() => {
+    database.close()
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('keeps merge-review worktrees inside the harness directory the Code tab validates against', async () => {
+    const session = await conflictingSession()
+
+    const review = await service.prepareMergeReview(project, session.id)
+
+    expect(review.conflictFiles).toContain('src/app.ts')
+    // assertCodeWorkspaceRoot validates Code tab roots against exactly this
+    // directory, so a review worktree outside it would be unopenable.
+    expect(isWithinRoot(review.worktreePath, service.getProjectWorkspaceRoot(project.id))).toBe(
+      true
+    )
+  })
+
+  it('removes a merge-review worktree and branch when its session is discarded', async () => {
+    const session = await conflictingSession()
+    const review = await service.prepareMergeReview(project, session.id)
+    expect(fs.existsSync(review.worktreePath)).toBe(true)
+
+    await service.discardSessionWorkspace(project, session.id)
+
+    expect(fs.existsSync(review.worktreePath)).toBe(false)
+    expect((await simpleGit(projectDir).branch()).all).not.toContain(review.branchName)
+    const worktrees = await listWorktrees()
+    expect(worktrees).toHaveLength(1)
+    expect(worktrees[0].branchName).not.toMatch(/^nexus[/]/)
+  })
+
+  it('removes a merge-review worktree when its session is merged', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const worktreeGit = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'new.ts'), 'added\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+    const review = await service.prepareMergeReview(project, session.id)
+    expect(fs.existsSync(review.worktreePath)).toBe(true)
+
+    await service.mergeSessionWorkspace(project, session.id)
+
+    expect(fs.existsSync(review.worktreePath)).toBe(false)
+    // Trimmed because a checkout may apply the repository's own line endings.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'new.ts'), 'utf8').trim()).toBe('added')
+    expect(await listWorktrees()).toHaveLength(1)
+  })
+
+  it('unregisters its worktrees from the project but keeps the agent branches', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const worktreeGit = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent work\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+
+    const retained = await service.releaseProjectWorktrees(project)
+
+    expect(retained).toEqual([session.workspace!.branchName])
+    expect(fs.existsSync(session.workspace!.worktreePath)).toBe(false)
+    // Only the project's own checkout is left registered.
+    const worktrees = await listWorktrees()
+    expect(worktrees).toHaveLength(1)
+    expect(pathsEqual(worktrees[0].worktreePath, projectDir)).toBe(true)
+    // The agent's commits are not destroyed by removing the project.
+    const projectGit = simpleGit(projectDir)
+    expect((await projectGit.branch()).all).toContain(session.workspace!.branchName)
+    expect(
+      (await projectGit.raw(['show', `${session.workspace!.branchName}:src/app.ts`])).trim()
+    ).toBe('agent work')
+  })
+
+  it('cleans up a worktree left behind by a data directory it no longer owns', async () => {
+    // The real-world orphan: a session provisioned under one NEXUS_USER_DATA,
+    // then the app restarted pointing somewhere else. The stale registration
+    // survives in the project repo with nothing tracking it.
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const strandedPath = session.workspace!.worktreePath
+    const relocated = new HarnessService(path.join(tempDir, 'other-data'), database)
+
+    const retained = await relocated.releaseProjectWorktrees(project)
+
+    expect(retained).toEqual([session.workspace!.branchName])
+    expect(fs.existsSync(strandedPath)).toBe(false)
+    expect(await listWorktrees()).toHaveLength(1)
+  })
+
+  it('leaves a non-Git project and the user own worktrees alone', async () => {
+    const plainDir = path.join(tempDir, 'not-a-repo')
+    fs.mkdirSync(plainDir)
+    const plainProject = { ...project, id: 'plain-project', path: plainDir }
+    expect(await service.releaseProjectWorktrees(plainProject)).toEqual([])
+
+    // A worktree the user made themselves is not Nexus's to remove.
+    const ownPath = path.join(tempDir, 'my-own-worktree')
+    const projectGit = simpleGit(projectDir)
+    await projectGit.raw(['worktree', 'add', ownPath, '-b', 'my-feature'])
+
+    expect(await service.releaseProjectWorktrees(project)).toEqual([])
+    expect(fs.existsSync(ownPath)).toBe(true)
+    expect((await projectGit.branch()).all).toContain('my-feature')
+  })
+})
+
+describe('parseWorktreeListing', () => {
+  it('reads paths and branches out of porcelain records', () => {
+    const entries = parseWorktreeListing(
+      [
+        'worktree C:/my repo',
+        'HEAD 3eb62ac',
+        'branch refs/heads/master',
+        '',
+        'worktree C:/data/harness/abc/workspaces/slot-1',
+        'HEAD ce8b445',
+        'branch refs/heads/nexus/session/1c460da0',
+        '',
+        'worktree C:/data/detached',
+        'HEAD aaaaaaa',
+        'detached',
+        ''
+      ].join('\n')
+    )
+
+    expect(entries).toEqual([
+      { worktreePath: 'C:/my repo', branchName: 'master' },
+      {
+        worktreePath: 'C:/data/harness/abc/workspaces/slot-1',
+        branchName: 'nexus/session/1c460da0'
+      },
+      { worktreePath: 'C:/data/detached', branchName: null }
+    ])
+  })
+
+  it('handles a final record with no trailing blank line', () => {
+    const entries = parseWorktreeListing('worktree /repo\nHEAD abc\nbranch refs/heads/main')
+    expect(entries).toEqual([{ worktreePath: '/repo', branchName: 'main' }])
+  })
+
+  it('returns nothing for empty output', () => {
+    expect(parseWorktreeListing('')).toEqual([])
+  })
+})
+
+describe('isNexusSessionBranch', () => {
+  it('recognizes only the branch names the harness creates', () => {
+    expect(isNexusSessionBranch('nexus/session/abc')).toBe(true)
+    expect(isNexusSessionBranch('nexus/merge-review/abc')).toBe(true)
+    expect(isNexusSessionBranch('master')).toBe(false)
+    expect(isNexusSessionBranch('feature/nexus/session/abc')).toBe(false)
+    expect(isNexusSessionBranch(null)).toBe(false)
   })
 })

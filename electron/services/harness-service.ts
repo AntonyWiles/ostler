@@ -3,6 +3,7 @@ import * as path from 'path'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import simpleGit from 'simple-git'
 import { labelPathLowIntegrity } from './sandbox-service'
+import { isWithinRoot, pathsEqual } from '../paths'
 import type {
   HarnessEventType,
   HarnessFilePresence,
@@ -530,7 +531,7 @@ export class HarnessService {
     if (!session.workspace) throw new Error('This session has no Git workspace to review')
     const { branchName, baseBranch } = session.workspace
     const reviewBranch = `nexus/merge-review/${sessionId}`
-    const reviewPath = path.join(this.root, project.id, 'merge-reviews', sessionId)
+    const reviewPath = this.mergeReviewDir(project.id, sessionId)
     const git = simpleGit(project.path)
 
     if (!fs.existsSync(reviewPath)) {
@@ -595,6 +596,9 @@ export class HarnessService {
       )
     }
 
+    // Before the session's own worktree, so a review copy still holding the
+    // session branch checked out cannot block removing it.
+    await this.discardMergeReview(project, sessionId)
     await this.removeWorktreeAndBranch(git, worktreePath, branchName)
     this.releaseWorkspaceSlot(project, slotId)
 
@@ -632,6 +636,7 @@ export class HarnessService {
     const { branchName, worktreePath, slotId } = session.workspace
 
     const git = simpleGit(project.path)
+    await this.discardMergeReview(project, sessionId)
     await this.removeWorktreeAndBranch(git, worktreePath, branchName)
     this.releaseWorkspaceSlot(project, slotId)
 
@@ -665,6 +670,93 @@ export class HarnessService {
     } catch {
       // The branch may already be gone (e.g. worktree remove pruned it on some git versions) - not fatal.
     }
+  }
+
+  /**
+   * Tears down the scratch worktree `prepareMergeReview` may have left behind
+   * for this session. Both the worktree and its `nexus/merge-review/*` branch
+   * are pure scratch - a copy of the base branch carrying an uncommitted merge
+   * attempt - so discarding them loses nothing the user authored. Best-effort:
+   * a session's merge or discard must not fail because its throwaway review
+   * copy could not be cleaned up.
+   */
+  private async discardMergeReview(project: WatchedProject, sessionId: string): Promise<void> {
+    const reviewPath = this.mergeReviewDir(project.id, sessionId)
+    if (!fs.existsSync(reviewPath)) return
+    const git = simpleGit(project.path)
+    try {
+      await git.raw(['worktree', 'remove', reviewPath, '--force'])
+    } catch (error) {
+      console.warn(
+        `[HarnessService] Failed to remove merge-review worktree (${reviewPath}): ${error instanceof Error ? error.message : String(error)}`
+      )
+      return
+    }
+    try {
+      await git.raw(['branch', '-D', `nexus/merge-review/${sessionId}`])
+    } catch {
+      // Already pruned along with the worktree on some git versions - not fatal.
+    }
+  }
+
+  /**
+   * Unregisters every worktree this service placed under NEXUS_USER_DATA from
+   * `project`'s Git repository, then prunes registrations whose directories
+   * are already gone. Called when a project leaves Nexus: without it the
+   * project keeps `.git/worktrees` entries pointing into a data directory
+   * Nexus no longer tracks, which `git worktree list` then reports forever.
+   *
+   * Derived from `git worktree list` rather than from stored state, so it also
+   * cleans up after a data directory that was moved, wiped, or re-keyed - the
+   * exact case where stored state can no longer name what it created.
+   *
+   * Branches are deliberately left alone. A `nexus/session/*` branch lives in
+   * the user's own repository and may carry commits an agent authored; those
+   * are only deleted by an explicit merge or discard. Returns the branch names
+   * left behind so callers can tell the user where that work went.
+   */
+  async releaseProjectWorktrees(project: WatchedProject): Promise<string[]> {
+    const git = simpleGit(project.path)
+    try {
+      if (!(await git.checkIsRepo())) return []
+    } catch {
+      return []
+    }
+
+    const retainedBranches: string[] = []
+    let listing: string
+    try {
+      listing = await git.raw(['worktree', 'list', '--porcelain'])
+    } catch {
+      return []
+    }
+
+    for (const entry of parseWorktreeListing(listing)) {
+      // Never the project's own checkout, whatever else is true of it.
+      if (pathsEqual(entry.worktreePath, project.path)) continue
+      // A `nexus/*` branch is Nexus-created by construction, so it identifies
+      // our worktrees even when they were provisioned by a data directory
+      // this instance knows nothing about. The root check additionally covers
+      // a worktree of ours left detached or on a renamed branch.
+      const isOurs =
+        isNexusSessionBranch(entry.branchName) || isWithinRoot(entry.worktreePath, this.root)
+      if (!isOurs) continue
+      try {
+        await git.raw(['worktree', 'remove', entry.worktreePath, '--force'])
+        if (entry.branchName) retainedBranches.push(entry.branchName)
+      } catch (error) {
+        console.warn(
+          `[HarnessService] Failed to remove worktree (${entry.worktreePath}): ${error instanceof Error ? error.message : String(error)}`
+        )
+      }
+    }
+
+    try {
+      await git.raw(['worktree', 'prune'])
+    } catch {
+      // Pruning is a tidy-up over the removals above, not a correctness step.
+    }
+    return retainedBranches
   }
 
   updateSession(
@@ -1452,6 +1544,10 @@ export class HarnessService {
     return path.join(this.projectDir(projectId), 'workspaces', sessionId)
   }
 
+  private mergeReviewDir(projectId: string, sessionId: string): string {
+    return path.join(this.projectDir(projectId), 'merge-reviews', sessionId)
+  }
+
   private recoveryPath(projectId: string, recoveryId: string, relativePath: string): string {
     const recoveryRoot = path.join(this.projectDir(projectId), 'recoveries', recoveryId)
     const artifactPath = path.resolve(recoveryRoot, relativePath)
@@ -1529,6 +1625,48 @@ export class HarnessService {
       details
     })
   }
+}
+
+export interface GitWorktreeEntry {
+  worktreePath: string
+  branchName: string | null
+}
+
+/**
+ * Parses `git worktree list --porcelain`: blank-line-separated records that
+ * open with `worktree <path>` and carry either `branch refs/heads/<name>` or
+ * a bare `detached`. Written against the porcelain form specifically because
+ * the human-readable one cannot be parsed safely - it separates columns with
+ * spaces that also occur in paths and branch names.
+ */
+export function parseWorktreeListing(listing: string): GitWorktreeEntry[] {
+  const entries: GitWorktreeEntry[] = []
+  let current: GitWorktreeEntry | null = null
+
+  for (const rawLine of listing.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) {
+      if (current) entries.push(current)
+      current = null
+      continue
+    }
+    if (line.startsWith('worktree ')) {
+      if (current) entries.push(current)
+      current = { worktreePath: line.slice('worktree '.length).trim(), branchName: null }
+      continue
+    }
+    if (current && line.startsWith('branch ')) {
+      current.branchName = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '')
+    }
+  }
+  if (current) entries.push(current)
+  return entries.filter((entry) => entry.worktreePath.length > 0)
+}
+
+/** True for the branch names `provisionWorkspace`/`prepareMergeReview` create. */
+export function isNexusSessionBranch(branchName: string | null): boolean {
+  if (!branchName) return false
+  return branchName.startsWith('nexus/session/') || branchName.startsWith('nexus/merge-review/')
 }
 
 export function normalizeRelativePath(relativePath: string): string {

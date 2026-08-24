@@ -34,6 +34,15 @@ export class ImprovementReviewService {
     private readonly onUpdated: (projectId: string) => void,
     private readonly getAdditionalEvidence: (
       project: WatchedProject
+    ) => Record<string, unknown> = () => ({}),
+    /**
+     * Evidence quoting the project's own files. Kept behind a separate
+     * callback from `getAdditionalEvidence` so that the timer path cannot
+     * reach it by accident: a scheduled review sends the project's activity
+     * history, never the contents of its files.
+     */
+    private readonly getProjectContentEvidence: (
+      project: WatchedProject
     ) => Record<string, unknown> = () => ({})
   ) {
     this.storage = new AIStorageService(dataDir)
@@ -60,17 +69,36 @@ export class ImprovementReviewService {
     return this.storage.readImprovementReview(projectId)
   }
 
-  async refresh(project: WatchedProject): Promise<ImprovementReview> {
+  /**
+   * `trigger` decides both what is sent and when a call is made at all.
+   *
+   * A `scheduled` review runs unattended, so it is deduplicated against the
+   * last one and never quotes the project's files - nothing leaves the machine
+   * unless Nexus's own recorded activity actually changed.
+   *
+   * A `manual` review is a button the user just pressed: it always regenerates
+   * and may quote indexed project documents. Because the fingerprint covers
+   * only the scheduled evidence, a later scheduled run sees no change and
+   * leaves the richer manual review in place rather than overwriting it.
+   */
+  async refresh(
+    project: WatchedProject,
+    trigger: 'manual' | 'scheduled' = 'manual'
+  ): Promise<ImprovementReview> {
     if (this.running.has(project.id)) throw new Error('An improvement review is already running')
     this.running.add(project.id)
     try {
       const previous = this.getReview(project.id)
       const evidence = this.buildEvidence(project)
       const evidenceFingerprint = this.fingerprint(evidence.snapshot)
-      if (previous?.evidenceFingerprint === evidenceFingerprint && !previous.error) {
+      if (
+        trigger === 'scheduled' &&
+        previous?.evidenceFingerprint === evidenceFingerprint &&
+        !previous.error
+      ) {
         return previous
       }
-      const review = await this.generate(project, evidence, evidenceFingerprint, previous)
+      const review = await this.generate(project, evidence, evidenceFingerprint, previous, trigger)
       if (previous && this.reviewFingerprint(previous) === this.reviewFingerprint(review)) {
         return previous
       }
@@ -127,7 +155,7 @@ export class ImprovementReviewService {
   private async runScheduled(project: WatchedProject): Promise<void> {
     if (this.running.has(project.id)) return
     try {
-      await this.refresh(project)
+      await this.refresh(project, 'scheduled')
     } catch (error) {
       console.error(`[ImprovementReviewService] Review failed for ${project.id}:`, error)
     }
@@ -195,7 +223,8 @@ export class ImprovementReviewService {
     project: WatchedProject,
     evidenceState: ReturnType<ImprovementReviewService['buildEvidence']>,
     evidenceFingerprint: string,
-    previous: ImprovementReview | null
+    previous: ImprovementReview | null,
+    trigger: 'manual' | 'scheduled'
   ): Promise<ImprovementReview> {
     const now = new Date()
     const windowStart = new Date(now.getTime() - REVIEW_WINDOW_MS)
@@ -212,6 +241,8 @@ export class ImprovementReviewService {
 
     const evidence = {
       ...evidenceState.snapshot,
+      // Only ever on the manual path - see refresh().
+      ...(trigger === 'manual' ? this.getProjectContentEvidence(project) : {}),
       windowStart: windowStart.toISOString(),
       generatedAt: now.toISOString(),
       previousReview: previous
@@ -267,7 +298,7 @@ export class ImprovementReviewService {
       review.evidenceFingerprint = evidenceFingerprint
       review.sourceLatestAt = evidenceState.latestAt
       review.previousGeneratedAt = previous?.generatedAt ?? null
-      review.changeSummary = `${evidenceState.meaningfulEventCount} meaningful file records; ${evidenceState.ignoredSmallEventCount} small changes ignored; planning, knowledge, Git, and execution state compared.`
+      review.changeSummary = `${evidenceState.meaningfulEventCount} meaningful file records; ${evidenceState.ignoredSmallEventCount} small changes ignored; planning, Git, and execution state compared${trigger === 'manual' ? '; indexed project documents included' : ''}.`
       review.outputComparison = previous
         ? this.reviewSimilarity(previous, review) < 0.35
           ? 'major-update'

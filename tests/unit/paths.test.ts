@@ -4,7 +4,9 @@ import {
   normalizeAndResolve,
   isWithinRoot,
   isWatchedProject,
-  sanitizePath
+  sanitizePath,
+  pathsEqual,
+  containsPath
 } from '../../electron/paths'
 
 describe('paths.ts', () => {
@@ -69,6 +71,41 @@ describe('paths.ts', () => {
     it('normalizes slashes and redundant separators', () => {
       const dirty = 'foo//bar///baz.txt'
       expect(sanitizePath(dirty)).toBe(path.normalize('foo/bar/baz.txt'))
+    })
+  })
+
+  describe('pathsEqual', () => {
+    it('matches the same directory written different ways', () => {
+      expect(pathsEqual('/projects/app', '/projects/app/')).toBe(true)
+      expect(pathsEqual('/projects/app', '/projects/nested/../app')).toBe(true)
+    })
+
+    it('does not match different directories', () => {
+      expect(pathsEqual('/projects/app', '/projects/app-tools')).toBe(false)
+    })
+
+    it('folds case only where the filesystem does', () => {
+      const expected = process.platform === 'win32'
+      expect(pathsEqual('/Projects/App', '/projects/app')).toBe(expected)
+    })
+  })
+
+  describe('containsPath', () => {
+    it('is true for a directory nested inside the root', () => {
+      expect(containsPath('/projects/app', '/projects/app/src')).toBe(true)
+      expect(containsPath('/projects/app', '/projects/app/src/deep/file.ts')).toBe(true)
+    })
+
+    it('is false for the root itself', () => {
+      expect(containsPath('/projects/app', '/projects/app')).toBe(false)
+    })
+
+    it('is false for a sibling sharing a name prefix', () => {
+      expect(containsPath('/projects/app', '/projects/app-tools')).toBe(false)
+    })
+
+    it('is false when the arguments are the other way round', () => {
+      expect(containsPath('/projects/app/src', '/projects/app')).toBe(false)
     })
   })
 })

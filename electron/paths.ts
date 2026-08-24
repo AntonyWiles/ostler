@@ -28,6 +28,32 @@ export function isWatchedProject(filePath: string, projectPaths: string[]): bool
 }
 
 /**
+ * Case-folds for comparison on Windows only, because its filesystems are
+ * case-insensitive: `C:\Repo` and `c:\repo` are one directory, and treating
+ * them as two would let the same folder be registered twice.
+ *
+ * Deliberately separate from `isWithinRoot`, which stays an exact-match
+ * containment check for validating attacker-influenced paths.
+ */
+function comparablePath(inputPath: string): string {
+  const resolved = normalizeAndResolve(inputPath)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+/** True when both inputs name the same directory. */
+export function pathsEqual(left: string, right: string): boolean {
+  return comparablePath(left) === comparablePath(right)
+}
+
+/** True when `candidate` sits strictly inside `root` (equal paths are false). */
+export function containsPath(root: string, candidate: string): boolean {
+  const comparableRoot = comparablePath(root)
+  const comparableCandidate = comparablePath(candidate)
+  if (comparableRoot === comparableCandidate) return false
+  return comparableCandidate.startsWith(comparableRoot + path.sep)
+}
+
+/**
  * Removes null bytes and normalizes the path.
  */
 export function sanitizePath(inputPath: string): string {

@@ -229,12 +229,18 @@ function registerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.REMOVE_PROJECT, async (_event, id: string) => {
     try {
+      const project = configStore.getProjects().find((item) => item.id === id)
       fileWatcher.stopWatching(id)
       gitReader.stopMonitoring(id)
       harnessService.stopMonitoring(id)
       trackedHarnessSessions.delete(id)
+      // Unregister our worktrees from the project's repository first: once the
+      // project is out of the config, Nexus no longer knows where to find them
+      // and they linger in `git worktree list` pointing at a data directory
+      // nothing tracks any more.
+      const retainedBranches = project ? await harnessService.releaseProjectWorktrees(project) : []
       configStore.removeProject(id)
-      return { ok: true, value: undefined }
+      return { ok: true, value: { retainedBranches } }
     } catch (e) {
       return { ok: false, error: String(e) }
     }
@@ -929,7 +935,7 @@ function registerHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.REFRESH_IMPROVEMENT_REVIEW, async (_event, projectId: string) => {
     try {
       const project = getProject(projectId)
-      return { ok: true, value: await improvementReviewService.refresh(project) }
+      return { ok: true, value: await improvementReviewService.refresh(project, 'manual') }
     } catch (e) {
       return { ok: false, error: String(e) }
     }
@@ -2091,16 +2097,12 @@ app.whenReady().then(async () => {
               })
             )
         },
-        knowledge: database
+        // Knowledge excerpts quote the project's own files and are supplied
+        // through the separate project-content callback below, so only a
+        // review the user explicitly asked for can send them.
+        knowledgeDocumentCount: database
           .getProjectKnowledge(project.id)
-          .filter((item) => item.status !== 'rejected')
-          .map(({ relativePath, modifiedAt, status, feedback, content }) => ({
-            relativePath,
-            modifiedAt,
-            status,
-            feedback,
-            excerpt: content.slice(0, 1500)
-          })),
+          .filter((item) => item.status !== 'rejected').length,
         execution: {
           activeSessions: harness.activeSessions.length,
           reviewSessions: harness.reviewSessions.length,
@@ -2109,7 +2111,19 @@ app.whenReady().then(async () => {
             .length
         }
       }
-    }
+    },
+    (project) => ({
+      knowledge: database
+        .getProjectKnowledge(project.id)
+        .filter((item) => item.status !== 'rejected')
+        .map(({ relativePath, modifiedAt, status, feedback, content }) => ({
+          relativePath,
+          modifiedAt,
+          status,
+          feedback,
+          excerpt: content.slice(0, 1500)
+        }))
+    })
   )
   harnessHttpServer = new HarnessHttpServer(
     () => configStore.getProjects(),

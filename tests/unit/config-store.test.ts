@@ -92,6 +92,73 @@ describe('config-store.ts', () => {
     expect(() => store.addProject(invalidPath, 'Invalid')).toThrow(/Project path does not exist/)
   })
 
+  it('normalizes a project path before storing it', () => {
+    const store = new ConfigStore(configFilePath)
+    const testProjectPath = path.join(tempDir, 'tidy-project')
+    fs.mkdirSync(testProjectPath)
+
+    const project = store.addProject(path.join(testProjectPath, 'src', '..', '.'), 'Tidy')
+
+    // Path validation elsewhere compares against this stored string, so it
+    // has to be the resolved form rather than whatever shape came in.
+    expect(project.path).toBe(path.resolve(testProjectPath))
+  })
+
+  it('rejects a file as a project path', () => {
+    const store = new ConfigStore(configFilePath)
+    const filePath = path.join(tempDir, 'a-file.txt')
+    fs.writeFileSync(filePath, 'not a project')
+
+    expect(() => store.addProject(filePath, 'File')).toThrow(/not a directory/)
+  })
+
+  it('rejects the same folder twice', () => {
+    const store = new ConfigStore(configFilePath)
+    const testProjectPath = path.join(tempDir, 'my-project')
+    fs.mkdirSync(testProjectPath)
+    store.addProject(testProjectPath, 'My Project')
+
+    expect(() => store.addProject(testProjectPath, 'My Project Again')).toThrow(
+      /already being watched as "My Project"/
+    )
+    expect(store.getProjects()).toHaveLength(1)
+  })
+
+  it('rejects a folder nested inside an existing project', () => {
+    const store = new ConfigStore(configFilePath)
+    const parentPath = path.join(tempDir, 'parent')
+    const childPath = path.join(parentPath, 'packages', 'child')
+    fs.mkdirSync(childPath, { recursive: true })
+    store.addProject(parentPath, 'Parent')
+
+    expect(() => store.addProject(childPath, 'Child')).toThrow(/is inside "Parent"/)
+    expect(store.getProjects()).toHaveLength(1)
+  })
+
+  it('rejects a folder that contains an existing project', () => {
+    const store = new ConfigStore(configFilePath)
+    const parentPath = path.join(tempDir, 'parent')
+    const childPath = path.join(parentPath, 'packages', 'child')
+    fs.mkdirSync(childPath, { recursive: true })
+    store.addProject(childPath, 'Child')
+
+    expect(() => store.addProject(parentPath, 'Parent')).toThrow(/contains "Child"/)
+    expect(store.getProjects()).toHaveLength(1)
+  })
+
+  it('allows sibling folders that merely share a name prefix', () => {
+    const store = new ConfigStore(configFilePath)
+    const first = path.join(tempDir, 'app')
+    const second = path.join(tempDir, 'app-tools')
+    fs.mkdirSync(first)
+    fs.mkdirSync(second)
+
+    store.addProject(first, 'App')
+    store.addProject(second, 'App Tools')
+
+    expect(store.getProjects()).toHaveLength(2)
+  })
+
   it('throws error when updating non-existent project id', () => {
     const store = new ConfigStore(configFilePath)
     expect(() => store.updateProject('unknown-id', { notes: 'test' })).toThrow(

@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
 import { NexusConfig, NexusConfigUpdate, WatchedProject, DEFAULT_CONFIG } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
+import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
 const PROJECT_COLORS = [
   '#3b82f6', // blue
@@ -185,8 +186,33 @@ export class ConfigStore {
    * @returns The created WatchedProject.
    */
   public addProject(projectPath: string, name: string): WatchedProject {
-    if (!fs.existsSync(projectPath)) {
-      throw new Error(`Project path does not exist: ${projectPath}`)
+    const resolvedPath = normalizeAndResolve(sanitizePath(projectPath))
+
+    if (!fs.existsSync(resolvedPath)) {
+      throw new Error(`Project path does not exist: ${resolvedPath}`)
+    }
+    if (!fs.statSync(resolvedPath).isDirectory()) {
+      throw new Error(`Project path is not a directory: ${resolvedPath}`)
+    }
+
+    // Overlapping roots would give one directory two project IDs, two
+    // watchers, and two independent harness state directories, with nothing
+    // in the UI to tell the copies apart.
+    for (const existing of this.config.projects) {
+      const existingPath = normalizeAndResolve(existing.path)
+      if (pathsEqual(existingPath, resolvedPath)) {
+        throw new Error(`This folder is already being watched as "${existing.name}".`)
+      }
+      if (containsPath(existingPath, resolvedPath)) {
+        throw new Error(
+          `This folder is inside "${existing.name}" (${existing.path}), which is already being watched. Remove that project first, or pick a folder outside it.`
+        )
+      }
+      if (containsPath(resolvedPath, existingPath)) {
+        throw new Error(
+          `This folder contains "${existing.name}" (${existing.path}), which is already being watched. Remove that project first, or pick a folder that does not contain it.`
+        )
+      }
     }
 
     const color = PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
@@ -194,7 +220,7 @@ export class ConfigStore {
     const newProject: WatchedProject = {
       id: uuidv4(),
       name,
-      path: projectPath,
+      path: resolvedPath,
       color,
       enabled: true,
       customIgnorePatterns: [],

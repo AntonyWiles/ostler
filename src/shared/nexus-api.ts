@@ -32,6 +32,15 @@ export interface WatchedProject {
   harnessToken: string
 }
 
+export interface ProjectRemoval {
+  /**
+   * `nexus/session/*` branches left in the project's own repository after its
+   * worktrees were unregistered. Removing a project never deletes commits an
+   * agent authored, so the UI reports these rather than silently dropping them.
+   */
+  retainedBranches: string[]
+}
+
 // ─── Watcher Types ──────────────────────────────────────────────────────────
 
 export type FileChangeType = 'add' | 'change' | 'unlink' | 'addDir' | 'unlinkDir'
@@ -934,7 +943,7 @@ export interface NexusAPI {
   // --- Projects ---
   getProjects(): Promise<Result<WatchedProject[]>>
   addProject(path: string, name: string): Promise<Result<WatchedProject>>
-  removeProject(id: string): Promise<Result<void>>
+  removeProject(id: string): Promise<Result<ProjectRemoval>>
   updateProject(id: string, updates: Partial<WatchedProject>): Promise<Result<WatchedProject>>
   browseForFolder(): Promise<Result<string | null>>
 
@@ -1210,7 +1219,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     model: 'gpt-4o',
     maxTokens: 4096,
     temperature: 0.7,
-    improvementReviewEnabled: true,
+    // Off by default: this is the only scheduler that sends anything to an
+    // AI provider without the user asking for it, so it is opt-in.
+    improvementReviewEnabled: false,
     improvementReviewIntervalMs: 15 * 60 * 1000,
     systemPrompt: `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
   },

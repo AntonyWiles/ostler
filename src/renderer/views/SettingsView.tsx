@@ -170,6 +170,7 @@ export function SettingsView() {
   const [hermesTestResult, setHermesTestResult] = useState<string | null>(null)
   const [hermesFolderResult, setHermesFolderResult] = useState<string | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
+  const [configNotice, setConfigNotice] = useState<string | null>(null)
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
   const [pendingProjectName, setPendingProjectName] = useState('')
@@ -260,10 +261,25 @@ export function SettingsView() {
   }
 
   const handleRemoveProject = async (id: string) => {
-    if (confirm('Are you sure you want to remove this project? This will not delete any files.')) {
-      await window.nexusAPI.removeProject(id)
-      loadData()
+    const confirmed = confirm(
+      'Remove this project from Nexus?\n\n' +
+        'Your project files are not deleted. Any agent session workspaces Nexus created are unregistered from the repository, but the branches holding their commits stay in your repo.'
+    )
+    if (!confirmed) return
+
+    setConfigError(null)
+    setConfigNotice(null)
+    const result = await window.nexusAPI.removeProject(id)
+    if (!result.ok) {
+      setConfigError(result.error)
+      return
     }
+    if (result.value.retainedBranches.length > 0) {
+      setConfigNotice(
+        `Project removed. Agent work remains in your repository on: ${result.value.retainedBranches.join(', ')}. Delete these with "git branch -D" once you no longer need them.`
+      )
+    }
+    loadData()
   }
 
   const handleToggleProject = async (project: WatchedProject) => {
@@ -373,6 +389,7 @@ export function SettingsView() {
       <header className="nexus-settings-header">
         <h1>Settings</h1>
         {configError && <p className="nexus-settings-config-error">{configError}</p>}
+        {configNotice && <p className="nexus-settings-config-notice">{configNotice}</p>}
       </header>
 
       <nav className="nexus-settings-tabs">
@@ -617,6 +634,50 @@ export function SettingsView() {
                 />
               </div>
             </div>
+
+            <div className="nexus-settings-form-group nexus-settings-switch-group">
+              <label>Scheduled Improvement Reviews</label>
+              <label className="nexus-settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={config.ai?.improvementReviewEnabled ?? false}
+                  onChange={(e) =>
+                    void saveConfig({ ai: { improvementReviewEnabled: e.target.checked } })
+                  }
+                />
+                <span className="nexus-settings-slider"></span>
+              </label>
+            </div>
+            <p className="nexus-settings-help-text">
+              When on, Nexus sends each enabled project&apos;s recent activity — changed file
+              paths, commit messages and authors, and planning items — to the AI provider above
+              on a timer, with no further prompting. This is the only feature that contacts a
+              provider on its own. Reviews you request from a project&apos;s Improvements panel
+              additionally include excerpts of that project&apos;s indexed documents; scheduled
+              reviews never do.
+            </p>
+
+            {config.ai?.improvementReviewEnabled && (
+              <div className="nexus-settings-form-group">
+                <label>
+                  Review Interval:{' '}
+                  {Math.round((config.ai?.improvementReviewIntervalMs ?? 900000) / 60000)} minutes
+                </label>
+                <input
+                  type="number"
+                  min={15}
+                  value={Math.round((config.ai?.improvementReviewIntervalMs ?? 900000) / 60000)}
+                  onChange={(e) =>
+                    void saveConfig({
+                      ai: {
+                        improvementReviewIntervalMs:
+                          Math.max(15, parseInt(e.target.value, 10) || 15) * 60000
+                      }
+                    })
+                  }
+                />
+              </div>
+            )}
 
             <div className="nexus-settings-form-group">
               <label>System Prompt</label>

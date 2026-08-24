@@ -74,8 +74,8 @@ describe('ImprovementReviewService', () => {
       () => undefined
     )
 
-    const first = await service.refresh(project)
-    const second = await service.refresh(project)
+    const first = await service.refresh(project, 'scheduled')
+    const second = await service.refresh(project, 'scheduled')
 
     expect(chat).toHaveBeenCalledTimes(1)
     expect(second.generatedAt).toBe(first.generatedAt)
@@ -152,5 +152,119 @@ describe('ImprovementReviewService', () => {
       )
     ).toBe(true)
     expect(fs.existsSync(project.path)).toBe(false)
+  })
+
+  const reviewingService = (dataDir: string, config: NexusConfig) =>
+    new ImprovementReviewService(
+      dataDir,
+      database as never,
+      () => config,
+      () => undefined,
+      () => ({ planning: { goals: [] } }),
+      () => ({ knowledge: [{ relativePath: 'README.md', excerpt: 'SECRET-DOCUMENT-BODY' }] })
+    )
+
+  const configuredAI = (): NexusConfig => {
+    const config: NexusConfig = structuredClone(DEFAULT_CONFIG)
+    config.ai.provider = 'openai'
+    config.ai.apiKey = 'runtime-key'
+    return config
+  }
+
+  const respondOnce = (summary = 'Review') =>
+    chat.mockReturnValue(
+      (async function* () {
+        yield JSON.stringify({ summary, suggestions: [] })
+      })()
+    )
+
+  /** The evidence JSON the provider was actually sent on call `index`. */
+  const promptFor = (index: number) => String(chat.mock.calls[index][0][1].content)
+
+  it('never sends project file excerpts on a scheduled review', async () => {
+    respondOnce()
+    const service = reviewingService(tempDir(), configuredAI())
+
+    await service.refresh(project, 'scheduled')
+
+    expect(chat).toHaveBeenCalledTimes(1)
+    const prompt = promptFor(0)
+    expect(prompt).not.toContain('SECRET-DOCUMENT-BODY')
+    expect(prompt).not.toContain('README.md')
+    // The rest of the evidence still goes, so the review is still useful.
+    expect(prompt).toContain('planning')
+  })
+
+  it('sends project file excerpts on a review the user asked for', async () => {
+    respondOnce()
+    const service = reviewingService(tempDir(), configuredAI())
+
+    await service.refresh(project, 'manual')
+
+    expect(promptFor(0)).toContain('SECRET-DOCUMENT-BODY')
+  })
+
+  it('regenerates every time the user asks, even with unchanged evidence', async () => {
+    respondOnce()
+    const service = reviewingService(tempDir(), configuredAI())
+
+    await service.refresh(project, 'manual')
+    respondOnce()
+    await service.refresh(project, 'manual')
+
+    // A refresh button that silently does nothing would be worse than the
+    // extra call - the user is asking for a fresh look at the documents.
+    expect(chat).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a manual review in place when the scheduler next runs unchanged', async () => {
+    respondOnce('Manual review with documents')
+    const service = reviewingService(tempDir(), configuredAI())
+    const manual = await service.refresh(project, 'manual')
+
+    const afterSchedule = await service.refresh(project, 'scheduled')
+
+    // The fingerprint covers only the scheduled evidence, so an unattended
+    // run sees no change and does not overwrite the richer manual review.
+    expect(chat).toHaveBeenCalledTimes(1)
+    expect(afterSchedule.summary).toBe('Manual review with documents')
+    expect(afterSchedule.generatedAt).toBe(manual.generatedAt)
+  })
+
+  it('does not schedule anything while improvement reviews are disabled', async () => {
+    vi.useFakeTimers()
+    try {
+      respondOnce()
+      const config = configuredAI()
+      expect(config.ai.improvementReviewEnabled).toBe(false)
+      const service = reviewingService(tempDir(), config)
+
+      service.start([project])
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+
+      expect(chat).not.toHaveBeenCalled()
+      service.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('schedules reviews once the user opts in', async () => {
+    vi.useFakeTimers()
+    try {
+      respondOnce()
+      const config = configuredAI()
+      config.ai.improvementReviewEnabled = true
+      const service = reviewingService(tempDir(), config)
+
+      service.start([project])
+      await vi.advanceTimersByTimeAsync(config.ai.improvementReviewIntervalMs + 1000)
+
+      expect(chat).toHaveBeenCalledTimes(1)
+      expect(promptFor(0)).not.toContain('SECRET-DOCUMENT-BODY')
+      service.stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
