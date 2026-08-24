@@ -1,4 +1,4 @@
-import simpleGit, { SimpleGit } from 'simple-git'
+import simpleGit, { SimpleGit, DiffResult } from 'simple-git'
 import * as fs from 'fs'
 import type { GitProjectState, GitCommit, WatchedProject } from '@shared/nexus-api'
 
@@ -8,6 +8,9 @@ interface ProjectState {
   interval: NodeJS.Timeout | null
 }
 
+// Requests per-commit diff stats so filesChanged/insertions/deletions are populated.
+const STAT_LOG_OPTION = { '--stat': null } as unknown as Record<string, string | number>
+
 /**
  * Helper to map simple-git commit object to GitCommit
  */
@@ -16,6 +19,7 @@ function mapToGitCommit(c: {
   message: string
   author_name: string
   date: string
+  diff?: DiffResult | null
 }): GitCommit {
   return {
     hash: c.hash,
@@ -23,9 +27,9 @@ function mapToGitCommit(c: {
     message: c.message,
     author: c.author_name,
     date: c.date,
-    filesChanged: 0,
-    insertions: 0,
-    deletions: 0
+    filesChanged: c.diff?.changed ?? c.diff?.files.length ?? 0,
+    insertions: c.diff?.insertions ?? 0,
+    deletions: c.diff?.deletions ?? 0
   }
 }
 
@@ -89,10 +93,10 @@ export class GitReaderService {
         const currentIsRepo = await git.checkIsRepo()
         if (!currentIsRepo) return
 
-        let options: Record<string, string | number> = { maxCount: 20 }
+        let options: Record<string, string | number> = { maxCount: 20, ...STAT_LOG_OPTION }
         const state = this.projects.get(project.id)
         if (state && state.lastKnownHash) {
-          options = { from: state.lastKnownHash, to: 'HEAD' }
+          options = { from: state.lastKnownHash, to: 'HEAD', ...STAT_LOG_OPTION }
         }
 
         const log = await git.log(options)
@@ -211,7 +215,7 @@ export class GitReaderService {
     let recentCommits: GitCommit[] = []
     let lastCommit: GitCommit | null = null
     try {
-      const log = await git.log({ maxCount: maxCommits })
+      const log = await git.log({ maxCount: maxCommits, ...STAT_LOG_OPTION })
       recentCommits = log.all.map(mapToGitCommit)
       if (recentCommits.length > 0) {
         lastCommit = recentCommits[0]
@@ -252,7 +256,7 @@ export class GitReaderService {
       const isRepo = await state.git.checkIsRepo()
       if (!isRepo) return []
 
-      const log = await state.git.log({ maxCount: limit })
+      const log = await state.git.log({ maxCount: limit, ...STAT_LOG_OPTION })
       return log.all.map(mapToGitCommit)
     } catch {
       return []

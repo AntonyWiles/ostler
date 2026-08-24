@@ -9,6 +9,7 @@ import type {
   CreatePlanningWorkItemInput,
   EventQuery,
   ExportOptions,
+  GitCommit,
   NexusConfigUpdate,
   PlanningPriority,
   PlanningWorkItem,
@@ -42,15 +43,29 @@ import {
   readWorkspaceFile,
   writeWorkspaceFile
 } from './services/code-workspace-service'
+import { NotificationService } from './services/notification-service'
 import * as fs from 'fs'
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
 let mainWindow: BrowserWindow | null = null
+let notificationService: NotificationService
 const commandRunner = new CommandRunner()
+// Tracks each project's currently-active harness sessions (id -> title) so the
+// harness monitor loop can detect start/end transitions to notify on.
+const trackedHarnessSessions = new Map<string, Map<string, string>>()
+// Code tab command runs the user explicitly cancelled, so their non-zero exit
+// isn't reported as a build failure.
+const cancelledCommandRuns = new Set<string>()
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
+
+// Required for Windows to route Notification API toasts to this app instead of
+// silently dropping them (unpackaged/dev builds have no shortcut-derived AUMID).
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.nexus.dashboard')
+}
 
 // Initialize paths and services only after Electron is ready. This avoids
 // touching app-managed paths while the Electron package is still booting.
@@ -127,19 +142,9 @@ function startServices(): void {
     // Git reader
     if (config.git.enabled) {
       gitReader
-        .startMonitoring(project, config.git.pollIntervalMs, (projectId, commits) => {
-          for (const commit of commits) {
-            database.insertGitEvent(projectId, {
-              ...commit,
-              branch: ''
-            })
-          }
-          mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-            projectId,
-            field: 'git',
-            data: null
-          })
-        })
+        .startMonitoring(project, config.git.pollIntervalMs, (_projectId, commits) =>
+          handleNewGitCommits(project, commits)
+        )
         .catch((err) => console.error(`Git monitoring error for ${project.name}:`, err))
     }
 
@@ -193,14 +198,8 @@ function registerHandlers(): void {
       const config = configStore.get()
       fileWatcher.startWatching(project, config.watcher.ignorePatterns, config.watcher.debounceMs)
       if (config.git.enabled) {
-        await gitReader.startMonitoring(
-          project,
-          config.git.pollIntervalMs,
-          (projectId, commits) => {
-            for (const commit of commits) {
-              database.insertGitEvent(projectId, { ...commit, branch: '' })
-            }
-          }
+        await gitReader.startMonitoring(project, config.git.pollIntervalMs, (_projectId, commits) =>
+          handleNewGitCommits(project, commits)
         )
       }
       if (config.harness.enabled) {
@@ -218,6 +217,7 @@ function registerHandlers(): void {
       fileWatcher.stopWatching(id)
       gitReader.stopMonitoring(id)
       harnessService.stopMonitoring(id)
+      trackedHarnessSessions.delete(id)
       configStore.removeProject(id)
       return { ok: true, value: undefined }
     } catch (e) {
@@ -1814,6 +1814,15 @@ function registerHandlers(): void {
               data: '',
               exitCode
             })
+            if (exitCode !== 0 && !cancelledCommandRuns.delete(runId)) {
+              const project = configStore.getProjects().find((item) => item.id === projectId)
+              notificationService.notify(
+                'build_failure',
+                'Command failed',
+                `"${command}" exited with code ${exitCode}${project ? ` — ${project.name}` : ''}`,
+                projectId
+              )
+            }
           }
         )
         return { ok: true, value: undefined }
@@ -1825,6 +1834,7 @@ function registerHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.CODE_CANCEL_COMMAND, async (_event, runId: string) => {
     try {
+      cancelledCommandRuns.add(runId)
       commandRunner.cancel(runId)
       return { ok: true, value: undefined }
     } catch (e) {
@@ -1859,6 +1869,7 @@ function startHarnessMonitoring(project: WatchedProject): void {
     project,
     harnessConfig.pollIntervalMs,
     (projectId, state) => {
+      notifyHarnessSessionChanges(project, state.activeSessions)
       mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,
         field: 'harness',
@@ -1879,6 +1890,60 @@ function validateProjectRelativePath(project: WatchedProject, relativePath: stri
     throw new Error('Path is outside the watched project')
   }
   return safeRelativePath
+}
+
+function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): void {
+  for (const commit of commits) {
+    database.insertGitEvent(project.id, { ...commit, branch: '' })
+  }
+
+  const threshold = configStore.get().notifications.largeChangesetThreshold
+  for (const commit of commits) {
+    if (commit.filesChanged >= threshold) {
+      notificationService.notify(
+        'large_changeset',
+        'Large changeset detected',
+        `${commit.filesChanged} files changed in "${commit.message.slice(0, 80)}" — ${project.name}`,
+        project.id
+      )
+    }
+  }
+
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: project.id,
+    field: 'git',
+    data: null
+  })
+}
+
+function notifyHarnessSessionChanges(
+  project: WatchedProject,
+  activeSessions: { id: string; title: string }[]
+): void {
+  const previous = trackedHarnessSessions.get(project.id) ?? new Map<string, string>()
+  const current = new Map<string, string>()
+  for (const session of activeSessions) {
+    current.set(session.id, session.title)
+    if (!previous.has(session.id)) {
+      notificationService.notify(
+        'agent_session_start',
+        'Agent session started',
+        `${session.title} — ${project.name}`,
+        project.id
+      )
+    }
+  }
+  for (const [sessionId, title] of previous) {
+    if (!current.has(sessionId)) {
+      notificationService.notify(
+        'agent_session_end',
+        'Agent session ended',
+        `${title} — ${project.name}`,
+        project.id
+      )
+    }
+  }
+  trackedHarnessSessions.set(project.id, current)
 }
 
 function notifyHarnessState(project: WatchedProject): void {
@@ -2040,6 +2105,7 @@ app.whenReady().then(async () => {
 
   registerHandlers()
   mainWindow = createWindow()
+  notificationService = new NotificationService(() => configStore.get(), mainWindow)
   startServices()
 
   if (isSmokeTest) {
