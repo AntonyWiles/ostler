@@ -897,6 +897,56 @@ export function ProjectDetailView() {
     )
   }
 
+  const buildSessionPrompt = (
+    port: number,
+    session: { id: string; token: string; workspace: { worktreePath: string } | null },
+    task: { title: string; details: string | null }
+  ): string =>
+    (session.workspace
+      ? ''
+      : 'This project is not a Git repo, so there is no isolated workspace - use the Code tab, working directly in the project.\n\n') +
+    `Base URL: ${buildHarnessBaseUrl(port, id!)}\n` +
+    `\nAuthorization header:\nBearer ${session.token}\n\n` +
+    `You are session ${session.id}. Your assigned task is reserved for you:\n` +
+    `Task: ${task.title}\n` +
+    (task.details ? `Details: ${task.details}\n` : '') +
+    `\nFIRST ACTION — REQUIRED BEFORE STARTING WORK:\n` +
+    `Run this command now:\n` +
+    `curl.exe -fsS -H "Authorization: Bearer ${session.token}" "${buildHarnessBaseUrl(port, id!)}/help"\n\n` +
+    `Do not inspect files or begin the task until that request succeeds. The successful request claims your reserved task and returns the harness API contract. If it fails, stop and report the connection error instead of working outside Nexus.\n\n` +
+    `This session already exists. Never call POST /session/start, and do not create or claim a task yourself.\n` +
+    `Work only on the assigned task. When finished, commit your changes, run relevant verification, then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
+    (session.workspace
+      ? `You are already in the isolated working directory. Do all work here, not in the real project.`
+      : `Work in the project directory directly.`)
+
+  /**
+   * Re-derives the one-time launch prompt for a session that is already
+   * starting/claimed. The prompt itself is never persisted - only shown once
+   * in `startedSessionPrompt` - so if the human navigates away, reloads, or
+   * simply loses the copy, this is the only way back to it. The session's
+   * token is still valid and still in harness state, so nothing here is
+   * regenerated - it's the exact same credential the agent should use.
+   */
+  const resumeSessionPrompt = async (
+    session: { id: string; token: string; workspace: { worktreePath: string } | null },
+    task: { title: string; details: string | null }
+  ) => {
+    setHarnessError(null)
+    const configResult = await window.nexusAPI.getConfig()
+    if (!configResult.ok) {
+      setHarnessError(`Failed to read harness settings: ${configResult.error}`)
+      return
+    }
+    const port = configResult.value.harness.port
+    if (!isHarnessPort(port)) {
+      setHarnessError('Harness API has an invalid port. Set a port from 1 to 65535 in Settings.')
+      return
+    }
+    setHarnessPort(port)
+    setStartedSessionPrompt(buildSessionPrompt(port, session, task))
+  }
+
   /**
    * Creates the session first, then hands back a prompt meant to be pasted
    * into the Code tab's command runner (pointed at the session's isolated
@@ -944,33 +994,13 @@ export function ProjectDetailView() {
         return
       }
       const session = startResult.value
-      let workspaceNote = ''
       if (session.workspace) {
         openCodeWorkspace({
           label: `${session.title} (${session.workspace.slotId})`,
           path: session.workspace.worktreePath
         })
-      } else {
-        workspaceNote =
-          'This project is not a Git repo, so there is no isolated workspace - use the Code tab, working directly in the project.\n\n'
       }
-      setStartedSessionPrompt(
-        workspaceNote +
-          `Base URL: ${buildHarnessBaseUrl(port, id!)}\n` +
-          `\nAuthorization header:\nBearer ${session.token}\n\n` +
-          `You are session ${session.id}. Your assigned task is reserved for you:\n` +
-          `Task: ${task.title}\n` +
-          (task.details ? `Details: ${task.details}\n` : '') +
-          `\nFIRST ACTION — REQUIRED BEFORE STARTING WORK:\n` +
-          `Run this command now:\n` +
-          `curl.exe -fsS -H "Authorization: Bearer ${session.token}" "${buildHarnessBaseUrl(port, id!)}/help"\n\n` +
-          `Do not inspect files or begin the task until that request succeeds. The successful request claims your reserved task and returns the harness API contract. If it fails, stop and report the connection error instead of working outside Nexus.\n\n` +
-          `This session already exists. Never call POST /session/start, and do not create or claim a task yourself.\n` +
-          `Work only on the assigned task. When finished, commit your changes, run relevant verification, then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
-          (session.workspace
-            ? `You are already in the isolated working directory. Do all work here, not in the real project.`
-            : `Work in the project directory directly.`)
-      )
+      setStartedSessionPrompt(buildSessionPrompt(port, session, task))
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to start sandboxed session')
@@ -990,6 +1020,18 @@ export function ProjectDetailView() {
     return harnessState?.reviewSessions.some((session) => session.id === harnessTask.claimedBy)
       ? 'review'
       : 'done'
+  }
+  const hasAvailableHandoff = (task: PlanningWorkItem): boolean => {
+    if (!task.linkedHarnessTaskId) return false
+    const harnessTask = harnessState?.taskQueue.find(
+      (candidate) => candidate.id === task.linkedHarnessTaskId
+    )
+    return (
+      !!harnessTask &&
+      harnessTask.status === 'pending' &&
+      !harnessTask.reservedBy &&
+      !harnessTask.claimedBy
+    )
   }
   const canDeletePlanningTask = (task: PlanningWorkItem): boolean => {
     if (!task.linkedHarnessTaskId) return true
@@ -1750,7 +1792,7 @@ export function ProjectDetailView() {
                                 ▶
                               </button>
                             )}
-                          {task.linkedHarnessTaskId && (
+                          {hasAvailableHandoff(task) && (
                             <button
                               title="Copy prompt and token"
                               aria-label={`Copy agent handoff for ${task.title}`}
@@ -2668,9 +2710,19 @@ export function ProjectDetailView() {
                                 </button>
                               )}
                               {stage === 'starting' && (
-                                <span>Prompt created · waiting for first agent connection</span>
+                                <>
+                                  <span>Waiting for first agent connection</span>
+                                  {session && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void resumeSessionPrompt(session, task)}
+                                    >
+                                      Show prompt again
+                                    </button>
+                                  )}
+                                </>
                               )}
-                              {stage === 'claimed' && (
+                              {(stage === 'starting' || stage === 'claimed') && (
                                 <button
                                   type="button"
                                   disabled={harnessBusy}
@@ -3639,6 +3691,13 @@ export function ProjectDetailView() {
           const queuePosition = executionTask
             ? runnableHarnessTasks.findIndex((item) => item.id === executionTask.id)
             : -1
+          const executionSession = executionTask
+            ? [...(harnessState?.activeSessions ?? []), ...reviewSessions].find(
+                (candidate) =>
+                  candidate.id === executionTask.claimedBy ||
+                  candidate.id === executionTask.reservedBy
+              )
+            : null
           return (
             <div
               className="nexus-agent-task-menu"
@@ -3733,6 +3792,16 @@ export function ProjectDetailView() {
                       ⧉ Copy prompt + token
                     </button>
                   )}
+                  {stage === 'starting' && executionSession && (
+                    <button
+                      onClick={() => {
+                        setAgentTaskMenu(null)
+                        void resumeSessionPrompt(executionSession, executionTask)
+                      }}
+                    >
+                      ⧉ Show prompt again
+                    </button>
+                  )}
                   {stage === 'queued' && queuePosition === 0 && (
                     <button
                       disabled={workspaceSlotsFull}
@@ -3813,7 +3882,7 @@ export function ProjectDetailView() {
                       × Cancel task
                     </button>
                   )}
-                  {stage === 'claimed' && (
+                  {(stage === 'starting' || stage === 'claimed') && (
                     <button
                       className="danger"
                       onClick={() => {

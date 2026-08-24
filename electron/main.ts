@@ -1841,7 +1841,7 @@ function registerHandlers(): void {
  */
 function assertCodeWorkspaceRoot(projectId: string, rootPath: string): void {
   const project = getProject(projectId)
-  const harnessRoot = join(dataDir, 'harness', projectId)
+  const harnessRoot = harnessService.getProjectWorkspaceRoot(projectId)
   if (!isWithinRoot(rootPath, project.path) && !isWithinRoot(rootPath, harnessRoot)) {
     throw new Error('Workspace root is not part of this project')
   }

@@ -1429,6 +1429,16 @@ export class HarnessService {
     fs.renameSync(tempPath, statePath)
   }
 
+  /**
+   * The per-project directory under dataDir/harness, keyed by a hash of the
+   * project id rather than the id itself. Callers that need to validate a
+   * workspace path (e.g. the Code tab's IPC handlers) must use this instead
+   * of reconstructing dataDir/harness/<projectId>, which does not exist.
+   */
+  getProjectWorkspaceRoot(projectId: string): string {
+    return this.projectDir(projectId)
+  }
+
   private projectDir(projectId: string): string {
     const key = createHash('sha256').update(projectId).digest('hex')
     return path.join(this.root, key)
