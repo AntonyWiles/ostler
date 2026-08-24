@@ -594,7 +594,7 @@ export class HarnessService {
     if (freshness.dirty) {
       throw new Error('Commit or stash the human checkout first. Nexus will not import uncommitted changes.')
     }
-    if (freshness.relationship === 'equal' || freshness.relationship === 'control-ahead') {
+    if (freshness.relationship === 'equal') {
       return this.getWorkspaceComparison(project)
     }
     const controlGit = simpleGit(controlPath)
@@ -603,13 +603,31 @@ export class HarnessService {
     }
     const importRef = `refs/remotes/nexus-human/${freshness.branch}`
     await controlGit.fetch([project.path, `+refs/heads/${freshness.branch}:${importRef}`])
-    try {
-      await controlGit.merge([
-        '--no-ff',
+    if (freshness.relationship === 'control-ahead') {
+      await this.removeRedundantHumanImport(
+        project,
+        controlGit,
         importRef,
-        '-m',
-        `Import human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`
-      ])
+        freshness.branch,
+        freshness.commit
+      )
+      return this.getWorkspaceComparison(project)
+    }
+    try {
+      const controlIsAncestorOfHuman = await this.isAncestor(controlGit, 'nexus/control', importRef)
+      if (controlIsAncestorOfHuman) {
+        // A fast-forward keeps control on the exact human commit.  Using
+        // --no-ff here used to create a content-identical merge commit, which
+        // made the monitor permanently show "1 ahead" after an import.
+        await controlGit.merge(['--ff-only', importRef])
+      } else {
+        await controlGit.merge([
+          '--no-ff',
+          importRef,
+          '-m',
+          `Import human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`
+        ])
+      }
     } catch (error) {
       try {
         await controlGit.raw(['merge', '--abort'])
@@ -621,6 +639,61 @@ export class HarnessService {
       )
     }
     return this.getWorkspaceComparison(project)
+  }
+
+  private async isAncestor(
+    git: ReturnType<typeof simpleGit>,
+    ancestor: string,
+    descendant: string
+  ): Promise<boolean> {
+    try {
+      await git.raw(['merge-base', '--is-ancestor', ancestor, descendant])
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Removes the old, no-op merge shape created by versions that forced --no-ff
+   * during a fast-forward human import.  This is deliberately narrow: it only
+   * rewrites the private control branch when its sole extra commit is that
+   * synthetic import and it has the same tree as the human commit.
+   */
+  private async removeRedundantHumanImport(
+    project: WatchedProject,
+    git: ReturnType<typeof simpleGit>,
+    humanRef: string,
+    humanBranch: string,
+    humanCommit: string
+  ): Promise<void> {
+    const controlCommit = (await git.revparse(['nexus/control'])).trim()
+    const state = this.loadState(project.id)
+    if (state?.sessions.some((session) => session.workspace?.baseCommit === controlCommit)) return
+
+    const [aheadText, behindText] = (
+      await git.raw(['rev-list', '--left-right', '--count', `nexus/control...${humanRef}`])
+    )
+      .trim()
+      .split(/\s+/)
+    if (Number(aheadText) !== 1 || Number(behindText) !== 0) return
+
+    const [parentsText, subject, controlTree, humanTree] = await Promise.all([
+      git.raw(['show', '-s', '--format=%P', 'nexus/control']),
+      git.raw(['show', '-s', '--format=%s', 'nexus/control']),
+      git.revparse(['nexus/control^{tree}']),
+      git.revparse([`${humanRef}^{tree}`])
+    ])
+    const parents = parentsText.trim().split(/\s+/).filter(Boolean)
+    const expectedSubject = `Import human checkout: ${humanBranch} (${humanCommit.slice(0, 8)})`
+    const isSyntheticImport =
+      parents.length === 2 &&
+      parents.includes(humanCommit) &&
+      subject.trim() === expectedSubject &&
+      controlTree.trim() === humanTree.trim()
+    if (!isSyntheticImport) return
+
+    await git.reset(['--hard', humanRef])
   }
 
   /** Fetches origin only into the private control repository and never pushes. */

@@ -483,25 +483,70 @@ describe('harness-service.ts session workspaces', () => {
   })
 
   it('blocks agents until committed human work is explicitly imported into private control', async () => {
+    const humanGit = simpleGit(projectDir)
+    const sourceBranch = (await humanGit.branch()).current
+    const originPath = path.join(tempDir, 'human-origin.git')
+    await simpleGit().raw(['init', '--bare', originPath])
+    await humanGit.addRemote('origin', originPath)
+    await humanGit.push('origin', sourceBranch)
+
     const initial = await service.startSession(project, 'Initial agent', '')
     await service.discardSessionWorkspace(project, initial.id)
 
     fs.writeFileSync(path.join(projectDir, 'src', 'human.ts'), 'human change\n')
-    const humanGit = simpleGit(projectDir)
     await expect(service.startSession(project, 'Dirty agent', '')).rejects.toThrow(
       /uncommitted changes/
     )
     await humanGit.add('.')
     await humanGit.commit('human change')
+    await humanGit.push('origin', sourceBranch)
 
     await expect(service.startSession(project, 'Blocked agent', '')).rejects.toThrow(
       /Import it into the private control workspace/
     )
     await service.importHumanCheckoutIntoControl(project)
 
+    const comparison = await service.getWorkspaceComparison(project)
+    expect(comparison).toMatchObject({ relationship: 'equal', ahead: 0, behind: 0 })
+    expect(comparison.controlCommit).toBe(comparison.originCommit)
+
     const allowed = await service.startSession(project, 'Fresh agent', '')
     expect(allowed.workspace?.baseBranch).toBe('nexus/control')
     expect(fs.readFileSync(path.join(projectDir, 'src', 'human.ts'), 'utf8')).toBe('human change\n')
+  })
+
+  it('normalizes a legacy no-op human-import merge to the exact human commit', async () => {
+    const humanGit = simpleGit(projectDir)
+    const sourceBranch = (await humanGit.branch()).current
+    const originPath = path.join(tempDir, 'human-origin.git')
+    await simpleGit().raw(['init', '--bare', originPath])
+    await humanGit.addRemote('origin', originPath)
+    await humanGit.push('origin', sourceBranch)
+
+    const initial = await service.startSession(project, 'Initial agent', '')
+    await service.discardSessionWorkspace(project, initial.id)
+    const before = await service.getWorkspaceComparison(project)
+    const controlGit = simpleGit(before.controlPath!)
+
+    fs.writeFileSync(path.join(projectDir, 'src', 'human.ts'), 'human change\n')
+    await humanGit.add('.')
+    await humanGit.commit('human change')
+    await humanGit.push('origin', sourceBranch)
+    const humanCommit = (await humanGit.revparse(['HEAD'])).trim()
+    const humanRef = `refs/remotes/nexus-human/${sourceBranch}`
+    await controlGit.fetch([projectDir, `+refs/heads/${sourceBranch}:${humanRef}`])
+    await controlGit.merge([
+      '--no-ff',
+      humanRef,
+      '-m',
+      `Import human checkout: ${sourceBranch} (${humanCommit.slice(0, 8)})`
+    ])
+
+    await service.importHumanCheckoutIntoControl(project)
+
+    const comparison = await service.getWorkspaceComparison(project)
+    expect(comparison).toMatchObject({ relationship: 'equal', ahead: 0, behind: 0 })
+    expect(comparison.controlCommit).toBe(humanCommit)
   })
 
   it("isolates an agent session's edits from the real project working tree", async () => {

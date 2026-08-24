@@ -172,9 +172,17 @@ export function ProjectDetailView() {
   }
   const importHumanCheckoutIntoControl = async () => {
     if (!id) return
+    const canNormalizeLegacyImport =
+      workspaceComparison?.relationship === 'ahead' &&
+      workspaceComparison.ahead === 1 &&
+      workspaceComparison.behind === 0 &&
+      workspaceComparison.changedFiles === 0 &&
+      workspaceComparison.humanRelationship === 'control-ahead'
     if (
       !confirm(
-        'Import committed work from your human checkout into Nexus private control?\n\nThis reads only committed changes, never touches your checkout, and may stop if Nexus control has a merge conflict.'
+        canNormalizeLegacyImport
+          ? 'Align Nexus private control with your latest commit?\n\nThis removes only the redundant, content-identical import merge from Nexus control. It never touches your checkout.'
+          : 'Import committed work from your human checkout into Nexus private control?\n\nThis reads only committed changes, never touches your checkout, and may stop if Nexus control has a merge conflict.'
       )
     )
       return
@@ -2581,6 +2589,26 @@ export function ProjectDetailView() {
                         )}
                     </div>
                   )}
+                  {workspaceComparison?.relationship === 'ahead' &&
+                    workspaceComparison.ahead === 1 &&
+                    workspaceComparison.behind === 0 &&
+                    workspaceComparison.changedFiles === 0 &&
+                    workspaceComparison.humanRelationship === 'control-ahead' && (
+                      <div className="nexus-private-workspace-warning">
+                        <strong>Private control has a redundant import commit</strong>
+                        <span>
+                          Its files already match your checkout. Aligning it makes the control
+                          branch point at the latest commit exactly.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={workspaceComparisonBusy}
+                          onClick={() => void importHumanCheckoutIntoControl()}
+                        >
+                          Align private control
+                        </button>
+                      </div>
+                    )}
                   {workspaceComparison?.controlPath && (
                     <footer>
                       <code title={workspaceComparison.controlPath}>
