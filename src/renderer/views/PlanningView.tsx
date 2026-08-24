@@ -989,7 +989,7 @@ export function PlanningView() {
                       <div className="nexus-planning-goal-actions">
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm"
+                          className="btn btn-secondary btn-sm"
                           disabled={busy}
                           onClick={() => void breakDownGoal(goal)}
                         >

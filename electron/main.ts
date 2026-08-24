@@ -104,12 +104,27 @@ function createWindow(): BrowserWindow {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      webSecurity: true
+      webSecurity: true,
+      // Prevents Chromium's internal focus state from desyncing while the
+      // window is backgrounded, which otherwise leaves native controls
+      // (e.g. <select> dropdowns) unresponsive to clicks until the window
+      // receives a real OS focus event (such as Alt-Tab).
+      backgroundThrottling: false
     }
   })
 
   // Show when ready to prevent flash
-  win.on('ready-to-show', () => win.show())
+  win.on('ready-to-show', () => {
+    win.show()
+    win.focus()
+  })
+
+  // Resync Chromium's focus state whenever the OS hands focus back to the
+  // window, so native popups (e.g. <select>) respond immediately instead of
+  // requiring an Alt-Tab to "wake up".
+  win.on('focus', () => {
+    win.webContents.focus()
+  })
 
   // Prevent new window creation
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' as const }))
