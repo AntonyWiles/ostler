@@ -342,4 +342,39 @@ describe('PlanningService', () => {
     )
     expect(() => service.setWipLimit('unknown-project', 'active', 1)).toThrow()
   })
+
+  it('persists CRUD board filter presets independently for each project', () => {
+    const preset = service.createBoardPreset('project-one', {
+      name: 'Urgent release work',
+      criteria: { query: 'release', priority: 'critical', milestoneId: 'milestone-1' }
+    })
+    service.createBoardPreset('project-two', {
+      name: 'Other project',
+      criteria: { query: '', priority: 'all', milestoneId: 'all' }
+    })
+
+    service.close()
+    service = new PlanningService(databasePath, () => projectIds)
+
+    expect(service.listBoardPresets('project-one')).toEqual([preset])
+    expect(service.listBoardPresets('project-two')).toHaveLength(1)
+
+    const updated = service.updateBoardPreset(preset.id, {
+      name: 'Release review',
+      criteria: { query: 'review', priority: 'high', milestoneId: 'none' }
+    })
+    expect(updated).toMatchObject({
+      name: 'Release review',
+      criteria: { query: 'review', priority: 'high', milestoneId: 'none' }
+    })
+
+    service.deleteBoardPreset(preset.id)
+    expect(service.listBoardPresets('project-one')).toEqual([])
+    expect(() =>
+      service.createBoardPreset('project-one', {
+        name: 'Bad preset',
+        criteria: { query: '', priority: 'unknown' as never, milestoneId: 'all' }
+      })
+    ).toThrow('Board preset priority is invalid')
+  })
 })

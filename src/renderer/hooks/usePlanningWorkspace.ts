@@ -10,6 +10,7 @@ import type {
   HarnessSession,
   HarnessSessionDiff,
   PlanningDecision,
+  PlanningBoardPreset,
   PlanningGoal,
   PlanningGoalStatus,
   PlanningMilestone,
@@ -46,6 +47,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
   const [decisions, setDecisions] = useState<PlanningDecision[]>([])
   const [wipLimits, setWipLimits] = useState<PlanningWipLimits>({})
+  const [boardPresets, setBoardPresets] = useState<PlanningBoardPreset[]>([])
+  const [selectedBoardPresetId, setSelectedBoardPresetId] = useState('')
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [sessionDiff, setSessionDiff] = useState<HarnessSessionDiff | null>(null)
   const [sessionDiffLoading, setSessionDiffLoading] = useState(false)
@@ -81,6 +84,63 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     boardFilter.setFilterValue('priority', value)
   const boardMilestoneId = boardFilter.filters.milestoneId
   const setBoardMilestoneId = (value: string) => boardFilter.setFilterValue('milestoneId', value)
+  const applyBoardPreset = (presetId: string) => {
+    const preset = boardPresets.find((candidate) => candidate.id === presetId)
+    setSelectedBoardPresetId(presetId)
+    if (preset) {
+      boardFilter.replaceAll(preset.criteria.query, {
+        priority: preset.criteria.priority,
+        milestoneId: preset.criteria.milestoneId
+      })
+    }
+  }
+  const saveBoardPreset = async (name: string) => {
+    if (!projectId) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.createPlanningBoardPreset(projectId, {
+        name,
+        criteria: { query: boardQuery, priority: boardPriority, milestoneId: boardMilestoneId }
+      })
+      if (!result.ok) throw new Error(result.error)
+      setBoardPresets((current) => [result.value, ...current])
+      setSelectedBoardPresetId(result.value.id)
+    } catch (presetError) {
+      setError(presetError instanceof Error ? presetError.message : 'Failed to save board preset')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const renameBoardPreset = async (presetId: string, name: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningBoardPreset(presetId, { name })
+      if (!result.ok) throw new Error(result.error)
+      setBoardPresets((current) =>
+        current.map((preset) => (preset.id === result.value.id ? result.value : preset))
+      )
+    } catch (presetError) {
+      setError(presetError instanceof Error ? presetError.message : 'Failed to rename board preset')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const deleteBoardPreset = async (presetId: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.deletePlanningBoardPreset(presetId)
+      if (!result.ok) throw new Error(result.error)
+      setBoardPresets((current) => current.filter((preset) => preset.id !== presetId))
+      if (selectedBoardPresetId === presetId) setSelectedBoardPresetId('')
+    } catch (presetError) {
+      setError(presetError instanceof Error ? presetError.message : 'Failed to delete board preset')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
   const [handoffCopied, setHandoffCopied] = useState(false)
   const [workItemMenu, setWorkItemMenu] = useState<{
@@ -139,6 +199,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setWorkItems([])
       setDecisions([])
       setWipLimits({})
+      setBoardPresets([])
+      setSelectedBoardPresetId('')
       setHarnessState(null)
       return
     }
@@ -151,6 +213,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         workItemResult,
         decisionResult,
         wipLimitResult,
+        boardPresetResult,
         harnessResult
       ] = await Promise.all([
         window.nexusAPI.getPlanningGoals(projectId),
@@ -158,6 +221,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         window.nexusAPI.getPlanningWorkItems(projectId),
         window.nexusAPI.getPlanningDecisions(projectId),
         window.nexusAPI.getPlanningWipLimits(projectId),
+        window.nexusAPI.getPlanningBoardPresets(projectId),
         window.nexusAPI.getHarnessState(projectId)
       ])
       if (!goalResult.ok) throw new Error(goalResult.error)
@@ -168,6 +232,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setMilestones(milestoneResult.value)
       setWorkItems(workItemResult.value)
       setDecisions(decisionResult.value)
+      setBoardPresets(boardPresetResult.ok ? boardPresetResult.value : [])
       setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
       setHarnessState(harnessResult.ok ? harnessResult.value : null)
     } catch (loadError) {
@@ -1134,6 +1199,12 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     milestones,
     workItems,
     wipLimits,
+    boardPresets,
+    selectedBoardPresetId,
+    applyBoardPreset,
+    saveBoardPreset,
+    renameBoardPreset,
+    deleteBoardPreset,
     setColumnWipLimit,
     harnessState,
     sessionDiff,

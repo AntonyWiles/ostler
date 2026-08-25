@@ -44,12 +44,14 @@ import type {
   AIProjectBrief,
   AIWorkItemImprovement,
   CreatePlanningDecisionInput,
+  CreatePlanningBoardPresetInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   HarnessTaskPlanningUpdate,
   KnowledgeItemStatus,
   PlanningDecision,
+  PlanningBoardPreset,
   PlanningGoal,
   PlanningHarnessHandoff,
   PlanningMilestone,
@@ -62,6 +64,7 @@ import type {
   ProjectKnowledgeScanResult,
   ProjectKnowledgeState,
   UpdatePlanningDecisionInput,
+  UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput
@@ -170,6 +173,10 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_DECISION: 'nexus:delete-planning-decision',
   GET_PLANNING_WIP_LIMITS: 'nexus:get-planning-wip-limits',
   SET_PLANNING_WIP_LIMIT: 'nexus:set-planning-wip-limit',
+  GET_PLANNING_BOARD_PRESETS: 'nexus:get-planning-board-presets',
+  CREATE_PLANNING_BOARD_PRESET: 'nexus:create-planning-board-preset',
+  UPDATE_PLANNING_BOARD_PRESET: 'nexus:update-planning-board-preset',
+  DELETE_PLANNING_BOARD_PRESET: 'nexus:delete-planning-board-preset',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
@@ -439,6 +446,16 @@ export interface NexusAPI {
     status: PlanningWorkItemStatus,
     limit: number | null
   ): Promise<Result<PlanningWipLimits>>
+  getPlanningBoardPresets(projectId: string): Promise<Result<PlanningBoardPreset[]>>
+  createPlanningBoardPreset(
+    projectId: string,
+    input: CreatePlanningBoardPresetInput
+  ): Promise<Result<PlanningBoardPreset>>
+  updatePlanningBoardPreset(
+    presetId: string,
+    updates: UpdatePlanningBoardPresetInput
+  ): Promise<Result<PlanningBoardPreset>>
+  deletePlanningBoardPreset(presetId: string): Promise<Result<void>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,

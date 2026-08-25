@@ -168,6 +168,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, projectId),
   setPlanningWipLimit: (projectId, status, limit) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_WIP_LIMIT, projectId, status, limit),
+  getPlanningBoardPresets: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_BOARD_PRESETS, projectId),
+  createPlanningBoardPreset: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_BOARD_PRESET, projectId, input),
+  updatePlanningBoardPreset: (presetId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_BOARD_PRESET, presetId, updates),
+  deletePlanningBoardPreset: (presetId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_BOARD_PRESET, presetId),
   queuePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
   getPlanningAgentHandoff: (projectId, workItemId) =>

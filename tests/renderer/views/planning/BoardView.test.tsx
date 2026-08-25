@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import { COLUMNS, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  PlanningBoardPreset,
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
 
 function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkItem {
   return {
@@ -50,6 +56,12 @@ describe('BoardView WIP limits', () => {
       setBoardPriority: vi.fn(),
       boardMilestoneId: 'all',
       setBoardMilestoneId: vi.fn(),
+      boardPresets: [],
+      selectedBoardPresetId: '',
+      applyBoardPreset: vi.fn(),
+      saveBoardPreset: vi.fn(),
+      renameBoardPreset: vi.fn(),
+      deleteBoardPreset: vi.fn(),
       boardGroupBy: 'none',
       setBoardGroupBy: vi.fn(),
       boardFiltersActive: false,
@@ -150,5 +162,78 @@ describe('BoardView WIP limits', () => {
     fireEvent.submit(input.closest('form')!)
 
     expect(setColumnWipLimit).toHaveBeenCalledWith('ready', null)
+  })
+
+  it('saves filters, clears them, and reapplies the saved preset to reproduce the result set', () => {
+    const items = [
+      { ...makeWorkItem('release', 'ready'), title: 'Release review', priority: 'high' as const },
+      { ...makeWorkItem('other', 'ready'), title: 'Other task', priority: 'low' as const }
+    ]
+    const PresetHarness = () => {
+      const [query, setQuery] = useState('release')
+      const [priority, setPriority] = useState<PlanningPriority | 'all'>('high')
+      const [presets, setPresets] = useState<PlanningBoardPreset[]>([])
+      const [selectedPresetId, setSelectedPresetId] = useState('')
+      const filtered = items.filter(
+        (item) =>
+          (!query || item.title.toLowerCase().includes(query)) &&
+          (priority === 'all' || item.priority === priority)
+      )
+      const saveBoardPreset = async (name: string) => {
+        const preset: PlanningBoardPreset = {
+          id: 'release-review',
+          projectId: 'proj-1',
+          name,
+          criteria: { query, priority, milestoneId: 'all' },
+          createdAt: 1,
+          updatedAt: 1
+        }
+        setPresets([preset])
+        setSelectedPresetId(preset.id)
+      }
+      const applyBoardPreset = (presetId: string) => {
+        setSelectedPresetId(presetId)
+        const preset = presets.find((candidate) => candidate.id === presetId)
+        if (preset) {
+          setQuery(preset.criteria.query)
+          setPriority(preset.criteria.priority)
+        }
+      }
+      const ws = createMockWorkspace(items, {
+        filteredWorkItems: filtered,
+        itemsByStatus: new Map(
+          COLUMNS.map((column) => [
+            column.status,
+            filtered.filter((item) => item.status === column.status)
+          ])
+        ),
+        boardQuery: query,
+        setBoardQuery: setQuery,
+        boardPriority: priority,
+        setBoardPriority: setPriority,
+        boardPresets: presets,
+        selectedBoardPresetId: selectedPresetId,
+        saveBoardPreset,
+        applyBoardPreset,
+        boardFiltersActive: query !== '' || priority !== 'all',
+        clearBoardFilters: () => {
+          setQuery('')
+          setPriority('all')
+        }
+      })
+      return <BoardView ws={ws} />
+    }
+
+    vi.spyOn(window, 'prompt').mockReturnValue('Release review')
+    render(<PresetHarness />)
+
+    expect(screen.getByText('1 of 2 items')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save current filters as...' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByText('2 of 2 items')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Saved filter presets'), {
+      target: { value: 'release-review' }
+    })
+    expect(screen.getByText('1 of 2 items')).toBeInTheDocument()
   })
 })

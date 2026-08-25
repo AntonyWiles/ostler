@@ -73,6 +73,22 @@ interface Swimlane {
 }
 
 export function BoardView({ ws }: { ws: PlanningWorkspace }) {
+  const saveCurrentFilters = () => {
+    const name = window.prompt('Name this filter preset')
+    if (name?.trim()) void ws.saveBoardPreset(name)
+  }
+  const renameSelectedPreset = () => {
+    const preset = ws.boardPresets.find((candidate) => candidate.id === ws.selectedBoardPresetId)
+    if (!preset) return
+    const name = window.prompt('Rename filter preset', preset.name)
+    if (name?.trim()) void ws.renameBoardPreset(preset.id, name)
+  }
+  const deleteSelectedPreset = () => {
+    const preset = ws.boardPresets.find((candidate) => candidate.id === ws.selectedBoardPresetId)
+    if (preset && window.confirm(`Delete filter preset "${preset.name}"?`)) {
+      void ws.deleteBoardPreset(preset.id)
+    }
+  }
   const milestoneLanes: Swimlane[] = [
     ...ws.milestones.map((milestone) => ({
       id: milestone.id,
@@ -160,6 +176,34 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             ))}
           </select>
         </label>
+        <label>
+          <span>Saved filters</span>
+          <select
+            aria-label="Saved filter presets"
+            value={ws.selectedBoardPresetId}
+            onChange={(event) => ws.applyBoardPreset(event.target.value)}
+          >
+            <option value="">Choose a saved filter</option>
+            {ws.boardPresets.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={saveCurrentFilters}>
+          Save current filters as...
+        </button>
+        {ws.selectedBoardPresetId && (
+          <>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={renameSelectedPreset}>
+              Rename saved filter
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={deleteSelectedPreset}>
+              Delete saved filter
+            </button>
+          </>
+        )}
         <label>
           <span>Group by</span>
           <select

@@ -22,5 +22,10 @@ export function useSearchFilter<F extends Record<string, string>>(defaultFilters
     setFilters(defaultFilters)
   }
 
-  return { query, setQuery, filters, setFilterValue, isFiltered, clearAll }
+  const replaceAll = (nextQuery: string, nextFilters: F) => {
+    setQuery(nextQuery)
+    setFilters(nextFilters)
+  }
+
+  return { query, setQuery, filters, setFilterValue, isFiltered, clearAll, replaceAll }
 }

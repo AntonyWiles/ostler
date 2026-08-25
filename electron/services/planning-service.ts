@@ -2,10 +2,13 @@ import Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import type {
   CreatePlanningDecisionInput,
+  CreatePlanningBoardPresetInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   PlanningDecision,
+  PlanningBoardFilterCriteria,
+  PlanningBoardPreset,
   PlanningDecisionOrigin,
   PlanningGoal,
   PlanningGoalStatus,
@@ -17,6 +20,7 @@ import type {
   PlanningWorkItemOrigin,
   PlanningWorkItemStatus,
   UpdatePlanningDecisionInput,
+  UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput
@@ -91,6 +95,15 @@ interface DecisionRow {
   date: string
   linked_work_item_ids: string
   origin: PlanningDecisionOrigin
+  created_at: number
+  updated_at: number
+}
+
+interface BoardPresetRow {
+  id: string
+  project_id: string
+  name: string
+  criteria: string
   created_at: number
   updated_at: number
 }
@@ -675,6 +688,75 @@ export class PlanningService {
     return this.getWipLimits(projectId)
   }
 
+  listBoardPresets(projectId: string): PlanningBoardPreset[] {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare('SELECT * FROM planning_board_presets WHERE project_id = ? ORDER BY updated_at DESC')
+      .all(projectId) as BoardPresetRow[]
+    return rows.map((row) => this.toBoardPreset(row))
+  }
+
+  createBoardPreset(projectId: string, input: CreatePlanningBoardPresetInput): PlanningBoardPreset {
+    this.requireProject(projectId)
+    const now = Date.now()
+    const preset: PlanningBoardPreset = {
+      id: uuidv4(),
+      projectId,
+      name: this.requiredText(input.name, 'Board preset name', 120),
+      criteria: this.boardFilterCriteria(input.criteria),
+      createdAt: now,
+      updatedAt: now
+    }
+    this.db
+      .prepare(
+        `INSERT INTO planning_board_presets (id, project_id, name, criteria, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        preset.id,
+        preset.projectId,
+        preset.name,
+        JSON.stringify(preset.criteria),
+        preset.createdAt,
+        preset.updatedAt
+      )
+    return preset
+  }
+
+  updateBoardPreset(
+    presetId: string,
+    updates: UpdatePlanningBoardPresetInput
+  ): PlanningBoardPreset {
+    const current = this.requireBoardPreset(presetId)
+    this.requireProject(current.projectId)
+    const preset: PlanningBoardPreset = {
+      ...current,
+      name:
+        updates.name === undefined
+          ? current.name
+          : this.requiredText(updates.name, 'Board preset name', 120),
+      criteria:
+        updates.criteria === undefined
+          ? current.criteria
+          : this.boardFilterCriteria(updates.criteria),
+      updatedAt: Date.now()
+    }
+    this.db
+      .prepare(
+        `UPDATE planning_board_presets
+         SET name = ?, criteria = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(preset.name, JSON.stringify(preset.criteria), preset.updatedAt, preset.id)
+    return preset
+  }
+
+  deleteBoardPreset(presetId: string): void {
+    const preset = this.requireBoardPreset(presetId)
+    this.requireProject(preset.projectId)
+    this.db.prepare('DELETE FROM planning_board_presets WHERE id = ?').run(presetId)
+  }
+
   private migrate(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS planning_goals (
@@ -752,6 +834,15 @@ export class PlanningService {
         PRIMARY KEY (project_id, status)
       );
 
+      CREATE TABLE IF NOT EXISTS planning_board_presets (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        criteria TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_planning_goals_project
         ON planning_goals(project_id, updated_at);
       CREATE INDEX IF NOT EXISTS idx_planning_milestones_project
@@ -760,6 +851,8 @@ export class PlanningService {
         ON planning_work_items(project_id, status, updated_at);
       CREATE INDEX IF NOT EXISTS idx_planning_decisions_project
         ON planning_decisions(project_id, updated_at);
+      CREATE INDEX IF NOT EXISTS idx_planning_board_presets_project
+        ON planning_board_presets(project_id, updated_at);
       CREATE UNIQUE INDEX IF NOT EXISTS idx_planning_harness_task_link
         ON planning_work_items(linked_harness_task_id)
         WHERE linked_harness_task_id IS NOT NULL;
@@ -779,6 +872,13 @@ export class PlanningService {
       DecisionRow | undefined
     if (!row) throw new Error('Planning decision not found')
     return this.toDecision(row)
+  }
+
+  private requireBoardPreset(id: string): PlanningBoardPreset {
+    const row = this.db.prepare('SELECT * FROM planning_board_presets WHERE id = ?').get(id) as
+      BoardPresetRow | undefined
+    if (!row) throw new Error('Planning board preset not found')
+    return this.toBoardPreset(row)
   }
 
   private requireGoal(id: string): PlanningGoal {
@@ -933,6 +1033,39 @@ export class PlanningService {
       origin: row.origin,
       createdAt: row.created_at,
       updatedAt: row.updated_at
+    }
+  }
+
+  private toBoardPreset(row: BoardPresetRow): PlanningBoardPreset {
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      name: row.name,
+      criteria: this.boardFilterCriteria(JSON.parse(row.criteria) as unknown),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }
+  }
+
+  private boardFilterCriteria(value: unknown): PlanningBoardFilterCriteria {
+    if (!value || typeof value !== 'object') throw new Error('Board preset criteria are invalid')
+    const criteria = value as Record<string, unknown>
+    if (typeof criteria.query !== 'string' || criteria.query.length > 500) {
+      throw new Error('Board preset query is invalid')
+    }
+    if (
+      criteria.priority !== 'all' &&
+      !PRIORITIES.includes(criteria.priority as PlanningPriority)
+    ) {
+      throw new Error('Board preset priority is invalid')
+    }
+    if (typeof criteria.milestoneId !== 'string' || criteria.milestoneId.length > 200) {
+      throw new Error('Board preset milestone is invalid')
+    }
+    return {
+      query: criteria.query,
+      priority: criteria.priority as PlanningPriority | 'all',
+      milestoneId: criteria.milestoneId
     }
   }
 

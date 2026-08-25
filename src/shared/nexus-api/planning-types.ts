@@ -106,6 +106,29 @@ export type UpdatePlanningWorkItemInput = Partial<
 /** Optional per-project, per-column WIP limits for the Kanban board. Advisory only — never enforced as a hard gate. */
 export type PlanningWipLimits = Partial<Record<PlanningWorkItemStatus, number>>
 
+/** The filter criteria captured by a named, project-scoped board preset. */
+export interface PlanningBoardFilterCriteria {
+  query: string
+  priority: PlanningPriority | 'all'
+  milestoneId: string
+}
+
+export interface PlanningBoardPreset {
+  id: string
+  projectId: string
+  name: string
+  criteria: PlanningBoardFilterCriteria
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CreatePlanningBoardPresetInput {
+  name: string
+  criteria: PlanningBoardFilterCriteria
+}
+
+export type UpdatePlanningBoardPresetInput = Partial<Pick<PlanningBoardPreset, 'name' | 'criteria'>>
+
 export type PlanningDecisionOrigin = 'human' | 'ai-approved'
 
 export interface PlanningDecision {

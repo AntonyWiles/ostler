@@ -8,6 +8,7 @@ import type {
   AgentConversationReport,
   AgentConversationReportAnnotation,
   CreatePlanningDecisionInput,
+  CreatePlanningBoardPresetInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
@@ -20,6 +21,7 @@ import type {
   PlanningWorkItemStatus,
   HarnessTask,
   UpdatePlanningDecisionInput,
+  UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
@@ -1320,6 +1322,47 @@ function registerHandlers(): void {
       }
     }
   )
+
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_BOARD_PRESETS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.listBoardPresets(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CREATE_PLANNING_BOARD_PRESET,
+    async (_event, projectId: string, input: CreatePlanningBoardPresetInput) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: planningService.createBoardPreset(projectId, input) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PLANNING_BOARD_PRESET,
+    async (_event, presetId: string, updates: UpdatePlanningBoardPresetInput) => {
+      try {
+        return { ok: true, value: planningService.updateBoardPreset(presetId, updates) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.DELETE_PLANNING_BOARD_PRESET, async (_event, presetId: string) => {
+    try {
+      planningService.deleteBoardPreset(presetId)
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
 
   ipcMain.handle(
     IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
