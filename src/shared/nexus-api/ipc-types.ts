@@ -24,12 +24,15 @@ import type {
   HarnessRecoveryRecord,
   HarnessReport,
   HarnessSession,
+  HarnessSessionBranchComparison,
   HarnessSessionDiff,
   HarnessSnapshot,
   HarnessTask,
   NexusWorkspaceComparison
 } from './harness-types'
 import type {
+  AIDecisionApproval,
+  AIDecisionDraft,
   AgentConversationImportResult,
   AgentConversationReport,
   AgentConversationReportAnnotation,
@@ -40,11 +43,13 @@ import type {
   AIPlanningSuggestionApproval,
   AIProjectBrief,
   AIWorkItemImprovement,
+  CreatePlanningDecisionInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   HarnessTaskPlanningUpdate,
   KnowledgeItemStatus,
+  PlanningDecision,
   PlanningGoal,
   PlanningHarnessHandoff,
   PlanningMilestone,
@@ -54,6 +59,7 @@ import type {
   ProjectKnowledgeIgnore,
   ProjectKnowledgeScanResult,
   ProjectKnowledgeState,
+  UpdatePlanningDecisionInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput
@@ -119,6 +125,7 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
+  HARNESS_GET_SESSION_BRANCH_COMPARISON: 'nexus:harness-get-session-branch-comparison',
   HARNESS_GET_WORKSPACE_COMPARISON: 'nexus:harness-get-workspace-comparison',
   HARNESS_IMPORT_HUMAN_CHECKOUT: 'nexus:harness-import-human-checkout',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
@@ -155,6 +162,10 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
+  GET_PLANNING_DECISIONS: 'nexus:get-planning-decisions',
+  CREATE_PLANNING_DECISION: 'nexus:create-planning-decision',
+  UPDATE_PLANNING_DECISION: 'nexus:update-planning-decision',
+  DELETE_PLANNING_DECISION: 'nexus:delete-planning-decision',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
@@ -184,6 +195,8 @@ export const IPC_CHANNELS = {
   EXPORT_AGENT_CONVERSATION_REPORT: 'nexus:export-agent-conversation-report',
   ANNOTATE_AGENT_CONVERSATION_REPORT: 'nexus:annotate-agent-conversation-report',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
+  DRAFT_AI_DECISION: 'nexus:draft-ai-decision',
+  APPROVE_AI_DECISION: 'nexus:approve-ai-decision',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -308,6 +321,15 @@ export interface NexusAPI {
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
+  /**
+   * Read-only: ahead/behind counts for a finished session's branch against the
+   * project's default branch, plus copyable-only diff/PR command text. Nexus
+   * never executes `fetchCommand`/`diffCommand`/`prCommand` - only the human does.
+   */
+  getHarnessSessionBranchComparison(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessSessionBranchComparison>>
   getHarnessWorkspaceComparison(projectId: string): Promise<Result<NexusWorkspaceComparison>>
   /** Human-confirmed: imports committed human work into private Nexus control. */
   importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
@@ -397,6 +419,16 @@ export interface NexusAPI {
     updates: UpdatePlanningWorkItemInput
   ): Promise<Result<PlanningWorkItem>>
   deletePlanningWorkItem(workItemId: string): Promise<Result<void>>
+  getPlanningDecisions(projectId: string): Promise<Result<PlanningDecision[]>>
+  createPlanningDecision(
+    projectId: string,
+    input: CreatePlanningDecisionInput
+  ): Promise<Result<PlanningDecision>>
+  updatePlanningDecision(
+    decisionId: string,
+    updates: UpdatePlanningDecisionInput
+  ): Promise<Result<PlanningDecision>>
+  deletePlanningDecision(decisionId: string): Promise<Result<void>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,
@@ -467,6 +499,12 @@ export interface NexusAPI {
     projectId: string,
     workItemId: string
   ): Promise<Result<AIWorkItemImprovement>>
+  draftAIDecision(projectId: string, workItemId?: string): Promise<Result<AIDecisionDraft>>
+  approveAIDecision(
+    projectId: string,
+    draftId: string,
+    approval: AIDecisionApproval
+  ): Promise<Result<PlanningDecision>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

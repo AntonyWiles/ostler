@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchFilter } from './useSearchFilter'
 import type {
+  AIDecisionApproval,
+  AIDecisionDraft,
   AIPlanningDraft,
   AIProjectBrief,
   AIWorkItemImprovement,
   HarnessProjectState,
   HarnessSession,
   HarnessSessionDiff,
+  PlanningDecision,
   PlanningGoal,
   PlanningGoalStatus,
   PlanningMilestone,
@@ -25,7 +28,7 @@ export const COLUMNS: { status: PlanningWorkItemStatus; label: string; hint: str
   { status: 'done', label: 'Done', hint: 'Completed outcomes' }
 ]
 
-export type CreateMode = 'goal' | 'milestone' | 'work-item' | null
+export type CreateMode = 'goal' | 'milestone' | 'work-item' | 'decision' | null
 
 export function diffLineClass(line: string): string {
   if (line.startsWith('+++') || line.startsWith('---')) return 'meta'
@@ -40,6 +43,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [goals, setGoals] = useState<PlanningGoal[]>([])
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
+  const [decisions, setDecisions] = useState<PlanningDecision[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [sessionDiff, setSessionDiff] = useState<HarnessSessionDiff | null>(null)
   const [sessionDiffLoading, setSessionDiffLoading] = useState(false)
@@ -51,12 +55,22 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [aiDraft, setAiDraft] = useState<AIPlanningDraft | null>(null)
   const [aiGoalTitle, setAiGoalTitle] = useState('')
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
-  const [workspaceView, setWorkspaceView] = useState<'today' | 'board' | 'milestones'>('today')
+  const [aiDecisionDraft, setAiDecisionDraft] = useState<AIDecisionDraft | null>(null)
+  const [workspaceView, setWorkspaceView] = useState<
+    'today' | 'board' | 'milestones' | 'decisions'
+  >('today')
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
   const [briefTab, setBriefTab] = useState<'overview' | 'recommendations'>('overview')
   const [briefActionNotes, setBriefActionNotes] = useState<Record<string, string>>({})
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
+  const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
+  const [boardGroupBy, setBoardGroupBy] = useState<'none' | 'milestone' | 'origin'>('none')
+  const [pendingMilestoneMove, setPendingMilestoneMove] = useState<{
+    item: PlanningWorkItem
+    targetMilestoneId: string | null
+    targetStatus: PlanningWorkItemStatus
+  } | null>(null)
   const boardFilter = useSearchFilter({ priority: 'all', milestoneId: 'all' })
   const boardQuery = boardFilter.query
   const setBoardQuery = boardFilter.setQuery
@@ -88,6 +102,23 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [itemCriteria, setItemCriteria] = useState('')
   const [itemAutoQueue, setItemAutoQueue] = useState(false)
 
+  const [decisionTitle, setDecisionTitle] = useState('')
+  const [decisionContext, setDecisionContext] = useState('')
+  const [decisionBody, setDecisionBody] = useState('')
+  const [decisionAlternatives, setDecisionAlternatives] = useState('')
+  const [decisionConsequences, setDecisionConsequences] = useState('')
+  const [decisionDate, setDecisionDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [decisionLinkedWorkItemIds, setDecisionLinkedWorkItemIds] = useState<string[]>([])
+
+  const [editingDecision, setEditingDecision] = useState<PlanningDecision | null>(null)
+  const [editDecisionTitle, setEditDecisionTitle] = useState('')
+  const [editDecisionContext, setEditDecisionContext] = useState('')
+  const [editDecisionBody, setEditDecisionBody] = useState('')
+  const [editDecisionAlternatives, setEditDecisionAlternatives] = useState('')
+  const [editDecisionConsequences, setEditDecisionConsequences] = useState('')
+  const [editDecisionDate, setEditDecisionDate] = useState('')
+  const [editDecisionLinkedWorkItemIds, setEditDecisionLinkedWorkItemIds] = useState<string[]>([])
+
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [editStatus, setEditStatus] = useState<PlanningWorkItemStatus>('backlog')
@@ -104,24 +135,29 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setGoals([])
       setMilestones([])
       setWorkItems([])
+      setDecisions([])
       setHarnessState(null)
       return
     }
     setLoading(true)
     setError(null)
     try {
-      const [goalResult, milestoneResult, workItemResult, harnessResult] = await Promise.all([
-        window.nexusAPI.getPlanningGoals(projectId),
-        window.nexusAPI.getPlanningMilestones(projectId),
-        window.nexusAPI.getPlanningWorkItems(projectId),
-        window.nexusAPI.getHarnessState(projectId)
-      ])
+      const [goalResult, milestoneResult, workItemResult, decisionResult, harnessResult] =
+        await Promise.all([
+          window.nexusAPI.getPlanningGoals(projectId),
+          window.nexusAPI.getPlanningMilestones(projectId),
+          window.nexusAPI.getPlanningWorkItems(projectId),
+          window.nexusAPI.getPlanningDecisions(projectId),
+          window.nexusAPI.getHarnessState(projectId)
+        ])
       if (!goalResult.ok) throw new Error(goalResult.error)
       if (!milestoneResult.ok) throw new Error(milestoneResult.error)
       if (!workItemResult.ok) throw new Error(workItemResult.error)
+      if (!decisionResult.ok) throw new Error(decisionResult.error)
       setGoals(goalResult.value)
       setMilestones(milestoneResult.value)
       setWorkItems(workItemResult.value)
+      setDecisions(decisionResult.value)
       setHarnessState(harnessResult.ok ? harnessResult.value : null)
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
@@ -262,6 +298,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setItemLabels('')
     setItemCriteria('')
     setItemAutoQueue(false)
+    setDecisionTitle('')
+    setDecisionContext('')
+    setDecisionBody('')
+    setDecisionAlternatives('')
+    setDecisionConsequences('')
+    setDecisionDate(new Date().toISOString().slice(0, 10))
+    setDecisionLinkedWorkItemIds([])
   }
 
   const closeCreate = () => {
@@ -273,6 +316,14 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setItemStatus(status)
     setItemMilestoneId(milestoneId)
     setCreateMode('work-item')
+  }
+
+  const openDecisionCreate = (linkedWorkItemId?: string) => {
+    resetCreateForm()
+    if (linkedWorkItemId) {
+      setDecisionLinkedWorkItemIds([linkedWorkItemId])
+    }
+    setCreateMode('decision')
   }
 
   const openWorkItem = (item: PlanningWorkItem) => {
@@ -368,6 +419,17 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           targetDate: milestoneTargetDate || null
         })
         if (!result.ok) throw new Error(result.error)
+      } else if (createMode === 'decision') {
+        const result = await window.nexusAPI.createPlanningDecision(projectId, {
+          title: decisionTitle,
+          context: decisionContext,
+          decision: decisionBody,
+          alternativesConsidered: decisionAlternatives,
+          consequences: decisionConsequences,
+          date: decisionDate || undefined,
+          linkedWorkItemIds: decisionLinkedWorkItemIds
+        })
+        if (!result.ok) throw new Error(result.error)
       } else {
         const result = await window.nexusAPI.createPlanningWorkItem(projectId, {
           title: itemTitle,
@@ -424,12 +486,73 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }
 
-  const dropWorkItem = (status: PlanningWorkItemStatus) => {
-    const item = workItems.find((candidate) => candidate.id === draggingWorkItemId)
+  const dropWorkItem = (
+    status: PlanningWorkItemStatus,
+    targetMilestoneId?: string | null,
+    draggedId?: string
+  ) => {
+    const itemId = draggedId || draggingWorkItemId
+    const item = workItems.find((candidate) => candidate.id === itemId)
     setDraggingWorkItemId(null)
     setDragOverStatus(null)
+    setDragOverLaneId(null)
     if (!item || item.linkedHarnessTaskId) return
+
+    if (boardGroupBy === 'milestone' && targetMilestoneId !== undefined) {
+      const sourceMilestoneId = item.milestoneId ?? null
+      if (sourceMilestoneId !== targetMilestoneId) {
+        setPendingMilestoneMove({
+          item,
+          targetMilestoneId,
+          targetStatus: status
+        })
+        return
+      }
+    }
+
     void moveWorkItem(item, status)
+  }
+
+  const confirmMilestoneMove = async () => {
+    if (!pendingMilestoneMove) return
+    const { item, targetMilestoneId, targetStatus } = pendingMilestoneMove
+    setBusy(true)
+    setError(null)
+    const previousStatus = item.status
+    const previousMilestoneId = item.milestoneId
+    setWorkItems((current) =>
+      current.map((candidate) =>
+        candidate.id === item.id
+          ? { ...candidate, milestoneId: targetMilestoneId, status: targetStatus }
+          : candidate
+      )
+    )
+    setPendingMilestoneMove(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+        milestoneId: targetMilestoneId,
+        status: targetStatus
+      })
+      if (!result.ok) throw new Error(result.error)
+      setWorkItems((current) =>
+        current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
+      )
+    } catch (moveError) {
+      setWorkItems((current) =>
+        current.map((candidate) =>
+          candidate.id === item.id
+            ? { ...candidate, milestoneId: previousMilestoneId, status: previousStatus }
+            : candidate
+        )
+      )
+      setError(moveError instanceof Error ? moveError.message : 'Failed to move work item')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancelMilestoneMove = () => {
+    setPendingMilestoneMove(null)
   }
 
   const saveWorkItem = async (event: React.FormEvent) => {
@@ -758,6 +881,110 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }
 
+  const openDecisionEdit = (decision: PlanningDecision) => {
+    setError(null)
+    setEditingDecision(decision)
+    setEditDecisionTitle(decision.title)
+    setEditDecisionContext(decision.context)
+    setEditDecisionBody(decision.decision)
+    setEditDecisionAlternatives(decision.alternativesConsidered)
+    setEditDecisionConsequences(decision.consequences)
+    setEditDecisionDate(decision.date)
+    setEditDecisionLinkedWorkItemIds(decision.linkedWorkItemIds)
+  }
+
+  const closeDecisionEdit = () => {
+    if (!busy) {
+      setEditingDecision(null)
+    }
+  }
+
+  const saveDecisionEdit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!editingDecision) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningDecision(editingDecision.id, {
+        title: editDecisionTitle,
+        context: editDecisionContext,
+        decision: editDecisionBody,
+        alternativesConsidered: editDecisionAlternatives,
+        consequences: editDecisionConsequences,
+        date: editDecisionDate || undefined,
+        linkedWorkItemIds: editDecisionLinkedWorkItemIds
+      })
+      if (!result.ok) throw new Error(result.error)
+      setDecisions((current) => current.map((d) => (d.id === result.value.id ? result.value : d)))
+      setEditingDecision(null)
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Failed to save decision')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deleteDecisionRecord = async (decision: PlanningDecision) => {
+    if (!confirm(`Delete decision "${decision.title}"?\n\nThis removes the record permanently.`)) {
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.deletePlanningDecision(decision.id)
+      if (!result.ok) throw new Error(result.error)
+      setDecisions((current) => current.filter((d) => d.id !== decision.id))
+      if (editingDecision?.id === decision.id) setEditingDecision(null)
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete decision')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const draftAIDecision = async (workItemId?: string) => {
+    if (!projectId) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.draftAIDecision(projectId, workItemId)
+      if (!result.ok) throw new Error(result.error)
+      setAiDecisionDraft(result.value)
+    } catch (draftError) {
+      setError(
+        draftError instanceof Error ? draftError.message : 'Failed to draft decision with AI'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const approveAIDecision = async (approval: AIDecisionApproval) => {
+    if (!projectId || !aiDecisionDraft) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.approveAIDecision(
+        projectId,
+        aiDecisionDraft.draftId,
+        approval
+      )
+      if (!result.ok) throw new Error(result.error)
+      setDecisions((current) => [result.value, ...current.filter((d) => d.id !== result.value.id)])
+      setAiDecisionDraft(null)
+    } catch (approveError) {
+      setError(
+        approveError instanceof Error ? approveError.message : 'Failed to approve AI decision draft'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const closeAiDecisionDraft = () => {
+    if (!busy) setAiDecisionDraft(null)
+  }
+
   const selectedHarnessTask = selectedWorkItem?.linkedHarnessTaskId
     ? (harnessState?.taskQueue.find((task) => task.id === selectedWorkItem.linkedHarnessTaskId) ??
       null)
@@ -992,6 +1219,14 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     createPlanningRecord,
     moveWorkItem,
     dropWorkItem,
+    boardGroupBy,
+    setBoardGroupBy,
+    dragOverLaneId,
+    setDragOverLaneId,
+    pendingMilestoneMove,
+    setPendingMilestoneMove,
+    confirmMilestoneMove,
+    cancelMilestoneMove,
     saveWorkItem,
     queueWorkItem,
     deleteWorkItem,
@@ -1017,6 +1252,47 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     reviewSessions,
     activeNow,
     openAgentAttention,
+    decisions,
+    aiDecisionDraft,
+    setAiDecisionDraft,
+    decisionTitle,
+    setDecisionTitle,
+    decisionContext,
+    setDecisionContext,
+    decisionBody,
+    setDecisionBody,
+    decisionAlternatives,
+    setDecisionAlternatives,
+    decisionConsequences,
+    setDecisionConsequences,
+    decisionDate,
+    setDecisionDate,
+    decisionLinkedWorkItemIds,
+    setDecisionLinkedWorkItemIds,
+    editingDecision,
+    setEditingDecision,
+    editDecisionTitle,
+    setEditDecisionTitle,
+    editDecisionContext,
+    setEditDecisionContext,
+    editDecisionBody,
+    setEditDecisionBody,
+    editDecisionAlternatives,
+    setEditDecisionAlternatives,
+    editDecisionConsequences,
+    setEditDecisionConsequences,
+    editDecisionDate,
+    setEditDecisionDate,
+    editDecisionLinkedWorkItemIds,
+    setEditDecisionLinkedWorkItemIds,
+    openDecisionCreate,
+    openDecisionEdit,
+    closeDecisionEdit,
+    saveDecisionEdit,
+    deleteDecisionRecord,
+    draftAIDecision,
+    approveAIDecision,
+    closeAiDecisionDraft,
     loadPlanning
   }
 }

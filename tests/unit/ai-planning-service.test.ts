@@ -387,4 +387,61 @@ describe('AIPlanningService', () => {
       )
     ).toBe(true)
   })
+
+  it('drafts a decision record persisted under ai/decision-drafts without writing planning records', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          title: 'Use SQLite WAL mode for concurrency',
+          context: 'UI threads need fast reads while background workers record events.',
+          decision: 'Configure WAL mode and busy timeout on database connection.',
+          alternativesConsidered: 'Multi-file JSON, LevelDB, Postgres over TCP',
+          consequences: 'Improves read latency, introduces WAL checkpoint requirements.',
+          date: '2026-08-25',
+          linkedWorkItemIds: [existingItem.id],
+          rationale:
+            'WAL mode provides single-writer multi-reader concurrency with zero external setup.',
+          evidence: ['Event database operates concurrently with file watcher.'],
+          assumptions: ['Local filesystem supports POSIX locks.'],
+          warnings: ['Checkpoints must be executed cleanly before backup.']
+        })
+      )
+    )
+    const service = createService()
+
+    const draft = await service.draftDecision('project-one', 'Project One', {
+      targetWorkItem: existingItem
+    })
+
+    expect(draft).toMatchObject({
+      projectId: 'project-one',
+      title: 'Use SQLite WAL mode for concurrency',
+      context: 'UI threads need fast reads while background workers record events.',
+      decision: 'Configure WAL mode and busy timeout on database connection.',
+      alternativesConsidered: 'Multi-file JSON, LevelDB, Postgres over TCP',
+      consequences: 'Improves read latency, introduces WAL checkpoint requirements.',
+      date: '2026-08-25',
+      linkedWorkItemIds: [existingItem.id],
+      provider: 'openai',
+      model: 'test-model'
+    })
+    expect(draft.draftId).toMatch(/^[a-f0-9-]{36}$/)
+    expect(
+      fs.existsSync(
+        path.join(directories[0], 'ai', 'decision-drafts', 'project-one', `${draft.draftId}.json`)
+      )
+    ).toBe(true)
+
+    const loaded = service.getDecisionDraft('project-one', draft.draftId)
+    expect(loaded).toEqual(draft)
+  })
+
+  it('rejects invalid or malformed AI decision drafts', async () => {
+    chat.mockReturnValue(response('Not JSON at all'))
+    const service = createService()
+
+    await expect(service.draftDecision('project-one', 'Project One', {})).rejects.toThrow(
+      'AI returned an invalid decision draft'
+    )
+  })
 })

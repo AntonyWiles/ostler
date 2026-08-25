@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  AIDecisionDraft,
   AINextTasksDraft,
   AINextTasksEvidenceSummary,
   AIPlanningDraft,
@@ -577,6 +578,66 @@ export class AIPlanningService {
     return draft
   }
 
+  async draftDecision(
+    projectId: string,
+    projectName: string,
+    evidence: Record<string, unknown>
+  ): Promise<AIDecisionDraft> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const prompt = [
+      `Draft an architectural or project decision record for ${projectName}.`,
+      'Use only the supplied bounded records. Do not claim to inspect files or execute work.',
+      'Return JSON only with this exact shape:',
+      '{"title":"string","context":"string","decision":"string","alternativesConsidered":"string","consequences":"string","date":"YYYY-MM-DD","linkedWorkItemIds":["string"],"rationale":"string","evidence":["string"],"assumptions":["string"],"warnings":["string"]}',
+      'Ensure the title is clear, context explains the problem/background, decision states the chosen direction clearly, alternativesConsidered outlines other options evaluated, consequences describes the expected outcomes and tradeoffs, date is in YYYY-MM-DD format, and linkedWorkItemIds contains IDs from the supplied evidence if relevant.',
+      `Evidence:\n${JSON.stringify(evidence)}`
+    ].join('\n\n')
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: 'You are a read-only project planning assistant.' },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model,
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const draft = this.parseDecisionDraft(
+      randomUUID(),
+      projectId,
+      config.ai.provider,
+      model,
+      response
+    )
+    assertDestinationProjectOutput({
+      title: draft.title,
+      context: draft.context,
+      decision: draft.decision,
+      alternativesConsidered: draft.alternativesConsidered,
+      consequences: draft.consequences,
+      rationale: draft.rationale
+    })
+    this.storage.writeDecisionDraft(draft)
+    return draft
+  }
+
+  getDecisionDraft(projectId: string, draftId: string): AIDecisionDraft {
+    const draft = this.storage.readDecisionDraft(projectId, draftId)
+    if (!draft || draft.projectId !== projectId || draft.draftId !== draftId) {
+      throw new Error('AI decision draft was not found; generate it again')
+    }
+    return draft
+  }
+
   private parse(
     projectId: string,
     goalId: string,
@@ -711,6 +772,75 @@ export class AIPlanningService {
       warnings: this.stringList(parsed.warnings, 10),
       evidenceSummary,
       suggestions
+    }
+  }
+
+  private parseDecisionDraft(
+    draftId: string,
+    projectId: string,
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string
+  ): AIDecisionDraft {
+    let parsed: Record<string, unknown>
+    try {
+      parsed = this.parseJsonObject(response)
+    } catch {
+      throw new Error('AI returned an invalid decision draft')
+    }
+    if (typeof parsed.title !== 'string' || typeof parsed.decision !== 'string') {
+      throw new Error('AI returned an incomplete decision draft')
+    }
+    const title = parsed.title.trim().slice(0, 200)
+    const decision = parsed.decision.trim().slice(0, 8000)
+    if (!title || !decision) {
+      throw new Error('AI returned an incomplete decision draft')
+    }
+    const context = typeof parsed.context === 'string' ? parsed.context.trim().slice(0, 8000) : ''
+    const alternativesConsidered =
+      typeof parsed.alternativesConsidered === 'string'
+        ? parsed.alternativesConsidered.trim().slice(0, 8000)
+        : Array.isArray(parsed.alternativesConsidered)
+          ? parsed.alternativesConsidered
+              .filter((entry): entry is string => typeof entry === 'string')
+              .map((entry) => entry.trim())
+              .join('\n\n')
+              .slice(0, 8000)
+          : ''
+    const consequences =
+      typeof parsed.consequences === 'string' ? parsed.consequences.trim().slice(0, 8000) : ''
+    const date =
+      typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)
+        ? parsed.date
+        : new Date().toISOString().slice(0, 10)
+    const linkedWorkItemIds = Array.isArray(parsed.linkedWorkItemIds)
+      ? parsed.linkedWorkItemIds
+          .filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
+          .map((id) => id.trim())
+          .slice(0, 50)
+      : []
+    const rationale =
+      typeof parsed.rationale === 'string' ? parsed.rationale.trim().slice(0, 1500) : ''
+
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      draftId,
+      projectId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      title,
+      context,
+      decision,
+      alternativesConsidered,
+      consequences,
+      date,
+      linkedWorkItemIds,
+      rationale,
+      evidence: this.stringList(parsed.evidence, 10),
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10)
     }
   }
 

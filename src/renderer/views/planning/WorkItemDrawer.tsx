@@ -326,6 +326,62 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               )}
             </div>
           </fieldset>
+          <section className="nexus-planning-linked-decisions">
+            <header className="nexus-planning-linked-decisions-header">
+              <div>
+                <strong>Linked decisions</strong>
+                <p>Architectural and project decisions related to this work item.</p>
+              </div>
+              <div className="nexus-planning-linked-decisions-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={ws.busy}
+                  onClick={() => void ws.draftAIDecision(selectedWorkItem.id)}
+                >
+                  Draft with AI
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={ws.busy}
+                  onClick={() => ws.openDecisionCreate(selectedWorkItem.id)}
+                >
+                  + Record
+                </button>
+              </div>
+            </header>
+            <div className="nexus-planning-linked-decisions-list">
+              {ws.decisions
+                .filter((d) => d.linkedWorkItemIds.includes(selectedWorkItem.id))
+                .map((decision) => (
+                  <div key={decision.id} className="nexus-planning-linked-decision-item">
+                    <div className="nexus-planning-linked-decision-meta">
+                      <span className="nexus-planning-decision-date">{decision.date}</span>
+                      <strong>{decision.title}</strong>
+                    </div>
+                    <p>{decision.decision}</p>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        ws.closeWorkItem()
+                        ws.setWorkspaceView('decisions')
+                        ws.openDecisionEdit(decision)
+                      }}
+                    >
+                      View / Edit
+                    </button>
+                  </div>
+                ))}
+              {ws.decisions.filter((d) => d.linkedWorkItemIds.includes(selectedWorkItem.id))
+                .length === 0 && (
+                <div className="nexus-planning-dependencies-empty">
+                  No decisions linked to this work item.
+                </div>
+              )}
+            </div>
+          </section>
           <footer>
             <span>Created {new Date(selectedWorkItem.createdAt).toLocaleDateString()}</span>
             <div>

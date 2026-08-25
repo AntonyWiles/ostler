@@ -2,10 +2,12 @@ import { app, BrowserWindow, ipcMain, shell, dialog, clipboard } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  AIDecisionApproval,
   AINextTaskApproval,
   AIPlanningSuggestionApproval,
   AgentConversationReport,
   AgentConversationReportAnnotation,
+  CreatePlanningDecisionInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
@@ -16,6 +18,7 @@ import type {
   PlanningPriority,
   PlanningWorkItem,
   HarnessTask,
+  UpdatePlanningDecisionInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
@@ -820,6 +823,19 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.HARNESS_GET_SESSION_BRANCH_COMPARISON,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const comparison = await harnessService.getSessionBranchComparison(project, sessionId)
+        return { ok: true, value: comparison }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON,
     async (_event, projectId: string) => {
       try {
@@ -1236,6 +1252,47 @@ function registerHandlers(): void {
         planningService.clearHarnessHandoff(item.projectId, item.id, item.linkedHarnessTaskId)
       }
       planningService.deleteWorkItem(workItemId)
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_DECISIONS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.listDecisions(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.CREATE_PLANNING_DECISION,
+    async (_event, projectId: string, input: CreatePlanningDecisionInput) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: planningService.createDecision(projectId, input) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PLANNING_DECISION,
+    async (_event, decisionId: string, updates: UpdatePlanningDecisionInput) => {
+      try {
+        return { ok: true, value: planningService.updateDecision(decisionId, updates) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.DELETE_PLANNING_DECISION, async (_event, decisionId: string) => {
+    try {
+      planningService.deleteDecision(decisionId)
       return { ok: true, value: undefined }
     } catch (e) {
       return { ok: false, error: String(e) }
@@ -2032,6 +2089,97 @@ function registerHandlers(): void {
             planningService.listWorkItems(projectId)
           )
         }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.DRAFT_AI_DECISION,
+    async (_event, projectId: string, workItemId?: string) => {
+      try {
+        const project = getProject(projectId)
+        const windowDays = 14
+        const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
+        const goals = planningService.listGoals(projectId).slice(0, 15)
+        const milestones = planningService.listMilestones(projectId).slice(0, 15)
+        const workItems = planningService.listWorkItems(projectId).slice(0, 50)
+        const decisions = planningService.listDecisions(projectId).slice(0, 20)
+        const watchStats = database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
+        const gitCommits = database
+          .getGitEvents(projectId, 30)
+          .filter((commit) => Date.parse(commit.date) >= since)
+          .slice(0, 15)
+        const targetWorkItem = workItemId ? planningService.getWorkItem(workItemId) : null
+        if (targetWorkItem && targetWorkItem.projectId !== projectId) {
+          throw new Error('Planning work item belongs to another project')
+        }
+        const evidence = {
+          projectName: project.name,
+          projectNotes: project.notes || '',
+          targetWorkItem: targetWorkItem
+            ? {
+                id: targetWorkItem.id,
+                title: targetWorkItem.title,
+                description: targetWorkItem.description,
+                status: targetWorkItem.status,
+                priority: targetWorkItem.priority,
+                acceptanceCriteria: targetWorkItem.acceptanceCriteria
+              }
+            : null,
+          existingDecisions: decisions.map((d) => ({
+            id: d.id,
+            title: d.title,
+            decision: d.decision,
+            date: d.date
+          })),
+          planningSummary: {
+            goals: goals.map((g) => ({ id: g.id, title: g.title, outcome: g.outcome })),
+            milestones: milestones.map((m) => ({ id: m.id, name: m.name, outcome: m.outcome })),
+            recentWorkItems: workItems.map((w) => ({
+              id: w.id,
+              title: w.title,
+              status: w.status,
+              priority: w.priority
+            }))
+          },
+          recentActivity: {
+            fileChanges: watchStats.totalEvents,
+            recentCommits: gitCommits.map((c) => ({
+              hash: c.abbreviatedHash,
+              message: c.message
+            }))
+          }
+        }
+        return {
+          ok: true,
+          value: await aiPlanningService.draftDecision(projectId, project.name, evidence)
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.APPROVE_AI_DECISION,
+    async (_event, projectId: string, draftId: string, approval: AIDecisionApproval) => {
+      try {
+        getProject(projectId)
+        const draft = aiPlanningService.getDecisionDraft(projectId, draftId)
+        if (draft.projectId !== projectId) {
+          throw new Error('AI decision draft belongs to another project')
+        }
+        assertDestinationProjectOutput({
+          title: approval.title,
+          context: approval.context,
+          decision: approval.decision,
+          alternativesConsidered: approval.alternativesConsidered,
+          consequences: approval.consequences
+        })
+        const decision = planningService.createDecision(projectId, approval, 'ai-approved')
+        return { ok: true, value: decision }
       } catch (e) {
         return { ok: false, error: String(e) }
       }

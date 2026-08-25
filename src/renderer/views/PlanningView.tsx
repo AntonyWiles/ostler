@@ -3,8 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useNexus } from '../context/NexusContext'
 import { usePlanningWorkspace } from '../hooks/usePlanningWorkspace'
 import { AiBreakdownDialog } from './planning/AiBreakdownDialog'
+import { AiDecisionDialog } from './planning/AiDecisionDialog'
 import { BoardView } from './planning/BoardView'
 import { CreateRecordModal } from './planning/CreateRecordModal'
+import { DecisionsPanel } from './planning/DecisionsPanel'
 import { GoalsMilestonesPanel } from './planning/GoalsMilestonesPanel'
 import { MilestonesPortfolio } from './planning/MilestonesPortfolio'
 import { TodayView } from './planning/TodayView'
@@ -90,6 +92,10 @@ export function PlanningView() {
               <strong>{ws.goals.filter((goal) => goal.status === 'active').length}</strong>
             </div>
             <div>
+              <span>Decisions</span>
+              <strong>{ws.decisions.length}</strong>
+            </div>
+            <div>
               <span>Ready</span>
               <strong>{ws.itemsByStatus.get('ready')?.length ?? 0}</strong>
             </div>
@@ -107,6 +113,7 @@ export function PlanningView() {
           </section>
 
           {ws.workspaceView !== 'milestones' &&
+            ws.workspaceView !== 'decisions' &&
             (ws.goals.length > 0 || ws.milestones.length > 0) && <GoalsMilestonesPanel ws={ws} />}
 
           {ws.error && (
@@ -140,12 +147,22 @@ export function PlanningView() {
             >
               Milestones
             </button>
+            <button
+              role="tab"
+              aria-selected={ws.workspaceView === 'decisions'}
+              className={ws.workspaceView === 'decisions' ? 'active' : ''}
+              onClick={() => ws.setWorkspaceView('decisions')}
+            >
+              Decisions
+            </button>
           </div>
 
           {ws.workspaceView === 'today' ? (
             <TodayView ws={ws} />
           ) : ws.workspaceView === 'milestones' ? (
             <MilestonesPortfolio ws={ws} />
+          ) : ws.workspaceView === 'decisions' ? (
+            <DecisionsPanel ws={ws} />
           ) : (
             <BoardView ws={ws} />
           )}
@@ -155,6 +172,7 @@ export function PlanningView() {
       <WorkItemContextMenu ws={ws} />
       <CreateRecordModal ws={ws} selectedProject={selectedProject} />
       <AiBreakdownDialog ws={ws} />
+      <AiDecisionDialog ws={ws} />
       <WorkItemDrawer ws={ws} />
     </div>
   )

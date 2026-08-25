@@ -31,7 +31,9 @@ export function CreateRecordModal({
                 ? 'New goal'
                 : ws.createMode === 'milestone'
                   ? 'New milestone'
-                  : 'New work item'}
+                  : ws.createMode === 'decision'
+                    ? 'New decision'
+                    : 'New work item'}
             </h2>
           </div>
           <button aria-label="Close" onClick={ws.closeCreate} disabled={ws.busy}>
@@ -106,6 +108,95 @@ export function CreateRecordModal({
                   />
                 </label>
               </div>
+            </>
+          )}
+          {ws.createMode === 'decision' && (
+            <>
+              <label>
+                Decision title
+                <input
+                  autoFocus
+                  value={ws.decisionTitle}
+                  onChange={(event) => ws.setDecisionTitle(event.target.value)}
+                  placeholder="e.g. Use SQLite for local event storage"
+                  required
+                />
+              </label>
+              <div className="nexus-planning-form-row">
+                <label>
+                  Date
+                  <input
+                    type="date"
+                    value={ws.decisionDate}
+                    onChange={(event) => ws.setDecisionDate(event.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+              <label>
+                Context
+                <textarea
+                  value={ws.decisionContext}
+                  onChange={(event) => ws.setDecisionContext(event.target.value)}
+                  placeholder="What is the context, problem statement, or background for this decision?"
+                  rows={3}
+                />
+              </label>
+              <label>
+                Decision
+                <textarea
+                  value={ws.decisionBody}
+                  onChange={(event) => ws.setDecisionBody(event.target.value)}
+                  placeholder="What direction or decision was chosen?"
+                  rows={3}
+                  required
+                />
+              </label>
+              <label>
+                Alternatives considered
+                <textarea
+                  value={ws.decisionAlternatives}
+                  onChange={(event) => ws.setDecisionAlternatives(event.target.value)}
+                  placeholder="What alternative options or designs were evaluated?"
+                  rows={3}
+                />
+              </label>
+              <label>
+                Consequences
+                <textarea
+                  value={ws.decisionConsequences}
+                  onChange={(event) => ws.setDecisionConsequences(event.target.value)}
+                  placeholder="What are the expected outcomes, benefits, and tradeoffs?"
+                  rows={3}
+                />
+              </label>
+              {ws.workItems.length > 0 && (
+                <fieldset className="nexus-planning-dependencies">
+                  <legend>Linked work items</legend>
+                  <p>Optionally connect this decision to work items in this project.</p>
+                  <div>
+                    {ws.workItems.map((item) => (
+                      <label key={item.id}>
+                        <input
+                          type="checkbox"
+                          checked={ws.decisionLinkedWorkItemIds.includes(item.id)}
+                          onChange={(event) =>
+                            ws.setDecisionLinkedWorkItemIds((current) =>
+                              event.target.checked
+                                ? [...current, item.id]
+                                : current.filter((id) => id !== item.id)
+                            )
+                          }
+                        />
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>{item.status}</small>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
             </>
           )}
           {ws.createMode === 'work-item' && (

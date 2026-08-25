@@ -231,4 +231,88 @@ describe('PlanningService', () => {
       })
     ).toThrow('Invalid work item status')
   })
+
+  it('persists, updates, and deletes planning decisions with linked work items', () => {
+    const item1 = service.createWorkItem('project-one', { title: 'Setup database schema' })
+    const item2 = service.createWorkItem('project-one', { title: 'Setup migration runner' })
+
+    const decision = service.createDecision('project-one', {
+      title: 'Use SQLite WAL mode',
+      context: 'Need reliable concurrent local reads without locking the UI',
+      decision: 'Enable WAL mode and foreign keys on startup',
+      alternativesConsidered: 'Standard DELETE mode journal, JSON flat files',
+      consequences: 'Improves throughput, requires WAL file cleanup on close',
+      date: '2026-08-25',
+      linkedWorkItemIds: [item1.id, item2.id]
+    })
+
+    expect(decision).toMatchObject({
+      projectId: 'project-one',
+      title: 'Use SQLite WAL mode',
+      context: 'Need reliable concurrent local reads without locking the UI',
+      decision: 'Enable WAL mode and foreign keys on startup',
+      alternativesConsidered: 'Standard DELETE mode journal, JSON flat files',
+      consequences: 'Improves throughput, requires WAL file cleanup on close',
+      date: '2026-08-25',
+      linkedWorkItemIds: [item1.id, item2.id],
+      origin: 'human'
+    })
+    expect(decision.id).toMatch(/^[a-f0-9-]{36}$/)
+
+    service.close()
+    service = new PlanningService(databasePath, () => projectIds)
+
+    const list = service.listDecisions('project-one')
+    expect(list).toHaveLength(1)
+    expect(list[0]).toEqual(decision)
+
+    const updated = service.updateDecision(decision.id, {
+      title: 'Use SQLite WAL mode and busy timeout',
+      decision: 'Enable WAL mode, foreign keys, and 5000ms busy timeout',
+      linkedWorkItemIds: [item1.id]
+    })
+
+    expect(updated.title).toBe('Use SQLite WAL mode and busy timeout')
+    expect(updated.decision).toBe('Enable WAL mode, foreign keys, and 5000ms busy timeout')
+    expect(updated.linkedWorkItemIds).toEqual([item1.id])
+    expect(service.getDecision(decision.id).title).toBe('Use SQLite WAL mode and busy timeout')
+
+    service.deleteDecision(decision.id)
+    expect(service.listDecisions('project-one')).toEqual([])
+    expect(() => service.getDecision(decision.id)).toThrow('Planning decision not found')
+  })
+
+  it('rejects decisions linking work items across projects or non-existent work items', () => {
+    const itemOther = service.createWorkItem('project-two', { title: 'Project two task' })
+
+    expect(() =>
+      service.createDecision('project-one', {
+        title: 'Cross project link',
+        decision: 'Should be rejected',
+        linkedWorkItemIds: [itemOther.id]
+      })
+    ).toThrow('Planning decisions cannot link work items across projects')
+
+    expect(() =>
+      service.createDecision('project-one', {
+        title: 'Non-existent item link',
+        decision: 'Should be rejected',
+        linkedWorkItemIds: ['non-existent-uuid']
+      })
+    ).toThrow('Linked planning work item not found')
+  })
+
+  it('supports ai-approved origin on decision creation', () => {
+    const decision = service.createDecision(
+      'project-one',
+      {
+        title: 'Adopt Vitest for test runner',
+        decision: 'Migrate from Jest to Vitest for ESM compatibility'
+      },
+      'ai-approved'
+    )
+
+    expect(decision.origin).toBe('ai-approved')
+    expect(service.getDecision(decision.id).origin).toBe('ai-approved')
+  })
 })

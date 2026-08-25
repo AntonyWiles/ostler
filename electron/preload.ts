@@ -84,6 +84,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
   getHarnessSessionDiff: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
+  getHarnessSessionBranchComparison: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_BRANCH_COMPARISON, projectId, sessionId),
   getHarnessWorkspaceComparison: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, projectId),
   importHarnessHumanCheckout: (projectId) =>
@@ -154,6 +156,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM, workItemId, updates),
   deletePlanningWorkItem: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, workItemId),
+  getPlanningDecisions: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_DECISIONS, projectId),
+  createPlanningDecision: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_DECISION, projectId, input),
+  updatePlanningDecision: (decisionId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_DECISION, decisionId, updates),
+  deletePlanningDecision: (decisionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_DECISION, decisionId),
   queuePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
   getPlanningAgentHandoff: (projectId, workItemId) =>
@@ -233,6 +243,10 @@ const api: NexusAPI = {
     ),
   improvePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM, projectId, workItemId),
+  draftAIDecision: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRAFT_AI_DECISION, projectId, workItemId),
+  approveAIDecision: (projectId, draftId, approval) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_DECISION, projectId, draftId, approval),
 
   // --- Config ---
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type {
+  AIDecisionDraft,
   AINextTasksDraft,
   AIPlanningDraft,
   AIProjectBrief,
@@ -179,6 +180,34 @@ export class AIStorageService {
     }
     fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
     fs.renameSync(tempPath, draftPath)
+  }
+
+  writeDecisionDraft(draft: AIDecisionDraft): string {
+    this.validateProjectId(draft.projectId)
+    this.validateDraftId(draft.draftId)
+    const draftsDir = this.ensureDirectory('ai', 'decision-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json`)
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json.tmp`)
+    for (const candidate of [draftPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
+  }
+
+  readDecisionDraft(projectId: string, draftId: string): AIDecisionDraft | null {
+    this.validateProjectId(projectId)
+    this.validateDraftId(draftId)
+    const draftsDir = this.ensureDirectory('ai', 'decision-drafts', projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draftId}.json`)
+    if (!fs.existsSync(draftPath)) return null
+    if (fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AIDecisionDraft
   }
 
   private improvementReviewPath(projectId: string): string {

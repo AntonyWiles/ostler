@@ -1,9 +1,12 @@
 import Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import type {
+  CreatePlanningDecisionInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
+  PlanningDecision,
+  PlanningDecisionOrigin,
   PlanningGoal,
   PlanningGoalStatus,
   PlanningMilestone,
@@ -12,6 +15,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemOrigin,
   PlanningWorkItemStatus,
+  UpdatePlanningDecisionInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput
@@ -73,6 +77,21 @@ interface WorkItemRow {
 interface DependencyRow {
   work_item_id: string
   depends_on_id: string
+}
+
+interface DecisionRow {
+  id: string
+  project_id: string
+  title: string
+  context: string
+  decision: string
+  alternatives_considered: string
+  consequences: string
+  date: string
+  linked_work_item_ids: string
+  origin: PlanningDecisionOrigin
+  created_at: number
+  updated_at: number
 }
 
 /**
@@ -491,6 +510,134 @@ export class PlanningService {
     this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
   }
 
+  listDecisions(projectId: string): PlanningDecision[] {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare(
+        'SELECT * FROM planning_decisions WHERE project_id = ? ORDER BY date DESC, updated_at DESC'
+      )
+      .all(projectId) as DecisionRow[]
+    return rows.map((row) => this.toDecision(row))
+  }
+
+  getDecision(decisionId: string): PlanningDecision {
+    const decision = this.requireDecision(decisionId)
+    this.requireProject(decision.projectId)
+    return decision
+  }
+
+  createDecision(
+    projectId: string,
+    input: CreatePlanningDecisionInput,
+    origin: PlanningDecisionOrigin = 'human'
+  ): PlanningDecision {
+    this.requireProject(projectId)
+    const now = Date.now()
+    const linkedWorkItemIds = this.uniqueIds(input.linkedWorkItemIds)
+    this.validateLinkedWorkItems(projectId, linkedWorkItemIds)
+    const today = new Date().toISOString().slice(0, 10)
+    const decision: PlanningDecision = {
+      id: uuidv4(),
+      projectId,
+      title: this.requiredText(input.title, 'Decision title', 200),
+      context: this.optionalText(input.context, 'Decision context', 8000),
+      decision: this.requiredText(input.decision, 'Decision summary', 8000),
+      alternativesConsidered: this.optionalText(
+        input.alternativesConsidered,
+        'Alternatives considered',
+        8000
+      ),
+      consequences: this.optionalText(input.consequences, 'Consequences', 8000),
+      date: this.targetDate(input.date) ?? today,
+      linkedWorkItemIds,
+      origin,
+      createdAt: now,
+      updatedAt: now
+    }
+    this.db
+      .prepare(
+        `INSERT INTO planning_decisions
+          (id, project_id, title, context, decision, alternatives_considered, consequences, date, linked_work_item_ids, origin, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        decision.id,
+        decision.projectId,
+        decision.title,
+        decision.context,
+        decision.decision,
+        decision.alternativesConsidered,
+        decision.consequences,
+        decision.date,
+        JSON.stringify(decision.linkedWorkItemIds),
+        decision.origin,
+        decision.createdAt,
+        decision.updatedAt
+      )
+    return decision
+  }
+
+  updateDecision(decisionId: string, updates: UpdatePlanningDecisionInput): PlanningDecision {
+    const current = this.requireDecision(decisionId)
+    this.requireProject(current.projectId)
+    const linkedWorkItemIds =
+      updates.linkedWorkItemIds === undefined
+        ? current.linkedWorkItemIds
+        : this.uniqueIds(updates.linkedWorkItemIds)
+    this.validateLinkedWorkItems(current.projectId, linkedWorkItemIds)
+    const decision: PlanningDecision = {
+      ...current,
+      title:
+        updates.title === undefined
+          ? current.title
+          : this.requiredText(updates.title, 'Decision title', 200),
+      context:
+        updates.context === undefined
+          ? current.context
+          : this.optionalText(updates.context, 'Decision context', 8000),
+      decision:
+        updates.decision === undefined
+          ? current.decision
+          : this.requiredText(updates.decision, 'Decision summary', 8000),
+      alternativesConsidered:
+        updates.alternativesConsidered === undefined
+          ? current.alternativesConsidered
+          : this.optionalText(updates.alternativesConsidered, 'Alternatives considered', 8000),
+      consequences:
+        updates.consequences === undefined
+          ? current.consequences
+          : this.optionalText(updates.consequences, 'Consequences', 8000),
+      date:
+        updates.date === undefined ? current.date : (this.targetDate(updates.date) ?? current.date),
+      linkedWorkItemIds,
+      updatedAt: Date.now()
+    }
+    this.db
+      .prepare(
+        `UPDATE planning_decisions
+         SET title = ?, context = ?, decision = ?, alternatives_considered = ?, consequences = ?, date = ?, linked_work_item_ids = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        decision.title,
+        decision.context,
+        decision.decision,
+        decision.alternativesConsidered,
+        decision.consequences,
+        decision.date,
+        JSON.stringify(decision.linkedWorkItemIds),
+        decision.updatedAt,
+        decision.id
+      )
+    return decision
+  }
+
+  deleteDecision(decisionId: string): void {
+    const current = this.requireDecision(decisionId)
+    this.requireProject(current.projectId)
+    this.db.prepare('DELETE FROM planning_decisions WHERE id = ?').run(decisionId)
+  }
+
   private migrate(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS planning_goals (
@@ -545,12 +692,29 @@ export class PlanningService {
         FOREIGN KEY (depends_on_id) REFERENCES planning_work_items(id) ON DELETE CASCADE
       );
 
+      CREATE TABLE IF NOT EXISTS planning_decisions (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        context TEXT NOT NULL DEFAULT '',
+        decision TEXT NOT NULL,
+        alternatives_considered TEXT NOT NULL DEFAULT '',
+        consequences TEXT NOT NULL DEFAULT '',
+        date TEXT NOT NULL,
+        linked_work_item_ids TEXT NOT NULL DEFAULT '[]',
+        origin TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_planning_goals_project
         ON planning_goals(project_id, updated_at);
       CREATE INDEX IF NOT EXISTS idx_planning_milestones_project
         ON planning_milestones(project_id, updated_at);
       CREATE INDEX IF NOT EXISTS idx_planning_work_items_project
         ON planning_work_items(project_id, status, updated_at);
+      CREATE INDEX IF NOT EXISTS idx_planning_decisions_project
+        ON planning_decisions(project_id, updated_at);
       CREATE UNIQUE INDEX IF NOT EXISTS idx_planning_harness_task_link
         ON planning_work_items(linked_harness_task_id)
         WHERE linked_harness_task_id IS NOT NULL;
@@ -563,6 +727,13 @@ export class PlanningService {
         'ALTER TABLE planning_work_items ADD COLUMN auto_queue INTEGER NOT NULL DEFAULT 0'
       )
     }
+  }
+
+  private requireDecision(id: string): PlanningDecision {
+    const row = this.db.prepare('SELECT * FROM planning_decisions WHERE id = ?').get(id) as
+      DecisionRow | undefined
+    if (!row) throw new Error('Planning decision not found')
+    return this.toDecision(row)
   }
 
   private requireGoal(id: string): PlanningGoal {
@@ -683,6 +854,38 @@ export class PlanningService {
       targetDate: row.target_date,
       successCriteria: this.jsonStringList(row.success_criteria),
       status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }
+  }
+
+  private validateLinkedWorkItems(projectId: string, workItemIds: string[]): void {
+    if (workItemIds.length === 0) return
+    const items = this.listWorkItems(projectId)
+    const itemIds = new Set(items.map((item) => item.id))
+    for (const workItemId of workItemIds) {
+      if (!itemIds.has(workItemId)) {
+        const other = this.db
+          .prepare('SELECT project_id FROM planning_work_items WHERE id = ?')
+          .get(workItemId) as { project_id: string } | undefined
+        if (other) throw new Error('Planning decisions cannot link work items across projects')
+        throw new Error('Linked planning work item not found')
+      }
+    }
+  }
+
+  private toDecision(row: DecisionRow): PlanningDecision {
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      title: row.title,
+      context: row.context,
+      decision: row.decision,
+      alternativesConsidered: row.alternatives_considered,
+      consequences: row.consequences,
+      date: row.date,
+      linkedWorkItemIds: this.jsonStringList(row.linked_work_item_ids),
+      origin: row.origin,
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }

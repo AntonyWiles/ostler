@@ -103,6 +103,77 @@ export type UpdatePlanningWorkItemInput = Partial<
   >
 >
 
+export type PlanningDecisionOrigin = 'human' | 'ai-approved'
+
+export interface PlanningDecision {
+  id: string
+  projectId: string
+  title: string
+  context: string
+  decision: string
+  alternativesConsidered: string
+  consequences: string
+  date: string
+  linkedWorkItemIds: string[]
+  origin: PlanningDecisionOrigin
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CreatePlanningDecisionInput {
+  title: string
+  context?: string
+  decision: string
+  alternativesConsidered?: string
+  consequences?: string
+  date?: string
+  linkedWorkItemIds?: string[]
+}
+
+export type UpdatePlanningDecisionInput = Partial<
+  Pick<
+    PlanningDecision,
+    | 'title'
+    | 'context'
+    | 'decision'
+    | 'alternativesConsidered'
+    | 'consequences'
+    | 'date'
+    | 'linkedWorkItemIds'
+  >
+>
+
+export interface AIDecisionDraft {
+  schemaVersion: 1
+  promptVersion: 1
+  draftId: string
+  projectId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  title: string
+  context: string
+  decision: string
+  alternativesConsidered: string
+  consequences: string
+  date: string
+  linkedWorkItemIds: string[]
+  rationale: string
+  evidence: string[]
+  assumptions: string[]
+  warnings: string[]
+}
+
+export interface AIDecisionApproval {
+  title: string
+  context: string
+  decision: string
+  alternativesConsidered: string
+  consequences: string
+  date: string
+  linkedWorkItemIds: string[]
+}
+
 /** Result of an explicit human-approved planning-to-harness handoff. */
 export interface PlanningHarnessHandoff {
   workItem: PlanningWorkItem
