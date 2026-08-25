@@ -609,6 +609,48 @@ export class EventDatabase {
     })
   }
 
+  deleteAgentConversationReport(projectId: string, reportId: string): void {
+    const report = this.db
+      .prepare('SELECT id FROM agent_conversation_report_history WHERE id = ? AND project_id = ?')
+      .get(reportId, projectId) as { id: string } | undefined
+    if (!report) throw new Error('Conversation report was not found for this project')
+
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          'DELETE FROM agent_conversation_report_annotations WHERE report_id = ? AND project_id = ?'
+        )
+        .run(reportId, projectId)
+      this.db
+        .prepare('DELETE FROM agent_conversation_report_history WHERE id = ? AND project_id = ?')
+        .run(reportId, projectId)
+
+      const latest = this.db
+        .prepare(
+          'SELECT report FROM agent_conversation_report_history WHERE project_id = ? ORDER BY generated_at DESC LIMIT 1'
+        )
+        .get(projectId) as { report: string } | undefined
+      if (latest) {
+        const generatedAt = (() => {
+          try {
+            return Date.parse((JSON.parse(latest.report) as AgentConversationReport).generatedAt)
+          } catch {
+            return Date.now()
+          }
+        })()
+        this.db
+          .prepare(
+            'INSERT OR REPLACE INTO agent_conversation_reports (project_id, report, generated_at) VALUES (?, ?, ?)'
+          )
+          .run(projectId, latest.report, Number.isFinite(generatedAt) ? generatedAt : Date.now())
+      } else {
+        this.db
+          .prepare('DELETE FROM agent_conversation_reports WHERE project_id = ?')
+          .run(projectId)
+      }
+    })()
+  }
+
   private getAgentConversationReportAnnotations(
     reportId: string,
     projectId: string

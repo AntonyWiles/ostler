@@ -106,6 +106,18 @@ export function ProjectDetailView() {
   const [agentConversationError, setAgentConversationError] = useState<string | null>(null)
   const [agentConversationImportResult, setAgentConversationImportResult] =
     useState<AgentConversationImportResult | null>(null)
+  const [selectedAgentConversationId, setSelectedAgentConversationId] = useState<string | null>(
+    null
+  )
+  const [selectedConversationReportId, setSelectedConversationReportId] = useState<string | null>(
+    null
+  )
+  const [conversationReportContextMenu, setConversationReportContextMenu] = useState<{
+    reportId: string
+    x: number
+    y: number
+  } | null>(null)
+  const conversationReportAnnotationInputRef = useRef<HTMLTextAreaElement | null>(null)
   const [conversationReportAnnotationDrafts, setConversationReportAnnotationDrafts] = useState<
     Record<string, string>
   >({})
@@ -389,6 +401,37 @@ export function ProjectDetailView() {
     }
   }, [agentTaskMenu])
 
+  useEffect(() => {
+    const conversations = agentConversations?.conversations ?? []
+    setSelectedAgentConversationId((current) =>
+      current && conversations.some((conversation) => conversation.id === current)
+        ? current
+        : conversations[0]?.id || null
+    )
+    const reports = agentConversations?.reportHistory ?? []
+    setSelectedConversationReportId((current) =>
+      current && reports.some((entry) => entry.report.reportId === current)
+        ? current
+        : reports[0]?.report.reportId || null
+    )
+  }, [agentConversations])
+
+  useEffect(() => {
+    if (!conversationReportContextMenu) return
+    const close = () => setConversationReportContextMenu(null)
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    window.addEventListener('click', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('keydown', escape)
+    }
+  }, [conversationReportContextMenu])
+
   const handleSaveNotes = async () => {
     if (project) {
       const res = await window.nexusAPI.updateProject(project.id, { notes })
@@ -470,11 +513,16 @@ export function ProjectDetailView() {
 
   const generateAgentConversationReport = async () => {
     if (!id) return
+    if (conversationReportPromptDirty) {
+      setAgentConversationError('Save the current report prompt before generating a report.')
+      return
+    }
     setAgentConversationBusy(true)
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.generateAgentConversationReport(id)
       if (!result.ok) throw new Error(result.error)
+      setSelectedConversationReportId(result.value.reportId || null)
       await refreshAgentConversations()
     } catch (error) {
       setAgentConversationError(
@@ -483,6 +531,31 @@ export function ProjectDetailView() {
     } finally {
       setAgentConversationBusy(false)
     }
+  }
+
+  const deleteAgentConversationReport = async (reportId: string) => {
+    if (!id) return
+    if (!confirm('Delete this saved report and its annotations?')) return
+    setConversationReportContextMenu(null)
+    setAgentConversationBusy(true)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.deleteAgentConversationReport(id, reportId)
+      if (!result.ok) throw new Error(result.error)
+      await refreshAgentConversations()
+    } catch (error) {
+      setAgentConversationError(
+        error instanceof Error ? error.message : 'Could not delete the conversation report'
+      )
+    } finally {
+      setAgentConversationBusy(false)
+    }
+  }
+
+  const focusConversationReportAnnotation = (reportId: string) => {
+    setSelectedConversationReportId(reportId)
+    setConversationReportContextMenu(null)
+    window.setTimeout(() => conversationReportAnnotationInputRef.current?.focus(), 0)
   }
 
   const saveAgentConversationReportPrompt = async () => {
@@ -1421,6 +1494,12 @@ export function ProjectDetailView() {
     ...(project ? [{ label: `Human checkout: ${project.name}`, path: project.path }] : [])
   ]
   const reportHistory = agentConversations?.reportHistory ?? []
+  const selectedReportEntry =
+    reportHistory.find((entry) => entry.report.reportId === selectedConversationReportId) ??
+    reportHistory[0] ??
+    null
+  const selectedReport = selectedReportEntry?.report ?? null
+  const selectedReportAnnotations = selectedReportEntry?.annotations ?? []
 
   if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
 
@@ -1966,24 +2045,48 @@ export function ProjectDetailView() {
                   <p>Add your Codex or Claude sessions folder to begin importing.</p>
                 )}
               </details>
-              <div className="nexus-conversation-list" aria-label="Imported agent conversations">
-                {agentConversations?.conversations.map((conversation) => (
-                  <article key={conversation.id}>
-                    <header>
+              <section className="nexus-conversation-files" aria-label="Imported session files">
+                <div className="nexus-conversation-browser-heading">
+                  <div>
+                    <h3>Imported session files</h3>
+                    <p>
+                      Select a file to keep the browser compact while reviewing the imported set.
+                    </p>
+                  </div>
+                  <span>{agentConversations?.conversations.length ?? 0} files</span>
+                </div>
+                <div
+                  className="nexus-conversation-file-list"
+                  role="listbox"
+                  aria-label="Imported agent session files"
+                >
+                  {agentConversations?.conversations.map((conversation) => (
+                    <button
+                      type="button"
+                      className={`nexus-conversation-file-item${
+                        selectedAgentConversationId === conversation.id ? ' selected' : ''
+                      }`}
+                      key={conversation.id}
+                      role="option"
+                      aria-selected={selectedAgentConversationId === conversation.id}
+                      onClick={() => setSelectedAgentConversationId(conversation.id)}
+                      title={conversation.sourceFile}
+                    >
                       <strong>{conversation.title}</strong>
-                      <span>{conversation.provider}</span>
-                    </header>
-                    <small title={conversation.sourceFile}>
-                      {conversation.sourceFile.split(/[\\/]/).filter(Boolean).pop() ||
-                        conversation.sourceFile}
-                    </small>
-                    <p>{conversation.messageCount} messages</p>
-                  </article>
-                ))}
-                {!agentConversations?.conversations.length && (
-                  <p>No sessions imported yet. Select a folder, then use Import now.</p>
-                )}
-              </div>
+                      <span>
+                        {conversation.sourceFile.split(/[\\/]/).filter(Boolean).pop() ||
+                          conversation.sourceFile}
+                      </span>
+                      <small>
+                        {conversation.provider} · {conversation.messageCount} messages
+                      </small>
+                    </button>
+                  ))}
+                  {!agentConversations?.conversations.length && (
+                    <p>No sessions imported yet. Select a folder, then use Import now.</p>
+                  )}
+                </div>
+              </section>
               <section
                 className="nexus-conversation-reports"
                 aria-label="Conversation report history"
@@ -1998,93 +2101,137 @@ export function ProjectDetailView() {
                   </div>
                   <span>{reportHistory.length} saved</span>
                 </div>
-                {reportHistory.map(({ report, annotations }) => (
-                  <article className="nexus-conversation-report" key={report.reportId}>
-                    <header>
-                      <div>
-                        <h3>AI report</h3>
-                        <small>{format(new Date(report.generatedAt), 'PPpp')}</small>
-                      </div>
-                      <span>
-                        {report.provider} · {report.model}
-                      </span>
-                    </header>
-                    <p>{report.summary}</p>
-                    {(
-                      [
-                        ['Decisions', report.decisions],
-                        ['Open questions', report.openQuestions],
-                        ['Suggested tasks', report.suggestedTasks],
-                        ['Warnings', report.warnings]
-                      ] as [string, string[]][]
-                    ).map(([label, items]) =>
-                      items.length ? (
-                        <div key={label}>
-                          <h4>{label}</h4>
-                          <ul>
-                            {items.map((item) => (
-                              <li key={item}>{item}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null
-                    )}
-                    {annotations.map((annotation) => (
-                      <div className="nexus-conversation-annotation" key={annotation.id}>
-                        <strong>Annotation</strong>
-                        <p>{annotation.text}</p>
-                        {annotation.aiResponse && (
-                          <div>
-                            <strong>AI response</strong>
-                            <p>{annotation.aiResponse}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    {report.reportId && (
-                      <div className="nexus-conversation-annotation-compose">
-                        <label htmlFor={`conversation-annotation-${report.reportId}`}>
-                          Add an annotation for the AI
-                        </label>
-                        <textarea
-                          id={`conversation-annotation-${report.reportId}`}
-                          value={conversationReportAnnotationDrafts[report.reportId] || ''}
-                          onChange={(event) =>
-                            setConversationReportAnnotationDrafts((current) => ({
-                              ...current,
-                              [report.reportId as string]: event.target.value
-                            }))
-                          }
-                          placeholder="Correct a detail, ask a follow-up, or add context…"
-                        />
+                <div className="nexus-conversation-report-browser">
+                  <div
+                    className="nexus-conversation-report-list"
+                    role="listbox"
+                    aria-label="Saved conversation reports"
+                  >
+                    {reportHistory.map(({ report }) => {
+                      const reportId = report.reportId as string
+                      return (
                         <button
-                          className="nexus-project-detail-btn-primary"
-                          disabled={conversationReportAnnotationBusy === report.reportId}
-                          onClick={() =>
-                            void annotateAgentConversationReport(report.reportId as string)
-                          }
+                          type="button"
+                          className={`nexus-conversation-report-item${
+                            selectedReport?.reportId === reportId ? ' selected' : ''
+                          }`}
+                          key={reportId}
+                          role="option"
+                          aria-selected={selectedReport?.reportId === reportId}
+                          onClick={() => setSelectedConversationReportId(reportId)}
+                          onContextMenu={(event) => {
+                            event.preventDefault()
+                            setSelectedConversationReportId(reportId)
+                            setConversationReportContextMenu({
+                              reportId,
+                              x: event.clientX,
+                              y: event.clientY
+                            })
+                          }}
                         >
-                          {conversationReportAnnotationBusy === report.reportId
-                            ? 'Sending…'
-                            : 'Send annotation to AI'}
+                          <strong>{format(new Date(report.generatedAt), 'PPpp')}</strong>
+                          <span>
+                            {report.provider} · {report.model}
+                          </span>
+                          <small>{report.summary.replace(/\s+/g, ' ').slice(0, 120)}</small>
                         </button>
-                      </div>
-                    )}
-                  </article>
-                ))}
-                {!reportHistory.length && agentConversations?.latestReport && (
-                  <section className="nexus-conversation-report">
-                    <h3>Latest report</h3>
-                    <p>{agentConversations.latestReport.summary}</p>
-                    <p className="nexus-knowledge-safety">
-                      This report predates report history. Generate a new report to enable
-                      annotations.
+                      )
+                    })}
+                    {!reportHistory.length && <p>No saved reports yet.</p>}
+                  </div>
+                  {selectedReport ? (
+                    <article className="nexus-conversation-report">
+                      <header>
+                        <div>
+                          <h3>AI report</h3>
+                          <small>{format(new Date(selectedReport.generatedAt), 'PPpp')}</small>
+                        </div>
+                        <span>
+                          {selectedReport.provider} · {selectedReport.model}
+                        </span>
+                      </header>
+                      <p>{selectedReport.summary}</p>
+                      {(
+                        [
+                          ['Decisions', selectedReport.decisions],
+                          ['Open questions', selectedReport.openQuestions],
+                          ['Suggested tasks', selectedReport.suggestedTasks],
+                          ['Warnings', selectedReport.warnings]
+                        ] as [string, string[]][]
+                      ).map(([label, items]) =>
+                        items.length ? (
+                          <div key={label}>
+                            <h4>{label}</h4>
+                            <ul>
+                              {items.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null
+                      )}
+                      {selectedReportAnnotations.map((annotation) => (
+                        <div className="nexus-conversation-annotation" key={annotation.id}>
+                          <strong>Annotation</strong>
+                          <p>{annotation.text}</p>
+                          {annotation.aiResponse && (
+                            <div>
+                              <strong>AI response</strong>
+                              <p>{annotation.aiResponse}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {selectedReport.reportId && (
+                        <div className="nexus-conversation-annotation-compose">
+                          <label htmlFor={`conversation-annotation-${selectedReport.reportId}`}>
+                            Add an annotation for the AI
+                          </label>
+                          <textarea
+                            ref={conversationReportAnnotationInputRef}
+                            id={`conversation-annotation-${selectedReport.reportId}`}
+                            value={
+                              conversationReportAnnotationDrafts[selectedReport.reportId] || ''
+                            }
+                            onChange={(event) =>
+                              setConversationReportAnnotationDrafts((current) => ({
+                                ...current,
+                                [selectedReport.reportId as string]: event.target.value
+                              }))
+                            }
+                            placeholder="Correct a detail, ask a follow-up, or add context…"
+                          />
+                          <button
+                            className="nexus-project-detail-btn-primary"
+                            disabled={conversationReportAnnotationBusy === selectedReport.reportId}
+                            onClick={() =>
+                              void annotateAgentConversationReport(
+                                selectedReport.reportId as string
+                              )
+                            }
+                          >
+                            {conversationReportAnnotationBusy === selectedReport.reportId
+                              ? 'Sending…'
+                              : 'Send annotation to AI'}
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  ) : agentConversations?.latestReport ? (
+                    <article className="nexus-conversation-report">
+                      <h3>Latest report</h3>
+                      <p>{agentConversations.latestReport.summary}</p>
+                      <p className="nexus-knowledge-safety">
+                        This report predates report history. Generate a new report to enable
+                        annotations.
+                      </p>
+                    </article>
+                  ) : (
+                    <p className="nexus-conversation-report-empty">
+                      Select a saved report to view it here.
                     </p>
-                  </section>
-                )}
-                {!reportHistory.length && !agentConversations?.latestReport && (
-                  <p>No reports yet. Import verified sessions, then click Generate AI report.</p>
-                )}
+                  )}
+                </div>
               </section>
             </div>
           )}
@@ -4474,6 +4621,45 @@ export function ProjectDetailView() {
           )}
         </div>
       </div>
+      {conversationReportContextMenu && (
+        <div
+          className="nexus-agent-task-menu nexus-conversation-report-menu"
+          role="menu"
+          style={{
+            left: Math.min(conversationReportContextMenu.x, window.innerWidth - 255),
+            top: Math.min(conversationReportContextMenu.y, window.innerHeight - 165)
+          }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button
+            disabled={agentConversationBusy}
+            onClick={() =>
+              focusConversationReportAnnotation(conversationReportContextMenu.reportId)
+            }
+          >
+            Annotate report
+          </button>
+          <button
+            disabled={agentConversationBusy || conversationReportPromptDirty}
+            onClick={() => {
+              setConversationReportContextMenu(null)
+              void generateAgentConversationReport()
+            }}
+          >
+            Regenerate with current prompt
+          </button>
+          <div className="separator" />
+          <button
+            className="danger"
+            disabled={agentConversationBusy}
+            onClick={() =>
+              void deleteAgentConversationReport(conversationReportContextMenu.reportId)
+            }
+          >
+            Delete report
+          </button>
+        </div>
+      )}
       {agentTaskMenu &&
         (() => {
           const planningTask =

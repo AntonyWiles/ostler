@@ -216,6 +216,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.IMPORT_AGENT_CONVERSATIONS, projectId),
   generateAgentConversationReport: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AGENT_CONVERSATION_REPORT, projectId),
+  deleteAgentConversationReport: (projectId, reportId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_AGENT_CONVERSATION_REPORT, projectId, reportId),
   annotateAgentConversationReport: (projectId, reportId, annotation) =>
     ipcRenderer.invoke(
       IPC_CHANNELS.ANNOTATE_AGENT_CONVERSATION_REPORT,

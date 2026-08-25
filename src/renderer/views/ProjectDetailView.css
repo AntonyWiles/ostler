@@ -355,6 +355,95 @@
   line-height: 1.4;
 }
 
+.nexus-conversation-files {
+  margin-top: 16px;
+}
+
+.nexus-conversation-browser-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.nexus-conversation-browser-heading h3,
+.nexus-conversation-browser-heading p {
+  margin: 0;
+}
+
+.nexus-conversation-browser-heading p {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+  margin-top: 4px;
+}
+
+.nexus-conversation-browser-heading > span {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.nexus-conversation-file-list,
+.nexus-conversation-report-list {
+  background: var(--bg-input, #3c3c3c);
+  border: 1px solid var(--border-color, #555);
+  border-radius: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.nexus-conversation-file-list > p,
+.nexus-conversation-report-list > p {
+  color: var(--text-secondary, #a0a0a0);
+  margin: 10px;
+}
+
+.nexus-conversation-file-item,
+.nexus-conversation-report-item {
+  align-items: flex-start;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-primary, #e0e0e0);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  text-align: left;
+  width: 100%;
+}
+
+.nexus-conversation-file-item:hover,
+.nexus-conversation-report-item:hover,
+.nexus-conversation-file-item.selected,
+.nexus-conversation-report-item.selected {
+  background: rgb(59 130 246 / 16%);
+}
+
+.nexus-conversation-file-item span,
+.nexus-conversation-file-item small,
+.nexus-conversation-report-item span,
+.nexus-conversation-report-item small {
+  color: var(--text-secondary, #a0a0a0);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-conversation-file-item span,
+.nexus-conversation-report-item span {
+  font-size: 0.82rem;
+}
+
+.nexus-conversation-report-item small {
+  font-size: 0.78rem;
+}
+
 .nexus-project-tasks-error {
   white-space: pre-wrap;
 }
@@ -388,6 +477,36 @@
   color: var(--text-secondary, #a0a0a0);
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+.nexus-conversation-report-browser {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(210px, 0.36fr) minmax(0, 1fr);
+  margin-top: 14px;
+}
+
+.nexus-conversation-report-list {
+  max-height: 520px;
+}
+
+.nexus-conversation-report-browser > .nexus-conversation-report {
+  margin-top: 0;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.nexus-conversation-report-empty {
+  align-items: center;
+  background: var(--bg-input, #3c3c3c);
+  border: 1px solid var(--border-color, #555);
+  border-radius: 6px;
+  color: var(--text-secondary, #a0a0a0);
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  min-height: 180px;
+  padding: 16px;
 }
 
 .nexus-conversation-report > header h3 {

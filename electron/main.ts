@@ -1874,6 +1874,19 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle(
+    IPC_CHANNELS.DELETE_AGENT_CONVERSATION_REPORT,
+    async (_event, projectId: string, reportId: string) => {
+      try {
+        getProject(projectId)
+        database.deleteAgentConversationReport(projectId, reportId)
+        return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC_CHANNELS.ANNOTATE_AGENT_CONVERSATION_REPORT,
     async (_event, projectId: string, reportId: string, annotation: string) => {
       try {
