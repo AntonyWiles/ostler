@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /*
- * Convert a Codex rollout JSONL file into a small, reviewable Nexus export.
+ * Convert a generic agent-session JSONL file into a small, reviewable Nexus export.
  *
  * The input is treated as data. No string from the rollout is evaluated or
  * executed, and the source file is never modified.
@@ -16,6 +16,7 @@ const FORMAT = 'nexus.agent-session'
 const SCHEMA_VERSION = 1
 const MESSAGE_ROLES = new Set(['user', 'assistant'])
 const REASONING_ROLES = new Set(['reasoning', 'assistant_reasoning'])
+const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git'])
 const FILE_EXTENSIONS = new Set([
   'c',
   'bat',
@@ -60,7 +61,7 @@ class SessionExtractionError extends Error {
     const guidance =
       code === 'PROJECT_MATCH_FAILED'
         ? 'Update the Nexus project manifest or register the project before importing.'
-        : 'The Codex rollout format may have changed. Update scripts/extract-codex-session.cjs before importing new files.'
+        : 'The agent-session JSONL format may have changed. Update scripts/extract-agent-session.cjs before importing new files.'
     super(
       [
         `${code}: ${path.basename(inputPath)}`,
@@ -83,11 +84,12 @@ function textFrom(value) {
   if (Array.isArray(value)) return value.map(textFrom).filter(Boolean).join('\n')
   if (!isObject(value)) return ''
 
-  // These are the text-bearing fields used by Codex response items. We do
+  // These are the text-bearing fields used by common agent response items. We do
   // not walk arbitrary object properties because that would pull metadata,
   // encrypted content, IDs, and tool payloads into the conversation.
   return [
     value.text,
+    value.thinking,
     value.output_text,
     value.input_text,
     value.summary_text,
@@ -236,10 +238,24 @@ function sessionMetadata(records) {
   const payload = records.find((record) => record?.type === 'session_meta')?.payload
   const meta = isObject(payload) ? payload : {}
   const git = isObject(meta.git) ? meta.git : {}
-  const directory = firstString(meta.cwd, meta.working_directory, meta.project_path)
-  const repositoryUrl = firstString(meta.repository_url, git.repository_url)
+  const directoryRecord = records.find((record) =>
+    firstString(record?.cwd, record?.working_directory, record?.project_path)
+  )
+  const directory = firstString(
+    meta.cwd,
+    meta.working_directory,
+    meta.project_path,
+    directoryRecord?.cwd,
+    directoryRecord?.working_directory,
+    directoryRecord?.project_path
+  )
+  const repositoryUrl = firstString(
+    meta.repository_url,
+    git.repository_url,
+    directoryRecord?.repository_url
+  )
   const branch = firstString(meta.branch, git.branch)
-  const id = firstString(meta.session_id, meta.id)
+  const id = firstString(meta.session_id, meta.id, directoryRecord?.sessionId)
   const projectName = basenameAny(directory) || projectNameFromRepository(repositoryUrl)
 
   return { id, directory, repositoryUrl, branch, projectName }
@@ -332,24 +348,43 @@ function loadProjectManifest(manifestPath) {
   return validateProjectManifest(parsed, resolved)
 }
 
-function legacyMessage(record) {
-  if (!isObject(record)) return null
-  const message = isObject(record.message)
-    ? record.message
-    : isObject(record.payload)
-      ? record.payload
-      : record
-  const role = firstString(message.role, record.role, record.type).toLowerCase()
-  if (!MESSAGE_ROLES.has(role)) return null
-  const content = cleanText(message.content ?? message.text ?? message.input ?? message.output)
-  const conversation = conversationText(role, content)
-  return conversation ? { role, content: conversation } : null
+function genericMessages(record, metadata) {
+  if (!isObject(record)) return []
+  const envelope =
+    record.type === 'response_item' && isObject(record.payload) ? record.payload : record
+  const message = isObject(record.message) ? record.message : envelope
+  const role = firstString(message.role, envelope.role, record.role, record.type).toLowerCase()
+  if (!MESSAGE_ROLES.has(role)) return []
+  const blocks = Array.isArray(message.content ?? message.text)
+    ? (message.content ?? message.text)
+    : [message.content ?? message.text ?? message.input ?? message.output]
+  const messages = []
+  for (const block of blocks) {
+    if (isObject(block)) {
+      const type = firstString(block.type).toLowerCase()
+      if (type === 'tool_use' || type === 'tool_result' || type === 'image') continue
+      if (type === 'thinking' || type === 'reasoning' || type === 'assistant_reasoning') {
+        const thinking = sanitizeText(
+          cleanText(block.thinking ?? block.summary ?? block.text ?? block.content),
+          metadata
+        )
+        if (thinking) messages.push({ role: 'reasoning', content: thinking })
+        continue
+      }
+    }
+    const content = sanitizeText(
+      conversationText(role, cleanText(isObject(block) ? (block.text ?? block.content) : block)),
+      metadata
+    )
+    if (content) messages.push({ role, content })
+  }
+  return messages
 }
 
 function conversationText(role, content) {
   if (role !== 'user') return content
 
-  // Codex rollout files can serialize the injected launch context as a
+  // Agent rollout files can serialize the injected launch context as a
   // user-role message. It is not something the human said, so remove it while
   // preserving any actual user text that follows the context block.
   if (
@@ -392,13 +427,10 @@ function extractCodexSession(raw, options = {}) {
       const payload = record.payload
 
       if (payload.type === 'message') {
-        const role = firstString(payload.role).toLowerCase()
-        const content = conversationText(
-          role,
-          sanitizeText(cleanText(payload.content ?? payload.text), metadata)
-        )
-        if (MESSAGE_ROLES.has(role) && content) messages.push({ role, content })
-        if (MESSAGE_ROLES.has(role)) addReferences(content, files, folders)
+        for (const message of genericMessages(record, metadata)) {
+          messages.push(message)
+          addReferences(message.content, files, folders)
+        }
         continue
       }
 
@@ -420,11 +452,9 @@ function extractCodexSession(raw, options = {}) {
       continue
     }
 
-    const message = legacyMessage(record)
-    if (message) {
-      const content = sanitizeText(message.content, metadata)
-      messages.push({ ...message, content })
-      addReferences(content, files, folders)
+    for (const message of genericMessages(record, metadata)) {
+      messages.push(message)
+      addReferences(message.content, files, folders)
     }
   }
 
@@ -477,7 +507,7 @@ function validateExtractedSession(result, inputPath, options = {}) {
   }
   if (problems.length)
     throw new SessionExtractionError(
-      options.requireProjectMatch ? 'PROJECT_MATCH_FAILED' : 'CODEX_FORMAT_CHANGED',
+      options.requireProjectMatch ? 'PROJECT_MATCH_FAILED' : 'SESSION_FORMAT_CHANGED',
       inputPath,
       problems
     )
@@ -498,6 +528,23 @@ function outputPathFor(inputPath, outputDirectory) {
   return path.resolve(outputDirectory || path.dirname(inputPath), basename)
 }
 
+function findJsonlFiles(root) {
+  const files = []
+  const visit = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) continue
+      const fullPath = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name.toLowerCase())) visit(fullPath)
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.jsonl')) {
+        files.push(fullPath)
+      }
+    }
+  }
+  visit(root)
+  return files
+}
+
 function extractCodexSessionFile(inputPath, outputPath, options = {}) {
   const input = path.resolve(inputPath)
   const output = path.resolve(outputPath)
@@ -516,7 +563,7 @@ function extractCodexSessionFile(inputPath, outputPath, options = {}) {
 
 function printHelp() {
   process.stdout.write(
-    `Usage:\n  node scripts/extract-codex-session.cjs <input.jsonl> [options]\n\nOptions:\n  --output <file>       Write one export to this exact path.\n  --output-dir <dir>    Write one .nexus.json file per input in this directory.\n  --projects <file>     Match each session to a Nexus config/projects JSON file.\n  --no-reasoning        Omit readable reasoning summaries.\n  --compact             Write compact JSON.\n  --help                Show this help.\n\nThe input JSONL is read-only. The command fails loudly if JSONL parsing fails,\nuser/assistant text is missing, project identity is missing, or a supplied\nNexus project manifest does not produce exactly one match.\n`
+    `Usage:\n  node scripts/extract-agent-session.cjs <input.jsonl> [options]\n\nOptions:\n  --output <file>       Write one export to this exact path.\n  --output-dir <dir>    Write one .nexus.json file per input in this directory.\n  --projects <file>     Match each session to a Nexus config/projects JSON file.\n  --no-reasoning        Omit readable reasoning summaries.\n  --compact             Write compact JSON.\n  --help                Show this help.\n\nThe input JSONL is read-only. The command scans JSONL records generically,\nignores tool/metadata records, and fails loudly if parsing fails, user/assistant\ntext is missing, project identity is missing, or a supplied Nexus project\nmanifest does not produce exactly one match.\n`
   )
 }
 
@@ -567,7 +614,18 @@ function main(argv = process.argv.slice(2)) {
 
   const projects = args.projectsPath ? loadProjectManifest(args.projectsPath) : undefined
 
-  for (const inputPath of args.inputPaths) {
+  const inputPaths = args.inputPaths.flatMap((inputPath) => {
+    const resolved = path.resolve(inputPath)
+    const stat = fs.statSync(resolved)
+    if (!stat.isDirectory()) return [resolved]
+    if (args.output)
+      throw new Error('--output cannot be used with a directory input; use --output-dir.')
+    return findJsonlFiles(resolved)
+  })
+  if (!inputPaths.length)
+    throw new Error('No JSONL files were found in the supplied input folder(s).')
+
+  for (const inputPath of inputPaths) {
     const outputPath = args.output
       ? path.resolve(args.output)
       : outputPathFor(inputPath, args.outputDirectory)
@@ -589,7 +647,9 @@ if (require.main === module) {
 }
 
 module.exports = {
+  main,
   extractCodexSession,
+  extractAgentSession: extractCodexSession,
   extractCodexSessionFile,
   loadProjectManifest,
   outputPathFor,

@@ -7,18 +7,12 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
-import {
-  CodexSessionFormatError,
-  containsCodexRecords,
-  extractLegacyMessages,
-  parseCodexSession,
-  sanitizeForProject
-} from './codex-session-parser'
+import { AgentSessionFormatError, parseAgentSession } from './agent-session-parser'
 
 const MAX_FILES_PER_SOURCE = 2_000
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 const MAX_TRANSCRIPT_CHARS = 160_000
-const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'cache', 'logs', 'tmp'])
+const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git'])
 
 type ConversationProvider = AgentConversation['provider']
 
@@ -56,33 +50,17 @@ export class AgentConversationService {
               continue
             }
             const raw = fs.readFileSync(filePath, 'utf8')
-            const codex = providerFor(filePath) === 'codex' || containsCodexRecords(raw)
-            const parsedCodex = codex ? parseCodexSession(raw, this.getProjects()) : null
-            const messages = parsedCodex
-              ? parsedCodex.messages
-              : extractLegacyMessages(raw).map((message) => ({
-                  ...message,
-                  content: sanitizeForProject(message.content, project.path, project.name)
-                }))
-            if (!messages.length) {
-              result.skipped++
-              continue
+            const parsedSession = parseAgentSession(raw, this.getProjects())
+            if (
+              parsedSession.projectMatch.status !== 'matched' ||
+              parsedSession.projectMatch.id !== project.id
+            ) {
+              throw new AgentSessionFormatError(
+                'PROJECT_MATCH_FAILED',
+                `session belongs to ${parsedSession.projectMatch.status === 'matched' ? parsedSession.projectMatch.name : parsedSession.projectName}, not ${project.name}`
+              )
             }
-            if (parsedCodex) {
-              if (
-                parsedCodex.projectMatch.status !== 'matched' ||
-                parsedCodex.projectMatch.id !== project.id
-              ) {
-                throw new CodexSessionFormatError(
-                  'PROJECT_MATCH_FAILED',
-                  `session belongs to ${
-                    parsedCodex.projectMatch.status === 'matched'
-                      ? parsedCodex.projectMatch.name
-                      : parsedCodex.projectName
-                  }, not ${project.name}`
-                )
-              }
-            }
+            const messages = parsedSession.messages
             const content = messages
               .map((message) => `[${message.role}] ${message.content}`)
               .join('\n\n')

@@ -1,30 +1,30 @@
 import path from 'node:path'
 import type { WatchedProject } from '@shared/nexus-api'
 
-export type CodexSessionMessage = {
+export type AgentSessionMessage = {
   role: 'user' | 'assistant' | 'reasoning'
   content: string
 }
 
-export type CodexProjectMatch =
+export type AgentProjectMatch =
   | { status: 'matched'; id: string; name: string }
   | { status: 'unmatched' }
   | { status: 'ambiguous'; candidates: { id: string; name: string }[] }
 
-export interface ParsedCodexSession {
-  messages: CodexSessionMessage[]
+export interface ParsedAgentSession {
+  messages: AgentSessionMessage[]
   projectName: string
   projectDirectory: string
-  projectMatch: CodexProjectMatch
+  projectMatch: AgentProjectMatch
 }
 
-export class CodexSessionFormatError extends Error {
+export class AgentSessionFormatError extends Error {
   constructor(
-    readonly code: 'CODEX_FORMAT_CHANGED' | 'PROJECT_MATCH_FAILED',
+    readonly code: 'SESSION_FORMAT_CHANGED' | 'PROJECT_MATCH_FAILED',
     message: string
   ) {
     super(`${code}: ${message}`)
-    this.name = 'CodexSessionFormatError'
+    this.name = 'AgentSessionFormatError'
   }
 }
 
@@ -38,6 +38,7 @@ function textFrom(value: unknown): string {
   if (!isObject(value)) return ''
   return [
     value.text,
+    value.thinking,
     value.output_text,
     value.input_text,
     value.summary_text,
@@ -79,11 +80,11 @@ function projectFolderName(project: WatchedProject): string {
   return basenameAny(project.path || project.name)
 }
 
-export function matchCodexProject(
+export function matchAgentProject(
   projectDirectory: string,
   projectName: string,
   projects: WatchedProject[]
-): CodexProjectMatch {
+): AgentProjectMatch {
   const exactPathMatches = projectDirectory
     ? projects.filter(
         (project) => comparablePath(project.path) === comparablePath(projectDirectory)
@@ -163,18 +164,6 @@ export function sanitizeForProject(text: string, directory: string, projectName:
   return sanitizeText(text, directory, projectName)
 }
 
-export function containsCodexRecords(raw: string): boolean {
-  return raw.split(/\r?\n/).some((line) => {
-    if (!line.trim()) return false
-    try {
-      const record = JSON.parse(line) as Record<string, unknown>
-      return record.type === 'session_meta' || record.type === 'response_item'
-    } catch {
-      return false
-    }
-  })
-}
-
 function parseRecords(raw: string): Record<string, unknown>[] {
   const records: Record<string, unknown>[] = []
   let malformedLineCount = 0
@@ -188,104 +177,138 @@ function parseRecords(raw: string): Record<string, unknown>[] {
     }
   }
   if (malformedLineCount) {
-    throw new CodexSessionFormatError(
-      'CODEX_FORMAT_CHANGED',
+    throw new AgentSessionFormatError(
+      'SESSION_FORMAT_CHANGED',
       `found ${malformedLineCount} malformed JSONL line(s)`
     )
   }
   return records
 }
 
-export function parseCodexSession(
+function contentBlockMessages(
+  role: string,
+  content: unknown,
+  directory: string,
+  projectName: string
+): AgentSessionMessage[] {
+  const blocks = Array.isArray(content) ? content : [content]
+  const messages: AgentSessionMessage[] = []
+  for (const block of blocks) {
+    if (typeof block === 'string') {
+      const text = sanitizeText(conversationText(role, block.trim()), directory, projectName)
+      if (text) messages.push({ role: role as 'user' | 'assistant', content: text })
+      continue
+    }
+    if (!isObject(block)) continue
+    const type = firstString(block.type).toLowerCase()
+    if (type === 'tool_use' || type === 'tool_result' || type === 'image') continue
+    const reasoning = type === 'thinking' || type === 'reasoning' || type === 'assistant_reasoning'
+    const rawText = reasoning
+      ? (block.thinking ?? block.summary ?? block.text ?? block.content)
+      : (block.text ?? block.output_text ?? block.input_text ?? block.content)
+    const cleaned = cleanText(rawText)
+    const text = sanitizeText(
+      reasoning ? cleaned : conversationText(role, cleaned),
+      directory,
+      projectName
+    )
+    if (text)
+      messages.push({
+        role: reasoning ? 'reasoning' : (role as 'user' | 'assistant'),
+        content: text
+      })
+  }
+  return messages
+}
+
+function messagesFromRecord(
+  record: Record<string, unknown>,
+  directory: string,
+  projectName: string
+): AgentSessionMessage[] {
+  const envelope =
+    record.type === 'response_item' && isObject(record.payload) ? record.payload : record
+  const role = firstString(
+    envelope.role,
+    isObject(record.message) ? record.message.role : undefined,
+    record.type
+  ).toLowerCase()
+  if (role !== 'user' && role !== 'assistant') return []
+  const message = isObject(record.message) ? record.message : envelope
+  return contentBlockMessages(
+    role,
+    message.content ?? message.text ?? message.input ?? message.output,
+    directory,
+    projectName
+  )
+}
+
+function hasConversationShape(records: Record<string, unknown>[]): boolean {
+  return records.some((record) => {
+    if (record.type === 'user' || record.type === 'assistant') return true
+    if (record.type !== 'response_item' || !isObject(record.payload)) return false
+    return ['message', 'reasoning', 'assistant_reasoning'].includes(
+      firstString(record.payload.type).toLowerCase()
+    )
+  })
+}
+
+export function parseAgentSession(
   raw: string,
   projects: WatchedProject[],
   includeReasoning = true
-): ParsedCodexSession {
+): ParsedAgentSession {
   const records = parseRecords(raw)
-  const sessionMeta = records.find((record) => record.type === 'session_meta')
-  const payload = isObject(sessionMeta?.payload) ? sessionMeta.payload : {}
-  const git = isObject(payload.git) ? payload.git : {}
-  const projectDirectory = firstString(payload.cwd, payload.working_directory, payload.project_path)
-  const repositoryUrl = firstString(payload.repository_url, git.repository_url)
+  const metadataRecord = records.find((record) => record.type === 'session_meta')
+  const metadata = isObject(metadataRecord?.payload) ? metadataRecord.payload : {}
+  const git = isObject(metadata.git) ? metadata.git : {}
+  const cwdRecord = records.find((record) => firstString(record.cwd, record.working_directory))
+  const projectDirectory = firstString(
+    metadata.cwd,
+    metadata.working_directory,
+    metadata.project_path,
+    cwdRecord?.cwd,
+    cwdRecord?.working_directory
+  )
+  const repositoryUrl = firstString(
+    metadata.repository_url,
+    git.repository_url,
+    cwdRecord?.repository_url
+  )
   const projectName =
     basenameAny(projectDirectory) || basenameAny(repositoryUrl.replace(/\.git$/, ''))
-  const projectMatch = matchCodexProject(projectDirectory, projectName, projects)
-  const hasCodexRecords = records.some(
-    (record) => record.type === 'session_meta' || record.type === 'response_item'
-  )
-  if (!hasCodexRecords) {
-    throw new CodexSessionFormatError(
-      'CODEX_FORMAT_CHANGED',
-      'no Codex session_meta or response_item records were recognized'
+  if (!hasConversationShape(records)) {
+    throw new AgentSessionFormatError(
+      'SESSION_FORMAT_CHANGED',
+      'no user/assistant conversation records were recognized'
     )
   }
   if (!projectName) {
-    throw new CodexSessionFormatError(
-      'CODEX_FORMAT_CHANGED',
+    throw new AgentSessionFormatError(
+      'SESSION_FORMAT_CHANGED',
       'the session did not contain a project working directory or repository name'
     )
   }
+  const projectMatch = matchAgentProject(projectDirectory, projectName, projects)
   if (projectMatch.status !== 'matched') {
     const detail =
       projectMatch.status === 'ambiguous'
         ? `project identity is ambiguous (${projectMatch.candidates.map((candidate) => candidate.name).join(', ')})`
         : `no registered Nexus project matches ${projectName}`
-    throw new CodexSessionFormatError('PROJECT_MATCH_FAILED', detail)
+    throw new AgentSessionFormatError('PROJECT_MATCH_FAILED', detail)
   }
-
-  const messages: CodexSessionMessage[] = []
-  for (const record of records) {
-    if (record.type !== 'response_item' || !isObject(record.payload)) continue
-    const item = record.payload
-    const itemType = firstString(item.type).toLowerCase()
-    if (itemType === 'message') {
-      const role = firstString(item.role).toLowerCase()
-      if (role !== 'user' && role !== 'assistant') continue
-      const content = conversationText(
-        role,
-        sanitizeText(cleanText(item.content ?? item.text), projectDirectory, projectName)
-      )
-      if (content) messages.push({ role, content })
-    } else if (
-      includeReasoning &&
-      (itemType === 'reasoning' || itemType === 'assistant_reasoning')
-    ) {
-      const content = sanitizeText(cleanText(item.summary), projectDirectory, projectName)
-      if (content) messages.push({ role: 'reasoning', content })
-    }
-  }
-
+  const messages = records.flatMap((record) =>
+    messagesFromRecord(record, projectDirectory, projectName).filter(
+      (message) => includeReasoning || message.role !== 'reasoning'
+    )
+  )
   const userCount = messages.filter((message) => message.role === 'user').length
   const assistantCount = messages.filter((message) => message.role === 'assistant').length
   if (!userCount || !assistantCount) {
-    throw new CodexSessionFormatError(
-      'CODEX_FORMAT_CHANGED',
+    throw new AgentSessionFormatError(
+      'SESSION_FORMAT_CHANGED',
       `recognized ${userCount} user and ${assistantCount} assistant/agent message(s); both roles are required`
     )
   }
   return { messages, projectName, projectDirectory, projectMatch }
-}
-
-export function extractLegacyMessages(raw: string): { role: string; content: string }[] {
-  const messages: { role: string; content: string }[] = []
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line.trim()) continue
-    try {
-      const record = JSON.parse(line) as Record<string, unknown>
-      const message = isObject(record.message)
-        ? record.message
-        : isObject(record.payload)
-          ? record.payload
-          : record
-      const role = String(message.role ?? record.role ?? record.type ?? '').toLowerCase()
-      if (!['user', 'assistant', 'developer', 'system'].includes(role)) continue
-      const content = textFrom(
-        message.content ?? message.text ?? message.input ?? message.output
-      ).trim()
-      if (content) messages.push({ role, content })
-    } catch {
-      // Legacy providers are best-effort. Codex records use the strict parser above.
-    }
-  }
-  return messages
 }

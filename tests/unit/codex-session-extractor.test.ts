@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const scriptPath = path.resolve('scripts/extract-codex-session.cjs')
+const genericScriptPath = path.resolve('scripts/extract-agent-session.cjs')
 const temporaryDirectories: string[] = []
 
 afterEach(() => {
@@ -207,7 +208,7 @@ describe('extract-codex-session', () => {
     }
 
     expect(failure?.status).toBe(1)
-    expect(String(failure?.stderr)).toContain('CODEX_FORMAT_CHANGED')
+    expect(String(failure?.stderr)).toContain('SESSION_FORMAT_CHANGED')
     expect(String(failure?.stderr)).toContain('malformed JSONL')
     expect(fs.existsSync(output)).toBe(false)
 
@@ -285,5 +286,66 @@ describe('extract-codex-session', () => {
     expect(failure?.status).toBe(1)
     expect(String(failure?.stderr)).toContain('PROJECT_MATCH_FAILED')
     expect(String(failure?.stderr)).toContain('unmatched')
+  })
+
+  it('extracts a generic Claude-style JSONL session without importing tool blocks', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-extractor-'))
+    temporaryDirectories.push(root)
+    const inputDirectory = path.join(root, 'sessions', 'nested')
+    fs.mkdirSync(inputDirectory, { recursive: true })
+    const input = path.join(inputDirectory, 'claude.jsonl')
+    fs.writeFileSync(
+      input,
+      [
+        JSON.stringify({
+          type: 'user',
+          cwd: 'C:\\work\\generic-project',
+          message: { role: 'user', content: [{ type: 'text', text: 'Review the project.' }] }
+        }),
+        JSON.stringify({
+          type: 'assistant',
+          cwd: 'C:\\work\\generic-project',
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'thinking', thinking: 'I will review the project structure.' },
+              { type: 'tool_use', name: 'Read', input: { path: 'C:\\private\\secret.ts' } },
+              { type: 'text', text: 'The project is ready for review.' }
+            ]
+          }
+        }),
+        JSON.stringify({
+          type: 'user',
+          cwd: 'C:\\work\\generic-project',
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', content: 'secret tool output' }]
+          }
+        })
+      ].join('\n')
+    )
+    const outputDirectory = path.join(root, 'exports')
+    const output = path.join(outputDirectory, 'claude.nexus.json')
+
+    execFileSync(process.execPath, [genericScriptPath, root, '--output-dir', outputDirectory], {
+      encoding: 'utf8'
+    })
+    const exportData = JSON.parse(fs.readFileSync(output, 'utf8')) as {
+      session: { project: { name: string; directory: string } }
+      messages: { role: string; content: string }[]
+    }
+
+    expect(exportData.session.project).toMatchObject({
+      name: 'generic-project',
+      directory: 'generic-project'
+    })
+    expect(exportData.messages).toEqual([
+      { role: 'user', content: 'Review the project.' },
+      { role: 'reasoning', content: 'I will review the project structure.' },
+      { role: 'assistant', content: 'The project is ready for review.' }
+    ])
+    expect(JSON.stringify(exportData)).not.toContain('tool_use')
+    expect(JSON.stringify(exportData)).not.toContain('secret tool output')
+    expect(JSON.stringify(exportData)).not.toContain('C:\\work')
   })
 })

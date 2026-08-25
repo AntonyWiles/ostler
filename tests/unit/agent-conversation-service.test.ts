@@ -199,4 +199,69 @@ describe('AgentConversationService', () => {
     expect(database.getAgentConversations(project.id)).toEqual([])
     database.close()
   })
+
+  it('recursively imports generic Claude-style JSONL and keeps text/thinking while excluding tools', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-conversations-'))
+    temporaryDirectories.push(root)
+    const source = path.join(root, '.claude', 'projects')
+    const nested = path.join(source, 'C--generic-project', 'session-1', 'subagents')
+    fs.mkdirSync(nested, { recursive: true })
+    fs.writeFileSync(
+      path.join(nested, 'session.jsonl'),
+      [
+        JSON.stringify({ type: 'bridge-session', sessionId: 'session-1' }),
+        JSON.stringify({
+          type: 'user',
+          cwd: root,
+          message: { role: 'user', content: [{ type: 'text', text: 'Inspect the project.' }] }
+        }),
+        JSON.stringify({
+          type: 'assistant',
+          cwd: root,
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'thinking', thinking: 'The project needs a focused check.' },
+              { type: 'tool_use', name: 'Read', input: { path: 'C:\\private\\secret.ts' } },
+              { type: 'text', text: 'The project is ready for a focused check.' }
+            ]
+          }
+        }),
+        JSON.stringify({
+          type: 'user',
+          cwd: root,
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', content: 'raw tool output should not be imported' }]
+          }
+        })
+      ].join('\n')
+    )
+    const project = {
+      id: 'project-claude',
+      name: 'Generic project',
+      path: root,
+      color: '#fff',
+      enabled: true,
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'token'
+    }
+    const database = new EventDatabase(path.join(root, 'events.db'))
+    database.addAgentConversationSource(project.id, source)
+    const service = new AgentConversationService(database, () => [project])
+
+    const result = await service.scan(project)
+    const conversation = database.getAgentConversations(project.id)[0]
+
+    expect(result).toMatchObject({ scanned: 1, imported: 1, skipped: 0, errors: [] })
+    expect(conversation).toMatchObject({ provider: 'claude', messageCount: 3 })
+    expect(conversation.content).toContain('[reasoning] The project needs a focused check.')
+    expect(conversation.content).toContain('[assistant] The project is ready for a focused check.')
+    expect(conversation.content).not.toContain('raw tool output')
+    expect(conversation.content).not.toContain('private')
+    database.close()
+  })
 })
