@@ -1,7 +1,62 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItem } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { PlanningCard } from './PlanningCard'
+
+interface Swimlane {
+  id: string
+  title: string
+  subtitle?: string
+  milestoneId?: string | null
+  items: PlanningWorkItem[]
+}
 
 export function BoardView({ ws }: { ws: PlanningWorkspace }) {
+  const milestoneLanes: Swimlane[] = [
+    ...ws.milestones.map((milestone) => ({
+      id: milestone.id,
+      title: milestone.name,
+      subtitle:
+        milestone.outcome || (milestone.targetDate ? `Target: ${milestone.targetDate}` : undefined),
+      milestoneId: milestone.id,
+      items: ws.filteredWorkItems.filter((item) => item.milestoneId === milestone.id)
+    })),
+    {
+      id: 'unassigned',
+      title: 'No milestone',
+      subtitle: 'Work items not assigned to any milestone',
+      milestoneId: null,
+      items: ws.filteredWorkItems.filter((item) => !item.milestoneId)
+    }
+  ]
+
+  const originLanes: Swimlane[] = [
+    {
+      id: 'origin-human',
+      title: 'Human-authored',
+      subtitle: 'Created directly by team members',
+      items: ws.filteredWorkItems.filter((item) => item.origin === 'human')
+    },
+    {
+      id: 'origin-ai-approved',
+      title: 'AI-approved',
+      subtitle: 'Proposed by AI and approved by a human coordinator',
+      items: ws.filteredWorkItems.filter((item) => item.origin === 'ai-approved')
+    },
+    {
+      id: 'origin-imported',
+      title: 'Imported',
+      subtitle: 'Imported from external sources or sessions',
+      items: ws.filteredWorkItems.filter((item) => item.origin === 'imported')
+    }
+  ]
+
+  const lanes =
+    ws.boardGroupBy === 'milestone'
+      ? milestoneLanes
+      : ws.boardGroupBy === 'origin'
+        ? originLanes
+        : []
+
   return (
     <>
       <div className="nexus-planning-board-toolbar" aria-label="Board filters">
@@ -43,6 +98,19 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             ))}
           </select>
         </label>
+        <label>
+          <span>Group by</span>
+          <select
+            value={ws.boardGroupBy}
+            onChange={(event) =>
+              ws.setBoardGroupBy(event.target.value as 'none' | 'milestone' | 'origin')
+            }
+          >
+            <option value="none">None</option>
+            <option value="milestone">Milestone</option>
+            <option value="origin">Origin</option>
+          </select>
+        </label>
         <span className="nexus-planning-board-result-count">
           {ws.filteredWorkItems.length} of {ws.workItems.length} items
         </span>
@@ -52,204 +120,243 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           </button>
         )}
       </div>
-      <section className="nexus-planning-board" aria-label="Planning board" aria-busy={ws.loading}>
-        {COLUMNS.map((column) => {
-          const items = ws.itemsByStatus.get(column.status) ?? []
-          return (
-            <div
-              className={`nexus-planning-column nexus-planning-column--${column.status}${ws.dragOverStatus === column.status ? ' nexus-planning-column--drag-over' : ''}`}
-              key={column.status}
-              onDragOver={(event) => {
-                if (!ws.draggingWorkItemId) return
-                event.preventDefault()
-                event.dataTransfer.dropEffect = 'move'
-                ws.setDragOverStatus(column.status)
-              }}
-              onDragLeave={() => {
-                if (ws.dragOverStatus === column.status) ws.setDragOverStatus(null)
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                ws.dropWorkItem(column.status)
-              }}
-            >
-              <header>
-                <div>
-                  <h2>{column.label}</h2>
-                  <div className="nexus-planning-column-controls">
-                    <span>{items.length}</span>
-                    <button
-                      type="button"
-                      aria-label={`Add work to ${column.label}`}
-                      title={`Add work to ${column.label}`}
-                      onClick={() => ws.openWorkItemCreate(column.status)}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <p>{column.hint}</p>
-              </header>
-              <div className="nexus-planning-column-items">
-                {items.map((item) => (
-                  <article
-                    className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}`}
-                    key={item.id}
-                    draggable={!ws.busy && item.linkedHarnessTaskId === null}
-                    onContextMenu={(event) => {
-                      event.preventDefault()
-                      ws.setWorkItemMenu({
-                        itemId: item.id,
-                        x: event.clientX,
-                        y: event.clientY
-                      })
-                    }}
-                    onDragStart={(event) => {
-                      ws.setDraggingWorkItemId(item.id)
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('text/plain', item.id)
-                    }}
-                    onDragEnd={() => {
-                      ws.setDraggingWorkItemId(null)
-                      ws.setDragOverStatus(null)
-                    }}
-                  >
-                    <div className="nexus-planning-card-meta">
-                      <span
-                        className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}
-                      >
-                        {item.priority}
-                      </span>
-                      {item.milestoneId && (
-                        <span>{ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
-                      )}
-                      <div className="nexus-planning-card-glyphs">
-                        {ws.projectedStatus(item) !== 'done' && !item.linkedHarnessTaskId && (
-                          <button
-                            title="Mark done"
-                            aria-label={`Mark ${item.title} done`}
-                            onClick={() => void ws.moveWorkItem(item, 'done')}
-                          >
-                            ✓
-                          </button>
-                        )}
-                        <button
-                          title="Edit with AI"
-                          aria-label={`Edit ${item.title} with AI`}
-                          onClick={() => void ws.improveSpecificWorkItem(item)}
-                        >
-                          ✦
-                        </button>
-                        <button
-                          title="More actions"
-                          aria-label={`More actions for ${item.title}`}
-                          onClick={(event) => {
-                            const rect = event.currentTarget.getBoundingClientRect()
-                            ws.setWorkItemMenu({
-                              itemId: item.id,
-                              x: rect.right,
-                              y: rect.bottom
-                            })
-                          }}
-                        >
-                          ⋯
-                        </button>
-                        {!item.linkedHarnessTaskId && (
-                          <button
-                            className="danger"
-                            title="Delete"
-                            aria-label={`Delete ${item.title}`}
-                            onClick={() => void ws.deleteWorkItem(item)}
-                          >
-                            ×
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <h3>
-                      <button type="button" onClick={() => ws.openWorkItem(item)}>
-                        {item.title}
-                      </button>
-                    </h3>
-                    {ws.executionLabel(item) && (
-                      <div className="nexus-planning-execution-state">
-                        <span /> {ws.executionLabel(item)}
-                      </div>
-                    )}
-                    {item.autoQueue && (
-                      <div className="nexus-auto-queue-badge">↻ Auto-continue</div>
-                    )}
-                    {item.description && <p>{item.description}</p>}
-                    {(item.targetDate || item.dependencyIds.length > 0) && (
-                      <div className="nexus-planning-card-signals">
-                        {item.targetDate && <span>Due {item.targetDate}</span>}
-                        {item.dependencyIds.length > 0 && (
-                          <span>
-                            {item.dependencyIds.length}{' '}
-                            {item.dependencyIds.length === 1 ? 'dependency' : 'dependencies'}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {item.labels.length > 0 && (
-                      <div className="nexus-planning-labels">
-                        {item.labels.map((label) => (
-                          <span key={label}>{label}</span>
-                        ))}
-                      </div>
-                    )}
-                    <label className="nexus-planning-move">
-                      <span>Move to</span>
-                      <select
-                        aria-label={`Move ${item.title}`}
-                        value={ws.projectedStatus(item)}
-                        disabled={ws.busy || item.linkedHarnessTaskId !== null}
-                        onChange={(event) =>
-                          void ws.moveWorkItem(item, event.target.value as PlanningWorkItemStatus)
-                        }
-                      >
-                        {COLUMNS.map((option) => (
-                          <option key={option.status} value={option.status}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="nexus-planning-card-actions">
+
+      {ws.boardGroupBy === 'none' ? (
+        <section
+          className="nexus-planning-board"
+          aria-label="Planning board"
+          aria-busy={ws.loading}
+        >
+          {COLUMNS.map((column) => {
+            const items = ws.itemsByStatus.get(column.status) ?? []
+            const isDragOver = ws.dragOverStatus === column.status && !ws.dragOverLaneId
+            return (
+              <div
+                className={`nexus-planning-column nexus-planning-column--${column.status}${isDragOver ? ' nexus-planning-column--drag-over' : ''}`}
+                key={column.status}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  ws.setDragOverStatus(column.status)
+                  ws.setDragOverLaneId(null)
+                }}
+                onDragLeave={() => {
+                  if (ws.dragOverStatus === column.status && !ws.dragOverLaneId) {
+                    ws.setDragOverStatus(null)
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  const dataId = event.dataTransfer.getData('text/plain')
+                  ws.dropWorkItem(column.status, undefined, dataId || undefined)
+                }}
+              >
+                <header>
+                  <div>
+                    <h2>{column.label}</h2>
+                    <div className="nexus-planning-column-controls">
+                      <span>{items.length}</span>
                       <button
                         type="button"
-                        className="nexus-planning-edit-button"
-                        aria-label={`Edit ${item.title}`}
-                        onClick={() => ws.openWorkItem(item)}
+                        aria-label={`Add work to ${column.label}`}
+                        title={`Add work to ${column.label}`}
+                        onClick={() => ws.openWorkItemCreate(column.status)}
                       >
-                        Open details
+                        +
                       </button>
-                      {item.status === 'ready' && !item.linkedHarnessTaskId && (
-                        <button
-                          type="button"
-                          className="nexus-planning-queue-button"
-                          disabled={ws.busy || !ws.dependenciesComplete(item)}
-                          title={
-                            ws.dependenciesComplete(item)
-                              ? 'Create one linked harness task'
-                              : 'Complete dependencies before queuing'
-                          }
-                          onClick={() => void ws.queueWorkItem(item)}
-                        >
-                          Queue for agent
-                        </button>
-                      )}
                     </div>
-                  </article>
-                ))}
-                {!ws.loading && items.length === 0 && (
-                  <div className="nexus-planning-column-empty">No work here</div>
-                )}
+                  </div>
+                  <p>{column.hint}</p>
+                </header>
+                <div className="nexus-planning-column-items">
+                  {items.map((item) => (
+                    <PlanningCard key={item.id} item={item} ws={ws} />
+                  ))}
+                  {!ws.loading && items.length === 0 && (
+                    <div className="nexus-planning-column-empty">No work here</div>
+                  )}
+                </div>
               </div>
+            )
+          })}
+        </section>
+      ) : (
+        <div
+          className="nexus-planning-swimlanes"
+          aria-label="Planning swimlanes"
+          aria-busy={ws.loading}
+        >
+          <div className="nexus-planning-swimlanes-header-row" aria-hidden="true">
+            {COLUMNS.map((column) => (
+              <div key={column.status} className="nexus-planning-swimlanes-column-title">
+                <span>{column.label}</span>
+              </div>
+            ))}
+          </div>
+          {lanes.map((lane) => (
+            <section
+              className="nexus-planning-swimlane"
+              key={lane.id}
+              aria-label={`Swimlane: ${lane.title}`}
+            >
+              <header className="nexus-planning-swimlane-header">
+                <div className="nexus-planning-swimlane-title-group">
+                  <h3>{lane.title}</h3>
+                  {lane.subtitle && (
+                    <span className="nexus-planning-swimlane-subtitle">{lane.subtitle}</span>
+                  )}
+                </div>
+                <span className="nexus-planning-swimlane-count">{lane.items.length} items</span>
+              </header>
+              <div className="nexus-planning-swimlane-grid">
+                {COLUMNS.map((column) => {
+                  const items = lane.items.filter(
+                    (item) => ws.projectedStatus(item) === column.status
+                  )
+                  const isDragOver =
+                    ws.dragOverStatus === column.status && ws.dragOverLaneId === lane.id
+                  return (
+                    <div
+                      className={`nexus-planning-column nexus-planning-column--${column.status}${
+                        isDragOver ? ' nexus-planning-column--drag-over' : ''
+                      }`}
+                      key={column.status}
+                      onDragOver={(event) => {
+                        event.preventDefault()
+                        event.dataTransfer.dropEffect = 'move'
+                        ws.setDragOverStatus(column.status)
+                        ws.setDragOverLaneId(lane.id)
+                      }}
+                      onDragLeave={() => {
+                        if (ws.dragOverStatus === column.status && ws.dragOverLaneId === lane.id) {
+                          ws.setDragOverStatus(null)
+                          ws.setDragOverLaneId(null)
+                        }
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault()
+                        const dataId = event.dataTransfer.getData('text/plain')
+                        ws.dropWorkItem(
+                          column.status,
+                          ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined,
+                          dataId || undefined
+                        )
+                      }}
+                    >
+                      <header>
+                        <div>
+                          <h4>{column.label}</h4>
+                          <div className="nexus-planning-column-controls">
+                            <span>{items.length}</span>
+                            <button
+                              type="button"
+                              aria-label={`Add work to ${column.label} in ${lane.title}`}
+                              title={`Add work to ${column.label} in ${lane.title}`}
+                              onClick={() =>
+                                ws.openWorkItemCreate(
+                                  column.status,
+                                  ws.boardGroupBy === 'milestone' && lane.milestoneId
+                                    ? lane.milestoneId
+                                    : ''
+                                )
+                              }
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </header>
+                      <div className="nexus-planning-column-items">
+                        {items.map((item) => (
+                          <PlanningCard key={item.id} item={item} ws={ws} />
+                        ))}
+                        {!ws.loading && items.length === 0 && (
+                          <div className="nexus-planning-column-empty">No work here</div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {ws.pendingMilestoneMove && (
+        <div
+          className="nexus-planning-modal-backdrop"
+          role="presentation"
+          onClick={() => ws.cancelMilestoneMove()}
+        >
+          <div
+            className="nexus-planning-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Move Work Item to Milestone"
+            aria-labelledby="confirm-milestone-move-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header>
+              <h2 id="confirm-milestone-move-title">Move Work Item to Milestone</h2>
+              <button
+                type="button"
+                className="nexus-modal-close"
+                aria-label="Close"
+                onClick={() => ws.cancelMilestoneMove()}
+              >
+                ×
+              </button>
+            </header>
+            <div className="nexus-planning-modal-body">
+              <p>
+                Move <strong>{ws.pendingMilestoneMove.item.title}</strong> from{' '}
+                <em>
+                  {ws.pendingMilestoneMove.item.milestoneId
+                    ? (ws.milestoneNames.get(ws.pendingMilestoneMove.item.milestoneId) ??
+                      'Milestone')
+                    : 'No milestone'}
+                </em>{' '}
+                to{' '}
+                <em>
+                  {ws.pendingMilestoneMove.targetMilestoneId
+                    ? (ws.milestoneNames.get(ws.pendingMilestoneMove.targetMilestoneId) ??
+                      'Milestone')
+                    : 'No milestone'}
+                </em>
+                {ws.pendingMilestoneMove.targetStatus !==
+                  ws.projectedStatus(ws.pendingMilestoneMove.item) && (
+                  <>
+                    {' '}
+                    and update its status to{' '}
+                    <strong>
+                      {COLUMNS.find((c) => c.status === ws.pendingMilestoneMove?.targetStatus)
+                        ?.label ?? ws.pendingMilestoneMove.targetStatus}
+                    </strong>
+                  </>
+                )}
+                ?
+              </p>
             </div>
-          )
-        })}
-      </section>
+            <footer>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => ws.cancelMilestoneMove()}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void ws.confirmMilestoneMove()}
+              >
+                Confirm move
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
     </>
   )
 }

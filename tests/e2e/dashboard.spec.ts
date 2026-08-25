@@ -70,6 +70,7 @@ async function launchApp(
     }
   })
   window = await app.firstWindow()
+  await window.setViewportSize({ width: 1600, height: 1200 })
   await window.waitForLoadState('domcontentloaded')
 }
 
@@ -200,6 +201,148 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await expect(window.getByText('Define planning contract')).not.toBeVisible()
   await window.getByRole('button', { name: 'Clear filters' }).click()
   await expect(window.getByText('Define planning contract')).toBeVisible()
+
+  // Verify Swimlanes grouping and cross-lane drag/drop with explicit confirmation
+  await window
+    .locator('.nexus-planning-board-toolbar')
+    .getByLabel('Group by')
+    .selectOption('milestone')
+  await expect(window.getByLabel('Planning swimlanes')).toBeVisible()
+  await expect(window.getByRole('region', { name: 'Swimlane: First usable board' })).toBeVisible()
+  await expect(window.getByRole('region', { name: 'Swimlane: No milestone' })).toBeVisible()
+
+  // Drag 'Render planning cards' from 'First usable board' into 'No milestone' Ready column
+  await window.evaluate(() => {
+    type BrowserDOM = {
+      document: {
+        querySelector: (
+          s: string
+        ) => { dispatchEvent: (e: unknown) => boolean; textContent?: string } | null
+        querySelectorAll: (
+          s: string
+        ) => ArrayLike<{ dispatchEvent: (e: unknown) => boolean; textContent?: string }>
+      }
+      DataTransfer: new () => unknown
+      DragEvent: new (type: string, init: Record<string, unknown>) => unknown
+    }
+    const g = globalThis as unknown as BrowserDOM
+    const source = g.document.querySelector(
+      '.nexus-planning-swimlane[aria-label="Swimlane: First usable board"] .nexus-planning-card'
+    )
+    const target = g.document.querySelector(
+      '.nexus-planning-swimlane[aria-label="Swimlane: No milestone"] .nexus-planning-column--ready'
+    )
+    if (!source || !target) throw new Error('Drag source or target not found')
+    const dt = new g.DataTransfer()
+    source.dispatchEvent(
+      new g.DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+    target.dispatchEvent(
+      new g.DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+    target.dispatchEvent(
+      new g.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+    source.dispatchEvent(
+      new g.DragEvent('dragend', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+  })
+
+  // Explicit confirmation modal should appear
+  const moveModal = window.getByRole('dialog', { name: 'Move Work Item to Milestone' })
+  await expect(moveModal).toBeVisible()
+  await expect(moveModal).toContainText(
+    'Move Render planning cards from First usable board to No milestone'
+  )
+  await moveModal.getByRole('button', { name: 'Confirm move' }).click()
+  await expect(moveModal).not.toBeVisible()
+
+  // Verify milestone reassignment in database (unassigned)
+  await expect
+    .poll(async () => {
+      return window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const result = await api.getPlanningWorkItems('e2e-planning-project')
+        const renderItem = result.ok
+          ? result.value.find((i) => i.title === 'Render planning cards')
+          : null
+        return renderItem?.milestoneId
+      })
+    })
+    .toBeNull()
+
+  // Drag 'Render planning cards' back to 'First usable board'
+  await window.evaluate(() => {
+    type BrowserDOM = {
+      document: {
+        querySelector: (
+          s: string
+        ) => { dispatchEvent: (e: unknown) => boolean; textContent?: string } | null
+        querySelectorAll: (
+          s: string
+        ) => ArrayLike<{ dispatchEvent: (e: unknown) => boolean; textContent?: string }>
+      }
+      DataTransfer: new () => unknown
+      DragEvent: new (type: string, init: Record<string, unknown>) => unknown
+    }
+    const g = globalThis as unknown as BrowserDOM
+    const cards = Array.from(
+      g.document.querySelectorAll(
+        '.nexus-planning-swimlane[aria-label="Swimlane: No milestone"] .nexus-planning-card'
+      )
+    )
+    const source = cards.find((c) => c.textContent?.includes('Render planning cards'))
+    const target = g.document.querySelector(
+      '.nexus-planning-swimlane[aria-label="Swimlane: First usable board"] .nexus-planning-column--ready'
+    )
+    if (!source || !target) throw new Error('Drag source or target not found')
+    const dt = new g.DataTransfer()
+    source.dispatchEvent(
+      new g.DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+    target.dispatchEvent(
+      new g.DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+    target.dispatchEvent(
+      new g.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+    source.dispatchEvent(
+      new g.DragEvent('dragend', { dataTransfer: dt, bubbles: true, cancelable: true })
+    )
+  })
+
+  const restoreModal = window.getByRole('dialog', { name: 'Move Work Item to Milestone' })
+  await expect(restoreModal).toBeVisible()
+  await expect(restoreModal).toContainText(
+    'Move Render planning cards from No milestone to First usable board'
+  )
+  await restoreModal.getByRole('button', { name: 'Confirm move' }).click()
+  await expect(restoreModal).not.toBeVisible()
+
+  // Verify milestone reassigned back to First usable board
+  await expect
+    .poll(async () => {
+      return window.evaluate(async () => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const result = await api.getPlanningWorkItems('e2e-planning-project')
+        const renderItem = result.ok
+          ? result.value.find((i) => i.title === 'Render planning cards')
+          : null
+        return renderItem?.milestoneId
+      })
+    })
+    .not.toBeNull()
+
+  // Switch to Origin grouping
+  await window
+    .locator('.nexus-planning-board-toolbar')
+    .getByLabel('Group by')
+    .selectOption('origin')
+  await expect(window.getByRole('region', { name: 'Swimlane: Human-authored' })).toBeVisible()
+
+  // Switch back to None grouping
+  await window.locator('.nexus-planning-board-toolbar').getByLabel('Group by').selectOption('none')
+  await expect(window.getByLabel('Planning board')).toBeVisible()
 
   await window.getByRole('button', { name: 'Edit Render planning cards', exact: true }).click()
   let details = window.getByRole('dialog', { name: 'Edit details' })
