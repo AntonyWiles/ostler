@@ -2839,7 +2839,12 @@ app.whenReady().then(async () => {
     (project) => notifyHarnessState(project),
     dataDir
   )
-  automationHttpServer = new AutomationHttpServer(() => configStore.getProjects(), dataDir)
+  automationHttpServer = new AutomationHttpServer(
+    () => configStore.getProjects(),
+    dataDir,
+    undefined,
+    planningService
+  )
 
   registerHandlers()
   mainWindow = createWindow()
