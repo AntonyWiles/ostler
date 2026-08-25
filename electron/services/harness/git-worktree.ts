@@ -4,6 +4,7 @@ import simpleGit from 'simple-git'
 import type {
   HarnessMergeReviewWorkspace,
   HarnessSession,
+  HarnessSessionBranchComparison,
   HarnessSessionDiff,
   HarnessWorkspace,
   NexusWorkspaceComparison,
@@ -435,6 +436,103 @@ export function unavailableComparison(
     humanRelationship: 'unavailable',
     agentStartAllowed: false,
     agentStartMessage: 'Workspace freshness could not be verified.'
+  }
+}
+
+/**
+ * Read-only: how a finished session's branch compares to the project's real
+ * default branch, plus copyable (never executed) command text for a human to
+ * review or open a PR themselves - Nexus stays out of push/PR entirely.
+ *
+ * Reuses `getWorkspaceComparison`'s existing read-only origin fetch (a single
+ * `git fetch` into the private control repository's `nexus-origin/<branch>`
+ * ref) rather than adding a second fetch path; when the project has no origin
+ * remote, this falls back to the locally tracked `nexus/control` snapshot and
+ * says so in `message`.
+ */
+export async function getSessionBranchComparison(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<HarnessSessionBranchComparison> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) {
+    return unavailableSessionBranchComparison(
+      'This session has no Git workspace to compare (the project is not a Git repo).'
+    )
+  }
+  const { branchName } = session.workspace
+
+  const workspaceComparison = await getWorkspaceComparison(ctx, project)
+  if (!workspaceComparison.controlPath) {
+    return unavailableSessionBranchComparison(
+      workspaceComparison.message ?? 'Comparison unavailable.'
+    )
+  }
+
+  const metadata = ctx.loadRepositoryMetadata(project.id)
+  const defaultBranch =
+    metadata?.sourceBranch ?? workspaceComparison.originBranch ?? session.workspace.baseBranch
+  const usedRemoteFetch = workspaceComparison.available && workspaceComparison.originBranch !== null
+  const defaultRef = usedRemoteFetch
+    ? `refs/remotes/nexus-origin/${workspaceComparison.originBranch}`
+    : 'nexus/control'
+
+  const git = simpleGit(workspaceComparison.controlPath)
+  try {
+    const counts = await git.raw([
+      'rev-list',
+      '--left-right',
+      '--count',
+      `${defaultRef}...${branchName}`
+    ])
+    const [behindText, aheadText] = counts.trim().split(/\s+/)
+    const ahead = Number(aheadText) || 0
+    const behind = Number(behindText) || 0
+    const relationship =
+      ahead === 0 && behind === 0
+        ? 'equal'
+        : ahead > 0 && behind > 0
+          ? 'diverged'
+          : ahead > 0
+            ? 'ahead'
+            : 'behind'
+    return {
+      available: true,
+      sessionBranch: branchName,
+      defaultBranch,
+      relationship,
+      ahead,
+      behind,
+      usedRemoteFetch,
+      message: usedRemoteFetch
+        ? null
+        : 'This project has no origin remote to fetch; the comparison uses the locally tracked default-branch snapshot, which may be stale.',
+      fetchCommand: `git fetch "${workspaceComparison.controlPath}" ${branchName}:${branchName}`,
+      diffCommand: `git diff ${defaultBranch}...${branchName}`,
+      prCommand: `gh pr create --base ${defaultBranch} --head ${branchName} --title "<summary>" --body "<describe the change>"`
+    }
+  } catch (error) {
+    return unavailableSessionBranchComparison(
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+function unavailableSessionBranchComparison(message: string): HarnessSessionBranchComparison {
+  return {
+    available: false,
+    sessionBranch: null,
+    defaultBranch: null,
+    relationship: 'unavailable',
+    ahead: 0,
+    behind: 0,
+    usedRemoteFetch: false,
+    message,
+    fetchCommand: null,
+    diffCommand: null,
+    prCommand: null
   }
 }
 

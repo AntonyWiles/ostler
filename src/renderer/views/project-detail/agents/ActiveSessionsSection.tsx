@@ -1,6 +1,11 @@
 import React, { useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { HarnessProjectState, HarnessSession, HarnessSessionDiff } from '@shared/nexus-api'
+import {
+  HarnessProjectState,
+  HarnessSession,
+  HarnessSessionBranchComparison,
+  HarnessSessionDiff
+} from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../types'
 
 interface ActiveSessionsSectionProps {
@@ -24,6 +29,11 @@ export function ActiveSessionsSection({
 }: ActiveSessionsSectionProps) {
   const [sessionDiffs, setSessionDiffs] = useState<Record<string, HarnessSessionDiff>>({})
   const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
+  const [branchComparisons, setBranchComparisons] = useState<
+    Record<string, HarnessSessionBranchComparison>
+  >({})
+  const [branchComparisonLoadingFor, setBranchComparisonLoadingFor] = useState<string | null>(null)
+  const [copiedCommandFor, setCopiedCommandFor] = useState<string | null>(null)
 
   const toggleSessionDiff = async (sessionId: string) => {
     if (sessionDiffs[sessionId]) {
@@ -47,6 +57,41 @@ export function ActiveSessionsSection({
       setHarnessError(error instanceof Error ? error.message : 'Failed to load diff')
     } finally {
       setDiffLoadingFor(null)
+    }
+  }
+
+  const toggleBranchComparison = async (sessionId: string) => {
+    if (branchComparisons[sessionId]) {
+      setBranchComparisons((prev) => {
+        const next = { ...prev }
+        delete next[sessionId]
+        return next
+      })
+      return
+    }
+    setBranchComparisonLoadingFor(sessionId)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.getHarnessSessionBranchComparison(id, sessionId)
+      if (!result.ok) {
+        setHarnessError(result.error || 'Failed to load branch comparison')
+        return
+      }
+      setBranchComparisons((prev) => ({ ...prev, [sessionId]: result.value }))
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to load branch comparison')
+    } finally {
+      setBranchComparisonLoadingFor(null)
+    }
+  }
+
+  const copyCommand = async (sessionId: string, command: string) => {
+    try {
+      await navigator.clipboard.writeText(command)
+      setCopiedCommandFor(`${sessionId}:${command}`)
+      window.setTimeout(() => setCopiedCommandFor(null), 1500)
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to copy to clipboard')
     }
   }
 
@@ -201,6 +246,21 @@ export function ActiveSessionsSection({
                   Discard &amp; free slot
                 </button>
               )}
+              {s.workspace && s.status === 'done' && (
+                <button
+                  type="button"
+                  disabled={harnessBusy || branchComparisonLoadingFor === s.id}
+                  className="nexus-harness-small-button"
+                  title="Read-only: compares this finished branch to the project's default branch. Nexus never pushes or opens a PR itself."
+                  onClick={() => toggleBranchComparison(s.id)}
+                >
+                  {branchComparisonLoadingFor === s.id
+                    ? 'Comparing…'
+                    : branchComparisons[s.id]
+                      ? 'Hide PR comparison'
+                      : 'Compare to default branch'}
+                </button>
+              )}
               {s.status !== 'done' && (
                 <button
                   type="button"
@@ -244,6 +304,64 @@ export function ActiveSessionsSection({
                   ) : (
                     <p className="nexus-project-detail-empty">
                       No changes yet relative to {sessionDiffs[s.id].baseBranch}.
+                    </p>
+                  )}
+                </div>
+              )}
+              {branchComparisons[s.id] && (
+                <div className="nexus-project-detail-session-diff">
+                  {branchComparisons[s.id].available ? (
+                    <>
+                      <p>
+                        <strong>{branchComparisons[s.id].sessionBranch}</strong> is{' '}
+                        <span className="nexus-diff-insertions">
+                          {branchComparisons[s.id].ahead} ahead
+                        </span>{' '}
+                        /{' '}
+                        <span className="nexus-diff-deletions">
+                          {branchComparisons[s.id].behind} behind
+                        </span>{' '}
+                        of <strong>{branchComparisons[s.id].defaultBranch}</strong>
+                        {branchComparisons[s.id].usedRemoteFetch
+                          ? ' (freshly fetched from origin)'
+                          : ''}
+                        .
+                      </p>
+                      {branchComparisons[s.id].message && (
+                        <p className="nexus-project-detail-empty">
+                          {branchComparisons[s.id].message}
+                        </p>
+                      )}
+                      <p className="nexus-project-detail-harness-help">
+                        Copy these for a human to run themselves — Nexus never executes them.
+                      </p>
+                      {(
+                        [
+                          ['fetchCommand', 'Fetch branch'],
+                          ['diffCommand', 'Diff command'],
+                          ['prCommand', 'PR command']
+                        ] as const
+                      ).map(([field, label]) => {
+                        const command = branchComparisons[s.id][field]
+                        if (!command) return null
+                        return (
+                          <div key={field} className="nexus-project-detail-copy-command">
+                            <span>{label}:</span>
+                            <code>{command}</code>
+                            <button
+                              type="button"
+                              className="nexus-harness-small-button"
+                              onClick={() => copyCommand(s.id, command)}
+                            >
+                              {copiedCommandFor === `${s.id}:${command}` ? 'Copied!' : 'Copy'}
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </>
+                  ) : (
+                    <p className="nexus-project-detail-empty">
+                      {branchComparisons[s.id].message || 'Comparison unavailable.'}
                     </p>
                   )}
                 </div>

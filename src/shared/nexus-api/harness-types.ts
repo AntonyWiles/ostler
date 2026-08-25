@@ -41,6 +41,30 @@ export interface NexusWorkspaceComparison {
   agentStartMessage: string | null
 }
 
+/**
+ * Read-only comparison of a finished session's branch against the project's
+ * default branch, plus copyable (never executed) command text for a human
+ * to turn the branch into a diff review or PR themselves. Nexus never runs
+ * `diffCommand`/`prCommand`/`fetchCommand` - it only renders and copies them.
+ */
+export interface HarnessSessionBranchComparison {
+  available: boolean
+  sessionBranch: string | null
+  defaultBranch: string | null
+  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
+  ahead: number
+  behind: number
+  /** True when this comparison is against a freshly fetched origin ref rather than a locally tracked snapshot. */
+  usedRemoteFetch: boolean
+  message: string | null
+  /** Copyable only: fetches the session branch into the human's own checkout from Nexus's private control repo. */
+  fetchCommand: string | null
+  /** Copyable only: unified diff of the session branch against the default branch. */
+  diffCommand: string | null
+  /** Copyable only: a plausible `gh pr create` scaffold with branch names filled in. */
+  prCommand: string | null
+}
+
 export interface HarnessSessionDiffFile {
   path: string
   insertions: number

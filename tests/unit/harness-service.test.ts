@@ -482,6 +482,63 @@ describe('harness-service.ts session workspaces', () => {
     expect(ahead.ahead).toBeGreaterThanOrEqual(1)
   })
 
+  it('computes ahead/behind for a finished session branch against the default branch and never executes the generated commands', async () => {
+    const projectGit = simpleGit(projectDir)
+    const sourceBranch = (await projectGit.branch()).current
+    const originPath = path.join(tempDir, 'origin.git')
+    await simpleGit().raw(['init', '--bare', originPath])
+    await projectGit.addRemote('origin', originPath)
+    await projectGit.push('origin', sourceBranch)
+
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    const workspaceGit = simpleGit(session.workspace!.worktreePath)
+    await workspaceGit.add('.')
+    await workspaceGit.commit('agent edit')
+    await workspaceGit.raw(['commit', '--allow-empty', '-m', 'second agent commit'])
+
+    const comparison = await service.getSessionBranchComparison(project, session.id)
+
+    expect(comparison.available).toBe(true)
+    expect(comparison.sessionBranch).toBe(session.workspace!.branchName)
+    expect(comparison.defaultBranch).toBe(sourceBranch)
+    expect(comparison.relationship).toBe('ahead')
+    expect(comparison.ahead).toBe(2)
+    expect(comparison.behind).toBe(0)
+    expect(comparison.usedRemoteFetch).toBe(true)
+    expect(comparison.fetchCommand).toContain(session.workspace!.branchName)
+    expect(comparison.diffCommand).toBe(
+      `git diff ${sourceBranch}...${session.workspace!.branchName}`
+    )
+    expect(comparison.prCommand).toContain(`--base ${sourceBranch}`)
+    expect(comparison.prCommand).toContain(`--head ${session.workspace!.branchName}`)
+
+    // Read-only: neither the human checkout nor its branch/status moved.
+    expect((await projectGit.branch()).current).toBe(sourceBranch)
+    expect((await projectGit.status()).isClean()).toBe(true)
+    expect((await projectGit.branch()).all).not.toContain(session.workspace!.branchName)
+  })
+
+  it('falls back to the local control snapshot when the project has no origin remote', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspaceGit = simpleGit(session.workspace!.worktreePath)
+    await workspaceGit.raw(['commit', '--allow-empty', '-m', 'agent commit'])
+
+    const comparison = await service.getSessionBranchComparison(project, session.id)
+
+    expect(comparison.available).toBe(true)
+    expect(comparison.usedRemoteFetch).toBe(false)
+    expect(comparison.ahead).toBe(1)
+    expect(comparison.message).toMatch(/no origin remote/)
+  })
+
+  it('rejects a branch comparison for an unknown session, matching getSessionDiff', async () => {
+    await service.startSession(project, 'Agent one', '')
+    await expect(service.getSessionBranchComparison(project, 'not-a-real-session')).rejects.toThrow(
+      /not found/
+    )
+  })
+
   it('blocks agents until committed human work is explicitly imported into private control', async () => {
     const humanGit = simpleGit(projectDir)
     const sourceBranch = (await humanGit.branch()).current

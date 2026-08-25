@@ -2410,6 +2410,27 @@
   font-size: 0.85rem;
 }
 
+.nexus-project-detail-copy-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.nexus-project-detail-copy-command span {
+  flex-shrink: 0;
+  color: var(--text-secondary, #999);
+}
+
+.nexus-project-detail-copy-command code {
+  flex: 1;
+  overflow-x: auto;
+  padding: 4px 6px;
+  background-color: var(--bg-secondary, #1f2937);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
 .nexus-project-detail-modal-backdrop {
   position: fixed;
   inset: 0;

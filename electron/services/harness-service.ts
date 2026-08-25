@@ -5,6 +5,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessReport,
   HarnessSession,
+  HarnessSessionBranchComparison,
   HarnessSessionDiff,
   HarnessSnapshot,
   HarnessTask,
@@ -160,6 +161,19 @@ export class HarnessService {
    */
   async getSessionDiff(project: WatchedProject, sessionId: string): Promise<HarnessSessionDiff> {
     return gitWorktree.getSessionDiff(this.ctx, project, sessionId)
+  }
+
+  /**
+   * Read-only: ahead/behind counts for a finished session's branch against
+   * the project's default branch, plus copyable-only diff/PR command text.
+   * Reuses `getWorkspaceComparison`'s existing origin fetch; never pushes,
+   * creates a remote branch, or executes the generated commands.
+   */
+  async getSessionBranchComparison(
+    project: WatchedProject,
+    sessionId: string
+  ): Promise<HarnessSessionBranchComparison> {
+    return gitWorktree.getSessionBranchComparison(this.ctx, project, sessionId)
   }
 
   /**
