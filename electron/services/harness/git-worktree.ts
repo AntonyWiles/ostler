@@ -347,7 +347,21 @@ export async function getWorkspaceComparison(
   }
   const metadata = ctx.loadRepositoryMetadata(project.id)
   if (!metadata?.sourceRemoteUrl) {
-    return unavailableComparison('This project has no origin remote to compare.', controlPath)
+    // No origin to diff against, but the human-checkout-vs-control freshness
+    // check (which drives the agent-start gate and the "Import committed
+    // human work" action) is independent of origin and must still run -
+    // otherwise the UI can only show the generic "not fresh" message with no
+    // way to see why or fix it.
+    const human = await readHumanCheckoutFreshness(project, controlPath)
+    return {
+      ...unavailableComparison('This project has no origin remote to compare.', controlPath),
+      humanBranch: human.branch,
+      humanCommit: human.commit,
+      humanWorkingTreeDirty: human.dirty,
+      humanRelationship: human.relationship,
+      agentStartAllowed: human.agentStartAllowed,
+      agentStartMessage: human.agentStartMessage
+    }
   }
 
   const git = simpleGit(controlPath)
