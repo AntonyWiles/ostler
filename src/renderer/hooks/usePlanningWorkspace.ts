@@ -631,6 +631,48 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setPendingMilestoneMove(null)
   }
 
+  const bulkUpdateWorkItems = async (
+    itemIds: string[],
+    updates:
+      | { milestoneId?: string | null; priority?: PlanningPriority; labels?: string[] }
+      | ((item: PlanningWorkItem) => {
+          milestoneId?: string | null
+          priority?: PlanningPriority
+          labels?: string[]
+        })
+  ) => {
+    if (itemIds.length === 0) return
+    setBusy(true)
+    setError(null)
+    const succeeded: string[] = []
+    const failed: string[] = []
+    for (const itemId of itemIds) {
+      const item = workItems.find((candidate) => candidate.id === itemId)
+      if (!item) {
+        failed.push(itemId)
+        continue
+      }
+      const result = await window.nexusAPI.updatePlanningWorkItem(
+        itemId,
+        typeof updates === 'function' ? updates(item) : updates
+      )
+      if (result.ok) {
+        succeeded.push(item.title)
+        setWorkItems((current) =>
+          current.map((candidate) => (candidate.id === itemId ? result.value : candidate))
+        )
+      } else {
+        failed.push(`${item.title}: ${result.error}`)
+      }
+    }
+    if (failed.length > 0) {
+      setError(
+        `Bulk update: ${succeeded.length} succeeded; ${failed.length} failed — ${failed.join('; ')}`
+      )
+    }
+    setBusy(false)
+  }
+
   const saveWorkItem = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selectedWorkItemId) return
@@ -1321,6 +1363,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setPendingMilestoneMove,
     confirmMilestoneMove,
     cancelMilestoneMove,
+    bulkUpdateWorkItems,
     saveWorkItem,
     queueWorkItem,
     deleteWorkItem,

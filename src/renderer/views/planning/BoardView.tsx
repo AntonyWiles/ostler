@@ -73,6 +73,30 @@ interface Swimlane {
 }
 
 export function BoardView({ ws }: { ws: PlanningWorkspace }) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkAction, setBulkAction] = useState('')
+  const [bulkValue, setBulkValue] = useState('')
+  const toggleSelected = (id: string, checked: boolean) =>
+    setSelectedIds((current) =>
+      checked ? [...current, id] : current.filter((candidate) => candidate !== id)
+    )
+  const applyBulk = async () => {
+    if (!bulkAction || !bulkValue) return
+    const updates =
+      bulkAction === 'milestone'
+        ? { milestoneId: bulkValue === 'none' ? null : bulkValue }
+        : bulkAction === 'priority'
+          ? { priority: bulkValue as PlanningPriority }
+          : (item: PlanningWorkItem) => ({
+              labels:
+                bulkAction === 'add-label'
+                  ? [...new Set([...item.labels, bulkValue])]
+                  : item.labels.filter((label) => label !== bulkValue)
+            })
+    await ws.bulkUpdateWorkItems(selectedIds, updates)
+    setSelectedIds([])
+    setBulkValue('')
+  }
   const saveCurrentFilters = () => {
     const name = window.prompt('Name this filter preset')
     if (name?.trim()) void ws.saveBoardPreset(name)
@@ -138,6 +162,77 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
   return (
     <>
       <div className="nexus-planning-board-toolbar" aria-label="Board filters">
+        {selectedIds.length > 0 && (
+          <div className="nexus-planning-bulk-bar" aria-label="Bulk actions">
+            <strong>{selectedIds.length} selected</strong>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSelectedIds([])}
+            >
+              Clear selection
+            </button>
+            <select
+              aria-label="Bulk action"
+              value={bulkAction}
+              onChange={(event) => {
+                setBulkAction(event.target.value)
+                setBulkValue('')
+              }}
+            >
+              <option value="">Bulk action...</option>
+              <option value="milestone">Change milestone</option>
+              <option value="priority">Change priority</option>
+              <option value="add-label">Add label</option>
+              <option value="remove-label">Remove label</option>
+            </select>
+            {bulkAction === 'milestone' && (
+              <select
+                aria-label="Bulk milestone"
+                value={bulkValue}
+                onChange={(event) => setBulkValue(event.target.value)}
+              >
+                <option value="">Choose milestone...</option>
+                <option value="none">No milestone</option>
+                {ws.milestones.map((milestone) => (
+                  <option key={milestone.id} value={milestone.id}>
+                    {milestone.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {bulkAction === 'priority' && (
+              <select
+                aria-label="Bulk priority"
+                value={bulkValue}
+                onChange={(event) => setBulkValue(event.target.value)}
+              >
+                <option value="">Choose priority...</option>
+                {['critical', 'high', 'medium', 'low'].map((priority) => (
+                  <option key={priority} value={priority}>
+                    {priority}
+                  </option>
+                ))}
+              </select>
+            )}
+            {(bulkAction === 'add-label' || bulkAction === 'remove-label') && (
+              <input
+                aria-label="Bulk label"
+                placeholder="Label"
+                value={bulkValue}
+                onChange={(event) => setBulkValue(event.target.value)}
+              />
+            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!bulkAction || !bulkValue || ws.busy}
+              onClick={() => void applyBulk()}
+            >
+              Apply
+            </button>
+          </div>
+        )}
         <label className="nexus-planning-board-search">
           <span>Search work</span>
           <input
@@ -276,7 +371,13 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                 </header>
                 <div className="nexus-planning-column-items">
                   {items.map((item) => (
-                    <PlanningCard key={item.id} item={item} ws={ws} />
+                    <PlanningCard
+                      key={item.id}
+                      item={item}
+                      ws={ws}
+                      selected={selectedIds.includes(item.id)}
+                      onToggle={(checked) => toggleSelected(item.id, checked)}
+                    />
                   ))}
                   {!ws.loading && items.length === 0 && (
                     <div className="nexus-planning-column-empty">No work here</div>
@@ -374,7 +475,13 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                       </header>
                       <div className="nexus-planning-column-items">
                         {items.map((item) => (
-                          <PlanningCard key={item.id} item={item} ws={ws} />
+                          <PlanningCard
+                            key={item.id}
+                            item={item}
+                            ws={ws}
+                            selected={selectedIds.includes(item.id)}
+                            onToggle={(checked) => toggleSelected(item.id, checked)}
+                          />
                         ))}
                         {!ws.loading && items.length === 0 && (
                           <div className="nexus-planning-column-empty">No work here</div>

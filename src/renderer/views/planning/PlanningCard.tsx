@@ -1,7 +1,17 @@
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 
-export function PlanningCard({ item, ws }: { item: PlanningWorkItem; ws: PlanningWorkspace }) {
+export function PlanningCard({
+  item,
+  ws,
+  selected,
+  onToggle
+}: {
+  item: PlanningWorkItem
+  ws: PlanningWorkspace
+  selected?: boolean
+  onToggle?: (checked: boolean) => void
+}) {
   return (
     <article
       className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}`}
@@ -26,6 +36,17 @@ export function PlanningCard({ item, ws }: { item: PlanningWorkItem; ws: Plannin
       }}
     >
       <div className="nexus-planning-card-meta">
+        {onToggle && (
+          <label className="nexus-planning-card-select">
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={(event) => onToggle(event.target.checked)}
+              aria-label={`Select ${item.title}`}
+            />
+            <span>Select</span>
+          </label>
+        )}
         <span className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}>
           {item.priority}
         </span>
