@@ -46,16 +46,8 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
         <span className="nexus-planning-board-result-count">
           {ws.filteredWorkItems.length} of {ws.workItems.length} items
         </span>
-        {(ws.boardQuery || ws.boardPriority !== 'all' || ws.boardMilestoneId !== 'all') && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              ws.setBoardQuery('')
-              ws.setBoardPriority('all')
-              ws.setBoardMilestoneId('all')
-            }}
-          >
+        {ws.boardFiltersActive && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={ws.clearBoardFilters}>
             Clear filters
           </button>
         )}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchFilter } from './useSearchFilter'
 import type {
   AIPlanningDraft,
   AIProjectBrief,
@@ -56,9 +57,14 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [briefActionNotes, setBriefActionNotes] = useState<Record<string, string>>({})
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
-  const [boardQuery, setBoardQuery] = useState('')
-  const [boardPriority, setBoardPriority] = useState<PlanningPriority | 'all'>('all')
-  const [boardMilestoneId, setBoardMilestoneId] = useState('all')
+  const boardFilter = useSearchFilter({ priority: 'all', milestoneId: 'all' })
+  const boardQuery = boardFilter.query
+  const setBoardQuery = boardFilter.setQuery
+  const boardPriority = boardFilter.filters.priority as PlanningPriority | 'all'
+  const setBoardPriority = (value: PlanningPriority | 'all') =>
+    boardFilter.setFilterValue('priority', value)
+  const boardMilestoneId = boardFilter.filters.milestoneId
+  const setBoardMilestoneId = (value: string) => boardFilter.setFilterValue('milestoneId', value)
   const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
   const [handoffCopied, setHandoffCopied] = useState(false)
   const [workItemMenu, setWorkItemMenu] = useState<{
@@ -910,6 +916,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setBoardPriority,
     boardMilestoneId,
     setBoardMilestoneId,
+    boardFiltersActive: boardFilter.isFiltered,
+    clearBoardFilters: boardFilter.clearAll,
     aiWorkItemDraft,
     setAiWorkItemDraft,
     handoffCopied,

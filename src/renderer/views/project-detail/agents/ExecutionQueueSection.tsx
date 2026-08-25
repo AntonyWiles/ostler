@@ -7,6 +7,7 @@ import {
   PlanningPriority,
   PlanningWorkItem
 } from '@shared/nexus-api'
+import { useSearchFilter } from '../../../hooks/useSearchFilter'
 import {
   AgentTaskMenuState,
   getHarnessTaskStage,
@@ -67,11 +68,15 @@ export function ExecutionQueueSection({
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
-  const [harnessTaskQuery, setHarnessTaskQuery] = useState('')
-  const [harnessTaskFilter, setHarnessTaskFilter] = useState<HarnessTaskStage | 'all'>('all')
-  const [harnessTaskPriorityFilter, setHarnessTaskPriorityFilter] = useState<
-    PlanningPriority | 'all'
-  >('all')
+  const executionFilter = useSearchFilter({ stage: 'all', priority: 'all' })
+  const harnessTaskQuery = executionFilter.query
+  const setHarnessTaskQuery = executionFilter.setQuery
+  const harnessTaskFilter = executionFilter.filters.stage as HarnessTaskStage | 'all'
+  const setHarnessTaskFilter = (value: HarnessTaskStage | 'all') =>
+    executionFilter.setFilterValue('stage', value)
+  const harnessTaskPriorityFilter = executionFilter.filters.priority as PlanningPriority | 'all'
+  const setHarnessTaskPriorityFilter = (value: PlanningPriority | 'all') =>
+    executionFilter.setFilterValue('priority', value)
   const [draggedHarnessTaskId, setDraggedHarnessTaskId] = useState<string | null>(null)
 
   const moveHarnessTask = async (sourceTaskId: string, targetTaskId: string) => {
@@ -198,17 +203,8 @@ export function ExecutionQueueSection({
         >
           Sort queue by priority
         </button>
-        {(harnessTaskQuery ||
-          harnessTaskFilter !== 'all' ||
-          harnessTaskPriorityFilter !== 'all') && (
-          <button
-            type="button"
-            onClick={() => {
-              setHarnessTaskQuery('')
-              setHarnessTaskFilter('all')
-              setHarnessTaskPriorityFilter('all')
-            }}
-          >
+        {executionFilter.isFiltered && (
+          <button type="button" onClick={executionFilter.clearAll}>
             Clear filters
           </button>
         )}
