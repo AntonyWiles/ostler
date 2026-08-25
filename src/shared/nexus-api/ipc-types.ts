@@ -93,6 +93,7 @@ export const IPC_CHANNELS = {
   // Git
   GET_GIT_STATE: 'nexus:get-git-state',
   GET_GIT_LOG: 'nexus:get-git-log',
+  GET_GIT_FILE_DIFF: 'nexus:get-git-file-diff',
 
   // Harness
   GET_HARNESS_STATE: 'nexus:get-harness-state',
@@ -235,6 +236,11 @@ export interface NexusAPI {
   // --- Git ---
   getGitState(projectId: string): Promise<Result<GitProjectState>>
   getGitLog(projectId: string, limit: number): Promise<Result<GitCommit[]>>
+  getGitFileDiff(
+    projectId: string,
+    commitHash: string,
+    filePath: string
+  ): Promise<Result<string | null>>
 
   // --- Harness ---
   getHarnessState(projectId: string): Promise<Result<HarnessProjectState>>

@@ -1372,6 +1372,72 @@
   min-width: 60px;
 }
 
+.nexus-project-detail-commit-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.nexus-project-detail-commit-files {
+  list-style: none;
+  margin: 4px 0 8px 72px;
+  padding: 0;
+}
+
+.nexus-project-detail-commit-files li {
+  padding: 2px 0;
+}
+
+.nexus-project-detail-commit-files button {
+  background: none;
+  border: none;
+  color: var(--accent-color, #3b82f6);
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 0.85rem;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.nexus-git-diff-modal {
+  background: var(--panel-bg, #1e1e1e);
+  border-radius: 8px;
+  max-width: 900px;
+  width: 90vw;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.nexus-git-diff-modal header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color, #333);
+}
+
+.nexus-git-diff-body {
+  overflow: auto;
+  padding: 16px 20px;
+}
+
+.nexus-git-diff-content {
+  font-family: monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
+
 .nexus-project-detail-commit-msg {
   flex: 1;
   white-space: nowrap;

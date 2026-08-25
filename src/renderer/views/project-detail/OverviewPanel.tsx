@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { AIProjectBrief, GitCommit, GitProjectState, WatchedProject } from '@shared/nexus-api'
 import { ProjectNotesChat } from '../../components/ProjectNotesChat'
+import { GitDiffModal } from './GitDiffModal'
 
 interface OverviewPanelProps {
   id: string
@@ -24,6 +25,28 @@ export function OverviewPanel({
   setKnowledgeBusy,
   setKnowledgeError
 }: OverviewPanelProps) {
+  const [expandedCommit, setExpandedCommit] = useState<string | null>(null)
+  const [diffTarget, setDiffTarget] = useState<{ commitHash: string; filePath: string } | null>(
+    null
+  )
+  const [diffContent, setDiffContent] = useState<string | null>(null)
+  const [diffLoading, setDiffLoading] = useState(false)
+  const [diffError, setDiffError] = useState<string | null>(null)
+
+  async function openFileDiff(commitHash: string, filePath: string) {
+    setDiffTarget({ commitHash, filePath })
+    setDiffContent(null)
+    setDiffError(null)
+    setDiffLoading(true)
+    const result = await window.nexusAPI.getGitFileDiff(id, commitHash, filePath)
+    if (result.ok) {
+      setDiffContent(result.value)
+    } else {
+      setDiffError(result.error)
+    }
+    setDiffLoading(false)
+  }
+
   return (
     <>
       <div className="nexus-project-detail-card nexus-project-summary">
@@ -106,16 +129,38 @@ export function OverviewPanel({
                 <h3>Recent Commits</h3>
                 <ul className="nexus-project-detail-commit-list">
                   {recentCommits.map((c) => (
-                    <li key={c.hash}>
-                      <span className="nexus-project-detail-commit-hash">
-                        {c.abbreviatedHash || c.hash.substring(0, 7)}
-                      </span>
-                      <span className="nexus-project-detail-commit-msg" title={c.message}>
-                        {c.message}
-                      </span>
-                      <span className="nexus-project-detail-commit-time">
-                        {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
-                      </span>
+                    <li key={c.hash} className="nexus-project-detail-commit-item">
+                      <button
+                        type="button"
+                        className="nexus-project-detail-commit-row"
+                        onClick={() => setExpandedCommit(expandedCommit === c.hash ? null : c.hash)}
+                        aria-expanded={expandedCommit === c.hash}
+                      >
+                        <span className="nexus-project-detail-commit-hash">
+                          {c.abbreviatedHash || c.hash.substring(0, 7)}
+                        </span>
+                        <span className="nexus-project-detail-commit-msg" title={c.message}>
+                          {c.message}
+                        </span>
+                        <span className="nexus-project-detail-commit-time">
+                          {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
+                        </span>
+                      </button>
+                      {expandedCommit === c.hash && (
+                        <ul className="nexus-project-detail-commit-files">
+                          {!c.changedFiles || c.changedFiles.length === 0 ? (
+                            <li className="nexus-project-detail-empty">No file list available.</li>
+                          ) : (
+                            c.changedFiles.map((file) => (
+                              <li key={file}>
+                                <button type="button" onClick={() => openFileDiff(c.hash, file)}>
+                                  {file}
+                                </button>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -126,6 +171,17 @@ export function OverviewPanel({
           <p className="nexus-project-detail-empty">No Git repository detected.</p>
         )}
       </div>
+
+      {diffTarget && (
+        <GitDiffModal
+          filePath={diffTarget.filePath}
+          commitHash={diffTarget.commitHash}
+          diff={diffContent}
+          loading={diffLoading}
+          error={diffError}
+          onClose={() => setDiffTarget(null)}
+        />
+      )}
     </>
   )
 }

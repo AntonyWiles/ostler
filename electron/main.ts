@@ -461,6 +461,25 @@ function registerHandlers(): void {
     }
   })
 
+  ipcMain.handle(
+    IPC_CHANNELS.GET_GIT_FILE_DIFF,
+    async (_event, projectId: string, commitHash: string, filePath: string) => {
+      try {
+        const project = getProject(projectId)
+        const safeRelativePath = validateProjectRelativePath(project, filePath)
+        const diff = await gitReader.getFileDiff(
+          projectId,
+          project.path,
+          commitHash,
+          safeRelativePath
+        )
+        return { ok: true, value: diff }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- Harness ---
   ipcMain.handle(IPC_CHANNELS.GET_HARNESS_STATE, async (_event, projectId: string) => {
     try {

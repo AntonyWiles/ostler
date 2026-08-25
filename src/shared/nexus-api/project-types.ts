@@ -184,6 +184,12 @@ export interface GitCommit {
   filesChanged: number
   insertions: number
   deletions: number
+  /**
+   * Relative paths of files touched by this commit, when available from the
+   * stat-annotated log. Omitted for commits sourced from persisted event
+   * history, which only retains aggregate counts.
+   */
+  changedFiles?: string[]
 }
 
 export interface GitProjectState {

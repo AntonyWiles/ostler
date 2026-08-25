@@ -85,4 +85,45 @@ describe('git-reader.ts', () => {
     expect(commit.message).toBe('feat: preserve commit context')
     expect(commit.body).toBe('This explains the project-management intent.')
   })
+
+  it('returns the unified diff for a single file at a single commit, read-only', async () => {
+    const repoPath = path.join(tempDir, 'diff-repository')
+    fs.mkdirSync(repoPath)
+    const git = simpleGit(repoPath)
+    await git.init()
+    await git.addConfig('user.name', 'Nexus Test')
+    await git.addConfig('user.email', 'nexus@example.test')
+    fs.writeFileSync(path.join(repoPath, 'file.txt'), 'line one\n')
+    await git.add('file.txt')
+    await git.commit('chore: add file')
+    fs.writeFileSync(path.join(repoPath, 'file.txt'), 'line one\nline two\n')
+    await git.add('file.txt')
+    await git.commit('chore: extend file')
+
+    project.path = repoPath
+    await service.startMonitoring(project, 60_000, () => undefined)
+    const [latest] = await service.getLog(project.id, 1)
+    const statusBefore = await git.status()
+
+    const diff = await service.getFileDiff(project.id, project.path, latest.hash, 'file.txt')
+
+    expect(diff).toContain('+line two')
+    expect(diff).toContain('file.txt')
+
+    const statusAfter = await git.status()
+    expect(statusAfter.not_added).toEqual(statusBefore.not_added)
+    expect(statusAfter.modified).toEqual(statusBefore.modified)
+    expect(statusAfter.staged).toEqual(statusBefore.staged)
+    expect(statusAfter.conflicted).toEqual(statusBefore.conflicted)
+  })
+
+  it('returns null when the project/commit cannot be read', async () => {
+    const diff = await service.getFileDiff(
+      'unknown-project',
+      path.join(tempDir, 'nowhere'),
+      'deadbeef',
+      'file.txt'
+    )
+    expect(diff).toBeNull()
+  })
 })
