@@ -333,6 +333,10 @@
   margin-top: 4px;
 }
 
+.nexus-conversation-report > p {
+  white-space: pre-wrap;
+}
+
 .nexus-conversation-annotation {
   border-left: 3px solid var(--accent-color, #3b82f6);
   margin-top: 16px;
