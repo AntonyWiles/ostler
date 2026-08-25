@@ -100,6 +100,33 @@ describe('AIPlanningService', () => {
     expect(JSON.stringify(chat.mock.calls[0])).toContain('Do not return JSON')
   })
 
+  it('uses the saved report prompt and replaces its conversation evidence marker', async () => {
+    chat.mockReturnValue(response('A tailored report.'))
+    const config = configured()
+    config.ai.agentConversationReportPrompt =
+      'Use a terse format.\n\nImported conversations:\n{{IMPORTED_CONVERSATIONS}}'
+    const service = createService(() => config)
+    const conversation: AgentConversation = {
+      id: 'conversation-two',
+      projectId: 'project-one',
+      sourcePath: 'C:\\sessions',
+      sourceFile: 'C:\\sessions\\session.jsonl',
+      provider: 'other',
+      title: 'Review the watcher',
+      content: '[assistant] The watcher needs review.',
+      messageCount: 1,
+      modifiedAt: 0,
+      importedAt: 0
+    }
+
+    await service.generateAgentConversationReport('project-one', [conversation])
+
+    const userPrompt = chat.mock.calls[0][0][1].content as string
+    expect(userPrompt).toContain('Use a terse format.')
+    expect(userPrompt).toContain('Review the watcher')
+    expect(userPrompt).not.toContain('{{IMPORTED_CONVERSATIONS}}')
+  })
+
   it('generates exactly five next tasks from bounded database evidence and persists the draft', async () => {
     const suggestions = Array.from({ length: 5 }, (_, index) => ({
       title: `Next task ${index + 1}`,
