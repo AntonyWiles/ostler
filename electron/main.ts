@@ -1218,6 +1218,16 @@ function registerHandlers(): void {
     }
   )
   ipcMain.handle(
+    IPC_CHANNELS.GET_PLANNING_STATUS_TRANSITIONS,
+    async (_event, workItemId: string) => {
+      try {
+        return { ok: true, value: planningService.listStatusTransitions(workItemId) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+  ipcMain.handle(
     IPC_CHANNELS.GET_PLANNING_MILESTONE_METRICS,
     async (_event, milestoneId: string) => {
       try {

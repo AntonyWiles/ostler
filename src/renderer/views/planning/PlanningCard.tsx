@@ -1,5 +1,6 @@
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { formatTimeInColumn, isAgedInColumn } from './card-aging'
 
 export function PlanningCard({
   item,
@@ -12,9 +13,11 @@ export function PlanningCard({
   selected?: boolean
   onToggle?: (checked: boolean) => void
 }) {
+  const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
+  const aged = isAgedInColumn(changedAt, Date.now())
   return (
     <article
-      className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}`}
+      className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}${aged ? ' nexus-planning-card--aged' : ''}`}
       draggable={!ws.busy && !item.linkedHarnessTaskId}
       onContextMenu={(event) => {
         event.preventDefault()
@@ -99,6 +102,12 @@ export function PlanningCard({
           {item.title}
         </button>
       </h3>
+      <div
+        className="nexus-planning-card-aging"
+        title={`Status changed ${new Date(changedAt).toLocaleString()}`}
+      >
+        {formatTimeInColumn(changedAt, Date.now())}
+      </div>
       {ws.executionLabel(item) && (
         <div className="nexus-planning-execution-state">
           <span /> {ws.executionLabel(item)}

@@ -19,7 +19,8 @@ import type {
   PlanningPriority,
   PlanningWipLimits,
   PlanningWorkItem,
-  PlanningWorkItemStatus
+  PlanningWorkItemStatus,
+  PlanningStatusTransition
 } from '@shared/nexus-api'
 
 export const COLUMNS: { status: PlanningWorkItemStatus; label: string; hint: string }[] = [
@@ -47,6 +48,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
   const [projectMetrics, setProjectMetrics] = useState<PlanningAggregateMetrics | null>(null)
+  const [statusTransitions, setStatusTransitions] = useState<
+    Map<string, PlanningStatusTransition[]>
+  >(new Map())
   const [decisions, setDecisions] = useState<PlanningDecision[]>([])
   const [wipLimits, setWipLimits] = useState<PlanningWipLimits>({})
   const [boardPresets, setBoardPresets] = useState<PlanningBoardPreset[]>([])
@@ -199,6 +203,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setGoals([])
       setMilestones([])
       setWorkItems([])
+      setStatusTransitions(new Map())
       setProjectMetrics(null)
       setDecisions([])
       setWipLimits({})
@@ -234,6 +239,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setGoals(goalResult.value)
       setMilestones(milestoneResult.value)
       setWorkItems(workItemResult.value)
+      const transitionEntries = await Promise.all(
+        workItemResult.value.map(async (item) => {
+          const result = await window.nexusAPI.getPlanningStatusTransitions(item.id)
+          return [item.id, result.ok ? result.value : []] as const
+        })
+      )
+      setStatusTransitions(new Map(transitionEntries))
       if (typeof window.nexusAPI.getPlanningProjectMetrics === 'function') {
         const metricsResult = await window.nexusAPI.getPlanningProjectMetrics(projectId)
         setProjectMetrics(metricsResult.ok ? metricsResult.value : null)
@@ -1247,6 +1259,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     goals,
     milestones,
     workItems,
+    statusTransitions,
     projectMetrics,
     wipLimits,
     boardPresets,

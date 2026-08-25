@@ -152,6 +152,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId),
   getPlanningWorkItemMetrics: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, workItemId),
+  getPlanningStatusTransitions: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_STATUS_TRANSITIONS, workItemId),
   getPlanningMilestoneMetrics: (milestoneId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_MILESTONE_METRICS, milestoneId),
   getPlanningProjectMetrics: (projectId) =>
