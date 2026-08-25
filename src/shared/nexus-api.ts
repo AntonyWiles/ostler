@@ -35,10 +35,7 @@ export interface WatchedProject {
 }
 
 export type HarnessCommitRuleKind =
-  | 'forbid-path'
-  | 'require-path'
-  | 'forbid-content'
-  | 'require-content'
+  'forbid-path' | 'require-path' | 'forbid-content' | 'require-content'
 
 /**
  * A small, intentionally predictable policy language for agent commits.
@@ -813,6 +810,8 @@ export interface AgentConversationImportResult {
 }
 
 export interface AgentConversationReport {
+  /** Stable database identity. Older reports may not have one until regenerated. */
+  reportId?: string
   projectId: string
   generatedAt: string
   provider: AIProvider
@@ -825,11 +824,26 @@ export interface AgentConversationReport {
   warnings: string[]
 }
 
+export interface AgentConversationReportAnnotation {
+  id: string
+  reportId: string
+  projectId: string
+  createdAt: string
+  text: string
+  aiResponse: string | null
+}
+
+export interface AgentConversationReportHistory {
+  report: AgentConversationReport
+  annotations: AgentConversationReportAnnotation[]
+}
+
 export interface AgentConversationState {
   sources: AgentConversationSource[]
   conversations: AgentConversation[]
   lastImportedAt: number | null
   latestReport: AgentConversationReport | null
+  reportHistory: AgentConversationReportHistory[]
 }
 
 export interface AIWorkItemImprovement {
@@ -1098,6 +1112,7 @@ export const IPC_CHANNELS = {
   REMOVE_AGENT_CONVERSATION_SOURCE: 'nexus:remove-agent-conversation-source',
   IMPORT_AGENT_CONVERSATIONS: 'nexus:import-agent-conversations',
   GENERATE_AGENT_CONVERSATION_REPORT: 'nexus:generate-agent-conversation-report',
+  ANNOTATE_AGENT_CONVERSATION_REPORT: 'nexus:annotate-agent-conversation-report',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
 
   // Config
@@ -1359,10 +1374,17 @@ export interface NexusAPI {
   ): Promise<Result<ProjectKnowledgeIgnore>>
   restoreProjectKnowledgeFile(projectId: string, relativePath: string): Promise<Result<void>>
   getAgentConversations(projectId: string): Promise<Result<AgentConversationState>>
-  addAgentConversationSource(projectId: string): Promise<Result<AgentConversationImportResult | null>>
+  addAgentConversationSource(
+    projectId: string
+  ): Promise<Result<AgentConversationImportResult | null>>
   removeAgentConversationSource(projectId: string, folderPath: string): Promise<Result<void>>
   importAgentConversations(projectId: string): Promise<Result<AgentConversationImportResult>>
   generateAgentConversationReport(projectId: string): Promise<Result<AgentConversationReport>>
+  annotateAgentConversationReport(
+    projectId: string,
+    reportId: string,
+    annotation: string
+  ): Promise<Result<AgentConversationReportAnnotation>>
   improvePlanningWorkItem(
     projectId: string,
     workItemId: string
@@ -1384,11 +1406,7 @@ export interface NexusAPI {
     rootPath: string,
     relativePath: string
   ): Promise<Result<CodeDirEntry[]>>
-  readCodeFile(
-    projectId: string,
-    rootPath: string,
-    relativePath: string
-  ): Promise<Result<string>>
+  readCodeFile(projectId: string, rootPath: string, relativePath: string): Promise<Result<string>>
   writeCodeFile(
     projectId: string,
     rootPath: string,

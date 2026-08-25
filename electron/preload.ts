@@ -106,8 +106,7 @@ const api: NexusAPI = {
   testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
 
   // --- Hermes Agent ---
-  sendHermesMessage: (messages) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HERMES_SEND_MESSAGE, messages),
+  sendHermesMessage: (messages) => ipcRenderer.invoke(IPC_CHANNELS.HERMES_SEND_MESSAGE, messages),
   getHermesStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_HERMES_STATUS),
   testHermesConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_HERMES_CONNECTION),
   openHermesConfigFolder: () => ipcRenderer.invoke(IPC_CHANNELS.OPEN_HERMES_CONFIG_FOLDER),
@@ -217,6 +216,13 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.IMPORT_AGENT_CONVERSATIONS, projectId),
   generateAgentConversationReport: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AGENT_CONVERSATION_REPORT, projectId),
+  annotateAgentConversationReport: (projectId, reportId, annotation) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.ANNOTATE_AGENT_CONVERSATION_REPORT,
+      projectId,
+      reportId,
+      annotation
+    ),
   improvePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM, projectId, workItemId),
 

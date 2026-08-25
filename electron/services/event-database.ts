@@ -9,6 +9,8 @@ import {
   AIConversation,
   AIMessage,
   AgentConversation,
+  AgentConversationReportAnnotation,
+  AgentConversationReportHistory,
   AgentConversationReport,
   AgentConversationSource,
   SessionTranscript,
@@ -230,6 +232,26 @@ export class EventDatabase {
           generated_at INTEGER NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS agent_conversation_report_history (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          report TEXT NOT NULL,
+          generated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_conversation_report_history_project
+          ON agent_conversation_report_history(project_id, generated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS agent_conversation_report_annotations (
+          id TEXT PRIMARY KEY,
+          report_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          annotation TEXT NOT NULL,
+          ai_response TEXT,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_conversation_report_annotations_report
+          ON agent_conversation_report_annotations(report_id, created_at ASC);
+
         CREATE INDEX IF NOT EXISTS idx_watch_events_project_time ON watch_events(project_id, timestamp);
         CREATE INDEX IF NOT EXISTS idx_watch_events_category ON watch_events(category, timestamp);
         CREATE INDEX IF NOT EXISTS idx_git_events_project_time ON git_events(project_id, timestamp);
@@ -261,17 +283,37 @@ export class EventDatabase {
       .prepare(
         'INSERT INTO session_transcripts (id, project_id, session_id, received_at, entries) VALUES (?, ?, ?, ?, ?)'
       )
-      .run(uuidv4(), transcript.projectId, transcript.sessionId, Date.parse(transcript.receivedAt), JSON.stringify(transcript.entries))
+      .run(
+        uuidv4(),
+        transcript.projectId,
+        transcript.sessionId,
+        Date.parse(transcript.receivedAt),
+        JSON.stringify(transcript.entries)
+      )
   }
 
   getRecentSessionTranscripts(projectId: string, limit = 20): SessionTranscript[] {
     const rows = this.db
-      .prepare('SELECT project_id, session_id, received_at, entries FROM session_transcripts WHERE project_id = ? ORDER BY received_at DESC LIMIT ?')
-      .all(projectId, limit) as { project_id: string; session_id: string; received_at: number; entries: string }[]
+      .prepare(
+        'SELECT project_id, session_id, received_at, entries FROM session_transcripts WHERE project_id = ? ORDER BY received_at DESC LIMIT ?'
+      )
+      .all(projectId, limit) as {
+      project_id: string
+      session_id: string
+      received_at: number
+      entries: string
+    }[]
     return rows.flatMap((row) => {
       try {
         const entries = JSON.parse(row.entries) as SessionTranscript['entries']
-        return [{ projectId: row.project_id, sessionId: row.session_id, receivedAt: new Date(row.received_at).toISOString(), entries }]
+        return [
+          {
+            projectId: row.project_id,
+            sessionId: row.session_id,
+            receivedAt: new Date(row.received_at).toISOString(),
+            entries
+          }
+        ]
       } catch {
         return []
       }
@@ -514,12 +556,25 @@ export class EventDatabase {
     }))
   }
 
-  saveAgentConversationReport(report: AgentConversationReport): void {
-    this.db
-      .prepare(
-        'INSERT OR REPLACE INTO agent_conversation_reports (project_id, report, generated_at) VALUES (?, ?, ?)'
-      )
-      .run(report.projectId, JSON.stringify(report), Date.parse(report.generatedAt))
+  saveAgentConversationReport(report: AgentConversationReport): AgentConversationReport {
+    const savedReport: AgentConversationReport = {
+      ...report,
+      reportId: report.reportId || uuidv4()
+    }
+    const generatedAt = Date.parse(savedReport.generatedAt) || Date.now()
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          'INSERT OR REPLACE INTO agent_conversation_reports (project_id, report, generated_at) VALUES (?, ?, ?)'
+        )
+        .run(savedReport.projectId, JSON.stringify(savedReport), generatedAt)
+      this.db
+        .prepare(
+          'INSERT OR REPLACE INTO agent_conversation_report_history (id, project_id, report, generated_at) VALUES (?, ?, ?, ?)'
+        )
+        .run(savedReport.reportId, savedReport.projectId, JSON.stringify(savedReport), generatedAt)
+    })()
+    return savedReport
   }
 
   getAgentConversationReport(projectId: string): AgentConversationReport | null {
@@ -532,6 +587,85 @@ export class EventDatabase {
     } catch {
       return null
     }
+  }
+
+  getAgentConversationReportHistory(
+    projectId: string,
+    limit = 50
+  ): AgentConversationReportHistory[] {
+    const rows = this.db
+      .prepare(
+        'SELECT id, report FROM agent_conversation_report_history WHERE project_id = ? ORDER BY generated_at DESC LIMIT ?'
+      )
+      .all(projectId, limit) as { id: string; report: string }[]
+    return rows.flatMap((row) => {
+      try {
+        const report = { ...(JSON.parse(row.report) as AgentConversationReport), reportId: row.id }
+        const annotations = this.getAgentConversationReportAnnotations(row.id, projectId)
+        return [{ report, annotations }]
+      } catch {
+        return []
+      }
+    })
+  }
+
+  private getAgentConversationReportAnnotations(
+    reportId: string,
+    projectId: string
+  ): AgentConversationReportAnnotation[] {
+    const rows = this.db
+      .prepare(
+        'SELECT id, report_id, project_id, annotation, ai_response, created_at FROM agent_conversation_report_annotations WHERE report_id = ? AND project_id = ? ORDER BY created_at ASC'
+      )
+      .all(reportId, projectId) as {
+      id: string
+      report_id: string
+      project_id: string
+      annotation: string
+      ai_response: string | null
+      created_at: number
+    }[]
+    return rows.map((row) => ({
+      id: row.id,
+      reportId: row.report_id,
+      projectId: row.project_id,
+      createdAt: new Date(row.created_at).toISOString(),
+      text: row.annotation,
+      aiResponse: row.ai_response
+    }))
+  }
+
+  saveAgentConversationReportAnnotation(
+    projectId: string,
+    reportId: string,
+    text: string,
+    aiResponse: string | null
+  ): AgentConversationReportAnnotation {
+    const report = this.db
+      .prepare('SELECT id FROM agent_conversation_report_history WHERE id = ? AND project_id = ?')
+      .get(reportId, projectId) as { id: string } | undefined
+    if (!report) throw new Error('Conversation report was not found for this project')
+    const annotation: AgentConversationReportAnnotation = {
+      id: uuidv4(),
+      reportId,
+      projectId,
+      createdAt: new Date().toISOString(),
+      text,
+      aiResponse
+    }
+    this.db
+      .prepare(
+        'INSERT INTO agent_conversation_report_annotations (id, report_id, project_id, annotation, ai_response, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      )
+      .run(
+        annotation.id,
+        annotation.reportId,
+        annotation.projectId,
+        annotation.text,
+        annotation.aiResponse,
+        Date.parse(annotation.createdAt)
+      )
+    return annotation
   }
 
   /**

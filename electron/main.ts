@@ -749,13 +749,19 @@ function registerHandlers(): void {
     }
   )
 
-  ipcMain.handle(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, async (_event, projectId: string) => {
-    try {
-      return { ok: true, value: await harnessService.getWorkspaceComparison(getProject(projectId)) }
-    } catch (e) {
-      return { ok: false, error: String(e) }
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON,
+    async (_event, projectId: string) => {
+      try {
+        return {
+          ok: true,
+          value: await harnessService.getWorkspaceComparison(getProject(projectId))
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
     }
-  })
+  )
 
   ipcMain.handle(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, async (_event, projectId: string) => {
     try {
@@ -1800,7 +1806,8 @@ function registerHandlers(): void {
                 : latest,
             null
           ),
-          latestReport: database.getAgentConversationReport(projectId)
+          latestReport: database.getAgentConversationReport(projectId),
+          reportHistory: database.getAgentConversationReportHistory(projectId)
         }
       }
     } catch (e) {
@@ -1859,8 +1866,36 @@ function registerHandlers(): void {
           projectId,
           database.getAgentConversations(projectId)
         )
-        database.saveAgentConversationReport(report)
-        return { ok: true, value: report }
+        return { ok: true, value: database.saveAgentConversationReport(report) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.ANNOTATE_AGENT_CONVERSATION_REPORT,
+    async (_event, projectId: string, reportId: string, annotation: string) => {
+      try {
+        getProject(projectId)
+        const report = database
+          .getAgentConversationReportHistory(projectId)
+          .find((entry) => entry.report.reportId === reportId)?.report
+        if (!report) throw new Error('Conversation report was not found for this project')
+        const aiResponse = await aiPlanningService.annotateAgentConversationReport(
+          projectId,
+          report,
+          annotation
+        )
+        return {
+          ok: true,
+          value: database.saveAgentConversationReportAnnotation(
+            projectId,
+            reportId,
+            annotation.trim().slice(0, 8_000),
+            aiResponse
+          )
+        }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -1995,13 +2030,7 @@ function registerHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.CODE_WRITE_FILE,
-    async (
-      _event,
-      projectId: string,
-      rootPath: string,
-      relativePath: string,
-      content: string
-    ) => {
+    async (_event, projectId: string, rootPath: string, relativePath: string, content: string) => {
       try {
         assertCodeWorkspaceRoot(projectId, rootPath)
         writeWorkspaceFile(rootPath, relativePath, content)
@@ -2268,7 +2297,9 @@ function startProjectKnowledgeScanning(): void {
         )
       void agentConversationService
         .scan(project)
-        .catch((error) => console.error(`Scheduled conversation import failed for ${project.name}:`, error))
+        .catch((error) =>
+          console.error(`Scheduled conversation import failed for ${project.name}:`, error)
+        )
     }
   }
   projectKnowledgeScanTimer = setInterval(scanAll, 15 * 60 * 1000)
@@ -2289,7 +2320,7 @@ app.whenReady().then(async () => {
   )
   aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
   projectKnowledgeService = new ProjectKnowledgeService(database)
-  agentConversationService = new AgentConversationService(database)
+  agentConversationService = new AgentConversationService(database, () => configStore.getProjects())
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)

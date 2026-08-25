@@ -78,7 +78,10 @@ function makeFixture() {
       payload: {
         type: 'custom_tool_call_output',
         output: [
-          { type: 'input_text', text: 'Changed C:\\work\\nexus-dashboard\\docs\\progress.md' }
+          {
+            type: 'input_text',
+            text: 'Changed C:\\work\\nexus-dashboard\\docs\\progress.md and C:\\Users\\jordan\\secret\\outside.txt'
+          }
         ]
       }
     },
@@ -87,14 +90,18 @@ function makeFixture() {
       payload: {
         type: 'message',
         role: 'assistant',
-        content: [{ type: 'output_text', text: 'The inspection is complete.' }]
+        content: [
+          {
+            type: 'output_text',
+            text: 'The inspection is complete at C:\\work\\nexus-dashboard\\src\\app.tsx. https://github.com/example/nexus-dashboard.git'
+          }
+        ]
       }
     },
     {
       type: 'event_msg',
       payload: { type: 'task_complete', last_agent_message: 'The inspection is complete.' }
-    },
-    '{not valid json}'
+    }
   ]
   fs.writeFileSync(
     input,
@@ -117,7 +124,10 @@ describe('extract-codex-session', () => {
     const exportData = JSON.parse(fs.readFileSync(output, 'utf8')) as {
       format: string
       schemaVersion: number
-      session: { id: string; project: { name: string; directory: string } }
+      session: {
+        id: string
+        project: { name: string; directory: string; match: { status: string } }
+      }
       messages: { role: string; content: string }[]
       references: { files: string[]; folders: string[]; projects: string[] }
       extraction: { malformedLineCount: number }
@@ -127,21 +137,37 @@ describe('extract-codex-session', () => {
     expect(exportData.schemaVersion).toBe(1)
     expect(exportData.session).toMatchObject({
       id: 'session-123',
-      project: { name: 'nexus-dashboard', directory: 'C:\\work\\nexus-dashboard' }
+      project: {
+        name: 'nexus-dashboard',
+        directory: 'nexus-dashboard',
+        match: { status: 'unresolved' }
+      }
     })
     expect(exportData.messages).toEqual([
       { role: 'user', content: 'Please inspect src/app.tsx and docs/progress.md.' },
       { role: 'reasoning', content: 'I will inspect the requested files.' },
-      { role: 'assistant', content: 'The inspection is complete.' }
+      {
+        role: 'assistant',
+        content: 'The inspection is complete at nexus-dashboard\\src\\app.tsx. '
+      }
     ])
     expect(exportData.references.projects).toContain('nexus-dashboard')
     expect(exportData.references.files).toEqual(
-      expect.arrayContaining(['src/app.tsx', 'docs/progress.md'])
+      expect.arrayContaining([
+        'src\\app.tsx',
+        'docs\\progress.md',
+        'nexus-dashboard\\src\\app.tsx',
+        'nexus-dashboard\\docs\\progress.md',
+        'outside.txt'
+      ])
     )
     expect(exportData.references.folders).toEqual(expect.arrayContaining(['src', 'docs']))
     expect(JSON.stringify(exportData)).not.toContain('Ignore this internal instruction')
     expect(JSON.stringify(exportData)).not.toContain('must never appear in the export')
-    expect(exportData.extraction.malformedLineCount).toBe(1)
+    expect(JSON.stringify(exportData)).not.toContain('C:\\work')
+    expect(JSON.stringify(exportData)).not.toContain('repositoryUrl')
+    expect(JSON.stringify(exportData)).not.toContain('github.com')
+    expect(exportData.extraction.malformedLineCount).toBe(0)
     expect(fs.readFileSync(input, 'utf8')).toBe(before)
   })
 
@@ -163,5 +189,101 @@ describe('extract-codex-session', () => {
         stdio: 'pipe'
       })
     ).toThrow()
+  })
+
+  it('fails loudly when the JSONL format cannot be parsed or has no conversation roles', () => {
+    const { root, input } = makeFixture()
+    fs.appendFileSync(input, '\n{not valid json}')
+    const output = path.join(root, 'should-not-exist.nexus.json')
+
+    let failure: { status?: number; stderr?: Buffer | string } | undefined
+    try {
+      execFileSync(process.execPath, [scriptPath, input, '--output', output], {
+        encoding: 'utf8',
+        stdio: 'pipe'
+      })
+    } catch (error) {
+      failure = error as { status?: number; stderr?: Buffer | string }
+    }
+
+    expect(failure?.status).toBe(1)
+    expect(String(failure?.stderr)).toContain('CODEX_FORMAT_CHANGED')
+    expect(String(failure?.stderr)).toContain('malformed JSONL')
+    expect(fs.existsSync(output)).toBe(false)
+
+    const roleLessInput = path.join(root, 'role-less.jsonl')
+    fs.writeFileSync(
+      roleLessInput,
+      JSON.stringify({
+        type: 'session_meta',
+        payload: { session_id: 'role-less', cwd: 'C:\\work\\nexus-dashboard' }
+      })
+    )
+    let roleFailure: { status?: number; stderr?: Buffer | string } | undefined
+    try {
+      execFileSync(process.execPath, [scriptPath, roleLessInput], {
+        encoding: 'utf8',
+        stdio: 'pipe'
+      })
+    } catch (error) {
+      roleFailure = error as { status?: number; stderr?: Buffer | string }
+    }
+    expect(roleFailure?.status).toBe(1)
+    expect(String(roleFailure?.stderr)).toContain('No user message text')
+    expect(String(roleFailure?.stderr)).toContain('No assistant/agent message text')
+  })
+
+  it('matches the raw session folder to exactly one Nexus project', () => {
+    const { root, input } = makeFixture()
+    const manifest = path.join(root, 'nexus-config.json')
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({
+        projects: [
+          { id: 'project-nexus', name: 'Nexus Dashboard', path: 'C:\\work\\nexus-dashboard' }
+        ]
+      })
+    )
+    const output = path.join(root, 'matched.nexus.json')
+
+    execFileSync(
+      process.execPath,
+      [scriptPath, input, '--output', output, '--projects', manifest],
+      { encoding: 'utf8' }
+    )
+
+    const exportData = JSON.parse(fs.readFileSync(output, 'utf8')) as {
+      session: { project: { match: { status: string; id?: string; name?: string } } }
+    }
+    expect(exportData.session.project.match).toEqual({
+      status: 'matched',
+      id: 'project-nexus',
+      name: 'Nexus Dashboard'
+    })
+  })
+
+  it('fails loudly when a supplied Nexus project manifest does not match', () => {
+    const { root, input } = makeFixture()
+    const manifest = path.join(root, 'nexus-config.json')
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({
+        projects: [{ id: 'project-other', name: 'Other', path: 'C:\\work\\other' }]
+      })
+    )
+
+    let failure: { status?: number; stderr?: Buffer | string } | undefined
+    try {
+      execFileSync(process.execPath, [scriptPath, input, '--projects', manifest], {
+        encoding: 'utf8',
+        stdio: 'pipe'
+      })
+    } catch (error) {
+      failure = error as { status?: number; stderr?: Buffer | string }
+    }
+
+    expect(failure?.status).toBe(1)
+    expect(String(failure?.stderr)).toContain('PROJECT_MATCH_FAILED')
+    expect(String(failure?.stderr)).toContain('unmatched')
   })
 })

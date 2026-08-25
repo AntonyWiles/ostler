@@ -23,21 +23,22 @@ describe('AgentConversationService', () => {
       transcriptPath,
       [
         JSON.stringify({
-          type: 'user',
-          message: { role: 'user', content: 'Investigate idle CPU use.' }
+          type: 'session_meta',
+          payload: { cwd: root, session_id: 'legacy-test-session' }
         }),
         JSON.stringify({
-          type: 'assistant',
-          message: { role: 'assistant', content: 'The watcher is recursive.' }
+          type: 'response_item',
+          payload: { type: 'message', role: 'user', content: 'Investigate idle CPU use.' }
         }),
-        '{not valid json}'
+        JSON.stringify({
+          type: 'response_item',
+          payload: { type: 'message', role: 'assistant', content: 'The watcher is recursive.' }
+        })
       ].join('\n')
     )
     const database = new EventDatabase(path.join(root, 'events.db'))
     database.addAgentConversationSource('project-one', source)
-    const service = new AgentConversationService(database)
-
-    const result = await service.scan({
+    const project = {
       id: 'project-one',
       name: 'One',
       path: root,
@@ -48,7 +49,10 @@ describe('AgentConversationService', () => {
       addedAt: Date.now(),
       lastActivity: null,
       harnessToken: 'token'
-    })
+    }
+    const service = new AgentConversationService(database, () => [project])
+
+    const result = await service.scan(project)
 
     expect(result).toMatchObject({ scanned: 1, imported: 1 })
     expect(database.getAgentConversationSources('project-one')[0].lastImportedAt).toEqual(
@@ -93,6 +97,106 @@ describe('AgentConversationService', () => {
     database.removeAgentConversationSource('project-two', source)
     expect(database.getAgentConversationSources('project-two')).toEqual([])
     expect(database.getAgentConversations('project-two')).toEqual([])
+    database.close()
+  })
+
+  it('imports Codex sessions only when their working directory matches one registered project', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-conversations-'))
+    temporaryDirectories.push(root)
+    const source = path.join(root, '.codex', 'sessions')
+    fs.mkdirSync(source, { recursive: true })
+    fs.writeFileSync(
+      path.join(source, 'rollout.jsonl'),
+      [
+        JSON.stringify({ type: 'session_meta', payload: { cwd: root, session_id: 'session-1' } }),
+        JSON.stringify({
+          type: 'response_item',
+          payload: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: 'Review this project.' }]
+          }
+        }),
+        JSON.stringify({
+          type: 'response_item',
+          payload: {
+            type: 'message',
+            role: 'assistant',
+            content: [{ type: 'output_text', text: 'The project is ready for review.' }]
+          }
+        })
+      ].join('\n')
+    )
+    const project = {
+      id: 'project-codex',
+      name: 'Codex project',
+      path: root,
+      color: '#fff',
+      enabled: true,
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'token'
+    }
+    const database = new EventDatabase(path.join(root, 'events.db'))
+    database.addAgentConversationSource(project.id, source)
+    const service = new AgentConversationService(database, () => [project])
+
+    const result = await service.scan(project)
+
+    expect(result).toMatchObject({ scanned: 1, imported: 1, skipped: 0, errors: [] })
+    expect(database.getAgentConversations(project.id)[0]).toMatchObject({
+      provider: 'codex',
+      messageCount: 2,
+      title: 'Review this project.'
+    })
+    database.close()
+  })
+
+  it('rejects a Codex session when no registered project matches its working directory', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-conversations-'))
+    temporaryDirectories.push(root)
+    const otherProjectRoot = path.join(root, 'other-project')
+    const source = path.join(root, '.codex', 'sessions')
+    fs.mkdirSync(source, { recursive: true })
+    fs.mkdirSync(otherProjectRoot)
+    fs.writeFileSync(
+      path.join(source, 'rollout.jsonl'),
+      [
+        JSON.stringify({ type: 'session_meta', payload: { cwd: otherProjectRoot } }),
+        JSON.stringify({
+          type: 'response_item',
+          payload: { type: 'message', role: 'user', content: 'Hello' }
+        }),
+        JSON.stringify({
+          type: 'response_item',
+          payload: { type: 'message', role: 'assistant', content: 'Hi' }
+        })
+      ].join('\n')
+    )
+    const project = {
+      id: 'project-codex',
+      name: 'Current project',
+      path: root,
+      color: '#fff',
+      enabled: true,
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'token'
+    }
+    const database = new EventDatabase(path.join(root, 'events.db'))
+    database.addAgentConversationSource(project.id, source)
+    const service = new AgentConversationService(database, () => [project])
+
+    const result = await service.scan(project)
+
+    expect(result.imported).toBe(0)
+    expect(result.skipped).toBe(1)
+    expect(result.errors[0]).toContain('PROJECT_MATCH_FAILED')
+    expect(database.getAgentConversations(project.id)).toEqual([])
     database.close()
   })
 })

@@ -55,6 +55,25 @@ const FILE_EXTENSIONS = new Set([
   'yml'
 ])
 
+class SessionExtractionError extends Error {
+  constructor(code, inputPath, problems) {
+    const guidance =
+      code === 'PROJECT_MATCH_FAILED'
+        ? 'Update the Nexus project manifest or register the project before importing.'
+        : 'The Codex rollout format may have changed. Update scripts/extract-codex-session.cjs before importing new files.'
+    super(
+      [
+        `${code}: ${path.basename(inputPath)}`,
+        'The JSONL file was not exported.',
+        ...problems.map((problem) => `- ${problem}`),
+        guidance
+      ].join('\n')
+    )
+    this.name = 'SessionExtractionError'
+    this.code = code
+  }
+}
+
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -139,6 +158,40 @@ function directoryReference(value) {
   return normalized.replace(/\/$/, '')
 }
 
+function sanitizePathReference(value, metadata) {
+  const normalized = normalizePathReference(value)
+  if (!normalized) return ''
+
+  const root = normalizePathReference(metadata.directory).replace(/\/$/, '')
+  const normalizedLower = normalized.toLowerCase()
+  const rootLower = root.toLowerCase()
+  if (root && (normalizedLower === rootLower || normalizedLower.startsWith(`${rootLower}/`))) {
+    const relative = normalized.slice(root.length).replace(/^\/+/, '').replace(/\//g, '\\')
+    return [metadata.projectName, relative].filter(Boolean).join('\\')
+  }
+
+  if (/^[A-Za-z]:\//.test(normalized) || normalized.startsWith('/')) return basenameAny(normalized)
+
+  return normalized.replace(/\//g, '\\')
+}
+
+function sanitizeText(text, metadata) {
+  let sanitized = text
+  if (metadata.repositoryUrl) {
+    const repositoryUrls = new Set([
+      metadata.repositoryUrl,
+      metadata.repositoryUrl.replace(/\.git$/, '')
+    ])
+    for (const repositoryUrl of repositoryUrls) sanitized = sanitized.split(repositoryUrl).join('')
+  }
+
+  return sanitized.replace(/[A-Za-z]:[\\/][^\s"'`<>|]+/g, (rawPath) => {
+    const trailing = rawPath.match(/[\]}'"`,.;:!?]+$/)?.[0] || ''
+    const core = trailing ? rawPath.slice(0, -trailing.length) : rawPath
+    return `${sanitizePathReference(core, metadata)}${trailing}`
+  })
+}
+
 function extractPathCandidates(text) {
   const candidates = new Set()
   if (!text) return candidates
@@ -192,6 +245,93 @@ function sessionMetadata(records) {
   return { id, directory, repositoryUrl, branch, projectName }
 }
 
+function comparablePath(value) {
+  if (!value) return ''
+  const normalized = value.replace(/[\\/]+/g, '\\').replace(/\\$/, '')
+  return normalized.toLowerCase()
+}
+
+function projectFolderName(project) {
+  return basenameAny(firstString(project.path, project.name))
+}
+
+function projectMatch(metadata, projects) {
+  if (!Array.isArray(projects)) return { status: 'unresolved' }
+
+  const sessionPath = comparablePath(metadata.directory)
+  const exactPathMatches = sessionPath
+    ? projects.filter((project) => comparablePath(project.path) === sessionPath)
+    : []
+  const folderMatches = projects.filter(
+    (project) => projectFolderName(project).toLowerCase() === metadata.projectName.toLowerCase()
+  )
+  const nameMatches = projects.filter(
+    (project) => firstString(project.name).toLowerCase() === metadata.projectName.toLowerCase()
+  )
+  const candidates = [
+    ...new Map(
+      [...(exactPathMatches.length ? exactPathMatches : [...folderMatches, ...nameMatches])].map(
+        (project) => [project.id, project]
+      )
+    ).values()
+  ]
+
+  if (candidates.length === 1) {
+    return {
+      status: 'matched',
+      id: candidates[0].id,
+      name: firstString(candidates[0].name, projectFolderName(candidates[0]))
+    }
+  }
+  if (candidates.length > 1) {
+    return {
+      status: 'ambiguous',
+      candidates: candidates.map((project) => ({
+        id: project.id,
+        name: firstString(project.name, projectFolderName(project))
+      }))
+    }
+  }
+  return { status: 'unmatched' }
+}
+
+function validateProjectManifest(value, manifestPath) {
+  const projects = Array.isArray(value) ? value : isObject(value) ? value.projects : null
+  if (!Array.isArray(projects) || !projects.length)
+    throw new Error(
+      `Nexus project manifest ${path.basename(manifestPath)} must contain a non-empty projects array.`
+    )
+
+  for (const [index, project] of projects.entries()) {
+    if (
+      !isObject(project) ||
+      !firstString(project.id) ||
+      !firstString(project.path) ||
+      (!firstString(project.name) && !projectFolderName(project))
+    ) {
+      throw new Error(
+        `Invalid Nexus project at index ${index} in manifest ${path.basename(manifestPath)}. Each project needs id and path.`
+      )
+    }
+  }
+  return projects
+}
+
+function loadProjectManifest(manifestPath) {
+  const resolved = path.resolve(manifestPath)
+  let parsed
+  try {
+    parsed = JSON.parse(fs.readFileSync(resolved, 'utf8'))
+  } catch (error) {
+    throw new Error(
+      `Could not read Nexus project manifest ${path.basename(resolved)}: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
+  return validateProjectManifest(parsed, resolved)
+}
+
 function legacyMessage(record) {
   if (!isObject(record)) return null
   const message = isObject(record.message)
@@ -239,6 +379,7 @@ function extractCodexSession(raw, options = {}) {
   }
 
   const metadata = sessionMetadata(records)
+  const project = projectMatch(metadata, options.projects)
   const messages = []
   const files = new Set()
   const folders = new Set()
@@ -252,7 +393,10 @@ function extractCodexSession(raw, options = {}) {
 
       if (payload.type === 'message') {
         const role = firstString(payload.role).toLowerCase()
-        const content = conversationText(role, cleanText(payload.content ?? payload.text))
+        const content = conversationText(
+          role,
+          sanitizeText(cleanText(payload.content ?? payload.text), metadata)
+        )
         if (MESSAGE_ROLES.has(role) && content) messages.push({ role, content })
         if (MESSAGE_ROLES.has(role)) addReferences(content, files, folders)
         continue
@@ -261,7 +405,7 @@ function extractCodexSession(raw, options = {}) {
       if (includeReasoning && REASONING_ROLES.has(String(payload.type).toLowerCase())) {
         // Codex may store only encrypted_content. That is deliberately not
         // read; only a readable summary belongs in a review export.
-        const content = cleanText(payload.summary)
+        const content = sanitizeText(cleanText(payload.summary), metadata)
         if (content) messages.push({ role: 'reasoning', content })
         addReferences(content, files, folders)
         continue
@@ -278,8 +422,9 @@ function extractCodexSession(raw, options = {}) {
 
     const message = legacyMessage(record)
     if (message) {
-      messages.push(message)
-      addReferences(message.content, files, folders)
+      const content = sanitizeText(message.content, metadata)
+      messages.push({ ...message, content })
+      addReferences(content, files, folders)
     }
   }
 
@@ -290,16 +435,20 @@ function extractCodexSession(raw, options = {}) {
       id: metadata.id || undefined,
       project: {
         name: metadata.projectName || undefined,
-        directory: metadata.directory || undefined,
-        repositoryUrl: metadata.repositoryUrl || undefined,
-        branch: metadata.branch || undefined
+        directory: sanitizePathReference(metadata.directory, metadata) || undefined,
+        branch: metadata.branch || undefined,
+        match: project
       }
     },
     messages,
     references: {
       projects: [...projects].sort(),
-      folders: [...folders].sort(),
-      files: [...files].sort()
+      folders: [...new Set([...folders].map((value) => sanitizePathReference(value, metadata)))]
+        .filter(Boolean)
+        .sort(),
+      files: [...new Set([...files].map((value) => sanitizePathReference(value, metadata)))]
+        .filter(Boolean)
+        .sort()
     },
     extraction: {
       sourceLineCount: lines.length,
@@ -308,6 +457,30 @@ function extractCodexSession(raw, options = {}) {
       reasoningIncluded: includeReasoning
     }
   }
+}
+
+function validateExtractedSession(result, inputPath, options = {}) {
+  const problems = []
+  const userCount = result.messages.filter((message) => message.role === 'user').length
+  const assistantCount = result.messages.filter((message) => message.role === 'assistant').length
+
+  if (result.extraction.malformedLineCount > 0)
+    problems.push(`Found ${result.extraction.malformedLineCount} malformed JSONL line(s).`)
+  if (userCount === 0) problems.push('No user message text was recognized.')
+  if (assistantCount === 0) problems.push('No assistant/agent message text was recognized.')
+  if (!result.session.project.name)
+    problems.push('Could not determine the project folder name from session metadata.')
+  if (options.requireProjectMatch && result.session.project.match.status !== 'matched') {
+    problems.push(
+      `Nexus project match is ${result.session.project.match.status}; exactly one registered project is required.`
+    )
+  }
+  if (problems.length)
+    throw new SessionExtractionError(
+      options.requireProjectMatch ? 'PROJECT_MATCH_FAILED' : 'CODEX_FORMAT_CHANGED',
+      inputPath,
+      problems
+    )
 }
 
 function removeUndefined(value) {
@@ -330,6 +503,9 @@ function extractCodexSessionFile(inputPath, outputPath, options = {}) {
   const output = path.resolve(outputPath)
   if (input === output) throw new Error('Refusing to overwrite the JSONL source file.')
   const result = extractCodexSession(fs.readFileSync(input, 'utf8'), options)
+  validateExtractedSession(result, input, {
+    requireProjectMatch: Array.isArray(options.projects)
+  })
   fs.mkdirSync(path.dirname(output), { recursive: true })
   fs.writeFileSync(
     output,
@@ -340,7 +516,7 @@ function extractCodexSessionFile(inputPath, outputPath, options = {}) {
 
 function printHelp() {
   process.stdout.write(
-    `Usage:\n  node scripts/extract-codex-session.cjs <input.jsonl> [options]\n\nOptions:\n  --output <file>       Write one export to this exact path.\n  --output-dir <dir>    Write one .nexus.json file per input in this directory.\n  --no-reasoning        Omit readable reasoning summaries.\n  --compact             Write compact JSON.\n  --help                Show this help.\n\nThe input JSONL is read-only. Developer/system messages, raw tool calls,\nraw tool output, IDs, timestamps, and encrypted reasoning are not exported.\n`
+    `Usage:\n  node scripts/extract-codex-session.cjs <input.jsonl> [options]\n\nOptions:\n  --output <file>       Write one export to this exact path.\n  --output-dir <dir>    Write one .nexus.json file per input in this directory.\n  --projects <file>     Match each session to a Nexus config/projects JSON file.\n  --no-reasoning        Omit readable reasoning summaries.\n  --compact             Write compact JSON.\n  --help                Show this help.\n\nThe input JSONL is read-only. The command fails loudly if JSONL parsing fails,\nuser/assistant text is missing, project identity is missing, or a supplied\nNexus project manifest does not produce exactly one match.\n`
   )
 }
 
@@ -348,6 +524,7 @@ function parseArguments(argv) {
   const inputPaths = []
   let output
   let outputDirectory
+  let projectsPath
   let includeReasoning = true
   let compact = false
 
@@ -362,11 +539,12 @@ function parseArguments(argv) {
       compact = true
       continue
     }
-    if (argument === '--output' || argument === '--output-dir') {
+    if (argument === '--output' || argument === '--output-dir' || argument === '--projects') {
       const value = argv[++index]
       if (!value) throw new Error(`${argument} requires a path.`)
       if (argument === '--output') output = value
-      else outputDirectory = value
+      else if (argument === '--output-dir') outputDirectory = value
+      else projectsPath = value
       continue
     }
     if (argument.startsWith('-')) throw new Error(`Unknown option: ${argument}`)
@@ -377,7 +555,7 @@ function parseArguments(argv) {
   if (output && inputPaths.length !== 1)
     throw new Error('--output can only be used with one input file.')
   if (output && outputDirectory) throw new Error('Use either --output or --output-dir, not both.')
-  return { inputPaths, output, outputDirectory, includeReasoning, compact }
+  return { inputPaths, output, outputDirectory, projectsPath, includeReasoning, compact }
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -387,12 +565,17 @@ function main(argv = process.argv.slice(2)) {
     return
   }
 
+  const projects = args.projectsPath ? loadProjectManifest(args.projectsPath) : undefined
+
   for (const inputPath of args.inputPaths) {
     const outputPath = args.output
       ? path.resolve(args.output)
       : outputPathFor(inputPath, args.outputDirectory)
-    const { result, output } = extractCodexSessionFile(inputPath, outputPath, args)
-    process.stdout.write(`Wrote ${output} (${result.messages.length} messages)\n`)
+    const { result, output } = extractCodexSessionFile(inputPath, outputPath, {
+      ...args,
+      projects
+    })
+    process.stdout.write(`Wrote ${path.basename(output)} (${result.messages.length} messages)\n`)
   }
 }
 
@@ -408,6 +591,9 @@ if (require.main === module) {
 module.exports = {
   extractCodexSession,
   extractCodexSessionFile,
+  loadProjectManifest,
   outputPathFor,
-  parseArguments
+  parseArguments,
+  projectMatch,
+  validateExtractedSession
 }

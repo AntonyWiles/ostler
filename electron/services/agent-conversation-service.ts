@@ -7,6 +7,13 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
+import {
+  CodexSessionFormatError,
+  containsCodexRecords,
+  extractLegacyMessages,
+  parseCodexSession,
+  sanitizeForProject
+} from './codex-session-parser'
 
 const MAX_FILES_PER_SOURCE = 2_000
 const MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -14,42 +21,6 @@ const MAX_TRANSCRIPT_CHARS = 160_000
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'cache', 'logs', 'tmp'])
 
 type ConversationProvider = AgentConversation['provider']
-
-function textFrom(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) return value.map(textFrom).filter(Boolean).join('\n')
-  if (!value || typeof value !== 'object') return ''
-  const item = value as Record<string, unknown>
-  return [item.text, item.content, item.value, item.input_text, item.output_text]
-    .map(textFrom)
-    .filter(Boolean)
-    .join('\n')
-}
-
-function extractMessages(raw: string): { role: string; content: string }[] {
-  const messages: { role: string; content: string }[] = []
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line.trim()) continue
-    try {
-      const record = JSON.parse(line) as Record<string, unknown>
-      const message =
-        record.message && typeof record.message === 'object'
-          ? (record.message as Record<string, unknown>)
-          : record.payload && typeof record.payload === 'object'
-            ? (record.payload as Record<string, unknown>)
-            : record
-      const role = String(message.role ?? record.role ?? record.type ?? '').toLowerCase()
-      if (!['user', 'assistant', 'developer', 'system'].includes(role)) continue
-      const content = textFrom(
-        message.content ?? message.text ?? message.input ?? message.output
-      ).trim()
-      if (content) messages.push({ role, content })
-    } catch {
-      // A malformed JSONL line is not a reason to discard an otherwise useful session.
-    }
-  }
-  return messages
-}
 
 function providerFor(filePath: string): ConversationProvider {
   const normalized = filePath.replace(/\\/g, '/').toLowerCase()
@@ -59,7 +30,10 @@ function providerFor(filePath: string): ConversationProvider {
 }
 
 export class AgentConversationService {
-  constructor(private readonly database: EventDatabase) {}
+  constructor(
+    private readonly database: EventDatabase,
+    private readonly getProjects: () => WatchedProject[] = () => []
+  ) {}
 
   async scan(project: WatchedProject): Promise<AgentConversationImportResult> {
     const result: AgentConversationImportResult = {
@@ -81,10 +55,33 @@ export class AgentConversationService {
               result.skipped++
               continue
             }
-            const messages = extractMessages(fs.readFileSync(filePath, 'utf8'))
+            const raw = fs.readFileSync(filePath, 'utf8')
+            const codex = providerFor(filePath) === 'codex' || containsCodexRecords(raw)
+            const parsedCodex = codex ? parseCodexSession(raw, this.getProjects()) : null
+            const messages = parsedCodex
+              ? parsedCodex.messages
+              : extractLegacyMessages(raw).map((message) => ({
+                  ...message,
+                  content: sanitizeForProject(message.content, project.path, project.name)
+                }))
             if (!messages.length) {
               result.skipped++
               continue
+            }
+            if (parsedCodex) {
+              if (
+                parsedCodex.projectMatch.status !== 'matched' ||
+                parsedCodex.projectMatch.id !== project.id
+              ) {
+                throw new CodexSessionFormatError(
+                  'PROJECT_MATCH_FAILED',
+                  `session belongs to ${
+                    parsedCodex.projectMatch.status === 'matched'
+                      ? parsedCodex.projectMatch.name
+                      : parsedCodex.projectName
+                  }, not ${project.name}`
+                )
+              }
             }
             const content = messages
               .map((message) => `[${message.role}] ${message.content}`)
@@ -107,13 +104,14 @@ export class AgentConversationService {
               importedAt: Date.now()
             })
           } catch (error) {
-            result.errors.push(`${filePath}: ${String(error)}`)
+            result.skipped++
+            result.errors.push(`${path.basename(filePath)}: ${String(error)}`)
           }
         }
         this.database.replaceAgentConversationsForSource(project.id, source.path, conversations)
         result.imported += conversations.length
       } catch (error) {
-        result.errors.push(`${source.path}: ${String(error)}`)
+        result.errors.push(`${path.basename(source.path)}: ${String(error)}`)
       }
     }
     return result

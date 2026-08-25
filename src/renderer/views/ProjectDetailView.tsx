@@ -19,6 +19,7 @@ import {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   AIProjectBrief,
+  AgentConversationImportResult,
   AgentConversationState,
   ProjectKnowledgeDocument,
   ProjectKnowledgeIgnore,
@@ -80,7 +81,9 @@ export function ProjectDetailView() {
   const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
-  const [workspaceComparison, setWorkspaceComparison] = useState<NexusWorkspaceComparison | null>(null)
+  const [workspaceComparison, setWorkspaceComparison] = useState<NexusWorkspaceComparison | null>(
+    null
+  )
   const [workspaceComparisonBusy, setWorkspaceComparisonBusy] = useState(false)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [activities, setActivities] = useState<WatchEvent[]>([])
@@ -100,6 +103,14 @@ export function ProjectDetailView() {
   const [agentConversations, setAgentConversations] = useState<AgentConversationState | null>(null)
   const [agentConversationBusy, setAgentConversationBusy] = useState(false)
   const [agentConversationError, setAgentConversationError] = useState<string | null>(null)
+  const [agentConversationImportResult, setAgentConversationImportResult] =
+    useState<AgentConversationImportResult | null>(null)
+  const [conversationReportAnnotationDrafts, setConversationReportAnnotationDrafts] = useState<
+    Record<string, string>
+  >({})
+  const [conversationReportAnnotationBusy, setConversationReportAnnotationBusy] = useState<
+    string | null
+  >(null)
 
   const [notes, setNotes] = useState('')
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -393,11 +404,10 @@ export function ProjectDetailView() {
     try {
       const result = await window.nexusAPI.addAgentConversationSource(id)
       if (!result.ok) throw new Error(result.error)
+      if (result.value) setAgentConversationImportResult(result.value)
       await refreshAgentConversations()
       if (result.value?.errors.length) {
-        setAgentConversationError(
-          `${result.value.imported} conversations imported; ${result.value.errors.length} files could not be read.`
-        )
+        setAgentConversationError(result.value.errors.join('\n'))
       }
     } catch (error) {
       setAgentConversationError(
@@ -415,10 +425,13 @@ export function ProjectDetailView() {
     try {
       const result = await window.nexusAPI.importAgentConversations(id)
       if (!result.ok) throw new Error(result.error)
+      setAgentConversationImportResult(result.value)
       await refreshAgentConversations()
       if (result.value.errors.length) setAgentConversationError(result.value.errors.join('\n'))
     } catch (error) {
-      setAgentConversationError(error instanceof Error ? error.message : 'Could not import conversations')
+      setAgentConversationError(
+        error instanceof Error ? error.message : 'Could not import conversations'
+      )
     } finally {
       setAgentConversationBusy(false)
     }
@@ -446,15 +459,36 @@ export function ProjectDetailView() {
     try {
       const result = await window.nexusAPI.generateAgentConversationReport(id)
       if (!result.ok) throw new Error(result.error)
-      setAgentConversations((current) =>
-        current ? { ...current, latestReport: result.value } : current
-      )
+      await refreshAgentConversations()
     } catch (error) {
       setAgentConversationError(
         error instanceof Error ? error.message : 'Could not generate conversation report'
       )
     } finally {
       setAgentConversationBusy(false)
+    }
+  }
+
+  const annotateAgentConversationReport = async (reportId: string) => {
+    if (!id) return
+    const annotation = conversationReportAnnotationDrafts[reportId]?.trim() || ''
+    if (!annotation) {
+      setAgentConversationError('Enter an annotation before sending it to the AI.')
+      return
+    }
+    setConversationReportAnnotationBusy(reportId)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.annotateAgentConversationReport(id, reportId, annotation)
+      if (!result.ok) throw new Error(result.error)
+      setConversationReportAnnotationDrafts((current) => ({ ...current, [reportId]: '' }))
+      await refreshAgentConversations()
+    } catch (error) {
+      setAgentConversationError(
+        error instanceof Error ? error.message : 'Could not send the annotation to the AI'
+      )
+    } finally {
+      setConversationReportAnnotationBusy(null)
     }
   }
 
@@ -1322,8 +1356,11 @@ export function ProjectDetailView() {
         ]
       : []),
     ...[...(harnessState?.activeSessions ?? []), ...reviewSessions]
-      .filter((session): session is typeof session & { workspace: NonNullable<typeof session.workspace> } =>
-        Boolean(session.workspace)
+      .filter(
+        (
+          session
+        ): session is typeof session & { workspace: NonNullable<typeof session.workspace> } =>
+          Boolean(session.workspace)
       )
       .map((session) => ({
         label: `Agent: ${session.title} (${session.workspace.slotId})`,
@@ -1331,6 +1368,7 @@ export function ProjectDetailView() {
       })),
     ...(project ? [{ label: `Human checkout: ${project.name}`, path: project.path }] : [])
   ]
+  const reportHistory = agentConversations?.reportHistory ?? []
 
   if (!project) return <div className="nexus-project-detail-loading">Loading project...</div>
 
@@ -1445,8 +1483,8 @@ export function ProjectDetailView() {
           <>
             <h2>Code</h2>
             <p>
-              Work in Nexus&apos;s private control checkout by default. Your project checkout remains
-              available as an explicit human workspace.
+              Work in Nexus&apos;s private control checkout by default. Your project checkout
+              remains available as an explicit human workspace.
             </p>
           </>
         )}
@@ -1459,7 +1497,9 @@ export function ProjectDetailView() {
         {activeTab === 'conversations' && (
           <>
             <h2>Agent conversations</h2>
-            <p>Read-only imports from user-approved Codex, Claude, or other JSONL session folders.</p>
+            <p>
+              Read-only imports from user-approved Codex, Claude, or other JSONL session folders.
+            </p>
           </>
         )}
         {activeTab === 'insights' && (
@@ -1764,7 +1804,8 @@ export function ProjectDetailView() {
                   <h2>Imported agent sessions</h2>
                   <p>
                     {agentConversations?.conversations.length ?? 0} conversations ·{' '}
-                    {agentConversations?.sources.length ?? 0} folders
+                    {agentConversations?.sources.length ?? 0} folders · project match:{' '}
+                    {project.name}
                   </p>
                 </div>
                 <div className="nexus-knowledge-toolbar-actions">
@@ -1782,27 +1823,42 @@ export function ProjectDetailView() {
                     {agentConversationBusy ? 'Importing…' : 'Import now'}
                   </button>
                   <button
-                    disabled={agentConversationBusy || !(agentConversations?.conversations.length ?? 0)}
+                    disabled={
+                      agentConversationBusy || !(agentConversations?.conversations.length ?? 0)
+                    }
                     onClick={() => void generateAgentConversationReport()}
                   >
-                    Generate chat-only report
+                    {agentConversationBusy ? 'Working…' : 'Generate AI report'}
                   </button>
                 </div>
               </div>
               <p className="nexus-knowledge-safety">
-                Nexus reads JSONL session files only from folders you select. Imports are stored in its
-                local database, refreshed every 15 minutes, and never modify the source folders.
+                Add a Codex or Claude sessions folder, then scan it from this screen. Codex files
+                are matched to a registered Nexus project by their session working directory.
+                Unmatched or ambiguous files are rejected and shown below; Nexus never guesses or
+                modifies source files.
               </p>
+              {agentConversationImportResult && (
+                <div className="nexus-conversation-import-result" role="status">
+                  <strong>Last scan:</strong> {agentConversationImportResult.scanned} scanned ·{' '}
+                  {agentConversationImportResult.imported} imported ·{' '}
+                  {agentConversationImportResult.skipped} rejected or skipped
+                </div>
+              )}
               {agentConversationError && (
-                <div className="nexus-project-tasks-error">{agentConversationError}</div>
+                <pre className="nexus-project-tasks-error">{agentConversationError}</pre>
               )}
               <details className="nexus-knowledge-ignores" open>
-                <summary>Watched conversation folders ({agentConversations?.sources.length ?? 0})</summary>
+                <summary>
+                  Watched conversation folders ({agentConversations?.sources.length ?? 0})
+                </summary>
                 {agentConversations?.sources.length ? (
                   <ul>
                     {agentConversations.sources.map((source) => (
                       <li key={source.path}>
-                        <span>{source.path}</span>
+                        <span title={source.path}>
+                          …{source.path.split(/[\\/]/).filter(Boolean).pop() || source.path}
+                        </span>
                         <button
                           disabled={agentConversationBusy}
                           onClick={() => void removeAgentConversationFolder(source.path)}
@@ -1823,7 +1879,10 @@ export function ProjectDetailView() {
                       <strong>{conversation.title}</strong>
                       <span>{conversation.provider}</span>
                     </header>
-                    <small>{conversation.sourceFile}</small>
+                    <small title={conversation.sourceFile}>
+                      {conversation.sourceFile.split(/[\\/]/).filter(Boolean).pop() ||
+                        conversation.sourceFile}
+                    </small>
                     <p>{conversation.messageCount} messages</p>
                   </article>
                 ))}
@@ -1831,25 +1890,108 @@ export function ProjectDetailView() {
                   <p>No sessions imported yet. Select a folder, then use Import now.</p>
                 )}
               </div>
-              {agentConversations?.latestReport && (
-                <section className="nexus-conversation-report">
-                  <h3>Chat-only report</h3>
-                  <p>{agentConversations.latestReport.summary}</p>
-                  {([
-                    ['Decisions', agentConversations.latestReport.decisions],
-                    ['Open questions', agentConversations.latestReport.openQuestions],
-                    ['Suggested tasks', agentConversations.latestReport.suggestedTasks],
-                    ['Warnings', agentConversations.latestReport.warnings]
-                  ] as [string, string[]][]).map(([label, items]) =>
-                    items.length ? (
-                      <div key={label}>
-                        <h4>{label}</h4>
-                        <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+              <section
+                className="nexus-conversation-reports"
+                aria-label="Conversation report history"
+              >
+                <div className="nexus-conversation-reports-heading">
+                  <div>
+                    <h3>Report history</h3>
+                    <p>
+                      Generate a report above, then annotate any report and send the note back to
+                      the AI.
+                    </p>
+                  </div>
+                  <span>{reportHistory.length} saved</span>
+                </div>
+                {reportHistory.map(({ report, annotations }) => (
+                  <article className="nexus-conversation-report" key={report.reportId}>
+                    <header>
+                      <div>
+                        <h3>AI report</h3>
+                        <small>{format(new Date(report.generatedAt), 'PPpp')}</small>
                       </div>
-                    ) : null
-                  )}
-                </section>
-              )}
+                      <span>
+                        {report.provider} · {report.model}
+                      </span>
+                    </header>
+                    <p>{report.summary}</p>
+                    {(
+                      [
+                        ['Decisions', report.decisions],
+                        ['Open questions', report.openQuestions],
+                        ['Suggested tasks', report.suggestedTasks],
+                        ['Warnings', report.warnings]
+                      ] as [string, string[]][]
+                    ).map(([label, items]) =>
+                      items.length ? (
+                        <div key={label}>
+                          <h4>{label}</h4>
+                          <ul>
+                            {items.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null
+                    )}
+                    {annotations.map((annotation) => (
+                      <div className="nexus-conversation-annotation" key={annotation.id}>
+                        <strong>Annotation</strong>
+                        <p>{annotation.text}</p>
+                        {annotation.aiResponse && (
+                          <div>
+                            <strong>AI response</strong>
+                            <p>{annotation.aiResponse}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {report.reportId && (
+                      <div className="nexus-conversation-annotation-compose">
+                        <label htmlFor={`conversation-annotation-${report.reportId}`}>
+                          Add an annotation for the AI
+                        </label>
+                        <textarea
+                          id={`conversation-annotation-${report.reportId}`}
+                          value={conversationReportAnnotationDrafts[report.reportId] || ''}
+                          onChange={(event) =>
+                            setConversationReportAnnotationDrafts((current) => ({
+                              ...current,
+                              [report.reportId as string]: event.target.value
+                            }))
+                          }
+                          placeholder="Correct a detail, ask a follow-up, or add context…"
+                        />
+                        <button
+                          className="nexus-project-detail-btn-primary"
+                          disabled={conversationReportAnnotationBusy === report.reportId}
+                          onClick={() =>
+                            void annotateAgentConversationReport(report.reportId as string)
+                          }
+                        >
+                          {conversationReportAnnotationBusy === report.reportId
+                            ? 'Sending…'
+                            : 'Send annotation to AI'}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+                {!reportHistory.length && agentConversations?.latestReport && (
+                  <section className="nexus-conversation-report">
+                    <h3>Latest report</h3>
+                    <p>{agentConversations.latestReport.summary}</p>
+                    <p className="nexus-knowledge-safety">
+                      This report predates report history. Generate a new report to enable
+                      annotations.
+                    </p>
+                  </section>
+                )}
+                {!reportHistory.length && !agentConversations?.latestReport && (
+                  <p>No reports yet. Import verified sessions, then click Generate AI report.</p>
+                )}
+              </section>
             </div>
           )}
 
@@ -2759,7 +2901,8 @@ export function ProjectDetailView() {
                       </>
                     ) : (
                       <span>
-                        Origin comparison unavailable: {workspaceComparison?.message ?? 'not checked yet'}
+                        Origin comparison unavailable:{' '}
+                        {workspaceComparison?.message ?? 'not checked yet'}
                       </span>
                     )}
                   </div>
@@ -2768,7 +2911,9 @@ export function ProjectDetailView() {
                       <strong>Agents paused: workspace is not fresh</strong>
                       <span>{workspaceComparison.agentStartMessage}</span>
                       {!workspaceComparison.humanWorkingTreeDirty &&
-                        ['human-ahead', 'diverged'].includes(workspaceComparison.humanRelationship) && (
+                        ['human-ahead', 'diverged'].includes(
+                          workspaceComparison.humanRelationship
+                        ) && (
                           <button
                             type="button"
                             disabled={workspaceComparisonBusy}
@@ -3370,12 +3515,16 @@ export function ProjectDetailView() {
                           return
                         }
                         setProject(result.value)
-                        setCommitRulesDraft(JSON.stringify(result.value.harnessCommitRules ?? [], null, 2))
+                        setCommitRulesDraft(
+                          JSON.stringify(result.value.harnessCommitRules ?? [], null, 2)
+                        )
                         setCommitRulesDirty(false)
                         refreshProjects()
                       } catch (error) {
                         setHarnessError(
-                          error instanceof Error ? error.message : 'Commit rules must be valid JSON.'
+                          error instanceof Error
+                            ? error.message
+                            : 'Commit rules must be valid JSON.'
                         )
                       } finally {
                         setHarnessBusy(false)
