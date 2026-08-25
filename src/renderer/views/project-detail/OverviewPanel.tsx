@@ -1,0 +1,149 @@
+import React from 'react'
+import { formatDistanceToNow } from 'date-fns'
+import { AIProjectBrief, GitCommit, GitProjectState, WatchedProject } from '@shared/nexus-api'
+import { ProjectNotesChat } from '../../components/ProjectNotesChat'
+
+interface OverviewPanelProps {
+  id: string
+  projectBrief: AIProjectBrief | null
+  setProjectBrief: (brief: AIProjectBrief | null) => void
+  gitState: GitProjectState | null
+  recentCommits: GitCommit[]
+  knowledgeBusy: boolean
+  setKnowledgeBusy: (busy: boolean) => void
+  setKnowledgeError: (err: string | null) => void
+}
+
+export function OverviewPanel({
+  id,
+  projectBrief,
+  setProjectBrief,
+  gitState,
+  recentCommits,
+  knowledgeBusy,
+  setKnowledgeBusy,
+  setKnowledgeError
+}: OverviewPanelProps) {
+  return (
+    <>
+      <div className="nexus-project-detail-card nexus-project-summary">
+        <div className="nexus-knowledge-toolbar">
+          <div>
+            <span className="nexus-project-task-kicker">LATEST AI SUMMARY</span>
+            <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
+          </div>
+          <button
+            className="nexus-project-detail-btn-secondary"
+            disabled={knowledgeBusy}
+            onClick={async () => {
+              if (!id) return
+              setKnowledgeBusy(true)
+              const result = await window.nexusAPI.generateAIProjectBrief(id)
+              if (result.ok) setProjectBrief(result.value)
+              else setKnowledgeError(result.error)
+              setKnowledgeBusy(false)
+            }}
+          >
+            {projectBrief ? 'Refresh summary' : 'Generate summary'}
+          </button>
+        </div>
+        {projectBrief ? (
+          <>
+            <p>{projectBrief.summary}</p>
+            <small>
+              Generated {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago ·{' '}
+              {projectBrief.model}
+            </small>
+          </>
+        ) : (
+          <p className="nexus-project-detail-empty">
+            Generate an evidence-bounded summary from Nexus planning and agent records.
+          </p>
+        )}
+      </div>
+
+      <div className="nexus-project-detail-card">
+        <h2>Git Status</h2>
+        {gitState && gitState.isGitRepo ? (
+          <div className="nexus-project-detail-git">
+            <div className="nexus-project-detail-git-branch">
+              <span className="nexus-project-detail-icon">ᚠ</span> {gitState.currentBranch || 'N/A'}
+            </div>
+
+            <div className="nexus-project-detail-git-stats">
+              <div className="nexus-project-detail-git-stat">
+                <span className="label">Modified</span>
+                <span
+                  className={`value ${gitState.workingTreeStatus.modified > 0 ? 'warning' : ''}`}
+                >
+                  {gitState.workingTreeStatus.modified}
+                </span>
+              </div>
+              <div className="nexus-project-detail-git-stat">
+                <span className="label">Untracked</span>
+                <span className={`value ${gitState.workingTreeStatus.untracked > 0 ? 'info' : ''}`}>
+                  {gitState.workingTreeStatus.untracked}
+                </span>
+              </div>
+              <div className="nexus-project-detail-git-stat">
+                <span className="label">Staged</span>
+                <span className={`value ${gitState.workingTreeStatus.staged > 0 ? 'success' : ''}`}>
+                  {gitState.workingTreeStatus.staged}
+                </span>
+              </div>
+              <div className="nexus-project-detail-git-stat">
+                <span className="label">Conflicted</span>
+                <span
+                  className={`value ${gitState.workingTreeStatus.conflicted > 0 ? 'danger' : ''}`}
+                >
+                  {gitState.workingTreeStatus.conflicted}
+                </span>
+              </div>
+            </div>
+
+            {recentCommits.length > 0 && (
+              <div className="nexus-project-detail-commits">
+                <h3>Recent Commits</h3>
+                <ul className="nexus-project-detail-commit-list">
+                  {recentCommits.map((c) => (
+                    <li key={c.hash}>
+                      <span className="nexus-project-detail-commit-hash">
+                        {c.abbreviatedHash || c.hash.substring(0, 7)}
+                      </span>
+                      <span className="nexus-project-detail-commit-msg" title={c.message}>
+                        {c.message}
+                      </span>
+                      <span className="nexus-project-detail-commit-time">
+                        {c.date ? formatDistanceToNow(new Date(c.date)) + ' ago' : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="nexus-project-detail-empty">No Git repository detected.</p>
+        )}
+      </div>
+    </>
+  )
+}
+
+export function OverviewRightColumn({
+  project,
+  refreshProjects
+}: {
+  project: WatchedProject
+  refreshProjects: () => void
+}) {
+  return (
+    <div className="nexus-project-detail-card">
+      <ProjectNotesChat
+        projectId={project.id}
+        projectName={project.name}
+        onStatusSaved={refreshProjects}
+      />
+    </div>
+  )
+}

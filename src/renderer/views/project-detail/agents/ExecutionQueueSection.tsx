@@ -1,0 +1,555 @@
+import React, { useState } from 'react'
+import {
+  HarnessProjectState,
+  HarnessSession,
+  HarnessTask,
+  PlanningMilestone,
+  PlanningPriority,
+  PlanningWorkItem
+} from '@shared/nexus-api'
+import {
+  AgentTaskMenuState,
+  getHarnessTaskStage,
+  HARNESS_TASK_FILTERS,
+  HarnessTaskStage
+} from '../types'
+
+interface ExecutionQueueSectionProps {
+  id: string
+  harnessState: HarnessProjectState
+  reviewSessions: HarnessSession[]
+  runnableHarnessTasks: HarnessTask[]
+  workspaceSlotsFull: boolean
+  planningWorkItems: PlanningWorkItem[]
+  planningMilestones: PlanningMilestone[]
+  harnessBusy: boolean
+  openPlanningTask: (task: PlanningWorkItem) => void
+  copyPlanningTaskHandoff: (task: PlanningWorkItem) => Promise<void>
+  setAgentTaskMenu: (menu: AgentTaskMenuState) => void
+  startSandboxedSession: () => Promise<void>
+  nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
+  toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
+  changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
+  cancelHarnessTask: (task: HarnessTask) => Promise<void>
+  resumeSessionPrompt: (
+    session: {
+      id: string
+      token: string
+      workspace: { worktreePath: string; baseBranch: string; baseCommit: string } | null
+    },
+    task: { title: string; details: string | null }
+  ) => Promise<void>
+  runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
+  persistHarnessQueueOrder: (orderedTaskIds: string[]) => Promise<boolean>
+}
+
+export function ExecutionQueueSection({
+  id,
+  harnessState,
+  reviewSessions,
+  runnableHarnessTasks,
+  workspaceSlotsFull,
+  planningWorkItems,
+  planningMilestones,
+  harnessBusy,
+  openPlanningTask,
+  copyPlanningTaskHandoff,
+  setAgentTaskMenu,
+  startSandboxedSession,
+  nudgeHarnessTask,
+  toggleHarnessTaskAutoContinue,
+  changeHarnessTaskPriority,
+  cancelHarnessTask,
+  resumeSessionPrompt,
+  runHarnessAction,
+  persistHarnessQueueOrder
+}: ExecutionQueueSectionProps) {
+  const [taskTitle, setTaskTitle] = useState('')
+  const [taskDetails, setTaskDetails] = useState('')
+  const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
+  const [harnessTaskQuery, setHarnessTaskQuery] = useState('')
+  const [harnessTaskFilter, setHarnessTaskFilter] = useState<HarnessTaskStage | 'all'>('all')
+  const [harnessTaskPriorityFilter, setHarnessTaskPriorityFilter] = useState<
+    PlanningPriority | 'all'
+  >('all')
+  const [draggedHarnessTaskId, setDraggedHarnessTaskId] = useState<string | null>(null)
+
+  const moveHarnessTask = async (sourceTaskId: string, targetTaskId: string) => {
+    if (sourceTaskId === targetTaskId) return
+    const orderedTaskIds = runnableHarnessTasks.map((task) => task.id)
+    const sourceIndex = orderedTaskIds.indexOf(sourceTaskId)
+    const targetIndex = orderedTaskIds.indexOf(targetTaskId)
+    if (sourceIndex < 0 || targetIndex < 0) return
+    const [moved] = orderedTaskIds.splice(sourceIndex, 1)
+    orderedTaskIds.splice(targetIndex, 0, moved)
+    await persistHarnessQueueOrder(orderedTaskIds)
+  }
+
+  const sortHarnessQueueByPriority = async () => {
+    const weight: Record<PlanningPriority, number> = {
+      critical: 4,
+      high: 3,
+      medium: 2,
+      low: 1
+    }
+    const orderedTaskIds = runnableHarnessTasks
+      .map((task, index) => ({
+        task,
+        index,
+        priority:
+          planningWorkItems.find(
+            (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
+          )?.priority ?? task.priority
+      }))
+      .sort(
+        (left, right) => weight[right.priority] - weight[left.priority] || left.index - right.index
+      )
+      .map(({ task }) => task.id)
+    await persistHarnessQueueOrder(orderedTaskIds)
+  }
+
+  const harnessTaskCounts = new Map(
+    HARNESS_TASK_FILTERS.map(({ value }) => [
+      value,
+      value === 'all'
+        ? (harnessState.taskQueue.length ?? 0)
+        : (harnessState.taskQueue.filter((task) => getHarnessTaskStage(task) === value).length ?? 0)
+    ])
+  )
+
+  const filteredHarnessTasks = (harnessState.taskQueue ?? []).filter((task) => {
+    const query = harnessTaskQuery.trim().toLowerCase()
+    const linkedWork = planningWorkItems.find(
+      (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
+    )
+    const priority = linkedWork?.priority ?? task.priority
+    return (
+      (harnessTaskFilter === 'all' || getHarnessTaskStage(task) === harnessTaskFilter) &&
+      (harnessTaskPriorityFilter === 'all' || priority === harnessTaskPriorityFilter) &&
+      (!query ||
+        task.title.toLowerCase().includes(query) ||
+        task.details.toLowerCase().includes(query) ||
+        linkedWork?.title.toLowerCase().includes(query))
+    )
+  })
+
+  return (
+    <section
+      className="nexus-project-detail-agent-section nexus-execution-queue"
+      aria-label="Agent execution queue"
+    >
+      <header className="nexus-execution-queue-header">
+        <div>
+          <span className="nexus-project-task-kicker">AGENT EXECUTION</span>
+          <h3>Task Queue</h3>
+          <p>
+            Work agents can claim now. Use project tasks above for planning, then queue Ready work
+            here when it is ready to execute.
+          </p>
+        </div>
+        <span className="nexus-execution-queue-total">
+          <strong>{harnessState.taskQueue.length}</strong>
+          {harnessState.taskQueue.length === 1 ? ' task' : ' tasks'}
+        </span>
+      </header>
+
+      <div className="nexus-execution-queue-stats" aria-label="Execution task status">
+        {HARNESS_TASK_FILTERS.map((filter) => (
+          <button
+            type="button"
+            key={filter.value}
+            className={harnessTaskFilter === filter.value ? 'active' : ''}
+            aria-pressed={harnessTaskFilter === filter.value}
+            onClick={() => setHarnessTaskFilter(filter.value)}
+          >
+            <strong>{harnessTaskCounts.get(filter.value) ?? 0}</strong>
+            <span>{filter.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="nexus-execution-queue-toolbar">
+        <input
+          value={harnessTaskQuery}
+          onChange={(event) => setHarnessTaskQuery(event.target.value)}
+          placeholder="Search execution tasks"
+          aria-label="Search execution tasks"
+        />
+        <select
+          value={harnessTaskPriorityFilter}
+          onChange={(event) =>
+            setHarnessTaskPriorityFilter(event.target.value as PlanningPriority | 'all')
+          }
+          aria-label="Filter execution tasks by priority"
+        >
+          <option value="all">All priorities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+        <span>
+          Showing {filteredHarnessTasks.length} of {harnessState.taskQueue.length}
+        </span>
+        <button
+          type="button"
+          disabled={harnessBusy || runnableHarnessTasks.length < 2}
+          onClick={() => void sortHarnessQueueByPriority()}
+        >
+          Sort queue by priority
+        </button>
+        {(harnessTaskQuery ||
+          harnessTaskFilter !== 'all' ||
+          harnessTaskPriorityFilter !== 'all') && (
+          <button
+            type="button"
+            onClick={() => {
+              setHarnessTaskQuery('')
+              setHarnessTaskFilter('all')
+              setHarnessTaskPriorityFilter('all')
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {filteredHarnessTasks.length > 0 ? (
+        <ol className="nexus-execution-task-list" aria-label="Execution task list">
+          {filteredHarnessTasks.map((task) => {
+            const stage = getHarnessTaskStage(task)
+            const linkedWork = planningWorkItems.find(
+              (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
+            )
+            const linkedMilestone = linkedWork
+              ? planningMilestones.find((milestone) => milestone.id === linkedWork.milestoneId)
+              : null
+            const session = [...harnessState.activeSessions, ...reviewSessions].find(
+              (candidate) => candidate.id === task.claimedBy || candidate.id === task.reservedBy
+            )
+            const queuePosition = runnableHarnessTasks.findIndex(
+              (candidate) => candidate.id === task.id
+            )
+            return (
+              <li
+                key={task.id}
+                className={`nexus-execution-task nexus-execution-task--${stage}${draggedHarnessTaskId === task.id ? ' nexus-execution-task--dragging' : ''}`}
+                draggable={stage === 'queued' && !harnessBusy}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setAgentTaskMenu({
+                    kind: 'execution',
+                    id: task.id,
+                    x: event.clientX,
+                    y: event.clientY
+                  })
+                }}
+                onDragStart={(event) => {
+                  if (stage !== 'queued') return
+                  setDraggedHarnessTaskId(task.id)
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', task.id)
+                }}
+                onDragOver={(event) => {
+                  if (stage === 'queued' && draggedHarnessTaskId) {
+                    event.preventDefault()
+                    event.dataTransfer.dropEffect = 'move'
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  const sourceTaskId =
+                    draggedHarnessTaskId || event.dataTransfer.getData('text/plain')
+                  if (sourceTaskId && stage === 'queued') {
+                    void moveHarnessTask(sourceTaskId, task.id)
+                  }
+                }}
+                onDragEnd={() => setDraggedHarnessTaskId(null)}
+              >
+                <div className="nexus-execution-task-heading">
+                  {stage === 'queued' && (
+                    <span
+                      className="nexus-execution-task-drag-handle"
+                      title="Drag to reorder queued work"
+                      aria-hidden="true"
+                    >
+                      ⋮⋮
+                    </span>
+                  )}
+                  <span
+                    className={`nexus-execution-task-state nexus-execution-task-state--${stage}`}
+                  >
+                    {stage === 'queued'
+                      ? queuePosition === 0
+                        ? 'Next to start'
+                        : `Queued #${queuePosition + 1}`
+                      : stage === 'starting'
+                        ? 'Starting'
+                        : stage === 'claimed'
+                          ? 'In progress'
+                          : stage === 'complete'
+                            ? 'Complete'
+                            : 'Cancelled'}
+                  </span>
+                  <div>
+                    <h4>{task.title}</h4>
+                    {task.autoContinue && (
+                      <span className="nexus-auto-queue-badge">↻ Auto-continue</span>
+                    )}
+                    <p>{task.details || 'No execution details were provided.'}</p>
+                  </div>
+                </div>
+
+                <div className="nexus-execution-task-context">
+                  {linkedWork ? (
+                    <button type="button" onClick={() => openPlanningTask(linkedWork)}>
+                      {stage === 'cancelled'
+                        ? 'Returned to project planning'
+                        : 'Linked project task'}
+                      {linkedMilestone ? ` · ${linkedMilestone.name}` : ''}
+                    </button>
+                  ) : (
+                    <span>One-off execution task</span>
+                  )}
+                  <label className="nexus-execution-task-priority">
+                    Priority
+                    <select
+                      value={linkedWork?.priority ?? task.priority}
+                      aria-label={`Priority for ${task.title}`}
+                      disabled={harnessBusy || stage === 'cancelled'}
+                      onChange={(event) =>
+                        void changeHarnessTaskPriority(task, event.target.value as PlanningPriority)
+                      }
+                    >
+                      <option value="critical">Critical</option>
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                    {linkedWork && stage !== 'cancelled' && <small>Synced with project task</small>}
+                  </label>
+                  {stage === 'starting' && (
+                    <span>{session?.title || 'Agent session'} is waiting to connect</span>
+                  )}
+                  {stage === 'claimed' && (
+                    <span>{session?.title || 'Agent session'} owns this task</span>
+                  )}
+                  {stage === 'complete' && task.claimedBy && (
+                    <span>Completed by {session?.title || 'agent session'}</span>
+                  )}
+                </div>
+
+                <div className="nexus-execution-task-actions">
+                  <div className="nexus-agent-task-glyphs">
+                    {stage === 'queued' && queuePosition === 0 && (
+                      <button
+                        title="Start task"
+                        aria-label={`Start ${task.title}`}
+                        disabled={harnessBusy || workspaceSlotsFull}
+                        onClick={startSandboxedSession}
+                      >
+                        ▶
+                      </button>
+                    )}
+                    {linkedWork && stage === 'queued' && (
+                      <button
+                        title="Copy prompt and token"
+                        aria-label={`Copy handoff for ${task.title}`}
+                        onClick={() => void copyPlanningTaskHandoff(linkedWork)}
+                      >
+                        ⧉
+                      </button>
+                    )}
+                    {stage === 'queued' && (
+                      <button
+                        title={task.autoContinue ? 'Disable auto-continue' : 'Enable auto-continue'}
+                        aria-label={`Toggle auto-continue for ${task.title}`}
+                        onClick={() => void toggleHarnessTaskAutoContinue(task)}
+                      >
+                        ↻
+                      </button>
+                    )}
+                    <button
+                      title="More actions"
+                      aria-label={`More actions for ${task.title}`}
+                      onClick={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        setAgentTaskMenu({
+                          kind: 'execution',
+                          id: task.id,
+                          x: rect.right,
+                          y: rect.bottom
+                        })
+                      }}
+                    >
+                      ⋯
+                    </button>
+                    {stage === 'queued' && (
+                      <button
+                        className="danger"
+                        title="Cancel task"
+                        aria-label={`Cancel ${task.title}`}
+                        onClick={() => void cancelHarnessTask(task)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                  {stage === 'queued' && (
+                    <div className="nexus-execution-task-order-actions">
+                      <button
+                        type="button"
+                        aria-label={`Move ${task.title} earlier`}
+                        title="Move earlier"
+                        disabled={harnessBusy || queuePosition === 0}
+                        onClick={() => void nudgeHarnessTask(task.id, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${task.title} later`}
+                        title="Move later"
+                        disabled={harnessBusy || queuePosition === runnableHarnessTasks.length - 1}
+                        onClick={() => void nudgeHarnessTask(task.id, 1)}
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  )}
+                  {stage === 'queued' && queuePosition === 0 && (
+                    <button
+                      type="button"
+                      disabled={harnessBusy || workspaceSlotsFull}
+                      title={
+                        workspaceSlotsFull
+                          ? 'Review a completed workspace before starting another task.'
+                          : 'Creates a new agent session for this task.'
+                      }
+                      onClick={startSandboxedSession}
+                    >
+                      Start this task
+                    </button>
+                  )}
+                  {stage === 'queued' && queuePosition > 0 && (
+                    <span>
+                      {queuePosition} task{queuePosition === 1 ? '' : 's'} ahead
+                    </span>
+                  )}
+                  {stage === 'queued' && (
+                    <button
+                      type="button"
+                      className="nexus-execution-task-cancel"
+                      disabled={harnessBusy}
+                      onClick={() => void cancelHarnessTask(task)}
+                    >
+                      Cancel task
+                    </button>
+                  )}
+                  {stage === 'starting' && (
+                    <>
+                      <span>Waiting for first agent connection</span>
+                      {session && (
+                        <button
+                          type="button"
+                          onClick={() => void resumeSessionPrompt(session, task)}
+                        >
+                          Show prompt again
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {(stage === 'starting' || stage === 'claimed') && (
+                    <button
+                      type="button"
+                      disabled={harnessBusy}
+                      className="nexus-harness-danger"
+                      onClick={() => {
+                        if (
+                          !confirm(
+                            `Force-release task "${task.title}"? Use this only if its agent is stuck or gone.`
+                          )
+                        )
+                          return
+                        runHarnessAction(() => window.nexusAPI.forceReleaseHarnessTask(id, task.id))
+                      }}
+                    >
+                      Force release
+                    </button>
+                  )}
+                  {stage === 'complete' && session?.workspace && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        document
+                          .getElementById(`harness-session-${session.id}`)
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                      }}
+                    >
+                      Review workspace
+                    </button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      ) : (
+        <div className="nexus-execution-queue-empty">
+          {harnessState.taskQueue.length === 0
+            ? 'The execution queue is empty. Queue a Ready project task above or add a one-off task below.'
+            : 'No execution tasks match the current filters.'}
+        </div>
+      )}
+
+      <details className="nexus-execution-task-add">
+        <summary>Queue a one-off execution task</summary>
+        <p>
+          For unplanned work only. Project work should be created and prioritized in the task
+          manager above.
+        </p>
+        <div className="nexus-harness-form">
+          <input
+            value={taskTitle}
+            onChange={(event) => setTaskTitle(event.target.value)}
+            placeholder="Execution task title"
+            aria-label="Execution task title"
+          />
+          <textarea
+            rows={2}
+            value={taskDetails}
+            onChange={(event) => setTaskDetails(event.target.value)}
+            placeholder="Scope, constraints, and expected result"
+            aria-label="Execution task details"
+          />
+          <select
+            value={taskPriority}
+            onChange={(event) => setTaskPriority(event.target.value as PlanningPriority)}
+            aria-label="Execution task priority"
+          >
+            <option value="critical">Critical priority</option>
+            <option value="high">High priority</option>
+            <option value="medium">Medium priority</option>
+            <option value="low">Low priority</option>
+          </select>
+          <button
+            type="button"
+            disabled={harnessBusy || !taskTitle.trim()}
+            onClick={async () => {
+              const ok = await runHarnessAction(() =>
+                window.nexusAPI.addHarnessTask(id, taskTitle, taskDetails, taskPriority)
+              )
+              if (ok) {
+                setTaskTitle('')
+                setTaskDetails('')
+                setTaskPriority('medium')
+              }
+            }}
+          >
+            Add to queue
+          </button>
+        </div>
+      </details>
+    </section>
+  )
+}
