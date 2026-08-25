@@ -48,4 +48,22 @@ describe('planning metrics', () => {
     expect(result.totalBlockedTimeMs).toBe(3_000)
     expect(result.throughput[0].count).toBe(1)
   })
+
+  it('uses the first ready/active transition and accumulates repeated blocked visits', () => {
+    const repeated = { ...item, id: 'c', createdAt: 1_000 }
+    const repeatedHistory: PlanningStatusTransition[] = [
+      { workItemId: 'c', from: null, to: 'backlog', at: 1_000 },
+      { workItemId: 'c', from: 'backlog', to: 'blocked', at: 2_000 },
+      { workItemId: 'c', from: 'blocked', to: 'ready', at: 4_000 },
+      { workItemId: 'c', from: 'ready', to: 'blocked', at: 6_000 },
+      { workItemId: 'c', from: 'blocked', to: 'done', at: 9_000 }
+    ]
+    expect(metricsForItem(repeated, repeatedHistory, 10_000)).toEqual({
+      leadTimeMs: 8_000,
+      cycleTimeMs: 5_000,
+      queueAgeMs: 0,
+      blockedTimeMs: 5_000,
+      completedAt: 9_000
+    })
+  })
 })

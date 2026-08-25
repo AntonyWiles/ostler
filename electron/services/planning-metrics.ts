@@ -6,7 +6,9 @@ import type {
   PlanningWorkItemStatus
 } from '@shared/nexus-api'
 
-const ACTIVE_BOUNDARY: PlanningWorkItemStatus[] = ['ready', 'active', 'blocked', 'review']
+// Cycle time begins when work first enters Ready or Active. Blocked and Review
+// are downstream states and must not move the cycle-start boundary backward.
+const ACTIVE_BOUNDARY: PlanningWorkItemStatus[] = ['ready', 'active']
 const DAY = 86_400_000
 
 /** Lead time is creation-to-first Done; cycle time is first Ready/Active-equivalent-to-Done. */
