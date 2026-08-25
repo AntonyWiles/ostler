@@ -20,5 +20,13 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src/renderer/**/*.ts", "src/renderer/**/*.tsx", "src/shared/**/*.ts", "index.html"]
+  "include": [
+    "src/renderer/**/*.ts",
+    "src/renderer/**/*.tsx",
+    "src/shared/**/*.ts",
+    "tests/renderer/**/*.ts",
+    "tests/renderer/**/*.tsx",
+    "tests/setup-components.ts",
+    "index.html"
+  ]
 }
