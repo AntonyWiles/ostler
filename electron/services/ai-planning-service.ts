@@ -14,10 +14,7 @@ import type {
   PlanningPriority,
   PlanningWorkItem
 } from '@shared/nexus-api'
-import {
-  AGENT_CONVERSATION_EVIDENCE_PLACEHOLDER,
-  DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
-} from '@shared/nexus-api'
+import { DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT } from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
 import { getRuntimeApiKey } from './runtime-credentials'
@@ -37,17 +34,6 @@ function sanitizeAgentEvidence(text: string, projectName: string): string {
       const basename = normalized.split('/').filter(Boolean).pop() || ''
       return `${basename}${trailing}`
     })
-}
-
-export function buildAgentConversationReportPrompt(
-  promptTemplate: string,
-  evidence: Array<Record<string, unknown>>
-): string {
-  const template = promptTemplate.trim() || DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
-  const evidenceBlock = `Imported conversations:\n${JSON.stringify(evidence)}`
-  return template.includes(AGENT_CONVERSATION_EVIDENCE_PLACEHOLDER)
-    ? template.split(AGENT_CONVERSATION_EVIDENCE_PLACEHOLDER).join(evidenceBlock)
-    : `${template}\n\n${evidenceBlock}`
 }
 
 /** Structured advisory planning only; deliberately has no harness dependency. */
@@ -334,15 +320,14 @@ export class AIPlanningService {
       title: sanitizeAgentEvidence(conversation.title, projectName),
       transcript: sanitizeAgentEvidence(conversation.content.slice(0, 12_000), projectName)
     }))
-    const prompt = buildAgentConversationReportPrompt(
-      config.ai.agentConversationReportPrompt,
-      evidence
-    )
+    const systemPrompt =
+      config.ai.agentConversationReportPrompt.trim() || DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
+    const evidencePrompt = `Imported conversations:\n${JSON.stringify(evidence)}`
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: 'You are a read-only transcript analysis assistant.' },
-        { role: 'user', content: prompt }
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: evidencePrompt }
       ],
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
     ))

@@ -97,14 +97,24 @@ describe('AIPlanningService', () => {
 
     expect(report.summary).toBe('# Handoff report\n\n- The watcher needs review.')
     expect(report.decisions).toEqual([])
-    expect(JSON.stringify(chat.mock.calls[0])).toContain('Do not return JSON')
+    expect(chat.mock.calls[0][0]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'system',
+          content: expect.stringContaining('Prepare a concise engineering handoff report')
+        }),
+        expect.objectContaining({
+          role: 'user',
+          content: expect.stringContaining('Review the watcher')
+        })
+      ])
+    )
   })
 
-  it('uses the saved report prompt and replaces its conversation evidence marker', async () => {
+  it('uses the saved report prompt as the system message', async () => {
     chat.mockReturnValue(response('A tailored report.'))
     const config = configured()
-    config.ai.agentConversationReportPrompt =
-      'Use a terse format.\n\nImported conversations:\n{{IMPORTED_CONVERSATIONS}}'
+    config.ai.agentConversationReportPrompt = 'Use a terse format and return a checklist.'
     const service = createService(() => config)
     const conversation: AgentConversation = {
       id: 'conversation-two',
@@ -121,10 +131,12 @@ describe('AIPlanningService', () => {
 
     await service.generateAgentConversationReport('project-one', [conversation])
 
-    const userPrompt = chat.mock.calls[0][0][1].content as string
-    expect(userPrompt).toContain('Use a terse format.')
-    expect(userPrompt).toContain('Review the watcher')
-    expect(userPrompt).not.toContain('{{IMPORTED_CONVERSATIONS}}')
+    const messages = chat.mock.calls[0][0]
+    expect(messages[0]).toEqual({
+      role: 'system',
+      content: 'Use a terse format and return a checklist.'
+    })
+    expect(messages[1].content).toContain('Review the watcher')
   })
 
   it('generates exactly five next tasks from bounded database evidence and persists the draft', async () => {

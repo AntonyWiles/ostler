@@ -64,12 +64,28 @@ describe('config-store.ts', () => {
 
   it('persists the editable agent conversation report prompt', () => {
     const store = new ConfigStore(configFilePath)
-    const prompt = 'Write the report as a short checklist.\n\n{{IMPORTED_CONVERSATIONS}}'
+    const prompt = 'Write the report as a short checklist.'
 
     store.update({ ai: { agentConversationReportPrompt: prompt } })
 
     const reloadedStore = new ConfigStore(configFilePath)
     expect(reloadedStore.get().ai.agentConversationReportPrompt).toBe(prompt)
+  })
+
+  it('migrates the previous evidence-marker suffix out of the system prompt', () => {
+    fs.writeFileSync(
+      configFilePath,
+      JSON.stringify({
+        ai: {
+          agentConversationReportPrompt:
+            'My report instructions.\n\nImported conversations:\n{{IMPORTED_CONVERSATIONS}}'
+        }
+      })
+    )
+
+    const store = new ConfigStore(configFilePath)
+
+    expect(store.get().ai.agentConversationReportPrompt).toBe('My report instructions.')
   })
 
   it('adds, retrieves, updates, and removes watched projects', () => {
