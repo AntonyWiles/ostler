@@ -3,6 +3,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { AIProjectBrief, GitCommit, GitProjectState, WatchedProject } from '@shared/nexus-api'
 import { ProjectNotesChat } from '../../components/ProjectNotesChat'
 import { GitDiffModal } from './GitDiffModal'
+import { BranchGraphView } from './BranchGraphView'
 
 interface OverviewPanelProps {
   id: string
@@ -32,6 +33,7 @@ export function OverviewPanel({
   const [diffContent, setDiffContent] = useState<string | null>(null)
   const [diffLoading, setDiffLoading] = useState(false)
   const [diffError, setDiffError] = useState<string | null>(null)
+  const [showBranchGraph, setShowBranchGraph] = useState(false)
 
   async function openFileDiff(commitHash: string, filePath: string) {
     setDiffTarget({ commitHash, filePath })
@@ -86,12 +88,24 @@ export function OverviewPanel({
       </div>
 
       <div className="nexus-project-detail-card">
-        <h2>Git Status</h2>
+        <div className="nexus-knowledge-toolbar">
+          <h2>Git Status</h2>
+          {gitState && gitState.isGitRepo && (
+            <button
+              className="nexus-project-detail-btn-secondary"
+              onClick={() => setShowBranchGraph((v) => !v)}
+            >
+              {showBranchGraph ? 'Hide branch graph' : 'Show branch graph'}
+            </button>
+          )}
+        </div>
         {gitState && gitState.isGitRepo ? (
           <div className="nexus-project-detail-git">
             <div className="nexus-project-detail-git-branch">
               <span className="nexus-project-detail-icon">ᚠ</span> {gitState.currentBranch || 'N/A'}
             </div>
+
+            {showBranchGraph && <BranchGraphView projectId={id} />}
 
             <div className="nexus-project-detail-git-stats">
               <div className="nexus-project-detail-git-stat">

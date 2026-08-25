@@ -1,6 +1,14 @@
 import simpleGit, { SimpleGit, DiffResult } from 'simple-git'
 import * as fs from 'fs'
-import type { GitProjectState, GitCommit, WatchedProject } from '@shared/nexus-api'
+import type {
+  GitProjectState,
+  GitCommit,
+  GitBranchGraph,
+  GitGraphCommit,
+  GitGraphRef,
+  WatchedProject
+} from '@shared/nexus-api'
+import { isNexusSessionBranch } from './harness/types'
 
 interface ProjectState {
   git: SimpleGit
@@ -10,6 +18,59 @@ interface ProjectState {
 
 // Requests per-commit diff stats so filesChanged/insertions/deletions are populated.
 const STAT_LOG_OPTION = { '--stat': null } as unknown as Record<string, string | number>
+
+// ASCII unit separator - won't collide with anything in a commit subject/author/date field.
+const FIELD_SEP = ''
+const GRAPH_LOG_FORMAT = ['%H', '%P', '%D', '%an', '%ad', '%s'].join(FIELD_SEP)
+
+/**
+ * Parses ref-decoration text from `git log --format=%D` (e.g.
+ * `"HEAD -> main, origin/main, nexus/session/abc, tag: v1.0"`) into structured refs.
+ * Exported standalone so the shaping logic is unit-testable without a real repo.
+ */
+export function parseGitGraphRefs(refField: string): GitGraphRef[] {
+  if (!refField.trim()) return []
+  return refField
+    .split(',')
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .map((token) => {
+      let name = token
+      let isHead = false
+      if (token.startsWith('HEAD -> ')) {
+        name = token.slice('HEAD -> '.length)
+        isHead = true
+      } else if (token === 'HEAD') {
+        isHead = true
+      }
+      return { name, isHead, isSessionBranch: isNexusSessionBranch(name) }
+    })
+}
+
+/**
+ * Shapes the raw ``-delimited output of `git log --format=<GRAPH_LOG_FORMAT>`
+ * into graph-ready commit nodes (hash, parent hashes, ref labels). Exported standalone
+ * so the shaping logic is unit-testable without a real repo.
+ */
+export function parseGitGraphLog(raw: string): GitGraphCommit[] {
+  return raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [hash = '', parentsField = '', refsField = '', author = '', date = '', message = ''] =
+        line.split(FIELD_SEP)
+      return {
+        hash,
+        abbreviatedHash: hash ? hash.substring(0, 7) : '',
+        parents: parentsField.split(' ').filter(Boolean),
+        refs: parseGitGraphRefs(refsField),
+        author,
+        date,
+        message
+      }
+    })
+}
 
 /**
  * Helper to map simple-git commit object to GitCommit
@@ -292,6 +353,42 @@ export class GitReaderService {
       return diff
     } catch {
       return null
+    }
+  }
+
+  /**
+   * Gets a shaped commit graph (nodes + parent references + ref labels) for a project,
+   * using only local, read-only refs (`git log --all`, no `fetch`).
+   */
+  public async getBranchGraph(
+    projectId: string,
+    projectPath: string,
+    maxCount: number
+  ): Promise<GitBranchGraph> {
+    let state = this.projects.get(projectId)
+    if (!state) {
+      const git = this.createGit(projectPath)
+      if (!git) return { projectId, commits: [] }
+      state = { git, lastKnownHash: null, interval: null }
+      this.projects.set(projectId, state)
+    }
+
+    try {
+      const isRepo = await state.git.checkIsRepo()
+      if (!isRepo) return { projectId, commits: [] }
+
+      const raw = await state.git.raw([
+        'log',
+        '--all',
+        '--date-order',
+        `--format=${GRAPH_LOG_FORMAT}`,
+        '--date=iso-strict',
+        '-n',
+        String(maxCount)
+      ])
+      return { projectId, commits: parseGitGraphLog(raw) }
+    } catch {
+      return { projectId, commits: [] }
     }
   }
 }

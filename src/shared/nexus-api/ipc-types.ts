@@ -62,6 +62,7 @@ import type {
   EventQuery,
   EventStats,
   ExportOptions,
+  GitBranchGraph,
   GitCommit,
   GitProjectState,
   ProjectRemoval,
@@ -94,6 +95,7 @@ export const IPC_CHANNELS = {
   GET_GIT_STATE: 'nexus:get-git-state',
   GET_GIT_LOG: 'nexus:get-git-log',
   GET_GIT_FILE_DIFF: 'nexus:get-git-file-diff',
+  GET_GIT_BRANCH_GRAPH: 'nexus:get-git-branch-graph',
 
   // Harness
   GET_HARNESS_STATE: 'nexus:get-harness-state',
@@ -241,6 +243,7 @@ export interface NexusAPI {
     commitHash: string,
     filePath: string
   ): Promise<Result<string | null>>
+  getGitBranchGraph(projectId: string, maxCount: number): Promise<Result<GitBranchGraph>>
 
   // --- Harness ---
   getHarnessState(projectId: string): Promise<Result<HarnessProjectState>>

@@ -192,6 +192,31 @@ export interface GitCommit {
   changedFiles?: string[]
 }
 
+export interface GitGraphRef {
+  /** Branch/tag name, with any `HEAD -> `/`tag: ` decoration prefix stripped from branch names. */
+  name: string
+  isHead: boolean
+  /** True for Nexus-owned `nexus/session/*` or `nexus/merge-review/*` branches. */
+  isSessionBranch: boolean
+}
+
+export interface GitGraphCommit {
+  hash: string
+  abbreviatedHash: string
+  /** Parent commit hashes, in Git's order (first parent first). Empty for a root commit. */
+  parents: string[]
+  refs: GitGraphRef[]
+  author: string
+  date: string
+  /** First line of the commit message. */
+  message: string
+}
+
+export interface GitBranchGraph {
+  projectId: string
+  commits: GitGraphCommit[]
+}
+
 export interface GitProjectState {
   projectId: string
   isGitRepo: boolean

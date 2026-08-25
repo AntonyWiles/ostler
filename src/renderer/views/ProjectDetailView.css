@@ -1438,6 +1438,61 @@
   margin: 0;
 }
 
+.nexus-branch-graph {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0;
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.nexus-branch-graph-svg {
+  flex-shrink: 0;
+}
+
+.nexus-branch-graph-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.nexus-branch-graph-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nexus-branch-graph-refs {
+  display: flex;
+  gap: 4px;
+}
+
+.nexus-branch-graph-ref {
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--border-color, #333);
+  color: var(--text-secondary, #ccc);
+}
+
+.nexus-branch-graph-ref-session {
+  background: rgba(168, 85, 247, 0.2);
+  color: #a855f7;
+  border: 1px solid #a855f7;
+}
+
+.nexus-branch-graph-ref-head {
+  font-weight: 600;
+}
+
 .nexus-project-detail-commit-msg {
   flex: 1;
   white-space: nowrap;

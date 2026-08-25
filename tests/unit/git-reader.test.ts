@@ -3,7 +3,11 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
-import { GitReaderService } from '../../electron/services/git-reader'
+import {
+  GitReaderService,
+  parseGitGraphLog,
+  parseGitGraphRefs
+} from '../../electron/services/git-reader'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 
 describe('git-reader.ts', () => {
@@ -125,5 +129,120 @@ describe('git-reader.ts', () => {
       'file.txt'
     )
     expect(diff).toBeNull()
+  })
+
+  describe('parseGitGraphRefs', () => {
+    it('parses HEAD, plain branches, and marks Nexus session branches', () => {
+      const refs = parseGitGraphRefs('HEAD -> main, origin/main, nexus/session/abc123, tag: v1.0')
+      expect(refs).toEqual([
+        { name: 'main', isHead: true, isSessionBranch: false },
+        { name: 'origin/main', isHead: false, isSessionBranch: false },
+        { name: 'nexus/session/abc123', isHead: false, isSessionBranch: true },
+        { name: 'tag: v1.0', isHead: false, isSessionBranch: false }
+      ])
+    })
+
+    it('returns an empty array for an undecorated commit', () => {
+      expect(parseGitGraphRefs('')).toEqual([])
+      expect(parseGitGraphRefs('   ')).toEqual([])
+    })
+  })
+
+  describe('parseGitGraphLog', () => {
+    const SEP = ''
+
+    function fixtureLine(
+      hash: string,
+      parents: string,
+      refs: string,
+      author: string,
+      date: string,
+      message: string
+    ): string {
+      return [hash, parents, refs, author, date, message].join(SEP)
+    }
+
+    it('shapes multi-branch, diverged raw log output into graph-ready commits', () => {
+      const raw = [
+        fixtureLine('c3', 'c1', 'HEAD -> main', 'Dev', '2026-08-25T10:00:00+00:00', 'main tip'),
+        fixtureLine(
+          'c2',
+          'c1',
+          'nexus/session/task-9',
+          'Agent',
+          '2026-08-25T09:00:00+00:00',
+          'session work'
+        ),
+        fixtureLine('c1', '', '', 'Dev', '2026-08-25T08:00:00+00:00', 'root commit')
+      ].join('\n')
+
+      const commits = parseGitGraphLog(raw)
+
+      expect(commits).toHaveLength(3)
+      expect(commits[0]).toEqual({
+        hash: 'c3',
+        abbreviatedHash: 'c3',
+        parents: ['c1'],
+        refs: [{ name: 'main', isHead: true, isSessionBranch: false }],
+        author: 'Dev',
+        date: '2026-08-25T10:00:00+00:00',
+        message: 'main tip'
+      })
+      expect(commits[1].refs).toEqual([
+        { name: 'nexus/session/task-9', isHead: false, isSessionBranch: true }
+      ])
+      expect(commits[2].parents).toEqual([])
+
+      // Both c2 and c3 diverge from the same parent c1.
+      expect(commits[0].parents).toEqual(commits[1].parents)
+    })
+
+    it('ignores blank lines and handles multiple parents (merge commits)', () => {
+      const raw = `\n${fixtureLine('m1', 'c2 c3', '', 'Dev', '2026-08-25T11:00:00+00:00', 'merge')}\n\n`
+      const commits = parseGitGraphLog(raw)
+      expect(commits).toHaveLength(1)
+      expect(commits[0].parents).toEqual(['c2', 'c3'])
+    })
+  })
+
+  it('shapes a real diverged repository into a branch graph, read-only', async () => {
+    const repoPath = path.join(tempDir, 'graph-repository')
+    fs.mkdirSync(repoPath)
+    const git = simpleGit(repoPath)
+    await git.init()
+    await git.addConfig('user.name', 'Nexus Test')
+    await git.addConfig('user.email', 'nexus@example.test')
+    fs.writeFileSync(path.join(repoPath, 'a.txt'), 'a\n')
+    await git.add('a.txt')
+    await git.commit('root commit')
+
+    await git.checkoutLocalBranch('nexus/session/graph-test')
+    fs.writeFileSync(path.join(repoPath, 'b.txt'), 'b\n')
+    await git.add('b.txt')
+    await git.commit('session work')
+
+    await git.checkout('master')
+    fs.writeFileSync(path.join(repoPath, 'c.txt'), 'c\n')
+    await git.add('c.txt')
+    await git.commit('main work')
+
+    project.path = repoPath
+    const statusBefore = await git.status()
+
+    const graph = await service.getBranchGraph(project.id, project.path, 50)
+
+    expect(graph.commits.length).toBeGreaterThanOrEqual(3)
+    const sessionCommit = graph.commits.find((c) =>
+      c.refs.some((r) => r.name === 'nexus/session/graph-test')
+    )
+    expect(sessionCommit).toBeDefined()
+    expect(sessionCommit?.refs.some((r) => r.isSessionBranch)).toBe(true)
+
+    const rootCommit = graph.commits.find((c) => c.parents.length === 0)
+    expect(rootCommit).toBeDefined()
+
+    const statusAfter = await git.status()
+    expect(statusAfter.current).toBe(statusBefore.current)
+    expect(statusAfter.modified).toEqual(statusBefore.modified)
   })
 })

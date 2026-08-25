@@ -480,6 +480,19 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.GET_GIT_BRANCH_GRAPH,
+    async (_event, projectId: string, maxCount: number) => {
+      try {
+        const project = getProject(projectId)
+        const graph = await gitReader.getBranchGraph(projectId, project.path, maxCount)
+        return { ok: true, value: graph }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- Harness ---
   ipcMain.handle(IPC_CHANNELS.GET_HARNESS_STATE, async (_event, projectId: string) => {
     try {

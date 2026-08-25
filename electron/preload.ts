@@ -36,6 +36,8 @@ const api: NexusAPI = {
   getGitLog: (projectId, limit) => ipcRenderer.invoke(IPC_CHANNELS.GET_GIT_LOG, projectId, limit),
   getGitFileDiff: (projectId, commitHash, filePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_GIT_FILE_DIFF, projectId, commitHash, filePath),
+  getGitBranchGraph: (projectId, maxCount) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_GIT_BRANCH_GRAPH, projectId, maxCount),
 
   // --- Harness ---
   getHarnessState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_STATE, projectId),
