@@ -1,0 +1,254 @@
+import { randomUUID } from 'crypto'
+import type {
+  HarnessEventType,
+  HarnessTask,
+  PlanningPriority,
+  WatchedProject
+} from '@shared/nexus-api'
+import type { HarnessContext } from './context'
+import {
+  requireTaskPriority,
+  type HarnessTaskAction,
+  type StoredSession,
+  type StoredTask
+} from './types'
+
+export function addTask(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  title: string,
+  details: string,
+  taskId: string = randomUUID().slice(0, 8),
+  priority: PlanningPriority = 'medium',
+  planningWorkItemId: string | null = null,
+  autoContinue = false
+): HarnessTask {
+  const cleanTitle = title.trim()
+  if (!cleanTitle) throw new Error('Task title is required')
+  if (!/^[a-zA-Z0-9-]{1,64}$/.test(taskId)) throw new Error('Invalid task identifier')
+  const task: StoredTask = {
+    id: taskId,
+    title: cleanTitle,
+    details: details.trim(),
+    status: 'pending',
+    claimedBy: null,
+    reservedBy: null,
+    priority: requireTaskPriority(priority),
+    planningWorkItemId,
+    autoContinue
+  }
+  let result = task
+  ctx.mutate(project, (state) => {
+    const existing = state.tasks.find((candidate) => candidate.id === taskId)
+    if (existing) {
+      if (
+        existing.title !== task.title ||
+        existing.details !== task.details ||
+        existing.planningWorkItemId !== task.planningWorkItemId ||
+        existing.autoContinue !== task.autoContinue
+      ) {
+        throw new Error('Harness task identifier is already in use')
+      }
+      result = existing
+      return
+    }
+    state.tasks.push(task)
+  })
+  return result
+}
+
+export function setTaskAutoContinue(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  enabled: boolean
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const task = state.tasks.find((candidate) => candidate.id === taskId)
+    if (!task) throw new Error('Harness task not found')
+    if (task.status !== 'pending') throw new Error('Only pending tasks can change auto-continue')
+    task.autoContinue = Boolean(enabled)
+    updated = task
+  })
+  if (!updated) throw new Error('Harness task update failed')
+  return { ...updated }
+}
+
+export function updateTask(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  action: HarnessTaskAction,
+  sessionId: string
+): HarnessTask {
+  if (!sessionId.trim()) throw new Error('Session ID is required')
+  let updated: StoredTask | undefined
+  let actor: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    updated = state.tasks.find((task) => task.id === taskId)
+    if (!updated) throw new Error(`Task ${taskId} not found`)
+    if (updated.status === 'cancelled') throw new Error('Cancelled tasks cannot be updated')
+    actor = state.sessions.find((session) => session.id === sessionId)
+    if (actor) actor.lastSeenAt = new Date().toISOString()
+    if (updated.reservedBy && updated.reservedBy !== sessionId) {
+      throw new Error('Task is awaiting its assigned agent connection')
+    }
+    if (action === 'claim') {
+      if (updated.status === 'complete') throw new Error('Completed tasks cannot be claimed')
+      if (updated.claimedBy && updated.claimedBy !== sessionId) {
+        throw new Error(`Task is already claimed by ${updated.claimedBy}`)
+      }
+      updated.status = 'claimed'
+      updated.claimedBy = sessionId
+      updated.reservedBy = null
+    } else if (action === 'complete') {
+      if (updated.claimedBy && updated.claimedBy !== sessionId) {
+        throw new Error(`Task is claimed by ${updated.claimedBy}`)
+      }
+      updated.status = 'complete'
+      updated.claimedBy = sessionId
+      updated.reservedBy = null
+    } else {
+      if (updated.claimedBy && updated.claimedBy !== sessionId) {
+        throw new Error(`Task is claimed by ${updated.claimedBy}`)
+      }
+      updated.status = 'pending'
+      updated.claimedBy = null
+      updated.reservedBy = null
+    }
+  })
+  if (!updated) throw new Error('Task update failed')
+  const eventType: HarnessEventType =
+    action === 'claim' ? 'task_claimed' : action === 'complete' ? 'task_complete' : 'task_claimed'
+  ctx.recordEvent(
+    project,
+    eventType,
+    actor ? { id: actor.id, title: actor.title } : { id: sessionId, title: sessionId },
+    `${action} task ${taskId}`
+  )
+  return updated
+}
+
+/** Human queue action: cancel work that no session has reserved or claimed. */
+export function cancelTask(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  planningWorkItemId: string | null = null
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    updated = state.tasks.find((task) => task.id === taskId)
+    if (!updated) throw new Error(`Task ${taskId} not found`)
+    if (updated.status !== 'pending' || updated.reservedBy) {
+      throw new Error('Only an unreserved queued task can be cancelled')
+    }
+    updated.status = 'cancelled'
+    updated.claimedBy = null
+    updated.reservedBy = null
+    if (planningWorkItemId) updated.planningWorkItemId = planningWorkItemId
+  })
+  if (!updated) throw new Error('Task cancellation failed')
+  ctx.recordEvent(
+    project,
+    'task_cancelled',
+    { id: 'human', title: 'human' },
+    `cancelled task ${taskId}`
+  )
+  return updated
+}
+
+/** Human queue action: persist the exact order of all unreserved queued work. */
+export function reorderPendingTasks(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  orderedTaskIds: string[]
+): HarnessTask[] {
+  if (
+    !Array.isArray(orderedTaskIds) ||
+    orderedTaskIds.some((taskId) => typeof taskId !== 'string' || !taskId.trim())
+  ) {
+    throw new Error('Queue order must contain valid task identifiers')
+  }
+  if (new Set(orderedTaskIds).size !== orderedTaskIds.length) {
+    throw new Error('Queue order contains duplicate task identifiers')
+  }
+  let ordered: StoredTask[] = []
+  ctx.mutate(project, (state) => {
+    const pending = state.tasks.filter(
+      (task) => task.status === 'pending' && task.reservedBy === null
+    )
+    const currentIds = new Set(pending.map((task) => task.id))
+    if (
+      orderedTaskIds.length !== pending.length ||
+      orderedTaskIds.some((taskId) => !currentIds.has(taskId))
+    ) {
+      throw new Error('Queue order must include every unreserved queued task exactly once')
+    }
+    const byId = new Map(pending.map((task) => [task.id, task]))
+    ordered = orderedTaskIds.map((taskId) => byId.get(taskId)!)
+    let pendingIndex = 0
+    state.tasks = state.tasks.map((task) =>
+      task.status === 'pending' && task.reservedBy === null ? ordered[pendingIndex++] : task
+    )
+  })
+  ctx.recordEvent(
+    project,
+    'task_reordered',
+    { id: 'human', title: 'human' },
+    `reordered ${orderedTaskIds.length} queued tasks`
+  )
+  return ordered
+}
+
+/** Human queue action: adjust scheduling priority without changing execution ownership. */
+export function setTaskPriority(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  priority: PlanningPriority,
+  planningWorkItemId: string | null = null
+): HarnessTask {
+  const normalized = requireTaskPriority(priority)
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    updated = state.tasks.find((task) => task.id === taskId)
+    if (!updated) throw new Error(`Task ${taskId} not found`)
+    if (updated.status === 'cancelled') throw new Error('Cancelled task priority cannot be changed')
+    updated.priority = normalized
+    if (planningWorkItemId) updated.planningWorkItemId = planningWorkItemId
+  })
+  if (!updated) throw new Error('Task priority update failed')
+  ctx.recordEvent(
+    project,
+    'task_priority_changed',
+    { id: 'human', title: 'human' },
+    `set task ${taskId} priority to ${normalized}`
+  )
+  return updated
+}
+
+/** Emergency override: releases a claimed task regardless of who claimed it. */
+export function forceReleaseTask(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    updated = state.tasks.find((task) => task.id === taskId)
+    if (!updated) throw new Error(`Task ${taskId} not found`)
+    updated.status = 'pending'
+    updated.claimedBy = null
+    updated.reservedBy = null
+  })
+  if (!updated) throw new Error('Task update failed')
+  ctx.recordEvent(
+    project,
+    'task_claimed',
+    { id: 'human', title: 'human' },
+    `force-release task ${taskId}`
+  )
+  return updated
+}

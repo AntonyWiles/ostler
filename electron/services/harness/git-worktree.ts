@@ -1,0 +1,738 @@
+import * as fs from 'fs'
+import * as path from 'path'
+import simpleGit from 'simple-git'
+import type {
+  HarnessMergeReviewWorkspace,
+  HarnessSession,
+  HarnessSessionDiff,
+  HarnessWorkspace,
+  NexusWorkspaceComparison,
+  WatchedProject
+} from '@shared/nexus-api'
+import { isWithinRoot, pathsEqual } from '../../paths'
+import { labelPathLowIntegrity } from '../sandbox-service'
+import { writeCommitHook } from '../harness-commit-hook'
+import type { HarnessContext } from './context'
+import {
+  emptyState,
+  isNexusSessionBranch,
+  parseWorktreeListing,
+  requireSession,
+  toSession,
+  type HumanCheckoutFreshness,
+  type StoredSession
+} from './types'
+import { settleSessionTasks } from './sessions'
+
+/**
+ * Provisions an isolated Git branch + worktree for a new session, forked from
+ * the project's current HEAD. Returns null (not an error) when the project
+ * isn't a Git repo — the harness still works for coordination-only use.
+ * This is the one deliberate exception to "project Git is read-only": it only
+ * ever creates a new `nexus/session/*` branch and a worktree living under the
+ * Nexus data directory, never touches the human's own checked-out branch,
+ * index, or working tree.
+ */
+export async function provisionWorkspace(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<HarnessWorkspace | null> {
+  const sourceGit = simpleGit(project.path)
+  let isRepo = false
+  try {
+    isRepo = await sourceGit.checkIsRepo()
+  } catch {
+    isRepo = false
+  }
+  if (!isRepo) return null
+
+  const controlPath = await ensureControlRepository(ctx, project)
+  const git = simpleGit(controlPath)
+  await assertAgentStartSafe(project, controlPath)
+  const baseBranch = 'nexus/control'
+  const baseCommit = (await git.revparse(['HEAD'])).trim()
+
+  const slot = ctx.claimWorkspaceSlot(project, sessionId)
+  const branchName = `nexus/session/${sessionId}`
+  fs.mkdirSync(path.dirname(slot.worktreePath), { recursive: true })
+  try {
+    await git.raw(['worktree', 'add', slot.worktreePath, '-b', branchName, baseBranch])
+  } catch (error) {
+    ctx.releaseWorkspaceSlot(project, slot.slotId)
+    throw new Error(
+      `Failed to provision a session workspace: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+
+  try {
+    ctx.syncCommitRules(project)
+    const hooksPath = ctx.commitHooksDir(project.id, sessionId)
+    const validatorPath = ctx.commitValidatorPath(project.id, sessionId)
+    writeCommitHook(hooksPath, validatorPath, ctx.commitRulesPath(project.id), process.execPath)
+    // Linked worktrees otherwise share the control repository's hook path.
+    // Make this setting worktree-specific so Nexus's own integration commits
+    // and every other session keep their own policy hook.
+    await git.raw(['config', '--local', 'extensions.worktreeConfig', 'true'])
+    await simpleGit(slot.worktreePath, {
+      unsafe: { allowUnsafeHooksPath: true }
+    }).raw(['config', '--worktree', 'core.hooksPath', hooksPath])
+  } catch (error) {
+    // A policy is an enforcement boundary, not an optional enhancement. Do
+    // not hand an agent a workspace when the pre-commit gate could not be
+    // installed.
+    try {
+      await git.raw(['worktree', 'remove', slot.worktreePath, '--force'])
+      await git.raw(['branch', '-D', branchName])
+    } catch {
+      // Preserve the original hook-installation error below.
+    }
+    ctx.releaseWorkspaceSlot(project, slot.slotId)
+    const thrownMessage = (error as { message?: unknown } | null)?.message
+    const message = thrownMessage === undefined ? String(error) : String(thrownMessage)
+    throw new Error(`Failed to install the agent commit policy: ${message}`)
+  }
+
+  // Best-effort: a workspace is fully usable without this label, it just
+  // means the OS write boundary (docs/proposals/spike-a1-low-integrity.md)
+  // isn't active for it. A labeling failure shouldn't block session start.
+  try {
+    await labelPathLowIntegrity(slot.worktreePath)
+  } catch (error) {
+    console.warn(
+      `[HarnessService] Failed to label workspace as Low integrity (${slot.worktreePath}): ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+
+  return {
+    branchName,
+    worktreePath: slot.worktreePath,
+    baseBranch,
+    baseCommit,
+    slotId: slot.slotId
+  }
+}
+
+/**
+ * Creates the Nexus-owned control checkout once. It is a separate Git
+ * repository, so `nexus/*` refs and worktree registrations cannot appear in
+ * the user's checkout. Its origin is removed immediately: session processes
+ * inherit no remote capable of pushing the user's default branch.
+ */
+export async function ensureControlRepository(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<string> {
+  const controlPath = ctx.controlDir(project.id)
+  try {
+    if (fs.existsSync(controlPath) && (await simpleGit(controlPath).checkIsRepo()))
+      return controlPath
+  } catch {
+    // A partial clone is never safe to reuse. It is wholly inside Nexus data.
+    fs.rmSync(controlPath, { recursive: true, force: true })
+  }
+
+  const sourceGit = simpleGit(project.path)
+  const sourceBranch = (await sourceGit.branch()).current
+  if (!sourceBranch) throw new Error('Cannot create Nexus workspace from a detached project HEAD')
+  let sourceRemoteUrl: string | null = null
+  try {
+    sourceRemoteUrl = (await sourceGit.raw(['remote', 'get-url', 'origin'])).trim() || null
+  } catch {
+    // Local-only repositories remain usable; they simply have no comparison remote.
+  }
+
+  fs.mkdirSync(path.dirname(controlPath), { recursive: true })
+  await simpleGit().clone(project.path, controlPath)
+  const createdGit = simpleGit(controlPath)
+  try {
+    await createdGit.remote(['remove', 'origin'])
+  } catch {
+    // A clone without origin is already in the intended safe state.
+  }
+  await createdGit.raw(['branch', '-M', 'nexus/control'])
+  ctx.saveRepositoryMetadata(project.id, {
+    sourceRemoteUrl,
+    sourceBranch,
+    createdAt: new Date().toISOString()
+  })
+  return controlPath
+}
+
+export async function readHumanCheckoutFreshness(
+  project: WatchedProject,
+  controlPath: string
+): Promise<HumanCheckoutFreshness> {
+  const humanGit = simpleGit(project.path)
+  const controlGit = simpleGit(controlPath)
+  const branch = (await humanGit.branch()).current
+  if (!branch)
+    throw new Error('The human checkout is detached; check out a branch before starting agents.')
+  const [commit, status] = await Promise.all([humanGit.revparse(['HEAD']), humanGit.status()])
+  const humanRef = `refs/remotes/nexus-human/${branch}`
+  await controlGit.fetch([project.path, `+refs/heads/${branch}:${humanRef}`])
+  const counts = await controlGit.raw([
+    'rev-list',
+    '--left-right',
+    '--count',
+    `nexus/control...${humanRef}`
+  ])
+  const [controlAheadText, humanAheadText] = counts.trim().split(/\s+/)
+  const controlAhead = Number(controlAheadText) || 0
+  const humanAhead = Number(humanAheadText) || 0
+  const relationship =
+    controlAhead === 0 && humanAhead === 0
+      ? 'equal'
+      : controlAhead > 0 && humanAhead > 0
+        ? 'diverged'
+        : humanAhead > 0
+          ? 'human-ahead'
+          : 'control-ahead'
+  const dirty = !status.isClean()
+  const agentStartMessage = dirty
+    ? 'The human checkout has uncommitted changes. Commit or stash them; Nexus never gives uncommitted human work to agents.'
+    : relationship === 'human-ahead' || relationship === 'diverged'
+      ? 'The human checkout contains committed work missing from Nexus control. Import it into the private control workspace before starting an agent.'
+      : null
+  return {
+    branch,
+    commit: commit.trim(),
+    dirty,
+    relationship,
+    agentStartAllowed: agentStartMessage === null,
+    agentStartMessage
+  }
+}
+
+export async function assertAgentStartSafe(
+  project: WatchedProject,
+  controlPath: string
+): Promise<void> {
+  const freshness = await readHumanCheckoutFreshness(project, controlPath)
+  if (!freshness.agentStartAllowed) throw new Error(freshness.agentStartMessage!)
+}
+
+/**
+ * Human-confirmed only: imports committed work from the watched checkout into
+ * Nexus control. The source checkout is read-only throughout this operation.
+ */
+export async function importHumanCheckoutIntoControl(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<NexusWorkspaceComparison> {
+  const controlPath = await ensureControlRepository(ctx, project)
+  const freshness = await readHumanCheckoutFreshness(project, controlPath)
+  if (freshness.dirty) {
+    throw new Error(
+      'Commit or stash the human checkout first. Nexus will not import uncommitted changes.'
+    )
+  }
+  if (freshness.relationship === 'equal') {
+    return getWorkspaceComparison(ctx, project)
+  }
+  const controlGit = simpleGit(controlPath)
+  if (!(await controlGit.status()).isClean()) {
+    throw new Error(
+      'Nexus private control has uncommitted changes and cannot safely import human work.'
+    )
+  }
+  const importRef = `refs/remotes/nexus-human/${freshness.branch}`
+  await controlGit.fetch([project.path, `+refs/heads/${freshness.branch}:${importRef}`])
+  if (freshness.relationship === 'control-ahead') {
+    await removeRedundantHumanImport(
+      ctx,
+      project,
+      controlGit,
+      importRef,
+      freshness.branch,
+      freshness.commit
+    )
+    return getWorkspaceComparison(ctx, project)
+  }
+  try {
+    const controlIsAncestorOfHuman = await isAncestor(controlGit, 'nexus/control', importRef)
+    if (controlIsAncestorOfHuman) {
+      // A fast-forward keeps control on the exact human commit.  Using
+      // --no-ff here used to create a content-identical merge commit, which
+      // made the monitor permanently show "1 ahead" after an import.
+      await controlGit.merge(['--ff-only', importRef])
+    } else {
+      await controlGit.merge([
+        '--no-ff',
+        importRef,
+        '-m',
+        `Import human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`
+      ])
+    }
+  } catch (error) {
+    try {
+      await controlGit.raw(['merge', '--abort'])
+    } catch {
+      // A failed pre-merge has nothing to abort.
+    }
+    throw new Error(
+      `Human-work import conflicts with Nexus control and was aborted. Your checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
+    )
+  }
+  return getWorkspaceComparison(ctx, project)
+}
+
+export async function isAncestor(
+  git: ReturnType<typeof simpleGit>,
+  ancestor: string,
+  descendant: string
+): Promise<boolean> {
+  try {
+    await git.raw(['merge-base', '--is-ancestor', ancestor, descendant])
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Removes the old, no-op merge shape created by versions that forced --no-ff
+ * during a fast-forward human import.  This is deliberately narrow: it only
+ * rewrites the private control branch when its sole extra commit is that
+ * synthetic import and it has the same tree as the human commit.
+ */
+export async function removeRedundantHumanImport(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  git: ReturnType<typeof simpleGit>,
+  humanRef: string,
+  humanBranch: string,
+  humanCommit: string
+): Promise<void> {
+  const controlCommit = (await git.revparse(['nexus/control'])).trim()
+  const state = ctx.loadState(project.id)
+  if (state?.sessions.some((session) => session.workspace?.baseCommit === controlCommit)) return
+
+  const [aheadText, behindText] = (
+    await git.raw(['rev-list', '--left-right', '--count', `nexus/control...${humanRef}`])
+  )
+    .trim()
+    .split(/\s+/)
+  if (Number(aheadText) !== 1 || Number(behindText) !== 0) return
+
+  const [parentsText, subject, controlTree, humanTree] = await Promise.all([
+    git.raw(['show', '-s', '--format=%P', 'nexus/control']),
+    git.raw(['show', '-s', '--format=%s', 'nexus/control']),
+    git.revparse(['nexus/control^{tree}']),
+    git.revparse([`${humanRef}^{tree}`])
+  ])
+  const parents = parentsText.trim().split(/\s+/).filter(Boolean)
+  const expectedSubject = `Import human checkout: ${humanBranch} (${humanCommit.slice(0, 8)})`
+  const isSyntheticImport =
+    parents.length === 2 &&
+    parents.includes(humanCommit) &&
+    subject.trim() === expectedSubject &&
+    controlTree.trim() === humanTree.trim()
+  if (!isSyntheticImport) return
+
+  await git.reset(['--hard', humanRef])
+}
+
+/** Fetches origin only into the private control repository and never pushes. */
+export async function getWorkspaceComparison(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<NexusWorkspaceComparison> {
+  let controlPath: string
+  try {
+    controlPath = await ensureControlRepository(ctx, project)
+  } catch (error) {
+    return unavailableComparison(error, null)
+  }
+  const metadata = ctx.loadRepositoryMetadata(project.id)
+  if (!metadata?.sourceRemoteUrl) {
+    return unavailableComparison('This project has no origin remote to compare.', controlPath)
+  }
+
+  const git = simpleGit(controlPath)
+  const remoteRef = `refs/remotes/nexus-origin/${metadata.sourceBranch}`
+  try {
+    const human = await readHumanCheckoutFreshness(project, controlPath)
+    await git.fetch([
+      '--no-tags',
+      metadata.sourceRemoteUrl,
+      `+refs/heads/${metadata.sourceBranch}:${remoteRef}`
+    ])
+    const controlCommit = (await git.revparse(['nexus/control'])).trim()
+    const originCommit = (await git.revparse([remoteRef])).trim()
+    const [aheadText, behindText] = (
+      await git.raw(['rev-list', '--left-right', '--count', `nexus/control...${remoteRef}`])
+    )
+      .trim()
+      .split(/\s+/)
+    const ahead = Number(aheadText) || 0
+    const behind = Number(behindText) || 0
+    const relationship =
+      ahead === 0 && behind === 0
+        ? 'equal'
+        : ahead > 0 && behind > 0
+          ? 'diverged'
+          : ahead > 0
+            ? 'ahead'
+            : 'behind'
+    const changedFiles = Number(
+      (await git.raw(['diff', '--name-only', 'nexus/control', remoteRef]))
+        .split(/\r?\n/)
+        .filter(Boolean).length
+    )
+    const history = ctx.loadComparisonHistory(project.id)
+    const checkedAt = new Date().toISOString()
+    if (relationship === 'equal') history.lastEqualAt = checkedAt
+    history.checkedAt = checkedAt
+    ctx.saveComparisonHistory(project.id, history)
+    return {
+      available: true,
+      controlPath,
+      controlBranch: 'nexus/control',
+      controlCommit,
+      originBranch: metadata.sourceBranch,
+      originCommit,
+      relationship,
+      ahead,
+      behind,
+      changedFiles,
+      lastEqualAt: history.lastEqualAt,
+      checkedAt,
+      message: null,
+      humanBranch: human.branch,
+      humanCommit: human.commit,
+      humanWorkingTreeDirty: human.dirty,
+      humanRelationship: human.relationship,
+      agentStartAllowed: human.agentStartAllowed,
+      agentStartMessage: human.agentStartMessage
+    }
+  } catch (error) {
+    return unavailableComparison(error, controlPath)
+  }
+}
+
+export function unavailableComparison(
+  error: unknown,
+  controlPath: string | null
+): NexusWorkspaceComparison {
+  return {
+    available: false,
+    controlPath,
+    controlBranch: null,
+    controlCommit: null,
+    originBranch: null,
+    originCommit: null,
+    relationship: 'unavailable',
+    ahead: 0,
+    behind: 0,
+    changedFiles: 0,
+    lastEqualAt: null,
+    checkedAt: null,
+    message: error instanceof Error ? error.message : String(error),
+    humanBranch: null,
+    humanCommit: null,
+    humanWorkingTreeDirty: false,
+    humanRelationship: 'unavailable',
+    agentStartAllowed: false,
+    agentStartMessage: 'Workspace freshness could not be verified.'
+  }
+}
+
+/**
+ * Read-only: the changes in a session workspace. The comparison begins at
+ * the merge-base so it remains accurate if the base branch moves; using the
+ * worktree also includes an agent's uncommitted changes in the live preview.
+ */
+export async function getSessionDiff(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<HarnessSessionDiff> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) {
+    throw new Error('This session has no workspace to diff (the project is not a Git repo)')
+  }
+  const { branchName, baseBranch, worktreePath } = session.workspace
+
+  const worktreeGit = simpleGit(worktreePath)
+  const mergeBase = (await worktreeGit.raw(['merge-base', baseBranch, branchName])).trim()
+  const summary = await worktreeGit.diffSummary([mergeBase])
+  // This is intentionally a bounded, read-only preview. Full diffs can be
+  // arbitrarily large and should not make the renderer unresponsive.
+  const patchLimit = 200_000
+  const rawPatch = await worktreeGit.raw(['diff', '--no-ext-diff', '--unified=3', mergeBase])
+  const patchTruncated = rawPatch.length > patchLimit
+
+  return {
+    branchName,
+    baseBranch,
+    filesChanged: summary.files.length,
+    insertions: summary.insertions,
+    deletions: summary.deletions,
+    files: summary.files.map((file) =>
+      file.binary
+        ? { path: file.file, insertions: 0, deletions: 0, binary: true }
+        : {
+            path: file.file,
+            insertions: file.insertions,
+            deletions: file.deletions,
+            binary: false
+          }
+    ),
+    patch: patchTruncated ? rawPatch.slice(0, patchLimit) : rawPatch,
+    patchTruncated
+  }
+}
+
+/**
+ * Human-confirmed recovery: reproduce a merge conflict in a separate Nexus
+ * worktree. The watched project's branch is never checked out, merged, or
+ * modified by this method; the agent branch also remains untouched.
+ */
+export async function prepareMergeReview(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<HarnessMergeReviewWorkspace> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) throw new Error('This session has no Git workspace to review')
+  const { branchName, baseBranch } = session.workspace
+  const reviewBranch = `nexus/merge-review/${sessionId}`
+  const reviewPath = ctx.mergeReviewDir(project.id, sessionId)
+  const git = simpleGit(await ensureControlRepository(ctx, project))
+
+  if (!fs.existsSync(reviewPath)) {
+    fs.mkdirSync(path.dirname(reviewPath), { recursive: true })
+    await git.raw(['worktree', 'add', reviewPath, '-b', reviewBranch, baseBranch])
+    const reviewGit = simpleGit(reviewPath)
+    try {
+      await reviewGit.merge(['--no-commit', '--no-ff', branchName])
+    } catch {
+      // Expected for a conflict. Leave it intact in this isolated worktree.
+    }
+  }
+  const reviewGit = simpleGit(reviewPath)
+  const conflictFiles = (await reviewGit.raw(['diff', '--name-only', '--diff-filter=U']))
+    .split(/\r?\n/)
+    .map((file) => file.trim())
+    .filter(Boolean)
+  return { branchName: reviewBranch, worktreePath: reviewPath, conflictFiles }
+}
+
+/**
+ * Human-confirmed: merges only into Nexus's private `nexus/control`
+ * integration branch. The watched checkout is never merged or modified.
+ */
+export async function mergeSessionWorkspace(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<HarnessSession> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) {
+    throw new Error('This session has no workspace to merge (the project is not a Git repo)')
+  }
+  const { branchName, worktreePath, baseBranch, slotId } = session.workspace
+
+  const git = simpleGit(await ensureControlRepository(ctx, project))
+  const status = await git.status()
+  if (!status.isClean()) {
+    throw new Error(`Cannot merge: Nexus's private control workspace has uncommitted changes.`)
+  }
+  const currentBranch = (await git.branch()).current
+  if (currentBranch !== baseBranch) {
+    throw new Error(
+      `Cannot merge: Nexus's control checkout is on "${currentBranch}", expected "${baseBranch}".`
+    )
+  }
+
+  try {
+    await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
+  } catch (error) {
+    try {
+      await git.raw(['merge', '--abort'])
+    } catch {
+      // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
+    }
+    throw new Error(
+      `Merge conflict bringing "${branchName}" into private "${baseBranch}" - aborted automatically; your project checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
+    )
+  }
+
+  // Before the session's own worktree, so a review copy still holding the
+  // session branch checked out cannot block removing it.
+  await discardMergeReview(ctx, project, sessionId)
+  await removeWorktreeAndBranch(git, worktreePath, branchName)
+  ctx.releaseWorkspaceSlot(project, slotId)
+
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (next) => {
+    updated = requireSession(next, sessionId)
+    updated.status = 'done'
+    updated.statusNote = `Merged into ${baseBranch}`
+    updated.lastUpdate = new Date().toISOString()
+    settleSessionTasks(next, sessionId, 'complete')
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(
+    project,
+    'session_end',
+    updated,
+    `Merged session "${updated.title}" into ${baseBranch}`
+  )
+  return toSession(updated)
+}
+
+/**
+ * Human-confirmed: discards a session's branch and worktree without
+ * merging anything. Nothing the agent did ever reaches the watched project.
+ */
+export async function discardSessionWorkspace(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<HarnessSession> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) {
+    throw new Error('This session has no workspace to discard (the project is not a Git repo)')
+  }
+  const { branchName, worktreePath, slotId } = session.workspace
+
+  const git = simpleGit(await ensureControlRepository(ctx, project))
+  await discardMergeReview(ctx, project, sessionId)
+  await removeWorktreeAndBranch(git, worktreePath, branchName)
+  ctx.releaseWorkspaceSlot(project, slotId)
+
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (next) => {
+    updated = requireSession(next, sessionId)
+    updated.status = 'done'
+    updated.statusNote = 'Discarded'
+    updated.lastUpdate = new Date().toISOString()
+    settleSessionTasks(next, sessionId, 'release')
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(project, 'session_end', updated, `Discarded session "${updated.title}"`)
+  return toSession(updated)
+}
+
+export async function removeWorktreeAndBranch(
+  git: ReturnType<typeof simpleGit>,
+  worktreePath: string,
+  branchName: string
+): Promise<void> {
+  try {
+    await git.raw(['worktree', 'remove', worktreePath, '--force'])
+  } catch (error) {
+    throw new Error(
+      `Failed to remove the session's worktree: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+  try {
+    await git.raw(['branch', '-D', branchName])
+  } catch {
+    // The branch may already be gone (e.g. worktree remove pruned it on some git versions) - not fatal.
+  }
+}
+
+/**
+ * Tears down the scratch worktree `prepareMergeReview` may have left behind
+ * for this session. Both the worktree and its `nexus/merge-review/*` branch
+ * are pure scratch - a copy of the base branch carrying an uncommitted merge
+ * attempt - so discarding them loses nothing the user authored. Best-effort:
+ * a session's merge or discard must not fail because its throwaway review
+ * copy could not be cleaned up.
+ */
+export async function discardMergeReview(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<void> {
+  const reviewPath = ctx.mergeReviewDir(project.id, sessionId)
+  if (!fs.existsSync(reviewPath)) return
+  const controlPath = ctx.controlDir(project.id)
+  if (!fs.existsSync(controlPath)) return
+  const git = simpleGit(controlPath)
+  try {
+    await git.raw(['worktree', 'remove', reviewPath, '--force'])
+  } catch (error) {
+    console.warn(
+      `[HarnessService] Failed to remove merge-review worktree (${reviewPath}): ${error instanceof Error ? error.message : String(error)}`
+    )
+    return
+  }
+  try {
+    await git.raw(['branch', '-D', `nexus/merge-review/${sessionId}`])
+  } catch {
+    // Already pruned along with the worktree on some git versions - not fatal.
+  }
+}
+
+/**
+ * Unregisters every worktree this service placed under NEXUS_USER_DATA from
+ * `project`'s Git repository, then prunes registrations whose directories
+ * are already gone. Called when a project leaves Nexus: without it the
+ * project keeps `.git/worktrees` entries pointing into a data directory
+ * Nexus no longer tracks, which `git worktree list` then reports forever.
+ *
+ * Derived from `git worktree list` rather than from stored state, so it also
+ * cleans up after a data directory that was moved, wiped, or re-keyed - the
+ * exact case where stored state can no longer name what it created.
+ *
+ * Branches are deliberately left alone. A `nexus/session/*` branch lives in
+ * the user's own repository and may carry commits an agent authored; those
+ * are only deleted by an explicit merge or discard. Returns the branch names
+ * left behind so callers can tell the user where that work went.
+ */
+export async function releaseProjectWorktrees(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<string[]> {
+  const controlPath = ctx.controlDir(project.id)
+  if (!fs.existsSync(controlPath)) return []
+  const git = simpleGit(controlPath)
+  try {
+    if (!(await git.checkIsRepo())) return []
+  } catch {
+    return []
+  }
+
+  const retainedBranches: string[] = []
+  let listing: string
+  try {
+    listing = await git.raw(['worktree', 'list', '--porcelain'])
+  } catch {
+    return []
+  }
+
+  for (const entry of parseWorktreeListing(listing)) {
+    // Never the project's own checkout, whatever else is true of it.
+    if (pathsEqual(entry.worktreePath, controlPath)) continue
+    // A `nexus/*` branch is Nexus-created by construction, so it identifies
+    // our worktrees even when they were provisioned by a data directory
+    // this instance knows nothing about. The root check additionally covers
+    // a worktree of ours left detached or on a renamed branch.
+    const isOurs =
+      isNexusSessionBranch(entry.branchName) || isWithinRoot(entry.worktreePath, ctx.root)
+    if (!isOurs) continue
+    try {
+      await git.raw(['worktree', 'remove', entry.worktreePath, '--force'])
+      if (entry.branchName) retainedBranches.push(entry.branchName)
+    } catch (error) {
+      console.warn(
+        `[HarnessService] Failed to remove worktree (${entry.worktreePath}): ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+  }
+
+  try {
+    await git.raw(['worktree', 'prune'])
+  } catch {
+    // Pruning is a tidy-up over the removals above, not a correctness step.
+  }
+  return retainedBranches
+}

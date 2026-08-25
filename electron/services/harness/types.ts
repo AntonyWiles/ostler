@@ -1,0 +1,267 @@
+import * as path from 'path'
+import { randomBytes } from 'crypto'
+import type {
+  HarnessFilePresence,
+  HarnessQuestion,
+  HarnessReport,
+  HarnessRecoveryRecord,
+  HarnessSession,
+  HarnessSnapshot,
+  PlanningPriority,
+  WatchedProject
+} from '@shared/nexus-api'
+
+export interface StoredSession extends Omit<HarnessSession, 'blocked'> {
+  status: 'active' | 'done' | 'blocked'
+  overview: string
+  assignedTaskId: string | null
+}
+
+export function generateSessionToken(): string {
+  return randomBytes(24).toString('hex')
+}
+
+export type StoredQuestion = HarnessQuestion
+
+export interface StoredTask {
+  id: string
+  title: string
+  details: string
+  status: 'pending' | 'claimed' | 'complete' | 'cancelled'
+  claimedBy: string | null
+  reservedBy: string | null
+  priority: PlanningPriority
+  planningWorkItemId: string | null
+  autoContinue: boolean
+}
+
+/**
+ * A slot is a stable, reusable worktree path - not tied to any one session.
+ * `git worktree add`/`remove` cycle through the same path across many
+ * sessions over time, so an agent's tool only ever sees a small, fixed set
+ * of directories per project instead of a brand-new never-before-seen path
+ * every session (which would trigger a "trust this folder?" prompt every
+ * single time).
+ */
+export interface StoredWorkspaceSlot {
+  slotId: string
+  worktreePath: string
+  sessionId: string | null
+}
+
+/** Private control-repository provenance. Never stored in a watched project. */
+export interface NexusRepositoryMetadata {
+  sourceRemoteUrl: string | null
+  sourceBranch: string
+  createdAt: string
+}
+
+export interface HumanCheckoutFreshness {
+  branch: string
+  commit: string
+  dirty: boolean
+  relationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged'
+  agentStartAllowed: boolean
+  agentStartMessage: string | null
+}
+
+export interface StoredHarnessState {
+  version: 1
+  updatedAt: string
+  sessions: StoredSession[]
+  tasks: StoredTask[]
+  filePresence: HarnessFilePresence[]
+  questions: StoredQuestion[]
+  snapshots: HarnessSnapshot[]
+  recoveryRecords: HarnessRecoveryRecord[]
+  workspaceSlots: StoredWorkspaceSlot[]
+  watcherRunning: boolean
+}
+
+export interface MonitorState {
+  interval: NodeJS.Timeout | null
+  lastState: import('@shared/nexus-api').HarnessProjectState | null
+  options: HarnessAutomationOptions
+  lastReport: HarnessReport
+}
+
+export type HarnessFilePresenceAction = 'checkout' | 'lock' | 'clear'
+export type HarnessTaskAction = 'claim' | 'release' | 'complete'
+
+export interface HarnessAutomationOptions {
+  pollIntervalMs: number
+  reportIntervalMs: number
+  staleSessionThresholdMs: number
+  reportRetentionDays: number
+}
+
+export const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
+  pollIntervalMs: 10000,
+  reportIntervalMs: 60000,
+  staleSessionThresholdMs: 30 * 60 * 1000,
+  reportRetentionDays: 30
+}
+
+/**
+ * How many concurrent session workspaces a single project can have. Caps
+ * how many distinct worktree paths ever exist per project, which is exactly
+ * what keeps the "trust this folder" problem bounded - an agent tool only
+ * ever has to trust this many directories, ever, no matter how many
+ * sessions run against the project over its lifetime.
+ */
+export const DEFAULT_MAX_WORKSPACE_SLOTS = 4
+export const TASK_PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
+
+export function emptyState(): StoredHarnessState {
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    sessions: [],
+    tasks: [],
+    filePresence: [],
+    questions: [],
+    snapshots: [],
+    recoveryRecords: [],
+    workspaceSlots: [],
+    watcherRunning: false
+  }
+}
+
+export function requireSession(state: StoredHarnessState, sessionId: string): StoredSession {
+  const session = state.sessions.find((item) => item.id === sessionId)
+  if (!session) throw new Error(`Session ${sessionId} not found`)
+  return session
+}
+
+export function requireTaskPriority(priority: PlanningPriority): PlanningPriority {
+  if (!TASK_PRIORITIES.includes(priority)) throw new Error('Invalid task priority')
+  return priority
+}
+
+export function toSession(session: StoredSession): HarnessSession {
+  return {
+    id: session.id,
+    title: session.title,
+    startedAt: session.startedAt,
+    lastUpdate: session.lastUpdate,
+    statusNote: session.statusNote,
+    status: session.status,
+    blocked: session.status === 'blocked',
+    workspace: session.workspace,
+    token: session.token,
+    lastSeenAt: session.lastSeenAt
+  }
+}
+
+export function reviewSessionsAwaitingDecision(state: StoredHarnessState): StoredSession[] {
+  return state.sessions.filter(
+    (session) =>
+      session.status === 'done' &&
+      session.workspace !== null &&
+      state.workspaceSlots.some(
+        (slot) => slot.slotId === session.workspace!.slotId && slot.sessionId === session.id
+      )
+  )
+}
+
+export function normalizeRelativePath(relativePath: string): string {
+  const normalized = path.normalize(relativePath.trim()).replaceAll('\\', '/')
+  if (
+    !normalized ||
+    normalized === '.' ||
+    path.isAbsolute(relativePath) ||
+    normalized.startsWith('../')
+  ) {
+    throw new Error('A relative project file path is required')
+  }
+  return normalized
+}
+
+export function resolveProjectFile(project: WatchedProject, relativePath: string): string {
+  const target = path.resolve(project.path, relativePath)
+  const root = path.resolve(project.path)
+  if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
+    throw new Error('Path is outside the watched project')
+  }
+  return target
+}
+
+export interface GitWorktreeEntry {
+  worktreePath: string
+  branchName: string | null
+}
+
+/**
+ * Parses `git worktree list --porcelain`: blank-line-separated records that
+ * open with `worktree <path>` and carry either `branch refs/heads/<name>` or
+ * a bare `detached`. Written against the porcelain form specifically because
+ * the human-readable one cannot be parsed safely - it separates columns with
+ * spaces that also occur in paths and branch names.
+ */
+export function parseWorktreeListing(listing: string): GitWorktreeEntry[] {
+  const entries: GitWorktreeEntry[] = []
+  let current: GitWorktreeEntry | null = null
+
+  for (const rawLine of listing.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) {
+      if (current) entries.push(current)
+      current = null
+      continue
+    }
+    if (line.startsWith('worktree ')) {
+      if (current) entries.push(current)
+      current = { worktreePath: line.slice('worktree '.length).trim(), branchName: null }
+      continue
+    }
+    if (current && line.startsWith('branch ')) {
+      current.branchName = line
+        .slice('branch '.length)
+        .trim()
+        .replace(/^refs\/heads\//, '')
+    }
+  }
+  if (current) entries.push(current)
+  return entries.filter((entry) => entry.worktreePath.length > 0)
+}
+
+/** True for the branch names `provisionWorkspace`/`prepareMergeReview` create. */
+export function isNexusSessionBranch(branchName: string | null): boolean {
+  if (!branchName) return false
+  return branchName.startsWith('nexus/session/') || branchName.startsWith('nexus/merge-review/')
+}
+
+export function formatHarnessReportMarkdown(report: HarnessReport, projectName: string): string {
+  const metricRows = [
+    ['Health', report.healthStatus],
+    ['Active sessions', report.metrics.activeSessions],
+    ['Stale sessions', report.metrics.staleSessions],
+    ['Pending tasks', report.metrics.pendingTasks],
+    ['Claimed tasks', report.metrics.claimedTasks],
+    ['Completed tasks', report.metrics.completedTasks],
+    ['Checked out files', report.metrics.checkedOutFiles],
+    ['Locked files', report.metrics.lockedFiles],
+    ['Snapshots', report.metrics.snapshots],
+    ['Recovery exports', report.metrics.recoveryExports],
+    ['Events (24h)', report.metrics.recentEvents],
+    ['Pending agent questions', report.metrics.pendingQuestions]
+  ]
+    .map(([label, value]) => `| ${label} | ${value} |`)
+    .join('\n')
+  const alerts = report.alerts.length
+    ? report.alerts
+        .map((alert) => `- **${alert.severity.toUpperCase()} — ${alert.title}:** ${alert.detail}`)
+        .join('\n')
+    : '- None'
+  const events = report.recentEvents.length
+    ? report.recentEvents
+        .slice(0, 20)
+        .map(
+          (event) =>
+            `- ${new Date(event.timestamp).toISOString()} — ${event.eventType}: ${event.details}`
+        )
+        .join('\n')
+    : '- None'
+
+  return `# Nexus Harness Report — ${projectName}\n\nGenerated: ${report.generatedAt}\nWindow: ${report.windowStart} to ${report.windowEnd}\n\n${report.summary}\n\n## Metrics\n\n| Metric | Value |\n| --- | ---: |\n${metricRows}\n\n## Alerts\n\n${alerts}\n\n## Recent events\n\n${events}\n`
+}

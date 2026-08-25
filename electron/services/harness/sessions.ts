@@ -1,0 +1,336 @@
+import { randomUUID } from 'crypto'
+import type {
+  HarnessSession,
+  HarnessTask,
+  SessionTranscriptEntry,
+  WatchedProject
+} from '@shared/nexus-api'
+import type { HarnessContext } from './context'
+import {
+  emptyState,
+  generateSessionToken,
+  requireSession,
+  toSession,
+  type StoredHarnessState,
+  type StoredSession,
+  type StoredTask
+} from './types'
+import { provisionWorkspace } from './git-worktree'
+
+export async function startSession(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  title: string,
+  overview: string
+): Promise<HarnessSession> {
+  const id = randomUUID()
+  return createSession(ctx, project, id, title, overview)
+}
+
+/** Starts a session and reserves one queued task until that session connects. */
+export async function startSessionForTask(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string
+): Promise<HarnessSession> {
+  const id = randomUUID()
+  let task: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    task = state.tasks.find((item) => item.id === taskId)
+    if (!task) throw new Error(`Task ${taskId} not found`)
+    if (task.status !== 'pending' || task.reservedBy)
+      throw new Error(`Task "${task.title}" is no longer available to start`)
+    task.reservedBy = id
+  })
+
+  if (!task) throw new Error('Task reservation failed')
+  try {
+    return await createSession(ctx, project, id, task.title, task.details, task.id)
+  } catch (error) {
+    // Provisioning can fail, so do not strand a task reserved by a session
+    // that was never created.
+    ctx.mutate(project, (state) => {
+      const reserved = state.tasks.find((item) => item.id === task!.id)
+      if (reserved?.reservedBy === id) reserved.reservedBy = null
+    })
+    throw error
+  }
+}
+
+/** Backwards-compatible shorthand used by direct harness clients. */
+export async function startTaskSession(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string
+): Promise<HarnessSession> {
+  return startSessionForTask(ctx, project, taskId)
+}
+
+export async function createSession(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  id: string,
+  title: string,
+  overview: string,
+  assignedTaskId: string | null = null
+): Promise<HarnessSession> {
+  // A title is a nicety for the human-facing session list, not a
+  // precondition for starting - the one-click "New agent session" flow
+  // never asks for one, so a blank title falls back to something
+  // recognizable instead of failing.
+  const cleanTitle = title.trim() || `Agent session ${id.slice(0, 8)}`
+  const workspace = await provisionWorkspace(ctx, project, id)
+  const now = new Date().toISOString()
+  const session: StoredSession = {
+    id,
+    title: cleanTitle,
+    overview: overview.trim(),
+    startedAt: now,
+    lastUpdate: now,
+    statusNote: '',
+    status: 'active',
+    assignedTaskId,
+    workspace,
+    token: generateSessionToken(),
+    lastSeenAt: null
+  }
+  ctx.mutate(project, (state) => state.sessions.push(session))
+  ctx.recordEvent(
+    project,
+    'session_start',
+    session,
+    workspace
+      ? `Started session: ${session.title} (branch ${workspace.branchName})`
+      : `Started session: ${session.title}`
+  )
+  return toSession(session)
+}
+
+/**
+ * Authenticates a bearer token against a project: either the project's
+ * shared `harnessToken` (the legacy bootstrap credential an external tool
+ * uses to self-register via `POST /session/start`), or an individual
+ * active session's own token. Returns which session (if any) the token
+ * belongs to, so the caller can record that the session just connected -
+ * this is how Nexus knows which workspace folder a live agent is
+ * actually working from. A done/merged/discarded session's token stops
+ * validating the moment it's no longer active, with no separate
+ * revocation step needed.
+ */
+export function resolveToken(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  token: string
+): { valid: boolean; sessionId: string | null; expiredSessionId: string | null } {
+  if (!token) return { valid: false, sessionId: null, expiredSessionId: null }
+  if (token === project.harnessToken) {
+    return { valid: true, sessionId: null, expiredSessionId: null }
+  }
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = state.sessions.find((item) => item.status !== 'done' && item.token === token)
+  if (session) return { valid: true, sessionId: session.id, expiredSessionId: null }
+
+  // Keep completed tokens revoked, but tell a legitimate agent that it is
+  // retrying a final request after the session already ended. This avoids
+  // wasting time (and tokens) treating a completed session as a bad bearer
+  // credential and attempting unrelated curl workarounds.
+  const expiredSession = state.sessions.find(
+    (item) => item.status === 'done' && item.token === token
+  )
+  if (expiredSession) {
+    return { valid: false, sessionId: null, expiredSessionId: expiredSession.id }
+  }
+  return { valid: false, sessionId: null, expiredSessionId: null }
+}
+
+/**
+ * Records an authenticated agent connection and converts its reserved task
+ * into a claim. A human clicking Start therefore never claims work by itself.
+ */
+export function touchSessionConnection(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): void {
+  let connectedSession: StoredSession | undefined
+  let claimedTask: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const session = state.sessions.find((item) => item.id === sessionId)
+    if (!session) return
+    connectedSession = session
+    session.lastSeenAt = new Date().toISOString()
+    if (!session.assignedTaskId) return
+    const task = state.tasks.find((item) => item.id === session.assignedTaskId)
+    if (task?.status === 'pending' && task.reservedBy === sessionId) {
+      task.status = 'claimed'
+      task.claimedBy = sessionId
+      task.reservedBy = null
+      claimedTask = task
+    }
+    session.assignedTaskId = null
+  })
+  if (connectedSession && claimedTask) {
+    ctx.recordEvent(project, 'task_claimed', connectedSession, `claimed task ${claimedTask.id}`)
+  }
+}
+
+export function updateSession(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  note: string,
+  done: boolean
+): HarnessSession {
+  let updated: StoredSession | undefined
+  const completedTaskIds: string[] = []
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    updated.statusNote = note.trim()
+    updated.status = done ? 'done' : 'active'
+    updated.lastUpdate = new Date().toISOString()
+    if (done) {
+      completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete'))
+    }
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(
+    project,
+    done ? 'session_end' : 'session_start',
+    updated,
+    done ? `Completed session: ${updated.title}` : `Updated session: ${updated.title}`
+  )
+  for (const taskId of completedTaskIds) {
+    ctx.recordEvent(
+      project,
+      'task_complete',
+      updated,
+      `Completed task ${taskId} when session completed`
+    )
+  }
+  return toSession(updated)
+}
+
+export function completeSessionWithAutoContinuation(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  note: string,
+  completedTaskId: string | null
+): { session: HarnessSession; nextTask: HarnessTask | null } {
+  let updated: StoredSession | undefined
+  let nextTask: StoredTask | undefined
+  const completedTaskIds: string[] = []
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    const ownedTask = state.tasks.find(
+      (task) => task.status === 'claimed' && task.claimedBy === sessionId
+    )
+    if (completedTaskId && ownedTask?.id !== completedTaskId) {
+      throw new Error(
+        `Completion task mismatch: session currently owns ${ownedTask?.id ?? 'no task'}`
+      )
+    }
+    updated.statusNote = note.trim()
+    updated.lastUpdate = new Date().toISOString()
+    completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete'))
+    nextTask = completedTaskId
+      ? state.tasks.find(
+          (task) => task.status === 'pending' && !task.reservedBy && task.autoContinue
+        )
+      : undefined
+    if (nextTask) {
+      nextTask.status = 'claimed'
+      nextTask.claimedBy = sessionId
+      nextTask.reservedBy = null
+      updated.status = 'active'
+      updated.statusNote = `Auto-continued to: ${nextTask.title}`
+      updated.assignedTaskId = null
+    } else {
+      updated.status = 'done'
+    }
+  })
+  if (!updated) throw new Error('Session completion failed')
+  for (const taskId of completedTaskIds)
+    ctx.recordEvent(
+      project,
+      'task_complete',
+      updated,
+      `Completed task ${taskId} when session completed`
+    )
+  if (nextTask) {
+    ctx.recordEvent(
+      project,
+      'task_claimed',
+      updated,
+      `Auto-continued to task ${nextTask.id} with existing session token`
+    )
+  } else {
+    ctx.recordEvent(project, 'session_end', updated, `Completed session: ${updated.title}`)
+  }
+  return { session: toSession(updated), nextTask: nextTask ? { ...nextTask } : null }
+}
+
+export function settleSessionTasks(
+  state: StoredHarnessState,
+  sessionId: string,
+  outcome: 'complete' | 'release'
+): string[] {
+  const settled: string[] = []
+  for (const task of state.tasks) {
+    const isClaimed = task.status === 'claimed' && task.claimedBy === sessionId
+    const isReserved = task.status === 'pending' && task.reservedBy === sessionId
+    if (!isClaimed && !isReserved) continue
+    task.status = isClaimed && outcome === 'complete' ? 'complete' : 'pending'
+    task.claimedBy = isClaimed && outcome === 'complete' ? sessionId : null
+    task.reservedBy = null
+    settled.push(task.id)
+  }
+  return settled
+}
+
+/** Emergency override: marks a stuck session done regardless of who owns it. */
+export function forceEndSession(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): HarnessSession {
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    updated.status = 'done'
+    updated.statusNote = 'Force-ended by user'
+    updated.lastUpdate = new Date().toISOString()
+    settleSessionTasks(state, sessionId, 'release')
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(project, 'session_end', updated, `Force-ended session: ${updated.title}`)
+  return toSession(updated)
+}
+
+export function recordSessionTranscript(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  entries: SessionTranscriptEntry[]
+): { accepted: number } {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = state.sessions.find((item) => item.id === sessionId && item.status !== 'done')
+  if (!session) throw new Error('Session not found or already ended')
+  const normalized = entries
+    .filter((entry) => entry && ['user', 'assistant', 'tool', 'system'].includes(entry.role))
+    .map((entry) => ({
+      role: entry.role,
+      content: String(entry.content || '').slice(0, 20_000),
+      timestamp: typeof entry.timestamp === 'string' ? entry.timestamp : new Date().toISOString()
+    }))
+    .filter((entry) => entry.content.trim())
+    .slice(0, 100)
+  if (!normalized.length) throw new Error('Transcript needs at least one non-empty entry')
+  ctx.database.insertSessionTranscript({
+    projectId: project.id,
+    sessionId,
+    receivedAt: new Date().toISOString(),
+    entries: normalized
+  })
+  return { accepted: normalized.length }
+}
