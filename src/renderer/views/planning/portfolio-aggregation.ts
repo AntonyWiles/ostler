@@ -1,0 +1,115 @@
+import type {
+  HarnessProjectState,
+  PlanningAggregateMetrics,
+  PlanningMilestone,
+  PlanningReadinessReport,
+  PlanningWorkItem
+} from '@shared/nexus-api'
+
+export interface PortfolioProjectInput {
+  projectId: string
+  projectName: string
+  workItems: PlanningWorkItem[]
+  milestones: PlanningMilestone[]
+  metrics: PlanningAggregateMetrics
+  readiness: PlanningReadinessReport[]
+  harness: HarnessProjectState | null
+  now?: number
+}
+
+export type PortfolioRiskCode = 'no-active-work' | 'overdue-milestones' | 'stale-review-backlog'
+
+export interface PortfolioRiskFlag {
+  code: PortfolioRiskCode
+  label: string
+  evidence: string
+}
+
+export interface PortfolioProjectSummary {
+  projectId: string
+  projectName: string
+  metrics: PlanningAggregateMetrics
+  activeSessions: number
+  reviewSessions: number
+  capacityUsed: number
+  capacityMaximum: number
+  risks: PortfolioRiskFlag[]
+  readiness: { pass: number; warning: number; fail: number }
+}
+
+export interface PortfolioSummary {
+  projects: PortfolioProjectSummary[]
+  activeSessions: number
+  capacityUsed: number
+  capacityMaximum: number
+  risks: number
+}
+
+export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRiskFlag[] {
+  const now = input.now ?? Date.now()
+  const risks: PortfolioRiskFlag[] = []
+  const active = input.workItems.some((item) => item.status === 'active' || item.status === 'ready')
+  if (!active && input.workItems.some((item) => item.status !== 'done')) {
+    risks.push({
+      code: 'no-active-work',
+      label: 'No active work',
+      evidence: 'There is unfinished work, but no item is ready or active.'
+    })
+  }
+  const overdue = input.milestones.filter(
+    (milestone) =>
+      milestone.targetDate !== null &&
+      milestone.targetDate < new Date(now).toISOString().slice(0, 10) &&
+      milestone.status !== 'complete' &&
+      milestone.status !== 'archived'
+  )
+  if (overdue.length)
+    risks.push({
+      code: 'overdue-milestones',
+      label: 'Overdue milestones',
+      evidence: `${overdue.length} milestone(s) are past their target date.`
+    })
+  const staleReview = input.workItems.filter(
+    (item) => item.status === 'review' && now - item.updatedAt >= 7 * 86_400_000
+  )
+  if (staleReview.length)
+    risks.push({
+      code: 'stale-review-backlog',
+      label: 'Stale review backlog',
+      evidence: `${staleReview.length} review item(s) have been waiting at least seven days.`
+    })
+  return risks
+}
+
+export function aggregatePortfolio(inputs: PortfolioProjectInput[]): PortfolioSummary {
+  const projects = inputs.map((input) => {
+    const harness = input.harness
+    const readiness = input.readiness.reduce(
+      (counts, report) => {
+        report.checks.forEach((check) => {
+          counts[check.state] += 1
+        })
+        return counts
+      },
+      { pass: 0, warning: 0, fail: 0 }
+    )
+    return {
+      projectId: input.projectId,
+      projectName: input.projectName,
+      metrics: input.metrics,
+      activeSessions: harness?.activeSessions.length ?? 0,
+      reviewSessions: harness?.reviewSessions.length ?? 0,
+      capacityUsed: harness?.workspaceCapacity.used ?? 0,
+      capacityMaximum: harness?.workspaceCapacity.maximum ?? 0,
+      risks: derivePortfolioRisks(input),
+      readiness
+    }
+  })
+  return {
+    projects,
+    activeSessions: projects.reduce((sum, project) => sum + project.activeSessions, 0),
+    capacityUsed: projects.reduce((sum, project) => sum + project.capacityUsed, 0),
+    capacityMaximum: projects.reduce((sum, project) => sum + project.capacityMaximum, 0),
+    risks: projects.reduce((sum, project) => sum + project.risks.length, 0)
+  }
+}

@@ -68,7 +68,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
   const [aiDecisionDraft, setAiDecisionDraft] = useState<AIDecisionDraft | null>(null)
   const [workspaceView, setWorkspaceView] = useState<
-    'today' | 'board' | 'milestones' | 'decisions'
+    'today' | 'board' | 'milestones' | 'decisions' | 'portfolio'
   >('today')
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
   const [briefTab, setBriefTab] = useState<'overview' | 'recommendations'>('overview')

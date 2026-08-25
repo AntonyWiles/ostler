@@ -10,6 +10,7 @@ import { DecisionsPanel } from './planning/DecisionsPanel'
 import { GoalsMilestonesPanel } from './planning/GoalsMilestonesPanel'
 import { MilestonesPortfolio } from './planning/MilestonesPortfolio'
 import { TodayView } from './planning/TodayView'
+import { PortfolioView } from './planning/PortfolioView'
 import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
 import { WorkItemDrawer } from './planning/WorkItemDrawer'
 import './PlanningView.css'
@@ -111,6 +112,30 @@ export function PlanningView() {
               </strong>
             </div>
           </section>
+          {ws.projectMetrics && (
+            <section className="nexus-planning-summary" aria-label="Flow metrics">
+              <div>
+                <span>Completed</span>
+                <strong>{ws.projectMetrics.completedCount}</strong>
+              </div>
+              <div>
+                <span>Avg lead time</span>
+                <strong>{formatMetricDuration(ws.projectMetrics.averageLeadTimeMs)}</strong>
+              </div>
+              <div>
+                <span>Avg cycle time</span>
+                <strong>{formatMetricDuration(ws.projectMetrics.averageCycleTimeMs)}</strong>
+              </div>
+              <div>
+                <span>Queue age</span>
+                <strong>{formatMetricDuration(ws.projectMetrics.averageQueueAgeMs)}</strong>
+              </div>
+              <div>
+                <span>Blocked time</span>
+                <strong>{formatMetricDuration(ws.projectMetrics.totalBlockedTimeMs)}</strong>
+              </div>
+            </section>
+          )}
 
           {ws.workspaceView !== 'milestones' &&
             ws.workspaceView !== 'decisions' &&
@@ -123,6 +148,14 @@ export function PlanningView() {
           )}
 
           <div className="nexus-planning-view-switcher" role="tablist" aria-label="Planning view">
+            <button
+              role="tab"
+              aria-selected={ws.workspaceView === 'portfolio'}
+              className={ws.workspaceView === 'portfolio' ? 'active' : ''}
+              onClick={() => ws.setWorkspaceView('portfolio')}
+            >
+              Portfolio
+            </button>
             <button
               role="tab"
               aria-selected={ws.workspaceView === 'today'}
@@ -157,7 +190,9 @@ export function PlanningView() {
             </button>
           </div>
 
-          {ws.workspaceView === 'today' ? (
+          {ws.workspaceView === 'portfolio' ? (
+            <PortfolioView projects={projects} />
+          ) : ws.workspaceView === 'today' ? (
             <TodayView ws={ws} />
           ) : ws.workspaceView === 'milestones' ? (
             <MilestonesPortfolio ws={ws} />
@@ -176,4 +211,8 @@ export function PlanningView() {
       <WorkItemDrawer ws={ws} />
     </div>
   )
+}
+
+function formatMetricDuration(milliseconds: number | null): string {
+  return milliseconds === null ? '—' : `${Math.round(milliseconds / 86_400_000)}d`
 }
