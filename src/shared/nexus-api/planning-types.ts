@@ -6,6 +6,31 @@ import type { HarnessTask } from './harness-types'
 export type PlanningGoalStatus = 'active' | 'achieved' | 'archived'
 export type PlanningMilestoneStatus = 'planned' | 'active' | 'complete' | 'archived'
 export type PlanningWorkItemStatus = 'backlog' | 'ready' | 'active' | 'blocked' | 'review' | 'done'
+
+export interface PlanningStatusTransition {
+  workItemId: string
+  from: PlanningWorkItemStatus | null
+  to: PlanningWorkItemStatus
+  at: number
+}
+
+export interface PlanningWorkItemMetrics {
+  leadTimeMs: number | null
+  cycleTimeMs: number | null
+  queueAgeMs: number
+  blockedTimeMs: number
+  completedAt: number | null
+}
+
+export interface PlanningAggregateMetrics {
+  itemCount: number
+  completedCount: number
+  averageLeadTimeMs: number | null
+  averageCycleTimeMs: number | null
+  averageQueueAgeMs: number
+  totalBlockedTimeMs: number
+  throughput: Array<{ periodStart: number; count: number }>
+}
 export type PlanningPriority = 'low' | 'medium' | 'high' | 'critical'
 export type PlanningWorkItemOrigin = 'human' | 'ai-approved' | 'imported'
 

@@ -51,6 +51,7 @@ import type {
   HarnessTaskPlanningUpdate,
   KnowledgeItemStatus,
   PlanningDecision,
+  PlanningAggregateMetrics,
   PlanningBoardPreset,
   PlanningGoal,
   PlanningHarnessHandoff,
@@ -58,6 +59,7 @@ import type {
   PlanningPriority,
   PlanningWipLimits,
   PlanningWorkItem,
+  PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
   ProjectKnowledgeDocument,
   ProjectKnowledgeIgnore,
@@ -164,6 +166,9 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_MILESTONE: 'nexus:create-planning-milestone',
   UPDATE_PLANNING_MILESTONE: 'nexus:update-planning-milestone',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
+  GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
+  GET_PLANNING_MILESTONE_METRICS: 'nexus:get-planning-milestone-metrics',
+  GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
@@ -421,6 +426,9 @@ export interface NexusAPI {
     updates: UpdatePlanningMilestoneInput
   ): Promise<Result<PlanningMilestone>>
   getPlanningWorkItems(projectId: string): Promise<Result<PlanningWorkItem[]>>
+  getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
+  getPlanningMilestoneMetrics(milestoneId: string): Promise<Result<PlanningAggregateMetrics>>
+  getPlanningProjectMetrics(projectId: string): Promise<Result<PlanningAggregateMetrics>>
   createPlanningWorkItem(
     projectId: string,
     input: CreatePlanningWorkItemInput

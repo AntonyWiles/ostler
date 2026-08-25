@@ -1208,6 +1208,35 @@ function registerHandlers(): void {
   })
 
   ipcMain.handle(
+    IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS,
+    async (_event, workItemId: string) => {
+      try {
+        return { ok: true, value: planningService.getWorkItemMetrics(workItemId) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.GET_PLANNING_MILESTONE_METRICS,
+    async (_event, milestoneId: string) => {
+      try {
+        return { ok: true, value: planningService.getMilestoneMetrics(milestoneId) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.getProjectMetrics(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
     IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
     async (_event, projectId: string, input: CreatePlanningWorkItemInput) => {
       try {

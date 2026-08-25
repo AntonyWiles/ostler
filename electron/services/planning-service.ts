@@ -25,6 +25,8 @@ import type {
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
+import { aggregateMetrics, metricsForItem } from './planning-metrics'
+import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -128,6 +130,40 @@ export class PlanningService {
 
   close(): void {
     this.db.close()
+  }
+
+  listStatusTransitions(
+    workItemId: string
+  ): import('@shared/nexus-api').PlanningStatusTransition[] {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    return this.db
+      .prepare(
+        'SELECT work_item_id as workItemId, from_status as from, to_status as to, at FROM planning_status_history WHERE work_item_id = ? ORDER BY at, sequence'
+      )
+      .all(workItemId) as import('@shared/nexus-api').PlanningStatusTransition[]
+  }
+
+  getWorkItemMetrics(workItemId: string, now = Date.now()): PlanningWorkItemMetrics {
+    const item = this.requireWorkItem(workItemId)
+    return metricsForItem(item, this.listStatusTransitions(item.id), now)
+  }
+
+  getProjectMetrics(projectId: string, now = Date.now()): PlanningAggregateMetrics {
+    const items = this.listWorkItems(projectId)
+    const histories = items.flatMap((item) => this.listStatusTransitions(item.id))
+    return aggregateMetrics(items, histories, now)
+  }
+
+  getMilestoneMetrics(milestoneId: string, now = Date.now()): PlanningAggregateMetrics {
+    const milestone = this.requireMilestone(milestoneId)
+    return aggregateMetrics(
+      this.listWorkItems(milestone.projectId).filter((item) => item.milestoneId === milestoneId),
+      this.listWorkItems(milestone.projectId)
+        .filter((item) => item.milestoneId === milestoneId)
+        .flatMap((item) => this.listStatusTransitions(item.id)),
+      now
+    )
   }
 
   listGoals(projectId: string): PlanningGoal[] {
@@ -427,6 +463,11 @@ export class PlanningService {
           item.updatedAt
         )
       this.replaceDependencies(item.id, item.dependencyIds)
+      this.db
+        .prepare(
+          'INSERT INTO planning_status_history (work_item_id, from_status, to_status, at) VALUES (?, ?, ?, ?)'
+        )
+        .run(item.id, null, item.status, item.createdAt)
     })
     insert()
     return item
@@ -510,6 +551,12 @@ export class PlanningService {
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
+      if (item.status !== current.status)
+        this.db
+          .prepare(
+            'INSERT INTO planning_status_history (work_item_id, from_status, to_status, at) VALUES (?, ?, ?, ?)'
+          )
+          .run(item.id, current.status, item.status, item.updatedAt)
     })
     update()
     return item
@@ -841,6 +888,15 @@ export class PlanningService {
         criteria TEXT NOT NULL,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS planning_status_history (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+        work_item_id TEXT NOT NULL,
+        from_status TEXT,
+        to_status TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        FOREIGN KEY (work_item_id) REFERENCES planning_work_items(id) ON DELETE CASCADE
       );
 
       CREATE INDEX IF NOT EXISTS idx_planning_goals_project
