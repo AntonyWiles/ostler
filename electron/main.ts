@@ -17,6 +17,7 @@ import type {
   GitCommit,
   NexusConfigUpdate,
   PlanningPriority,
+  PlanningReadinessReport,
   PlanningWorkItem,
   PlanningWorkItemStatus,
   HarnessTask,
@@ -2845,7 +2846,37 @@ app.whenReady().then(async () => {
     undefined,
     planningService,
     harnessService,
-    (project) => notifyHarnessState(project)
+    (project) => notifyHarnessState(project),
+    async (project): Promise<PlanningReadinessReport[]> => {
+      const harness = harnessService.getState(project)
+      const git = await gitReader.getState(
+        project.id,
+        project.path,
+        configStore.get().git.maxCommitsToFetch
+      )
+      return planningService.listMilestones(project.id).map((milestone) => {
+        const items = planningService
+          .listWorkItems(project.id)
+          .filter((item) => item.milestoneId === milestone.id)
+        const metrics = new Map(
+          items.map((item) => [item.id, planningService.getWorkItemMetrics(item.id)])
+        )
+        return buildReadinessReport(milestone.id, {
+          items,
+          metrics,
+          reviewCount: harness.reviewSessions.length,
+          pendingQuestionCount: harness.questions.filter(
+            (question) => question.status === 'pending'
+          ).length,
+          gitDirty:
+            git.workingTreeStatus.modified +
+              git.workingTreeStatus.untracked +
+              git.workingTreeStatus.staged >
+            0,
+          gitConflicted: git.workingTreeStatus.conflicted
+        })
+      })
+    }
   )
 
   registerHandlers()

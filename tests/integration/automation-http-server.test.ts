@@ -83,6 +83,9 @@ describe('automation-http-server.ts planning routes', () => {
 
     expect(body.ok).toBe(true)
     for (const route of [
+      ['GET', '/projects'],
+      ['GET', '/status'],
+      ['GET', '/report'],
       ['GET', '/goals'],
       ['POST', '/goals'],
       ['PATCH', '/goals/:goalId'],
@@ -278,6 +281,9 @@ describe('automation-http-server.ts planning routes', () => {
 
     const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
     expect(help.status).toBe(200)
+
+    const missingProjectsToken = await call('GET', '/automation/projects', undefined, '')
+    expect(missingProjectsToken.status).toBe(401)
   })
 })
 
@@ -472,5 +478,83 @@ describe('automation-http-server.ts task queue routes', () => {
       {}
     )
     expect(forceEnd.status).toBe(404)
+  })
+
+  it('returns read-only status, report, and project directory data without credentials', async () => {
+    planning.createGoal(project.id, { title: 'Active goal' })
+    const achievedGoal = planning.createGoal(project.id, { title: 'Achieved goal' })
+    planning.updateGoal(achievedGoal.id, { status: 'achieved' })
+    planning.createMilestone(project.id, { name: 'Planned milestone' })
+    const activeMilestone = planning.createMilestone(project.id, { name: 'Active milestone' })
+    planning.updateMilestone(activeMilestone.id, { status: 'active' })
+    planning.createWorkItem(project.id, { title: 'Backlog item' })
+    planning.createWorkItem(project.id, { title: 'Ready item', status: 'ready' })
+    planning.createWorkItem(project.id, { title: 'Blocked item', status: 'blocked' })
+
+    const queued = harness.addTask(project, 'Pending task', 'Wait for an agent')
+    const statusResponse = await call('GET', `/automation/${project.id}/status`)
+    expect(statusResponse.status, await statusResponse.clone().text()).toBe(200)
+    const status = (
+      await json<{
+        ok: boolean
+        value: {
+          harness: {
+            queue: { pending: number; active: number; review: number; done: number }
+            unansweredQuestions: number
+            workspacesAwaitingReview: number
+          }
+          planning: {
+            goals: Record<string, number>
+            milestones: Record<string, number>
+            workItems: Record<string, number>
+            metrics: { itemCount: number }
+          }
+          readinessReports?: unknown
+        }
+      }>(statusResponse)
+    ).value
+    expect(status.harness).toMatchObject({
+      queue: { pending: 1, active: 0, review: 0, done: 0 },
+      unansweredQuestions: 0,
+      workspacesAwaitingReview: 0
+    })
+    expect(status.planning).toMatchObject({
+      goals: { active: 1, achieved: 1, archived: 0 },
+      milestones: { planned: 1, active: 1, complete: 0, archived: 0 },
+      workItems: { backlog: 1, ready: 1, blocked: 1, active: 0, review: 0, done: 0 },
+      metrics: { itemCount: 3 }
+    })
+    expect(queued.status).toBe('pending')
+    expect(status.readinessReports).toBeUndefined()
+
+    const reportResponse = await call('GET', `/automation/${project.id}/report`)
+    expect(reportResponse.status).toBe(200)
+    const report = await json<{ ok: boolean; value: { projectId: string; metrics: unknown } }>(
+      reportResponse
+    )
+    expect(report.value).toMatchObject({ projectId: project.id, metrics: expect.any(Object) })
+
+    const projectsResponse = await call('GET', '/automation/projects')
+    expect(projectsResponse.status).toBe(200)
+    const projectsBody = await json<{
+      value: Array<{
+        id: string
+        name: string
+        enabled: boolean
+        automationTokenConfigured: boolean
+      }>
+    }>(projectsResponse)
+    expect(projectsBody.value).toEqual([
+      {
+        id: project.id,
+        name: project.name,
+        enabled: true,
+        automationTokenConfigured: true
+      }
+    ])
+    const serialized = JSON.stringify({ status, report, projectsBody })
+    expect(serialized).not.toContain(project.automationToken!)
+    expect(serialized).not.toContain(project.harnessToken)
+    expect(serialized).not.toContain('apiKey')
   })
 })

@@ -6,6 +6,7 @@ import type {
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   PlanningPriority,
+  PlanningReadinessReport,
   PlanningWorkItem,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
@@ -24,6 +25,31 @@ interface HelpRoute {
   exampleBody?: unknown
 }
 
+export interface AutomationStatus {
+  project: {
+    id: string
+    name: string
+    enabled: boolean
+  }
+  harness: {
+    queue: {
+      pending: number
+      active: number
+      review: number
+      done: number
+    }
+    unansweredQuestions: number
+    workspacesAwaitingReview: number
+  }
+  planning: {
+    goals: Record<'active' | 'achieved' | 'archived', number>
+    milestones: Record<'planned' | 'active' | 'complete' | 'archived', number>
+    workItems: Record<'backlog' | 'ready' | 'active' | 'blocked' | 'review' | 'done', number>
+    metrics: ReturnType<PlanningService['getProjectMetrics']>
+  }
+  readinessReports?: PlanningReadinessReport[]
+}
+
 export interface AutomationAuditEntry {
   route: string
   summary: string
@@ -32,6 +58,13 @@ export interface AutomationAuditEntry {
 }
 
 const HELP_ROUTES: HelpRoute[] = [
+  {
+    method: 'GET',
+    path: '/projects',
+    description:
+      'List all registered watched projects without filesystem paths or credential values. Requires any valid automation token.',
+    response: '{ ok: true, value: Array<{ id, name, enabled, automationTokenConfigured }> }'
+  },
   {
     method: 'GET',
     path: '/help',
@@ -43,6 +76,19 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/tasks',
     description: 'List the project harness task queue.',
     response: '{ ok: true, value: HarnessTask[] }'
+  },
+  {
+    method: 'GET',
+    path: '/status',
+    description:
+      'Return report-backed harness counts, planning status counts and metrics, and deterministic readiness reports when available.',
+    response: '{ ok: true, value: AutomationStatus }'
+  },
+  {
+    method: 'GET',
+    path: '/report',
+    description: 'Return the existing generated HarnessReport for this project.',
+    response: '{ ok: true, value: HarnessReport }'
   },
   {
     method: 'POST',
@@ -200,7 +246,10 @@ export class AutomationHttpServer {
       this.audit(entry),
     private readonly planning?: PlanningService,
     private readonly harness?: HarnessService,
-    private readonly onHarnessStateChange?: (project: WatchedProject) => void
+    private readonly onHarnessStateChange?: (project: WatchedProject) => void,
+    private readonly getReadinessReports?: (
+      project: WatchedProject
+    ) => Promise<PlanningReadinessReport[]>
   ) {}
 
   start(port: number): void {
@@ -221,12 +270,26 @@ export class AutomationHttpServer {
     const parts = new URL(req.url ?? '/', 'http://127.0.0.1').pathname.split('/').filter(Boolean)
     if (parts[0] !== 'automation' || !parts[1])
       return respond(res, 404, { ok: false, error: 'Unknown route' })
-    const project = this.getProjects().find((p) => p.id === parts[1])
+    const projects = this.getProjects()
+    if (req.method === 'GET' && parts[1] === 'projects' && parts.length === 2) {
+      const token = bearerToken(req)
+      if (!token || !projects.some((project) => project.automationToken === token)) {
+        return respond(res, 401, { ok: false, error: 'Invalid or missing automation token' })
+      }
+      return respond(res, 200, {
+        ok: true,
+        value: projects.map(({ id, name, enabled, automationToken }) => ({
+          id,
+          name,
+          enabled,
+          automationTokenConfigured: Boolean(automationToken)
+        }))
+      })
+    }
+    const project = projects.find((p) => p.id === parts[1])
     if (!project) return respond(res, 404, { ok: false, error: 'Unknown project' })
     const isHelp = req.method === 'GET' && parts.slice(2).join('/') === 'help'
-    const token = (req.headers.authorization ?? '').startsWith('Bearer ')
-      ? (req.headers.authorization ?? '').slice(7)
-      : ''
+    const token = bearerToken(req)
     if (!isHelp && (!project.automationToken || token !== project.automationToken)) {
       return respond(res, 401, { ok: false, error: 'Invalid or missing automation token' })
     }
@@ -236,6 +299,13 @@ export class AutomationHttpServer {
       const resource = parts[2]
       const id = parts[3]
       const action = parts[4]
+      if (req.method === 'GET' && resource === 'status' && !id && !action) {
+        return respond(res, 200, { ok: true, value: await this.getStatus(project) })
+      }
+      if (req.method === 'GET' && resource === 'report' && !id && !action) {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        return respond(res, 200, { ok: true, value: this.harness.getReport(project) })
+      }
       if (req.method === 'GET' && resource === 'tasks' && !id && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
         return respond(res, 200, { ok: true, value: this.harness.getState(project).taskQueue })
@@ -357,6 +427,50 @@ export class AutomationHttpServer {
     }
   }
 
+  private async getStatus(project: WatchedProject): Promise<AutomationStatus> {
+    if (!this.harness) throw new Error('Harness API unavailable')
+    if (!this.planning) throw new Error('Planning API unavailable')
+
+    // HarnessReport is the single source for harness health/counts. This keeps
+    // status and report from drifting into separate queue/question logic.
+    const report = this.harness.getReport(project)
+    const goals = this.planning.listGoals(project.id)
+    const milestones = this.planning.listMilestones(project.id)
+    const workItems = this.planning.listWorkItems(project.id)
+    const readinessReports = this.getReadinessReports
+      ? await this.getReadinessReports(project)
+      : undefined
+
+    const status: AutomationStatus = {
+      project: { id: project.id, name: project.name, enabled: project.enabled },
+      harness: {
+        queue: {
+          pending: report.metrics.pendingTasks,
+          active: report.metrics.claimedTasks,
+          review: report.metrics.reviewSessions,
+          done: report.metrics.completedTasks
+        },
+        unansweredQuestions: report.metrics.pendingQuestions,
+        workspacesAwaitingReview: report.metrics.reviewSessions
+      },
+      planning: {
+        goals: countStatuses(goals, ['active', 'achieved', 'archived']),
+        milestones: countStatuses(milestones, ['planned', 'active', 'complete', 'archived']),
+        workItems: countStatuses(workItems, [
+          'backlog',
+          'ready',
+          'active',
+          'blocked',
+          'review',
+          'done'
+        ]),
+        metrics: this.planning.getProjectMetrics(project.id)
+      }
+    }
+    if (readinessReports) status.readinessReports = readinessReports
+    return status
+  }
+
   /** Hook for future mutating routes; summaries must never contain credentials or request bodies. */
   recordMutation(project: WatchedProject, route: string, summary: string): void {
     this.auditMutation({ projectId: project.id, route, summary, origin: 'automation-api' })
@@ -380,6 +494,21 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) chunks.push(Buffer.from(chunk))
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
 }
+
+function bearerToken(req: IncomingMessage): string {
+  const authorization = req.headers.authorization ?? ''
+  return authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
+}
+
+function countStatuses<T extends { status: string }, S extends string>(
+  items: T[],
+  statuses: readonly S[]
+): Record<S, number> {
+  return Object.fromEntries(
+    statuses.map((status) => [status, items.filter((item) => item.status === status).length])
+  ) as Record<S, number>
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return value as Record<string, unknown>

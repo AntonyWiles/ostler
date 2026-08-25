@@ -139,7 +139,7 @@ export class PlanningService {
     this.requireProject(item.projectId)
     return this.db
       .prepare(
-        'SELECT work_item_id as workItemId, from_status as from, to_status as to, at FROM planning_status_history WHERE work_item_id = ? ORDER BY at, sequence'
+        'SELECT work_item_id as workItemId, from_status as "from", to_status as "to", at FROM planning_status_history WHERE work_item_id = ? ORDER BY at, sequence'
       )
       .all(workItemId) as import('@shared/nexus-api').PlanningStatusTransition[]
   }
