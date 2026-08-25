@@ -28,6 +28,7 @@ interface ExecutionQueueSectionProps {
   copyPlanningTaskHandoff: (task: PlanningWorkItem) => Promise<void>
   setAgentTaskMenu: (menu: AgentTaskMenuState) => void
   startSandboxedSession: () => Promise<void>
+  startEmbeddedSession: (taskId: string) => Promise<void>
   nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
   toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
   changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
@@ -57,6 +58,7 @@ export function ExecutionQueueSection({
   copyPlanningTaskHandoff,
   setAgentTaskMenu,
   startSandboxedSession,
+  startEmbeddedSession,
   nudgeHarnessTask,
   toggleHarnessTaskAutoContinue,
   changeHarnessTaskPriority,
@@ -425,6 +427,20 @@ export function ExecutionQueueSection({
                       onClick={startSandboxedSession}
                     >
                       Start this task
+                    </button>
+                  )}
+                  {stage === 'queued' && queuePosition === 0 && (
+                    <button
+                      type="button"
+                      disabled={harnessBusy || workspaceSlotsFull}
+                      title={
+                        workspaceSlotsFull
+                          ? 'Review a completed workspace before starting another task.'
+                          : 'Runs this task with a Nexus-managed opencode process instead of an external CLI you paste a prompt into.'
+                      }
+                      onClick={() => void startEmbeddedSession(task.id)}
+                    >
+                      Start as embedded session
                     </button>
                   )}
                   {stage === 'queued' && queuePosition > 0 && (

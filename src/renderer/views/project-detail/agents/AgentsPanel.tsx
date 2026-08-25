@@ -75,6 +75,7 @@ interface AgentsPanelProps {
     task: { title: string; details: string | null }
   ) => Promise<void>
   startSandboxedSession: () => Promise<void>
+  startEmbeddedSession: (taskId: string) => Promise<void>
   nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
   toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
   changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
@@ -132,6 +133,7 @@ export function AgentsPanel({
   startedSessionPrompt,
   resumeSessionPrompt,
   startSandboxedSession,
+  startEmbeddedSession,
   nudgeHarnessTask,
   toggleHarnessTaskAutoContinue,
   changeHarnessTaskPriority,
@@ -206,6 +208,7 @@ export function AgentsPanel({
           startedSessionPrompt={startedSessionPrompt}
           resumeSessionPrompt={resumeSessionPrompt}
           startSandboxedSession={startSandboxedSession}
+          startEmbeddedSession={startEmbeddedSession}
           nudgeHarnessTask={nudgeHarnessTask}
           toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
           changeHarnessTaskPriority={changeHarnessTaskPriority}

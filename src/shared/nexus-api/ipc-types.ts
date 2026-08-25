@@ -116,6 +116,7 @@ export const IPC_CHANNELS = {
   GET_HARNESS_STATE: 'nexus:get-harness-state',
   HARNESS_START_SESSION: 'nexus:harness-start-session',
   HARNESS_START_TASK_SESSION: 'nexus:harness-start-task-session',
+  HARNESS_START_EMBEDDED_SESSION: 'nexus:harness-start-embedded-session',
   HARNESS_UPDATE_SESSION: 'nexus:harness-update-session',
   HARNESS_ADD_TASK: 'nexus:harness-add-task',
   HARNESS_UPDATE_TASK: 'nexus:harness-update-task',
@@ -289,6 +290,13 @@ export interface NexusAPI {
   ): Promise<Result<HarnessSession>>
   /** Starts a sandboxed session and atomically claims the selected queued task. */
   startHarnessTaskSession(projectId: string, taskId: string): Promise<Result<HarnessSession>>
+  /**
+   * Manual trigger for a Nexus-managed embedded (opencode-backed) session:
+   * provisions a slot exactly like `startHarnessTaskSession`, then starts a
+   * headless opencode process inside it instead of waiting for an external
+   * agent to connect. Additive - never replaces `startHarnessTaskSession`.
+   */
+  startHarnessEmbeddedSession(projectId: string, taskId: string): Promise<Result<HarnessSession>>
   updateHarnessSession(
     projectId: string,
     sessionId: string,

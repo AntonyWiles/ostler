@@ -38,6 +38,7 @@ import {
   normalizeRelativePath
 } from './services/harness-service'
 import { HarnessHttpServer } from './services/harness-http-server'
+import { OpenCodeRunnerService } from './services/opencode-runner-service'
 import { AutomationHttpServer } from './services/automation-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
@@ -124,6 +125,7 @@ let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
+let openCodeRunnerService!: OpenCodeRunnerService
 let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
@@ -537,6 +539,47 @@ function registerHandlers(): void {
         const project = getProject(projectId)
         const session = await harnessService.startSessionForTask(project, taskId)
         notifyHarnessState(project)
+        return { ok: true, value: session }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  // Manual trigger only (H1) - never called automatically. Provisions a slot
+  // exactly like HARNESS_START_TASK_SESSION, then hands it to
+  // OpenCodeRunnerService instead of waiting for an external agent.
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_START_EMBEDDED_SESSION,
+    async (_event, projectId: string, taskId: string) => {
+      try {
+        const project = getProject(projectId)
+        const session = await harnessService.startEmbeddedSessionForTask(project, taskId)
+        // Reuses the same reserved-to-claimed transition an external agent's
+        // first authenticated HTTP request triggers via touchSessionConnection
+        // - the embedded runner is about to start driving this session, which
+        // is the embedded equivalent of "the agent connected."
+        harnessService.touchSessionConnection(project, session.id)
+        notifyHarnessState(project)
+        const task = harnessService
+          .getState(project)
+          .taskQueue.find((item) => item.claimedBy === session.id)
+        if (!task) throw new Error('Reserved task could not be located after session start')
+        void openCodeRunnerService.start(project, session, task).catch((error) => {
+          console.error(`Embedded session ${session.id} failed to start:`, error)
+          try {
+            harnessService.updateSession(
+              project,
+              session.id,
+              `Embedded opencode session failed to start: ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+              true
+            )
+          } finally {
+            notifyHarnessState(project)
+          }
+        })
         return { ok: true, value: session }
       } catch (e) {
         return { ok: false, error: String(e) }
@@ -2748,6 +2791,7 @@ app.whenReady().then(async () => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  openCodeRunnerService = new OpenCodeRunnerService(harnessService, () => configStore.get())
   const { ImprovementReviewService } = await import('./services/improvement-review-service')
   improvementReviewService = new ImprovementReviewService(
     dataDir,

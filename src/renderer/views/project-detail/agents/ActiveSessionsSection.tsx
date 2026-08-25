@@ -127,6 +127,18 @@ export function ActiveSessionsSection({
               <div className="nexus-project-detail-session-info">
                 <div className="nexus-project-detail-session-title-row">
                   <strong>{s.title}</strong>
+                  {s.provenance === 'embedded' && (
+                    <span
+                      className="nexus-project-detail-session-provenance"
+                      title={
+                        s.embeddedRuntime
+                          ? `Nexus-managed opencode ${s.embeddedRuntime.version} process on port ${s.embeddedRuntime.processPort}`
+                          : 'Nexus-managed embedded agent session'
+                      }
+                    >
+                      Embedded
+                    </span>
+                  )}
                   <span
                     className={
                       s.blocked

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import type {
+  HarnessEmbeddedRuntime,
   HarnessSession,
   HarnessTask,
   SessionTranscriptEntry,
@@ -57,6 +58,40 @@ export async function startSessionForTask(
   }
 }
 
+/**
+ * Same reservation flow as `startSessionForTask`, but marks the resulting
+ * session `provenance: 'embedded'` so `OpenCodeRunnerService` can drive it
+ * with a Nexus-managed opencode process instead of waiting for an external
+ * agent to connect. Everything else - workspace provisioning, task
+ * reservation, token issuance - is identical to the external path.
+ */
+export async function startEmbeddedSessionForTask(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string
+): Promise<HarnessSession> {
+  const id = randomUUID()
+  let task: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    task = state.tasks.find((item) => item.id === taskId)
+    if (!task) throw new Error(`Task ${taskId} not found`)
+    if (task.status !== 'pending' || task.reservedBy)
+      throw new Error(`Task "${task.title}" is no longer available to start`)
+    task.reservedBy = id
+  })
+
+  if (!task) throw new Error('Task reservation failed')
+  try {
+    return await createSession(ctx, project, id, task.title, task.details, task.id, 'embedded')
+  } catch (error) {
+    ctx.mutate(project, (state) => {
+      const reserved = state.tasks.find((item) => item.id === task!.id)
+      if (reserved?.reservedBy === id) reserved.reservedBy = null
+    })
+    throw error
+  }
+}
+
 /** Backwards-compatible shorthand used by direct harness clients. */
 export async function startTaskSession(
   ctx: HarnessContext,
@@ -72,7 +107,8 @@ export async function createSession(
   id: string,
   title: string,
   overview: string,
-  assignedTaskId: string | null = null
+  assignedTaskId: string | null = null,
+  provenance: 'external' | 'embedded' = 'external'
 ): Promise<HarnessSession> {
   // A title is a nicety for the human-facing session list, not a
   // precondition for starting - the one-click "New agent session" flow
@@ -92,7 +128,8 @@ export async function createSession(
     assignedTaskId,
     workspace,
     token: generateSessionToken(),
-    lastSeenAt: null
+    lastSeenAt: null,
+    provenance
   }
   ctx.mutate(project, (state) => state.sessions.push(session))
   ctx.recordEvent(
@@ -172,6 +209,30 @@ export function touchSessionConnection(
   if (connectedSession && claimedTask) {
     ctx.recordEvent(project, 'task_claimed', connectedSession, `claimed task ${claimedTask.id}`)
   }
+}
+
+/**
+ * Records the opencode process backing an embedded session, once
+ * `OpenCodeRunnerService` has actually launched it and created its opencode
+ * session. Only valid for `provenance: 'embedded'` sessions.
+ */
+export function setEmbeddedRuntime(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  embeddedRuntime: HarnessEmbeddedRuntime
+): HarnessSession {
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    if (updated.provenance !== 'embedded') {
+      throw new Error(`Session ${sessionId} is not an embedded session`)
+    }
+    updated.embeddedRuntime = embeddedRuntime
+    updated.lastUpdate = new Date().toISOString()
+  })
+  if (!updated) throw new Error('Session update failed')
+  return toSession(updated)
 }
 
 export function updateSession(

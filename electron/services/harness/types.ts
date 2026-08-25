@@ -149,7 +149,9 @@ export function toSession(session: StoredSession): HarnessSession {
     blocked: session.status === 'blocked',
     workspace: session.workspace,
     token: session.token,
-    lastSeenAt: session.lastSeenAt
+    lastSeenAt: session.lastSeenAt,
+    provenance: session.provenance ?? 'external',
+    embeddedRuntime: session.embeddedRuntime
   }
 }
 

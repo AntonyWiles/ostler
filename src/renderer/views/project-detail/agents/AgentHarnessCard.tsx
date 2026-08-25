@@ -50,6 +50,7 @@ interface AgentHarnessCardProps {
     task: { title: string; details: string | null }
   ) => Promise<void>
   startSandboxedSession: () => Promise<void>
+  startEmbeddedSession: (taskId: string) => Promise<void>
   nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
   toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
   changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
@@ -83,6 +84,7 @@ export function AgentHarnessCard({
   startedSessionPrompt,
   resumeSessionPrompt,
   startSandboxedSession,
+  startEmbeddedSession,
   nudgeHarnessTask,
   toggleHarnessTaskAutoContinue,
   changeHarnessTaskPriority,
@@ -149,6 +151,7 @@ export function AgentHarnessCard({
         copyPlanningTaskHandoff={copyPlanningTaskHandoff}
         setAgentTaskMenu={setAgentTaskMenu}
         startSandboxedSession={startSandboxedSession}
+        startEmbeddedSession={startEmbeddedSession}
         nudgeHarnessTask={nudgeHarnessTask}
         toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
         changeHarnessTaskPriority={changeHarnessTaskPriority}

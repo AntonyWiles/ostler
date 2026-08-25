@@ -332,6 +332,36 @@ export function ProjectDetailView() {
     }
   }
 
+  /**
+   * Manual trigger (H1): runs a queued task with a Nexus-managed opencode
+   * process instead of the external "copy token + paste into your own CLI"
+   * flow. Additive alongside startSandboxedSession, never a replacement -
+   * no starter prompt to copy, since there's no external tool to paste it
+   * into.
+   */
+  const startEmbeddedSession = async (taskId: string) => {
+    setHarnessBusy(true)
+    setHarnessError(null)
+    try {
+      const result = await window.nexusAPI.startHarnessEmbeddedSession(id!, taskId)
+      if (!result.ok) {
+        setHarnessError(result.error)
+        return
+      }
+      if (result.value.workspace) {
+        openCodeWorkspace({
+          label: `${result.value.title} (${result.value.workspace.slotId})`,
+          path: result.value.workspace.worktreePath
+        })
+      }
+      await loadProjectData()
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to start embedded session')
+    } finally {
+      setHarnessBusy(false)
+    }
+  }
+
   const nudgeHarnessTask = async (taskId: string, direction: -1 | 1) => {
     const runnable =
       harnessState?.taskQueue.filter((task) => task.status === 'pending' && !task.reservedBy) ?? []
@@ -540,6 +570,7 @@ export function ProjectDetailView() {
               startedSessionPrompt={startedSessionPrompt}
               resumeSessionPrompt={resumeSessionPrompt}
               startSandboxedSession={startSandboxedSession}
+              startEmbeddedSession={startEmbeddedSession}
               nudgeHarnessTask={nudgeHarnessTask}
               toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
               changeHarnessTaskPriority={changeHarnessTaskPriority}
@@ -672,6 +703,7 @@ export function ProjectDetailView() {
           deletePlanningTask={deletePlanningTask}
           resumeSessionPrompt={resumeSessionPrompt}
           startSandboxedSession={startSandboxedSession}
+          startEmbeddedSession={startEmbeddedSession}
           nudgeHarnessTask={nudgeHarnessTask}
           toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
           changeHarnessTaskPriority={changeHarnessTaskPriority}

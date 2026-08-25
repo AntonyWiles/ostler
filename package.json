@@ -33,6 +33,7 @@
     "chokidar": "^4.0.0",
     "date-fns": "^4.4.0",
     "monaco-editor": "^0.56.0",
+    "opencode-ai": "1.18.23",
     "pdf-parse": "^2.4.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

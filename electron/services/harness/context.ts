@@ -243,7 +243,11 @@ export class HarnessContextImpl implements HarnessContext {
           ...session,
           token: session.token ?? generateSessionToken(),
           lastSeenAt: session.lastSeenAt ?? null,
-          assignedTaskId: session.assignedTaskId ?? null
+          assignedTaskId: session.assignedTaskId ?? null,
+          // Sessions persisted before provenance existed are, by definition,
+          // external - embedded sessions did not exist yet when they started.
+          provenance: session.provenance ?? 'external',
+          embeddedRuntime: session.embeddedRuntime
         })),
         tasks: (parsed.tasks ?? []).map((task) => ({
           ...task,

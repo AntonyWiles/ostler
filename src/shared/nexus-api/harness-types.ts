@@ -93,6 +93,29 @@ export interface HarnessMergeReviewWorkspace {
   conflictFiles: string[]
 }
 
+/**
+ * Which process actually drives a session's agent work. `external` (the
+ * default, and the only kind until embedded sessions shipped) is a fresh
+ * CLI/tool run entirely outside Nexus, connecting back over
+ * `HarnessHttpServer`. `embedded` is a Nexus-managed opencode process
+ * (`OpenCodeRunnerService`) running headless inside the session's own
+ * sandboxed slot. Every other field and every other HarnessService method
+ * behaves identically regardless of provenance - this is a marker, not a
+ * parallel session model.
+ */
+export type HarnessSessionProvenance = 'external' | 'embedded'
+
+/** Present only when `provenance === 'embedded'`. Debugging/correlation metadata for the opencode process backing this session. */
+export interface HarnessEmbeddedRuntime {
+  kind: 'opencode'
+  /** Pinned opencode version this session ran, e.g. "1.18.23". */
+  version: string
+  /** Ephemeral local port opencode's headless server bound to. */
+  processPort: number
+  /** opencode's own session id, for correlating with its own logs/SDK calls. */
+  openCodeSessionId: string
+}
+
 export interface HarnessSession {
   id: string
   title: string
@@ -111,6 +134,10 @@ export interface HarnessSession {
   token: string
   /** Set whenever the agent identifies this session in an authenticated harness request. Null until the agent connects. */
   lastSeenAt: string | null
+  /** Who/what is actually running this session. Defaults to 'external' for every session started the existing way. */
+  provenance: HarnessSessionProvenance
+  /** Present only when `provenance === 'embedded'`. */
+  embeddedRuntime?: HarnessEmbeddedRuntime
 }
 
 export interface HarnessQuestion {

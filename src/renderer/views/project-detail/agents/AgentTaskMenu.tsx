@@ -38,6 +38,7 @@ interface AgentTaskMenuProps {
     task: { title: string; details: string | null }
   ) => Promise<void>
   startSandboxedSession: () => Promise<void>
+  startEmbeddedSession: (taskId: string) => Promise<void>
   nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
   toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
   changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
@@ -64,6 +65,7 @@ export function AgentTaskMenu({
   deletePlanningTask,
   resumeSessionPrompt,
   startSandboxedSession,
+  startEmbeddedSession,
   nudgeHarnessTask,
   toggleHarnessTaskAutoContinue,
   changeHarnessTaskPriority,
@@ -210,6 +212,17 @@ export function AgentTaskMenu({
               }}
             >
               ▶ Start task
+            </button>
+          )}
+          {stage === 'queued' && queuePosition === 0 && executionTask && (
+            <button
+              disabled={workspaceSlotsFull}
+              onClick={() => {
+                setAgentTaskMenu(null)
+                void startEmbeddedSession(executionTask.id)
+              }}
+            >
+              ▶ Start as embedded session
             </button>
           )}
           {stage === 'queued' && (

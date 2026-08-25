@@ -45,6 +45,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_SESSION, projectId, title, overview),
   startHarnessTaskSession: (projectId, taskId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_TASK_SESSION, projectId, taskId),
+  startHarnessEmbeddedSession: (projectId, taskId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_EMBEDDED_SESSION, projectId, taskId),
   updateHarnessSession: (projectId, sessionId, note, done) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_SESSION, projectId, sessionId, note, done),
   addHarnessTask: (projectId, title, details, priority) =>

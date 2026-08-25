@@ -1,4 +1,5 @@
 import type {
+  HarnessEmbeddedRuntime,
   HarnessMergeReviewWorkspace,
   HarnessProjectState,
   HarnessQuestion,
@@ -113,6 +114,29 @@ export class HarnessService {
   /** Backwards-compatible shorthand used by direct harness clients. */
   async startTaskSession(project: WatchedProject, taskId: string): Promise<HarnessSession> {
     return sessions.startTaskSession(this.ctx, project, taskId)
+  }
+
+  /**
+   * Manual trigger for Phase 1 of embedded sessions: reserves a queued task
+   * and provisions a workspace exactly like `startSessionForTask`, but marks
+   * the session `provenance: 'embedded'` so a caller (the IPC handler) can
+   * then hand it to `OpenCodeRunnerService` instead of waiting for an
+   * external agent to connect. Does not itself start any process.
+   */
+  async startEmbeddedSessionForTask(
+    project: WatchedProject,
+    taskId: string
+  ): Promise<HarnessSession> {
+    return sessions.startEmbeddedSessionForTask(this.ctx, project, taskId)
+  }
+
+  /** Records the opencode process backing an embedded session once it is actually running. */
+  setEmbeddedRuntime(
+    project: WatchedProject,
+    sessionId: string,
+    embeddedRuntime: HarnessEmbeddedRuntime
+  ): HarnessSession {
+    return sessions.setEmbeddedRuntime(this.ctx, project, sessionId, embeddedRuntime)
   }
 
   /**

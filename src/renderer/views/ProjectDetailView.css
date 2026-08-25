@@ -2372,6 +2372,16 @@
   font-size: 0.85rem;
 }
 
+.nexus-project-detail-session-provenance {
+  color: #a78bfa;
+  border: 1px solid #a78bfa;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
 .nexus-project-detail-session-workspace {
   grid-column: 1;
   min-width: 0;
