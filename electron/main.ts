@@ -2843,7 +2843,9 @@ app.whenReady().then(async () => {
     () => configStore.getProjects(),
     dataDir,
     undefined,
-    planningService
+    planningService,
+    harnessService,
+    (project) => notifyHarnessState(project)
   )
 
   registerHandlers()

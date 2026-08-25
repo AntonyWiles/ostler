@@ -3,6 +3,8 @@ import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
 import type { WatchedProject } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
+import type { HarnessService } from './harness-service'
+import type { PlanningPriority } from '@shared/nexus-api'
 
 export interface AutomationAuditEntry {
   route: string
@@ -16,6 +18,10 @@ const HELP_ROUTES = [
     path: '/help',
     description: 'Describe this API, response envelopes, and the typical flow.'
   },
+  { method: 'GET', path: '/tasks', description: 'List the project harness task queue.' },
+  { method: 'POST', path: '/tasks', description: 'Add a standalone or planning-linked task.' },
+  { method: 'POST', path: '/tasks/reorder', description: 'Reorder all unreserved pending tasks.' },
+  { method: 'PATCH', path: '/tasks/:taskId/priority', description: 'Change a task priority.' },
   ...['goals', 'milestones', 'work-items'].flatMap((resource) => [
     { method: 'GET', path: `/${resource}`, description: `List ${resource} for the project.` },
     { method: 'POST', path: `/${resource}`, description: `Create a ${resource.slice(0, -1)}.` },
@@ -35,7 +41,9 @@ export class AutomationHttpServer {
     private readonly dataDir: string,
     private readonly auditMutation: (entry: AutomationAuditEntry) => void = (entry) =>
       this.audit(entry),
-    private readonly planning?: PlanningService
+    private readonly planning?: PlanningService,
+    private readonly harness?: HarnessService,
+    private readonly onHarnessStateChange?: (project: WatchedProject) => void
   ) {}
 
   start(port: number): void {
@@ -66,12 +74,66 @@ export class AutomationHttpServer {
       return respond(res, 401, { ok: false, error: 'Invalid or missing automation token' })
     }
     if (isHelp) return respond(res, 200, { ok: true, value: buildHelp(project.id) })
-    if (!this.planning) return respond(res, 500, { ok: false, error: 'Planning API unavailable' })
     try {
       const body = await readJson(req)
       const resource = parts[2]
       const id = parts[3]
       const action = parts[4]
+      if (req.method === 'GET' && resource === 'tasks') {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        return respond(res, 200, { ok: true, value: this.harness.getState(project).taskQueue })
+      }
+      if (this.harness && resource === 'tasks') {
+        let value: unknown
+        if (req.method === 'POST' && !id && !action) {
+          const workItemId = typeof body?.workItemId === 'string' ? body.workItemId : null
+          if (workItemId) {
+            if (!this.planning) throw new Error('Planning API unavailable')
+            const item = this.planning.getWorkItem(workItemId)
+            if (item.projectId !== project.id)
+              throw new Error('Planning work item belongs to another project')
+            const handoff = this.planning.prepareHarnessHandoff(project.id, workItemId)
+            const existing = this.harness
+              .getState(project)
+              .taskQueue.find((task) => task.id === handoff.linkedHarnessTaskId)
+            value = existing
+              ? this.harness.setTaskPriority(project, existing.id, handoff.priority, handoff.id)
+              : this.harness.addTask(
+                  project,
+                  handoff.title,
+                  planningTaskDetails(handoff),
+                  handoff.linkedHarnessTaskId!,
+                  handoff.priority,
+                  handoff.id,
+                  handoff.autoQueue
+                )
+          } else {
+            value = this.harness.addTask(
+              project,
+              body?.title,
+              body?.description ?? body?.details ?? '',
+              undefined,
+              body?.priority ?? 'medium'
+            )
+          }
+        } else if (req.method === 'POST' && id === 'reorder' && !action) {
+          value = this.harness.reorderPendingTasks(project, body?.taskIds ?? body?.orderedTaskIds)
+        } else if (req.method === 'PATCH' && id && action === 'priority') {
+          value = this.harness.setTaskPriority(project, id, body?.priority as PlanningPriority)
+        } else {
+          value = undefined
+        }
+        if (value !== undefined) {
+          this.recordMutation(
+            project,
+            `/${parts.slice(2).join('/')}`,
+            `automation-api task ${(req.method ?? '').toLowerCase()}`
+          )
+          this.onHarnessStateChange?.(project)
+          return respond(res, 200, { ok: true, value })
+        }
+      }
+      if (!this.planning) return respond(res, 500, { ok: false, error: 'Planning API unavailable' })
       if (req.method === 'GET' && resource === 'goals')
         return respond(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
@@ -163,6 +225,16 @@ function buildHelp(projectId: string) {
     instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>.`,
     routes: HELP_ROUTES
   }
+}
+function planningTaskDetails(item: any): string {
+  const sections = [item.description]
+  if (item.acceptanceCriteria?.length)
+    sections.push(
+      `Acceptance criteria:\n${item.acceptanceCriteria.map((c: string) => `- ${c}`).join('\n')}`
+    )
+  if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
+  sections.push(`Nexus planning work item: ${item.id}`)
+  return sections.filter(Boolean).join('\n\n')
 }
 function respond(res: ServerResponse, status: number, payload: unknown): void {
   const body = JSON.stringify(payload)
