@@ -1120,6 +1120,7 @@ export const IPC_CHANNELS = {
   IMPORT_AGENT_CONVERSATIONS: 'nexus:import-agent-conversations',
   GENERATE_AGENT_CONVERSATION_REPORT: 'nexus:generate-agent-conversation-report',
   DELETE_AGENT_CONVERSATION_REPORT: 'nexus:delete-agent-conversation-report',
+  EXPORT_AGENT_CONVERSATION_REPORT: 'nexus:export-agent-conversation-report',
   ANNOTATE_AGENT_CONVERSATION_REPORT: 'nexus:annotate-agent-conversation-report',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
 
@@ -1389,6 +1390,7 @@ export interface NexusAPI {
   importAgentConversations(projectId: string): Promise<Result<AgentConversationImportResult>>
   generateAgentConversationReport(projectId: string): Promise<Result<AgentConversationReport>>
   deleteAgentConversationReport(projectId: string, reportId: string): Promise<Result<void>>
+  exportAgentConversationReport(projectId: string, reportId: string): Promise<Result<string>>
   annotateAgentConversationReport(
     projectId: string,
     reportId: string,

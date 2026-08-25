@@ -104,6 +104,7 @@ export function ProjectDetailView() {
   const [agentConversations, setAgentConversations] = useState<AgentConversationState | null>(null)
   const [agentConversationBusy, setAgentConversationBusy] = useState(false)
   const [agentConversationError, setAgentConversationError] = useState<string | null>(null)
+  const [agentConversationNotice, setAgentConversationNotice] = useState<string | null>(null)
   const [agentConversationImportResult, setAgentConversationImportResult] =
     useState<AgentConversationImportResult | null>(null)
   const [selectedAgentConversationId, setSelectedAgentConversationId] = useState<string | null>(
@@ -546,6 +547,24 @@ export function ProjectDetailView() {
     } catch (error) {
       setAgentConversationError(
         error instanceof Error ? error.message : 'Could not delete the conversation report'
+      )
+    } finally {
+      setAgentConversationBusy(false)
+    }
+  }
+
+  const exportAgentConversationReport = async (reportId: string) => {
+    if (!id) return
+    setConversationReportContextMenu(null)
+    setAgentConversationBusy(true)
+    setAgentConversationError(null)
+    try {
+      const result = await window.nexusAPI.exportAgentConversationReport(id, reportId)
+      if (!result.ok) throw new Error(result.error)
+      if (result.value) setAgentConversationNotice('Report exported')
+    } catch (error) {
+      setAgentConversationError(
+        error instanceof Error ? error.message : 'Could not export the conversation report'
       )
     } finally {
       setAgentConversationBusy(false)
@@ -2098,7 +2117,7 @@ export function ProjectDetailView() {
                       the AI.
                     </p>
                   </div>
-                  <span>{reportHistory.length} saved</span>
+                  <span>{agentConversationNotice || `${reportHistory.length} saved`}</span>
                 </div>
                 <div className="nexus-conversation-report-browser">
                   <div
@@ -4646,6 +4665,14 @@ export function ProjectDetailView() {
             }}
           >
             Regenerate with current prompt
+          </button>
+          <button
+            disabled={agentConversationBusy}
+            onClick={() =>
+              void exportAgentConversationReport(conversationReportContextMenu.reportId)
+            }
+          >
+            Export report…
           </button>
           <div className="separator" />
           <button

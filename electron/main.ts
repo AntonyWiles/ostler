@@ -4,6 +4,8 @@ import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AINextTaskApproval,
   AIPlanningSuggestionApproval,
+  AgentConversationReport,
+  AgentConversationReportAnnotation,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
@@ -46,6 +48,42 @@ import {
 } from './services/code-workspace-service'
 import { NotificationService } from './services/notification-service'
 import * as fs from 'fs'
+
+function formatAgentConversationReportMarkdown(
+  report: AgentConversationReport,
+  annotations: AgentConversationReportAnnotation[],
+  projectName: string
+): string {
+  const sections = [
+    '# Agent conversation report',
+    `Project: ${projectName}`,
+    `Generated: ${report.generatedAt}`,
+    `Provider: ${report.provider} / ${report.model}`,
+    `Source conversations: ${report.sourceConversationCount}`,
+    report.summary.trim()
+  ]
+  for (const [label, items] of [
+    ['Decisions', report.decisions],
+    ['Open questions', report.openQuestions],
+    ['Suggested tasks', report.suggestedTasks],
+    ['Warnings', report.warnings]
+  ] as [string, string[]][]) {
+    if (items.length) sections.push(`## ${label}\n\n${items.map((item) => `- ${item}`).join('\n')}`)
+  }
+  if (annotations.length) {
+    sections.push(
+      `## Annotations\n\n${annotations
+        .map((annotation) => {
+          const response = annotation.aiResponse
+            ? `\n\nAI response:\n\n${annotation.aiResponse}`
+            : ''
+          return `### ${annotation.createdAt}\n\n${annotation.text}${response}`
+        })
+        .join('\n\n')}`
+    )
+  }
+  return `${sections.join('\n\n')}\n`
+}
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
@@ -1880,6 +1918,35 @@ function registerHandlers(): void {
         getProject(projectId)
         database.deleteAgentConversationReport(projectId, reportId)
         return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPORT_AGENT_CONVERSATION_REPORT,
+    async (_event, projectId: string, reportId: string) => {
+      try {
+        const project = getProject(projectId)
+        const entry = database
+          .getAgentConversationReportHistory(projectId)
+          .find((candidate) => candidate.report.reportId === reportId)
+        if (!entry) throw new Error('Conversation report was not found for this project')
+        const saveResult = await dialog.showSaveDialog(mainWindow!, {
+          title: 'Export Agent Conversation Report',
+          defaultPath: `nexus-agent-report-${project.name.replace(/[^a-z0-9_-]+/gi, '-')}.md`,
+          filters: [{ name: 'Markdown', extensions: ['md'] }]
+        })
+        if (saveResult.canceled || !saveResult.filePath) {
+          return { ok: true, value: '' }
+        }
+        fs.writeFileSync(
+          saveResult.filePath,
+          formatAgentConversationReportMarkdown(entry.report, entry.annotations, project.name),
+          'utf8'
+        )
+        return { ok: true, value: saveResult.filePath }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
