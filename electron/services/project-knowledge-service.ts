@@ -9,15 +9,7 @@ import type {
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
 
-const TEXT_EXTENSIONS = new Set([
-  '.md',
-  '.mdx',
-  '.txt',
-  '.csv',
-  '.tsv',
-  '.rst',
-  '.adoc',
-])
+const TEXT_EXTENSIONS = new Set(['.md', '.mdx', '.txt', '.csv', '.tsv', '.rst', '.adoc'])
 const DOCUMENT_EXTENSIONS = new Set([...TEXT_EXTENSIONS, '.pdf'])
 const IGNORED_DIRS = new Set([
   '.git',

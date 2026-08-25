@@ -34,7 +34,8 @@ function matchesIgnorePattern(relativePath: string, pattern: string): boolean {
 
   return (
     matchesGlob(relativePath, normalizedPattern) ||
-    (!normalizedPattern.includes('/') && matchesGlob(path.posix.basename(relativePath), normalizedPattern))
+    (!normalizedPattern.includes('/') &&
+      matchesGlob(path.posix.basename(relativePath), normalizedPattern))
   )
 }
 

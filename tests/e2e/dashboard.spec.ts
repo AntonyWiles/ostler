@@ -201,7 +201,7 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await window.getByRole('button', { name: 'Clear filters' }).click()
   await expect(window.getByText('Define planning contract')).toBeVisible()
 
-  await window.getByRole('button', { name: 'Edit Render planning cards' }).click()
+  await window.getByRole('button', { name: 'Edit Render planning cards', exact: true }).click()
   let details = window.getByRole('dialog', { name: 'Edit details' })
   await details.getByRole('button', { name: 'Improve with AI' }).click()
   await expect(details.getByRole('alert')).toContainText('API key is not configured')
@@ -241,7 +241,7 @@ test('creates and moves persistent work from the Planning workspace', async () =
       dependsOnContract: true
     })
 
-  await window.getByRole('button', { name: 'Edit Define planning contract' }).click()
+  await window.getByRole('button', { name: 'Edit Define planning contract', exact: true }).click()
   details = window.getByRole('dialog', { name: 'Edit details' })
   await details.getByRole('checkbox', { name: /Render planning cards/ }).check()
   await details.getByRole('button', { name: 'Save changes' }).click()
@@ -394,9 +394,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(taskList.getByText('E2E managed task', { exact: true })).toBeVisible()
 
   await taskList.getByRole('button', { name: 'Mark E2E managed task ready' }).click()
-  await expect(
-    taskList.getByLabel('Project task status E2E managed task')
-  ).toHaveValue('ready')
+  await expect(taskList.getByLabel('Project task status E2E managed task')).toHaveValue('ready')
 
   await taskList.getByRole('button', { name: 'Queue for agent' }).click()
   await expect(taskList.getByText('Linked to execution')).toBeVisible()
@@ -745,7 +743,7 @@ test('preserves the API key while changing another AI setting', async () => {
   await window.locator('input[type="password"]').fill('temporary-test-key')
   await expect.poll(readApiKey).toBe('temporary-test-key')
 
-  await window.locator('select').first().selectOption('custom')
+  await window.locator('select').nth(1).selectOption('custom')
   await window.locator('input[type="text"]').first().fill('https://example.test/v1')
   await expect.poll(readApiKey).toBe('temporary-test-key')
 })

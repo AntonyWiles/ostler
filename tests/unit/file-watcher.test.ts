@@ -93,9 +93,9 @@ describe('file-watcher.ts', () => {
     service.startWatching(project, ['node_modules/**', 'out/**'], 10)
     await delay(250)
 
-    const watcher = (
-      service as unknown as { watchers: Map<string, FSWatcher> }
-    ).watchers.get(project.id)
+    const watcher = (service as unknown as { watchers: Map<string, FSWatcher> }).watchers.get(
+      project.id
+    )
     const watchedDirectories = Object.keys(watcher!.getWatched()).map((directory) =>
       directory.replace(/\\/g, '/')
     )
@@ -103,7 +103,10 @@ describe('file-watcher.ts', () => {
     expect(watchedDirectories).not.toContain(`${tempDir.replace(/\\/g, '/')}/node_modules`)
     expect(watchedDirectories).not.toContain(`${tempDir.replace(/\\/g, '/')}/out`)
 
-    fs.writeFileSync(path.join(tempDir, 'node_modules', 'dependency', 'index.js'), 'module.exports = {}\n')
+    fs.writeFileSync(
+      path.join(tempDir, 'node_modules', 'dependency', 'index.js'),
+      'module.exports = {}\n'
+    )
     fs.writeFileSync(path.join(tempDir, 'out', 'generated', 'bundle.js'), 'console.log(1)\n')
     await delay(150)
     expect(service.getEventCount(project.id)).toBe(0)

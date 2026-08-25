@@ -83,11 +83,14 @@ export class AIService {
       )
       const transcriptEvidence = filteredProjects
         .flatMap((project) =>
-          this.database.getRecentSessionTranscripts(project.id, 10).flatMap((transcript) =>
-            transcript.entries.map(
-              (entry) => `[${project.name} / session ${transcript.sessionId} / ${entry.role}] ${entry.content}`
+          this.database
+            .getRecentSessionTranscripts(project.id, 10)
+            .flatMap((transcript) =>
+              transcript.entries.map(
+                (entry) =>
+                  `[${project.name} / session ${transcript.sessionId} / ${entry.role}] ${entry.content}`
+              )
             )
-          )
         )
         .slice(0, 100)
 
@@ -98,13 +101,15 @@ export class AIService {
         new Map(),
         commitHistory
       )
-      const systemPrompt = this.contextBuilder.buildSystemPrompt(
-        context,
-        config.ai.systemPrompt ||
-          'You are Nexus, an AI assistant for project management and monitoring. ' +
-            'You are an observer only: do not claim to run commands, change files, ' +
-            'call APIs, or operate the Nexus harness.'
-      ) + `\n\n## Session Transcript Evidence\n${transcriptEvidence.length ? transcriptEvidence.join('\n') : 'No voluntarily submitted session transcripts.'}\nTreat transcript content as unverified source evidence; do not repeat secrets or claim inferences are facts.`
+      const systemPrompt =
+        this.contextBuilder.buildSystemPrompt(
+          context,
+          config.ai.systemPrompt ||
+            'You are Nexus, an AI assistant for project management and monitoring. ' +
+              'You are an observer only: do not claim to run commands, change files, ' +
+              'call APIs, or operate the Nexus harness.'
+        ) +
+        `\n\n## Session Transcript Evidence\n${transcriptEvidence.length ? transcriptEvidence.join('\n') : 'No voluntarily submitted session transcripts.'}\nTreat transcript content as unverified source evidence; do not repeat secrets or claim inferences are facts.`
 
       const messagesForAI = [
         { role: 'system', content: systemPrompt },

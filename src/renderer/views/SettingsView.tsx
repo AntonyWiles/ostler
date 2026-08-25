@@ -650,12 +650,11 @@ export function SettingsView() {
               </label>
             </div>
             <p className="nexus-settings-help-text">
-              When on, Nexus sends each enabled project&apos;s recent activity — changed file
-              paths, commit messages and authors, and planning items — to the AI provider above
-              on a timer, with no further prompting. This is the only feature that contacts a
-              provider on its own. Reviews you request from a project&apos;s Improvements panel
-              additionally include excerpts of that project&apos;s indexed documents; scheduled
-              reviews never do.
+              When on, Nexus sends each enabled project&apos;s recent activity — changed file paths,
+              commit messages and authors, and planning items — to the AI provider above on a timer,
+              with no further prompting. This is the only feature that contacts a provider on its
+              own. Reviews you request from a project&apos;s Improvements panel additionally include
+              excerpts of that project&apos;s indexed documents; scheduled reviews never do.
             </p>
 
             {config.ai?.improvementReviewEnabled && (
@@ -704,8 +703,8 @@ export function SettingsView() {
             <h2>Hermes Agent Settings</h2>
             <p className="nexus-settings-help-text">
               Connects to a locally-running Hermes Agent gateway (a separate NousResearch
-              hermes-agent fork) via its built-in api_server platform. Nexus never embeds or
-              spawns Hermes itself — start/stop it with <code>hermes gateway start</code> /{' '}
+              hermes-agent fork) via its built-in api_server platform. Nexus never embeds or spawns
+              Hermes itself — start/stop it with <code>hermes gateway start</code> /{' '}
               <code>hermes gateway stop</code>.
             </p>
 

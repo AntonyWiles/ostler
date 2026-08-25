@@ -57,7 +57,12 @@ function languageForPath(relativePath: string): string {
 }
 
 /** Embedded file browser, Monaco editor, and streamed command runner for one workspace root. */
-export function CodeWorkspace({ projectId, roots, selectedRoot, onSelectRoot }: CodeWorkspaceProps) {
+export function CodeWorkspace({
+  projectId,
+  roots,
+  selectedRoot,
+  onSelectRoot
+}: CodeWorkspaceProps) {
   const [currentPath, setCurrentPath] = useState('')
   const [entries, setEntries] = useState<CodeDirEntry[]>([])
   const [browseError, setBrowseError] = useState<string | null>(null)
@@ -222,7 +227,9 @@ export function CodeWorkspace({ projectId, roots, selectedRoot, onSelectRoot }: 
                   type="button"
                   className={selectedFile === entry.relativePath ? 'active' : ''}
                   onClick={() =>
-                    entry.isDirectory ? setCurrentPath(entry.relativePath) : openFile(entry.relativePath)
+                    entry.isDirectory
+                      ? setCurrentPath(entry.relativePath)
+                      : openFile(entry.relativePath)
                   }
                 >
                   {entry.isDirectory ? '📁 ' : '📄 '}

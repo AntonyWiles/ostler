@@ -324,10 +324,19 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/session/:sessionId/transcript
-    if (method === 'POST' && segments.length === 3 && segments[0] === 'session' && segments[2] === 'transcript') {
+    if (
+      method === 'POST' &&
+      segments.length === 3 &&
+      segments[0] === 'session' &&
+      segments[2] === 'transcript'
+    ) {
       service.touchSessionConnection(project, segments[1])
       const entries = Array.isArray(body.entries) ? body.entries : []
-      const result = service.recordSessionTranscript(project, segments[1], entries as import('@shared/nexus-api').SessionTranscriptEntry[])
+      const result = service.recordSessionTranscript(
+        project,
+        segments[1],
+        entries as import('@shared/nexus-api').SessionTranscriptEntry[]
+      )
       this.onMutation(project)
       return result
     }
@@ -410,7 +419,8 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/session/:sessionId/transcript',
     body: { entries: '[{ role, content, timestamp }]' },
-    description: 'Voluntarily upload up to 100 transcript entries from this active session. Nexus stores them in local user data as source evidence for Session Review and its reporting AI; never include secrets.'
+    description:
+      'Voluntarily upload up to 100 transcript entries from this active session. Nexus stores them in local user data as source evidence for Session Review and its reporting AI; never include secrets.'
   },
   {
     method: 'GET',

@@ -46,8 +46,8 @@ export function HermesAgentView() {
 
         {!status?.reachable && (
           <div className="nexus-hermes-banner">
-            Can&apos;t reach the Hermes gateway at the configured URL. Make sure it&apos;s running
-            (<code>hermes gateway status</code>) and that the API key is set in Settings.
+            Can&apos;t reach the Hermes gateway at the configured URL. Make sure it&apos;s running (
+            <code>hermes gateway status</code>) and that the API key is set in Settings.
           </div>
         )}
 

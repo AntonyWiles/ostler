@@ -91,12 +91,24 @@ describe('harness-http-server.ts', () => {
     })
     const session = (await start.json()) as { value: { id: string } }
 
-    const upload = await call('POST', `/harness/${project.id}/session/${session.value.id}/transcript`, {
-      entries: [
-        { role: 'user', content: 'Please investigate the failing test.', timestamp: new Date().toISOString() },
-        { role: 'assistant', content: 'I will inspect the test output.', timestamp: new Date().toISOString() }
-      ]
-    })
+    const upload = await call(
+      'POST',
+      `/harness/${project.id}/session/${session.value.id}/transcript`,
+      {
+        entries: [
+          {
+            role: 'user',
+            content: 'Please investigate the failing test.',
+            timestamp: new Date().toISOString()
+          },
+          {
+            role: 'assistant',
+            content: 'I will inspect the test output.',
+            timestamp: new Date().toISOString()
+          }
+        ]
+      }
+    )
     expect(upload.status).toBe(200)
     await expect(upload.json()).resolves.toMatchObject({ ok: true, value: { accepted: 2 } })
     expect(database.getRecentSessionTranscripts(project.id)[0].entries).toHaveLength(2)
