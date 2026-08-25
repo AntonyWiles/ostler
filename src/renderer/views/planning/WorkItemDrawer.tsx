@@ -1,0 +1,349 @@
+import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+
+export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
+  if (!ws.selectedWorkItem) return null
+  const selectedWorkItem = ws.selectedWorkItem
+  const selectedHarnessSession = ws.selectedHarnessSession
+  return (
+    <div
+      className="nexus-planning-drawer-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) ws.closeWorkItem()
+      }}
+    >
+      <aside
+        className="nexus-planning-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="planning-work-item-title"
+      >
+        <header>
+          <div>
+            <span className="nexus-planning-eyebrow">WORK ITEM</span>
+            <h2 id="planning-work-item-title">Edit details</h2>
+          </div>
+          <button aria-label="Close details" onClick={ws.closeWorkItem} disabled={ws.busy}>
+            ×
+          </button>
+        </header>
+        <form onSubmit={(event) => void ws.saveWorkItem(event)}>
+          {ws.error && (
+            <div className="nexus-planning-error" role="alert">
+              {ws.error}
+            </div>
+          )}
+          <div className="nexus-planning-ai-improve-action">
+            <div>
+              <strong>Scope assistant</strong>
+              <span>Draft clearer scope and observable acceptance criteria.</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={ws.busy}
+              onClick={() => void ws.improveWorkItem()}
+            >
+              {ws.busy ? 'Improving…' : 'Improve with AI'}
+            </button>
+          </div>
+          {selectedWorkItem.linkedHarnessTaskId &&
+            ws.harnessState?.taskQueue.some(
+              (task) =>
+                task.id === selectedWorkItem.linkedHarnessTaskId &&
+                task.status === 'pending' &&
+                !task.reservedBy &&
+                !task.claimedBy
+            ) && (
+              <div className="nexus-planning-agent-handoff">
+                <div>
+                  <strong>External agent handoff</strong>
+                  <span>
+                    Copies the saved task scope, harness URL, and token as one paste-ready
+                    instruction.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void ws.copyAgentHandoff(selectedWorkItem)}
+                >
+                  {ws.handoffCopied ? 'Copied' : 'Copy prompt + token'}
+                </button>
+              </div>
+            )}
+          {selectedHarnessSession?.workspace && (
+            <section
+              className="nexus-planning-git-review"
+              aria-label="Git changes and merge options"
+            >
+              <header>
+                <div>
+                  <span className="nexus-planning-eyebrow">GIT REVIEW</span>
+                  <h3>Agent workspace changes</h3>
+                  <p>
+                    {selectedHarnessSession.status === 'done'
+                      ? 'Review the branch before choosing how to resolve it.'
+                      : 'Live preview refreshes while the agent works.'}
+                  </p>
+                </div>
+                <span className={`nexus-planning-session-status ${selectedHarnessSession.status}`}>
+                  <i /> {selectedHarnessSession.status === 'done' ? 'Ready to merge' : 'Live'}
+                </span>
+              </header>
+              {ws.sessionDiffLoading && !ws.sessionDiff ? (
+                <p className="nexus-planning-git-loading">Loading code changes…</p>
+              ) : ws.sessionDiff ? (
+                <>
+                  <div className="nexus-planning-diff-summary">
+                    <span>
+                      <strong>{ws.sessionDiff.filesChanged}</strong> file
+                      {ws.sessionDiff.filesChanged === 1 ? '' : 's'}
+                    </span>
+                    <span className="addition">+{ws.sessionDiff.insertions}</span>
+                    <span className="deletion">-{ws.sessionDiff.deletions}</span>
+                    <code>
+                      {ws.sessionDiff.branchName} → {ws.sessionDiff.baseBranch}
+                    </code>
+                  </div>
+                  {ws.sessionDiff.patch ? (
+                    <pre className="nexus-planning-code-preview" aria-label="Changed code preview">
+                      <code>
+                        {ws.sessionDiff.patch.split('\n').map((line, index) => (
+                          <span className={diffLineClass(line)} key={`${index}-${line}`}>
+                            {line || ' '}
+                            {'\n'}
+                          </span>
+                        ))}
+                      </code>
+                    </pre>
+                  ) : (
+                    <p className="nexus-planning-git-loading">
+                      No committed changes relative to {ws.sessionDiff.baseBranch}.
+                    </p>
+                  )}
+                  {ws.sessionDiff.patchTruncated && (
+                    <p className="nexus-planning-diff-truncated">
+                      Preview limited to the first 200 KB of the patch.
+                    </p>
+                  )}
+                </>
+              ) : null}
+              <div className="nexus-planning-merge-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={ws.busy}
+                  title={`git merge --no-ff ${selectedHarnessSession.workspace.branchName} into ${selectedHarnessSession.workspace.baseBranch}`}
+                  onClick={() => void ws.mergeSelectedSession()}
+                >
+                  Merge to {selectedHarnessSession.workspace.baseBranch}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary nexus-planning-discard-button"
+                  disabled={ws.busy}
+                  onClick={() => void ws.discardSelectedSession()}
+                >
+                  Discard workspace
+                </button>
+              </div>
+            </section>
+          )}
+          {ws.aiWorkItemDraft && (
+            <section className="nexus-planning-ai-improvement" aria-label="AI improvement draft">
+              <header>
+                <div>
+                  <span className="nexus-planning-eyebrow">REVIEW BEFORE APPLYING</span>
+                  <h3>{ws.aiWorkItemDraft.title}</h3>
+                </div>
+                <span
+                  className={`nexus-planning-priority nexus-planning-priority--${ws.aiWorkItemDraft.priority}`}
+                >
+                  {ws.aiWorkItemDraft.priority}
+                </span>
+              </header>
+              <p>{ws.aiWorkItemDraft.description}</p>
+              {ws.aiWorkItemDraft.acceptanceCriteria.length > 0 && (
+                <ul>
+                  {ws.aiWorkItemDraft.acceptanceCriteria.map((criterion) => (
+                    <li key={criterion}>{criterion}</li>
+                  ))}
+                </ul>
+              )}
+              <small>{ws.aiWorkItemDraft.rationale}</small>
+              {[...ws.aiWorkItemDraft.assumptions, ...ws.aiWorkItemDraft.warnings].map((caveat) => (
+                <small key={caveat}>{caveat}</small>
+              ))}
+              <footer>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => ws.setAiWorkItemDraft(null)}
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={ws.applyWorkItemImprovement}
+                >
+                  Apply to editor
+                </button>
+              </footer>
+            </section>
+          )}
+          <label>
+            Title
+            <input
+              autoFocus
+              value={ws.editTitle}
+              onChange={(event) => ws.setEditTitle(event.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Description
+            <textarea
+              value={ws.editDescription}
+              onChange={(event) => ws.setEditDescription(event.target.value)}
+              rows={5}
+            />
+          </label>
+          <div className="nexus-planning-form-row">
+            <label>
+              Status
+              <select
+                value={ws.editStatus}
+                disabled={selectedWorkItem.linkedHarnessTaskId !== null}
+                onChange={(event) => ws.setEditStatus(event.target.value as PlanningWorkItemStatus)}
+              >
+                {COLUMNS.map((column) => (
+                  <option key={column.status} value={column.status}>
+                    {column.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Priority
+              <select
+                value={ws.editPriority}
+                onChange={(event) => ws.setEditPriority(event.target.value as PlanningPriority)}
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+          </div>
+          <div className="nexus-planning-form-row">
+            <label>
+              Milestone
+              <select
+                value={ws.editMilestoneId}
+                onChange={(event) => ws.setEditMilestoneId(event.target.value)}
+              >
+                <option value="">No milestone</option>
+                {ws.milestones.map((milestone) => (
+                  <option key={milestone.id} value={milestone.id}>
+                    {milestone.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Target date
+              <input
+                type="date"
+                value={ws.editTargetDate}
+                onChange={(event) => ws.setEditTargetDate(event.target.value)}
+              />
+            </label>
+          </div>
+          <label>
+            Labels
+            <input
+              value={ws.editLabels}
+              onChange={(event) => ws.setEditLabels(event.target.value)}
+              placeholder="frontend, release, documentation"
+            />
+          </label>
+          <label>
+            Acceptance criteria
+            <textarea
+              value={ws.editCriteria}
+              onChange={(event) => ws.setEditCriteria(event.target.value)}
+              placeholder="One observable condition per line"
+              rows={5}
+            />
+          </label>
+          <label className="nexus-auto-queue-toggle">
+            <input
+              type="checkbox"
+              checked={ws.editAutoQueue}
+              disabled={selectedWorkItem.linkedHarnessTaskId !== null}
+              onChange={(event) => ws.setEditAutoQueue(event.target.checked)}
+            />
+            <span>
+              <strong>Auto-continue queue</strong>
+              <small>Eligible for same-agent continuation after it is explicitly queued.</small>
+            </span>
+          </label>
+          <fieldset className="nexus-planning-dependencies">
+            <legend>Dependencies</legend>
+            <p>Select work that must be completed before this item.</p>
+            <div>
+              {ws.workItems
+                .filter((item) => item.id !== selectedWorkItem.id)
+                .map((item) => (
+                  <label key={item.id}>
+                    <input
+                      type="checkbox"
+                      checked={ws.editDependencyIds.includes(item.id)}
+                      onChange={(event) =>
+                        ws.setEditDependencyIds((current) =>
+                          event.target.checked
+                            ? [...current, item.id]
+                            : current.filter((id) => id !== item.id)
+                        )
+                      }
+                    />
+                    <span>
+                      <strong>{item.title}</strong>
+                      <small>
+                        {COLUMNS.find((column) => column.status === item.status)?.label}
+                      </small>
+                    </span>
+                  </label>
+                ))}
+              {ws.workItems.length === 1 && (
+                <div className="nexus-planning-dependencies-empty">
+                  Add another work item to define a dependency.
+                </div>
+              )}
+            </div>
+          </fieldset>
+          <footer>
+            <span>Created {new Date(selectedWorkItem.createdAt).toLocaleDateString()}</span>
+            <div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={ws.closeWorkItem}
+                disabled={ws.busy}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={ws.busy}>
+                {ws.busy ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </footer>
+        </form>
+      </aside>
+    </div>
+  )
+}

@@ -1,0 +1,296 @@
+import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+
+export function TodayView({ ws }: { ws: PlanningWorkspace }) {
+  return (
+    <section className="nexus-planning-today" aria-label="Today coordinator view">
+      <div className="nexus-planning-today-grid">
+        <article className="nexus-planning-focus nexus-planning-focus--attention">
+          <header>
+            <div>
+              <span className="nexus-planning-eyebrow">HUMAN ATTENTION</span>
+              <h2>Needs a decision</h2>
+            </div>
+            <strong>
+              {ws.blockedNow.length + ws.pendingQuestions.length + ws.reviewSessions.length}
+            </strong>
+          </header>
+          <div className="nexus-planning-focus-list">
+            {ws.blockedNow.map((item) => (
+              <button key={item.id} onClick={() => ws.openWorkItem(item)}>
+                <span className="nexus-planning-focus-signal nexus-planning-focus-signal--blocked" />
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>Blocked planning work</small>
+                </span>
+              </button>
+            ))}
+            {ws.pendingQuestions.map((question) => (
+              <button key={question.id} type="button" onClick={ws.openAgentAttention}>
+                <span className="nexus-planning-focus-signal nexus-planning-focus-signal--question" />
+                <span>
+                  <strong>{question.question}</strong>
+                  <small>Answer agent question →</small>
+                </span>
+              </button>
+            ))}
+            {ws.reviewSessions.map((session) => (
+              <button key={session.id} type="button" onClick={ws.openAgentAttention}>
+                <span className="nexus-planning-focus-signal nexus-planning-focus-signal--review" />
+                <span>
+                  <strong>{session.title}</strong>
+                  <small>Review workspace: merge or discard →</small>
+                </span>
+              </button>
+            ))}
+            {ws.blockedNow.length + ws.pendingQuestions.length + ws.reviewSessions.length === 0 && (
+              <p>No blockers, questions, or agent workspaces need attention.</p>
+            )}
+          </div>
+        </article>
+
+        <article className="nexus-planning-focus nexus-planning-focus--ready">
+          <header>
+            <div>
+              <span className="nexus-planning-eyebrow">EXECUTION READY</span>
+              <h2>Ready to run</h2>
+            </div>
+            <strong>{ws.readyNow.length}</strong>
+          </header>
+          <div className="nexus-planning-focus-list">
+            {ws.readyNow.map((item) => (
+              <button key={item.id} onClick={() => ws.openWorkItem(item)}>
+                <span className="nexus-planning-focus-signal nexus-planning-focus-signal--ready" />
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{item.priority} priority · dependencies clear</small>
+                </span>
+              </button>
+            ))}
+            {ws.readyNow.length === 0 && <p>No unblocked work is ready to queue.</p>}
+          </div>
+        </article>
+
+        <article className="nexus-planning-focus nexus-planning-focus--active">
+          <header>
+            <div>
+              <span className="nexus-planning-eyebrow">IN MOTION</span>
+              <h2>Active work</h2>
+            </div>
+            <strong>{ws.activeNow.length}</strong>
+          </header>
+          <div className="nexus-planning-focus-list">
+            {ws.activeNow.map((item) => (
+              <button key={item.id} onClick={() => ws.openWorkItem(item)}>
+                <span className="nexus-planning-focus-signal nexus-planning-focus-signal--active" />
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{ws.executionLabel(item) ?? 'In progress'}</small>
+                </span>
+              </button>
+            ))}
+            {ws.activeNow.length === 0 && <p>No planning work is currently active.</p>}
+          </div>
+        </article>
+      </div>
+
+      <article className="nexus-planning-brief">
+        <header>
+          <div>
+            <span className="nexus-planning-eyebrow">NEXUS AI</span>
+            <h2>Project brief</h2>
+            <p>Planning and harness evidence distilled into risks and next actions.</p>
+          </div>
+          <button
+            className="btn btn-primary"
+            disabled={ws.busy}
+            onClick={() => void ws.generateProjectBrief()}
+          >
+            {ws.busy ? 'Generating…' : ws.projectBrief ? 'Refresh brief' : 'Generate brief'}
+          </button>
+        </header>
+        {ws.projectBrief ? (
+          <div className="nexus-planning-brief-content">
+            <div
+              className="nexus-planning-brief-tabs"
+              role="tablist"
+              aria-label="Project brief sections"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={ws.briefTab === 'overview'}
+                className={ws.briefTab === 'overview' ? 'active' : ''}
+                onClick={() => ws.setBriefTab('overview')}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={ws.briefTab === 'recommendations'}
+                className={ws.briefTab === 'recommendations' ? 'active' : ''}
+                onClick={() => ws.setBriefTab('recommendations')}
+              >
+                Action items <span>{ws.projectBrief.nextActions.length}</span>
+              </button>
+            </div>
+            {ws.briefTab === 'overview' && (
+              <>
+                <div
+                  className={`nexus-planning-brief-health nexus-planning-brief-health--${ws.projectBrief.health}`}
+                >
+                  {ws.projectBrief.health.replace('-', ' ')}
+                </div>
+                <h3>{ws.projectBrief.headline}</h3>
+                <p>{ws.projectBrief.summary}</p>
+                <div className="nexus-planning-brief-columns">
+                  <div className="nexus-planning-brief-overview-actions">
+                    <h4>Action items</h4>
+                    <p>
+                      {ws.projectBrief.nextActions.length} AI recommendations are ready for review.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => ws.setBriefTab('recommendations')}
+                    >
+                      Review action items
+                    </button>
+                    {ws.projectBrief.nextActions.map((action, index) => (
+                      <article key={`${action.title}-${index}`}>
+                        <strong>
+                          {index + 1}. {action.title}
+                        </strong>
+                        <p>{action.rationale}</p>
+                        {action.evidence.length > 0 && <small>{action.evidence.join(' · ')}</small>}
+                      </article>
+                    ))}
+                  </div>
+                  <div>
+                    <h4>Risks and caveats</h4>
+                    <ul>
+                      {ws.projectBrief.risks.map((risk) => (
+                        <li key={risk}>{risk}</li>
+                      ))}
+                      {ws.projectBrief.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </>
+            )}
+            {ws.briefTab === 'recommendations' && (
+              <div className="nexus-planning-brief-actions-panel">
+                <p className="nexus-planning-brief-actions-intro">
+                  Review each recommendation independently. Approve one before creating a planning
+                  record from it.
+                </p>
+                {ws.projectBrief.nextActions.map((action, index) => (
+                  <article
+                    className="nexus-planning-brief-action"
+                    key={action.id || `${action.title}-${index}`}
+                  >
+                    <header>
+                      <div>
+                        <span className="nexus-planning-eyebrow">ACTION {index + 1}</span>
+                        <h4>{action.title}</h4>
+                      </div>
+                      <span
+                        className={`nexus-planning-brief-action-status nexus-planning-brief-action-status--${action.reviewStatus || 'pending'}`}
+                      >
+                        {action.reviewStatus || 'pending'}
+                      </span>
+                    </header>
+                    <p>{action.rationale}</p>
+                    {action.evidence.length > 0 && (
+                      <small>Evidence: {action.evidence.join(' · ')}</small>
+                    )}
+                    <label>
+                      Notes for Nexus AI
+                      <textarea
+                        value={ws.briefActionNotes[action.id] ?? action.reviewNotes ?? ''}
+                        onChange={(event) =>
+                          ws.setBriefActionNotes((current) => ({
+                            ...current,
+                            [action.id]: event.target.value
+                          }))
+                        }
+                        placeholder="Add constraints or feedback before regenerating"
+                        rows={2}
+                      />
+                    </label>
+                    <div className="nexus-planning-brief-review-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={ws.busy}
+                        onClick={() => void ws.reviewBriefAction(action, 'approved')}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={ws.busy}
+                        onClick={() => void ws.reviewBriefAction(action, 'rejected')}
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={ws.busy}
+                        onClick={() => void ws.regenerateBriefAction(action)}
+                      >
+                        ↻ Regenerate
+                      </button>
+                    </div>
+                    <div
+                      className="nexus-planning-brief-create-actions"
+                      aria-label={`Create planning record from ${action.title}`}
+                    >
+                      <span>Create as</span>
+                      <button
+                        type="button"
+                        title="Create a goal"
+                        disabled={ws.busy || action.reviewStatus !== 'approved'}
+                        onClick={() => void ws.createFromBriefAction(action, 'goal')}
+                      >
+                        ◎ Goal
+                      </button>
+                      <button
+                        type="button"
+                        title="Create a milestone"
+                        disabled={ws.busy || action.reviewStatus !== 'approved'}
+                        onClick={() => void ws.createFromBriefAction(action, 'milestone')}
+                      >
+                        ◇ Milestone
+                      </button>
+                      <button
+                        type="button"
+                        title="Create and queue a task, then show its agent prompt"
+                        disabled={ws.busy || action.reviewStatus !== 'approved'}
+                        onClick={() => void ws.createFromBriefAction(action, 'work-item')}
+                      >
+                        ▣ Task + prompt
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            <footer>
+              {ws.projectBrief.provider} · {ws.projectBrief.model} ·{' '}
+              {new Date(ws.projectBrief.generatedAt).toLocaleString()}
+            </footer>
+          </div>
+        ) : (
+          <div className="nexus-planning-brief-empty">
+            Generate an evidence-bounded status brief. Nexus AI cannot queue work or control agents.
+          </div>
+        )}
+      </article>
+    </section>
+  )
+}
