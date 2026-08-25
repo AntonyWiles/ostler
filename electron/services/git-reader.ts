@@ -31,7 +31,8 @@ function mapToGitCommit(c: {
     date: c.date,
     filesChanged: c.diff?.changed ?? c.diff?.files.length ?? 0,
     insertions: c.diff?.insertions ?? 0,
-    deletions: c.diff?.deletions ?? 0
+    deletions: c.diff?.deletions ?? 0,
+    changedFiles: c.diff?.files.map((f) => f.file) ?? []
   }
 }
 
@@ -262,6 +263,35 @@ export class GitReaderService {
       return log.all.map(mapToGitCommit)
     } catch {
       return []
+    }
+  }
+
+  /**
+   * Gets the unified diff text for a single file at a single commit (read-only `git show`).
+   * Returns null if the project/commit/file combination can't be read.
+   */
+  public async getFileDiff(
+    projectId: string,
+    projectPath: string,
+    commitHash: string,
+    filePath: string
+  ): Promise<string | null> {
+    let state = this.projects.get(projectId)
+    if (!state) {
+      const git = this.createGit(projectPath)
+      if (!git) return null
+      state = { git, lastKnownHash: null, interval: null }
+      this.projects.set(projectId, state)
+    }
+
+    try {
+      const isRepo = await state.git.checkIsRepo()
+      if (!isRepo) return null
+
+      const diff = await state.git.show([commitHash, '--', filePath])
+      return diff
+    } catch {
+      return null
     }
   }
 }

@@ -1,0 +1,499 @@
+import type {
+  AIConnectionTest,
+  AIConversation,
+  AIStreamChunk,
+  HermesConnectionTest,
+  HermesMessage,
+  HermesStatus,
+  HermesStreamChunk,
+  ImprovementReview,
+  ImprovementTaskDraft
+} from './ai-types'
+import type {
+  CodeCommandOutputEvent,
+  CodeDirEntry,
+  DatabaseStats,
+  ProjectStateUpdate,
+  Result
+} from './common-types'
+import type { NexusConfig, NexusConfigUpdate, NexusNotification } from './config-types'
+import type {
+  HarnessMergeReviewWorkspace,
+  HarnessProjectState,
+  HarnessQuestion,
+  HarnessRecoveryRecord,
+  HarnessReport,
+  HarnessSession,
+  HarnessSessionDiff,
+  HarnessSnapshot,
+  HarnessTask,
+  NexusWorkspaceComparison
+} from './harness-types'
+import type {
+  AgentConversationImportResult,
+  AgentConversationReport,
+  AgentConversationReportAnnotation,
+  AgentConversationState,
+  AINextTaskApproval,
+  AINextTasksDraft,
+  AIPlanningDraft,
+  AIPlanningSuggestionApproval,
+  AIProjectBrief,
+  AIWorkItemImprovement,
+  CreatePlanningGoalInput,
+  CreatePlanningMilestoneInput,
+  CreatePlanningWorkItemInput,
+  HarnessTaskPlanningUpdate,
+  KnowledgeItemStatus,
+  PlanningGoal,
+  PlanningHarnessHandoff,
+  PlanningMilestone,
+  PlanningPriority,
+  PlanningWorkItem,
+  ProjectKnowledgeDocument,
+  ProjectKnowledgeIgnore,
+  ProjectKnowledgeScanResult,
+  ProjectKnowledgeState,
+  UpdatePlanningGoalInput,
+  UpdatePlanningMilestoneInput,
+  UpdatePlanningWorkItemInput
+} from './planning-types'
+import type {
+  EventQuery,
+  EventStats,
+  ExportOptions,
+  GitCommit,
+  GitProjectState,
+  ProjectRemoval,
+  WatchedProject,
+  WatcherStatus,
+  WatchEvent
+} from './project-types'
+
+// ─── IPC Channel Names ─────────────────────────────────────────────────────
+
+export const IPC_CHANNELS = {
+  // Projects
+  GET_PROJECTS: 'nexus:get-projects',
+  ADD_PROJECT: 'nexus:add-project',
+  REMOVE_PROJECT: 'nexus:remove-project',
+  UPDATE_PROJECT: 'nexus:update-project',
+  BROWSE_FOR_FOLDER: 'nexus:browse-for-folder',
+
+  // Watcher
+  GET_WATCHER_STATUS: 'nexus:get-watcher-status',
+  PAUSE_WATCHER: 'nexus:pause-watcher',
+  RESUME_WATCHER: 'nexus:resume-watcher',
+
+  // Events
+  GET_RECENT_EVENTS: 'nexus:get-recent-events',
+  GET_EVENT_STATS: 'nexus:get-event-stats',
+  EXPORT_EVENTS: 'nexus:export-events',
+
+  // Git
+  GET_GIT_STATE: 'nexus:get-git-state',
+  GET_GIT_LOG: 'nexus:get-git-log',
+
+  // Harness
+  GET_HARNESS_STATE: 'nexus:get-harness-state',
+  HARNESS_START_SESSION: 'nexus:harness-start-session',
+  HARNESS_START_TASK_SESSION: 'nexus:harness-start-task-session',
+  HARNESS_UPDATE_SESSION: 'nexus:harness-update-session',
+  HARNESS_ADD_TASK: 'nexus:harness-add-task',
+  HARNESS_UPDATE_TASK: 'nexus:harness-update-task',
+  HARNESS_SET_FILE_PRESENCE: 'nexus:harness-set-file-presence',
+  HARNESS_CREATE_SNAPSHOT: 'nexus:harness-create-snapshot',
+  HARNESS_RESTORE_SNAPSHOT: 'nexus:harness-restore-snapshot',
+  GET_HARNESS_REPORT: 'nexus:get-harness-report',
+  EXPORT_HARNESS_REPORT: 'nexus:export-harness-report',
+  HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
+  HARNESS_REGENERATE_TOKEN: 'nexus:harness-regenerate-token',
+  HARNESS_FORCE_RELEASE_TASK: 'nexus:harness-force-release-task',
+  HARNESS_CANCEL_TASK: 'nexus:harness-cancel-task',
+  HARNESS_REORDER_TASKS: 'nexus:harness-reorder-tasks',
+  HARNESS_SET_TASK_PRIORITY: 'nexus:harness-set-task-priority',
+  HARNESS_SET_TASK_AUTO_CONTINUE: 'nexus:harness-set-task-auto-continue',
+  HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
+  HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
+  HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
+  HARNESS_GET_WORKSPACE_COMPARISON: 'nexus:harness-get-workspace-comparison',
+  HARNESS_IMPORT_HUMAN_CHECKOUT: 'nexus:harness-import-human-checkout',
+  HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
+  HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
+  HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
+
+  // AI Chat
+  SEND_MESSAGE: 'nexus:send-message',
+  GET_CONVERSATIONS: 'nexus:get-conversations',
+  GET_CONVERSATION: 'nexus:get-conversation',
+  CREATE_CONVERSATION: 'nexus:create-conversation',
+  DELETE_CONVERSATION: 'nexus:delete-conversation',
+  SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
+  TEST_AI_CONNECTION: 'nexus:test-ai-connection',
+  // Hermes Agent
+  HERMES_SEND_MESSAGE: 'nexus:hermes-send-message',
+  GET_HERMES_STATUS: 'nexus:get-hermes-status',
+  TEST_HERMES_CONNECTION: 'nexus:test-hermes-connection',
+  OPEN_HERMES_CONFIG_FOLDER: 'nexus:open-hermes-config-folder',
+
+  GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
+  REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
+  ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
+  PREPARE_IMPROVEMENT_TASK_DRAFT: 'nexus:prepare-improvement-task-draft',
+
+  // Planning
+  GET_PLANNING_GOALS: 'nexus:get-planning-goals',
+  CREATE_PLANNING_GOAL: 'nexus:create-planning-goal',
+  UPDATE_PLANNING_GOAL: 'nexus:update-planning-goal',
+  GET_PLANNING_MILESTONES: 'nexus:get-planning-milestones',
+  CREATE_PLANNING_MILESTONE: 'nexus:create-planning-milestone',
+  UPDATE_PLANNING_MILESTONE: 'nexus:update-planning-milestone',
+  GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
+  CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
+  UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
+  DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
+  QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
+  GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
+  BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
+  APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
+  GENERATE_AI_NEXT_TASKS: 'nexus:generate-ai-next-tasks',
+  APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
+  GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
+  GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
+  REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
+  REGENERATE_AI_PROJECT_BRIEF_ACTION: 'nexus:regenerate-ai-project-brief-action',
+  GET_PROJECT_KNOWLEDGE: 'nexus:get-project-knowledge',
+  ADD_PROJECT_KNOWLEDGE_FOLDER: 'nexus:add-project-knowledge-folder',
+  REMOVE_PROJECT_KNOWLEDGE_FOLDER: 'nexus:remove-project-knowledge-folder',
+  CLEAR_PROJECT_KNOWLEDGE: 'nexus:clear-project-knowledge',
+  UPDATE_PROJECT_KNOWLEDGE: 'nexus:update-project-knowledge',
+  GENERATE_KNOWLEDGE_PROMPT: 'nexus:generate-knowledge-prompt',
+  REGENERATE_PROJECT_KNOWLEDGE: 'nexus:regenerate-project-knowledge',
+  GET_PROJECT_KNOWLEDGE_IGNORES: 'nexus:get-project-knowledge-ignores',
+  IGNORE_PROJECT_KNOWLEDGE_FILE: 'nexus:ignore-project-knowledge-file',
+  RESTORE_PROJECT_KNOWLEDGE_FILE: 'nexus:restore-project-knowledge-file',
+  GET_AGENT_CONVERSATIONS: 'nexus:get-agent-conversations',
+  ADD_AGENT_CONVERSATION_SOURCE: 'nexus:add-agent-conversation-source',
+  REMOVE_AGENT_CONVERSATION_SOURCE: 'nexus:remove-agent-conversation-source',
+  IMPORT_AGENT_CONVERSATIONS: 'nexus:import-agent-conversations',
+  GENERATE_AGENT_CONVERSATION_REPORT: 'nexus:generate-agent-conversation-report',
+  DELETE_AGENT_CONVERSATION_REPORT: 'nexus:delete-agent-conversation-report',
+  EXPORT_AGENT_CONVERSATION_REPORT: 'nexus:export-agent-conversation-report',
+  ANNOTATE_AGENT_CONVERSATION_REPORT: 'nexus:annotate-agent-conversation-report',
+  IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
+
+  // Config
+  GET_CONFIG: 'nexus:get-config',
+  UPDATE_CONFIG: 'nexus:update-config',
+
+  // System
+  OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
+  COPY_TEXT: 'nexus:copy-text',
+  GET_DATABASE_STATS: 'nexus:get-database-stats',
+  PRUNE_DATABASE: 'nexus:prune-database',
+
+  // Code workspace (embedded file browser/editor/command runner)
+  CODE_LIST_DIRECTORY: 'nexus:code-list-directory',
+  CODE_READ_FILE: 'nexus:code-read-file',
+  CODE_WRITE_FILE: 'nexus:code-write-file',
+  CODE_RUN_COMMAND: 'nexus:code-run-command',
+  CODE_CANCEL_COMMAND: 'nexus:code-cancel-command',
+
+  // Subscriptions (main → renderer events)
+  ON_WATCH_EVENT: 'nexus:on-watch-event',
+  ON_AI_STREAM_CHUNK: 'nexus:on-ai-stream-chunk',
+  ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
+  ON_NOTIFICATION: 'nexus:on-notification',
+  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
+  ON_HERMES_STREAM_CHUNK: 'nexus:on-hermes-stream-chunk'
+} as const
+
+// ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
+
+/**
+ * The complete API surface exposed to the renderer via contextBridge.
+ * Every method returns Result<T> — never throws across the IPC bridge.
+ */
+export interface NexusAPI {
+  // --- Projects ---
+  getProjects(): Promise<Result<WatchedProject[]>>
+  addProject(path: string, name: string): Promise<Result<WatchedProject>>
+  removeProject(id: string): Promise<Result<ProjectRemoval>>
+  updateProject(id: string, updates: Partial<WatchedProject>): Promise<Result<WatchedProject>>
+  browseForFolder(): Promise<Result<string | null>>
+
+  // --- Watcher ---
+  getWatcherStatus(): Promise<Result<WatcherStatus>>
+  pauseWatcher(projectId: string): Promise<Result<void>>
+  resumeWatcher(projectId: string): Promise<Result<void>>
+
+  // --- Events ---
+  getRecentEvents(options: EventQuery): Promise<Result<WatchEvent[]>>
+  getEventStats(projectId: string, windowMs: number): Promise<Result<EventStats>>
+  exportEvents(options: ExportOptions): Promise<Result<string>>
+
+  // --- Git ---
+  getGitState(projectId: string): Promise<Result<GitProjectState>>
+  getGitLog(projectId: string, limit: number): Promise<Result<GitCommit[]>>
+
+  // --- Harness ---
+  getHarnessState(projectId: string): Promise<Result<HarnessProjectState>>
+  startHarnessSession(
+    projectId: string,
+    title: string,
+    overview: string
+  ): Promise<Result<HarnessSession>>
+  /** Starts a sandboxed session and atomically claims the selected queued task. */
+  startHarnessTaskSession(projectId: string, taskId: string): Promise<Result<HarnessSession>>
+  updateHarnessSession(
+    projectId: string,
+    sessionId: string,
+    note: string,
+    done: boolean
+  ): Promise<Result<HarnessSession>>
+  addHarnessTask(
+    projectId: string,
+    title: string,
+    details: string,
+    priority?: PlanningPriority
+  ): Promise<Result<HarnessTask>>
+  updateHarnessTask(
+    projectId: string,
+    taskId: string,
+    action: 'claim' | 'release' | 'complete',
+    sessionId: string
+  ): Promise<Result<HarnessTask>>
+  setHarnessFilePresence(
+    projectId: string,
+    relativePath: string,
+    sessionId: string,
+    type: 'checkout' | 'lock' | 'clear'
+  ): Promise<Result<void>>
+  createHarnessSnapshot(projectId: string, relativePath: string): Promise<Result<HarnessSnapshot>>
+  restoreHarnessSnapshot(
+    projectId: string,
+    snapshotId: string,
+    confirmed: boolean
+  ): Promise<Result<HarnessRecoveryRecord>>
+  getHarnessReport(projectId: string): Promise<Result<HarnessReport>>
+  exportHarnessReport(projectId: string, format: 'json' | 'markdown'): Promise<Result<string>>
+  answerHarnessQuestion(
+    projectId: string,
+    questionId: string,
+    answer: string
+  ): Promise<Result<HarnessQuestion>>
+  regenerateHarnessToken(projectId: string): Promise<Result<WatchedProject>>
+  forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
+  cancelHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTaskPlanningUpdate>>
+  reorderHarnessTasks(projectId: string, orderedTaskIds: string[]): Promise<Result<HarnessTask[]>>
+  setHarnessTaskPriority(
+    projectId: string,
+    taskId: string,
+    priority: PlanningPriority
+  ): Promise<Result<HarnessTaskPlanningUpdate>>
+  setHarnessTaskAutoContinue(
+    projectId: string,
+    taskId: string,
+    enabled: boolean
+  ): Promise<Result<HarnessTaskPlanningUpdate>>
+  forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
+  getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
+  getHarnessWorkspaceComparison(projectId: string): Promise<Result<NexusWorkspaceComparison>>
+  /** Human-confirmed: imports committed human work into private Nexus control. */
+  importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
+  /**
+   * Human-confirmed: merges a session's branch into the project's real
+   * working tree (`git merge --no-ff`). Refuses if the project's working
+   * tree is dirty or on the wrong branch; cleanly aborts (never leaves
+   * conflict markers) if the merge itself conflicts.
+   */
+  mergeHarnessSessionWorkspace(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessSession>>
+  /** Human-confirmed: discards a session's branch/worktree without merging anything. */
+  discardHarnessSessionWorkspace(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessSession>>
+  /** Creates and opens an isolated conflict-resolution worktree; never writes the checked-out project branch. */
+  prepareHarnessMergeReview(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<HarnessMergeReviewWorkspace>>
+  forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
+
+  // --- AI Chat ---
+  sendMessage(
+    conversationId: string,
+    message: string,
+    projectScope: string | null
+  ): Promise<Result<void>>
+  getConversations(): Promise<Result<AIConversation[]>>
+  getConversation(id: string): Promise<Result<AIConversation>>
+  createConversation(title?: string, projectId?: string | null): Promise<Result<AIConversation>>
+  deleteConversation(id: string): Promise<Result<void>>
+  /** Saves an AI-authored project status note outside the watched project directory. */
+  saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
+  testAIConnection(): Promise<Result<AIConnectionTest>>
+
+  // --- Hermes Agent ---
+  sendHermesMessage(messages: HermesMessage[]): Promise<Result<void>>
+  getHermesStatus(): Promise<Result<HermesStatus>>
+  testHermesConnection(): Promise<Result<HermesConnectionTest>>
+  openHermesConfigFolder(): Promise<Result<void>>
+  onHermesStreamChunk(callback: (chunk: HermesStreamChunk) => void): () => void
+
+  getImprovementReview(projectId: string): Promise<Result<ImprovementReview | null>>
+  refreshImprovementReview(projectId: string): Promise<Result<ImprovementReview>>
+  annotateImprovementSuggestion(
+    projectId: string,
+    suggestionId: string,
+    annotation: string
+  ): Promise<Result<ImprovementReview>>
+  prepareImprovementTaskDraft(
+    projectId: string,
+    suggestionId: string,
+    taskName: string,
+    taskDescription: string
+  ): Promise<Result<ImprovementTaskDraft>>
+
+  // --- Planning ---
+  getPlanningGoals(projectId: string): Promise<Result<PlanningGoal[]>>
+  createPlanningGoal(
+    projectId: string,
+    input: CreatePlanningGoalInput
+  ): Promise<Result<PlanningGoal>>
+  updatePlanningGoal(
+    goalId: string,
+    updates: UpdatePlanningGoalInput
+  ): Promise<Result<PlanningGoal>>
+  getPlanningMilestones(projectId: string): Promise<Result<PlanningMilestone[]>>
+  createPlanningMilestone(
+    projectId: string,
+    input: CreatePlanningMilestoneInput
+  ): Promise<Result<PlanningMilestone>>
+  updatePlanningMilestone(
+    milestoneId: string,
+    updates: UpdatePlanningMilestoneInput
+  ): Promise<Result<PlanningMilestone>>
+  getPlanningWorkItems(projectId: string): Promise<Result<PlanningWorkItem[]>>
+  createPlanningWorkItem(
+    projectId: string,
+    input: CreatePlanningWorkItemInput
+  ): Promise<Result<PlanningWorkItem>>
+  updatePlanningWorkItem(
+    workItemId: string,
+    updates: UpdatePlanningWorkItemInput
+  ): Promise<Result<PlanningWorkItem>>
+  deletePlanningWorkItem(workItemId: string): Promise<Result<void>>
+  /** Explicit human action: creates or returns the one harness task linked to this work item. */
+  queuePlanningWorkItem(
+    projectId: string,
+    workItemId: string
+  ): Promise<Result<PlanningHarnessHandoff>>
+  getPlanningAgentHandoff(projectId: string, workItemId: string): Promise<Result<string>>
+  breakDownPlanningGoal(projectId: string, goalId: string): Promise<Result<AIPlanningDraft>>
+  approveAIPlanningDraft(
+    projectId: string,
+    goalId: string,
+    suggestions: AIPlanningSuggestionApproval[]
+  ): Promise<Result<PlanningWorkItem[]>>
+  generateAINextTasks(projectId: string): Promise<Result<AINextTasksDraft>>
+  approveAINextTasks(
+    projectId: string,
+    draftId: string,
+    suggestions: AINextTaskApproval[]
+  ): Promise<Result<PlanningWorkItem[]>>
+  generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
+  getAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief | null>>
+  reviewAIProjectBriefAction(
+    projectId: string,
+    actionId: string,
+    reviewStatus: 'approved' | 'rejected',
+    reviewNotes: string
+  ): Promise<Result<AIProjectBrief>>
+  regenerateAIProjectBriefAction(
+    projectId: string,
+    actionId: string,
+    reviewNotes: string
+  ): Promise<Result<AIProjectBrief>>
+  getProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeState>>
+  addProjectKnowledgeFolder(projectId: string): Promise<Result<ProjectKnowledgeScanResult | null>>
+  removeProjectKnowledgeFolder(projectId: string, folderPath: string): Promise<Result<void>>
+  clearProjectKnowledge(projectId: string): Promise<Result<void>>
+  updateProjectKnowledge(
+    projectId: string,
+    documentId: string,
+    updates: { status?: KnowledgeItemStatus; feedback?: string; content?: string }
+  ): Promise<Result<ProjectKnowledgeDocument>>
+  generateKnowledgePrompt(projectId: string, documentId: string): Promise<Result<string>>
+  regenerateProjectKnowledge(
+    projectId: string,
+    documentId: string,
+    instruction: string
+  ): Promise<Result<ProjectKnowledgeDocument>>
+  getProjectKnowledgeIgnores(projectId: string): Promise<Result<ProjectKnowledgeIgnore[]>>
+  ignoreProjectKnowledgeFile(
+    projectId: string,
+    documentId: string
+  ): Promise<Result<ProjectKnowledgeIgnore>>
+  restoreProjectKnowledgeFile(projectId: string, relativePath: string): Promise<Result<void>>
+  getAgentConversations(projectId: string): Promise<Result<AgentConversationState>>
+  addAgentConversationSource(
+    projectId: string
+  ): Promise<Result<AgentConversationImportResult | null>>
+  removeAgentConversationSource(projectId: string, folderPath: string): Promise<Result<void>>
+  importAgentConversations(projectId: string): Promise<Result<AgentConversationImportResult>>
+  generateAgentConversationReport(projectId: string): Promise<Result<AgentConversationReport>>
+  deleteAgentConversationReport(projectId: string, reportId: string): Promise<Result<void>>
+  exportAgentConversationReport(projectId: string, reportId: string): Promise<Result<string>>
+  annotateAgentConversationReport(
+    projectId: string,
+    reportId: string,
+    annotation: string
+  ): Promise<Result<AgentConversationReportAnnotation>>
+  improvePlanningWorkItem(
+    projectId: string,
+    workItemId: string
+  ): Promise<Result<AIWorkItemImprovement>>
+
+  // --- Config ---
+  getConfig(): Promise<Result<NexusConfig>>
+  updateConfig(updates: NexusConfigUpdate): Promise<Result<NexusConfig>>
+
+  // --- System ---
+  openInExplorer(path: string): Promise<Result<void>>
+  copyText(text: string): Promise<Result<void>>
+  getDatabaseStats(): Promise<Result<DatabaseStats>>
+  pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>
+
+  // --- Code workspace ---
+  listCodeDirectory(
+    projectId: string,
+    rootPath: string,
+    relativePath: string
+  ): Promise<Result<CodeDirEntry[]>>
+  readCodeFile(projectId: string, rootPath: string, relativePath: string): Promise<Result<string>>
+  writeCodeFile(
+    projectId: string,
+    rootPath: string,
+    relativePath: string,
+    content: string
+  ): Promise<Result<void>>
+  runCodeCommand(
+    projectId: string,
+    rootPath: string,
+    runId: string,
+    command: string
+  ): Promise<Result<void>>
+  cancelCodeCommand(runId: string): Promise<Result<void>>
+
+  // --- Subscriptions (returns unsubscribe function) ---
+  onWatchEvent(callback: (event: WatchEvent) => void): () => void
+  onAIStreamChunk(callback: (chunk: AIStreamChunk) => void): () => void
+  onProjectStateChange(callback: (state: ProjectStateUpdate) => void): () => void
+  onNotification(callback: (notification: NexusNotification) => void): () => void
+  onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
+}

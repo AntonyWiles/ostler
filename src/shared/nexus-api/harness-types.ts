@@ -1,0 +1,232 @@
+import type { PlanningPriority } from './planning-types'
+
+// ─── Harness Types ──────────────────────────────────────────────────────────
+
+/**
+ * A Git branch + worktree provisioned for one agent session, isolated from the
+ * project's real working tree. Null when the project isn't a Git repo.
+ */
+export interface HarnessWorkspace {
+  branchName: string
+  worktreePath: string
+  baseBranch: string
+  baseCommit: string
+  /** Which reusable slot this workspace's path belongs to - see HarnessService's slot pool. */
+  slotId: string
+}
+
+/** Read-only comparison between Nexus's private integration checkout and origin. */
+export interface NexusWorkspaceComparison {
+  available: boolean
+  /** Nexus-owned checkout; always outside the watched project. */
+  controlPath: string | null
+  controlBranch: string | null
+  controlCommit: string | null
+  originBranch: string | null
+  originCommit: string | null
+  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
+  ahead: number
+  behind: number
+  changedFiles: number
+  lastEqualAt: string | null
+  checkedAt: string | null
+  message: string | null
+  /** The watched human checkout is observed but never copied implicitly. */
+  humanBranch: string | null
+  humanCommit: string | null
+  humanWorkingTreeDirty: boolean
+  humanRelationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged' | 'unavailable'
+  /** True only when a new agent would receive a complete, committed baseline. */
+  agentStartAllowed: boolean
+  agentStartMessage: string | null
+}
+
+export interface HarnessSessionDiffFile {
+  path: string
+  insertions: number
+  deletions: number
+  binary: boolean
+}
+
+/** Read-only session-workspace changes, diffed from the merge-base so the live preview excludes unrelated base-branch changes. */
+export interface HarnessSessionDiff {
+  branchName: string
+  baseBranch: string
+  filesChanged: number
+  insertions: number
+  deletions: number
+  files: HarnessSessionDiffFile[]
+  /** Bounded unified patch for an in-app, read-only code review preview. */
+  patch: string
+  /** True when the preview was clipped to keep the renderer responsive. */
+  patchTruncated: boolean
+}
+
+/** An isolated worktree where a human can resolve a session merge conflict safely. */
+export interface HarnessMergeReviewWorkspace {
+  branchName: string
+  worktreePath: string
+  conflictFiles: string[]
+}
+
+export interface HarnessSession {
+  id: string
+  title: string
+  startedAt: string
+  lastUpdate: string
+  statusNote: string
+  status: 'active' | 'blocked' | 'done'
+  blocked: boolean
+  workspace: HarnessWorkspace | null
+  /**
+   * Bearer token scoped to this session alone. Regenerating the project's
+   * shared `WatchedProject.harnessToken` never invalidates this - each
+   * session's credential is independent, so rotating one agent's access
+   * (or a session ending) never disconnects any other session.
+   */
+  token: string
+  /** Set whenever the agent identifies this session in an authenticated harness request. Null until the agent connects. */
+  lastSeenAt: string | null
+}
+
+export interface HarnessQuestion {
+  id: string
+  sessionId: string
+  sessionTitle: string
+  question: string
+  answer: string | null
+  askedAt: string
+  answeredAt: string | null
+  status: 'pending' | 'answered'
+}
+
+export interface HarnessTask {
+  id: string
+  title: string
+  status: 'pending' | 'claimed' | 'complete' | 'cancelled'
+  claimedBy: string | null
+  /** Session awaiting its first successful harness request; this is not a task claim. */
+  reservedBy: string | null
+  details: string
+  priority: PlanningPriority
+  /** Durable planning origin for linked tasks, including after an execution is cancelled. */
+  planningWorkItemId: string | null
+  /** Human-enabled: this queued task may be handed to the same agent after it finishes its current task. */
+  autoContinue: boolean
+}
+
+export interface HarnessSessionCompletionResult {
+  session: HarnessSession
+  nextAssignment: { task: HarnessTask; prompt: string; tokenUnchanged: true } | null
+}
+
+export interface HarnessFilePresence {
+  path: string
+  agentSession: string
+  type: 'checkout' | 'lock'
+}
+
+export interface HarnessSnapshot {
+  id: string
+  relativePath: string
+  createdAt: string
+  sizeBytes: number
+  hash: string
+}
+
+export interface HarnessRecoveryRecord {
+  id: string
+  snapshotId: string
+  relativePath: string
+  recoveredAt: string
+  confirmedByUser: boolean
+  artifactPath: string
+}
+
+export type HarnessReportHealth = 'healthy' | 'warning' | 'error'
+
+export interface HarnessReportAlert {
+  severity: 'info' | 'warning' | 'error'
+  code: string
+  title: string
+  detail: string
+}
+
+export interface HarnessReportEvent {
+  timestamp: number
+  eventType: string
+  sessionId: string
+  sessionTitle: string
+  details: string
+}
+
+export interface HarnessReport {
+  projectId: string
+  generatedAt: string
+  windowStart: string
+  windowEnd: string
+  healthStatus: HarnessReportHealth
+  summary: string
+  metrics: {
+    activeSessions: number
+    reviewSessions: number
+    usedWorkspaceSlots: number
+    maximumWorkspaceSlots: number
+    staleSessions: number
+    pendingTasks: number
+    claimedTasks: number
+    completedTasks: number
+    checkedOutFiles: number
+    lockedFiles: number
+    snapshots: number
+    recoveryExports: number
+    recentEvents: number
+    pendingQuestions: number
+  }
+  alerts: HarnessReportAlert[]
+  recentEvents: HarnessReportEvent[]
+}
+
+export interface HarnessAutomationStatus {
+  enabled: boolean
+  running: boolean
+  pollIntervalMs: number
+  reportIntervalMs: number
+  staleSessionThresholdMs: number
+  lastReportAt: string | null
+  lastReportHealth: HarnessReportHealth | null
+}
+
+export interface HarnessWorkspaceCapacity {
+  used: number
+  maximum: number
+}
+
+export interface HarnessProjectState {
+  projectId: string
+  hasHarness: boolean
+  activeSessions: HarnessSession[]
+  /** Completed sessions whose workspaces need a human merge or discard decision. */
+  reviewSessions: HarnessSession[]
+  workspaceCapacity: HarnessWorkspaceCapacity
+  taskQueue: HarnessTask[]
+  filePresence: HarnessFilePresence[]
+  questions: HarnessQuestion[]
+  watcherRunning: boolean
+  snapshots: HarnessSnapshot[]
+  recoveryRecords: HarnessRecoveryRecord[]
+  automation?: HarnessAutomationStatus
+}
+
+export type HarnessEventType =
+  | 'session_start'
+  | 'session_end'
+  | 'task_claimed'
+  | 'task_complete'
+  | 'task_cancelled'
+  | 'task_reordered'
+  | 'task_priority_changed'
+  | 'file_checkout'
+  | 'file_lock'
+  | 'question_asked'
+  | 'question_answered'

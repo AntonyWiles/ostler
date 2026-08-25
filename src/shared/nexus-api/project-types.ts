@@ -1,0 +1,202 @@
+// ─── Project Types ──────────────────────────────────────────────────────────
+
+export interface WatchedProject {
+  id: string
+  name: string
+  path: string
+  color: string
+  enabled: boolean
+  customIgnorePatterns: string[]
+  notes: string
+  tags: string[]
+  addedAt: number
+  lastActivity: number | null
+  /** Bearer token external agent processes use to authenticate against the harness HTTP API for this project. */
+  harnessToken: string
+  /** Rules enforced by Git hooks in Nexus-provisioned agent workspaces only. */
+  harnessCommitRules?: HarnessCommitRule[]
+}
+
+export type HarnessCommitRuleKind =
+  'forbid-path' | 'require-path' | 'forbid-content' | 'require-content'
+
+/**
+ * A small, intentionally predictable policy language for agent commits.
+ * `pathPattern` is a Git-style glob such as `src/**` or `*.env`; content
+ * rules evaluate their regular expression only against staged matching files.
+ */
+export interface HarnessCommitRule {
+  id: string
+  enabled: boolean
+  kind: HarnessCommitRuleKind
+  pathPattern: string
+  contentPattern?: string
+  errorMessage: string
+}
+
+const HARNESS_COMMIT_RULE_KINDS: HarnessCommitRuleKind[] = [
+  'forbid-path',
+  'require-path',
+  'forbid-content',
+  'require-content'
+]
+
+/** Validates and normalizes rule data before it is persisted or installed in a hook. */
+export function normalizeHarnessCommitRules(value: unknown): HarnessCommitRule[] {
+  if (!Array.isArray(value)) throw new Error('Commit rules must be an array.')
+  if (value.length > 100) throw new Error('A project can have at most 100 commit rules.')
+
+  const ids = new Set<string>()
+  return value.map((candidate, index) => {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      throw new Error(`Commit rule ${index + 1} must be an object.`)
+    }
+    const rule = candidate as Record<string, unknown>
+    const id = typeof rule.id === 'string' ? rule.id.trim() : ''
+    const kind = rule.kind
+    const pathPattern = typeof rule.pathPattern === 'string' ? rule.pathPattern.trim() : ''
+    const errorMessage = typeof rule.errorMessage === 'string' ? rule.errorMessage.trim() : ''
+    const contentPattern =
+      typeof rule.contentPattern === 'string' ? rule.contentPattern.trim() : undefined
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id)) {
+      throw new Error(`Commit rule ${index + 1} needs an id using letters, numbers, "_", or "-".`)
+    }
+    if (ids.has(id)) throw new Error(`Commit rule id "${id}" is duplicated.`)
+    ids.add(id)
+    if (!HARNESS_COMMIT_RULE_KINDS.includes(kind as HarnessCommitRuleKind)) {
+      throw new Error(`Commit rule "${id}" has an unsupported kind.`)
+    }
+    if (!pathPattern || pathPattern.length > 250) {
+      throw new Error(`Commit rule "${id}" needs a pathPattern of up to 250 characters.`)
+    }
+    if (!errorMessage || errorMessage.length > 500) {
+      throw new Error(`Commit rule "${id}" needs an errorMessage of up to 500 characters.`)
+    }
+    const needsContent = kind === 'forbid-content' || kind === 'require-content'
+    if (needsContent && !contentPattern) {
+      throw new Error(`Commit rule "${id}" needs a contentPattern.`)
+    }
+    if (!needsContent && contentPattern) {
+      throw new Error(`Commit rule "${id}" cannot use contentPattern.`)
+    }
+    if (contentPattern) {
+      try {
+        new RegExp(contentPattern)
+      } catch {
+        throw new Error(`Commit rule "${id}" has an invalid contentPattern regular expression.`)
+      }
+    }
+    return {
+      id,
+      enabled: rule.enabled !== false,
+      kind: kind as HarnessCommitRuleKind,
+      pathPattern,
+      ...(contentPattern ? { contentPattern } : {}),
+      errorMessage
+    }
+  })
+}
+
+export interface ProjectRemoval {
+  /**
+   * `nexus/session/*` branches left in the project's own repository after its
+   * worktrees were unregistered. Removing a project never deletes commits an
+   * agent authored, so the UI reports these rather than silently dropping them.
+   */
+  retainedBranches: string[]
+}
+
+// ─── Watcher Types ──────────────────────────────────────────────────────────
+
+export type FileChangeType = 'add' | 'change' | 'unlink' | 'addDir' | 'unlinkDir'
+
+export type FileCategory =
+  | 'source'
+  | 'style'
+  | 'markup'
+  | 'config'
+  | 'documentation'
+  | 'build'
+  | 'test'
+  | 'media'
+  | 'dependency'
+  | 'other'
+
+export interface WatchEvent {
+  id: string
+  projectId: string
+  timestamp: number
+  type: FileChangeType
+  relativePath: string
+  extension: string
+  sizeBytes: number | null
+  category: FileCategory
+}
+
+export interface WatcherStatus {
+  running: boolean
+  projects: {
+    projectId: string
+    watching: boolean
+    eventCount: number
+    lastEvent: number | null
+    error: string | null
+  }[]
+}
+
+export interface EventQuery {
+  projectId?: string
+  category?: FileCategory
+  type?: FileChangeType
+  since?: number
+  until?: number
+  search?: string
+  limit?: number
+  offset?: number
+}
+
+export interface EventStats {
+  totalEvents: number
+  eventsByCategory: Record<FileCategory, number>
+  eventsByType: Record<FileChangeType, number>
+  hotFiles: { path: string; count: number }[]
+  eventsPerHour: { hour: number; count: number }[]
+}
+
+export interface ExportOptions {
+  projectId?: string
+  since?: number
+  until?: number
+  format: 'json' | 'csv'
+}
+
+// ─── Git Types ──────────────────────────────────────────────────────────────
+
+export interface GitCommit {
+  hash: string
+  abbreviatedHash: string
+  /** First line of the commit message. */
+  message: string
+  /** Remaining commit-message text, retained for project-history context. */
+  body: string
+  author: string
+  date: string
+  filesChanged: number
+  insertions: number
+  deletions: number
+}
+
+export interface GitProjectState {
+  projectId: string
+  isGitRepo: boolean
+  currentBranch: string | null
+  lastCommit: GitCommit | null
+  workingTreeStatus: {
+    modified: number
+    untracked: number
+    staged: number
+    conflicted: number
+  }
+  recentCommits: GitCommit[]
+  remoteUrl: string | null
+}
