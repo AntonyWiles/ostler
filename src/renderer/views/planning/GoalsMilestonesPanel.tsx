@@ -92,6 +92,25 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
             <p className="nexus-planning-structure-empty">No milestones yet.</p>
           )}
         </div>
+        {ws.projectMetrics && (
+          <div className="nexus-planning-metrics" aria-label="Planning metrics">
+            <span>
+              <strong>{ws.projectMetrics.completedCount}</strong> done
+            </span>
+            <span>
+              <strong>{ws.projectMetrics.itemCount}</strong> items
+            </span>
+            <span>
+              <strong>{Math.round(ws.projectMetrics.totalBlockedTimeMs / 60000)}m</strong> blocked
+            </span>
+            <span>
+              <strong>
+                {ws.projectMetrics.throughput.reduce((sum, bucket) => sum + bucket.count, 0)}
+              </strong>{' '}
+              recent throughput
+            </span>
+          </div>
+        )}
       </div>
     </section>
   )

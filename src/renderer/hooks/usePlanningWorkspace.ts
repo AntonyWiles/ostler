@@ -10,6 +10,7 @@ import type {
   HarnessSession,
   HarnessSessionDiff,
   PlanningDecision,
+  PlanningAggregateMetrics,
   PlanningBoardPreset,
   PlanningGoal,
   PlanningGoalStatus,
@@ -45,6 +46,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [goals, setGoals] = useState<PlanningGoal[]>([])
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
+  const [projectMetrics, setProjectMetrics] = useState<PlanningAggregateMetrics | null>(null)
   const [decisions, setDecisions] = useState<PlanningDecision[]>([])
   const [wipLimits, setWipLimits] = useState<PlanningWipLimits>({})
   const [boardPresets, setBoardPresets] = useState<PlanningBoardPreset[]>([])
@@ -197,6 +199,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setGoals([])
       setMilestones([])
       setWorkItems([])
+      setProjectMetrics(null)
       setDecisions([])
       setWipLimits({})
       setBoardPresets([])
@@ -231,6 +234,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setGoals(goalResult.value)
       setMilestones(milestoneResult.value)
       setWorkItems(workItemResult.value)
+      if (typeof window.nexusAPI.getPlanningProjectMetrics === 'function') {
+        const metricsResult = await window.nexusAPI.getPlanningProjectMetrics(projectId)
+        setProjectMetrics(metricsResult.ok ? metricsResult.value : null)
+      }
       setDecisions(decisionResult.value)
       setBoardPresets(boardPresetResult.ok ? boardPresetResult.value : [])
       setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
@@ -1240,6 +1247,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     goals,
     milestones,
     workItems,
+    projectMetrics,
     wipLimits,
     boardPresets,
     selectedBoardPresetId,
