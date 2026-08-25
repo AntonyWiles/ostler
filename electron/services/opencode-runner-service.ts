@@ -2,7 +2,7 @@ import { createServer } from 'net'
 import { randomBytes } from 'crypto'
 import * as path from 'path'
 import { execFile } from 'child_process'
-import { readFileSync } from 'fs'
+import { readFileSync, appendFileSync, mkdirSync } from 'fs'
 import type { HarnessSession, HarnessTask, NexusConfig, WatchedProject } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
 import { launchUnderSlotIdentity, isSandboxSupported } from './sandbox-service'
@@ -34,6 +34,34 @@ const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> =
   // opencode's own built-in free-tier provider in that case (see H0 spike).
 }
 
+/**
+ * opencode's message endpoint expects an explicit `providerID`/`modelID` (H0
+ * confirmed this via a real round trip); without them the request has no
+ * routable target and opencode never responds, hanging until timeout. For
+ * Nexus's `openai`/`anthropic`/`google` providers this maps straight through
+ * using the configured model. For `custom` - an arbitrary OpenAI-compatible
+ * base URL Nexus has no generic way to register with opencode as a new
+ * provider in Phase 1 - this falls back to opencode's own free-tier
+ * `opencode-go/hy3-free`, the exact pairing H0's spike verified working with
+ * zero credentials. That means a configured `custom` provider's credentials
+ * are not actually used by embedded sessions yet; proper custom-provider
+ * wiring (registering the base URL + key with opencode, likely via a
+ * slot-local config file that references the key by env-var name rather than
+ * embedding it) is a known Phase 1 gap, not implemented here.
+ */
+function resolveOpenCodeTarget(config: NexusConfig): { providerID: string; modelID: string } {
+  switch (config.ai.provider) {
+    case 'openai':
+      return { providerID: 'openai', modelID: config.ai.model }
+    case 'anthropic':
+      return { providerID: 'anthropic', modelID: config.ai.model }
+    case 'google':
+      return { providerID: 'google', modelID: config.ai.model }
+    default:
+      return { providerID: 'opencode-go', modelID: 'hy3-free' }
+  }
+}
+
 export interface OpenCodeLaunchHandle {
   pid: number
   port: number
@@ -57,6 +85,10 @@ export interface OpenCodeRunnerDeps {
   idleStablePolls: number
   maxPolls: number
   healthCheckTimeoutMs: number
+  /** Budget for the near-instant admin calls (create session, list messages). */
+  requestTimeoutMs: number
+  /** Budget for accepting the first task message, longer since opencode may still be warming up its provider connection. */
+  sendMessageTimeoutMs: number
 }
 
 function defaultResolveBinary(): string {
@@ -108,7 +140,14 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   pollIntervalMs: 5000,
   idleStablePolls: 3,
   maxPolls: 240, // ~20 minutes at the default interval
-  healthCheckTimeoutMs: 20000
+  healthCheckTimeoutMs: 20000,
+  requestTimeoutMs: 15000,
+  // opencode's message endpoint is synchronous - it doesn't respond until the
+  // assistant's entire first turn (every tool call, edit, etc.) finishes, not
+  // just once the message is accepted. A real task can run for minutes, so
+  // this needs a budget closer to the poll-based completion window, not a
+  // "just confirm receipt" timeout.
+  sendMessageTimeoutMs: 15 * 60 * 1000
 }
 
 interface RunningEmbeddedSession {
@@ -157,9 +196,30 @@ export class OpenCodeRunnerService {
   constructor(
     private readonly harnessService: HarnessService,
     private readonly getConfig: () => NexusConfig,
+    private readonly dataDir: string,
     deps: Partial<OpenCodeRunnerDeps> = {}
   ) {
     this.deps = { ...DEFAULT_OPENCODE_RUNNER_DEPS, ...deps }
+  }
+
+  /**
+   * Diagnostic trail independent of process stdout - electron-vite's
+   * dev-mode Electron child does not reliably forward console output to the
+   * `npm run dev` log, so this is the only durable record of a launch's
+   * progress through health-check / session-create / send-message.
+   */
+  private log(message: string): void {
+    try {
+      const logDirectory = path.join(this.dataDir, 'logs')
+      mkdirSync(logDirectory, { recursive: true })
+      appendFileSync(
+        path.join(logDirectory, 'opencode-runner.log'),
+        `[${new Date().toISOString()}] ${message}\n`,
+        'utf8'
+      )
+    } catch {
+      // Best-effort diagnostics only; never let logging fail a launch.
+    }
   }
 
   isRunning(sessionId: string): boolean {
@@ -192,6 +252,7 @@ export class OpenCodeRunnerService {
     const port = await this.deps.choosePort()
     const password = randomBytes(24).toString('hex')
     const environment = buildSlotEnvironment(slotPath, password)
+    this.log(`${session.id}: resolved binary ${binaryPath}, chose port ${port}, slot ${slotPath}`)
 
     const config = this.getConfig()
     const providerEnvVar = PROVIDER_ENV_VAR[config.ai.provider]
@@ -199,6 +260,9 @@ export class OpenCodeRunnerService {
     if (providerEnvVar && apiKey) {
       environment[providerEnvVar] = apiKey
     }
+    this.log(
+      `${session.id}: provider=${config.ai.provider} envVar=${providerEnvVar ?? '(none)'} apiKeyPresent=${Boolean(apiKey)}`
+    )
 
     const { pid } = await this.deps.launch(
       binaryPath,
@@ -206,13 +270,17 @@ export class OpenCodeRunnerService {
       slotPath,
       { environment }
     )
+    this.log(`${session.id}: launched opencode pid=${pid}`)
 
     const baseUrl = `http://127.0.0.1:${port}`
     const authHeader = `Basic ${Buffer.from(`nexus:${password}`).toString('base64')}`
 
     try {
+      this.log(`${session.id}: waiting for health at ${baseUrl}`)
       await this.waitForHealthy(baseUrl, authHeader)
+      this.log(`${session.id}: healthy, creating opencode session`)
       const openCodeSessionId = await this.createOpenCodeSession(baseUrl, authHeader)
+      this.log(`${session.id}: opencode session ${openCodeSessionId} created`)
 
       this.harnessService.setEmbeddedRuntime(project, session.id, {
         kind: 'opencode',
@@ -221,7 +289,12 @@ export class OpenCodeRunnerService {
         openCodeSessionId
       })
 
-      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, buildTaskPrompt(task))
+      const target = resolveOpenCodeTarget(config)
+      this.log(
+        `${session.id}: sending initial task message (providerID=${target.providerID}, modelID=${target.modelID})`
+      )
+      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, buildTaskPrompt(task), target)
+      this.log(`${session.id}: initial task message accepted`)
 
       const running: RunningEmbeddedSession = {
         project,
@@ -237,6 +310,11 @@ export class OpenCodeRunnerService {
       this.running.set(session.id, running)
       this.schedulePollWithCounters(running, 0, 0)
     } catch (error) {
+      this.log(
+        `${session.id}: failed before completion, killing pid=${pid}: ${
+          error instanceof Error ? (error.stack ?? error.message) : String(error)
+        }`
+      )
       await this.deps.killProcess(pid)
       throw error
     }
@@ -325,7 +403,8 @@ export class OpenCodeRunnerService {
     while (Date.now() < deadline) {
       try {
         const response = await this.deps.fetchImpl(`${baseUrl}/doc`, {
-          headers: { Authorization: authHeader }
+          headers: { Authorization: authHeader },
+          signal: AbortSignal.timeout(Math.min(5000, this.deps.healthCheckTimeoutMs))
         })
         if (response.ok) return
         lastError = new Error(`Health check returned HTTP ${response.status}`)
@@ -345,7 +424,8 @@ export class OpenCodeRunnerService {
     const response = await this.deps.fetchImpl(`${baseUrl}/session`, {
       method: 'POST',
       headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(this.deps.requestTimeoutMs)
     })
     if (!response.ok) {
       throw new Error(`Failed to create opencode session: HTTP ${response.status}`)
@@ -359,14 +439,22 @@ export class OpenCodeRunnerService {
     baseUrl: string,
     authHeader: string,
     openCodeSessionId: string,
-    prompt: string
+    prompt: string,
+    target: { providerID: string; modelID: string }
   ): Promise<void> {
+    // opencode does not respond to this call until the assistant's entire
+    // first turn finishes (confirmed by direct testing: a trivial prompt
+    // returns in ~3s carrying the full final answer, not just an ack), so
+    // this needs a much longer budget than the other, near-instant calls.
     const response = await this.deps.fetchImpl(`${baseUrl}/session/${openCodeSessionId}/message`, {
       method: 'POST',
       headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        providerID: target.providerID,
+        modelID: target.modelID,
         parts: [{ type: 'text', text: prompt }]
-      })
+      }),
+      signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs)
     })
     if (!response.ok) {
       throw new Error(`Failed to send the initial task message: HTTP ${response.status}`)
@@ -379,7 +467,8 @@ export class OpenCodeRunnerService {
     openCodeSessionId: string
   ): Promise<number> {
     const response = await this.deps.fetchImpl(`${baseUrl}/session/${openCodeSessionId}/message`, {
-      headers: { Authorization: authHeader }
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(this.deps.requestTimeoutMs)
     })
     if (!response.ok) {
       throw new Error(`Failed to list opencode session messages: HTTP ${response.status}`)

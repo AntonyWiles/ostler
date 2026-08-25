@@ -2791,7 +2791,7 @@ app.whenReady().then(async () => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
-  openCodeRunnerService = new OpenCodeRunnerService(harnessService, () => configStore.get())
+  openCodeRunnerService = new OpenCodeRunnerService(harnessService, () => configStore.get(), dataDir)
   const { ImprovementReviewService } = await import('./services/improvement-review-service')
   improvementReviewService = new ImprovementReviewService(
     dataDir,

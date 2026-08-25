@@ -1,8 +1,42 @@
-import { execFile } from 'child_process'
+import { execFile, spawn } from 'child_process'
 import { relative, resolve } from 'path'
 import { promisify } from 'util'
 
 const execFileAsync = promisify(execFile)
+
+/**
+ * Runs the launcher PowerShell and resolves as soon as *it* exits, capturing
+ * whatever it wrote to stdout along the way. `CreateProcessAsUser` in that
+ * script passes `bInheritHandles = TRUE` (required so the grandchild inherits
+ * the NUL/output file handles built for it) - but that also duplicates
+ * Node's own stdout pipe for this powershell.exe into the grandchild. When
+ * the grandchild is a long-lived server (as opposed to a terminal shell that
+ * exits with the session), it holds that pipe open indefinitely, and
+ * `execFile`'s promisified wrapper waits for the stdout *stream* to fully
+ * close - not just for powershell.exe to exit - so it would otherwise hang
+ * forever. Listening for the process's own `exit` event sidesteps that.
+ */
+function runPowershellCapturingStdout(args: readonly string[]): Promise<string> {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn('powershell.exe', args, { windowsHide: true })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8')
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8')
+    })
+    child.on('error', reject)
+    child.on('exit', (code) => {
+      if (code === 0) {
+        resolvePromise(stdout)
+      } else {
+        reject(new Error(`powershell.exe exited with code ${code}: ${stderr.trim() || stdout.trim()}`))
+      }
+    })
+  })
+}
 
 /**
  * Windows-only OS-level write boundary for agent session workspaces, using
@@ -159,7 +193,7 @@ export async function launchUnderSlotIdentity(
     buildLowIntegrityLaunchScript(command, args, slotRoot, outputPath, environment),
     'utf16le'
   ).toString('base64')
-  const { stdout } = await execFileAsync('powershell.exe', [
+  const stdout = await runPowershellCapturingStdout([
     '-NoProfile',
     '-NonInteractive',
     '-ExecutionPolicy',

@@ -93,7 +93,7 @@ describe('opencode-runner-service.ts', () => {
 
     const launch = vi.fn().mockResolvedValue({ pid: 4242 })
     const killProcess = vi.fn().mockResolvedValue(undefined)
-    const runner = new OpenCodeRunnerService(harnessService, () => config, {
+    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
       launch,
       fetchImpl: fakeFetch([1, 1, 1, 1]), // stable message count -> goes idle
       resolveBinary: () => 'C:\\fake\\opencode.exe',
@@ -154,7 +154,7 @@ describe('opencode-runner-service.ts', () => {
     const sessionB = await harnessService.startEmbeddedSessionForTask(project, taskB.id)
 
     const launch = vi.fn().mockResolvedValue({ pid: 111 })
-    const runner = new OpenCodeRunnerService(harnessService, () => config, {
+    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
       launch,
       fetchImpl: fakeFetch([1, 1, 1, 1]),
       resolveBinary: () => 'C:\\fake\\opencode.exe',
@@ -193,7 +193,7 @@ describe('opencode-runner-service.ts', () => {
     const session = await harnessService.startSessionForTask(project, task.id)
     expect(session.provenance).toBe('external')
 
-    const runner = new OpenCodeRunnerService(harnessService, () => config, {
+    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
       ...DEFAULT_OPENCODE_RUNNER_DEPS,
       launch: vi.fn(),
       resolveBinary: () => 'C:\\fake\\opencode.exe'
