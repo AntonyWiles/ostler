@@ -117,10 +117,6 @@
     "vite": "^6.3.0",
     "vitest": "^3.2.0"
   },
-  "directories": {
-    "doc": "docs",
-    "test": "tests"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AntonyWiles/ostler.git"
