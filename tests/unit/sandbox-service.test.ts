@@ -5,7 +5,8 @@ import * as path from 'path'
 import {
   isSandboxSupported,
   labelPathLowIntegrity,
-  isPathLowIntegrity
+  isPathLowIntegrity,
+  launchUnderSlotIdentity
 } from '../../electron/services/sandbox-service'
 
 describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)', () => {
@@ -36,11 +37,36 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
     expect(await isPathLowIntegrity(slot)).toBe(true)
     expect(await isPathLowIntegrity(sibling)).toBe(false)
   })
+
+  it('launches a headless child at Low integrity', async () => {
+    const slot = path.join(tempDir, 'slot')
+    const resultPath = path.join(slot, 'groups.txt')
+    fs.mkdirSync(slot)
+    await labelPathLowIntegrity(slot)
+
+    const { pid } = await launchUnderSlotIdentity(
+      process.env.ComSpec ?? 'cmd.exe',
+      ['/d', '/c', 'whoami /groups'],
+      slot,
+      { outputPath: resultPath }
+    )
+    expect(pid).toBeGreaterThan(0)
+
+    for (
+      let attempt = 0;
+      attempt < 40 && (!fs.existsSync(resultPath) || fs.statSync(resultPath).size === 0);
+      attempt += 1
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    expect(fs.readFileSync(resultPath, 'utf8')).toMatch(/Mandatory Label\\Low Mandatory Level/i)
+  })
 })
 
 describe.skipIf(process.platform === 'win32')('sandbox-service.ts (non-Windows)', () => {
   it('reports non-Windows as unsupported and labeling is a no-op', async () => {
     expect(isSandboxSupported).toBe(false)
     await expect(labelPathLowIntegrity('/tmp/whatever')).resolves.toBeUndefined()
+    await expect(launchUnderSlotIdentity('/bin/true', [], '/tmp')).rejects.toThrow('Windows')
   })
 })
