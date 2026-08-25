@@ -31,6 +31,32 @@ export interface PlanningAggregateMetrics {
   totalBlockedTimeMs: number
   throughput: Array<{ periodStart: number; count: number }>
 }
+
+export type PlanningReadinessState = 'pass' | 'fail' | 'warning'
+export interface PlanningReadinessCheck {
+  id:
+    | 'acceptance-criteria'
+    | 'blocked-or-stale'
+    | 'workspace-review'
+    | 'agent-questions'
+    | 'git-state'
+    | 'human-sign-off'
+  label: string
+  state: PlanningReadinessState
+  detail: string
+  evidence: string[]
+}
+export interface PlanningHumanSignOff {
+  id: string
+  label: string
+  completed: boolean
+}
+export interface PlanningReadinessReport {
+  milestoneId: string
+  generatedAt: number
+  checks: PlanningReadinessCheck[]
+  signOffs: PlanningHumanSignOff[]
+}
 export type PlanningPriority = 'low' | 'medium' | 'high' | 'critical'
 export type PlanningWorkItemOrigin = 'human' | 'ai-approved' | 'imported'
 

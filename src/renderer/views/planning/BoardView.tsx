@@ -53,7 +53,7 @@ function ColumnWipControl({
           ? 'Set a WIP limit for this column'
           : `${count} of ${limit} — click to change or clear the limit`
       }
-      aria-label={`${count}${limit !== undefined ? ` of ${limit}` : ''} items, click to edit WIP limit`}
+      aria-label={`${count}${limit !== undefined ? ` of ${limit}` : ''} items${overLimit ? ', over WIP limit' : ''}; click to edit WIP limit`}
       onClick={() => {
         setDraft(limit !== undefined ? String(limit) : '')
         setEditing(true)
@@ -516,6 +516,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                 type="button"
                 className="nexus-modal-close"
                 aria-label="Close"
+                autoFocus
                 onClick={() => ws.cancelMilestoneMove()}
               >
                 ×

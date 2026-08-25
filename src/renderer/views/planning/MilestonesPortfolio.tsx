@@ -1,5 +1,6 @@
 import type { PlanningMilestoneStatus } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { buildReadinessReport } from '@shared/planning-readiness'
 
 export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
   return (
@@ -38,6 +39,14 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
               : linkedItems.length === 0
                 ? 'No linked work'
                 : 'On track'
+          const readiness = buildReadinessReport(milestone.id, {
+            items: linkedItems,
+            metrics: new Map(),
+            reviewCount: 0,
+            pendingQuestionCount: 0,
+            gitDirty: false,
+            gitConflicted: 0
+          })
           return (
             <article className="nexus-planning-milestone-card" key={milestone.id}>
               <header>
@@ -90,6 +99,15 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
               {milestone.targetDate && (
                 <div className="nexus-planning-milestone-target">Target {milestone.targetDate}</div>
               )}
+              <div className="nexus-planning-milestone-readiness" aria-label="Release readiness">
+                <strong>Release readiness</strong>
+                {readiness.checks.map((check) => (
+                  <span key={check.id} data-state={check.state} title={check.detail}>
+                    {check.state === 'pass' ? '✓' : check.state === 'fail' ? '!' : '△'}{' '}
+                    {check.label}
+                  </span>
+                ))}
+              </div>
               <div className="nexus-planning-milestone-work">
                 {linkedItems.map((item) => (
                   <button key={item.id} type="button" onClick={() => ws.openWorkItem(item)}>

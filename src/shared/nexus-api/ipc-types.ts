@@ -58,6 +58,7 @@ import type {
   PlanningHarnessHandoff,
   PlanningMilestone,
   PlanningPriority,
+  PlanningReadinessReport,
   PlanningWipLimits,
   PlanningWorkItem,
   PlanningWorkItemMetrics,
@@ -170,6 +171,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
   GET_PLANNING_MILESTONE_METRICS: 'nexus:get-planning-milestone-metrics',
+  GET_PLANNING_READINESS: 'nexus:get-planning-readiness',
   GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
@@ -431,6 +433,7 @@ export interface NexusAPI {
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
   getPlanningStatusTransitions(workItemId: string): Promise<Result<PlanningStatusTransition[]>>
   getPlanningMilestoneMetrics(milestoneId: string): Promise<Result<PlanningAggregateMetrics>>
+  getPlanningReadiness(milestoneId: string): Promise<Result<PlanningReadinessReport>>
   getPlanningProjectMetrics(projectId: string): Promise<Result<PlanningAggregateMetrics>>
   createPlanningWorkItem(
     projectId: string,

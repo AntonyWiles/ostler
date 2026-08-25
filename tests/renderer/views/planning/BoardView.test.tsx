@@ -48,6 +48,7 @@ describe('BoardView WIP limits', () => {
       workItems: items,
       filteredWorkItems: items,
       itemsByStatus,
+      statusTransitions: new Map(),
       loading: false,
       busy: false,
       boardQuery: '',

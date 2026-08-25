@@ -39,6 +39,7 @@ import {
 import { HarnessHttpServer } from './services/harness-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
+import { buildReadinessReport } from '../src/shared/planning-readiness'
 import { ProjectKnowledgeService } from './services/project-knowledge-service'
 import { AgentConversationService } from './services/agent-conversation-service'
 import {
@@ -1237,6 +1238,46 @@ function registerHandlers(): void {
       }
     }
   )
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_READINESS, async (_event, milestoneId: string) => {
+    try {
+      const milestone = configStore
+        .get()
+        .projects.flatMap((project) => planningService.listMilestones(project.id))
+        .find((candidate) => candidate.id === milestoneId)
+      if (!milestone) throw new Error('Milestone was not found')
+      const items = planningService
+        .listWorkItems(milestone.projectId)
+        .filter((item) => item.milestoneId === milestoneId)
+      const harness = harnessService.getState(getProject(milestone.projectId))
+      const git = await gitReader.getState(
+        milestone.projectId,
+        getProject(milestone.projectId).path,
+        configStore.get().git.maxCommitsToFetch
+      )
+      const metrics = new Map(
+        items.map((item) => [item.id, planningService.getWorkItemMetrics(item.id)])
+      )
+      return {
+        ok: true,
+        value: buildReadinessReport(milestoneId, {
+          items,
+          metrics,
+          reviewCount: harness.reviewSessions.length,
+          pendingQuestionCount: harness.questions.filter(
+            (question) => question.status === 'pending'
+          ).length,
+          gitDirty:
+            git.workingTreeStatus.modified +
+              git.workingTreeStatus.untracked +
+              git.workingTreeStatus.staged >
+            0,
+          gitConflicted: git.workingTreeStatus.conflicted
+        })
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
   ipcMain.handle(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, async (_event, projectId: string) => {
     try {
       getProject(projectId)

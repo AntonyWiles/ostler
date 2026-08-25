@@ -9,14 +9,22 @@ export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
     <div
       className="nexus-planning-context-menu"
       role="menu"
+      aria-label={`Actions for ${item.title}`}
       style={{
         left: Math.min(menu.x, window.innerWidth - 260),
         top: Math.min(menu.y, window.innerHeight - 420)
       }}
       onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          ws.setWorkItemMenu(null)
+        }
+      }}
     >
       <button
         role="menuitem"
+        autoFocus
         onClick={() => {
           ws.setWorkItemMenu(null)
           ws.openWorkItem(item)
