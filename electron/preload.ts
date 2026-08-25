@@ -70,6 +70,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ANSWER_QUESTION, projectId, questionId, answer),
   regenerateHarnessToken: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, projectId),
+  generateAutomationToken: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_GENERATE_TOKEN, projectId),
+  revokeAutomationToken: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_REVOKE_TOKEN, projectId),
   forceReleaseHarnessTask: (projectId, taskId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, projectId, taskId),
   cancelHarnessTask: (projectId, taskId) =>

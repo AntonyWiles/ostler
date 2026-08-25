@@ -126,6 +126,8 @@ export const IPC_CHANNELS = {
   EXPORT_HARNESS_REPORT: 'nexus:export-harness-report',
   HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
   HARNESS_REGENERATE_TOKEN: 'nexus:harness-regenerate-token',
+  AUTOMATION_GENERATE_TOKEN: 'nexus:automation-generate-token',
+  AUTOMATION_REVOKE_TOKEN: 'nexus:automation-revoke-token',
   HARNESS_FORCE_RELEASE_TASK: 'nexus:harness-force-release-task',
   HARNESS_CANCEL_TASK: 'nexus:harness-cancel-task',
   HARNESS_REORDER_TASKS: 'nexus:harness-reorder-tasks',
@@ -325,6 +327,8 @@ export interface NexusAPI {
     answer: string
   ): Promise<Result<HarnessQuestion>>
   regenerateHarnessToken(projectId: string): Promise<Result<WatchedProject>>
+  generateAutomationToken(projectId: string): Promise<Result<WatchedProject>>
+  revokeAutomationToken(projectId: string): Promise<Result<WatchedProject>>
   forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
   cancelHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTaskPlanningUpdate>>
   reorderHarnessTasks(projectId: string, orderedTaskIds: string[]): Promise<Result<HarnessTask[]>>

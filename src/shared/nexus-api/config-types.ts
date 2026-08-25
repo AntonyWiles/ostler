@@ -54,6 +54,7 @@ export interface NexusConfig {
     /** Loopback-only port the agent-facing harness HTTP API listens on. */
     port: number
   }
+  automationApi: { enabled: boolean; port: number }
   hermes: {
     /** Root URL of the Hermes gateway's api_server platform, no /v1 suffix. */
     baseUrl: string
@@ -71,6 +72,7 @@ export type NexusConfigUpdate = {
   notifications?: Partial<NexusConfig['notifications']>
   git?: Partial<NexusConfig['git']>
   harness?: Partial<NexusConfig['harness']>
+  automationApi?: Partial<NexusConfig['automationApi']>
   hermes?: Partial<NexusConfig['hermes']>
 }
 
@@ -152,6 +154,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     reportRetentionDays: 30,
     port: 8934
   },
+  automationApi: { enabled: true, port: 8935 },
   hermes: {
     baseUrl: 'http://localhost:8642',
     apiKey: '',

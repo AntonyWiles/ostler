@@ -284,6 +284,22 @@ export class ConfigStore {
     return project
   }
 
+  public generateAutomationToken(id: string): WatchedProject {
+    const project = this.config.projects.find((p) => p.id === id)
+    if (!project) throw new Error(`Project with ID ${id} not found`)
+    project.automationToken = randomBytes(24).toString('hex')
+    this.save()
+    return project
+  }
+
+  public revokeAutomationToken(id: string): WatchedProject {
+    const project = this.config.projects.find((p) => p.id === id)
+    if (!project) throw new Error(`Project with ID ${id} not found`)
+    delete project.automationToken
+    this.save()
+    return project
+  }
+
   /**
    * Removes a project by its ID.
    * @param id The ID of the project to remove.

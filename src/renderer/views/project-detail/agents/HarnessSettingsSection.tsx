@@ -40,6 +40,7 @@ export function HarnessSettingsSection({
   const [tokenCopied, setTokenCopied] = useState(false)
   const [commitRulesDraft, setCommitRulesDraft] = useState('[]')
   const [commitRulesDirty, setCommitRulesDirty] = useState(false)
+  const [automationCopied, setAutomationCopied] = useState(false)
 
   useEffect(() => {
     if (!project || commitRulesDirty) return
@@ -105,6 +106,80 @@ export function HarnessSettingsSection({
         >
           Save commit rules
         </button>
+      </details>
+
+      <details className="nexus-project-detail-agent-section">
+        <summary style={{ cursor: 'pointer' }}>
+          <h3 style={{ display: 'inline' }}>Planning automation API</h3>
+        </summary>
+        <p className="nexus-project-detail-harness-help">
+          Generate this broader loopback credential only when you explicitly choose to enable
+          conversational planning automation.
+        </p>
+        {project.automationToken ? (
+          <div className="nexus-harness-connect">
+            <code className="nexus-harness-token">{project.automationToken}</code>
+            <button
+              type="button"
+              disabled={harnessBusy}
+              onClick={async () => {
+                const r = await window.nexusAPI.copyText(
+                  `Authorization: Bearer ${project.automationToken}`
+                )
+                if (!r.ok) setHarnessError(r.error)
+                else {
+                  setAutomationCopied(true)
+                  setTimeout(() => setAutomationCopied(false), 2000)
+                }
+              }}
+            >
+              {automationCopied ? 'Copied' : 'Copy'}
+            </button>
+            <button
+              type="button"
+              disabled={harnessBusy}
+              onClick={async () => {
+                if (!confirm('Regenerate this automation token?')) return
+                const r = await window.nexusAPI.generateAutomationToken(id)
+                if (r.ok) {
+                  setProject(r.value)
+                  refreshProjects()
+                } else setHarnessError(r.error)
+              }}
+            >
+              Regenerate token
+            </button>
+            <button
+              type="button"
+              disabled={harnessBusy}
+              onClick={async () => {
+                if (!confirm('Revoke this automation token?')) return
+                const r = await window.nexusAPI.revokeAutomationToken(id)
+                if (r.ok) {
+                  setProject(r.value)
+                  refreshProjects()
+                } else setHarnessError(r.error)
+              }}
+            >
+              Revoke
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={harnessBusy}
+            onClick={async () => {
+              if (!confirm('Generate an automation token?')) return
+              const r = await window.nexusAPI.generateAutomationToken(id)
+              if (r.ok) {
+                setProject(r.value)
+                refreshProjects()
+              } else setHarnessError(r.error)
+            }}
+          >
+            Generate automation token
+          </button>
+        )}
       </details>
 
       <details className="nexus-project-detail-agent-section">

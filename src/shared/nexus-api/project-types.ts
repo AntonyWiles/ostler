@@ -13,6 +13,8 @@ export interface WatchedProject {
   lastActivity: number | null
   /** Bearer token external agent processes use to authenticate against the harness HTTP API for this project. */
   harnessToken: string
+  /** Optional, human-issued bearer token for the loopback automation API. */
+  automationToken?: string
   /** Rules enforced by Git hooks in Nexus-provisioned agent workspaces only. */
   harnessCommitRules?: HarnessCommitRule[]
 }

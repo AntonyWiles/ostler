@@ -37,6 +37,7 @@ import {
   normalizeRelativePath
 } from './services/harness-service'
 import { HarnessHttpServer } from './services/harness-http-server'
+import { AutomationHttpServer } from './services/automation-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
 import { buildReadinessReport } from '../src/shared/planning-readiness'
@@ -122,6 +123,7 @@ let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
+let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
 let projectKnowledgeService!: ProjectKnowledgeService
@@ -221,6 +223,7 @@ function startServices(): void {
   if (config.harness.enabled) {
     harnessHttpServer.start(config.harness.port)
   }
+  if (config.automationApi.enabled) automationHttpServer.start(config.automationApi.port)
   startImprovementReviews()
 
   // Forward file watcher events to renderer and database
@@ -239,6 +242,7 @@ function stopServices(): void {
   gitReader.stopAll()
   harnessService.stopAll()
   harnessHttpServer.stop()
+  automationHttpServer.stop()
   improvementReviewService.stop()
   planningService.close()
   database.close()
@@ -701,6 +705,20 @@ function registerHandlers(): void {
     try {
       const project = configStore.regenerateHarnessToken(projectId)
       return { ok: true, value: project }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+  ipcMain.handle(IPC_CHANNELS.AUTOMATION_GENERATE_TOKEN, async (_event, projectId: string) => {
+    try {
+      return { ok: true, value: configStore.generateAutomationToken(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+  ipcMain.handle(IPC_CHANNELS.AUTOMATION_REVOKE_TOKEN, async (_event, projectId: string) => {
+    try {
+      return { ok: true, value: configStore.revokeAutomationToken(projectId) }
     } catch (e) {
       return { ok: false, error: String(e) }
     }
@@ -2821,6 +2839,7 @@ app.whenReady().then(async () => {
     (project) => notifyHarnessState(project),
     dataDir
   )
+  automationHttpServer = new AutomationHttpServer(() => configStore.getProjects(), dataDir)
 
   registerHandlers()
   mainWindow = createWindow()
