@@ -315,4 +315,31 @@ describe('PlanningService', () => {
     expect(decision.origin).toBe('ai-approved')
     expect(service.getDecision(decision.id).origin).toBe('ai-approved')
   })
+
+  it('sets, reads, and clears per-column WIP limits scoped to a project', () => {
+    expect(service.getWipLimits('project-one')).toEqual({})
+
+    const afterSet = service.setWipLimit('project-one', 'active', 3)
+    expect(afterSet).toEqual({ active: 3 })
+    expect(service.getWipLimits('project-one')).toEqual({ active: 3 })
+
+    const afterSecondSet = service.setWipLimit('project-one', 'review', 2)
+    expect(afterSecondSet).toEqual({ active: 3, review: 2 })
+
+    const afterUpdate = service.setWipLimit('project-one', 'active', 5)
+    expect(afterUpdate).toEqual({ active: 5, review: 2 })
+
+    const afterClear = service.setWipLimit('project-one', 'active', null)
+    expect(afterClear).toEqual({ review: 2 })
+
+    expect(service.getWipLimits('project-two')).toEqual({})
+
+    expect(() => service.setWipLimit('project-one', 'active', 0)).toThrow(
+      'WIP limit must be a whole number between 1 and 9999'
+    )
+    expect(() => service.setWipLimit('project-one', 'active', 1.5)).toThrow(
+      'WIP limit must be a whole number between 1 and 9999'
+    )
+    expect(() => service.setWipLimit('unknown-project', 'active', 1)).toThrow()
+  })
 })

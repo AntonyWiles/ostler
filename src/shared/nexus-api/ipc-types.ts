@@ -54,7 +54,9 @@ import type {
   PlanningHarnessHandoff,
   PlanningMilestone,
   PlanningPriority,
+  PlanningWipLimits,
   PlanningWorkItem,
+  PlanningWorkItemStatus,
   ProjectKnowledgeDocument,
   ProjectKnowledgeIgnore,
   ProjectKnowledgeScanResult,
@@ -166,6 +168,8 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_DECISION: 'nexus:create-planning-decision',
   UPDATE_PLANNING_DECISION: 'nexus:update-planning-decision',
   DELETE_PLANNING_DECISION: 'nexus:delete-planning-decision',
+  GET_PLANNING_WIP_LIMITS: 'nexus:get-planning-wip-limits',
+  SET_PLANNING_WIP_LIMIT: 'nexus:set-planning-wip-limit',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
@@ -429,6 +433,12 @@ export interface NexusAPI {
     updates: UpdatePlanningDecisionInput
   ): Promise<Result<PlanningDecision>>
   deletePlanningDecision(decisionId: string): Promise<Result<void>>
+  getPlanningWipLimits(projectId: string): Promise<Result<PlanningWipLimits>>
+  setPlanningWipLimit(
+    projectId: string,
+    status: PlanningWorkItemStatus,
+    limit: number | null
+  ): Promise<Result<PlanningWipLimits>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,

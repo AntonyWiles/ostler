@@ -12,6 +12,7 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningPriority,
+  PlanningWipLimits,
   PlanningWorkItem,
   PlanningWorkItemOrigin,
   PlanningWorkItemStatus,
@@ -638,6 +639,42 @@ export class PlanningService {
     this.db.prepare('DELETE FROM planning_decisions WHERE id = ?').run(decisionId)
   }
 
+  getWipLimits(projectId: string): PlanningWipLimits {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare('SELECT status, limit_value FROM planning_wip_limits WHERE project_id = ?')
+      .all(projectId) as { status: PlanningWorkItemStatus; limit_value: number }[]
+    const limits: PlanningWipLimits = {}
+    for (const row of rows) limits[row.status] = row.limit_value
+    return limits
+  }
+
+  setWipLimit(
+    projectId: string,
+    status: PlanningWorkItemStatus,
+    limit: number | null
+  ): PlanningWipLimits {
+    this.requireProject(projectId)
+    if (!WORK_ITEM_STATUSES.includes(status)) throw new Error('Invalid work item status')
+    if (limit === null) {
+      this.db
+        .prepare('DELETE FROM planning_wip_limits WHERE project_id = ? AND status = ?')
+        .run(projectId, status)
+    } else {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 9999) {
+        throw new Error('WIP limit must be a whole number between 1 and 9999')
+      }
+      this.db
+        .prepare(
+          `INSERT INTO planning_wip_limits (project_id, status, limit_value, updated_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(project_id, status) DO UPDATE SET limit_value = excluded.limit_value, updated_at = excluded.updated_at`
+        )
+        .run(projectId, status, limit, Date.now())
+    }
+    return this.getWipLimits(projectId)
+  }
+
   private migrate(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS planning_goals (
@@ -705,6 +742,14 @@ export class PlanningService {
         origin TEXT NOT NULL,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS planning_wip_limits (
+        project_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        limit_value INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (project_id, status)
       );
 
       CREATE INDEX IF NOT EXISTS idx_planning_goals_project

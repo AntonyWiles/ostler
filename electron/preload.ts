@@ -164,6 +164,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_DECISION, decisionId, updates),
   deletePlanningDecision: (decisionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_DECISION, decisionId),
+  getPlanningWipLimits: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, projectId),
+  setPlanningWipLimit: (projectId, status, limit) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_WIP_LIMIT, projectId, status, limit),
   queuePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
   getPlanningAgentHandoff: (projectId, workItemId) =>

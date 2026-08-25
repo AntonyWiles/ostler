@@ -969,6 +969,42 @@
   background: var(--color-accent);
 }
 
+.nexus-planning-column-count {
+  min-width: 24px;
+  padding: 2px 7px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
+  border: none;
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.nexus-planning-column-count:hover {
+  color: white;
+  background: var(--color-accent);
+}
+
+.nexus-planning-column-count--over {
+  color: #fff;
+  background: #dc2626;
+}
+
+.nexus-planning-column-count--over:hover {
+  background: #ef4444;
+}
+
+.nexus-planning-wip-editor input {
+  width: 60px;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
 .nexus-planning-column > header p {
   margin-top: 5px;
   font-size: 11px;

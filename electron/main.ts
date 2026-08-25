@@ -17,6 +17,7 @@ import type {
   NexusConfigUpdate,
   PlanningPriority,
   PlanningWorkItem,
+  PlanningWorkItemStatus,
   HarnessTask,
   UpdatePlanningDecisionInput,
   UpdatePlanningGoalInput,
@@ -1298,6 +1299,27 @@ function registerHandlers(): void {
       return { ok: false, error: String(e) }
     }
   })
+
+  ipcMain.handle(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, async (_event, projectId: string) => {
+    try {
+      getProject(projectId)
+      return { ok: true, value: planningService.getWipLimits(projectId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.SET_PLANNING_WIP_LIMIT,
+    async (_event, projectId: string, status: PlanningWorkItemStatus, limit: number | null) => {
+      try {
+        getProject(projectId)
+        return { ok: true, value: planningService.setWipLimit(projectId, status, limit) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
 
   ipcMain.handle(
     IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,

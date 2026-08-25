@@ -1,6 +1,68 @@
-import type { PlanningPriority, PlanningWorkItem } from '@shared/nexus-api'
+import { useState } from 'react'
+import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { PlanningCard } from './PlanningCard'
+
+function ColumnWipControl({
+  status,
+  count,
+  ws
+}: {
+  status: PlanningWorkItemStatus
+  count: number
+  ws: PlanningWorkspace
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const limit = ws.wipLimits[status]
+  const overLimit = limit !== undefined && count > limit
+
+  if (editing) {
+    return (
+      <form
+        className="nexus-planning-wip-editor"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const trimmed = draft.trim()
+          const parsed = trimmed === '' ? null : Number(trimmed)
+          if (parsed !== null && (!Number.isInteger(parsed) || parsed < 1)) return
+          void ws.setColumnWipLimit(status, parsed)
+          setEditing(false)
+        }}
+      >
+        <input
+          type="number"
+          min={1}
+          autoFocus
+          value={draft}
+          placeholder="No limit"
+          aria-label={`Set WIP limit for ${status}`}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => setEditing(false)}
+        />
+      </form>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      className={`nexus-planning-column-count${overLimit ? ' nexus-planning-column-count--over' : ''}`}
+      title={
+        limit === undefined
+          ? 'Set a WIP limit for this column'
+          : `${count} of ${limit} — click to change or clear the limit`
+      }
+      aria-label={`${count}${limit !== undefined ? ` of ${limit}` : ''} items, click to edit WIP limit`}
+      onClick={() => {
+        setDraft(limit !== undefined ? String(limit) : '')
+        setEditing(true)
+      }}
+    >
+      {limit !== undefined ? `${count}/${limit}` : count}
+    </button>
+  )
+}
 
 interface Swimlane {
   id: string
@@ -155,7 +217,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                   <div>
                     <h2>{column.label}</h2>
                     <div className="nexus-planning-column-controls">
-                      <span>{items.length}</span>
+                      <ColumnWipControl status={column.status} count={items.length} ws={ws} />
                       <button
                         type="button"
                         aria-label={`Add work to ${column.label}`}

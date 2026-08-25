@@ -15,6 +15,7 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningPriority,
+  PlanningWipLimits,
   PlanningWorkItem,
   PlanningWorkItemStatus
 } from '@shared/nexus-api'
@@ -44,6 +45,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
   const [decisions, setDecisions] = useState<PlanningDecision[]>([])
+  const [wipLimits, setWipLimits] = useState<PlanningWipLimits>({})
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [sessionDiff, setSessionDiff] = useState<HarnessSessionDiff | null>(null)
   const [sessionDiffLoading, setSessionDiffLoading] = useState(false)
@@ -136,20 +138,28 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setMilestones([])
       setWorkItems([])
       setDecisions([])
+      setWipLimits({})
       setHarnessState(null)
       return
     }
     setLoading(true)
     setError(null)
     try {
-      const [goalResult, milestoneResult, workItemResult, decisionResult, harnessResult] =
-        await Promise.all([
-          window.nexusAPI.getPlanningGoals(projectId),
-          window.nexusAPI.getPlanningMilestones(projectId),
-          window.nexusAPI.getPlanningWorkItems(projectId),
-          window.nexusAPI.getPlanningDecisions(projectId),
-          window.nexusAPI.getHarnessState(projectId)
-        ])
+      const [
+        goalResult,
+        milestoneResult,
+        workItemResult,
+        decisionResult,
+        wipLimitResult,
+        harnessResult
+      ] = await Promise.all([
+        window.nexusAPI.getPlanningGoals(projectId),
+        window.nexusAPI.getPlanningMilestones(projectId),
+        window.nexusAPI.getPlanningWorkItems(projectId),
+        window.nexusAPI.getPlanningDecisions(projectId),
+        window.nexusAPI.getPlanningWipLimits(projectId),
+        window.nexusAPI.getHarnessState(projectId)
+      ])
       if (!goalResult.ok) throw new Error(goalResult.error)
       if (!milestoneResult.ok) throw new Error(milestoneResult.error)
       if (!workItemResult.ok) throw new Error(workItemResult.error)
@@ -158,6 +168,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setMilestones(milestoneResult.value)
       setWorkItems(workItemResult.value)
       setDecisions(decisionResult.value)
+      setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
       setHarnessState(harnessResult.ok ? harnessResult.value : null)
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
@@ -1108,10 +1119,22 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const activeNow = workItems.filter((item) => projectedStatus(item) === 'active')
   const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)
 
+  const setColumnWipLimit = useCallback(
+    async (status: PlanningWorkItemStatus, limit: number | null) => {
+      if (!projectId) return
+      const result = await window.nexusAPI.setPlanningWipLimit(projectId, status, limit)
+      if (result.ok) setWipLimits(result.value)
+      else setError(result.error)
+    },
+    [projectId]
+  )
+
   return {
     goals,
     milestones,
     workItems,
+    wipLimits,
+    setColumnWipLimit,
     harnessState,
     sessionDiff,
     sessionDiffLoading,
