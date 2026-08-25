@@ -21,7 +21,7 @@
     "extract:agent": "node scripts/extract-agent-session.cjs",
     "test": "npm run rebuild:test && vitest run tests/unit",
     "test:components": "vitest run tests/renderer",
-    "test:integration": "npm run rebuild:test && vitest run tests/integration/harness-workflow.test.ts tests/integration/harness-http-server.test.ts",
+    "test:integration": "npm run rebuild:test && vitest run tests/integration/automation-http-server.test.ts tests/integration/harness-workflow.test.ts tests/integration/harness-http-server.test.ts",
     "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
@@ -115,5 +115,20 @@
     "typescript-eslint": "^8.18.0",
     "vite": "^6.3.0",
     "vitest": "^3.2.0"
-  }
+  },
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AntonyWiles/ostler.git"
+  },
+  "keywords": [],
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/AntonyWiles/ostler/issues"
+  },
+  "homepage": "https://github.com/AntonyWiles/ostler#readme"
 }

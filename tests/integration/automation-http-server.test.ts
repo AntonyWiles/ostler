@@ -1,0 +1,476 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { EventDatabase } from '../../electron/services/event-database'
+import { AutomationHttpServer } from '../../electron/services/automation-http-server'
+import { HarnessService } from '../../electron/services/harness-service'
+import { PlanningService } from '../../electron/services/planning-service'
+import type { WatchedProject } from '../../src/shared/nexus-api'
+
+const PORT = 18935
+
+describe('automation-http-server.ts planning routes', () => {
+  let root: string
+  let project: WatchedProject
+  let planning: PlanningService
+  let server: AutomationHttpServer
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-http-'))
+    project = {
+      id: 'automation-project',
+      name: 'Automation project',
+      path: path.join(root, 'project'),
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'harness-token',
+      automationToken: 'automation-token'
+    }
+    fs.mkdirSync(project.path, { recursive: true })
+    planning = new PlanningService(path.join(root, 'nexus.db'), () => [project.id, 'other-project'])
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning
+    )
+    server.start(PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  function call(method: string, urlPath: string, body?: unknown, token = project.automationToken) {
+    return fetch(`http://127.0.0.1:${PORT}${urlPath}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
+  }
+
+  async function json<T>(response: Response): Promise<T> {
+    return (await response.json()) as T
+  }
+
+  it('lists the planning routes with usable request and response examples', async () => {
+    const response = await call('GET', `/automation/${project.id}/help`, undefined, '')
+    expect(response.status).toBe(200)
+    const body = await json<{
+      ok: boolean
+      value: {
+        routes: Array<{
+          method: string
+          path: string
+          request?: string
+          response: string
+          exampleBody?: unknown
+        }>
+      }
+    }>(response)
+
+    expect(body.ok).toBe(true)
+    for (const route of [
+      ['GET', '/goals'],
+      ['POST', '/goals'],
+      ['PATCH', '/goals/:goalId'],
+      ['POST', '/goals/:goalId/split'],
+      ['GET', '/milestones'],
+      ['POST', '/milestones'],
+      ['PATCH', '/milestones/:milestoneId'],
+      ['GET', '/work-items'],
+      ['POST', '/work-items'],
+      ['PATCH', '/work-items/:workItemId']
+    ]) {
+      const found = body.value.routes.find(
+        (candidate) => candidate.method === route[0] && candidate.path === route[1]
+      )
+      expect(found).toBeDefined()
+      expect(found?.response).toBeTruthy()
+      if (route[0] !== 'GET') expect(found?.request).toBeTruthy()
+    }
+
+    const splitRoute = body.value.routes.find(
+      (candidate) => candidate.method === 'POST' && candidate.path === '/goals/:goalId/split'
+    )
+    expect(splitRoute?.exampleBody).toEqual(expect.objectContaining({ items: expect.any(Array) }))
+  })
+
+  it('creates, lists, and updates goals, milestones, and work items through PlanningService', async () => {
+    const goalResponse = await call('POST', `/automation/${project.id}/goals`, {
+      title: 'Launch the beta',
+      outcome: 'Users can complete the first trip.'
+    })
+    expect(goalResponse.status).toBe(200)
+    const goalBody = await json<{ value: { id: string; status: string } }>(goalResponse)
+    expect(goalBody.value.status).toBe('active')
+
+    const goalId = goalBody.value.id
+    const goalUpdate = await call('PATCH', `/automation/${project.id}/goals/${goalId}`, {
+      status: 'achieved'
+    })
+    expect(goalUpdate.status).toBe(200)
+    expect((await json<{ value: { status: string } }>(goalUpdate)).value.status).toBe('achieved')
+
+    const milestoneResponse = await call('POST', `/automation/${project.id}/milestones`, {
+      name: 'Sea trials',
+      goalId,
+      targetDate: '2026-09-30',
+      successCriteria: ['The trial completes without critical findings']
+    })
+    expect(milestoneResponse.status).toBe(200)
+    const milestone = (await json<{ value: { id: string } }>(milestoneResponse)).value
+
+    const milestoneUpdate = await call(
+      'PATCH',
+      `/automation/${project.id}/milestones/${milestone.id}`,
+      { status: 'complete' }
+    )
+    expect(milestoneUpdate.status).toBe(200)
+
+    const workItemResponse = await call('POST', `/automation/${project.id}/work-items`, {
+      title: 'Document the checklist',
+      milestoneId: milestone.id,
+      status: 'ready',
+      priority: 'high',
+      labels: ['documentation'],
+      acceptanceCriteria: ['The checklist is reviewed']
+    })
+    expect(workItemResponse.status).toBe(200)
+    const workItem = (await json<{ value: { id: string; origin: string } }>(workItemResponse)).value
+    expect(workItem.origin).toBe('human')
+
+    const workItemUpdate = await call(
+      'PATCH',
+      `/automation/${project.id}/work-items/${workItem.id}`,
+      { status: 'done', priority: 'critical' }
+    )
+    expect(workItemUpdate.status).toBe(200)
+    expect((await json<{ value: { status: string } }>(workItemUpdate)).value.status).toBe('done')
+
+    const [goals, milestones, workItems] = await Promise.all([
+      call('GET', `/automation/${project.id}/goals`),
+      call('GET', `/automation/${project.id}/milestones`),
+      call('GET', `/automation/${project.id}/work-items`)
+    ])
+    expect((await json<{ value: unknown[] }>(goals)).value).toHaveLength(1)
+    expect((await json<{ value: unknown[] }>(milestones)).value).toHaveLength(1)
+    expect((await json<{ value: unknown[] }>(workItems)).value).toHaveLength(1)
+  })
+
+  it('returns PlanningService validation errors for each mutation family', async () => {
+    const invalidGoal = await call('POST', `/automation/${project.id}/goals`, { title: '   ' })
+    expect(invalidGoal.status).toBe(400)
+    expect((await json<{ error: string }>(invalidGoal)).error).toContain('Goal title is required')
+
+    const goal = planning.createGoal(project.id, { title: 'Existing goal' })
+    const invalidGoalUpdate = await call('PATCH', `/automation/${project.id}/goals/${goal.id}`, {
+      status: 'complete'
+    })
+    expect(invalidGoalUpdate.status).toBe(400)
+
+    const invalidMilestone = await call('POST', `/automation/${project.id}/milestones`, {
+      name: 'Bad date',
+      targetDate: '2026-02-30'
+    })
+    expect(invalidMilestone.status).toBe(400)
+
+    const milestone = planning.createMilestone(project.id, { name: 'Existing milestone' })
+    const invalidMilestoneUpdate = await call(
+      'PATCH',
+      `/automation/${project.id}/milestones/${milestone.id}`,
+      { status: 'complete-ish' }
+    )
+    expect(invalidMilestoneUpdate.status).toBe(400)
+
+    const invalidWorkItem = await call('POST', `/automation/${project.id}/work-items`, {
+      title: 'Bad priority',
+      priority: 'urgent'
+    })
+    expect(invalidWorkItem.status).toBe(400)
+
+    const workItem = planning.createWorkItem(project.id, { title: 'Existing work item' })
+    const invalidWorkItemUpdate = await call(
+      'PATCH',
+      `/automation/${project.id}/work-items/${workItem.id}`,
+      { dependencyIds: ['missing-dependency'] }
+    )
+    expect(invalidWorkItemUpdate.status).toBe(400)
+  })
+
+  it('returns per-item split results and keeps valid records when one item fails', async () => {
+    const goal = planning.createGoal(project.id, { title: 'Split this goal' })
+    const response = await call('POST', `/automation/${project.id}/goals/${goal.id}/split`, {
+      items: [
+        { type: 'milestone', name: 'Valid milestone', goalId: 'ignored-by-route' },
+        { type: 'work-item', title: '   ' },
+        { type: 'unknown', title: 'Unsupported definition' },
+        { type: 'work-item', title: 'Valid work item', status: 'ready' }
+      ]
+    })
+
+    expect(response.status).toBe(200)
+    const body = await json<{
+      ok: boolean
+      value: Array<{
+        index: number
+        ok: boolean
+        value?: { title?: string; goalId?: string }
+        error?: string
+      }>
+    }>(response)
+    expect(body.value).toHaveLength(4)
+    expect(body.value.map((item) => item.ok)).toEqual([true, false, false, true])
+    expect(body.value[0].value?.goalId).toBe(goal.id)
+    expect(body.value[3].value?.title).toBe('Valid work item')
+    expect(planning.listMilestones(project.id)).toHaveLength(1)
+    expect(planning.listWorkItems(project.id)).toHaveLength(1)
+
+    const missingItems = await call('POST', `/automation/${project.id}/goals/${goal.id}/split`, {})
+    expect(missingItems.status).toBe(400)
+    expect((await json<{ error: string }>(missingItems)).error).toContain(
+      'Split items must be an array'
+    )
+  })
+
+  it('writes a credential-free audit entry for each successful planning mutation', async () => {
+    const goal = await call('POST', `/automation/${project.id}/goals`, {
+      title: 'Audited goal',
+      outcome: 'No request body is copied to the audit log.'
+    })
+    const goalId = (await json<{ value: { id: string } }>(goal)).value.id
+    await call('PATCH', `/automation/${project.id}/goals/${goalId}`, { status: 'achieved' })
+
+    const auditPath = path.join(root, 'runtime', 'logs', 'automation-audit.log')
+    const entries = fs
+      .readFileSync(auditPath, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line) as { route: string; summary: string })
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ route: '/goals', summary: 'POST planning goals' }),
+        expect.objectContaining({ route: `/goals/${goalId}`, summary: 'PATCH planning goals' })
+      ])
+    )
+    expect(fs.readFileSync(auditPath, 'utf8')).not.toContain('No request body is copied')
+    expect(fs.readFileSync(auditPath, 'utf8')).not.toContain(project.automationToken!)
+  })
+
+  it('keeps authenticated planning routes separate from help and rejects wrong tokens', async () => {
+    const missing = await call('GET', `/automation/${project.id}/goals`, undefined, '')
+    expect(missing.status).toBe(401)
+
+    const wrong = await call('GET', `/automation/${project.id}/goals`, undefined, 'harness-token')
+    expect(wrong.status).toBe(401)
+
+    const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
+    expect(help.status).toBe(200)
+  })
+})
+
+describe('automation-http-server.ts task queue routes', () => {
+  const queuePort = 18936
+  let root: string
+  let project: WatchedProject
+  let database: EventDatabase
+  let harness: HarnessService
+  let planning: PlanningService
+  let server: AutomationHttpServer
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-queue-http-'))
+    project = {
+      id: 'automation-queue-project',
+      name: 'Automation queue project',
+      path: path.join(root, 'project'),
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'harness-token',
+      automationToken: 'automation-token'
+    }
+    fs.mkdirSync(project.path, { recursive: true })
+    database = new EventDatabase(path.join(root, 'nexus.db'))
+    harness = new HarnessService(path.join(root, 'harness'), database)
+    planning = new PlanningService(path.join(root, 'planning.db'), () => [project.id])
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      harness
+    )
+    server.start(queuePort)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    database?.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  function call(method: string, urlPath: string, body?: unknown, token = project.automationToken) {
+    return fetch(`http://127.0.0.1:${queuePort}${urlPath}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
+  }
+
+  async function json<T>(response: Response): Promise<T> {
+    return (await response.json()) as T
+  }
+
+  it('adds standalone tasks, lists the queue, reorders it, and changes priority', async () => {
+    const added = await Promise.all(
+      [
+        { title: 'First task', description: 'first', priority: 'low' },
+        { title: 'Second task', details: 'second', priority: 'medium' },
+        { title: 'Third task', description: 'third', priority: 'high' }
+      ].map((body) => call('POST', `/automation/${project.id}/tasks`, body))
+    )
+    expect(added.every((response) => response.status === 200)).toBe(true)
+    const tasks = await Promise.all(
+      added.map(async (response) => (await json<{ value: { id: string } }>(response)).value)
+    )
+
+    const listed = await call('GET', `/automation/${project.id}/tasks`)
+    expect(listed.status).toBe(200)
+    expect(
+      (await json<{ value: Array<{ id: string }> }>(listed)).value.map((task) => task.id)
+    ).toEqual(tasks.map((task) => task.id))
+
+    const reordered = await call('POST', `/automation/${project.id}/tasks/reorder`, {
+      taskIds: [tasks[2].id, tasks[0].id, tasks[1].id]
+    })
+    expect(reordered.status).toBe(200)
+    expect(
+      (await json<{ value: Array<{ id: string }> }>(reordered)).value.map((task) => task.id)
+    ).toEqual([tasks[2].id, tasks[0].id, tasks[1].id])
+
+    const priority = await call(
+      'PATCH',
+      `/automation/${project.id}/tasks/${tasks[0].id}/priority`,
+      { priority: 'critical' }
+    )
+    expect(priority.status).toBe(200)
+    expect((await json<{ value: { priority: string } }>(priority)).value.priority).toBe('critical')
+
+    const auditPath = path.join(root, 'runtime', 'logs', 'automation-audit.log')
+    const entries = fs
+      .readFileSync(auditPath, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line) as { origin: string; route: string })
+    expect(entries).toHaveLength(5)
+    expect(entries.every((entry) => entry.origin === 'automation-api')).toBe(true)
+  })
+
+  it('adds a planning-linked task idempotently and reuses the reserved task id', async () => {
+    const workItem = planning.createWorkItem(project.id, {
+      title: 'Ship the linked task',
+      description: 'The linked execution scope.',
+      status: 'ready',
+      priority: 'high',
+      acceptanceCriteria: ['The queue link is stable across retries']
+    })
+
+    const first = await call('POST', `/automation/${project.id}/tasks`, {
+      workItemId: workItem.id
+    })
+    const second = await call('POST', `/automation/${project.id}/tasks`, {
+      workItemId: workItem.id
+    })
+    expect(first.status).toBe(200)
+    expect(second.status).toBe(200)
+
+    const firstTask = (
+      await json<{ value: { id: string; planningWorkItemId: string | null } }>(first)
+    ).value
+    const secondTask = (await json<{ value: { id: string } }>(second)).value
+    expect(secondTask.id).toBe(firstTask.id)
+    expect(firstTask.planningWorkItemId).toBe(workItem.id)
+    expect(planning.getWorkItem(workItem.id).linkedHarnessTaskId).toBe(firstTask.id)
+    expect(harness.getState(project).taskQueue).toHaveLength(1)
+  })
+
+  it('synchronizes priority changes for planning-linked tasks', async () => {
+    const workItem = planning.createWorkItem(project.id, {
+      title: 'Prioritize the linked task',
+      status: 'ready',
+      priority: 'low'
+    })
+    const added = await call('POST', `/automation/${project.id}/tasks`, {
+      workItemId: workItem.id
+    })
+    const taskId = (await json<{ value: { id: string } }>(added)).value.id
+
+    const priority = await call('PATCH', `/automation/${project.id}/tasks/${taskId}/priority`, {
+      priority: 'critical'
+    })
+
+    expect(priority.status).toBe(200)
+    expect(planning.getWorkItem(workItem.id).priority).toBe('critical')
+    expect(harness.getState(project).taskQueue[0].priority).toBe('critical')
+  })
+
+  it('delegates queue validation and exposes no ownership or cancellation routes', async () => {
+    const add = await call('POST', `/automation/${project.id}/tasks`, { title: 'Protected task' })
+    const taskId = (await json<{ value: { id: string } }>(add)).value.id
+
+    const invalidOrder = await call('POST', `/automation/${project.id}/tasks/reorder`, {
+      taskIds: [taskId, taskId]
+    })
+    expect(invalidOrder.status).toBe(400)
+
+    const invalidPriority = await call(
+      'PATCH',
+      `/automation/${project.id}/tasks/${taskId}/priority`,
+      { priority: 'urgent' }
+    )
+    expect(invalidPriority.status).toBe(400)
+
+    const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
+    const routes = (await json<{ value: { routes: Array<{ path: string }> } }>(help)).value.routes
+    expect(routes.map((route) => route.path).join(' ')).not.toMatch(
+      /(?:cancel|claim|complete|force-release|force-end)/i
+    )
+
+    for (const forbidden of ['claim', 'complete', 'cancel', 'release', 'force-release']) {
+      const response = await call(
+        'POST',
+        `/automation/${project.id}/tasks/${taskId}/${forbidden}`,
+        { sessionId: 'not-an-automation-session' }
+      )
+      expect(response.status).toBe(404)
+    }
+    const forceEnd = await call(
+      'POST',
+      `/automation/${project.id}/sessions/session-id/force-end`,
+      {}
+    )
+    expect(forceEnd.status).toBe(404)
+  })
+})

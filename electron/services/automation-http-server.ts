@@ -1,36 +1,193 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
-import type { WatchedProject } from '@shared/nexus-api'
+import type {
+  CreatePlanningGoalInput,
+  CreatePlanningMilestoneInput,
+  CreatePlanningWorkItemInput,
+  PlanningPriority,
+  PlanningWorkItem,
+  UpdatePlanningGoalInput,
+  UpdatePlanningMilestoneInput,
+  UpdatePlanningWorkItemInput,
+  WatchedProject
+} from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
 import type { HarnessService } from './harness-service'
-import type { PlanningPriority } from '@shared/nexus-api'
+
+interface HelpRoute {
+  method: 'GET' | 'POST' | 'PATCH'
+  path: string
+  description: string
+  request?: string
+  response: string
+  exampleBody?: unknown
+}
 
 export interface AutomationAuditEntry {
   route: string
   summary: string
   projectId: string
+  origin: 'automation-api'
 }
 
-const HELP_ROUTES = [
+const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/help',
-    description: 'Describe this API, response envelopes, and the typical flow.'
+    description: 'Describe this API, response envelopes, and the typical flow.',
+    response: '{ ok: true, value: { instructions, routes } }'
   },
-  { method: 'GET', path: '/tasks', description: 'List the project harness task queue.' },
-  { method: 'POST', path: '/tasks', description: 'Add a standalone or planning-linked task.' },
-  { method: 'POST', path: '/tasks/reorder', description: 'Reorder all unreserved pending tasks.' },
-  { method: 'PATCH', path: '/tasks/:taskId/priority', description: 'Change a task priority.' },
-  ...['goals', 'milestones', 'work-items'].flatMap((resource) => [
-    { method: 'GET', path: `/${resource}`, description: `List ${resource} for the project.` },
-    { method: 'POST', path: `/${resource}`, description: `Create a ${resource.slice(0, -1)}.` },
-    { method: 'PATCH', path: `/${resource}/:id`, description: `Update a ${resource.slice(0, -1)}.` }
-  ]),
+  {
+    method: 'GET',
+    path: '/tasks',
+    description: 'List the project harness task queue.',
+    response: '{ ok: true, value: HarnessTask[] }'
+  },
+  {
+    method: 'POST',
+    path: '/tasks',
+    description: 'Add a standalone or planning-linked task.',
+    request: 'JSON body with title, description/details, priority, or workItemId.',
+    response: '{ ok: true, value: HarnessTask }',
+    exampleBody: {
+      title: 'Review the release notes',
+      description: 'Check the final wording',
+      priority: 'medium'
+    }
+  },
+  {
+    method: 'POST',
+    path: '/tasks/reorder',
+    description: 'Reorder all unreserved pending tasks.',
+    request: 'JSON body: { taskIds: string[] } (orderedTaskIds is also accepted).',
+    response: '{ ok: true, value: HarnessTask[] }',
+    exampleBody: { taskIds: ['task-id-1', 'task-id-2'] }
+  },
+  {
+    method: 'PATCH',
+    path: '/tasks/:taskId/priority',
+    description: 'Change a task priority.',
+    request: 'JSON body: { priority: "low" | "medium" | "high" | "critical" }.',
+    response: '{ ok: true, value: HarnessTask }',
+    exampleBody: { priority: 'high' }
+  },
+  {
+    method: 'GET',
+    path: '/goals',
+    description: 'List goals for the project.',
+    response: '{ ok: true, value: PlanningGoal[] }'
+  },
+  {
+    method: 'POST',
+    path: '/goals',
+    description:
+      'Create a goal. Goals describe an outcome; target dates and success criteria belong to milestones.',
+    request: 'JSON body: { title: string, outcome?: string }.',
+    response: '{ ok: true, value: PlanningGoal }',
+    exampleBody: {
+      title: 'Launch the fishing-boat beta',
+      outcome: 'A user can complete the first trip workflow.'
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/goals/:goalId',
+    description: 'Update a goal title/outcome or lifecycle status.',
+    request:
+      'JSON body with any of { title, outcome, status: "active" | "achieved" | "archived" }.',
+    response: '{ ok: true, value: PlanningGoal }',
+    exampleBody: { status: 'achieved' }
+  },
   {
     method: 'POST',
     path: '/goals/:goalId/split',
-    description: 'Create milestones and work items linked to a goal; returns per-item results.'
+    description:
+      'Create milestones and work items linked to a goal; returns one result per input item.',
+    request:
+      'JSON body: { items: Array<{ type: "milestone" | "work-item", ...definition }> }. Work items link to a milestone with milestoneId when needed.',
+    response:
+      '{ ok: true, value: Array<{ index, ok: true, value } | { index, ok: false, error }> }',
+    exampleBody: {
+      items: [
+        {
+          type: 'milestone',
+          name: 'Prepare the hull',
+          outcome: 'The boat is ready for sea trials.',
+          targetDate: '2026-09-15',
+          successCriteria: ['Inspection checklist passes']
+        },
+        {
+          type: 'work-item',
+          title: 'Inspect the hull',
+          status: 'ready',
+          priority: 'high',
+          labels: ['boat'],
+          acceptanceCriteria: ['All inspection results are recorded']
+        }
+      ]
+    }
+  },
+  {
+    method: 'GET',
+    path: '/milestones',
+    description: 'List milestones for the project.',
+    response: '{ ok: true, value: PlanningMilestone[] }'
+  },
+  {
+    method: 'POST',
+    path: '/milestones',
+    description: 'Create a milestone, optionally linked to a goal.',
+    request:
+      'JSON body: { name: string, outcome?: string, goalId?: string | null, targetDate?: "YYYY-MM-DD" | null, successCriteria?: string[] }.',
+    response: '{ ok: true, value: PlanningMilestone }',
+    exampleBody: {
+      name: 'Sea trials',
+      goalId: '<goal-id>',
+      targetDate: '2026-09-30',
+      successCriteria: ['The first trial completes without critical findings']
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/milestones/:milestoneId',
+    description: 'Update milestone fields or lifecycle status.',
+    request:
+      'JSON body with any of { name, outcome, goalId, targetDate, successCriteria, status: "planned" | "active" | "complete" | "archived" }.',
+    response: '{ ok: true, value: PlanningMilestone }',
+    exampleBody: { status: 'complete' }
+  },
+  {
+    method: 'GET',
+    path: '/work-items',
+    description: 'List work items for the project.',
+    response: '{ ok: true, value: PlanningWorkItem[] }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items',
+    description: 'Create a work item without queueing or touching the harness.',
+    request:
+      'JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, autoQueue? }.',
+    response: '{ ok: true, value: PlanningWorkItem }',
+    exampleBody: {
+      title: 'Document the sea-trial checklist',
+      description: 'Capture the repeatable pre-launch checks.',
+      milestoneId: '<milestone-id>',
+      status: 'backlog',
+      priority: 'medium',
+      labels: ['documentation'],
+      acceptanceCriteria: ['Checklist is reviewed by the crew']
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/work-items/:workItemId',
+    description:
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, target date, or autoQueue.',
+    request: 'JSON body with any fields accepted by POST /work-items.',
+    response: '{ ok: true, value: PlanningWorkItem }',
+    exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
   }
 ]
 
@@ -75,11 +232,11 @@ export class AutomationHttpServer {
     }
     if (isHelp) return respond(res, 200, { ok: true, value: buildHelp(project.id) })
     try {
-      const body = await readJson(req)
+      const body = asRecord(await readJson(req))
       const resource = parts[2]
       const id = parts[3]
       const action = parts[4]
-      if (req.method === 'GET' && resource === 'tasks') {
+      if (req.method === 'GET' && resource === 'tasks' && !id && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
         return respond(res, 200, { ok: true, value: this.harness.getState(project).taskQueue })
       }
@@ -96,6 +253,11 @@ export class AutomationHttpServer {
             const existing = this.harness
               .getState(project)
               .taskQueue.find((task) => task.id === handoff.linkedHarnessTaskId)
+            if (existing?.status === 'cancelled') {
+              throw new Error(
+                'Cancelled execution must return to Ready before it can be queued again'
+              )
+            }
             value = existing
               ? this.harness.setTaskPriority(project, existing.id, handoff.priority, handoff.id)
               : this.harness.addTask(
@@ -110,16 +272,24 @@ export class AutomationHttpServer {
           } else {
             value = this.harness.addTask(
               project,
-              body?.title,
-              body?.description ?? body?.details ?? '',
+              body.title as string,
+              (body.description ?? body.details ?? '') as string,
               undefined,
-              body?.priority ?? 'medium'
+              (body.priority ?? 'medium') as PlanningPriority
             )
           }
         } else if (req.method === 'POST' && id === 'reorder' && !action) {
-          value = this.harness.reorderPendingTasks(project, body?.taskIds ?? body?.orderedTaskIds)
+          value = this.harness.reorderPendingTasks(
+            project,
+            (body.taskIds ?? body.orderedTaskIds) as string[]
+          )
         } else if (req.method === 'PATCH' && id && action === 'priority') {
-          value = this.harness.setTaskPriority(project, id, body?.priority as PlanningPriority)
+          const linkedWorkItem = this.planning
+            ?.listWorkItems(project.id)
+            .find((item) => item.linkedHarnessTaskId === id)
+          const priority = body.priority as PlanningPriority
+          value = this.harness.setTaskPriority(project, id, priority, linkedWorkItem?.id ?? null)
+          if (linkedWorkItem) this.planning!.updateWorkItem(linkedWorkItem.id, { priority })
         } else {
           value = undefined
         }
@@ -141,29 +311,36 @@ export class AutomationHttpServer {
       if (req.method === 'GET' && resource === 'work-items')
         return respond(res, 200, { ok: true, value: this.planning.listWorkItems(project.id) })
       let value: unknown
-      if (req.method === 'POST' && resource === 'goals' && !id)
-        value = this.planning.createGoal(project.id, body)
+      if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
+        value = split(this.planning, project.id, id, body)
+      else if (req.method === 'POST' && resource === 'goals' && !id)
+        value = this.planning.createGoal(project.id, body as unknown as CreatePlanningGoalInput)
       else if (req.method === 'PATCH' && resource === 'goals' && id) {
         const current = this.planning.getGoal(id)
         if (current.projectId !== project.id)
           throw new Error('Planning goal belongs to another project')
-        value = this.planning.updateGoal(id, body)
+        value = this.planning.updateGoal(id, body as UpdatePlanningGoalInput)
       } else if (req.method === 'POST' && resource === 'milestones' && !id)
-        value = this.planning.createMilestone(project.id, body)
+        value = this.planning.createMilestone(
+          project.id,
+          body as unknown as CreatePlanningMilestoneInput
+        )
       else if (req.method === 'PATCH' && resource === 'milestones' && id) {
         const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
         if (!current) throw new Error('Planning milestone not found')
-        value = this.planning.updateMilestone(id, body)
+        value = this.planning.updateMilestone(id, body as UpdatePlanningMilestoneInput)
       } else if (req.method === 'POST' && resource === 'work-items' && !id)
-        value = this.planning.createWorkItem(project.id, body, 'human')
+        value = this.planning.createWorkItem(
+          project.id,
+          body as unknown as CreatePlanningWorkItemInput,
+          'human'
+        )
       else if (req.method === 'PATCH' && resource === 'work-items' && id) {
         const current = this.planning.getWorkItem(id)
         if (current.projectId !== project.id)
           throw new Error('Planning work item belongs to another project')
-        value = this.planning.updateWorkItem(id, body)
-      } else if (req.method === 'POST' && resource === 'goals' && action === 'split' && id)
-        value = split(this.planning, project.id, id, body)
-      else return respond(res, 404, { ok: false, error: 'Unknown route' })
+        value = this.planning.updateWorkItem(id, body as UpdatePlanningWorkItemInput)
+      } else return respond(res, 404, { ok: false, error: 'Unknown route' })
       if (req.method === 'POST' || req.method === 'PATCH') {
         this.recordMutation(
           project,
@@ -182,7 +359,7 @@ export class AutomationHttpServer {
 
   /** Hook for future mutating routes; summaries must never contain credentials or request bodies. */
   recordMutation(project: WatchedProject, route: string, summary: string): void {
-    this.auditMutation({ projectId: project.id, route, summary })
+    this.auditMutation({ projectId: project.id, route, summary, origin: 'automation-api' })
   }
   private audit(entry: AutomationAuditEntry): void {
     try {
@@ -198,22 +375,44 @@ export class AutomationHttpServer {
   }
 }
 
-async function readJson(req: IncomingMessage): Promise<any> {
+async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(Buffer.from(chunk))
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
 }
-function split(service: PlanningService, projectId: string, goalId: string, body: any) {
+function asRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return value as Record<string, unknown>
+}
+
+function split(
+  service: PlanningService,
+  projectId: string,
+  goalId: string,
+  body: Record<string, unknown>
+) {
   const goal = service.getGoal(goalId)
   if (goal.projectId !== projectId) throw new Error('Planning goal belongs to another project')
-  const items = Array.isArray(body?.items) ? body.items : []
-  return items.map((item: any, index: number) => {
+  if (!Array.isArray(body.items)) throw new Error('Split items must be an array')
+  return body.items.map((item, index) => {
     try {
-      const value =
-        item.type === 'milestone'
-          ? service.createMilestone(projectId, { ...item, goalId })
-          : service.createWorkItem(projectId, item, 'human')
-      return { index, ok: true, value }
+      const definition = asRecord(item)
+      if (definition.type === 'milestone') {
+        const value = service.createMilestone(projectId, {
+          ...definition,
+          goalId
+        } as unknown as CreatePlanningMilestoneInput)
+        return { index, ok: true, value }
+      }
+      if (definition.type === 'work-item') {
+        const value = service.createWorkItem(
+          projectId,
+          definition as unknown as CreatePlanningWorkItemInput,
+          'human'
+        )
+        return { index, ok: true, value }
+      }
+      throw new Error('Split item type must be "milestone" or "work-item"')
     } catch (error) {
       return { index, ok: false, error: error instanceof Error ? error.message : 'Invalid item' }
     }
@@ -226,7 +425,7 @@ function buildHelp(projectId: string) {
     routes: HELP_ROUTES
   }
 }
-function planningTaskDetails(item: any): string {
+function planningTaskDetails(item: PlanningWorkItem): string {
   const sections = [item.description]
   if (item.acceptanceCriteria?.length)
     sections.push(
