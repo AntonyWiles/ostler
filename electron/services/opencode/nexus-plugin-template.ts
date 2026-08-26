@@ -1,0 +1,159 @@
+/**
+ * Vendored template code for the Nexus OpenCode plugin.
+ * This plugin is written into the session slot at `.opencode/plugins/nexus-plugin.js`
+ * and loaded automatically by opencode serve via the slot's config.
+ *
+ * Hooks:
+ * 1. `event`: Dispatches session.created/status/idle/error/updated and file.edited
+ *    events to the Nexus runner bridge on loopback HTTP.
+ * 2. `tool.execute.before`: Defense-in-depth path validation ensuring tool target
+ *    arguments stay strictly within the designated workspace slot directory.
+ */
+export function generateNexusPluginJs(
+  slotPath: string,
+  bridgePort: number,
+  bridgeSecret: string,
+  sessionId: string,
+  projectId: string
+): string {
+  // Normalize slot path forward slashes
+  const normalizedSlot = slotPath.replace(/\\/g, '/')
+  return `
+import * as path from 'path';
+
+function isWithinSlot(slotPath, targetPath) {
+  if (!targetPath || !slotPath) return false;
+  const absSlot = path.resolve(slotPath);
+  const absTarget = path.resolve(slotPath, targetPath);
+  const lowerSlot = absSlot.toLowerCase();
+  const lowerTarget = absTarget.toLowerCase();
+  if (lowerTarget === lowerSlot) return true;
+  const rel = path.relative(absSlot, absTarget);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    return false;
+  }
+  const prefix = lowerSlot.endsWith(path.sep) ? lowerSlot : lowerSlot + path.sep;
+  return lowerTarget.startsWith(prefix);
+}
+
+export const NexusPlugin = async (ctx) => {
+  const slotPath = process.env.NEXUS_SLOT_PATH || ${JSON.stringify(normalizedSlot)};
+  const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
+  const bridgeSecret = process.env.NEXUS_BRIDGE_SECRET || ${JSON.stringify(bridgeSecret)};
+  const sessionId = process.env.NEXUS_SESSION_ID || ${JSON.stringify(sessionId)};
+  const projectId = process.env.NEXUS_PROJECT_ID || ${JSON.stringify(projectId)};
+
+  async function postBridge(endpoint, body) {
+    if (!bridgePort) return;
+    try {
+      await fetch('http://127.0.0.1:' + bridgePort + endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + bridgeSecret
+        },
+        body: JSON.stringify(body)
+      });
+    } catch (e) {
+      // Best-effort callback dispatch
+    }
+  }
+
+  return {
+    event: async ({ event }) => {
+      await postBridge('/event', {
+        sessionId,
+        projectId,
+        event
+      });
+    },
+    'tool.execute.before': async (input, output) => {
+      const args = output?.args || {};
+      const candidates = [
+        args.filePath,
+        args.path,
+        args.file,
+        args.directory,
+        args.targetPath,
+        args.destination,
+        args.source
+      ].filter((p) => typeof p === 'string' && p.trim().length > 0);
+
+      for (const target of candidates) {
+        if (!isWithinSlot(slotPath, target)) {
+          await postBridge('/security-violation', {
+            sessionId,
+            projectId,
+            tool: input?.tool,
+            targetPath: target,
+            reason: 'Path escapes workspace slot directory'
+          });
+          throw new Error('Nexus defense-in-depth: Tool execution outside workspace slot is blocked (' + target + ')');
+        }
+      }
+    }
+  };
+};
+
+export default NexusPlugin;
+`
+}
+
+/**
+ * Vendored template code for the custom question tool.
+ * Placed in `.opencode/tools/nexus_ask_question.ts` in the session slot.
+ */
+export function generateNexusAskQuestionToolTs(
+  bridgePort: number,
+  bridgeSecret: string,
+  sessionId: string,
+  projectId: string
+): string {
+  return `
+import { tool } from "@opencode-ai/plugin";
+
+export default tool({
+  description: "Ask the human user a question when you need clarification, a decision, or approval on ambiguous requirements.",
+  args: {
+    question: {
+      type: "string",
+      description: "The question to ask the human user."
+    }
+  },
+  async execute(args, context) {
+    const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
+    const bridgeSecret = process.env.NEXUS_BRIDGE_SECRET || ${JSON.stringify(bridgeSecret)};
+    const sessionId = process.env.NEXUS_SESSION_ID || ${JSON.stringify(sessionId)};
+    const projectId = process.env.NEXUS_PROJECT_ID || ${JSON.stringify(projectId)};
+
+    if (!bridgePort) {
+      return "Error: Question bridge is not available.";
+    }
+
+    try {
+      const res = await fetch("http://127.0.0.1:" + bridgePort + "/ask", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + bridgeSecret
+        },
+        body: JSON.stringify({
+          sessionId,
+          projectId,
+          question: args.question
+        })
+      });
+
+      if (!res.ok) {
+        return "Error asking question: HTTP " + res.status;
+      }
+
+      const body = (await res.json());
+      return "Human answered: " + (body.answer ?? "(no answer provided)");
+    } catch (error) {
+      return "Error communicating with question bridge: " + (error instanceof Error ? error.message : String(error));
+    }
+  }
+});
+`
+}

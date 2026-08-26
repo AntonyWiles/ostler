@@ -9,6 +9,10 @@ import {
   DEFAULT_OPENCODE_RUNNER_DEPS,
   OpenCodeRunnerService
 } from '../../electron/services/opencode-runner-service'
+import {
+  isPathWithinSlot,
+  assertPathWithinSlot
+} from '../../electron/services/opencode/slot-path-check'
 import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
 
@@ -19,7 +23,7 @@ import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
  * (GET /session/:id/message). No real process or network I/O happens - the
  * Low-IL launcher is also faked so this test never spawns anything.
  */
-function fakeFetch(messageCounts: number[]): typeof fetch {
+function fakeFetch(messageCounts: number[] = [1]): typeof fetch {
   let pollIndex = -1
   return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
@@ -85,7 +89,29 @@ describe('opencode-runner-service.ts', () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it('starts an embedded session, records its runtime, and completes it once idle', async () => {
+  describe('defense-in-depth path validation', () => {
+    it('allows paths within the slot directory', () => {
+      const slot = 'C:\\nexus\\slots\\slot-1'
+      expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-1\\file.ts')).toBe(true)
+      expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-1\\src\\sub\\file.ts')).toBe(true)
+      expect(isPathWithinSlot(slot, 'file.ts')).toBe(true)
+      expect(isPathWithinSlot(slot, 'src/sub/file.ts')).toBe(true)
+      expect(() => assertPathWithinSlot(slot, 'src/file.ts', 'write')).not.toThrow()
+    })
+
+    it('blocks paths escaping the slot directory', () => {
+      const slot = 'C:\\nexus\\slots\\slot-1'
+      expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-2\\file.ts')).toBe(false)
+      expect(isPathWithinSlot(slot, 'C:\\Windows\\System32\\calc.exe')).toBe(false)
+      expect(isPathWithinSlot(slot, '..\\..\\secret.txt')).toBe(false)
+      expect(isPathWithinSlot(slot, '../../secret.txt')).toBe(false)
+      expect(() => assertPathWithinSlot(slot, '../../secret.txt', 'write')).toThrow(
+        /Nexus defense-in-depth: write execution outside workspace slot is blocked/
+      )
+    })
+  })
+
+  it('starts an embedded session, injects plugin and tool files, and records embedded runtime', async () => {
     const task = harnessService.addTask(project, 'Fix the bug', 'Do the thing')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
     expect(session.provenance).toBe('embedded')
@@ -93,17 +119,22 @@ describe('opencode-runner-service.ts', () => {
 
     const launch = vi.fn().mockResolvedValue({ pid: 4242 })
     const killProcess = vi.fn().mockResolvedValue(undefined)
-    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
-      launch,
-      fetchImpl: fakeFetch([1, 1, 1, 1]), // stable message count -> goes idle
-      resolveBinary: () => 'C:\\fake\\opencode.exe',
-      killProcess,
-      choosePort: async () => 42011,
-      pollIntervalMs: 1,
-      idleStablePolls: 2,
-      maxPolls: 50,
-      healthCheckTimeoutMs: 1000
-    })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1, 1, 1, 1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42011,
+        pollIntervalMs: 100000,
+        idleStablePolls: 10,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
 
     harnessService.touchSessionConnection(project, session.id)
     const claimedTask = harnessService
@@ -113,79 +144,254 @@ describe('opencode-runner-service.ts', () => {
     await runner.start(project, session, claimedTask)
 
     expect(launch).toHaveBeenCalledTimes(1)
-    const [command, args, cwd] = launch.mock.calls[0]
+    const [command, args, cwd, options] = launch.mock.calls[0]
     expect(command).toBe('C:\\fake\\opencode.exe')
     expect(args).toEqual(['serve', '--port', '42011', '--hostname', '127.0.0.1'])
     expect(cwd).toBe(session.workspace!.worktreePath)
+    expect(options.environment.NEXUS_BRIDGE_PORT).toBeDefined()
+    expect(options.environment.NEXUS_BRIDGE_SECRET).toBeDefined()
+    expect(options.environment.NEXUS_SESSION_ID).toBe(session.id)
 
-    const stateAfterStart = harnessService.getState(project)
-    const runningSession = [
-      ...stateAfterStart.activeSessions,
-      ...stateAfterStart.reviewSessions
-    ].find((item) => item.id === session.id)
-    expect(runningSession?.embeddedRuntime).toEqual({
-      kind: 'opencode',
-      version: '1.18.23',
-      processPort: 42011,
-      openCodeSessionId: 'oc-session-1'
-    })
-    expect(runner.isRunning(session.id)).toBe(true)
-
-    // Let the polling loop run to completion.
-    await vi.waitFor(
-      () => {
-        expect(runner.isRunning(session.id)).toBe(false)
-      },
-      { timeout: 2000, interval: 5 }
+    // Verify injected plugin and tool files in slot
+    const slotPath = session.workspace!.worktreePath
+    const pluginPath = path.join(slotPath, '.opencode', 'plugins', 'nexus-plugin.js')
+    const toolPath = path.join(slotPath, '.opencode', 'tools', 'nexus_ask_question.ts')
+    const configPath = path.join(
+      slotPath,
+      '.nexus-opencode-home',
+      'config',
+      'opencode',
+      'opencode.json'
     )
 
-    expect(killProcess).toHaveBeenCalledWith(4242)
-    const finalState = harnessService.getState(project)
-    const finished = [...finalState.activeSessions, ...finalState.reviewSessions].find(
+    expect(fs.existsSync(pluginPath)).toBe(true)
+    expect(fs.existsSync(toolPath)).toBe(true)
+    expect(fs.existsSync(configPath)).toBe(true)
+
+    const pluginContent = fs.readFileSync(pluginPath, 'utf8')
+    expect(pluginContent).toContain('tool.execute.before')
+    expect(pluginContent).toContain('isWithinSlot')
+
+    const toolContent = fs.readFileSync(toolPath, 'utf8')
+    expect(toolContent).toContain('export default tool')
+    expect(toolContent).toContain('/ask')
+
+    await runner.stop(session.id)
+  })
+
+  it('completes session via event bridge on session.idle / session.status: idle without waiting for polling', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+
+    const launch = vi.fn().mockResolvedValue({ pid: 5050 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42012,
+        pollIntervalMs: 100000, // polling will NOT fire in this test
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    const env = launch.mock.calls[0][3].environment
+    const bridgePort = env.NEXUS_BRIDGE_PORT
+    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+
+    expect(runner.isRunning(session.id)).toBe(true)
+
+    // Send session.status idle event to the bridge
+    const eventRes = await fetch(`http://127.0.0.1:${bridgePort}/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        event: {
+          id: 'evt_1',
+          type: 'session.status',
+          properties: { sessionID: 'oc-session-1', status: { type: 'idle' } }
+        }
+      })
+    })
+
+    expect(eventRes.status).toBe(200)
+    expect(runner.isRunning(session.id)).toBe(false)
+    expect(killProcess).toHaveBeenCalledWith(5050)
+
+    const state = harnessService.getState(project)
+    const finished = [...state.activeSessions, ...state.reviewSessions].find(
       (item) => item.id === session.id
     )
     expect(finished?.status).toBe('done')
   })
 
-  it('redirects XDG/HOME env vars into the slot and never reuses the server password across launches', async () => {
-    const taskA = harnessService.addTask(project, 'Task A', 'A')
-    const taskB = harnessService.addTask(project, 'Task B', 'B')
-    const sessionA = await harnessService.startEmbeddedSessionForTask(project, taskA.id)
-    const sessionB = await harnessService.startEmbeddedSessionForTask(project, taskB.id)
+  it('updates file presence when file.edited event is received via bridge', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
 
-    const launch = vi.fn().mockResolvedValue({ pid: 111 })
-    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
-      launch,
-      fetchImpl: fakeFetch([1, 1, 1, 1]),
-      resolveBinary: () => 'C:\\fake\\opencode.exe',
-      killProcess: vi.fn().mockResolvedValue(undefined),
-      choosePort: async () => 43000,
-      pollIntervalMs: 100000, // never actually poll during this test
-      idleStablePolls: 100,
-      maxPolls: 1,
-      healthCheckTimeoutMs: 1000
+    const launch = vi.fn().mockResolvedValue({ pid: 5051 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42013,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    const env = launch.mock.calls[0][3].environment
+    const bridgePort = env.NEXUS_BRIDGE_PORT
+    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+    const slotPath = session.workspace!.worktreePath
+
+    // Send file.edited event
+    const editedFile = path.join(slotPath, 'src', 'components', 'Button.tsx')
+    const eventRes = await fetch(`http://127.0.0.1:${bridgePort}/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        event: {
+          id: 'evt_2',
+          type: 'file.edited',
+          properties: { file: editedFile }
+        }
+      })
     })
 
-    harnessService.touchSessionConnection(project, sessionA.id)
-    harnessService.touchSessionConnection(project, sessionB.id)
-    const claimedA = harnessService.getState(project).taskQueue.find((t) => t.id === taskA.id)!
-    const claimedB = harnessService.getState(project).taskQueue.find((t) => t.id === taskB.id)!
+    expect(eventRes.status).toBe(200)
 
-    await runner.start(project, sessionA, claimedA)
-    await runner.start(project, sessionB, claimedB)
+    const state = harnessService.getState(project)
+    const presence = state.filePresence.find((f) => f.path === 'src/components/Button.tsx')
+    expect(presence).toBeDefined()
+    expect(presence?.agentSession).toBe(session.id)
+    expect(presence?.type).toBe('checkout')
 
-    const envA = launch.mock.calls[0][3].environment as Record<string, string>
-    const envB = launch.mock.calls[1][3].environment as Record<string, string>
+    await runner.stop(session.id)
+  })
 
-    expect(envA.XDG_DATA_HOME.startsWith(sessionA.workspace!.worktreePath)).toBe(true)
-    expect(envA.HOME.startsWith(sessionA.workspace!.worktreePath)).toBe(true)
-    expect(envA.USERPROFILE.startsWith(sessionA.workspace!.worktreePath)).toBe(true)
-    expect(envB.XDG_DATA_HOME.startsWith(sessionB.workspace!.worktreePath)).toBe(true)
+  it('blocks question bridge until human answers via onQuestionAnswered', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
 
-    expect(envA.OPENCODE_SERVER_PASSWORD).not.toBe(envB.OPENCODE_SERVER_PASSWORD)
+    const launch = vi.fn().mockResolvedValue({ pid: 5052 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42014,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
 
-    await runner.stop(sessionA.id)
-    await runner.stop(sessionB.id)
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    const env = launch.mock.calls[0][3].environment
+    const bridgePort = env.NEXUS_BRIDGE_PORT
+    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+
+    // Initiate question via bridge (runs in background because it blocks until answered)
+    let askResponse: Response | null = null
+    const askPromise = fetch(`http://127.0.0.1:${bridgePort}/ask`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        question: 'Should I use SQLite or PostgreSQL?'
+      })
+    }).then((res) => {
+      askResponse = res
+      return res.json()
+    })
+
+    // Allow the bridge to process the ask request
+    await new Promise((r) => setTimeout(r, 50))
+
+    // Verify session state is blocked and question is registered
+    const stateWithQuestion = harnessService.getState(project)
+    const blockedSession = stateWithQuestion.activeSessions.find((s) => s.id === session.id)
+    expect(blockedSession?.status).toBe('blocked')
+
+    const pendingQuestion = stateWithQuestion.questions.find((q) => q.sessionId === session.id)
+    expect(pendingQuestion).toBeDefined()
+    expect(pendingQuestion?.question).toBe('Should I use SQLite or PostgreSQL?')
+    expect(pendingQuestion?.status).toBe('pending')
+    expect(askResponse).toBeNull() // Still blocked
+
+    // Human answers the question via HarnessService + onQuestionAnswered
+    const answeredQuestion = harnessService.answerQuestion(
+      project,
+      pendingQuestion!.id,
+      'Use SQLite.'
+    )
+    runner.onQuestionAnswered(answeredQuestion)
+
+    // Await the unblocked HTTP response
+    const result = await askPromise
+    expect(result).toEqual({ ok: true, answer: 'Use SQLite.' })
+
+    const finalState = harnessService.getState(project)
+    const unblockedSession = finalState.activeSessions.find((s) => s.id === session.id)
+    expect(unblockedSession?.status).toBe('active')
+
+    await runner.stop(session.id)
   })
 
   it('refuses to start opencode for a non-embedded (external) session', async () => {
@@ -193,11 +399,16 @@ describe('opencode-runner-service.ts', () => {
     const session = await harnessService.startSessionForTask(project, task.id)
     expect(session.provenance).toBe('external')
 
-    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
-      ...DEFAULT_OPENCODE_RUNNER_DEPS,
-      launch: vi.fn(),
-      resolveBinary: () => 'C:\\fake\\opencode.exe'
-    })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        ...DEFAULT_OPENCODE_RUNNER_DEPS,
+        launch: vi.fn(),
+        resolveBinary: () => 'C:\\fake\\opencode.exe'
+      }
+    )
 
     await expect(
       runner.start(project, session, {

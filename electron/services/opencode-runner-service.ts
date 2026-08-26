@@ -1,26 +1,43 @@
-import { createServer } from 'net'
+import { createServer as createNetServer } from 'net'
+import {
+  createServer as createHttpServer,
+  IncomingMessage,
+  ServerResponse,
+  Server as HttpServer
+} from 'http'
 import { randomBytes } from 'crypto'
 import * as path from 'path'
 import { execFile } from 'child_process'
-import { readFileSync, appendFileSync, mkdirSync } from 'fs'
-import type { HarnessSession, HarnessTask, NexusConfig, WatchedProject } from '@shared/nexus-api'
+import { readFileSync, appendFileSync, mkdirSync, writeFileSync, existsSync, statSync } from 'fs'
+import type {
+  HarnessQuestion,
+  HarnessSession,
+  HarnessTask,
+  NexusConfig,
+  WatchedProject
+} from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
 import { launchUnderSlotIdentity, isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
+import {
+  generateNexusPluginJs,
+  generateNexusAskQuestionToolTs
+} from './opencode/nexus-plugin-template'
 
 /**
- * Phase 1 (H1) embedded-session runner: owns the lifecycle of one opencode
+ * Phase 2 (H2) embedded-session runner: owns the lifecycle of one opencode
  * `serve` process launched inside a session's already-provisioned, Low-IL
- * sandboxed slot. This is the manual-trigger path only - no plugin bridge,
- * no event stream subscription (that is H2). Completion is detected by
- * simple polling for the opencode session going idle, which is a documented
- * Phase 1 limitation, not the final design.
+ * sandboxed slot.
  *
- * This service only ever talks *outbound* to opencode's local HTTP API. It
- * never extends `HarnessHttpServer` (which is agent-facing, i.e. things call
- * into Nexus) and it never touches `HarnessService.startSession`'s existing
- * external-token issuance path - it only calls the new, additive
- * `startEmbeddedSessionForTask`/`setEmbeddedRuntime` methods.
+ * Provides an event-driven plugin bridge via a loopback HTTP server:
+ * 1. Session/task lifecycle events: hooks opencode's `session.status`,
+ *    `session.idle`, `session.error`, `session.updated` events.
+ * 2. File-presence tracking: hooks `file.edited` events and calls
+ *    `HarnessService.setFilePresence`.
+ * 3. Defense-in-depth path validation: hooks `tool.execute.before` to ensure
+ *    file tools operate strictly inside the session workspace slot.
+ * 4. Question bridge: registers `nexus_ask_question` tool and bridges questions
+ *    to `HarnessService.askQuestion` / `answerQuestion`, blocking until human input.
  */
 
 export const OPENCODE_VERSION = '1.18.23'
@@ -30,25 +47,8 @@ const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> =
   openai: 'OPENAI_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
   google: 'GOOGLE_GENERATIVE_AI_API_KEY'
-  // 'custom' has no fixed env var name; embedded sessions fall back to
-  // opencode's own built-in free-tier provider in that case (see H0 spike).
 }
 
-/**
- * opencode's message endpoint expects an explicit `providerID`/`modelID` (H0
- * confirmed this via a real round trip); without them the request has no
- * routable target and opencode never responds, hanging until timeout. For
- * Nexus's `openai`/`anthropic`/`google` providers this maps straight through
- * using the configured model. For `custom` - an arbitrary OpenAI-compatible
- * base URL Nexus has no generic way to register with opencode as a new
- * provider in Phase 1 - this falls back to opencode's own free-tier
- * `opencode-go/hy3-free`, the exact pairing H0's spike verified working with
- * zero credentials. That means a configured `custom` provider's credentials
- * are not actually used by embedded sessions yet; proper custom-provider
- * wiring (registering the base URL + key with opencode, likely via a
- * slot-local config file that references the key by env-var name rather than
- * embedding it) is a known Phase 1 gap, not implemented here.
- */
 function resolveOpenCodeTarget(config: NexusConfig): { providerID: string; modelID: string } {
   switch (config.ai.provider) {
     case 'openai':
@@ -115,7 +115,7 @@ async function defaultKillProcess(pid: number): Promise<void> {
 
 async function defaultChoosePort(): Promise<number> {
   return new Promise((resolve, reject) => {
-    const server = createServer()
+    const server = createNetServer()
     server.unref()
     server.on('error', reject)
     server.listen(0, '127.0.0.1', () => {
@@ -142,11 +142,6 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   maxPolls: 240, // ~20 minutes at the default interval
   healthCheckTimeoutMs: 20000,
   requestTimeoutMs: 15000,
-  // opencode's message endpoint is synchronous - it doesn't respond until the
-  // assistant's entire first turn (every tool call, edit, etc.) finishes, not
-  // just once the message is accepted. A real task can run for minutes, so
-  // this needs a budget closer to the poll-based completion window, not a
-  // "just confirm receipt" timeout.
   sendMessageTimeoutMs: 15 * 60 * 1000
 }
 
@@ -161,6 +156,15 @@ interface RunningEmbeddedSession {
   pollTimer: NodeJS.Timeout | null
   stopped: boolean
   lastMessageCount?: number
+  slotPath: string
+  bridgeSecret: string
+}
+
+interface PendingQuestion {
+  questionId: string
+  sessionId: string
+  resolve: (answer: string) => void
+  reject: (err: Error) => void
 }
 
 function buildTaskPrompt(task: HarnessTask): string {
@@ -168,7 +172,9 @@ function buildTaskPrompt(task: HarnessTask): string {
     `Task: ${task.title}`,
     task.details ? `Details:\n${task.details}` : '',
     '',
-    'This is a Nexus-embedded agent session. Work the task to completion inside this workspace, committing your changes as you go. There is no external harness callback in this phase - your work will be reviewed and merged by a human from the Nexus UI once you stop making changes.'
+    'This is a Nexus-embedded agent session. Work the task to completion inside this workspace, committing your changes as you go.',
+    'If you encounter an ambiguity or require a human decision, use the `nexus_ask_question` tool to ask the user and receive their answer before proceeding.',
+    'Once you are finished and have committed your changes, stop making further tool calls.'
   ]
     .filter(Boolean)
     .join('\n')
@@ -189,9 +195,64 @@ function buildSlotEnvironment(slotPath: string, password: string): Record<string
   }
 }
 
+/**
+ * Appends Nexus-owned scratch paths (.opencode, .nexus-opencode-home) to Git exclude
+ * so they are never detected by git status or committed into project history.
+ */
+function excludeNexusPathsFromGit(slotPath: string): void {
+  try {
+    const gitPath = path.join(slotPath, '.git')
+    let infoExcludePath: string | null = null
+    if (existsSync(gitPath)) {
+      const stat = statSync(gitPath)
+      if (stat.isDirectory()) {
+        infoExcludePath = path.join(gitPath, 'info', 'exclude')
+      } else if (stat.isFile()) {
+        const content = readFileSync(gitPath, 'utf8')
+        const match = content.match(/^gitdir:\s*(.+)$/m)
+        if (match && match[1]) {
+          const resolvedGitDir = path.isAbsolute(match[1].trim())
+            ? match[1].trim()
+            : path.resolve(slotPath, match[1].trim())
+          infoExcludePath = path.join(resolvedGitDir, 'info', 'exclude')
+        }
+      }
+    }
+    if (infoExcludePath) {
+      mkdirSync(path.dirname(infoExcludePath), { recursive: true })
+      const existing = existsSync(infoExcludePath) ? readFileSync(infoExcludePath, 'utf8') : ''
+      const additions: string[] = []
+      if (!existing.includes('.opencode')) additions.push('.opencode')
+      if (!existing.includes('.nexus-opencode-home')) additions.push('.nexus-opencode-home')
+      if (additions.length > 0) {
+        appendFileSync(
+          infoExcludePath,
+          `\n# Nexus scratch paths\n${additions.join('\n')}\n`,
+          'utf8'
+        )
+      }
+    }
+  } catch {
+    // Best-effort git exclusion hygiene
+  }
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
+  }
+  const raw = Buffer.concat(chunks).toString('utf8').trim()
+  if (!raw) return {}
+  return JSON.parse(raw) as Record<string, unknown>
+}
+
 export class OpenCodeRunnerService {
   private readonly deps: OpenCodeRunnerDeps
   private readonly running = new Map<string, RunningEmbeddedSession>()
+  private readonly pendingQuestions = new Map<string, PendingQuestion>()
+  private bridgeServer: HttpServer | null = null
+  private bridgePort: number | null = null
 
   constructor(
     private readonly harnessService: HarnessService,
@@ -202,12 +263,6 @@ export class OpenCodeRunnerService {
     this.deps = { ...DEFAULT_OPENCODE_RUNNER_DEPS, ...deps }
   }
 
-  /**
-   * Diagnostic trail independent of process stdout - electron-vite's
-   * dev-mode Electron child does not reliably forward console output to the
-   * `npm run dev` log, so this is the only durable record of a launch's
-   * progress through health-check / session-create / send-message.
-   */
   private log(message: string): void {
     try {
       const logDirectory = path.join(this.dataDir, 'logs')
@@ -227,11 +282,199 @@ export class OpenCodeRunnerService {
   }
 
   /**
+   * Starts the internal loopback HTTP bridge server if not already running.
+   */
+  async ensureBridgeServer(): Promise<number> {
+    if (this.bridgeServer && this.bridgePort) {
+      return this.bridgePort
+    }
+
+    return new Promise((resolve, reject) => {
+      const server = createHttpServer((req, res) => {
+        this.handleBridgeRequest(req, res).catch((err) => {
+          this.log(`Bridge server error handling ${req.url}: ${String(err)}`)
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ ok: false, error: String(err) }))
+          }
+        })
+      })
+
+      server.unref()
+      server.on('error', (err) => {
+        this.log(`Bridge server failed to start: ${err.message}`)
+        reject(err)
+      })
+
+      server.listen(0, '127.0.0.1', () => {
+        const address = server.address()
+        if (!address || typeof address === 'string') {
+          server.close()
+          reject(new Error('Could not bind bridge server'))
+          return
+        }
+        this.bridgeServer = server
+        this.bridgePort = address.port
+        this.log(`Bridge server listening on 127.0.0.1:${address.port}`)
+        resolve(address.port)
+      })
+    })
+  }
+
+  private async handleBridgeRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const authHeader = req.headers.authorization ?? ''
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : ''
+
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: false, error: 'Method not allowed' }))
+      return
+    }
+
+    let body: Record<string, unknown> = {}
+    try {
+      body = await readJsonBody(req)
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: false, error: 'Invalid JSON body' }))
+      return
+    }
+
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
+    const running = this.running.get(sessionId)
+    if (!running || running.bridgeSecret !== token) {
+      res.writeHead(401, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: false, error: 'Unauthorized bridge request' }))
+      return
+    }
+
+    if (url.pathname === '/event') {
+      await this.handlePluginEvent(
+        running,
+        body.event as { id?: string; type?: string; properties?: Record<string, unknown> }
+      )
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
+    if (url.pathname === '/ask') {
+      const questionText = typeof body.question === 'string' ? body.question.trim() : ''
+      if (!questionText) {
+        res.writeHead(400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok: false, error: 'Question text is required' }))
+        return
+      }
+
+      this.log(`${sessionId}: agent asked question via tool: ${questionText}`)
+      const question = this.harnessService.askQuestion(
+        running.project,
+        running.sessionId,
+        questionText
+      )
+
+      try {
+        const answer = await new Promise<string>((resolve, reject) => {
+          this.pendingQuestions.set(question.id, {
+            questionId: question.id,
+            sessionId,
+            resolve,
+            reject
+          })
+        })
+
+        this.log(`${sessionId}: question ${question.id} answered: ${answer}`)
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, answer }))
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) })
+        )
+      }
+      return
+    }
+
+    if (url.pathname === '/security-violation') {
+      const tool = String(body.tool ?? 'unknown')
+      const targetPath = String(body.targetPath ?? 'unknown')
+      const reason = String(body.reason ?? 'defense-in-depth check failed')
+      this.log(
+        `[SECURITY VIOLATION] Session ${sessionId} tool ${tool} blocked on target ${targetPath}: ${reason}`
+      )
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
+    res.writeHead(404, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ ok: false, error: 'Unknown bridge endpoint' }))
+  }
+
+  private async handlePluginEvent(
+    running: RunningEmbeddedSession,
+    event?: { id?: string; type?: string; properties?: Record<string, unknown> }
+  ): Promise<void> {
+    if (!event || !event.type) return
+
+    this.log(`${running.sessionId}: received plugin event ${event.type}`)
+
+    if (event.type === 'session.status') {
+      const statusObj = event.properties?.status as { type?: string } | undefined
+      const statusType = statusObj?.type
+      if (statusType === 'busy') {
+        this.harnessService.touchSessionConnection(running.project, running.sessionId)
+      } else if (statusType === 'idle') {
+        await this.finish(running, 'went idle (event-driven)')
+      }
+      return
+    }
+
+    if (event.type === 'session.idle') {
+      await this.finish(running, 'went idle (event-driven)')
+      return
+    }
+
+    if (event.type === 'session.error') {
+      await this.finish(running, 'encountered an error (event-driven)')
+      return
+    }
+
+    if (event.type === 'file.edited') {
+      const file = event.properties?.file
+      if (typeof file === 'string' && file.trim().length > 0) {
+        const relPath = path.relative(running.slotPath, file).replace(/\\/g, '/')
+        if (relPath && !relPath.startsWith('..')) {
+          this.log(`${running.sessionId}: file.edited -> setFilePresence(${relPath})`)
+          this.harnessService.setFilePresence(
+            running.project,
+            relPath,
+            running.sessionId,
+            'checkout'
+          )
+        }
+      }
+      return
+    }
+  }
+
+  /**
+   * Called when a question is answered in the Nexus UI/IPC handler. Unblocks any waiting agent.
+   */
+  onQuestionAnswered(question: HarnessQuestion): void {
+    const pending = this.pendingQuestions.get(question.id)
+    if (pending) {
+      this.pendingQuestions.delete(question.id)
+      pending.resolve(question.answer ?? '')
+    }
+  }
+
+  /**
    * Starts the opencode process for an already-provisioned embedded
    * session (`HarnessService.startEmbeddedSessionForTask`), creates its
-   * opencode session, and sends the task as the first message. Returns once
-   * the session is confirmed ready and the message has been accepted;
-   * completion is then tracked asynchronously via polling.
+   * opencode session, injects the Nexus plugin and question tool, and sends
+   * the task as the first message.
    */
   async start(project: WatchedProject, session: HarnessSession, task: HarnessTask): Promise<void> {
     if (!isSandboxSupported) {
@@ -251,8 +494,63 @@ export class OpenCodeRunnerService {
     const binaryPath = this.deps.resolveBinary()
     const port = await this.deps.choosePort()
     const password = randomBytes(24).toString('hex')
+    const bridgePort = await this.ensureBridgeServer()
+    const bridgeSecret = randomBytes(24).toString('hex')
+
     const environment = buildSlotEnvironment(slotPath, password)
-    this.log(`${session.id}: resolved binary ${binaryPath}, chose port ${port}, slot ${slotPath}`)
+    environment.NEXUS_BRIDGE_PORT = String(bridgePort)
+    environment.NEXUS_BRIDGE_SECRET = bridgeSecret
+    environment.NEXUS_SESSION_ID = session.id
+    environment.NEXUS_PROJECT_ID = project.id
+    environment.NEXUS_SLOT_PATH = slotPath
+
+    this.log(
+      `${session.id}: resolved binary ${binaryPath}, chose port ${port}, bridgePort ${bridgePort}, slot ${slotPath}`
+    )
+
+    // Inject Nexus Plugin and Question Tool into the slot
+    try {
+      const pluginsDir = path.join(slotPath, '.opencode', 'plugins')
+      const toolsDir = path.join(slotPath, '.opencode', 'tools')
+      const configDir = path.join(slotPath, '.nexus-opencode-home', 'config', 'opencode')
+
+      mkdirSync(pluginsDir, { recursive: true })
+      mkdirSync(toolsDir, { recursive: true })
+      mkdirSync(configDir, { recursive: true })
+
+      const pluginFile = path.join(pluginsDir, 'nexus-plugin.js')
+      const pluginContent = generateNexusPluginJs(
+        slotPath,
+        bridgePort,
+        bridgeSecret,
+        session.id,
+        project.id
+      )
+      writeFileSync(pluginFile, pluginContent, 'utf8')
+
+      const toolFile = path.join(toolsDir, 'nexus_ask_question.ts')
+      const toolContent = generateNexusAskQuestionToolTs(
+        bridgePort,
+        bridgeSecret,
+        session.id,
+        project.id
+      )
+      writeFileSync(toolFile, toolContent, 'utf8')
+
+      const opencodeConfig = {
+        plugin: [pluginFile.replace(/\\/g, '/')]
+      }
+      writeFileSync(
+        path.join(configDir, 'opencode.json'),
+        JSON.stringify(opencodeConfig, null, 2),
+        'utf8'
+      )
+
+      excludeNexusPathsFromGit(slotPath)
+      this.log(`${session.id}: plugin and question tool injected into slot`)
+    } catch (error) {
+      this.log(`${session.id}: warning: failed to prepare slot plugin/tools: ${String(error)}`)
+    }
 
     const config = this.getConfig()
     const providerEnvVar = PROVIDER_ENV_VAR[config.ai.provider]
@@ -289,13 +587,6 @@ export class OpenCodeRunnerService {
         openCodeSessionId
       })
 
-      const target = resolveOpenCodeTarget(config)
-      this.log(
-        `${session.id}: sending initial task message (providerID=${target.providerID}, modelID=${target.modelID})`
-      )
-      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, buildTaskPrompt(task), target)
-      this.log(`${session.id}: initial task message accepted`)
-
       const running: RunningEmbeddedSession = {
         project,
         sessionId: session.id,
@@ -305,9 +596,20 @@ export class OpenCodeRunnerService {
         password,
         openCodeSessionId,
         pollTimer: null,
-        stopped: false
+        stopped: false,
+        slotPath,
+        bridgeSecret
       }
       this.running.set(session.id, running)
+
+      const target = resolveOpenCodeTarget(config)
+      this.log(
+        `${session.id}: sending initial task message (providerID=${target.providerID}, modelID=${target.modelID})`
+      )
+      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, buildTaskPrompt(task), target)
+      this.log(`${session.id}: initial task message accepted`)
+
+      // Fallback polling safety net (events are primary)
       this.schedulePollWithCounters(running, 0, 0)
     } catch (error) {
       this.log(
@@ -315,6 +617,8 @@ export class OpenCodeRunnerService {
           error instanceof Error ? (error.stack ?? error.message) : String(error)
         }`
       )
+      this.cleanupPendingQuestions(session.id)
+      this.running.delete(session.id)
       await this.deps.killProcess(pid)
       throw error
     }
@@ -326,17 +630,23 @@ export class OpenCodeRunnerService {
     if (!running) return
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
+    this.cleanupPendingQuestions(sessionId)
     this.running.delete(sessionId)
     await this.deps.killProcess(running.pid)
   }
 
+  private cleanupPendingQuestions(sessionId: string): void {
+    for (const [qid, p] of this.pendingQuestions.entries()) {
+      if (p.sessionId === sessionId) {
+        this.pendingQuestions.delete(qid)
+        p.reject(new Error(`Session ${sessionId} was stopped`))
+      }
+    }
+  }
+
   /**
-   * Phase 1 completion detection: poll the opencode session's message list
-   * and treat it as complete once the message count stops growing for
-   * `idleStablePolls` consecutive checks. This is a coarse heuristic
-   * (documented Phase 1 limitation) - it cannot distinguish "genuinely
-   * finished" from "opencode is just thinking slowly", and it is replaced
-   * by the event-driven plugin bridge in H2.
+   * Fallback completion detection: poll the opencode session's message list
+   * as a safety net if event-driven notifications are delayed.
    */
   private async poll(
     running: RunningEmbeddedSession,
@@ -363,7 +673,10 @@ export class OpenCodeRunnerService {
     const nextPollCount = pollCount + 1
 
     if (nextStableCount >= this.deps.idleStablePolls || nextPollCount >= this.deps.maxPolls) {
-      await this.finish(running, nextPollCount >= this.deps.maxPolls ? 'timed out' : 'went idle')
+      await this.finish(
+        running,
+        nextPollCount >= this.deps.maxPolls ? 'timed out' : 'went idle (polling fallback)'
+      )
       return
     }
 
@@ -384,12 +697,15 @@ export class OpenCodeRunnerService {
   private async finish(running: RunningEmbeddedSession, reason: string): Promise<void> {
     if (running.stopped) return
     running.stopped = true
+    if (running.pollTimer) clearTimeout(running.pollTimer)
+    this.cleanupPendingQuestions(running.sessionId)
     this.running.delete(running.sessionId)
+    this.log(`${running.sessionId}: finishing session: ${reason}`)
     try {
       this.harnessService.completeSessionWithAutoContinuation(
         running.project,
         running.sessionId,
-        `Embedded opencode session ${reason} (polling-based detection, Phase 1).`,
+        `Embedded opencode session ${reason}.`,
         running.taskId
       )
     } finally {
@@ -442,10 +758,6 @@ export class OpenCodeRunnerService {
     prompt: string,
     target: { providerID: string; modelID: string }
   ): Promise<void> {
-    // opencode does not respond to this call until the assistant's entire
-    // first turn finishes (confirmed by direct testing: a trivial prompt
-    // returns in ~3s carrying the full final answer, not just an ack), so
-    // this needs a much longer budget than the other, near-instant calls.
     const response = await this.deps.fetchImpl(`${baseUrl}/session/${openCodeSessionId}/message`, {
       method: 'POST',
       headers: { Authorization: authHeader, 'Content-Type': 'application/json' },

@@ -32,7 +32,9 @@ function runPowershellCapturingStdout(args: readonly string[]): Promise<string> 
       if (code === 0) {
         resolvePromise(stdout)
       } else {
-        reject(new Error(`powershell.exe exited with code ${code}: ${stderr.trim() || stdout.trim()}`))
+        reject(
+          new Error(`powershell.exe exited with code ${code}: ${stderr.trim() || stdout.trim()}`)
+        )
       }
     })
   })

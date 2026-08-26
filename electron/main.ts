@@ -737,6 +737,7 @@ function registerHandlers(): void {
       try {
         const project = getProject(projectId)
         const question = harnessService.answerQuestion(project, questionId, answer)
+        openCodeRunnerService.onQuestionAnswered(question)
         notifyHarnessState(project)
         return { ok: true, value: question }
       } catch (e) {
@@ -2791,7 +2792,11 @@ app.whenReady().then(async () => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
-  openCodeRunnerService = new OpenCodeRunnerService(harnessService, () => configStore.get(), dataDir)
+  openCodeRunnerService = new OpenCodeRunnerService(
+    harnessService,
+    () => configStore.get(),
+    dataDir
+  )
   const { ImprovementReviewService } = await import('./services/improvement-review-service')
   improvementReviewService = new ImprovementReviewService(
     dataDir,
