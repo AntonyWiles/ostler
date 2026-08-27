@@ -428,12 +428,6 @@ export interface AgentConversationImportResult {
   errors: string[]
 }
 
-/** Editable system prompt used when Nexus generates an imported-agent handoff report. */
-export const DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT = [
-  'Prepare a concise engineering handoff report from the supplied imported agent conversations.',
-  'Return the report as clear plain text or Markdown. Use headings and bullet points where useful.'
-].join('\n\n')
-
 export interface AgentConversationReport {
   /** Stable database identity. Older reports may not have one until regenerated. */
   reportId?: string

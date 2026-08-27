@@ -8,14 +8,11 @@ import type {
   ProjectKnowledgeState,
   WatchEvent
 } from '@shared/nexus-api'
-import type { CodeWorkspaceRoot } from '@renderer/views/project-detail/types'
 
 describe('ProjectDetailTabsNav', () => {
   const defaultProps = {
     activeTab: 'overview' as const,
     selectTab: vi.fn(),
-    totalActionableAgents: 0,
-    codeWorkspaceRoots: [] as CodeWorkspaceRoot[],
     knowledge: null as ProjectKnowledgeState | null,
     agentConversations: null as AgentConversationState | null,
     improvementReview: null as ImprovementReview | null,
@@ -56,7 +53,7 @@ describe('ProjectDetailTabsNav', () => {
     expect(selectTab).toHaveBeenCalledWith('insights')
   })
 
-  it('renders badges when items are present', () => {
+  it('keeps Agents and Code unnumbered while rendering other badges', () => {
     const mockKnowledge: ProjectKnowledgeState = {
       documents: [
         {
@@ -131,8 +128,6 @@ describe('ProjectDetailTabsNav', () => {
       error: null
     }
 
-    const mockRoots: CodeWorkspaceRoot[] = [{ label: 'Local checkout', path: '/local' }]
-
     const mockActivities: WatchEvent[] = [
       {
         id: 'act-1',
@@ -149,8 +144,6 @@ describe('ProjectDetailTabsNav', () => {
     render(
       <ProjectDetailTabsNav
         {...defaultProps}
-        totalActionableAgents={3}
-        codeWorkspaceRoots={mockRoots}
         knowledge={mockKnowledge}
         agentConversations={mockConversations}
         improvementReview={mockReview}
@@ -158,8 +151,8 @@ describe('ProjectDetailTabsNav', () => {
       />
     )
 
-    expect(screen.getByRole('tab', { name: /Agents/ })).toHaveTextContent('3')
-    expect(screen.getByRole('tab', { name: /Code/ })).toHaveTextContent('1')
+    expect(screen.getByRole('tab', { name: 'Agents' })).toHaveTextContent(/^Agents$/)
+    expect(screen.getByRole('tab', { name: 'Code' })).toHaveTextContent(/^Code$/)
     expect(screen.getByRole('tab', { name: /Knowledge/ })).toHaveTextContent('1')
     expect(screen.getByRole('tab', { name: /Conversations/ })).toHaveTextContent('2')
     expect(screen.getByRole('tab', { name: /AI Review/ })).toHaveTextContent('1')

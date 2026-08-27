@@ -2,10 +2,6 @@ import type {
   AIConnectionTest,
   AIConversation,
   AIStreamChunk,
-  HermesConnectionTest,
-  HermesMessage,
-  HermesStatus,
-  HermesStreamChunk,
   ImprovementReview,
   ImprovementTaskDraft,
   SessionTranscriptEntry
@@ -158,12 +154,6 @@ export const IPC_CHANNELS = {
   DELETE_CONVERSATION: 'nexus:delete-conversation',
   SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
-  // Hermes Agent
-  HERMES_SEND_MESSAGE: 'nexus:hermes-send-message',
-  GET_HERMES_STATUS: 'nexus:get-hermes-status',
-  TEST_HERMES_CONNECTION: 'nexus:test-hermes-connection',
-  OPEN_HERMES_CONFIG_FOLDER: 'nexus:open-hermes-config-folder',
-
   GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
   REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
   ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
@@ -249,8 +239,7 @@ export const IPC_CHANNELS = {
   ON_AI_STREAM_CHUNK: 'nexus:on-ai-stream-chunk',
   ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
   ON_NOTIFICATION: 'nexus:on-notification',
-  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
-  ON_HERMES_STREAM_CHUNK: 'nexus:on-hermes-stream-chunk'
+  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -416,13 +405,6 @@ export interface NexusAPI {
   /** Saves an AI-authored project status note outside the watched project directory. */
   saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
   testAIConnection(): Promise<Result<AIConnectionTest>>
-
-  // --- Hermes Agent ---
-  sendHermesMessage(messages: HermesMessage[]): Promise<Result<void>>
-  getHermesStatus(): Promise<Result<HermesStatus>>
-  testHermesConnection(): Promise<Result<HermesConnectionTest>>
-  openHermesConfigFolder(): Promise<Result<void>>
-  onHermesStreamChunk(callback: (chunk: HermesStreamChunk) => void): () => void
 
   getImprovementReview(projectId: string): Promise<Result<ImprovementReview | null>>
   refreshImprovementReview(projectId: string): Promise<Result<ImprovementReview>>

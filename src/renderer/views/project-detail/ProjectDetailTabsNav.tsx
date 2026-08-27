@@ -5,13 +5,11 @@ import {
   ProjectKnowledgeState,
   WatchEvent
 } from '@shared/nexus-api'
-import { CodeWorkspaceRoot, ProjectDetailTab } from './types'
+import { ProjectDetailTab } from './types'
 
 interface ProjectDetailTabsNavProps {
   activeTab: ProjectDetailTab
   selectTab: (tab: ProjectDetailTab) => void
-  totalActionableAgents: number
-  codeWorkspaceRoots: CodeWorkspaceRoot[]
   knowledge: ProjectKnowledgeState | null
   agentConversations: AgentConversationState | null
   improvementReview: ImprovementReview | null
@@ -21,8 +19,6 @@ interface ProjectDetailTabsNavProps {
 export function ProjectDetailTabsNav({
   activeTab,
   selectTab,
-  totalActionableAgents,
-  codeWorkspaceRoots,
   knowledge,
   agentConversations,
   improvementReview,
@@ -48,9 +44,6 @@ export function ProjectDetailTabsNav({
           onClick={() => selectTab('agents')}
         >
           Agents
-          {totalActionableAgents > 0 && (
-            <span className="nexus-project-detail-tab-badge">{totalActionableAgents}</span>
-          )}
         </button>
         <button
           type="button"
@@ -60,9 +53,6 @@ export function ProjectDetailTabsNav({
           onClick={() => selectTab('code')}
         >
           Code
-          {codeWorkspaceRoots.length > 0 && (
-            <span className="nexus-project-detail-tab-badge">{codeWorkspaceRoots.length}</span>
-          )}
         </button>
         <button
           type="button"

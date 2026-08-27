@@ -457,14 +457,6 @@ export function ProjectDetailView() {
     )
   }
 
-  const readyTaskCount = planningWorkItems.filter(
-    (item) => projectedPlanningTaskStatus(item) === 'ready'
-  ).length
-  const pendingHarnessCount =
-    harnessState?.taskQueue.filter((task) => task.status === 'pending').length ?? 0
-  const reviewSessionCount = harnessState?.reviewSessions?.length ?? 0
-  const totalActionableAgents = readyTaskCount + pendingHarnessCount + reviewSessionCount
-
   return (
     <div className="nexus-project-detail">
       <ProjectDetailHeader
@@ -477,8 +469,6 @@ export function ProjectDetailView() {
       <ProjectDetailTabsNav
         activeTab={activeTab}
         selectTab={selectTab}
-        totalActionableAgents={totalActionableAgents}
-        codeWorkspaceRoots={codeWorkspaceRoots}
         knowledge={knowledge}
         agentConversations={agentConversations}
         improvementReview={improvementReview}

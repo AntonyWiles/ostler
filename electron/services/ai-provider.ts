@@ -458,7 +458,7 @@ export class AnthropicProvider implements AIProviderInterface {
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const systemMessage = messages.find((m) => m.role === 'system')?.content || ''
-    const otherMessages = messages.filter((m) => m.role !== 'system')
+    const nonSystemMessages = messages.filter((m) => m.role !== 'system')
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
 
     const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
@@ -469,7 +469,7 @@ export class AnthropicProvider implements AIProviderInterface {
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
-        messages: otherMessages,
+        messages: nonSystemMessages,
         system: systemMessage,
         model: requestModel,
         max_tokens: options.maxTokens,

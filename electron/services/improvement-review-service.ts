@@ -6,6 +6,10 @@ import type {
   NexusConfig,
   WatchedProject
 } from '@shared/nexus-api'
+import {
+  buildImprovementReviewUserPrompt,
+  NEXUS_AI_REPORTING_SYSTEM_PROMPT
+} from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
 import type { EventDatabase } from './event-database'
@@ -261,16 +265,7 @@ export class ImprovementReviewService {
         : null
     }
 
-    const prompt = [
-      'You are Nexus Improvement Review. Produce advisory project-improvement candidates.',
-      'Use only the supplied historical Nexus evidence. Do not claim to inspect files, execute commands, or make changes.',
-      'Nexus is only the reporting tool. Never suggest work on Nexus itself, its dashboard, planning/knowledge UI, agent sessions, harness, tokens, queues, routes, or internal controls.',
-      'Return JSON only, with this exact shape:',
-      '{"summary":"string","suggestions":[{"taskName":"string","taskDescription":"string","rationale":"string","priority":"low|medium|high","evidence":["string"]}]}',
-      'Return at most five suggestions. If the evidence is insufficient, return an empty suggestions array.',
-      'Compare the evidence with previousReview. Preserve still-valid conclusions. Only make materially different suggestions when changed evidence justifies them.',
-      `Evidence:\n${JSON.stringify(evidence)}`
-    ].join('\n\n')
+    const prompt = buildImprovementReviewUserPrompt(evidence)
 
     try {
       const provider = createProvider(
@@ -282,7 +277,7 @@ export class ImprovementReviewService {
       let response = ''
       for await (const chunk of provider.chat(
         [
-          { role: 'system', content: 'You are a read-only reporting component.' },
+          { role: 'system', content: NEXUS_AI_REPORTING_SYSTEM_PROMPT },
           { role: 'user', content: prompt }
         ],
         {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
@@ -131,7 +131,6 @@ let projectKnowledgeScanTimer: ReturnType<typeof setInterval> | null = null
 
 // Lazy-loaded AI service (needs mainWindow)
 let aiService: import('./services/ai-service').AIService | null = null
-let hermesService: import('./services/hermes-service').HermesService | null = null
 let projectNotesService: import('./services/project-notes-service').ProjectNotesService | null =
   null
 
@@ -1122,68 +1121,6 @@ function registerHandlers(): void {
       }
       const result = await aiService.testConnection()
       return { ok: true, value: result }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  // --- Hermes Agent ---
-  ipcMain.handle(
-    IPC_CHANNELS.HERMES_SEND_MESSAGE,
-    async (_event, messages: import('@shared/nexus-api').HermesMessage[]) => {
-      try {
-        if (!hermesService) {
-          const { HermesService } = await import('./services/hermes-service')
-          hermesService = new HermesService(() => configStore.get(), mainWindow!)
-        }
-        await hermesService.sendMessage(messages)
-        return { ok: true, value: undefined }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
-    }
-  )
-
-  ipcMain.handle(IPC_CHANNELS.GET_HERMES_STATUS, async () => {
-    try {
-      if (!hermesService) {
-        const { HermesService } = await import('./services/hermes-service')
-        hermesService = new HermesService(() => configStore.get(), mainWindow!)
-      }
-      const status = await hermesService.getStatus()
-      return { ok: true, value: status }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.TEST_HERMES_CONNECTION, async () => {
-    try {
-      if (!hermesService) {
-        const { HermesService } = await import('./services/hermes-service')
-        hermesService = new HermesService(() => configStore.get(), mainWindow!)
-      }
-      const result = await hermesService.testConnection()
-      return { ok: true, value: result }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.OPEN_HERMES_CONFIG_FOLDER, async () => {
-    try {
-      const hermesHome = process.env.LOCALAPPDATA
-        ? join(process.env.LOCALAPPDATA, 'hermes')
-        : join(app.getPath('home'), 'AppData', 'Local', 'hermes')
-      const envPath = join(hermesHome, '.env')
-      if (fs.existsSync(envPath)) {
-        shell.showItemInFolder(envPath)
-      } else if (fs.existsSync(hermesHome)) {
-        await shell.openPath(hermesHome)
-      } else {
-        throw new Error(`Hermes config folder not found at ${hermesHome}`)
-      }
-      return { ok: true, value: undefined }
     } catch (e) {
       return { ok: false, error: String(e) }
     }

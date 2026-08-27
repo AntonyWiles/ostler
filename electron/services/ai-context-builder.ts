@@ -4,6 +4,7 @@ import type {
   HarnessProjectState,
   EventStats
 } from '@shared/nexus-api'
+import { buildNexusAiContextSystemPrompt } from '@shared/nexus-api'
 
 export interface AICommitContext {
   hash: string
@@ -115,6 +116,12 @@ export class AIContextBuilder {
       })
       .join('\n\n')
 
-    return `${userSystemPrompt}\n\n## Current Monitored Projects\n${projectsTable}\n\n## Recent Commit History (source evidence)\n${commitHistory || 'No indexed commits.'}\n\nUse commit history as evidence, cite commit hashes when drawing conclusions, and label inferences as inferences rather than confirmed facts.\n\nSummary: ${context.recentEventsSummary}\nTimestamp: ${context.timestamp}`
+    return buildNexusAiContextSystemPrompt({
+      basePrompt: userSystemPrompt,
+      projectsTable,
+      commitHistory,
+      recentEventsSummary: context.recentEventsSummary,
+      timestamp: context.timestamp
+    })
   }
 }

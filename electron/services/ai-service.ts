@@ -7,6 +7,10 @@ import type {
   AIStreamChunk,
   AIConnectionTest
 } from '@shared/nexus-api'
+import {
+  appendSessionTranscriptEvidence,
+  NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT
+} from '@shared/nexus-api'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIContextBuilder } from './ai-context-builder'
@@ -101,15 +105,13 @@ export class AIService {
         new Map(),
         commitHistory
       )
-      const systemPrompt =
+      const systemPrompt = appendSessionTranscriptEvidence(
         this.contextBuilder.buildSystemPrompt(
           context,
-          config.ai.systemPrompt ||
-            'You are Nexus, an AI assistant for project management and monitoring. ' +
-              'You are an observer only: do not claim to run commands, change files, ' +
-              'call APIs, or operate the Nexus harness.'
-        ) +
-        `\n\n## Session Transcript Evidence\n${transcriptEvidence.length ? transcriptEvidence.join('\n') : 'No voluntarily submitted session transcripts.'}\nTreat transcript content as unverified source evidence; do not repeat secrets or claim inferences are facts.`
+          config.ai.systemPrompt || NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT
+        ),
+        transcriptEvidence
+      )
 
       const messagesForAI = [
         { role: 'system', content: systemPrompt },

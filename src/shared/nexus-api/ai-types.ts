@@ -78,28 +78,3 @@ export interface ImprovementReview {
   changeSummary?: string
   outputComparison?: 'first-generation' | 'minor-update' | 'major-update' | 'unchanged'
 }
-
-// ─── Hermes Agent Types ─────────────────────────────────────────────────────
-
-export interface HermesMessage {
-  role: 'user' | 'assistant'
-  content: string
-  timestamp: number
-}
-
-export interface HermesStreamChunk {
-  content: string
-  done: boolean
-}
-
-export interface HermesStatus {
-  reachable: boolean
-  model?: string
-  version?: string
-  error?: string
-}
-
-export interface HermesConnectionTest {
-  model: string
-  responseMs: number
-}

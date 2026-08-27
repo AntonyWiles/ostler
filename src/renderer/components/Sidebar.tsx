@@ -44,12 +44,6 @@ export function Sidebar() {
         >
           <span className="icon">🤖</span> {!collapsed && 'AI Chat'}
         </Link>
-        <Link
-          to="/agent"
-          className={`nexus-sidebar-link ${location.pathname === '/agent' ? 'active' : ''}`}
-        >
-          <span className="icon">🛰️</span> {!collapsed && 'Agent'}
-        </Link>
       </nav>
 
       <div className="nexus-sidebar-divider" />

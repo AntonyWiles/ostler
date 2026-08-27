@@ -1,5 +1,8 @@
 import type { AIProvider } from './ai-types'
-import { DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT } from './planning-types'
+import {
+  DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
+  DEFAULT_NEXUS_AI_SYSTEM_PROMPT
+} from '../nexus-ai-prompts'
 import type { WatchedProject } from './project-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
@@ -57,12 +60,6 @@ export interface NexusConfig {
     maxSessionToolCalls: number
   }
   automationApi: { enabled: boolean; port: number }
-  hermes: {
-    /** Root URL of the Hermes gateway's api_server platform, no /v1 suffix. */
-    baseUrl: string
-    apiKey: string
-    model: string
-  }
 }
 
 /** Partial nested configuration update used by the settings UI. */
@@ -75,7 +72,6 @@ export type NexusConfigUpdate = {
   git?: Partial<NexusConfig['git']>
   harness?: Partial<NexusConfig['harness']>
   automationApi?: Partial<NexusConfig['automationApi']>
-  hermes?: Partial<NexusConfig['hermes']>
 }
 
 // ─── Notification Types ─────────────────────────────────────────────────────
@@ -108,7 +104,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     improvementReviewEnabled: false,
     improvementReviewIntervalMs: 15 * 60 * 1000,
     agentConversationReportPrompt: DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
-    systemPrompt: `You are Nexus, an AI assistant for project management and monitoring. You have read-only access to project metadata — you can see file changes, Git history, agent sessions, and project health. You help the user understand what's happening across their projects, identify issues, and provide insights. You NEVER suggest modifying project files directly. You are an observer and advisor only.`
+    systemPrompt: DEFAULT_NEXUS_AI_SYSTEM_PROMPT
   },
   watcher: {
     pollingIntervalMs: 2000,
@@ -157,10 +153,5 @@ export const DEFAULT_CONFIG: NexusConfig = {
     port: 8934,
     maxSessionToolCalls: 50
   },
-  automationApi: { enabled: true, port: 8935 },
-  hermes: {
-    baseUrl: 'http://localhost:8642',
-    apiKey: '',
-    model: 'hermes'
-  }
+  automationApi: { enabled: true, port: 8935 }
 }

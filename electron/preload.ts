@@ -6,8 +6,7 @@ import {
   AIStreamChunk,
   ProjectStateUpdate,
   NexusNotification,
-  CodeCommandOutputEvent,
-  HermesStreamChunk
+  CodeCommandOutputEvent
 } from '@shared/nexus-api'
 
 const api: NexusAPI = {
@@ -125,11 +124,6 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE, projectId, content),
   testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
 
-  // --- Hermes Agent ---
-  sendHermesMessage: (messages) => ipcRenderer.invoke(IPC_CHANNELS.HERMES_SEND_MESSAGE, messages),
-  getHermesStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_HERMES_STATUS),
-  testHermesConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_HERMES_CONNECTION),
-  openHermesConfigFolder: () => ipcRenderer.invoke(IPC_CHANNELS.OPEN_HERMES_CONFIG_FOLDER),
   getImprovementReview: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, projectId),
   refreshImprovementReview: (projectId) =>
@@ -315,11 +309,6 @@ const api: NexusAPI = {
     const handler = (_event: Electron.IpcRendererEvent, data: AIStreamChunk) => callback(data)
     ipcRenderer.on(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler)
-  },
-  onHermesStreamChunk: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: HermesStreamChunk) => callback(data)
-    ipcRenderer.on(IPC_CHANNELS.ON_HERMES_STREAM_CHUNK, handler)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_HERMES_STREAM_CHUNK, handler)
   },
   onProjectStateChange: (callback) => {
     const handler = (_event: Electron.IpcRendererEvent, data: ProjectStateUpdate) => callback(data)
