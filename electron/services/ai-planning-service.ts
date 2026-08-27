@@ -47,6 +47,18 @@ import { AIStorageService } from './ai-storage-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 
+function extractJsonObject(response: string): string {
+  const stripped = response
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim()
+  const start = stripped.indexOf('{')
+  const end = stripped.lastIndexOf('}')
+  if (start === -1 || end === -1 || end < start) return stripped
+  return stripped.slice(start, end + 1)
+}
+
 function sanitizeAgentEvidence(text: string, projectName: string): string {
   return text
     .replace(/https?:\/\/[^\s"'`<>|]+/gi, '')
@@ -242,21 +254,19 @@ export class AIPlanningService {
       ],
       {
         model,
-        maxTokens: config.ai.maxTokens || 4096,
+        maxTokens: config.ai.maxTokens || 8192,
         temperature: 0.2,
         stream: true
       }
     )) {
       response += chunk
     }
-    const json = response
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
+    const json = extractJsonObject(response)
     let parsed: Record<string, unknown>
     try {
       parsed = JSON.parse(json) as Record<string, unknown>
     } catch {
+      console.error('AI returned an invalid project brief. Raw response:', response)
       throw new Error('AI returned an invalid project brief')
     }
     if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
