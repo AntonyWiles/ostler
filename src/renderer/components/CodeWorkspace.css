@@ -140,6 +140,19 @@
   text-align: center;
 }
 
+.nexus-code-browse-notice {
+  margin: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--input-bg, #222);
+  border: 1px solid var(--border-color, #333);
+  color: var(--text-secondary, #999);
+  font-size: 13px;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  white-space: normal;
+}
+
 .nexus-code-runner {
   border-top: 1px solid var(--border-color, #333);
   display: flex;

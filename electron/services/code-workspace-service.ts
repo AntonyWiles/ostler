@@ -39,7 +39,19 @@ function resolveWithinRoot(rootPath: string, relativePath: string): string {
 
 export function listDirectory(rootPath: string, relativePath: string): CodeDirEntry[] {
   const target = resolveWithinRoot(rootPath, relativePath)
-  const entries = fs.readdirSync(target, { withFileTypes: true })
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(target, { withFileTypes: true })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(
+        relativePath
+          ? 'This folder no longer exists in the workspace.'
+          : 'This workspace no longer exists on disk. It may have been cleaned up or removed.'
+      )
+    }
+    throw error
+  }
   return entries
     .filter((entry) => !EXCLUDED_DIR_NAMES.has(entry.name) && !entry.name.startsWith('.'))
     .map((entry) => ({
@@ -58,7 +70,15 @@ export function listDirectory(rootPath: string, relativePath: string): CodeDirEn
 
 export function readWorkspaceFile(rootPath: string, relativePath: string): string {
   const target = resolveWithinRoot(rootPath, relativePath)
-  const stat = fs.statSync(target)
+  let stat: fs.Stats
+  try {
+    stat = fs.statSync(target)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error('This file no longer exists in the workspace.')
+    }
+    throw error
+  }
   if (stat.isDirectory()) throw new Error('Cannot open a directory as a file')
   if (stat.size > MAX_READABLE_FILE_BYTES) throw new Error('File is too large to open (over 2 MB)')
   const buffer = fs.readFileSync(target)

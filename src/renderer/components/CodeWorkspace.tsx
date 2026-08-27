@@ -288,7 +288,7 @@ export function CodeWorkspace({
         <>
           <div className="nexus-code-body">
             <nav className="nexus-code-tree" aria-label="Workspace files">
-              {browseError && <p className="nexus-project-tasks-error">{browseError}</p>}
+              {browseError && <p className="nexus-code-browse-notice">{browseError}</p>}
               {entries.map((entry) => (
                 <button
                   key={entry.relativePath}

@@ -36,7 +36,7 @@ export function registerCodeWorkspaceHandlers({
         assertWorkspaceRoot(projectId, rootPath)
         return { ok: true, value: listDirectory(rootPath, relativePath) }
       } catch (error) {
-        return { ok: false, error: String(error) }
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
       }
     }
   )
@@ -48,7 +48,7 @@ export function registerCodeWorkspaceHandlers({
         assertWorkspaceRoot(projectId, rootPath)
         return { ok: true, value: readWorkspaceFile(rootPath, relativePath) }
       } catch (error) {
-        return { ok: false, error: String(error) }
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
       }
     }
   )
@@ -61,7 +61,7 @@ export function registerCodeWorkspaceHandlers({
         writeWorkspaceFile(rootPath, relativePath, content)
         return { ok: true, value: undefined }
       } catch (error) {
-        return { ok: false, error: String(error) }
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
       }
     }
   )
@@ -85,7 +85,7 @@ export function registerCodeWorkspaceHandlers({
         )
         return { ok: true, value: undefined }
       } catch (error) {
-        return { ok: false, error: String(error) }
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
       }
     }
   )
@@ -96,7 +96,7 @@ export function registerCodeWorkspaceHandlers({
       commandRunner.cancel(runId)
       return { ok: true, value: undefined }
     } catch (error) {
-      return { ok: false, error: String(error) }
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
 }
