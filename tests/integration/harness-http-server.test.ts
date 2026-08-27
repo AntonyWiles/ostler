@@ -6,6 +6,7 @@ import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
+import { PlanningService } from '../../electron/services/planning-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 
 const PORT = 18934
@@ -357,5 +358,76 @@ describe('harness-http-server.ts', () => {
 
     // The real project working tree the human sees is untouched.
     expect(fs.readFileSync(path.join(project.path, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+  })
+
+  describe('agent-reported blockers', () => {
+    let planningService: PlanningService
+
+    beforeEach(async () => {
+      planningService = new PlanningService(path.join(root, 'planning.db'), () => [project.id])
+      server.stop()
+      server = new HarnessHttpServer(
+        () => [project],
+        harnessService,
+        () => {},
+        path.join(root, 'data'),
+        planningService
+      )
+      server.start(PORT)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    afterEach(() => planningService.close())
+
+    it("lets an active session report a blocker on its task's linked planning work item", async () => {
+      const item = planningService.createWorkItem(project.id, {
+        title: 'Agent-owned work',
+        status: 'ready'
+      })
+      const task = harnessService.addTask(
+        project,
+        item.title,
+        'Do the work',
+        undefined,
+        'medium',
+        item.id
+      )
+      const session = await harnessService.startSessionForTask(project, task.id)
+
+      const res = await call('POST', `/harness/${project.id}/tasks/${task.id}/blocker`, {
+        sessionId: session.id,
+        description: 'Waiting on a design decision.',
+        resolutionOptions: ['Proceed with option A', 'Cancel']
+      })
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as {
+        ok: boolean
+        value: { workItemId: string; reportedBy: string; status: string }
+      }
+      expect(body.value).toMatchObject({
+        workItemId: item.id,
+        reportedBy: 'agent',
+        status: 'open'
+      })
+
+      expect(planningService.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(false)
+    })
+
+    it('rejects a blocker report from an inactive session and a task with no linked work item', async () => {
+      const task = harnessService.addTask(project, 'Standalone task', 'No planning link')
+
+      const noSession = await call('POST', `/harness/${project.id}/tasks/${task.id}/blocker`, {
+        sessionId: 'not-a-real-session',
+        description: 'Should be rejected'
+      })
+      expect(noSession.status).toBe(400)
+
+      const session = await harnessService.startSessionForTask(project, task.id)
+      const unlinked = await call('POST', `/harness/${project.id}/tasks/${task.id}/blocker`, {
+        sessionId: session.id,
+        description: 'This task has no planning work item'
+      })
+      expect(unlinked.status).toBe(400)
+    })
   })
 })

@@ -3187,7 +3187,8 @@ app.whenReady().then(async () => {
     () => configStore.getProjects(),
     harnessService,
     (project) => notifyHarnessState(project),
-    dataDir
+    dataDir,
+    planningService
   )
   automationHttpServer = new AutomationHttpServer(
     () => configStore.getProjects(),

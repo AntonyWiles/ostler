@@ -95,7 +95,10 @@ describe('automation-http-server.ts planning routes', () => {
       ['PATCH', '/milestones/:milestoneId'],
       ['GET', '/work-items'],
       ['POST', '/work-items'],
-      ['PATCH', '/work-items/:workItemId']
+      ['PATCH', '/work-items/:workItemId'],
+      ['GET', '/blockers'],
+      ['POST', '/blockers'],
+      ['POST', '/blockers/:blockerId/resolve']
     ]) {
       const found = body.value.routes.find(
         (candidate) => candidate.method === route[0] && candidate.path === route[1]
@@ -284,6 +287,70 @@ describe('automation-http-server.ts planning routes', () => {
 
     const missingProjectsToken = await call('GET', '/automation/projects', undefined, '')
     expect(missingProjectsToken.status).toBe(401)
+  })
+
+  it('reports, lists, and resolves blockers, restoring dispatch eligibility', async () => {
+    const item = planning.createWorkItem(project.id, { title: 'Blockable work', status: 'ready' })
+    expect(planning.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(true)
+
+    const reportResponse = await call('POST', `/automation/${project.id}/blockers`, {
+      workItemId: item.id,
+      description: 'Waiting on a design decision.',
+      resolutionOptions: ['Proceed with option A', 'Cancel']
+    })
+    expect(reportResponse.status).toBe(200)
+    const reportBody = await json<{
+      ok: boolean
+      value: { id: string; workItemId: string; reportedBy: string; status: string }
+    }>(reportResponse)
+    expect(reportBody.value).toMatchObject({
+      workItemId: item.id,
+      reportedBy: 'human',
+      status: 'open'
+    })
+    expect(planning.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(false)
+
+    const listResponse = await call('GET', `/automation/${project.id}/blockers`)
+    const listBody = await json<{
+      ok: boolean
+      value: Array<{ id: string; workItemTitle: string }>
+    }>(listResponse)
+    expect(listBody.value).toEqual([
+      expect.objectContaining({ id: reportBody.value.id, workItemTitle: 'Blockable work' })
+    ])
+
+    const resolveResponse = await call(
+      'POST',
+      `/automation/${project.id}/blockers/${reportBody.value.id}/resolve`,
+      { choice: 'Proceed with option A', note: 'Confirmed with the team.' }
+    )
+    expect(resolveResponse.status).toBe(200)
+    const resolveBody = await json<{
+      ok: boolean
+      value: { status: string; resolutionChoice: string; resolvedBy: string }
+    }>(resolveResponse)
+    expect(resolveBody.value).toMatchObject({
+      status: 'resolved',
+      resolutionChoice: 'Proceed with option A',
+      resolvedBy: 'automation-api'
+    })
+
+    expect(planning.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(true)
+    const emptyList = await json<{ ok: boolean; value: unknown[] }>(
+      await call('GET', `/automation/${project.id}/blockers`)
+    )
+    expect(emptyList.value).toEqual([])
+  })
+
+  it('rejects a blocker report for a work item that belongs to another project', async () => {
+    const other = planning.createWorkItem('other-project', { title: 'Other project work' })
+    const response = await call('POST', `/automation/${project.id}/blockers`, {
+      workItemId: other.id,
+      description: 'Should be rejected'
+    })
+    expect(response.status).toBe(400)
+    const body = await json<{ ok: boolean; error: string }>(response)
+    expect(body.error).toContain('another project')
   })
 })
 

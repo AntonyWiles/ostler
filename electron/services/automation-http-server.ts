@@ -230,10 +230,39 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'PATCH',
     path: '/work-items/:workItemId',
     description:
-      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, target date, or autoQueue.',
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, target date, or autoQueue. Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
     request: 'JSON body with any fields accepted by POST /work-items.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
+  },
+  {
+    method: 'GET',
+    path: '/blockers',
+    description: 'List every open blocker for the project, newest-reported last.',
+    response: '{ ok: true, value: PlanningBlockerWithWorkItem[] }'
+  },
+  {
+    method: 'POST',
+    path: '/blockers',
+    description:
+      'Report a blocker on a work item. Marks it ineligible for (re-)dispatch until resolved.',
+    request:
+      'JSON body: { workItemId: string, description: string, resolutionOptions?: string[] }.',
+    response: '{ ok: true, value: PlanningBlocker }',
+    exampleBody: {
+      workItemId: '<work-item-id>',
+      description: 'Waiting on a design decision before this can proceed.',
+      resolutionOptions: ['Proceed with option A', 'Cancel this task']
+    }
+  },
+  {
+    method: 'POST',
+    path: '/blockers/:blockerId/resolve',
+    description:
+      'Resolve an open blocker. If nothing else blocks the work item, it becomes eligible for dispatch again immediately.',
+    request: 'JSON body: { choice: string, note?: string }.',
+    response: '{ ok: true, value: PlanningBlocker }',
+    exampleBody: { choice: 'Proceed with option A', note: 'Confirmed with the team.' }
   }
 ]
 
@@ -380,6 +409,8 @@ export class AutomationHttpServer {
         return respond(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
       if (req.method === 'GET' && resource === 'work-items')
         return respond(res, 200, { ok: true, value: this.planning.listWorkItems(project.id) })
+      if (req.method === 'GET' && resource === 'blockers')
+        return respond(res, 200, { ok: true, value: this.planning.listOpenBlockers(project.id) })
       let value: unknown
       if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
         value = split(this.planning, project.id, id, body)
@@ -410,6 +441,28 @@ export class AutomationHttpServer {
         if (current.projectId !== project.id)
           throw new Error('Planning work item belongs to another project')
         value = this.planning.updateWorkItem(id, body as UpdatePlanningWorkItemInput)
+      } else if (req.method === 'POST' && resource === 'blockers' && !id) {
+        const workItemId = body.workItemId as string
+        const current = this.planning.getWorkItem(workItemId)
+        if (current.projectId !== project.id)
+          throw new Error('Planning work item belongs to another project')
+        const resolutionOptions = Array.isArray(body.resolutionOptions)
+          ? body.resolutionOptions.filter((option): option is string => typeof option === 'string')
+          : []
+        value = this.planning.reportBlocker(
+          workItemId,
+          body.description as string,
+          'human',
+          resolutionOptions
+        )
+      } else if (req.method === 'POST' && resource === 'blockers' && id && action === 'resolve') {
+        value = this.planning.resolveBlocker(
+          id,
+          body.choice as string,
+          (body.note ?? '') as string,
+          'automation-api'
+        )
+        this.onHarnessStateChange?.(project)
       } else return respond(res, 404, { ok: false, error: 'Unknown route' })
       if (req.method === 'POST' || req.method === 'PATCH') {
         this.recordMutation(

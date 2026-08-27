@@ -7,6 +7,7 @@ import type {
   HarnessTaskAction,
   HarnessService
 } from './harness-service'
+import type { PlanningService } from './planning-service'
 
 const MAX_BODY_BYTES = 1024 * 1024
 
@@ -31,7 +32,8 @@ export class HarnessHttpServer {
     private readonly getProjects: () => WatchedProject[],
     private readonly harnessService: HarnessService,
     private readonly onMutation: (project: WatchedProject) => void,
-    private readonly dataDir: string
+    private readonly dataDir: string,
+    private readonly planningService?: PlanningService
   ) {}
 
   start(port: number): void {
@@ -204,7 +206,12 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/tasks/:taskId/:action
-    if (method === 'POST' && segments.length === 3 && segments[0] === 'tasks') {
+    if (
+      method === 'POST' &&
+      segments.length === 3 &&
+      segments[0] === 'tasks' &&
+      segments[2] !== 'blocker'
+    ) {
       const [, taskId, action] = segments
       const sessionId = str(body.sessionId)
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
@@ -242,6 +249,37 @@ export class HarnessHttpServer {
         }
       }
       const result = service.updateTask(project, taskId, requireTaskAction(action), sessionId)
+      this.onMutation(project)
+      return result
+    }
+
+    // POST /harness/:projectId/tasks/:taskId/blocker
+    if (
+      method === 'POST' &&
+      segments.length === 3 &&
+      segments[0] === 'tasks' &&
+      segments[2] === 'blocker'
+    ) {
+      if (!this.planningService) throw new Error('Planning API unavailable')
+      const [, taskId] = segments
+      const sessionId = str(body.sessionId)
+      if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
+        throw new Error('Reporting a blocker requires an active harness session')
+      }
+      const task = service.getState(project).taskQueue.find((item) => item.id === taskId)
+      if (!task) throw new Error('Task was not found')
+      if (!task.planningWorkItemId) {
+        throw new Error('This task has no linked planning work item to attach a blocker to')
+      }
+      const resolutionOptions = Array.isArray(body.resolutionOptions)
+        ? body.resolutionOptions.filter((option): option is string => typeof option === 'string')
+        : []
+      const result = this.planningService.reportBlocker(
+        task.planningWorkItemId,
+        str(body.description),
+        'agent',
+        resolutionOptions
+      )
       this.onMutation(project)
       return result
     }
@@ -455,6 +493,17 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/tasks/:taskId/release',
     body: { sessionId: 'string' },
     description: 'Give up a task you claimed without completing it.'
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/blocker',
+    body: {
+      sessionId: 'string',
+      description: 'string',
+      resolutionOptions: 'string[] (optional)'
+    },
+    description:
+      "Report a blocker on this task's linked planning work item — for something a human needs to resolve or decide, distinct from /session/:sessionId/ask (which pauses your session on a question). A blocker does not pause your session; it only marks the work item ineligible for (re-)dispatch until a human resolves it. Fails if the task has no linked planning work item."
   },
   {
     method: 'POST',
