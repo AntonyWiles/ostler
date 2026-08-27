@@ -58,7 +58,7 @@ export function OverviewPanel({
             <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
           </div>
           <button
-            className="nexus-project-detail-btn-secondary"
+            className={`nexus-project-detail-btn-secondary${knowledgeBusy ? ' busy' : ''}`}
             disabled={knowledgeBusy}
             onClick={async () => {
               if (!id) return
@@ -69,7 +69,13 @@ export function OverviewPanel({
               setKnowledgeBusy(false)
             }}
           >
-            {projectBrief ? 'Refresh summary' : 'Generate summary'}
+            {knowledgeBusy
+              ? projectBrief
+                ? 'Refreshing…'
+                : 'Generating…'
+              : projectBrief
+                ? 'Refresh summary'
+                : 'Generate summary'}
           </button>
         </div>
         {projectBrief ? (
@@ -93,6 +99,7 @@ export function OverviewPanel({
           {gitState && gitState.isGitRepo && (
             <button
               className="nexus-project-detail-btn-secondary"
+              aria-pressed={showBranchGraph}
               onClick={() => setShowBranchGraph((v) => !v)}
             >
               {showBranchGraph ? 'Hide branch graph' : 'Show branch graph'}

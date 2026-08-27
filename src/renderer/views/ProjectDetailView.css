@@ -18,6 +18,87 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
+/* Shared action-button look, used throughout the project detail view so any
+   button carrying these classes reads as clickable and shows busy state. */
+.nexus-project-detail-btn-primary,
+.nexus-project-detail-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    transform 60ms ease;
+}
+
+.nexus-project-detail-btn-primary {
+  background: var(--accent-color, #3b82f6);
+  border: 1px solid var(--accent-color, #3b82f6);
+  color: white;
+}
+
+.nexus-project-detail-btn-primary:hover:not(:disabled) {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.nexus-project-detail-btn-secondary {
+  background: var(--bg-input, #272727);
+  border: 1px solid var(--border-color, #444);
+  color: var(--text-primary, #e0e0e0);
+}
+
+.nexus-project-detail-btn-secondary:hover:not(:disabled) {
+  background: var(--hover-bg, rgba(255, 255, 255, 0.08));
+  border-color: var(--text-secondary, #999);
+}
+
+.nexus-project-detail-btn-primary:active:not(:disabled),
+.nexus-project-detail-btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.nexus-project-detail-btn-primary:disabled,
+.nexus-project-detail-btn-secondary:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.nexus-project-detail-btn-primary.busy,
+.nexus-project-detail-btn-secondary.busy {
+  cursor: progress;
+}
+
+.nexus-project-detail-btn-primary.busy::before,
+.nexus-project-detail-btn-secondary.busy::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: nexus-btn-spin 700ms linear infinite;
+}
+
+@keyframes nexus-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nexus-project-detail-btn-secondary[aria-pressed='true'] {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: var(--accent-color, #3b82f6);
+  color: var(--accent-color, #93c5fd);
+}
+
 .nexus-project-detail-tabs {
   align-items: center;
   box-sizing: border-box;
@@ -2817,6 +2898,39 @@
 .nexus-knowledge-files > p {
   padding: 16px;
   color: var(--text-secondary, #a0a0a0);
+}
+.nexus-knowledge-reviewed {
+  border-top: 1px solid var(--border-color, #333);
+}
+.nexus-knowledge-reviewed summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.82rem;
+  user-select: none;
+}
+.nexus-knowledge-reviewed button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 0;
+  border-top: 1px solid var(--border-color, #333);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nexus-knowledge-reviewed button:hover,
+.nexus-knowledge-reviewed button.active {
+  background: rgba(59, 130, 246, 0.14);
+}
+.nexus-knowledge-reviewed button span {
+  overflow-wrap: anywhere;
+}
+.nexus-knowledge-reviewed button small {
+  text-transform: capitalize;
 }
 .nexus-knowledge-viewer {
   display: flex;

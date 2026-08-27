@@ -62,8 +62,10 @@ export function ProjectDetailTabsNav({
           onClick={() => selectTab('knowledge')}
         >
           Knowledge
-          {knowledge && knowledge.documents.length > 0 && (
-            <span className="nexus-tab-count">{knowledge.documents.length}</span>
+          {knowledge && knowledge.documents.some((doc) => doc.status === 'needs-review') && (
+            <span className="nexus-tab-count">
+              {knowledge.documents.filter((doc) => doc.status === 'needs-review').length}
+            </span>
           )}
         </button>
         <button

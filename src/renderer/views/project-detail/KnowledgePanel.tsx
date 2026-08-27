@@ -34,8 +34,11 @@ export function KnowledgePanel({
     useState<ProjectKnowledgeDocument | null>(null)
   const [showClearKnowledgeConfirm, setShowClearKnowledgeConfirm] = useState(false)
 
+  const pendingDocuments = knowledge?.documents.filter((item) => item.status === 'needs-review') ?? []
+  const reviewedDocuments = knowledge?.documents.filter((item) => item.status !== 'needs-review') ?? []
+
   const selected =
-    knowledge?.documents.find((item) => item.id === selectedKnowledgeId) ?? knowledge?.documents[0]
+    knowledge?.documents.find((item) => item.id === selectedKnowledgeId) ?? pendingDocuments[0]
 
   const addKnowledgeFolder = async () => {
     if (!id) return
@@ -233,7 +236,7 @@ export function KnowledgePanel({
           </div>
           <div className="nexus-knowledge-toolbar-actions">
             <button
-              className="nexus-project-detail-btn-primary"
+              className={`nexus-project-detail-btn-primary${knowledgeBusy ? ' busy' : ''}`}
               disabled={knowledgeBusy}
               onClick={() => void addKnowledgeFolder()}
             >
@@ -283,7 +286,7 @@ export function KnowledgePanel({
         </details>
         <div className="nexus-knowledge-browser">
           <nav className="nexus-knowledge-files" aria-label="Indexed project documents">
-            {knowledge?.documents.map((item) => (
+            {pendingDocuments.map((item) => (
               <button
                 key={item.id}
                 className={selected?.id === item.id ? 'active' : ''}
@@ -297,6 +300,27 @@ export function KnowledgePanel({
               </button>
             ))}
             {!knowledge?.documents.length && <p>No documents indexed yet.</p>}
+            {!!knowledge?.documents.length && !pendingDocuments.length && (
+              <p>Nothing pending review.</p>
+            )}
+            {!!reviewedDocuments.length && (
+              <details className="nexus-knowledge-reviewed">
+                <summary>Reviewed ({reviewedDocuments.length})</summary>
+                {reviewedDocuments.map((item) => (
+                  <button
+                    key={item.id}
+                    className={selected?.id === item.id ? 'active' : ''}
+                    onClick={() => {
+                      setSelectedKnowledgeId(item.id)
+                      setKnowledgeFeedback(item.feedback)
+                    }}
+                  >
+                    <span>{item.relativePath}</span>
+                    <small>{item.status}</small>
+                  </button>
+                ))}
+              </details>
+            )}
           </nav>
           <section className="nexus-knowledge-viewer">
             {selected ? (
