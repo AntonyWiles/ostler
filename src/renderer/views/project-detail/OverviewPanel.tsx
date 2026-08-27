@@ -5,6 +5,7 @@ import { ProjectNotesChat } from '../../components/ProjectNotesChat'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
 import { DriftOverview } from './DriftOverview'
+import { AutomationPromptCard } from './AutomationPromptCard'
 
 interface OverviewPanelProps {
   id: string
@@ -218,12 +219,15 @@ export function OverviewRightColumn({
   refreshProjects: () => void
 }) {
   return (
-    <div className="nexus-project-detail-card">
-      <ProjectNotesChat
-        projectId={project.id}
-        projectName={project.name}
-        onStatusSaved={refreshProjects}
-      />
-    </div>
+    <>
+      <div className="nexus-project-detail-card">
+        <ProjectNotesChat
+          projectId={project.id}
+          projectName={project.name}
+          onStatusSaved={refreshProjects}
+        />
+      </div>
+      <AutomationPromptCard project={project} />
+    </>
   )
 }
