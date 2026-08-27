@@ -21,6 +21,12 @@ import type { HarnessService } from './harness-service'
 import { launchUnderSlotIdentity, isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import {
+  resolveCustomProviderEndpointStyle,
+  resolveCustomProviderModelId,
+  type CustomProviderEndpointStyle
+} from './ai-provider'
+import { logAiCall } from './ai-call-logger'
+import {
   generateNexusPluginJs,
   generateNexusAskQuestionToolTs
 } from './opencode/nexus-plugin-template'
@@ -50,6 +56,21 @@ const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> =
   google: 'GOOGLE_GENERATIVE_AI_API_KEY'
 }
 
+/**
+ * providerID synthesized into the slot's opencode.json for a "custom"
+ * Nexus AI provider (see writeCustomProviderConfig). Distinct from
+ * opencode's own built-in "opencode-go" identity, which points at
+ * opencode's separate hosted zen marketplace and requires its own
+ * device-login credential that Nexus never provisions into the sandboxed
+ * slot -- routing a user's actual configured baseUrl/apiKey through it
+ * silently fell back to whatever opencode-go's free tier allowed and
+ * failed (HTTP 500) on anything else, even though the exact same
+ * baseUrl/model/key work fine everywhere else in Nexus (AI Chat, the
+ * connection test, task drafting).
+ */
+export const CUSTOM_PROVIDER_ID = 'nexus-custom'
+export const CUSTOM_PROVIDER_API_KEY_ENV = 'NEXUS_CUSTOM_PROVIDER_API_KEY'
+
 export function resolveOpenCodeTarget(
   config: NexusConfig,
   project: WatchedProject
@@ -69,8 +90,58 @@ export function resolveOpenCodeTarget(
       return { providerID: 'anthropic', modelID: model, provider }
     case 'google':
       return { providerID: 'google', modelID: model, provider }
-    default:
+    default: {
+      if (config.ai.baseUrl && model) {
+        return {
+          providerID: CUSTOM_PROVIDER_ID,
+          modelID: resolveCustomProviderModelId(config.ai.baseUrl, model),
+          provider
+        }
+      }
+      // No custom endpoint configured at all: fall back to opencode's own
+      // free-tier catalog rather than failing outright.
       return { providerID: 'opencode-go', modelID: model || 'hy3-free', provider }
+    }
+  }
+}
+
+function customProviderNpmPackage(style: CustomProviderEndpointStyle): string {
+  switch (style) {
+    case 'responses':
+      return '@ai-sdk/openai'
+    case 'messages':
+      return '@ai-sdk/anthropic'
+    default:
+      return '@ai-sdk/openai-compatible'
+  }
+}
+
+/**
+ * Writes a `provider` block into the slot's opencode.json so the local
+ * opencode server routes the CUSTOM_PROVIDER_ID target at the user's
+ * actual configured baseUrl, using the same wire-format detection
+ * (chat-completions/responses/messages) ai-provider.ts already uses for
+ * direct calls. The API key is referenced via `{env:...}` and supplied
+ * through the process environment only -- per H0, it is never written to
+ * disk here either.
+ */
+function buildCustomProviderConfig(
+  baseUrl: string,
+  modelID: string
+): Record<string, unknown> {
+  const style = resolveCustomProviderEndpointStyle(baseUrl, modelID)
+  return {
+    [CUSTOM_PROVIDER_ID]: {
+      npm: customProviderNpmPackage(style),
+      name: 'Nexus Custom Provider',
+      options: {
+        baseURL: baseUrl,
+        apiKey: `{env:${CUSTOM_PROVIDER_API_KEY_ENV}}`
+      },
+      models: {
+        [modelID]: {}
+      }
+    }
   }
 }
 
@@ -97,8 +168,10 @@ export interface OpenCodeRunnerDeps {
   idleStablePolls: number
   maxPolls: number
   healthCheckTimeoutMs: number
-  /** Budget for the near-instant admin calls (create session, list messages). */
+  /** Budget for near-instant admin calls (list messages, etc). */
   requestTimeoutMs: number
+  /** Budget for creating the opencode session. Longer than requestTimeoutMs: on a slot that has never run a CUSTOM_PROVIDER_ID session before, opencode installs that provider's ai-sdk adapter package (and its dependency tree) on first use, which this call blocks on -- observed taking 10-15s cold vs under 100ms once a slot's already warm. */
+  createSessionTimeoutMs: number
   /** Budget for accepting the first task message, longer since opencode may still be warming up its provider connection. */
   sendMessageTimeoutMs: number
   /** Maximum tool calls allowed before stopping session for human review. */
@@ -156,6 +229,7 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   maxPolls: 240, // ~20 minutes at the default interval
   healthCheckTimeoutMs: 20000,
   requestTimeoutMs: 15000,
+  createSessionTimeoutMs: 60000,
   sendMessageTimeoutMs: 15 * 60 * 1000,
   maxToolCalls: 50
 }
@@ -176,6 +250,10 @@ interface RunningEmbeddedSession {
   toolCallCount: number
   turnCount: number
   toolCallCap: number
+  /** True while the initial sendMessage() HTTP call is still in flight. A `session.status: idle` event can arrive over the plugin bridge before that call's own HTTP response comes back (they race over the same underlying request), so an idle event received while this is true does not yet mean the turn genuinely succeeded -- see deferredFinishReason. */
+  initialMessagePending: boolean
+  /** Set instead of calling finish() when an idle/error event arrives while initialMessagePending is still true. Resolved once sendMessage() settles: applied if it succeeded, discarded (in favor of the real failure) if it didn't. */
+  deferredFinishReason: string | null
   usage?: {
     inputTokens?: number
     outputTokens?: number
@@ -214,7 +292,17 @@ function buildSlotEnvironment(slotPath: string, password: string): Record<string
     HOME: home,
     USERPROFILE: home,
     OPENCODE_SERVER_PASSWORD: password,
-    OPENCODE_SERVER_USERNAME: 'nexus'
+    OPENCODE_SERVER_USERNAME: 'nexus',
+    // opencode installs a provider's ai-sdk adapter package (e.g.
+    // @ai-sdk/openai-compatible for CUSTOM_PROVIDER_ID) via npm at runtime.
+    // npm's cache defaults to the real user's %LOCALAPPDATA%\npm-cache,
+    // which this Low-Integrity sandboxed process cannot write to (Windows
+    // Mandatory Integrity Control blocks writes to a higher-IL user's
+    // AppData) -- that install silently failed with EPERM and, unlike the
+    // bundled opencode-go provider, a synthesized custom provider actually
+    // needs its adapter package present, so every message send 500'd.
+    // Redirect npm's cache into the slot's own writable home instead.
+    npm_config_cache: path.join(home, 'npm-cache')
   }
 }
 
@@ -584,18 +672,18 @@ export class OpenCodeRunnerService {
       if (statusType === 'busy') {
         this.harnessService.touchSessionConnection(running.project, running.sessionId)
       } else if (statusType === 'idle') {
-        await this.finish(running, 'went idle (event-driven)')
+        await this.finishOrDefer(running, 'went idle (event-driven)')
       }
       return
     }
 
     if (event.type === 'session.idle') {
-      await this.finish(running, 'went idle (event-driven)')
+      await this.finishOrDefer(running, 'went idle (event-driven)')
       return
     }
 
     if (event.type === 'session.error') {
-      await this.finish(running, 'encountered an error (event-driven)')
+      await this.finishOrDefer(running, 'encountered an error (event-driven)')
       return
     }
 
@@ -678,6 +766,9 @@ export class OpenCodeRunnerService {
       `${session.id}: resolved binary ${binaryPath}, chose port ${port}, bridgePort ${bridgePort}, slot ${slotPath}`
     )
 
+    const config = this.getConfig()
+    const target = resolveOpenCodeTarget(config, project)
+
     // Inject Nexus Plugin and Question Tool into the slot
     try {
       const pluginsDir = path.join(slotPath, '.opencode', 'plugins')
@@ -707,8 +798,11 @@ export class OpenCodeRunnerService {
       )
       writeFileSync(toolFile, toolContent, 'utf8')
 
-      const opencodeConfig = {
+      const opencodeConfig: Record<string, unknown> = {
         plugin: [pluginFile.replace(/\\/g, '/')]
+      }
+      if (target.providerID === CUSTOM_PROVIDER_ID && config.ai.baseUrl) {
+        opencodeConfig.provider = buildCustomProviderConfig(config.ai.baseUrl, target.modelID)
       }
       writeFileSync(
         path.join(configDir, 'opencode.json'),
@@ -722,15 +816,16 @@ export class OpenCodeRunnerService {
       this.log(`${session.id}: warning: failed to prepare slot plugin/tools: ${String(error)}`)
     }
 
-    const config = this.getConfig()
-    const target = resolveOpenCodeTarget(config, project)
     const providerEnvVar = PROVIDER_ENV_VAR[target.provider]
     const apiKey = getRuntimeApiKey(config)
     if (providerEnvVar && apiKey) {
       environment[providerEnvVar] = apiKey
     }
+    if (target.providerID === CUSTOM_PROVIDER_ID && apiKey) {
+      environment[CUSTOM_PROVIDER_API_KEY_ENV] = apiKey
+    }
     this.log(
-      `${session.id}: provider=${target.provider} envVar=${providerEnvVar ?? '(none)'} apiKeyPresent=${Boolean(apiKey)} projectOverride=${Boolean(project.autoDispatch?.aiOverrideEnabled)}`
+      `${session.id}: provider=${target.provider} providerID=${target.providerID} envVar=${providerEnvVar ?? (target.providerID === CUSTOM_PROVIDER_ID ? CUSTOM_PROVIDER_API_KEY_ENV : '(none)')} apiKeyPresent=${Boolean(apiKey)} projectOverride=${Boolean(project.autoDispatch?.aiOverrideEnabled)}`
     )
 
     const { pid } = await this.deps.launch(
@@ -775,7 +870,9 @@ export class OpenCodeRunnerService {
         bridgeSecret,
         toolCallCount: 0,
         turnCount: 0,
-        toolCallCap
+        toolCallCap,
+        initialMessagePending: true,
+        deferredFinishReason: null
       }
       this.running.set(session.id, running)
 
@@ -786,6 +883,14 @@ export class OpenCodeRunnerService {
       )
       await this.sendMessage(baseUrl, authHeader, openCodeSessionId, buildTaskPrompt(task), target)
       this.log(`${session.id}: initial task message accepted`)
+      running.initialMessagePending = false
+
+      if (running.deferredFinishReason) {
+        // An idle/error event beat sendMessage()'s own response back, but
+        // now we know the send genuinely succeeded -- honor it for real.
+        await this.finish(running, running.deferredFinishReason)
+        return
+      }
 
       // Fallback polling safety net (events are primary)
       this.schedulePollWithCounters(running, 0, 0)
@@ -795,6 +900,13 @@ export class OpenCodeRunnerService {
           error instanceof Error ? (error.stack ?? error.message) : String(error)
         }`
       )
+      // A deferred idle/error event turned out to be premature: the send
+      // that supposedly finished never actually completed successfully.
+      // Nothing was done -- don't let a stray deferred reason linger.
+      // (running may not exist yet if the failure happened before it was
+      // constructed, e.g. during waitForHealthy.)
+      const maybeRunning = this.running.get(session.id)
+      if (maybeRunning) maybeRunning.deferredFinishReason = null
       this.cleanupPendingQuestions(session.id)
       this.running.delete(session.id)
       await this.deps.killProcess(pid)
@@ -929,6 +1041,25 @@ export class OpenCodeRunnerService {
     }, this.deps.pollIntervalMs)
   }
 
+  /**
+   * Same as finish(), except while the initial sendMessage() call is still
+   * in flight: an idle/error event over the plugin bridge can arrive before
+   * that HTTP request's own response comes back, since both race off the
+   * same underlying opencode turn. Marking the task "complete" at that
+   * point would be premature -- sendMessage() might still go on to fail
+   * (observed as HTTP 500 from the provider), in which case nothing was
+   * actually done despite the event saying otherwise. Defer instead, and
+   * let the code right after `await this.sendMessage(...)` in start()
+   * resolve it once we know whether the call really succeeded.
+   */
+  private async finishOrDefer(running: RunningEmbeddedSession, reason: string): Promise<void> {
+    if (running.initialMessagePending) {
+      running.deferredFinishReason = reason
+      return
+    }
+    await this.finish(running, reason)
+  }
+
   private async finish(running: RunningEmbeddedSession, reason: string): Promise<void> {
     if (running.stopped) return
     running.stopped = true
@@ -987,7 +1118,7 @@ export class OpenCodeRunnerService {
       method: 'POST',
       headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
-      signal: AbortSignal.timeout(this.deps.requestTimeoutMs)
+      signal: AbortSignal.timeout(this.deps.createSessionTimeoutMs)
     })
     if (!response.ok) {
       throw new Error(`Failed to create opencode session: HTTP ${response.status}`)
@@ -1004,18 +1135,53 @@ export class OpenCodeRunnerService {
     prompt: string,
     target: { providerID: string; modelID: string }
   ): Promise<void> {
-    const response = await this.deps.fetchImpl(`${baseUrl}/session/${openCodeSessionId}/message`, {
-      method: 'POST',
-      headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        providerID: target.providerID,
-        modelID: target.modelID,
-        parts: [{ type: 'text', text: prompt }]
-      }),
-      signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs)
-    })
-    if (!response.ok) {
-      throw new Error(`Failed to send the initial task message: HTTP ${response.status}`)
+    const requestBody = {
+      providerID: target.providerID,
+      modelID: target.modelID,
+      parts: [{ type: 'text', text: prompt }]
+    }
+    const started = Date.now()
+    try {
+      const response = await this.deps.fetchImpl(`${baseUrl}/session/${openCodeSessionId}/message`, {
+        method: 'POST',
+        headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs)
+      })
+      let responseBody: unknown
+      try {
+        responseBody = await response.clone().text()
+      } catch {
+        // Best-effort: logging must not affect the real request.
+      }
+      logAiCall({
+        kind: 'embedded-harness',
+        provider: target.providerID,
+        baseUrl,
+        model: target.modelID,
+        endpoint: `session/${openCodeSessionId}/message`,
+        request: requestBody,
+        response: responseBody,
+        responseStatus: response.status,
+        durationMs: Date.now() - started
+      })
+      if (!response.ok) {
+        throw new Error(`Failed to send the initial task message: HTTP ${response.status}`)
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.message.startsWith('Failed to send the initial task message'))) {
+        logAiCall({
+          kind: 'embedded-harness',
+          provider: target.providerID,
+          baseUrl,
+          model: target.modelID,
+          endpoint: `session/${openCodeSessionId}/message`,
+          request: requestBody,
+          error: error instanceof Error ? error.message : String(error),
+          durationMs: Date.now() - started
+        })
+      }
+      throw error
     }
   }
 

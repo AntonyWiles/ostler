@@ -740,9 +740,19 @@ export async function removeWorktreeAndBranch(
   try {
     await git.raw(['worktree', 'remove', worktreePath, '--force'])
   } catch (error) {
-    throw new Error(
-      `Failed to remove the session's worktree: ${error instanceof Error ? error.message : String(error)}`
-    )
+    const message = error instanceof Error ? error.message : String(error)
+    // git refuses with exactly this message (--force does not override it)
+    // when it has no record of worktreePath as a worktree at all. If the
+    // directory is also gone from disk, the goal state ("this worktree no
+    // longer exists") already holds -- most likely its registration was
+    // lost outside the normal discard flow (e.g. manual filesystem
+    // cleanup), not a real failure to surface. Don't swallow the error for
+    // any other cause, including a worktree git still knows about.
+    if (/is not a working tree/i.test(message) && !fs.existsSync(worktreePath)) {
+      // Nothing left to remove -- fall through to branch cleanup below.
+    } else {
+      throw new Error(`Failed to remove the session's worktree: ${message}`)
+    }
   }
   try {
     await git.raw(['branch', '-D', branchName])

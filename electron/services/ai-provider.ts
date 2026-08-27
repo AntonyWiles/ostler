@@ -1,4 +1,5 @@
 import type { AIProvider } from '@shared/nexus-api'
+import { logAiCall } from './ai-call-logger'
 
 export interface AIProviderInterface {
   chat(
@@ -161,6 +162,23 @@ function usesOpenAIResponses(baseUrl: string, model: string): boolean {
   )
 }
 
+/** Which wire format a "custom" provider endpoint speaks for a given model, reusing the exact same detection this module already relies on for direct chat calls so the embedded harness classifies a model identically to everything else. */
+export type CustomProviderEndpointStyle = 'chat-completions' | 'responses' | 'messages'
+
+export function resolveCustomProviderEndpointStyle(
+  baseUrl: string,
+  model: string
+): CustomProviderEndpointStyle {
+  if (usesOpenCodeResponses(baseUrl, model) || usesOpenAIResponses(baseUrl, model)) return 'responses'
+  if (usesOpenCodeMessages(baseUrl, model)) return 'messages'
+  return 'chat-completions'
+}
+
+/** Strips an `opencode`/`opencode-go` prefix from a model id when baseUrl is one of OpenCode's own zen endpoints, matching normalizeOpenCodeModelId's behavior for direct calls. */
+export function resolveCustomProviderModelId(baseUrl: string, model: string): string {
+  return normalizeOpenCodeModelId(baseUrl, model)
+}
+
 async function throwProviderError(
   response: Response,
   providerName: string,
@@ -203,96 +221,171 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
-    const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`
-      },
-      body: JSON.stringify({
-        messages,
-        model: requestModel,
-        max_tokens: options.maxTokens,
-        temperature: options.temperature,
-        stream: options.stream
-      })
-    })
-
-    if (!res.ok) {
-      await throwProviderError(res, this.providerName, {
-        endpoint: 'chat/completions',
-        model: requestModel
-      })
+    const requestBody = {
+      messages,
+      model: requestModel,
+      max_tokens: options.maxTokens,
+      temperature: options.temperature,
+      stream: options.stream
     }
-    if (!res.body) throw new Error('No response body')
+    const started = Date.now()
+    let accumulated = ''
+    let statusForLog: number | undefined
+    try {
+      const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.apiKey}`
+        },
+        body: JSON.stringify(requestBody)
+      })
+      statusForLog = res.status
 
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
+      if (!res.ok) {
+        await throwProviderError(res, this.providerName, {
+          endpoint: 'chat/completions',
+          model: requestModel
+        })
+      }
+      if (!res.body) throw new Error('No response body')
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
 
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
 
-      for (const line of lines) {
-        if (line.trim() === '') continue
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6)
-          if (data === '[DONE]') return
-          try {
-            const parsed = JSON.parse(data)
-            if (parsed.choices?.[0]?.delta?.content) {
-              yield parsed.choices[0].delta.content
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || ''
+
+        for (const line of lines) {
+          if (line.trim() === '') continue
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6)
+            if (data === '[DONE]') {
+              logAiCall({
+                kind: 'openai-compatible',
+                provider: this.providerName,
+                baseUrl: this.baseUrl,
+                model: requestModel,
+                endpoint: 'chat/completions',
+                request: requestBody,
+                response: accumulated,
+                responseStatus: statusForLog,
+                durationMs: Date.now() - started
+              })
+              return
             }
-          } catch {
-            // Ignore parse errors for incomplete chunks
+            try {
+              const parsed = JSON.parse(data)
+              if (parsed.choices?.[0]?.delta?.content) {
+                accumulated += parsed.choices[0].delta.content
+                yield parsed.choices[0].delta.content
+              }
+            } catch {
+              // Ignore parse errors for incomplete chunks
+            }
           }
         }
       }
-    }
 
-    // SSE gateways are allowed to finish without a trailing newline. Process
-    // the buffered final event instead of silently dropping the last JSON
-    // characters from a structured response.
-    if (buffer.startsWith('data: ')) {
-      try {
-        const parsed = JSON.parse(buffer.slice(6))
-        if (parsed.choices?.[0]?.delta?.content) yield parsed.choices[0].delta.content
-      } catch {
-        // The stream ended with an incomplete event; there is no safe text to yield.
+      // SSE gateways are allowed to finish without a trailing newline. Process
+      // the buffered final event instead of silently dropping the last JSON
+      // characters from a structured response.
+      if (buffer.startsWith('data: ')) {
+        try {
+          const parsed = JSON.parse(buffer.slice(6))
+          if (parsed.choices?.[0]?.delta?.content) {
+            accumulated += parsed.choices[0].delta.content
+            yield parsed.choices[0].delta.content
+          }
+        } catch {
+          // The stream ended with an incomplete event; there is no safe text to yield.
+        }
       }
+
+      logAiCall({
+        kind: 'openai-compatible',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'chat/completions',
+        request: requestBody,
+        response: accumulated,
+        responseStatus: statusForLog,
+        durationMs: Date.now() - started
+      })
+    } catch (error) {
+      logAiCall({
+        kind: 'openai-compatible',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'chat/completions',
+        request: requestBody,
+        response: accumulated || undefined,
+        responseStatus: statusForLog,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - started
+      })
+      throw error
     }
   }
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
-    const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`
-      },
-      body: JSON.stringify({
-        messages: [{ role: 'user', content: 'hello' }],
-        model: requestModel,
-        max_tokens: 10,
-        temperature: 0,
-        stream: false
-      })
-    })
-
-    if (!res.ok) {
-      await throwProviderError(res, this.providerName, {
-        endpoint: 'chat/completions',
-        model: requestModel
-      })
+    const requestBody = {
+      messages: [{ role: 'user', content: 'hello' }],
+      model: requestModel,
+      max_tokens: 10,
+      temperature: 0,
+      stream: false
     }
-    return { model, responseMs: Date.now() - start }
+    try {
+      const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.apiKey}`
+        },
+        body: JSON.stringify(requestBody)
+      })
+
+      if (!res.ok) {
+        await throwProviderError(res, this.providerName, {
+          endpoint: 'chat/completions',
+          model: requestModel
+        })
+      }
+      logAiCall({
+        kind: 'openai-compatible-test-connection',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'chat/completions',
+        request: requestBody,
+        responseStatus: res.status,
+        durationMs: Date.now() - start
+      })
+      return { model, responseMs: Date.now() - start }
+    } catch (error) {
+      logAiCall({
+        kind: 'openai-compatible-test-connection',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'chat/completions',
+        request: requestBody,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - start
+      })
+      throw error
+    }
   }
 }
 
@@ -321,6 +414,51 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
+    const requestBody = {
+      model: requestModel,
+      input: this.inputFromMessages(messages),
+      max_output_tokens: options.maxTokens,
+      temperature: options.temperature,
+      stream: options.stream
+    }
+    const started = Date.now()
+    let accumulated = ''
+    try {
+      for await (const chunk of this.chatInner(messages, options, requestModel)) {
+        accumulated += chunk
+        yield chunk
+      }
+      logAiCall({
+        kind: 'openai-responses',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'responses',
+        request: requestBody,
+        response: accumulated,
+        durationMs: Date.now() - started
+      })
+    } catch (error) {
+      logAiCall({
+        kind: 'openai-responses',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'responses',
+        request: requestBody,
+        response: accumulated || undefined,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - started
+      })
+      throw error
+    }
+  }
+
+  private async *chatInner(
+    messages: { role: string; content: string }[],
+    options: { model: string; maxTokens: number; temperature: number; stream: boolean },
+    requestModel: string
+  ): AsyncGenerator<string, void, unknown> {
     const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
       method: 'POST',
       headers: {
@@ -416,33 +554,58 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
-    const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`
-      },
-      body: JSON.stringify({
-        model: requestModel,
-        input: [
-          {
-            role: 'user',
-            content: [{ type: 'input_text', text: 'hello' }]
-          }
-        ],
-        max_output_tokens: 16,
-        temperature: 0,
-        stream: false
-      })
-    })
-
-    if (!res.ok) {
-      await throwProviderError(res, this.providerName, {
-        endpoint: 'responses',
-        model: requestModel
-      })
+    const requestBody = {
+      model: requestModel,
+      input: [
+        {
+          role: 'user',
+          content: [{ type: 'input_text', text: 'hello' }]
+        }
+      ],
+      max_output_tokens: 16,
+      temperature: 0,
+      stream: false
     }
-    return { model, responseMs: Date.now() - start }
+    try {
+      const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.apiKey}`
+        },
+        body: JSON.stringify(requestBody)
+      })
+
+      if (!res.ok) {
+        await throwProviderError(res, this.providerName, {
+          endpoint: 'responses',
+          model: requestModel
+        })
+      }
+      logAiCall({
+        kind: 'openai-responses-test-connection',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'responses',
+        request: requestBody,
+        responseStatus: res.status,
+        durationMs: Date.now() - start
+      })
+      return { model, responseMs: Date.now() - start }
+    } catch (error) {
+      logAiCall({
+        kind: 'openai-responses-test-connection',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'responses',
+        request: requestBody,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - start
+      })
+      throw error
+    }
   }
 }
 
@@ -457,9 +620,55 @@ export class AnthropicProvider implements AIProviderInterface {
     messages: { role: string; content: string }[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
+    const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
+    const requestBody = {
+      messages: messages.filter((m) => m.role !== 'system'),
+      system: messages.find((m) => m.role === 'system')?.content || '',
+      model: requestModel,
+      max_tokens: options.maxTokens,
+      temperature: options.temperature,
+      stream: options.stream
+    }
+    const started = Date.now()
+    let accumulated = ''
+    try {
+      for await (const chunk of this.chatInner(messages, options, requestModel)) {
+        accumulated += chunk
+        yield chunk
+      }
+      logAiCall({
+        kind: 'anthropic',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'messages',
+        request: requestBody,
+        response: accumulated,
+        durationMs: Date.now() - started
+      })
+    } catch (error) {
+      logAiCall({
+        kind: 'anthropic',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'messages',
+        request: requestBody,
+        response: accumulated || undefined,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - started
+      })
+      throw error
+    }
+  }
+
+  private async *chatInner(
+    messages: { role: string; content: string }[],
+    options: { model: string; maxTokens: number; temperature: number; stream: boolean },
+    requestModel: string
+  ): AsyncGenerator<string, void, unknown> {
     const systemMessage = messages.find((m) => m.role === 'system')?.content || ''
     const nonSystemMessages = messages.filter((m) => m.role !== 'system')
-    const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
 
     const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
       method: 'POST',
@@ -516,24 +725,49 @@ export class AnthropicProvider implements AIProviderInterface {
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
-    const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01'
-      },
-      body: JSON.stringify({
-        messages: [{ role: 'user', content: 'hello' }],
-        model: requestModel,
-        max_tokens: 10,
-        temperature: 0,
-        stream: false
+    const requestBody = {
+      messages: [{ role: 'user', content: 'hello' }],
+      model: requestModel,
+      max_tokens: 10,
+      temperature: 0,
+      stream: false
+    }
+    try {
+      const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': this.apiKey,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify(requestBody)
       })
-    })
 
-    if (!res.ok) await throwProviderError(res, this.providerName)
-    return { model, responseMs: Date.now() - start }
+      if (!res.ok) await throwProviderError(res, this.providerName)
+      logAiCall({
+        kind: 'anthropic-test-connection',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'messages',
+        request: requestBody,
+        responseStatus: res.status,
+        durationMs: Date.now() - start
+      })
+      return { model, responseMs: Date.now() - start }
+    } catch (error) {
+      logAiCall({
+        kind: 'anthropic-test-connection',
+        provider: this.providerName,
+        baseUrl: this.baseUrl,
+        model: requestModel,
+        endpoint: 'messages',
+        request: requestBody,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - start
+      })
+      throw error
+    }
   }
 }
 
@@ -551,23 +785,56 @@ export class GoogleProvider implements AIProviderInterface {
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }]
     }))
-
-    const res = await fetch(
-      `${this.baseUrl}/models/${options.model}:streamGenerateContent?key=${this.apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            maxOutputTokens: options.maxTokens,
-            temperature: options.temperature
-          }
-        })
+    const requestBody = {
+      contents,
+      generationConfig: {
+        maxOutputTokens: options.maxTokens,
+        temperature: options.temperature
       }
-    )
+    }
+    const started = Date.now()
+    let accumulated = ''
+    try {
+      for await (const chunk of this.chatInner(options.model, contents, requestBody)) {
+        accumulated += chunk
+        yield chunk
+      }
+      logAiCall({
+        kind: 'google',
+        baseUrl: this.baseUrl,
+        model: options.model,
+        endpoint: 'streamGenerateContent',
+        request: requestBody,
+        response: accumulated,
+        durationMs: Date.now() - started
+      })
+    } catch (error) {
+      logAiCall({
+        kind: 'google',
+        baseUrl: this.baseUrl,
+        model: options.model,
+        endpoint: 'streamGenerateContent',
+        request: requestBody,
+        response: accumulated || undefined,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - started
+      })
+      throw error
+    }
+  }
+
+  private async *chatInner(
+    model: string,
+    contents: unknown,
+    requestBody: unknown
+  ): AsyncGenerator<string, void, unknown> {
+    const res = await fetch(`${this.baseUrl}/models/${model}:streamGenerateContent?key=${this.apiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    })
 
     if (!res.ok) await throwProviderError(res, 'Google')
     if (!res.body) throw new Error('No response body')
@@ -599,16 +866,39 @@ export class GoogleProvider implements AIProviderInterface {
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
-    const res = await fetch(`${this.baseUrl}/models/${model}:generateContent?key=${this.apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'hello' }] }]
+    const requestBody = {
+      contents: [{ role: 'user', parts: [{ text: 'hello' }] }]
+    }
+    try {
+      const res = await fetch(`${this.baseUrl}/models/${model}:generateContent?key=${this.apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody)
       })
-    })
 
-    if (!res.ok) await throwProviderError(res, 'Google')
-    return { model, responseMs: Date.now() - start }
+      if (!res.ok) await throwProviderError(res, 'Google')
+      logAiCall({
+        kind: 'google-test-connection',
+        baseUrl: this.baseUrl,
+        model,
+        endpoint: 'generateContent',
+        request: requestBody,
+        responseStatus: res.status,
+        durationMs: Date.now() - start
+      })
+      return { model, responseMs: Date.now() - start }
+    } catch (error) {
+      logAiCall({
+        kind: 'google-test-connection',
+        baseUrl: this.baseUrl,
+        model,
+        endpoint: 'generateContent',
+        request: requestBody,
+        error: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - start
+      })
+      throw error
+    }
   }
 }
 
