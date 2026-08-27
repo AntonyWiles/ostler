@@ -63,9 +63,12 @@ export function CodeWorkspace({
   selectedRoot,
   onSelectRoot
 }: CodeWorkspaceProps) {
-  const [currentPath, setCurrentPath] = useState('')
+  const [currentPath, setCurrentPathState] = useState('')
+  const [pathHistory, setPathHistory] = useState<string[]>([''])
+  const [historyIndex, setHistoryIndex] = useState(0)
   const [entries, setEntries] = useState<CodeDirEntry[]>([])
   const [browseError, setBrowseError] = useState<string | null>(null)
+  const [refreshToken, setRefreshToken] = useState(0)
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [fileContent, setFileContent] = useState('')
   const [originalContent, setOriginalContent] = useState('')
@@ -81,7 +84,9 @@ export function CodeWorkspace({
   const rootPath = selectedRoot?.path
 
   useEffect(() => {
-    setCurrentPath('')
+    setCurrentPathState('')
+    setPathHistory([''])
+    setHistoryIndex(0)
     setSelectedFile(null)
     setFileContent('')
     setOriginalContent('')
@@ -100,7 +105,31 @@ export function CodeWorkspace({
     return () => {
       active = false
     }
-  }, [projectId, rootPath, currentPath])
+  }, [projectId, rootPath, currentPath, refreshToken])
+
+  /** Navigate to a path, pushing it onto history (truncating any forward entries). */
+  const navigateTo = (path: string) => {
+    if (path === currentPath) return
+    setCurrentPathState(path)
+    setPathHistory((prev) => [...prev.slice(0, historyIndex + 1), path])
+    setHistoryIndex((prev) => prev + 1)
+  }
+
+  const goBack = () => {
+    if (historyIndex === 0) return
+    const nextIndex = historyIndex - 1
+    setHistoryIndex(nextIndex)
+    setCurrentPathState(pathHistory[nextIndex])
+  }
+
+  const goForward = () => {
+    if (historyIndex >= pathHistory.length - 1) return
+    const nextIndex = historyIndex + 1
+    setHistoryIndex(nextIndex)
+    setCurrentPathState(pathHistory[nextIndex])
+  }
+
+  const refresh = () => setRefreshToken((prev) => prev + 1)
 
   useEffect(
     () =>
@@ -193,9 +222,48 @@ export function CodeWorkspace({
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="nexus-code-navbar">
+        <button
+          type="button"
+          title="Back"
+          aria-label="Back"
+          onClick={goBack}
+          disabled={historyIndex === 0}
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          title="Forward"
+          aria-label="Forward"
+          onClick={goForward}
+          disabled={historyIndex >= pathHistory.length - 1}
+        >
+          →
+        </button>
+        <button
+          type="button"
+          title="Go to top-level directory"
+          aria-label="Go to top-level directory"
+          onClick={() => navigateTo('')}
+          disabled={!rootPath}
+        >
+          ⌂
+        </button>
+        <button
+          type="button"
+          title="Refresh"
+          aria-label="Refresh"
+          onClick={refresh}
+          disabled={!rootPath}
+        >
+          ⟳
+        </button>
         <div className="nexus-code-breadcrumb">
-          <button type="button" onClick={() => setCurrentPath('')} disabled={!currentPath}>
-            root
+          <button type="button" onClick={() => navigateTo('')} disabled={!currentPath}>
+            {selectedRoot?.label ?? 'root'}
           </button>
           {currentPath
             .split('/')
@@ -205,7 +273,7 @@ export function CodeWorkspace({
               return (
                 <span key={path}>
                   {' / '}
-                  <button type="button" onClick={() => setCurrentPath(path)}>
+                  <button type="button" onClick={() => navigateTo(path)}>
                     {segment}
                   </button>
                 </span>
@@ -227,9 +295,7 @@ export function CodeWorkspace({
                   type="button"
                   className={selectedFile === entry.relativePath ? 'active' : ''}
                   onClick={() =>
-                    entry.isDirectory
-                      ? setCurrentPath(entry.relativePath)
-                      : openFile(entry.relativePath)
+                    entry.isDirectory ? navigateTo(entry.relativePath) : openFile(entry.relativePath)
                   }
                 >
                   {entry.isDirectory ? '📁 ' : '📄 '}

@@ -26,9 +26,41 @@
   padding: 4px 8px;
 }
 
+.nexus-code-navbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color, #333);
+  flex-wrap: wrap;
+}
+
+.nexus-code-navbar > button {
+  background: var(--input-bg, #222);
+  color: inherit;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  line-height: 1;
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.nexus-code-navbar > button:hover:not(:disabled) {
+  background: var(--hover-bg, rgba(255, 255, 255, 0.08));
+}
+
+.nexus-code-navbar > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .nexus-code-breadcrumb {
   font-size: 13px;
   color: var(--text-secondary, #999);
+  overflow-wrap: anywhere;
 }
 
 .nexus-code-breadcrumb button {

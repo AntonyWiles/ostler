@@ -63,7 +63,7 @@ export function ProjectDetailTabsNav({
         >
           Knowledge
           {knowledge && knowledge.documents.length > 0 && (
-            <span className="nexus-project-detail-tab-badge">{knowledge.documents.length}</span>
+            <span className="nexus-tab-count">{knowledge.documents.length}</span>
           )}
         </button>
         <button
@@ -75,7 +75,7 @@ export function ProjectDetailTabsNav({
         >
           Conversations
           {agentConversations && agentConversations.conversations.length > 0 && (
-            <span className="nexus-project-detail-tab-badge">
+            <span className="nexus-tab-count">
               {agentConversations.conversations.length}
             </span>
           )}
@@ -89,7 +89,7 @@ export function ProjectDetailTabsNav({
         >
           AI Review
           {improvementReview && improvementReview.suggestions.length > 0 && (
-            <span className="nexus-project-detail-tab-badge">
+            <span className="nexus-tab-count">
               {improvementReview.suggestions.length}
             </span>
           )}
@@ -102,9 +102,7 @@ export function ProjectDetailTabsNav({
           onClick={() => selectTab('activity')}
         >
           Activity
-          {activities.length > 0 && (
-            <span className="nexus-project-detail-tab-badge">{activities.length}</span>
-          )}
+          {activities.length > 0 && <span className="nexus-tab-count">{activities.length}</span>}
         </button>
       </nav>
 
