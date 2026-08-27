@@ -12,6 +12,7 @@ import {
 import { AgentTaskMenuState, CodeWorkspaceRoot } from '../types'
 import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
 import { ExecutionQueueSection } from './ExecutionQueueSection'
+import { BlockersOverviewSection } from './BlockersOverviewSection'
 import { ActiveSessionsSection } from './ActiveSessionsSection'
 import { HarnessSettingsSection } from './HarnessSettingsSection'
 
@@ -159,6 +160,12 @@ export function AgentHarnessCard({
         resumeSessionPrompt={resumeSessionPrompt}
         runHarnessAction={runHarnessAction}
         persistHarnessQueueOrder={persistHarnessQueueOrder}
+      />
+
+      <BlockersOverviewSection
+        projectId={id}
+        planningWorkItems={planningWorkItems}
+        openPlanningTask={openPlanningTask}
       />
 
       <HarnessSettingsSection

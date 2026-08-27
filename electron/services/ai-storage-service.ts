@@ -2,12 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type {
   AIDecisionDraft,
+  AIMasterPlanDraft,
   AINextTasksDraft,
   AIPlanningDraft,
   AIProjectBrief,
+  AITaskSplitDraft,
   AIWorkItemImprovement,
   ImprovementReview,
-  ImprovementTaskDraft
+  ImprovementTaskDraft,
+  TaskStatusReviewDraft
 } from '@shared/nexus-api'
 
 /**
@@ -208,6 +211,90 @@ export class AIStorageService {
       throw new Error('AI storage file must not be a symbolic link')
     }
     return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AIDecisionDraft
+  }
+
+  writeMasterPlanDraft(draft: AIMasterPlanDraft): string {
+    this.validateProjectId(draft.projectId)
+    this.validateDraftId(draft.draftId)
+    const draftsDir = this.ensureDirectory('ai', 'master-plan-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json`)
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json.tmp`)
+    for (const candidate of [draftPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
+  }
+
+  readMasterPlanDraft(projectId: string, draftId: string): AIMasterPlanDraft | null {
+    this.validateProjectId(projectId)
+    this.validateDraftId(draftId)
+    const draftsDir = this.ensureDirectory('ai', 'master-plan-drafts', projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draftId}.json`)
+    if (!fs.existsSync(draftPath)) return null
+    if (fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AIMasterPlanDraft
+  }
+
+  writeTaskSplitDraft(draft: AITaskSplitDraft): string {
+    this.validateProjectId(draft.projectId)
+    this.validateDraftId(draft.draftId)
+    const draftsDir = this.ensureDirectory('ai', 'task-split-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json`)
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json.tmp`)
+    for (const candidate of [draftPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
+  }
+
+  readTaskSplitDraft(projectId: string, draftId: string): AITaskSplitDraft | null {
+    this.validateProjectId(projectId)
+    this.validateDraftId(draftId)
+    const draftsDir = this.ensureDirectory('ai', 'task-split-drafts', projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draftId}.json`)
+    if (!fs.existsSync(draftPath)) return null
+    if (fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AITaskSplitDraft
+  }
+
+  writeTaskStatusReviewDraft(draft: TaskStatusReviewDraft): string {
+    this.validateProjectId(draft.projectId)
+    this.validateDraftId(draft.draftId)
+    const draftsDir = this.ensureDirectory('ai', 'task-status-review-drafts', draft.projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json`)
+    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.draftId}.json.tmp`)
+    for (const candidate of [draftPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
+    fs.renameSync(tempPath, draftPath)
+    return draftPath
+  }
+
+  readTaskStatusReviewDraft(projectId: string, draftId: string): TaskStatusReviewDraft | null {
+    this.validateProjectId(projectId)
+    this.validateDraftId(draftId)
+    const draftsDir = this.ensureDirectory('ai', 'task-status-review-drafts', projectId)
+    const draftPath = this.resolveWithinRoot(draftsDir, `${draftId}.json`)
+    if (!fs.existsSync(draftPath)) return null
+    if (fs.lstatSync(draftPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as TaskStatusReviewDraft
   }
 
   private improvementReviewPath(projectId: string): string {

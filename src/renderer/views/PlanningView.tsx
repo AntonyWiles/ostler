@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useNexus } from '../context/NexusContext'
 import { usePlanningWorkspace } from '../hooks/usePlanningWorkspace'
+import { AgentPlanWizard } from './planning/AgentPlanWizard'
 import { AiBreakdownDialog } from './planning/AiBreakdownDialog'
 import { AiDecisionDialog } from './planning/AiDecisionDialog'
 import { BoardView } from './planning/BoardView'
@@ -208,6 +209,7 @@ export function PlanningView() {
       <CreateRecordModal ws={ws} selectedProject={selectedProject} />
       <AiBreakdownDialog ws={ws} />
       <AiDecisionDialog ws={ws} />
+      <AgentPlanWizard ws={ws} />
       <WorkItemDrawer ws={ws} />
     </div>
   )

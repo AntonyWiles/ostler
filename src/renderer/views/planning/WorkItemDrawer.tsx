@@ -1,5 +1,113 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { useState } from 'react'
+import type {
+  PlanningPriority,
+  PlanningWorkItemStatus,
+  TaskStatusReviewItem
+} from '@shared/nexus-api'
 import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+
+const VERIFICATION_LABELS: Record<string, string> = {
+  unverified: 'Unverified',
+  pending: 'Pending review',
+  passed: 'Passed',
+  failed: 'Failed',
+  'needs-rework': 'Needs rework'
+}
+
+function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
+  const item = ws.selectedWorkItem
+  const [busy, setBusy] = useState(false)
+  const [finding, setFinding] = useState<TaskStatusReviewItem | null>(null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  if (!item) return null
+
+  const runReview = async () => {
+    setBusy(true)
+    setReviewError(null)
+    try {
+      const result = await window.nexusAPI.reviewTaskStatus(item.projectId, [item.id])
+      if (!result.ok) throw new Error(result.error)
+      setFinding(result.value.items[0] ?? null)
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Review failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const accept = async () => {
+    if (!finding) return
+    setBusy(true)
+    setReviewError(null)
+    try {
+      const result = await window.nexusAPI.acceptTaskStatusReview(
+        item.id,
+        finding.recommendedVerification,
+        finding.evidenceAssessment
+      )
+      if (!result.ok) throw new Error(result.error)
+      setFinding(null)
+      await ws.loadPlanning()
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Failed to accept finding')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="nexus-planning-verification" aria-label="Verification">
+      <header>
+        <div>
+          <strong>Verification</strong>
+          <span className={`nexus-planning-verification-badge status-${item.verificationStatus}`}>
+            {VERIFICATION_LABELS[item.verificationStatus] ?? item.verificationStatus}
+          </span>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void runReview()}>
+          {busy ? 'Reviewing…' : 'Review with AI'}
+        </button>
+      </header>
+      {item.verificationNotes && <p>{item.verificationNotes}</p>}
+      {reviewError && (
+        <div className="nexus-planning-error" role="alert">
+          {reviewError}
+        </div>
+      )}
+      {finding && (
+        <div className="nexus-planning-verification-finding">
+          <p>{finding.evidenceAssessment}</p>
+          {finding.concerns.length > 0 && (
+            <ul>
+              {finding.concerns.map((concern) => (
+                <li key={concern}>{concern}</li>
+              ))}
+            </ul>
+          )}
+          <footer>
+            <span>
+              Recommends <strong>{VERIFICATION_LABELS[finding.recommendedVerification]}</strong> ·{' '}
+              {finding.confidence} confidence
+            </span>
+            <div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFinding(null)}>
+                Dismiss
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={busy}
+                onClick={() => void accept()}
+              >
+                Accept this finding
+              </button>
+            </div>
+          </footer>
+        </div>
+      )}
+    </section>
+  )
+}
 
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   if (!ws.selectedWorkItem) return null
@@ -48,6 +156,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               {ws.aiImproveBusy ? 'Improving…' : 'Improve with AI'}
             </button>
           </div>
+          {selectedWorkItem.taskCode && (
+            <div className="nexus-plan-task-tree-code" style={{ marginBottom: 10 }}>
+              {selectedWorkItem.phaseCode ? `${selectedWorkItem.phaseName} · ` : ''}
+              {selectedWorkItem.taskCode}
+            </div>
+          )}
+          <VerificationSection ws={ws} />
           {selectedWorkItem.linkedHarnessTaskId &&
             ws.harnessState?.taskQueue.some(
               (task) =>

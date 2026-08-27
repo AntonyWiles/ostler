@@ -44,6 +44,9 @@ export function diffLineClass(line: string): string {
 }
 
 export function usePlanningWorkspace(projectId: string, navigate: (path: string) => void) {
+  const [agentPlanGoal, setAgentPlanGoal] = useState<PlanningGoal | null>(null)
+  const openAgentPlanWizard = (goal: PlanningGoal) => setAgentPlanGoal(goal)
+  const closeAgentPlanWizard = () => setAgentPlanGoal(null)
   const [goals, setGoals] = useState<PlanningGoal[]>([])
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
@@ -1509,6 +1512,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     draftAIDecision,
     approveAIDecision,
     closeAiDecisionDraft,
+    agentPlanGoal,
+    openAgentPlanWizard,
+    closeAgentPlanWizard,
     loadPlanning
   }
 }

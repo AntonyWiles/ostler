@@ -395,4 +395,155 @@ describe('PlanningService', () => {
       })
     ).toThrow('Board preset priority is invalid')
   })
+
+  it('excludes work items with an open blocker or with children from dispatch eligibility', () => {
+    const parent = service.createWorkItem('project-one', { title: 'Parent', status: 'ready' })
+    const child = service.createWorkItem('project-one', {
+      title: 'Child',
+      status: 'ready',
+      parentWorkItemId: parent.id
+    })
+    const standalone = service.createWorkItem('project-one', { title: 'Standalone', status: 'ready' })
+
+    expect(service.isWorkItemEligibleForDispatch('project-one', parent.id)).toBe(false)
+    expect(service.isWorkItemEligibleForDispatch('project-one', child.id)).toBe(true)
+    expect(service.isWorkItemEligibleForDispatch('project-one', standalone.id)).toBe(true)
+
+    const blocker = service.reportBlocker(standalone.id, 'Waiting on design sign-off', 'human', [
+      'Proceed anyway',
+      'Cancel'
+    ])
+    expect(service.isWorkItemEligibleForDispatch('project-one', standalone.id)).toBe(false)
+    expect(service.listOpenBlockers('project-one')).toEqual([
+      expect.objectContaining({ id: blocker.id, workItemId: standalone.id, status: 'open' })
+    ])
+
+    service.resolveBlocker(blocker.id, 'Proceed anyway', 'Approved verbally', 'human')
+    expect(service.isWorkItemEligibleForDispatch('project-one', standalone.id)).toBe(true)
+    expect(service.listOpenBlockers('project-one')).toEqual([])
+  })
+
+  it('creates a full agent-plan-split tree, wires dependencies and parents, and is idempotent per key', () => {
+    const items = service.createAgentPlanTasks(
+      'project-one',
+      null,
+      [
+        {
+          code: 'A',
+          name: 'Foundation',
+          tasks: [
+            {
+              code: 'A1',
+              depth: 1,
+              title: 'Set up schema',
+              context: '',
+              task: 'Add tables',
+              constraints: [],
+              acceptanceCriteria: [],
+              outOfScope: [],
+              reliesOn: [],
+              priority: 'high',
+              rationale: '',
+              evidence: [],
+              subtasks: [
+                {
+                  code: 'A1.1',
+                  depth: 2,
+                  title: 'Migration',
+                  context: '',
+                  task: 'Write migration',
+                  constraints: [],
+                  acceptanceCriteria: [],
+                  outOfScope: [],
+                  reliesOn: [],
+                  priority: 'medium',
+                  rationale: '',
+                  evidence: [],
+                  subtasks: []
+                }
+              ]
+            },
+            {
+              code: 'A2',
+              depth: 1,
+              title: 'Build API',
+              context: '',
+              task: 'Expose endpoint',
+              constraints: [],
+              acceptanceCriteria: [],
+              outOfScope: [],
+              reliesOn: ['A1'],
+              priority: 'medium',
+              rationale: '',
+              evidence: [],
+              subtasks: []
+            }
+          ]
+        }
+      ],
+      'ai-plan-split:test-draft'
+    )
+
+    expect(items).toHaveLength(3)
+    const byCode = new Map(items.map((item) => [item.taskCode, item]))
+    const a1 = byCode.get('A1')!
+    const a1_1 = byCode.get('A1.1')!
+    const a2 = byCode.get('A2')!
+
+    expect(a1.status).toBe('ready')
+    expect(a1.parentWorkItemId).toBeNull()
+    expect(a1_1.parentWorkItemId).toBe(a1.id)
+    expect(a1_1.status).toBe('ready')
+    expect(a2.dependencyIds).toEqual([a1.id])
+    expect(a2.status).toBe('backlog')
+    expect(a1.phaseCode).toBe('A')
+    expect(a1.phaseName).toBe('Foundation')
+
+    expect(service.isWorkItemEligibleForDispatch('project-one', a1.id)).toBe(false) // has a child
+    expect(service.isWorkItemEligibleForDispatch('project-one', a1_1.id)).toBe(true)
+    expect(service.isWorkItemEligibleForDispatch('project-one', a2.id)).toBe(false) // unmet dependency
+
+    const retried = service.createAgentPlanTasks(
+      'project-one',
+      null,
+      [{ code: 'A', name: 'Foundation', tasks: [] }],
+      'ai-plan-split:test-draft'
+    )
+    expect(retried.map((item) => item.id).sort()).toEqual(items.map((item) => item.id).sort())
+  })
+
+  it('drops a reliesOn reference to a rejected node instead of creating a dangling dependency', () => {
+    const items = service.createAgentPlanTasks(
+      'project-one',
+      null,
+      [
+        {
+          code: 'B',
+          name: 'Phase B',
+          tasks: [
+            {
+              code: 'B1',
+              depth: 1,
+              title: 'Kept task',
+              context: '',
+              task: 'Do the work',
+              constraints: [],
+              acceptanceCriteria: [],
+              outOfScope: [],
+              reliesOn: ['B2'],
+              priority: 'medium',
+              rationale: '',
+              evidence: [],
+              subtasks: []
+            }
+          ]
+        }
+      ],
+      'ai-plan-split:dropped-dep'
+    )
+    // B2 was never included in the submitted phases, matching a rejected node.
+    expect(items).toHaveLength(1)
+    expect(items[0].dependencyIds).toEqual([])
+    expect(items[0].status).toBe('ready')
+  })
 })

@@ -46,6 +46,14 @@ const existingItem: PlanningWorkItem = {
   autoQueue: false,
   rating: 0,
   ratingNote: '',
+  parentWorkItemId: null,
+  taskCode: '',
+  phaseCode: '',
+  phaseName: '',
+  verificationStatus: 'unverified',
+  verifiedBy: null,
+  verifiedAt: null,
+  verificationNotes: '',
   createdAt: 0,
   updatedAt: 0
 }
@@ -468,5 +476,139 @@ describe('AIPlanningService', () => {
     await expect(service.draftDecision('project-one', 'Project One', {})).rejects.toThrow(
       'AI returned an invalid decision draft'
     )
+  })
+
+  it('drafts a master plan and assigns single-letter phase codes in order', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          summary: 'Ship the guided workflow.',
+          auditFindings: ['No existing work covers this.'],
+          nonNegotiableRules: ['Never touch production data.'],
+          phases: [
+            { name: 'Foundation', objective: 'Lay the schema groundwork.' },
+            { name: 'Wizard UI', objective: 'Build the review flow.' }
+          ],
+          assumptions: [],
+          warnings: []
+        })
+      )
+    )
+    const service = createService()
+    const draft = await service.draftMasterPlan('project-one', 'Project One', goal, [existingItem])
+
+    expect(draft.phases).toEqual([
+      { code: 'A', name: 'Foundation', objective: 'Lay the schema groundwork.' },
+      { code: 'B', name: 'Wizard UI', objective: 'Build the review flow.' }
+    ])
+    expect(service.getMasterPlanDraft('project-one', draft.draftId)).toEqual(draft)
+  })
+
+  it('splits an approved master plan into a coded task tree capped at depth three', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          phases: [
+            {
+              code: 'A',
+              name: 'Foundation',
+              tasks: [
+                {
+                  title: 'Top task',
+                  task: 'Do the top-level work.',
+                  priority: 'high',
+                  reliesOn: [],
+                  subtasks: [
+                    {
+                      title: 'Nested task',
+                      task: 'Do the nested work.',
+                      subtasks: [
+                        {
+                          title: 'Deepest task',
+                          task: 'Should be dropped past depth three.',
+                          subtasks: [{ title: 'Too deep', task: 'Never reached.' }]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        })
+      )
+    )
+    const service = createService()
+    const draft = await service.draftTaskSplit(
+      'project-one',
+      'Project One',
+      goal.id,
+      'master-plan-draft-id',
+      'Ship the guided workflow.',
+      ['Never touch production data.'],
+      [{ code: 'A', name: 'Foundation', objective: 'Lay the schema groundwork.' }]
+    )
+
+    expect(draft.phases).toHaveLength(1)
+    const [top] = draft.phases[0].tasks
+    expect(top.code).toBe('A1')
+    expect(top.depth).toBe(1)
+    expect(top.subtasks[0].code).toBe('A1.1')
+    expect(top.subtasks[0].depth).toBe(2)
+    // Depth three is the deepest allowed; its own subtasks are dropped.
+    expect(top.subtasks[0].subtasks[0].code).toBe('A1.1.1')
+    expect(top.subtasks[0].subtasks[0].depth).toBe(3)
+    expect(top.subtasks[0].subtasks[0].subtasks).toEqual([])
+  })
+
+  it('reviews task status read-only, keeping only the four verification columns worth of data', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          items: [
+            {
+              workItemId: existingItem.id,
+              claimedStatus: 'done',
+              evidenceAssessment: 'Session transcript shows the migration ran successfully.',
+              concerns: [],
+              recommendedVerification: 'passed',
+              confidence: 'high',
+              // Anything beyond the typed shape must never survive parsing.
+              status: 'done',
+              title: 'Hijacked title',
+              dependencyIds: ['unrelated-id']
+            },
+            {
+              // Not one of the requested work item ids; must be dropped.
+              workItemId: 'some-other-id',
+              recommendedVerification: 'passed',
+              confidence: 'high'
+            }
+          ]
+        })
+      )
+    )
+    const service = createService()
+    const draft = await service.reviewTaskStatus('project-one', [
+      {
+        workItemId: existingItem.id,
+        title: existingItem.title,
+        status: existingItem.status,
+        verificationStatus: existingItem.verificationStatus,
+        sessionEvidence: 'Migration script ran; tests passed.',
+        blockers: []
+      }
+    ])
+
+    expect(draft.items).toEqual([
+      {
+        workItemId: existingItem.id,
+        claimedStatus: 'done',
+        evidenceAssessment: 'Session transcript shows the migration ran successfully.',
+        concerns: [],
+        recommendedVerification: 'passed',
+        confidence: 'high'
+      }
+    ])
   })
 })

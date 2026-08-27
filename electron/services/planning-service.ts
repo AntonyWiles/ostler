@@ -1,11 +1,16 @@
 import Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import type {
+  AIPlanTaskNode,
   CreatePlanningDecisionInput,
   CreatePlanningBoardPresetInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
+  PlanningBlocker,
+  PlanningBlockerReportedBy,
+  PlanningBlockerStatus,
+  PlanningBlockerWithWorkItem,
   PlanningDecision,
   PlanningBoardFilterCriteria,
   PlanningBoardPreset,
@@ -15,6 +20,8 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningPriority,
+  PlanningVerificationStatus,
+  PlanningVerifiedBy,
   PlanningWipLimits,
   PlanningWorkItem,
   PlanningWorkItemOrigin,
@@ -23,6 +30,7 @@ import type {
   UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
+  UpdatePlanningVerificationInput,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
@@ -79,6 +87,14 @@ interface WorkItemRow {
   auto_queue: number
   rating: number
   rating_note: string
+  parent_work_item_id: string | null
+  task_code: string
+  phase_code: string
+  phase_name: string
+  verification_status: PlanningVerificationStatus
+  verified_by: PlanningVerifiedBy | null
+  verified_at: number | null
+  verification_notes: string
   created_at: number
   updated_at: number
 }
@@ -86,6 +102,20 @@ interface WorkItemRow {
 interface DependencyRow {
   work_item_id: string
   depends_on_id: string
+}
+
+interface BlockerRow {
+  id: string
+  work_item_id: string
+  description: string
+  reported_by: PlanningBlockerReportedBy
+  reported_at: number
+  status: PlanningBlockerStatus
+  resolution_options: string
+  resolution_choice: string | null
+  resolution_note: string
+  resolved_at: number | null
+  resolved_by: string | null
 }
 
 interface DecisionRow {
@@ -370,6 +400,8 @@ export class PlanningService {
    * 1. Work item belongs to the requested project
    * 2. Status is 'ready' or 'active' (not 'blocked', 'backlog', or 'done')
    * 3. All dependencies are in 'done' status
+   * 4. No open `planning_blockers` row is attached to it
+   * 5. It has no child work items — container/parent plan nodes are never directly dispatched
    */
   isWorkItemEligibleForDispatch(projectId: string, workItemId: string): boolean {
     try {
@@ -384,7 +416,21 @@ export class PlanningService {
       const incomplete = item.dependencyIds
         .map((dependencyId) => items.get(dependencyId))
         .filter((dependency) => dependency?.status !== 'done')
-      return incomplete.length === 0
+      if (incomplete.length > 0) return false
+
+      const openBlocker = this.db
+        .prepare(
+          "SELECT 1 FROM planning_blockers WHERE work_item_id = ? AND status = 'open' LIMIT 1"
+        )
+        .get(workItemId)
+      if (openBlocker) return false
+
+      const hasChildren = this.db
+        .prepare('SELECT 1 FROM planning_work_items WHERE parent_work_item_id = ? LIMIT 1')
+        .get(workItemId)
+      if (hasChildren) return false
+
+      return true
     } catch {
       return false
     }
@@ -478,17 +524,28 @@ export class PlanningService {
       autoQueue: Boolean(input.autoQueue),
       rating: 0,
       ratingNote: '',
+      parentWorkItemId: input.parentWorkItemId ?? null,
+      taskCode: this.optionalText(input.taskCode, 'Task code', 40),
+      phaseCode: this.optionalText(input.phaseCode, 'Phase code', 40),
+      phaseName: this.optionalText(input.phaseName, 'Phase name', 160),
+      verificationStatus: 'unverified',
+      verifiedBy: null,
+      verifiedAt: null,
+      verificationNotes: '',
       createdAt: now,
       updatedAt: now
     }
     this.validateDependencies(item.id, projectId, item.dependencyIds)
+    if (item.parentWorkItemId) this.requireWorkItemForProject(item.parentWorkItemId, projectId)
     const insert = this.db.transaction(() => {
       this.db
         .prepare(
           `INSERT INTO planning_work_items
             (id, project_id, milestone_id, title, description, status, priority, labels,
-             acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, rating, rating_note, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, rating, rating_note,
+             parent_work_item_id, task_code, phase_code, phase_name,
+             verification_status, verified_by, verified_at, verification_notes, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -506,6 +563,14 @@ export class PlanningService {
           item.autoQueue ? 1 : 0,
           item.rating,
           item.ratingNote,
+          item.parentWorkItemId,
+          item.taskCode,
+          item.phaseCode,
+          item.phaseName,
+          item.verificationStatus,
+          item.verifiedBy,
+          item.verifiedAt,
+          item.verificationNotes,
           item.createdAt,
           item.updatedAt
         )
@@ -623,6 +688,253 @@ export class PlanningService {
       throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
     this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
+  }
+
+  /** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. */
+  updateVerification(
+    workItemId: string,
+    updates: UpdatePlanningVerificationInput
+  ): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    const verificationStatus = this.enumValue(
+      updates.verificationStatus,
+      ['unverified', 'pending', 'passed', 'failed', 'needs-rework'] as PlanningVerificationStatus[],
+      'verification status'
+    )
+    const verifiedBy = this.enumValue(
+      updates.verifiedBy,
+      ['human', 'ai-review'] as PlanningVerifiedBy[],
+      'verified by'
+    )
+    const verificationNotes = this.optionalText(updates.verificationNotes, 'Verification notes', 4000)
+    const verifiedAt = Date.now()
+    this.db
+      .prepare(
+        `UPDATE planning_work_items
+         SET verification_status = ?, verified_by = ?, verified_at = ?, verification_notes = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(verificationStatus, verifiedBy, verifiedAt, verificationNotes, verifiedAt, current.id)
+    return {
+      ...current,
+      verificationStatus,
+      verifiedBy,
+      verifiedAt,
+      verificationNotes,
+      updatedAt: verifiedAt
+    }
+  }
+
+  listBlockersForWorkItem(workItemId: string): PlanningBlocker[] {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    const rows = this.db
+      .prepare('SELECT * FROM planning_blockers WHERE work_item_id = ? ORDER BY reported_at ASC')
+      .all(workItemId) as BlockerRow[]
+    return rows.map((row) => this.toBlocker(row))
+  }
+
+  listOpenBlockers(projectId: string): PlanningBlockerWithWorkItem[] {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare(
+        `SELECT blocker.*, item.title as work_item_title, item.task_code as work_item_code
+         FROM planning_blockers blocker
+         JOIN planning_work_items item ON item.id = blocker.work_item_id
+         WHERE item.project_id = ? AND blocker.status = 'open'
+         ORDER BY blocker.reported_at ASC`
+      )
+      .all(projectId) as (BlockerRow & { work_item_title: string; work_item_code: string })[]
+    return rows.map((row) => ({
+      ...this.toBlocker(row),
+      workItemTitle: row.work_item_title,
+      workItemCode: row.work_item_code
+    }))
+  }
+
+  reportBlocker(
+    workItemId: string,
+    description: string,
+    reportedBy: PlanningBlockerReportedBy,
+    resolutionOptions: string[] = []
+  ): PlanningBlocker {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    const blocker: PlanningBlocker = {
+      id: uuidv4(),
+      workItemId,
+      description: this.requiredText(description, 'Blocker description', 2000),
+      reportedBy: this.enumValue(
+        reportedBy,
+        ['agent', 'human', 'ai-review'] as PlanningBlockerReportedBy[],
+        'blocker reporter'
+      ),
+      reportedAt: Date.now(),
+      status: 'open',
+      resolutionOptions: this.textList(resolutionOptions, 'Resolution options', 10, 300),
+      resolutionChoice: null,
+      resolutionNote: '',
+      resolvedAt: null,
+      resolvedBy: null
+    }
+    this.db
+      .prepare(
+        `INSERT INTO planning_blockers
+          (id, work_item_id, description, reported_by, reported_at, status, resolution_options, resolution_choice, resolution_note, resolved_at, resolved_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        blocker.id,
+        blocker.workItemId,
+        blocker.description,
+        blocker.reportedBy,
+        blocker.reportedAt,
+        blocker.status,
+        JSON.stringify(blocker.resolutionOptions),
+        blocker.resolutionChoice,
+        blocker.resolutionNote,
+        blocker.resolvedAt,
+        blocker.resolvedBy
+      )
+    return blocker
+  }
+
+  resolveBlocker(
+    blockerId: string,
+    choice: string,
+    note: string,
+    resolvedBy: string
+  ): PlanningBlocker {
+    const row = this.db.prepare('SELECT * FROM planning_blockers WHERE id = ?').get(blockerId) as
+      | BlockerRow
+      | undefined
+    if (!row) throw new Error('Blocker was not found')
+    const current = this.toBlocker(row)
+    if (current.status === 'resolved') throw new Error('Blocker is already resolved')
+    const resolvedAt = Date.now()
+    const resolutionChoice = this.requiredText(choice, 'Resolution choice', 300)
+    const resolutionNote = this.optionalText(note, 'Resolution note', 2000)
+    this.db
+      .prepare(
+        `UPDATE planning_blockers
+         SET status = 'resolved', resolution_choice = ?, resolution_note = ?, resolved_at = ?, resolved_by = ?
+         WHERE id = ?`
+      )
+      .run(resolutionChoice, resolutionNote, resolvedAt, resolvedBy.trim().slice(0, 200), blockerId)
+    return {
+      ...current,
+      status: 'resolved',
+      resolutionChoice,
+      resolutionNote,
+      resolvedAt,
+      resolvedBy: resolvedBy.trim().slice(0, 200)
+    }
+  }
+
+  /**
+   * The Step 4 "Done" action of the guided Agent Plan & Split workflow.
+   * A sibling to `createAIApprovedWorkItems`, not a modification of it — that
+   * method's 1-8 cap and flat shape stay untouched for the existing flows.
+   *
+   * Hard caps are enforced here regardless of what the caller claims: at most
+   * 8 phases, 12 top-level tasks per phase, 5 subtasks per node per level, 60
+   * total nodes. Creation is idempotent per `idempotencyKey` (typically
+   * `ai-plan-split:<draftId>`) — a duplicate call with the same key and
+   * project returns the previously created items rather than double-creating.
+   */
+  createAgentPlanTasks(
+    projectId: string,
+    milestoneId: string | null,
+    phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
+    idempotencyKey: string
+  ): PlanningWorkItem[] {
+    this.requireProject(projectId)
+    if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
+    if (!Array.isArray(phases) || phases.length === 0 || phases.length > 8) {
+      throw new Error('An agent plan must contain between one and eight phases')
+    }
+    const key = this.requiredText(idempotencyKey, 'Idempotency key', 200)
+    const existing = this.db
+      .prepare(
+        "SELECT id FROM planning_work_items WHERE project_id = ? AND labels LIKE ? ORDER BY created_at ASC"
+      )
+      .all(projectId, `%${key.replace(/[%_]/g, '')}%`) as { id: string }[]
+    if (existing.length > 0) {
+      const items = this.listWorkItems(projectId)
+      const byId = new Map(items.map((item) => [item.id, item]))
+      const previouslyCreated = existing.map((row) => byId.get(row.id)).filter(Boolean) as
+        PlanningWorkItem[]
+      if (previouslyCreated.length > 0) return previouslyCreated
+    }
+
+    type FlatNode = { node: AIPlanTaskNode; phaseCode: string; phaseName: string }
+    const flat: FlatNode[] = []
+    const flatten = (node: AIPlanTaskNode, phaseCode: string, phaseName: string): void => {
+      flat.push({ node, phaseCode, phaseName })
+      for (const child of node.subtasks.slice(0, 5)) flatten(child, phaseCode, phaseName)
+    }
+    for (const phase of phases) {
+      const topLevel = phase.tasks.slice(0, 12)
+      if (phase.tasks.length > 12) {
+        throw new Error(`Phase ${phase.code} has more than twelve top-level tasks`)
+      }
+      for (const task of topLevel) flatten(task, phase.code, phase.name)
+    }
+    if (flat.length === 0) throw new Error('No tasks were selected for this plan')
+    if (flat.length > 60) throw new Error('An agent plan may not exceed sixty total nodes')
+
+    const codeToNode = new Map(flat.map((entry) => [entry.node.code, entry.node]))
+    const parentCodeOf = (code: string): string | null => {
+      const lastDot = code.lastIndexOf('.')
+      return lastDot === -1 ? null : code.slice(0, lastDot)
+    }
+
+    return this.db.transaction(() => {
+      const codeToId = new Map<string, string>()
+      const created: PlanningWorkItem[] = []
+      for (const { node, phaseCode, phaseName } of flat) {
+        const item = this.createWorkItem(
+          projectId,
+          {
+            title: node.title,
+            description: [node.context, node.task].filter(Boolean).join('\n\n'),
+            milestoneId,
+            status: 'backlog',
+            priority: node.priority,
+            labels: ['agent-plan-split', idempotencyKey],
+            acceptanceCriteria: node.acceptanceCriteria,
+            taskCode: node.code,
+            phaseCode,
+            phaseName
+          },
+          'ai-approved'
+        )
+        codeToId.set(node.code, item.id)
+        created.push(item)
+      }
+
+      for (const { node } of flat) {
+        const id = codeToId.get(node.code)
+        if (!id) continue
+        const dependencyIds = node.reliesOn
+          .filter((code) => codeToNode.has(code))
+          .map((code) => codeToId.get(code))
+          .filter((value): value is string => Boolean(value))
+        const parentCode = parentCodeOf(node.code)
+        const parentWorkItemId =
+          parentCode && codeToId.has(parentCode) ? (codeToId.get(parentCode) ?? null) : null
+        const status: PlanningWorkItemStatus = dependencyIds.length === 0 ? 'ready' : 'backlog'
+        this.updateWorkItem(id, { dependencyIds, status })
+        if (parentWorkItemId) {
+          this.db
+            .prepare('UPDATE planning_work_items SET parent_work_item_id = ? WHERE id = ?')
+            .run(parentWorkItemId, id)
+        }
+      }
+
+      return created.map((item) => this.requireWorkItem(item.id))
+    })()
   }
 
   listDecisions(projectId: string): PlanningDecision[] {
@@ -955,6 +1267,23 @@ export class PlanningService {
         FOREIGN KEY (work_item_id) REFERENCES planning_work_items(id) ON DELETE CASCADE
       );
 
+      CREATE TABLE IF NOT EXISTS planning_blockers (
+        id TEXT PRIMARY KEY,
+        work_item_id TEXT NOT NULL REFERENCES planning_work_items(id) ON DELETE CASCADE,
+        description TEXT NOT NULL,
+        reported_by TEXT NOT NULL,
+        reported_at INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        resolution_options TEXT NOT NULL DEFAULT '[]',
+        resolution_choice TEXT,
+        resolution_note TEXT NOT NULL DEFAULT '',
+        resolved_at INTEGER,
+        resolved_by TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_planning_blockers_work_item
+        ON planning_blockers(work_item_id, status);
+
       CREATE INDEX IF NOT EXISTS idx_planning_goals_project
         ON planning_goals(project_id, updated_at);
       CREATE INDEX IF NOT EXISTS idx_planning_milestones_project
@@ -985,6 +1314,41 @@ export class PlanningService {
         "ALTER TABLE planning_work_items ADD COLUMN rating_note TEXT NOT NULL DEFAULT ''"
       )
     }
+    if (!workItemColumns.some((column) => column.name === 'parent_work_item_id')) {
+      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN parent_work_item_id TEXT')
+    }
+    if (!workItemColumns.some((column) => column.name === 'task_code')) {
+      this.db.exec("ALTER TABLE planning_work_items ADD COLUMN task_code TEXT NOT NULL DEFAULT ''")
+    }
+    if (!workItemColumns.some((column) => column.name === 'phase_code')) {
+      this.db.exec(
+        "ALTER TABLE planning_work_items ADD COLUMN phase_code TEXT NOT NULL DEFAULT ''"
+      )
+    }
+    if (!workItemColumns.some((column) => column.name === 'phase_name')) {
+      this.db.exec(
+        "ALTER TABLE planning_work_items ADD COLUMN phase_name TEXT NOT NULL DEFAULT ''"
+      )
+    }
+    if (!workItemColumns.some((column) => column.name === 'verification_status')) {
+      this.db.exec(
+        "ALTER TABLE planning_work_items ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'unverified'"
+      )
+    }
+    if (!workItemColumns.some((column) => column.name === 'verified_by')) {
+      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN verified_by TEXT')
+    }
+    if (!workItemColumns.some((column) => column.name === 'verified_at')) {
+      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN verified_at INTEGER')
+    }
+    if (!workItemColumns.some((column) => column.name === 'verification_notes')) {
+      this.db.exec(
+        "ALTER TABLE planning_work_items ADD COLUMN verification_notes TEXT NOT NULL DEFAULT ''"
+      )
+    }
+    this.db.exec(
+      'CREATE INDEX IF NOT EXISTS idx_planning_work_items_parent ON planning_work_items(parent_work_item_id)'
+    )
   }
 
   private requireDecision(id: string): PlanningDecision {
@@ -1037,6 +1401,12 @@ export class PlanningService {
   private requireMilestoneForProject(id: string, projectId: string): void {
     if (this.requireMilestone(id).projectId !== projectId) {
       throw new Error('Planning milestone belongs to another project')
+    }
+  }
+
+  private requireWorkItemForProject(id: string, projectId: string): void {
+    if (this.requireWorkItem(id).projectId !== projectId) {
+      throw new Error('Planning work item belongs to another project')
     }
   }
 
@@ -1207,8 +1577,32 @@ export class PlanningService {
       autoQueue: Boolean(row.auto_queue),
       rating: row.rating,
       ratingNote: row.rating_note,
+      parentWorkItemId: row.parent_work_item_id,
+      taskCode: row.task_code,
+      phaseCode: row.phase_code,
+      phaseName: row.phase_name,
+      verificationStatus: row.verification_status,
+      verifiedBy: row.verified_by,
+      verifiedAt: row.verified_at,
+      verificationNotes: row.verification_notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at
+    }
+  }
+
+  private toBlocker(row: BlockerRow): PlanningBlocker {
+    return {
+      id: row.id,
+      workItemId: row.work_item_id,
+      description: row.description,
+      reportedBy: row.reported_by,
+      reportedAt: row.reported_at,
+      status: row.status,
+      resolutionOptions: this.jsonStringList(row.resolution_options),
+      resolutionChoice: row.resolution_choice,
+      resolutionNote: row.resolution_note,
+      resolvedAt: row.resolved_at,
+      resolvedBy: row.resolved_by
     }
   }
 

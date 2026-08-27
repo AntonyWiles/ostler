@@ -292,6 +292,37 @@ const api: NexusAPI = {
   approveAIDecision: (projectId, draftId, approval) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_DECISION, projectId, draftId, approval),
 
+  generateAIMasterPlan: (projectId, goalId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_MASTER_PLAN, projectId, goalId),
+  approveAIMasterPlan: (projectId, goalId, draftId, approval) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_MASTER_PLAN, projectId, goalId, draftId, approval),
+  generateAITaskSplit: (projectId, goalId, masterPlanDraftId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_TASK_SPLIT, projectId, goalId, masterPlanDraftId),
+  createAgentPlanTasks: (projectId, goalId, taskSplitDraftId, milestoneId, approval) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.CREATE_AGENT_PLAN_TASKS,
+      projectId,
+      goalId,
+      taskSplitDraftId,
+      milestoneId,
+      approval
+    ),
+  listOpenBlockers: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_OPEN_BLOCKERS, projectId),
+  reportBlocker: (workItemId, description, resolutionOptions) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REPORT_BLOCKER, workItemId, description, resolutionOptions),
+  resolveBlocker: (blockerId, choice, note) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_BLOCKER, blockerId, choice, note),
+  reviewTaskStatus: (projectId, workItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REVIEW_TASK_STATUS, projectId, workItemIds),
+  acceptTaskStatusReview: (workItemId, verificationStatus, verificationNotes) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.ACCEPT_TASK_STATUS_REVIEW,
+      workItemId,
+      verificationStatus,
+      verificationNotes
+    ),
+
   // --- Config ---
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),
   updateConfig: (updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CONFIG, updates),

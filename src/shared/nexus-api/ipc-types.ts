@@ -36,11 +36,15 @@ import type {
   AgentConversationReport,
   AgentConversationReportAnnotation,
   AgentConversationState,
+  AIMasterPlanApproval,
+  AIMasterPlanDraft,
   AINextTaskApproval,
   AINextTasksDraft,
   AIPlanningDraft,
   AIPlanningSuggestionApproval,
   AIProjectBrief,
+  AITaskSplitApproval,
+  AITaskSplitDraft,
   AIWorkItemImprovement,
   CreatePlanningDecisionInput,
   CreatePlanningBoardPresetInput,
@@ -49,6 +53,8 @@ import type {
   CreatePlanningWorkItemInput,
   HarnessTaskPlanningUpdate,
   KnowledgeItemStatus,
+  PlanningBlocker,
+  PlanningBlockerWithWorkItem,
   PlanningDecision,
   PlanningAggregateMetrics,
   PlanningStatusTransition,
@@ -66,6 +72,7 @@ import type {
   ProjectKnowledgeIgnore,
   ProjectKnowledgeScanResult,
   ProjectKnowledgeState,
+  TaskStatusReviewDraft,
   UpdatePlanningDecisionInput,
   UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
@@ -221,6 +228,17 @@ export const IPC_CHANNELS = {
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
   DRAFT_AI_DECISION: 'nexus:draft-ai-decision',
   APPROVE_AI_DECISION: 'nexus:approve-ai-decision',
+
+  // Agent Plan & Split workflow
+  GENERATE_AI_MASTER_PLAN: 'nexus:generate-ai-master-plan',
+  APPROVE_AI_MASTER_PLAN: 'nexus:approve-ai-master-plan',
+  GENERATE_AI_TASK_SPLIT: 'nexus:generate-ai-task-split',
+  CREATE_AGENT_PLAN_TASKS: 'nexus:create-agent-plan-tasks',
+  LIST_OPEN_BLOCKERS: 'nexus:list-open-blockers',
+  REPORT_BLOCKER: 'nexus:report-blocker',
+  RESOLVE_BLOCKER: 'nexus:resolve-blocker',
+  REVIEW_TASK_STATUS: 'nexus:review-task-status',
+  ACCEPT_TASK_STATUS_REVIEW: 'nexus:accept-task-status-review',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -578,6 +596,47 @@ export interface NexusAPI {
     draftId: string,
     approval: AIDecisionApproval
   ): Promise<Result<PlanningDecision>>
+
+  // --- Agent Plan & Split workflow ---
+  generateAIMasterPlan(projectId: string, goalId: string): Promise<Result<AIMasterPlanDraft>>
+  approveAIMasterPlan(
+    projectId: string,
+    goalId: string,
+    draftId: string,
+    approval: AIMasterPlanApproval
+  ): Promise<Result<AIMasterPlanDraft>>
+  generateAITaskSplit(
+    projectId: string,
+    goalId: string,
+    masterPlanDraftId: string
+  ): Promise<Result<AITaskSplitDraft>>
+  createAgentPlanTasks(
+    projectId: string,
+    goalId: string,
+    taskSplitDraftId: string,
+    milestoneId: string | null,
+    approval: AITaskSplitApproval
+  ): Promise<Result<PlanningWorkItem[]>>
+  listOpenBlockers(projectId: string): Promise<Result<PlanningBlockerWithWorkItem[]>>
+  reportBlocker(
+    workItemId: string,
+    description: string,
+    resolutionOptions: string[]
+  ): Promise<Result<PlanningBlocker>>
+  resolveBlocker(
+    blockerId: string,
+    choice: string,
+    note: string
+  ): Promise<Result<PlanningBlocker>>
+  reviewTaskStatus(
+    projectId: string,
+    workItemIds: string[]
+  ): Promise<Result<TaskStatusReviewDraft>>
+  acceptTaskStatusReview(
+    workItemId: string,
+    verificationStatus: PlanningWorkItem['verificationStatus'],
+    verificationNotes: string
+  ): Promise<Result<PlanningWorkItem>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

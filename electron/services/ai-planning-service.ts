@@ -1,36 +1,46 @@
 import { randomUUID } from 'node:crypto'
 import type {
   AIDecisionDraft,
+  AIMasterPlanDraft,
   AINextTasksDraft,
   AINextTasksEvidenceSummary,
   AIPlanningDraft,
   AIPlanningSuggestion,
+  AIPlanTaskNode,
   AIProjectBrief,
   AIProjectBriefAction,
   AgentConversation,
   AgentConversationReport,
+  AITaskSplitDraft,
   AIWorkItemImprovement,
   NexusConfig,
   PlanningGoal,
   PlanningPriority,
-  PlanningWorkItem
+  PlanningVerificationStatus,
+  PlanningWorkItem,
+  TaskStatusReviewDraft,
+  TaskStatusReviewItem
 } from '@shared/nexus-api'
 import {
   buildConversationEvidenceUserPrompt,
   buildDecisionDraftUserPrompt,
   buildGoalBreakdownUserPrompt,
   buildKnowledgeRewriteUserPrompt,
+  buildMasterPlanUserPrompt,
   buildNextTasksUserPrompt,
   buildProjectBriefUserPrompt,
   buildRecommendationRevisionUserPrompt,
   buildReportAnnotationUserPrompt,
+  buildTaskSplitUserPrompt,
+  buildTaskStatusReviewUserPrompt,
   buildWorkItemImprovementUserPrompt,
   DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
   NEXUS_AI_COORDINATION_SYSTEM_PROMPT,
   NEXUS_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT,
   NEXUS_AI_PLANNING_SYSTEM_PROMPT,
   NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
-  NEXUS_AI_REPORT_ANNOTATION_SYSTEM_PROMPT
+  NEXUS_AI_REPORT_ANNOTATION_SYSTEM_PROMPT,
+  NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT
 } from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
@@ -649,6 +659,175 @@ export class AIPlanningService {
     return draft
   }
 
+  /** Step 1 of the guided Agent Plan & Split workflow: the cheapest checkpoint before task generation. */
+  async draftMasterPlan(
+    projectId: string,
+    projectName: string,
+    goal: PlanningGoal,
+    existingItems: PlanningWorkItem[]
+  ): Promise<AIMasterPlanDraft> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const evidence = {
+      projectName,
+      goal: { title: goal.title, outcome: goal.outcome },
+      existingWork: existingItems.slice(0, 50).map((item) => ({
+        title: item.title,
+        status: item.status,
+        priority: item.priority
+      }))
+    }
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
+        { role: 'user', content: buildMasterPlanUserPrompt(evidence) }
+      ],
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
+    )) {
+      response += chunk
+    }
+    const draft = this.parseMasterPlan(
+      randomUUID(),
+      projectId,
+      goal.id,
+      config.ai.provider,
+      model,
+      response
+    )
+    assertDestinationProjectOutput({ summary: draft.summary, phases: draft.phases })
+    this.storage.writeMasterPlanDraft(draft)
+    return draft
+  }
+
+  getMasterPlanDraft(projectId: string, draftId: string): AIMasterPlanDraft {
+    const draft = this.storage.readMasterPlanDraft(projectId, draftId)
+    if (!draft || draft.projectId !== projectId || draft.draftId !== draftId) {
+      throw new Error('AI master plan draft was not found; generate it again')
+    }
+    return draft
+  }
+
+  /** Step 2 of the guided Agent Plan & Split workflow: seeded with the *approved* master plan, not the raw goal. */
+  async draftTaskSplit(
+    projectId: string,
+    projectName: string,
+    goalId: string,
+    masterPlanDraftId: string,
+    approvedSummary: string,
+    approvedRules: string[],
+    approvedPhases: { code: string; name: string; objective: string }[]
+  ): Promise<AITaskSplitDraft> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    if (approvedPhases.length === 0) throw new Error('Approve at least one phase before splitting')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const evidence = {
+      projectName,
+      summary: approvedSummary,
+      nonNegotiableRules: approvedRules,
+      phases: approvedPhases
+    }
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
+        { role: 'user', content: buildTaskSplitUserPrompt(evidence) }
+      ],
+      { model, maxTokens: config.ai.maxTokens || 8192, temperature: 0.2, stream: true }
+    )) {
+      response += chunk
+    }
+    const draft = this.parseTaskSplit(
+      randomUUID(),
+      projectId,
+      goalId,
+      masterPlanDraftId,
+      approvedPhases,
+      config.ai.provider,
+      model,
+      response
+    )
+    assertDestinationProjectOutput({
+      phases: draft.phases.map((phase) => ({ code: phase.code, name: phase.name }))
+    })
+    this.storage.writeTaskSplitDraft(draft)
+    return draft
+  }
+
+  getTaskSplitDraft(projectId: string, draftId: string): AITaskSplitDraft {
+    const draft = this.storage.readTaskSplitDraft(projectId, draftId)
+    if (!draft || draft.projectId !== projectId || draft.draftId !== draftId) {
+      throw new Error('AI task split draft was not found; generate it again')
+    }
+    return draft
+  }
+
+  /**
+   * The second, architecturally isolated read-only auditor session. It has no
+   * write-capable tool access and no code path back into planning state — the
+   * only output is a draft a human may later accept via ACCEPT_TASK_STATUS_REVIEW.
+   */
+  async reviewTaskStatus(
+    projectId: string,
+    items: {
+      workItemId: string
+      title: string
+      status: string
+      verificationStatus: string
+      sessionEvidence: string
+      blockers: string[]
+    }[]
+  ): Promise<TaskStatusReviewDraft> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    if (items.length === 0) throw new Error('Select at least one work item to review')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const evidence = items.slice(0, 20).map((item) => ({
+      workItemId: item.workItemId,
+      title: item.title,
+      claimedStatus: item.status,
+      currentVerificationStatus: item.verificationStatus,
+      sessionEvidence: item.sessionEvidence.slice(0, 8000),
+      blockers: item.blockers.slice(0, 10)
+    }))
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT },
+        { role: 'user', content: buildTaskStatusReviewUserPrompt(evidence) }
+      ],
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.1, stream: true }
+    )) {
+      response += chunk
+    }
+    const draft = this.parseTaskStatusReview(
+      randomUUID(),
+      projectId,
+      config.ai.provider,
+      model,
+      response,
+      items.map((item) => item.workItemId)
+    )
+    this.storage.writeTaskStatusReviewDraft(draft)
+    return draft
+  }
+
+  getTaskStatusReviewDraft(projectId: string, draftId: string): TaskStatusReviewDraft {
+    const draft = this.storage.readTaskStatusReviewDraft(projectId, draftId)
+    if (!draft || draft.projectId !== projectId || draft.draftId !== draftId) {
+      throw new Error('AI task status review draft was not found; generate it again')
+    }
+    return draft
+  }
+
   private parse(
     projectId: string,
     goalId: string,
@@ -852,6 +1031,218 @@ export class AIPlanningService {
       evidence: this.stringList(parsed.evidence, 10),
       assumptions: this.stringList(parsed.assumptions, 10),
       warnings: this.stringList(parsed.warnings, 10)
+    }
+  }
+
+  private parseMasterPlan(
+    draftId: string,
+    projectId: string,
+    goalId: string,
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string
+  ): AIMasterPlanDraft {
+    let parsed: {
+      summary?: unknown
+      auditFindings?: unknown
+      nonNegotiableRules?: unknown
+      phases?: unknown
+      assumptions?: unknown
+      warnings?: unknown
+    }
+    try {
+      parsed = this.parseJsonObject(response) as typeof parsed
+    } catch {
+      throw new Error('AI returned an invalid master plan')
+    }
+    if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.phases)) {
+      throw new Error('AI returned an incomplete master plan')
+    }
+    const letters = 'ABCDEFGH'
+    const phases = parsed.phases
+      .slice(0, 8)
+      .flatMap((value, index) => {
+        if (!value || typeof value !== 'object') return []
+        const phase = value as Record<string, unknown>
+        if (typeof phase.name !== 'string' || typeof phase.objective !== 'string') return []
+        return [
+          {
+            code: letters[index] ?? String(index + 1),
+            name: phase.name.trim().slice(0, 160),
+            objective: phase.objective.trim().slice(0, 2000)
+          }
+        ]
+      })
+      .filter((phase) => phase.name && phase.objective)
+    if (phases.length === 0) throw new Error('AI returned no usable phases')
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      draftId,
+      projectId,
+      goalId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      summary: parsed.summary.trim().slice(0, 2000),
+      auditFindings: this.stringList(parsed.auditFindings, 15),
+      nonNegotiableRules: this.stringList(parsed.nonNegotiableRules, 15),
+      phases,
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10)
+    }
+  }
+
+  private parseTaskSplit(
+    draftId: string,
+    projectId: string,
+    goalId: string,
+    masterPlanDraftId: string,
+    approvedPhases: { code: string; name: string; objective: string }[],
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string
+  ): AITaskSplitDraft {
+    let parsed: { phases?: unknown }
+    try {
+      parsed = this.parseJsonObject(response) as typeof parsed
+    } catch {
+      throw new Error('AI returned an invalid task split')
+    }
+    if (!Array.isArray(parsed.phases)) {
+      throw new Error('AI returned an incomplete task split')
+    }
+    const approvedByCode = new Map(approvedPhases.map((phase) => [phase.code, phase]))
+    let totalNodes = 0
+    const parseNode = (value: unknown, prefix: string, depth: 1 | 2 | 3): AIPlanTaskNode[] => {
+      if (!value || typeof value !== 'object') return []
+      const raw = value as Record<string, unknown>
+      if (typeof raw.title !== 'string' || typeof raw.task !== 'string') return []
+      totalNodes += 1
+      if (totalNodes > 60) return []
+      const priority: PlanningPriority =
+        raw.priority === 'low' || raw.priority === 'high' || raw.priority === 'critical'
+          ? raw.priority
+          : 'medium'
+      const subtasksRaw = Array.isArray(raw.subtasks) ? raw.subtasks : []
+      const subtasks =
+        depth < 3
+          ? subtasksRaw
+              .slice(0, 5)
+              .flatMap((child, index) =>
+                parseNode(child, `${prefix}.${index + 1}`, (depth + 1) as 1 | 2 | 3)
+              )
+          : []
+      return [
+        {
+          code: prefix,
+          depth,
+          title: raw.title.trim().slice(0, 200),
+          context: typeof raw.context === 'string' ? raw.context.trim().slice(0, 4000) : '',
+          task: raw.task.trim().slice(0, 4000),
+          constraints: this.stringList(raw.constraints, 20),
+          acceptanceCriteria: this.stringList(raw.acceptanceCriteria, 20),
+          outOfScope: this.stringList(raw.outOfScope, 20),
+          reliesOn: this.stringList(raw.reliesOn, 20),
+          priority,
+          rationale: typeof raw.rationale === 'string' ? raw.rationale.trim().slice(0, 1000) : '',
+          evidence: this.stringList(raw.evidence, 10),
+          subtasks
+        }
+      ]
+    }
+    const phases = parsed.phases
+      .flatMap((value) => {
+        if (!value || typeof value !== 'object') return []
+        const phase = value as Record<string, unknown>
+        if (typeof phase.code !== 'string' || !approvedByCode.has(phase.code)) return []
+        const approved = approvedByCode.get(phase.code)!
+        const tasksRaw = Array.isArray(phase.tasks) ? phase.tasks : []
+        const tasks = tasksRaw
+          .slice(0, 12)
+          .flatMap((task, index) => parseNode(task, `${phase.code}${index + 1}`, 1))
+        return [{ code: approved.code, name: approved.name, tasks }]
+      })
+      .filter((phase) => phase.tasks.length > 0)
+    if (phases.length === 0) throw new Error('AI returned no usable tasks')
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      draftId,
+      projectId,
+      goalId,
+      masterPlanDraftId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      phases
+    }
+  }
+
+  private parseTaskStatusReview(
+    draftId: string,
+    projectId: string,
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string,
+    expectedWorkItemIds: string[]
+  ): TaskStatusReviewDraft {
+    let parsed: { items?: unknown }
+    try {
+      parsed = this.parseJsonObject(response) as typeof parsed
+    } catch {
+      throw new Error('AI returned an invalid task status review')
+    }
+    if (!Array.isArray(parsed.items)) {
+      throw new Error('AI returned an incomplete task status review')
+    }
+    const expected = new Set(expectedWorkItemIds)
+    const verificationStatuses: PlanningVerificationStatus[] = [
+      'unverified',
+      'pending',
+      'passed',
+      'failed',
+      'needs-rework'
+    ]
+    // Only the four narrow verification columns can ever be written from this draft; strip
+    // anything else the model returns rather than let it flow through to a write path.
+    const items: TaskStatusReviewItem[] = parsed.items
+      .flatMap((value) => {
+        if (!value || typeof value !== 'object') return []
+        const raw = value as Record<string, unknown>
+        if (typeof raw.workItemId !== 'string' || !expected.has(raw.workItemId)) return []
+        const recommendedVerification: PlanningVerificationStatus =
+          typeof raw.recommendedVerification === 'string' &&
+          verificationStatuses.includes(raw.recommendedVerification as PlanningVerificationStatus)
+            ? (raw.recommendedVerification as PlanningVerificationStatus)
+            : 'pending'
+        const confidence: 'low' | 'medium' | 'high' =
+          raw.confidence === 'low' || raw.confidence === 'high' ? raw.confidence : 'medium'
+        return [
+          {
+            workItemId: raw.workItemId,
+            claimedStatus:
+              typeof raw.claimedStatus === 'string' ? raw.claimedStatus.trim().slice(0, 100) : '',
+            evidenceAssessment:
+              typeof raw.evidenceAssessment === 'string'
+                ? raw.evidenceAssessment.trim().slice(0, 2000)
+                : '',
+            concerns: this.stringList(raw.concerns, 10),
+            recommendedVerification,
+            confidence
+          }
+        ]
+      })
+      .slice(0, 20)
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      draftId,
+      projectId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      items
     }
   }
 

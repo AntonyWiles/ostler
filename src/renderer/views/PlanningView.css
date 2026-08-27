@@ -2345,3 +2345,275 @@
     justify-content: flex-end;
   }
 }
+
+/* ─── Agent Plan & Split wizard ─────────────────────────────────────────── */
+
+.nexus-agent-plan-wizard {
+  width: min(880px, 100%);
+}
+
+.nexus-agent-plan-wizard-intro p {
+  margin-bottom: 14px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.nexus-agent-plan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.nexus-agent-plan-field textarea {
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.nexus-agent-plan-list {
+  margin-bottom: 14px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.nexus-agent-plan-list ul {
+  margin: 6px 0 0 18px;
+  color: var(--color-text-secondary);
+}
+
+.nexus-agent-plan-rules ul {
+  color: #fbbf24;
+}
+
+.nexus-agent-plan-phase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 0;
+  list-style: none;
+}
+
+.nexus-agent-plan-phase-list li {
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-agent-plan-phase-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.nexus-agent-plan-phase-list label input {
+  width: auto;
+}
+
+.nexus-agent-plan-phase-list p {
+  margin: 4px 0 0 26px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.nexus-agent-plan-wizard-review > p {
+  margin-bottom: 12px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.nexus-agent-plan-wizard-done ul {
+  margin: 10px 0 0 18px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.nexus-plan-task-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.nexus-plan-task-tree-phase > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nexus-plan-task-tree-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nexus-plan-task-tree-node {
+  padding: 8px 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-plan-task-tree-node.depth-2,
+.nexus-plan-task-tree-node.depth-3 {
+  margin-left: 20px;
+  margin-top: 8px;
+}
+
+.nexus-plan-task-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nexus-plan-task-tree-toggle,
+.nexus-plan-task-tree-toggle-spacer {
+  width: 18px;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.nexus-plan-task-tree-row input[type='checkbox'] {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.nexus-plan-task-tree-code {
+  padding: 1px 6px;
+  color: var(--color-text-muted);
+  background: rgb(255 255 255 / 6%);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  flex: 0 0 auto;
+}
+
+.nexus-plan-task-tree-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.nexus-plan-task-tree-row select {
+  width: 105px;
+  flex: 0 0 auto;
+}
+
+.nexus-plan-task-tree-reliance {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.nexus-plan-task-tree-chip {
+  padding: 1px 6px;
+  color: #bfdbfe;
+  background: rgb(37 99 235 / 12%);
+  border: 1px solid rgb(59 130 246 / 28%);
+  border-radius: var(--radius-sm);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.nexus-plan-task-tree-task {
+  width: 100%;
+  margin-top: 6px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  resize: vertical;
+}
+
+.nexus-plan-task-tree-children {
+  margin-top: 8px;
+}
+
+.nexus-planning-verification {
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-verification > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nexus-planning-verification > header > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nexus-planning-verification-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  background: rgb(255 255 255 / 8%);
+  color: var(--color-text-muted);
+}
+
+.nexus-planning-verification-badge.status-passed {
+  color: #4ade80;
+  background: rgb(34 197 94 / 14%);
+}
+
+.nexus-planning-verification-badge.status-failed,
+.nexus-planning-verification-badge.status-needs-rework {
+  color: #f87171;
+  background: rgb(239 68 68 / 14%);
+}
+
+.nexus-planning-verification-badge.status-pending {
+  color: #facc15;
+  background: rgb(250 204 21 / 14%);
+}
+
+.nexus-planning-verification p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.nexus-planning-verification-finding {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.nexus-planning-verification-finding ul {
+  margin: 6px 0 0 18px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.nexus-planning-verification-finding footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+}
+
+.nexus-planning-verification-finding footer span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.nexus-planning-verification-finding footer div {
+  display: flex;
+  gap: 6px;
+}

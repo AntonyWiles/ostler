@@ -60,6 +60,14 @@ export interface PlanningReadinessReport {
 export type PlanningPriority = 'low' | 'medium' | 'high' | 'critical'
 export type PlanningWorkItemOrigin = 'human' | 'ai-approved' | 'imported'
 
+export type PlanningVerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'passed'
+  | 'failed'
+  | 'needs-rework'
+export type PlanningVerifiedBy = 'human' | 'ai-review'
+
 export interface PlanningGoal {
   id: string
   projectId: string
@@ -103,6 +111,18 @@ export interface PlanningWorkItem {
   rating: number
   /** Free-text answers from the "why this rating?" reflection prompt. */
   ratingNote: string
+  /** Nesting parent for agent-plan-split subtasks (depth <= 3). Null for top-level items. */
+  parentWorkItemId: string | null
+  /** Human-readable agent-plan-split identity, e.g. "B4" or "B4.1.1". Empty for non-plan items. */
+  taskCode: string
+  /** The phase code this item belongs to, e.g. "B". Empty for non-plan items. */
+  phaseCode: string
+  /** The phase label this item belongs to. Empty for non-plan items. */
+  phaseName: string
+  verificationStatus: PlanningVerificationStatus
+  verifiedBy: PlanningVerifiedBy | null
+  verifiedAt: number | null
+  verificationNotes: string
   createdAt: number
   updatedAt: number
 }
@@ -140,6 +160,10 @@ export interface CreatePlanningWorkItemInput {
   dependencyIds?: string[]
   targetDate?: string | null
   autoQueue?: boolean
+  parentWorkItemId?: string | null
+  taskCode?: string
+  phaseCode?: string
+  phaseName?: string
 }
 
 export type UpdatePlanningWorkItemInput = Partial<
@@ -159,6 +183,13 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'ratingNote'
   >
 >
+
+/** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. Nothing else is touched. */
+export interface UpdatePlanningVerificationInput {
+  verificationStatus: PlanningVerificationStatus
+  verifiedBy: PlanningVerifiedBy
+  verificationNotes?: string
+}
 
 /** Optional per-project, per-column WIP limits for the Kanban board. Advisory only — never enforced as a hard gate. */
 export type PlanningWipLimits = Partial<Record<PlanningWorkItemStatus, number>>
@@ -474,6 +505,127 @@ export interface AgentConversationState {
   lastImportedAt: number | null
   latestReport: AgentConversationReport | null
   reportHistory: AgentConversationReportHistory[]
+}
+
+// ─── Agent Plan & Split workflow ────────────────────────────────────────────
+
+export type PlanningBlockerStatus = 'open' | 'resolved'
+export type PlanningBlockerReportedBy = 'agent' | 'human' | 'ai-review'
+
+export interface PlanningBlocker {
+  id: string
+  workItemId: string
+  description: string
+  reportedBy: PlanningBlockerReportedBy
+  reportedAt: number
+  status: PlanningBlockerStatus
+  resolutionOptions: string[]
+  resolutionChoice: string | null
+  resolutionNote: string
+  resolvedAt: number | null
+  resolvedBy: string | null
+}
+
+/** A blocker joined with the work item it's attached to, for the overview panel. */
+export interface PlanningBlockerWithWorkItem extends PlanningBlocker {
+  workItemTitle: string
+  workItemCode: string
+}
+
+export interface AIMasterPlanDraft {
+  schemaVersion: 1
+  promptVersion: 1
+  draftId: string
+  projectId: string
+  goalId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  summary: string
+  auditFindings: string[]
+  nonNegotiableRules: string[]
+  phases: { code: string; name: string; objective: string }[]
+  assumptions: string[]
+  warnings: string[]
+}
+
+/** Human-edited selection from a persisted master-plan draft. */
+export interface AIMasterPlanApproval {
+  summary: string
+  auditFindings: string[]
+  nonNegotiableRules: string[]
+  phases: { code: string; name: string; objective: string; included: boolean }[]
+}
+
+export interface AIPlanTaskNode {
+  /** "B4", "B4.1", "B4.1.1" — assigned at parse time by array position, never by the model. */
+  code: string
+  depth: 1 | 2 | 3
+  title: string
+  context: string
+  task: string
+  constraints: string[]
+  acceptanceCriteria: string[]
+  outOfScope: string[]
+  /** Codes of other tasks in this draft that must be Done first. */
+  reliesOn: string[]
+  priority: PlanningPriority
+  rationale: string
+  evidence: string[]
+  subtasks: AIPlanTaskNode[]
+}
+
+export interface AITaskSplitDraft {
+  schemaVersion: 1
+  promptVersion: 1
+  draftId: string
+  projectId: string
+  goalId: string
+  masterPlanDraftId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[]
+}
+
+/** Human-edited selection from a persisted task-split draft. Flat by code; tree shape is rebuilt server-side. */
+export interface AITaskSplitNodeApproval {
+  code: string
+  included: boolean
+  title: string
+  context: string
+  task: string
+  constraints: string[]
+  acceptanceCriteria: string[]
+  outOfScope: string[]
+  reliesOn: string[]
+  priority: PlanningPriority
+}
+
+export interface AITaskSplitApproval {
+  phases: { code: string; name: string }[]
+  nodes: AITaskSplitNodeApproval[]
+}
+
+export interface TaskStatusReviewItem {
+  workItemId: string
+  claimedStatus: string
+  evidenceAssessment: string
+  concerns: string[]
+  recommendedVerification: PlanningVerificationStatus
+  confidence: 'low' | 'medium' | 'high'
+}
+
+/** Output of the read-only second-AI-session auditor. Never writable beyond the four verification columns. */
+export interface TaskStatusReviewDraft {
+  schemaVersion: 1
+  promptVersion: 1
+  draftId: string
+  projectId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  items: TaskStatusReviewItem[]
 }
 
 export interface AIWorkItemImprovement {

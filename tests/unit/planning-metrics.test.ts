@@ -19,6 +19,14 @@ const item: PlanningWorkItem = {
   autoQueue: false,
   rating: 0,
   ratingNote: '',
+  parentWorkItemId: null,
+  taskCode: '',
+  phaseCode: '',
+  phaseName: '',
+  verificationStatus: 'unverified',
+  verifiedBy: null,
+  verifiedAt: null,
+  verificationNotes: '',
   createdAt: 0,
   updatedAt: 20_000
 }

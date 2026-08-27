@@ -30,6 +30,14 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                 >
                   {ws.busy ? 'Working…' : 'Break down with AI'}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={ws.busy}
+                  onClick={() => ws.openAgentPlanWizard(goal)}
+                >
+                  Agent plan &amp; split
+                </button>
                 <select
                   aria-label={`Goal status ${goal.title}`}
                   value={goal.status}

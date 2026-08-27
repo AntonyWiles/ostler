@@ -29,6 +29,14 @@ function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkI
     autoQueue: false,
     rating: 0,
     ratingNote: '',
+    parentWorkItemId: null,
+    taskCode: '',
+    phaseCode: '',
+    phaseName: '',
+    verificationStatus: 'unverified',
+    verifiedBy: null,
+    verifiedAt: null,
+    verificationNotes: '',
     createdAt: Date.now(),
     updatedAt: Date.now()
   }
