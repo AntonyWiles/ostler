@@ -40,6 +40,7 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       projectId: 'proj-harness-test',
       enabled: false,
       maxConcurrentEmbeddedSessions: 1,
+      aiOverrideEnabled: false,
       defaultProvider: 'openai',
       defaultModel: 'gpt-4o'
     }
@@ -51,6 +52,7 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       projectId: 'proj-harness-test',
       enabled: true,
       maxConcurrentEmbeddedSessions: 2,
+      aiOverrideEnabled: true,
       defaultProvider: 'anthropic',
       defaultModel: 'claude-3-5-sonnet-20240620'
     }
@@ -82,6 +84,9 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
     )
 
     expect(screen.getByText('Auto-dispatch settings')).toBeInTheDocument()
+    expect(screen.getByText('Use Settings → AI')).toBeInTheDocument()
+    expect(screen.getByLabelText('Project auto-dispatch provider override')).toBeDisabled()
+    expect(screen.getByLabelText('Project auto-dispatch model override')).toBeDisabled()
     await waitFor(() => {
       expect(getAutoDispatchMock).toHaveBeenCalledWith('proj-harness-test')
     })
@@ -114,7 +119,9 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
     const concurrencyInput = screen.getByLabelText('Max concurrent embedded sessions')
     fireEvent.change(concurrencyInput, { target: { value: '2' } })
 
-    const providerSelect = screen.getByLabelText('Default auto-dispatch provider')
+    fireEvent.click(screen.getByLabelText('Override AI provider and model for this project'))
+
+    const providerSelect = screen.getByLabelText('Project auto-dispatch provider override')
     fireEvent.change(providerSelect, { target: { value: 'anthropic' } })
 
     const saveButton = screen.getByRole('button', { name: /save auto-dispatch settings/i })
@@ -124,6 +131,7 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       expect(updateAutoDispatchMock).toHaveBeenCalledWith('proj-harness-test', {
         enabled: true,
         maxConcurrentEmbeddedSessions: 2,
+        aiOverrideEnabled: true,
         defaultProvider: 'anthropic',
         defaultModel: 'claude-3-5-sonnet-20240620'
       })

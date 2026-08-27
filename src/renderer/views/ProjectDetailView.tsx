@@ -5,7 +5,6 @@ import { buildHarnessBaseUrl, isHarnessPort } from '../lib/harness-url'
 import { useProjectDetailData } from '../hooks/useProjectDetailData'
 import { useProjectPlanningTasks } from '../hooks/useProjectPlanningTasks'
 import { AgentTaskMenuState, CodeWorkspaceRoot, ProjectDetailTab } from './project-detail/types'
-import { ProjectDetailHeader } from './project-detail/ProjectDetailHeader'
 import { ProjectDetailTabsNav } from './project-detail/ProjectDetailTabsNav'
 import { OverviewPanel, OverviewRightColumn } from './project-detail/OverviewPanel'
 import { CodePanel } from './project-detail/CodePanel'
@@ -459,13 +458,6 @@ export function ProjectDetailView() {
 
   return (
     <div className="nexus-project-detail">
-      <ProjectDetailHeader
-        id={id!}
-        project={project}
-        setProject={setProject}
-        refreshProjects={refreshProjects}
-      />
-
       <ProjectDetailTabsNav
         activeTab={activeTab}
         selectTab={selectTab}

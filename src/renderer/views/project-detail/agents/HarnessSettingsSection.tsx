@@ -44,6 +44,7 @@ export function HarnessSettingsSection({
 
   const [autoDispatchEnabled, setAutoDispatchEnabled] = useState(false)
   const [autoDispatchConcurrency, setAutoDispatchConcurrency] = useState(1)
+  const [autoDispatchAiOverrideEnabled, setAutoDispatchAiOverrideEnabled] = useState(false)
   const [autoDispatchProvider, setAutoDispatchProvider] = useState('openai')
   const [autoDispatchModel, setAutoDispatchModel] = useState('gpt-4o')
   const [autoDispatchSaving, setAutoDispatchSaving] = useState(false)
@@ -55,6 +56,7 @@ export function HarnessSettingsSection({
       if (res.ok) {
         setAutoDispatchEnabled(res.value.enabled)
         setAutoDispatchConcurrency(Math.max(1, res.value.maxConcurrentEmbeddedSessions || 1))
+        setAutoDispatchAiOverrideEnabled(res.value.aiOverrideEnabled)
         setAutoDispatchProvider(res.value.defaultProvider || 'openai')
         setAutoDispatchModel(res.value.defaultModel || 'gpt-4o')
       }
@@ -149,11 +151,36 @@ export function HarnessSettingsSection({
           <label
             style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
           >
-            <span>Default Provider</span>
+            <span>Project AI Override</span>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              <input
+                type="checkbox"
+                aria-label="Override AI provider and model for this project"
+                checked={autoDispatchAiOverrideEnabled}
+                disabled={harnessBusy || autoDispatchSaving}
+                onChange={(e) => setAutoDispatchAiOverrideEnabled(e.target.checked)}
+              />
+              <span>
+                {autoDispatchAiOverrideEnabled ? 'Override enabled' : 'Use Settings → AI'}
+              </span>
+            </label>
+          </label>
+
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Override Provider</span>
             <select
-              aria-label="Default auto-dispatch provider"
+              aria-label="Project auto-dispatch provider override"
               value={autoDispatchProvider}
-              disabled={harnessBusy || autoDispatchSaving}
+              disabled={harnessBusy || autoDispatchSaving || !autoDispatchAiOverrideEnabled}
               onChange={(e) => {
                 const nextProvider = e.target.value
                 setAutoDispatchProvider(nextProvider)
@@ -173,17 +200,23 @@ export function HarnessSettingsSection({
           <label
             style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
           >
-            <span>Default Model</span>
+            <span>Override Model</span>
             <input
               type="text"
-              aria-label="Default auto-dispatch model"
+              aria-label="Project auto-dispatch model override"
               value={autoDispatchModel}
               placeholder="e.g. gpt-4o"
-              disabled={harnessBusy || autoDispatchSaving}
+              disabled={harnessBusy || autoDispatchSaving || !autoDispatchAiOverrideEnabled}
               onChange={(e) => setAutoDispatchModel(e.target.value)}
             />
           </label>
         </div>
+
+        <p className="nexus-project-detail-harness-help" style={{ margin: '0 0 12px' }}>
+          Provider and model normally inherit from <strong>Settings → AI</strong>. Enable the
+          project override only when this project needs a different provider or model; credentials
+          and endpoint configuration still come from Settings → AI.
+        </p>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }}>
           <button
@@ -197,6 +230,7 @@ export function HarnessSettingsSection({
                 const res = await window.nexusAPI.updateProjectAutoDispatchConfig(id, {
                   enabled: autoDispatchEnabled,
                   maxConcurrentEmbeddedSessions: autoDispatchEnabled ? autoDispatchConcurrency : 0,
+                  aiOverrideEnabled: autoDispatchAiOverrideEnabled,
                   defaultProvider: autoDispatchProvider,
                   defaultModel: autoDispatchModel.trim()
                 })

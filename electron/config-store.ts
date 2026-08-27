@@ -336,6 +336,7 @@ export class ConfigStore {
       projectId: project.id,
       enabled: project.autoDispatch?.enabled ?? false,
       maxConcurrentEmbeddedSessions: project.autoDispatch?.maxConcurrentEmbeddedSessions ?? 0,
+      aiOverrideEnabled: project.autoDispatch?.aiOverrideEnabled ?? false,
       defaultProvider: project.autoDispatch?.defaultProvider ?? '',
       defaultModel: project.autoDispatch?.defaultModel ?? ''
     }
@@ -357,6 +358,10 @@ export class ConfigStore {
         updates.maxConcurrentEmbeddedSessions !== undefined
           ? Math.max(0, Math.floor(updates.maxConcurrentEmbeddedSessions))
           : current.maxConcurrentEmbeddedSessions,
+      aiOverrideEnabled:
+        updates.aiOverrideEnabled !== undefined
+          ? Boolean(updates.aiOverrideEnabled)
+          : current.aiOverrideEnabled,
       defaultProvider:
         updates.defaultProvider !== undefined
           ? String(updates.defaultProvider).trim()

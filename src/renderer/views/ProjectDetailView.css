@@ -18,17 +18,6 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
-.nexus-project-detail-header {
-  box-sizing: border-box;
-  min-width: 0;
-  width: 100%;
-  margin-bottom: 16px;
-  background-color: var(--bg-secondary, #252526);
-  padding: 14px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color, #333);
-}
-
 .nexus-project-detail-tabs {
   align-items: center;
   box-sizing: border-box;
@@ -93,115 +82,6 @@
   margin: 5px 0 0;
   color: var(--text-secondary, #a0a0a0);
   font-size: 0.9rem;
-}
-
-.nexus-project-detail-title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.nexus-project-detail-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.nexus-project-detail-title-row h1 {
-  margin: 0;
-  font-size: 1.8rem;
-  font-weight: 600;
-}
-
-.nexus-project-detail-badges {
-  display: flex;
-  gap: 8px;
-  margin-left: 12px;
-}
-
-.nexus-project-detail-badge {
-  background-color: var(--bg-input, #3c3c3c);
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-  color: var(--text-secondary, #a0a0a0);
-}
-
-.nexus-project-detail-path {
-  font-family: monospace;
-  font-size: 0.9rem;
-  color: var(--accent-color, #3b82f6);
-  margin-bottom: 16px;
-  cursor: pointer;
-  display: inline-block;
-}
-
-.nexus-project-detail-path:hover {
-  text-decoration: underline;
-}
-
-.nexus-project-detail-notes {
-  margin-top: 16px;
-}
-
-.nexus-project-detail-notes-display {
-  padding: 12px;
-  background-color: var(--bg-input, #3c3c3c);
-  border-radius: 6px;
-  cursor: pointer;
-  min-height: 60px;
-  border: 1px solid transparent;
-  transition: border-color 0.2s;
-}
-
-.nexus-project-detail-notes-display:hover {
-  border-color: var(--border-color, #555);
-}
-
-.nexus-project-detail-notes-display p {
-  margin: 0;
-  white-space: pre-wrap;
-  font-size: 0.95rem;
-}
-
-.nexus-project-detail-empty-notes {
-  color: var(--text-muted, #777);
-  font-style: italic;
-}
-
-.nexus-project-detail-notes-edit textarea {
-  width: 100%;
-  height: 100px;
-  background-color: var(--bg-primary, #1e1e1e);
-  border: 1px solid var(--accent-color, #3b82f6);
-  color: var(--text-primary, #e0e0e0);
-  padding: 12px;
-  border-radius: 6px;
-  resize: vertical;
-  margin-bottom: 12px;
-  font-family: inherit;
-}
-
-.nexus-project-detail-notes-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.nexus-project-detail-notes-actions button {
-  padding: 6px 16px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color, #555);
-  background-color: var(--bg-input, #3c3c3c);
-  color: var(--text-primary, #e0e0e0);
-  cursor: pointer;
-}
-
-.nexus-project-detail-notes-actions .nexus-project-detail-btn-primary {
-  background-color: var(--accent-color, #3b82f6);
-  border-color: var(--accent-color, #3b82f6);
-  color: white;
 }
 
 /* Grid Layout */
@@ -2229,7 +2109,6 @@
 }
 
 @container project-detail (max-width: 900px) {
-  .nexus-project-detail-title-row,
   .nexus-project-detail .nexus-knowledge-toolbar,
   .nexus-execution-queue-header,
   .nexus-project-detail .nexus-private-workspace header,
@@ -2238,22 +2117,11 @@
     flex-wrap: wrap;
   }
 
-  .nexus-project-detail-badges {
-    flex-wrap: wrap;
-    margin-left: 0;
-  }
-
-  .nexus-project-detail-path,
-  .nexus-project-detail-header,
   .nexus-project-detail-card,
   .nexus-project-detail-column,
   .nexus-project-detail-column > * {
     min-width: 0;
     max-width: 100%;
-  }
-
-  .nexus-project-detail-path {
-    overflow-wrap: anywhere;
   }
 
   .nexus-project-task-summary,
@@ -2311,7 +2179,6 @@
 }
 
 @container project-detail (max-width: 640px) {
-  .nexus-project-detail-title-row,
   .nexus-execution-queue-header,
   .nexus-execution-queue-toolbar,
   .nexus-project-task-toolbar,
@@ -2320,11 +2187,6 @@
   .nexus-project-detail .nexus-project-notes-chat-input {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .nexus-project-detail-title-row h1 {
-    font-size: 1.45rem;
-    overflow-wrap: anywhere;
   }
 
   .nexus-project-detail-tabs {

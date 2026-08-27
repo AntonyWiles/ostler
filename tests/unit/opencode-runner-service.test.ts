@@ -7,7 +7,8 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import {
   DEFAULT_OPENCODE_RUNNER_DEPS,
-  OpenCodeRunnerService
+  OpenCodeRunnerService,
+  resolveOpenCodeTarget
 } from '../../electron/services/opencode-runner-service'
 import {
   isPathWithinSlot,
@@ -108,6 +109,30 @@ describe('opencode-runner-service.ts', () => {
       expect(() => assertPathWithinSlot(slot, '../../secret.txt', 'write')).toThrow(
         /Nexus defense-in-depth: write execution outside workspace slot is blocked/
       )
+    })
+  })
+
+  it('uses a project provider/model only when its explicit override is enabled', () => {
+    config.ai.provider = 'openai'
+    config.ai.model = 'gpt-global'
+    project.autoDispatch = {
+      projectId: project.id,
+      enabled: true,
+      maxConcurrentEmbeddedSessions: 2,
+      aiOverrideEnabled: false,
+      defaultProvider: 'anthropic',
+      defaultModel: 'claude-project'
+    }
+
+    expect(resolveOpenCodeTarget(config, project)).toMatchObject({
+      providerID: 'openai',
+      modelID: 'gpt-global'
+    })
+
+    project.autoDispatch.aiOverrideEnabled = true
+    expect(resolveOpenCodeTarget(config, project)).toMatchObject({
+      providerID: 'anthropic',
+      modelID: 'claude-project'
     })
   })
 

@@ -171,6 +171,8 @@ export interface ProjectAutoDispatchConfig {
   projectId: string
   enabled: boolean
   maxConcurrentEmbeddedSessions: number
+  /** Use this project's provider/model instead of the global Settings > AI selection. */
+  aiOverrideEnabled: boolean
   defaultProvider: string
   defaultModel: string
 }

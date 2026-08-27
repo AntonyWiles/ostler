@@ -50,16 +50,27 @@ const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> =
   google: 'GOOGLE_GENERATIVE_AI_API_KEY'
 }
 
-function resolveOpenCodeTarget(config: NexusConfig): { providerID: string; modelID: string } {
-  switch (config.ai.provider) {
+export function resolveOpenCodeTarget(
+  config: NexusConfig,
+  project: WatchedProject
+): { providerID: string; modelID: string; provider: NexusConfig['ai']['provider'] } {
+  const override = project.autoDispatch
+  const provider =
+    override?.aiOverrideEnabled && override.defaultProvider
+      ? (override.defaultProvider as NexusConfig['ai']['provider'])
+      : config.ai.provider
+  const model =
+    override?.aiOverrideEnabled && override.defaultModel ? override.defaultModel : config.ai.model
+
+  switch (provider) {
     case 'openai':
-      return { providerID: 'openai', modelID: config.ai.model }
+      return { providerID: 'openai', modelID: model, provider }
     case 'anthropic':
-      return { providerID: 'anthropic', modelID: config.ai.model }
+      return { providerID: 'anthropic', modelID: model, provider }
     case 'google':
-      return { providerID: 'google', modelID: config.ai.model }
+      return { providerID: 'google', modelID: model, provider }
     default:
-      return { providerID: 'opencode-go', modelID: 'hy3-free' }
+      return { providerID: 'opencode-go', modelID: model || 'hy3-free', provider }
   }
 }
 
@@ -712,13 +723,14 @@ export class OpenCodeRunnerService {
     }
 
     const config = this.getConfig()
-    const providerEnvVar = PROVIDER_ENV_VAR[config.ai.provider]
+    const target = resolveOpenCodeTarget(config, project)
+    const providerEnvVar = PROVIDER_ENV_VAR[target.provider]
     const apiKey = getRuntimeApiKey(config)
     if (providerEnvVar && apiKey) {
       environment[providerEnvVar] = apiKey
     }
     this.log(
-      `${session.id}: provider=${config.ai.provider} envVar=${providerEnvVar ?? '(none)'} apiKeyPresent=${Boolean(apiKey)}`
+      `${session.id}: provider=${target.provider} envVar=${providerEnvVar ?? '(none)'} apiKeyPresent=${Boolean(apiKey)} projectOverride=${Boolean(project.autoDispatch?.aiOverrideEnabled)}`
     )
 
     const { pid } = await this.deps.launch(
@@ -769,7 +781,6 @@ export class OpenCodeRunnerService {
 
       this.syncSessionRuntimeStats(running)
 
-      const target = resolveOpenCodeTarget(config)
       this.log(
         `${session.id}: sending initial task message (providerID=${target.providerID}, modelID=${target.modelID})`
       )

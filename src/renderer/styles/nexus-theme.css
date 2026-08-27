@@ -129,7 +129,6 @@ body,
 }
 
 .dashboard-header h1,
-.nexus-project-detail-title-row h1,
 .nexus-settings-header h1,
 .nexus-chat-header h2 {
   font-size: 22px;
@@ -140,7 +139,6 @@ body,
 /* Planning-style panels and cards */
 .nexus-project-card,
 .activity-container,
-.nexus-project-detail-header,
 .nexus-project-detail-section,
 .nexus-project-detail-card,
 .nexus-settings-project-item,
