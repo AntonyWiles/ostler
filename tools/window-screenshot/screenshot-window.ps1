@@ -24,11 +24,25 @@
   pixel picked out of the screenshot can be passed straight to -X/-Y
   there unchanged.
 
-  Caveat: some apps stop rendering their content while minimized or fully
-  occluded, in which case the capture may come back blank regardless of
+  Minimized windows: a minimized window's client area collapses to
+  effectively nothing (Windows reports a tiny rect, commonly 160x28), so
+  there's no content for PrintWindow to capture. When the resolved window
+  is minimized, this script automatically restores it with
+  ShowWindow(SW_SHOWNOACTIVATE) before capturing -- this un-minimizes the
+  window (it becomes visible again, on top of its own place in the
+  z-order) but does NOT activate it, steal focus, or make it the
+  foreground window, so your own keyboard/mouse focus stays exactly where
+  it was. Pass -NoAutoRestore to disable this and capture the collapsed
+  rect as-is instead. There is no way to screenshot real content from a
+  minimized window without un-minimizing it first -- that's a Windows
+  limitation, not a tool one.
+
+  Caveat: some apps stop rendering their content while fully occluded,
+  in which case the capture may come back blank regardless of
   PW_RENDERFULLCONTENT. Verified working against a real Electron app,
-  both in the foreground and fully covered by another window; not
-  exhaustively tested against every kind of app.
+  both in the foreground and fully covered by another window, and after
+  being auto-restored from minimized; not exhaustively tested against
+  every kind of app.
 .PARAMETER Title
   Substring to match against a running process's main window title.
   Ignored if -ProcessId is given.
@@ -50,6 +64,11 @@
   After saving the screenshot, terminate the matched process (Stop-Process
   -Force) instead of leaving it open. Has no effect when no window was
   matched (e.g. a -Title full-screen fallback).
+.PARAMETER NoAutoRestore
+  Don't auto-restore a minimized window before capturing. Without this
+  switch, a minimized window is un-minimized (without stealing focus) so
+  there's real content to capture; with it, a minimized window is
+  captured as-is, which typically yields a near-empty image.
 .EXAMPLE
   # First call: find by title, leave the app open, note the ProcessId line.
   powershell -ExecutionPolicy Bypass -File screenshot-window.ps1 -Title "Nexus Dashboard"
@@ -69,7 +88,8 @@ param(
   [int]$ProcessId,
   [string]$Out,
   [switch]$RequireWindow,
-  [switch]$CloseAfter
+  [switch]$CloseAfter,
+  [switch]$NoAutoRestore
 )
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -80,12 +100,18 @@ using System.Runtime.InteropServices;
 public class WindowScreenshotWin32 {
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 "@
 
 $PW_CLIENTONLY = 0x1
 $PW_RENDERFULLCONTENT = 0x2
+# Restores/shows a window without activating it or making it the
+# foreground window -- this is what lets a minimized window be
+# un-minimized without stealing the user's focus.
+$SW_SHOWNOACTIVATE = 4
 
 $targetProcess = $null
 
@@ -117,6 +143,14 @@ if ($ProcessId) {
 $bitmap = $null
 if ($targetProcess) {
   $handle = $targetProcess.MainWindowHandle
+
+  if (-not $NoAutoRestore -and [WindowScreenshotWin32]::IsIconic($handle)) {
+    # Un-minimize without activating: the window becomes visible/rendered
+    # again but focus and the foreground window are left untouched.
+    [WindowScreenshotWin32]::ShowWindow($handle, $SW_SHOWNOACTIVATE) | Out-Null
+    Start-Sleep -Milliseconds 250
+  }
+
   $clientRect = New-Object WindowScreenshotWin32+RECT
   [WindowScreenshotWin32]::GetClientRect($handle, [ref]$clientRect) | Out-Null
   $width = $clientRect.Right

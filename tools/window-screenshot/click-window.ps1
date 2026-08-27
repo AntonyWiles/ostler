@@ -25,6 +25,17 @@
   MapWindowPoints) before posting, the same way real input would be
   dispatched.
 
+  Minimized windows: a minimized window's client area collapses to
+  effectively nothing, so an X/Y picked from a normal-sized screenshot
+  wouldn't land anywhere meaningful. When the resolved window is
+  minimized, this script automatically restores it with
+  ShowWindow(SW_SHOWNOACTIVATE) before clicking -- this un-minimizes the
+  window but does NOT activate it, steal focus, or make it the
+  foreground window, so your own keyboard/mouse focus stays exactly
+  where it was. Pass -NoAutoRestore to disable this. Same rule as
+  screenshot-window.ps1 -- use that script first to get real,
+  post-restore coordinates for a window that might be minimized.
+
   Caveat: some controls expect a preceding WM_MOUSEMOVE, WM_SETCURSOR, or
   window-activation message before they'll react to a posted click.
   Verified working end-to-end against a real Electron app's UI (sidebar
@@ -44,6 +55,10 @@
   Send a right-click instead of a left-click.
 .PARAMETER DoubleClick
   Send two clicks in quick succession instead of one.
+.PARAMETER NoAutoRestore
+  Don't auto-restore a minimized window before clicking. Without this
+  switch, a minimized window is un-minimized (without stealing focus)
+  first, since clicking into a collapsed client area is meaningless.
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File click-window.ps1 -ProcessId 12345 -X 120 -Y 260
 .OUTPUTS
@@ -58,7 +73,8 @@ param(
   [Parameter(Mandatory = $true)][int]$X,
   [Parameter(Mandatory = $true)][int]$Y,
   [switch]$RightClick,
-  [switch]$DoubleClick
+  [switch]$DoubleClick,
+  [switch]$NoAutoRestore
 )
 
 Add-Type @"
@@ -70,8 +86,15 @@ public class ClickWindowWin32 {
   [DllImport("user32.dll")] public static extern IntPtr ChildWindowFromPointEx(IntPtr hwndParent, POINT pt, uint uFlags);
   [DllImport("user32.dll")] public static extern int MapWindowPoints(IntPtr hWndFrom, IntPtr hWndTo, ref POINT lpPoints, uint cPoints);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 }
 "@
+
+# Restores/shows a window without activating it or making it the
+# foreground window -- lets a minimized window be un-minimized without
+# stealing the user's focus.
+$SW_SHOWNOACTIVATE = 4
 
 $targetProcess = $null
 
@@ -99,12 +122,17 @@ if ($ProcessId) {
   exit 1
 }
 
+$handle = $targetProcess.MainWindowHandle
+if (-not $NoAutoRestore -and [ClickWindowWin32]::IsIconic($handle)) {
+  [ClickWindowWin32]::ShowWindow($handle, $SW_SHOWNOACTIVATE) | Out-Null
+  Start-Sleep -Milliseconds 250
+}
+
 # Walk down to the actual child window under (X, Y) -- Chromium/Electron
 # (and many native apps) route input to a nested child, not the top-level
 # frame -- remapping the point into that child's own coordinate space at
 # each step so the final PostMessage lands correctly.
 $CWP_SKIPINVISIBLE = 0x1
-$handle = $targetProcess.MainWindowHandle
 $point = New-Object ClickWindowWin32+POINT
 $point.X = $X
 $point.Y = $Y
