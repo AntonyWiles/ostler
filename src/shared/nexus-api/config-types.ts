@@ -35,8 +35,6 @@ export interface NexusConfig {
     timelineMaxEvents: number
     /** Whether Enter alone sends AI chat messages, or Ctrl/Cmd+Enter is required. */
     sendMessageOn: 'enter' | 'ctrlEnter'
-    /** Whether the 0-5 star task rating control is shown on task rows. */
-    starRatingsEnabled: boolean
   }
   notifications: {
     enabled: boolean
@@ -132,8 +130,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     sidebarWidth: 240,
     refreshIntervalMs: 2000,
     timelineMaxEvents: 10000,
-    sendMessageOn: 'ctrlEnter',
-    starRatingsEnabled: true
+    sendMessageOn: 'ctrlEnter'
   },
   notifications: {
     enabled: true,

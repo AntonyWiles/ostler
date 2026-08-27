@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import {
   AINextTasksDraft,
   HarnessProjectState,
@@ -10,7 +10,7 @@ import {
   WatchedProject
 } from '@shared/nexus-api'
 import { AgentTaskMenuState, NextTaskReviewItem, PROJECT_TASK_STATUSES } from '../types'
-import { TaskRatingReflectionModal } from './TaskRatingReflectionModal'
+import { TaskReviewPanel } from './TaskReviewPanel'
 
 interface ProjectTasksCardProps {
   id: string
@@ -94,32 +94,8 @@ export function ProjectTasksCard({
   const [planningTaskFilter, setPlanningTaskFilter] = useState<PlanningWorkItemStatus | 'all'>(
     'all'
   )
-  const [starRatingsEnabled, setStarRatingsEnabled] = useState(true)
   const [collapsedTaskIds, setCollapsedTaskIds] = useState<Set<string>>(new Set())
-  const [planningTaskRatingFilter, setPlanningTaskRatingFilter] = useState<number | 'all'>('all')
-  const [planningTaskSortByRating, setPlanningTaskSortByRating] = useState(false)
-  const [ratingReflectionTask, setRatingReflectionTask] = useState<PlanningWorkItem | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    window.nexusAPI.getConfig().then((result) => {
-      if (!cancelled && result.ok)
-        setStarRatingsEnabled(result.value.ui?.starRatingsEnabled ?? true)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const rateTask = (task: PlanningWorkItem, rating: number) => {
-    void updatePlanningTask(task, { rating })
-    if (rating > 0 && rating <= 2) setRatingReflectionTask({ ...task, rating })
-  }
-
-  const clearTaskRating = (task: PlanningWorkItem) => {
-    if (task.rating === 0) return
-    void updatePlanningTask(task, { rating: 0 })
-  }
+  const [reviewingTask, setReviewingTask] = useState<PlanningWorkItem | null>(null)
 
   const createPlanningTask = async () => {
     if (!id || !planningTaskTitle.trim()) return
@@ -261,14 +237,12 @@ export function ProjectTasksCard({
       return (
         (planningTaskFilter === 'all' ||
           projectedPlanningTaskStatus(task) === planningTaskFilter) &&
-        (planningTaskRatingFilter === 'all' || task.rating === planningTaskRatingFilter) &&
         (!query ||
           task.title.toLowerCase().includes(query) ||
           task.description.toLowerCase().includes(query) ||
           task.labels.some((label) => label.toLowerCase().includes(query)))
       )
     })
-    .sort((a, b) => (planningTaskSortByRating ? b.rating - a.rating : 0))
 
   // Group the already-filtered list into a tree: a task whose real parent got
   // filtered out (or has none) becomes an effective root, so the visible
@@ -376,41 +350,14 @@ export function ProjectTasksCard({
             </button>
           </div>
           <div className="nexus-project-task-actions">
-            {starRatingsEnabled && (
-              <div
-                className="nexus-star-rating"
-                role="radiogroup"
-                aria-label={`Rate ${task.title}`}
-                title={
-                  task.rating > 0
-                    ? `${task.rating} star${task.rating === 1 ? '' : 's'} — double-click or right-click a star to clear`
-                    : 'Rate this task'
-                }
-              >
-                {[5, 4, 3, 2, 1].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={
-                      value <= task.rating ? 'nexus-star nexus-star--filled' : 'nexus-star'
-                    }
-                    aria-label={`Rate ${task.title} ${value} star${value === 1 ? '' : 's'}`}
-                    onClick={() => rateTask(task, value)}
-                    onDoubleClick={(event) => {
-                      event.stopPropagation()
-                      clearTaskRating(task)
-                    }}
-                    onContextMenu={(event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      clearTaskRating(task)
-                    }}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-            )}
+            <button
+              type="button"
+              className="btn-ai"
+              title="Have Nexus AI review this task's evidence and downstream impact"
+              onClick={() => setReviewingTask(task)}
+            >
+              Review
+            </button>
             <div className="nexus-agent-task-glyphs">
               {status === 'backlog' && !task.linkedHarnessTaskId && (
                 <button
@@ -488,34 +435,36 @@ export function ProjectTasksCard({
                 </option>
               ))}
             </select>
-            {task.status === 'ready' && !task.linkedHarnessTaskId && (
-              <button
-                type="button"
-                disabled={planningTaskBusy || !dependenciesComplete}
-                title={
-                  dependenciesComplete
-                    ? 'Create one linked harness task'
-                    : 'Complete dependencies before queuing'
-                }
-                onClick={() => void queuePlanningTask(task)}
-              >
-                Queue for agent
-              </button>
-            )}
-            {task.linkedHarnessTaskId && (
-              <>
-                {status === 'review' && (
-                  <button
-                    type="button"
-                    onClick={() => reviewWorkspaceForTask(task)}
-                    title="Review the finished agent workspace, then merge or discard it"
-                  >
-                    Review workspace
-                  </button>
-                )}
-                <span className="nexus-project-task-linked">Linked to execution</span>
-              </>
-            )}
+            <div className="nexus-project-task-tail">
+              {task.status === 'ready' && !task.linkedHarnessTaskId && (
+                <button
+                  type="button"
+                  disabled={planningTaskBusy || !dependenciesComplete}
+                  title={
+                    dependenciesComplete
+                      ? 'Create one linked harness task'
+                      : 'Complete dependencies before queuing'
+                  }
+                  onClick={() => void queuePlanningTask(task)}
+                >
+                  Queue for agent
+                </button>
+              )}
+              {task.linkedHarnessTaskId && (
+                <>
+                  {status === 'review' && (
+                    <button
+                      type="button"
+                      onClick={() => reviewWorkspaceForTask(task)}
+                      title="Review the finished agent workspace, then merge or discard it"
+                    >
+                      Review workspace
+                    </button>
+                  )}
+                  <span className="nexus-project-task-linked">Linked to execution</span>
+                </>
+              )}
+            </div>
           </div>
         </article>
         {!collapsed && children.length > 0 && (
@@ -654,35 +603,6 @@ export function ProjectTasksCard({
         <span>
           {filteredPlanningTasks.length} of {planningWorkItems.length} tasks
         </span>
-        {starRatingsEnabled && (
-          <>
-            <select
-              aria-label="Filter project tasks by rating"
-              value={planningTaskRatingFilter}
-              onChange={(event) =>
-                setPlanningTaskRatingFilter(
-                  event.target.value === 'all' ? 'all' : Number(event.target.value)
-                )
-              }
-            >
-              <option value="all">Any rating</option>
-              <option value="0">Unrated</option>
-              {[1, 2, 3, 4, 5].map((value) => (
-                <option key={value} value={value}>
-                  {'★'.repeat(value)} ({value})
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className={planningTaskSortByRating ? 'active' : ''}
-              onClick={() => setPlanningTaskSortByRating((current) => !current)}
-              title="Sort tasks by star rating, highest first"
-            >
-              Sort by rating
-            </button>
-          </>
-        )}
         {planningTaskFilter === 'backlog' && (
           <button
             type="button"
@@ -700,17 +620,12 @@ export function ProjectTasksCard({
               : `Queue ${eligibleBacklogTasks.length} backlog ${eligibleBacklogTasks.length === 1 ? 'task' : 'tasks'}`}
           </button>
         )}
-        {(planningTaskQuery ||
-          planningTaskFilter !== 'all' ||
-          planningTaskRatingFilter !== 'all' ||
-          planningTaskSortByRating) && (
+        {(planningTaskQuery || planningTaskFilter !== 'all') && (
           <button
             type="button"
             onClick={() => {
               setPlanningTaskQuery('')
               setPlanningTaskFilter('all')
-              setPlanningTaskRatingFilter('all')
-              setPlanningTaskSortByRating(false)
             }}
           >
             Clear
@@ -736,14 +651,18 @@ export function ProjectTasksCard({
           </div>
         )}
       </div>
-      {ratingReflectionTask && (
-        <TaskRatingReflectionModal
-          task={ratingReflectionTask}
-          onSkip={() => setRatingReflectionTask(null)}
-          onSave={(note) => {
-            const current = planningWorkItems.find((task) => task.id === ratingReflectionTask.id)
-            if (current) void updatePlanningTask(current, { ratingNote: note })
-            setRatingReflectionTask(null)
+      {reviewingTask && (
+        <TaskReviewPanel
+          task={reviewingTask}
+          planningWorkItems={planningWorkItems}
+          onClose={() => setReviewingTask(null)}
+          onWorkItemCreated={(workItem) => setPlanningWorkItems((current) => [workItem, ...current])}
+          onOpenWorkItem={(workItemId) => {
+            const target = planningWorkItems.find((candidate) => candidate.id === workItemId)
+            if (target) {
+              setReviewingTask(null)
+              openPlanningTask(target)
+            }
           }}
         />
       )}

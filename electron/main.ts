@@ -131,6 +131,7 @@ let aiPlanningService!: AIPlanningService
 let projectKnowledgeService!: ProjectKnowledgeService
 let agentConversationService!: AgentConversationService
 let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
+let taskReviewService!: import('./services/task-review-service').TaskReviewService
 let projectKnowledgeScanTimer: ReturnType<typeof setInterval> | null = null
 
 // Lazy-loaded AI service (needs mainWindow)
@@ -1208,6 +1209,69 @@ function registerHandlers(): void {
             taskDescription
           )
         }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  // --- AI Task Review ---
+  ipcMain.handle(IPC_CHANNELS.TASK_REVIEW_GET, async (_event, workItemId: string) => {
+    try {
+      const item = planningService.getWorkItem(workItemId)
+      return { ok: true, value: taskReviewService.getHistory(item.projectId, workItemId) }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.TASK_REVIEW_REFRESH,
+    async (_event, projectId: string, workItemId: string) => {
+      try {
+        const project = getProject(projectId)
+        const item = planningService.getWorkItem(workItemId)
+        if (item.projectId !== projectId) throw new Error('Work item does not belong to this project')
+        return { ok: true, value: await taskReviewService.refresh(project, item, 'manual') }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.TASK_REVIEW_ANNOTATE,
+    async (_event, reviewId: string, workItemId: string, humanComment: string) => {
+      try {
+        const item = planningService.getWorkItem(workItemId)
+        return {
+          ok: true,
+          value: taskReviewService.annotate(item.projectId, workItemId, reviewId, humanComment)
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.TASK_REVIEW_ACCEPT,
+    async (_event, reviewId: string, workItemId: string) => {
+      try {
+        const item = planningService.getWorkItem(workItemId)
+        return { ok: true, value: taskReviewService.accept(item.projectId, workItemId, reviewId) }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.TASK_REVIEW_DISMISS,
+    async (_event, reviewId: string, workItemId: string) => {
+      try {
+        const item = planningService.getWorkItem(workItemId)
+        return { ok: true, value: taskReviewService.dismiss(item.projectId, workItemId, reviewId) }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -3182,6 +3246,21 @@ app.whenReady().then(async () => {
           excerpt: content.slice(0, 1500)
         }))
     })
+  )
+  const { TaskReviewService } = await import('./services/task-review-service')
+  taskReviewService = new TaskReviewService(
+    dataDir,
+    database,
+    planningService,
+    harnessService,
+    () => configStore.get(),
+    (projectId) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'taskReview',
+        data: null
+      })
+    }
   )
   harnessHttpServer = new HarnessHttpServer(
     () => configStore.getProjects(),

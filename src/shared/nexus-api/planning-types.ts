@@ -103,10 +103,6 @@ export interface PlanningWorkItem {
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null
   autoQueue: boolean
-  /** User-set 0-5 star rating. 0 means unrated. Whole numbers only. */
-  rating: number
-  /** Free-text answers from the "why this rating?" reflection prompt. */
-  ratingNote: string
   /** Nesting parent for agent-plan-split subtasks (depth <= 3). Null for top-level items. */
   parentWorkItemId: string | null
   /** Human-readable agent-plan-split identity, e.g. "B4" or "B4.1.1". Empty for non-plan items. */
@@ -187,8 +183,6 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'dependencyIds'
     | 'targetDate'
     | 'autoQueue'
-    | 'rating'
-    | 'ratingNote'
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'
   >
@@ -653,4 +647,34 @@ export interface AIWorkItemImprovement {
   rationale: string
   assumptions: string[]
   warnings: string[]
+}
+
+// ─── AI Task Review ─────────────────────────────────────────────────────────
+
+/**
+ * A single async, AI-generated review of one work item: what happened while
+ * it was worked (backward evidence) and what it affects downstream (forward
+ * evidence), plus an optional proposal for a human to accept, comment on, or
+ * dismiss. Reviews are append-only history per work item - see
+ * AIStorageService's task-reviews namespace.
+ */
+export interface TaskReview {
+  id: string
+  workItemId: string
+  projectId: string
+  generatedAt: string
+  evidenceFingerprint: string
+  diagnosis: string
+  proposal: {
+    title: string
+    description: string
+    priority: PlanningPriority
+    acceptanceCriteria: string[]
+  } | null
+  downstreamEffects: { workItemId: string; workItemTitle: string; impact: string }[]
+  status: 'open' | 'accepted' | 'dismissed'
+  humanComment: string
+  error: string | null
+  /** Set once the proposal is accepted and a new work item is created from it. */
+  createdWorkItemId?: string | null
 }

@@ -27,8 +27,6 @@ function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkI
     origin: 'human',
     linkedHarnessTaskId: null,
     autoQueue: false,
-    rating: 0,
-    ratingNote: '',
     parentWorkItemId: null,
     taskCode: '',
     phaseCode: '',

@@ -148,6 +148,17 @@ const api: NexusAPI = {
       taskDescription
     ),
 
+  // --- AI Task Review ---
+  getTaskReviews: (workItemId) => ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_GET, workItemId),
+  refreshTaskReview: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_REFRESH, projectId, workItemId),
+  annotateTaskReview: (reviewId, workItemId, humanComment) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_ANNOTATE, reviewId, workItemId, humanComment),
+  acceptTaskReview: (reviewId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_ACCEPT, reviewId, workItemId),
+  dismissTaskReview: (reviewId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_DISMISS, reviewId, workItemId),
+
   // --- Planning ---
   getPlanningGoals: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_GOALS, projectId),
   createPlanningGoal: (projectId, input) =>

@@ -10,6 +10,7 @@ import type {
   AIWorkItemImprovement,
   ImprovementReview,
   ImprovementTaskDraft,
+  TaskReview,
   TaskStatusReviewDraft
 } from '@shared/nexus-api'
 
@@ -295,6 +296,57 @@ export class AIStorageService {
       throw new Error('AI storage file must not be a symbolic link')
     }
     return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as TaskStatusReviewDraft
+  }
+
+  /** Append-only per-work-item review history, mirroring the report-history pattern. */
+  readTaskReviews(projectId: string, workItemId: string): TaskReview[] {
+    const reviewsPath = this.taskReviewsPath(projectId, workItemId)
+    if (!fs.existsSync(reviewsPath)) return []
+    if (fs.lstatSync(reviewsPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(reviewsPath, 'utf8')) as TaskReview[]
+  }
+
+  appendTaskReview(projectId: string, workItemId: string, review: TaskReview): void {
+    const history = this.readTaskReviews(projectId, workItemId)
+    history.push(review)
+    this.writeTaskReviews(projectId, workItemId, history)
+  }
+
+  /** Updates one review entry in place (annotate/accept/dismiss), keeping the append-only history otherwise intact. */
+  updateTaskReview(projectId: string, workItemId: string, review: TaskReview): void {
+    const history = this.readTaskReviews(projectId, workItemId)
+    const index = history.findIndex((candidate) => candidate.id === review.id)
+    if (index === -1) throw new Error('Task review not found')
+    history[index] = review
+    this.writeTaskReviews(projectId, workItemId, history)
+  }
+
+  private writeTaskReviews(projectId: string, workItemId: string, history: TaskReview[]): void {
+    this.validateProjectId(projectId)
+    if (!/^[a-f0-9-]{36}$/.test(workItemId)) {
+      throw new Error('Invalid planning work item identifier')
+    }
+    const reviewsDir = this.ensureDirectory('ai', 'task-reviews', projectId)
+    const reviewsPath = this.resolveWithinRoot(reviewsDir, `${workItemId}.json`)
+    const tempPath = this.resolveWithinRoot(reviewsDir, `${workItemId}.json.tmp`)
+    for (const candidate of [reviewsPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(history, null, 2), 'utf8')
+    fs.renameSync(tempPath, reviewsPath)
+  }
+
+  private taskReviewsPath(projectId: string, workItemId: string): string {
+    this.validateProjectId(projectId)
+    if (!/^[a-f0-9-]{36}$/.test(workItemId)) {
+      throw new Error('Invalid planning work item identifier')
+    }
+    const reviewsDir = this.ensureDirectory('ai', 'task-reviews', projectId)
+    return this.resolveWithinRoot(reviewsDir, `${workItemId}.json`)
   }
 
   private improvementReviewPath(projectId: string): string {

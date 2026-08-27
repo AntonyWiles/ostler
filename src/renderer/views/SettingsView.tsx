@@ -369,26 +369,6 @@ export function SettingsView() {
               </p>
             </div>
 
-            <div className="nexus-settings-form-group nexus-settings-switch-group">
-              <label>Task Star Ratings</label>
-              <label className="nexus-settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={config.ui?.starRatingsEnabled ?? true}
-                  onChange={(e) =>
-                    void saveConfig({ ui: { starRatingsEnabled: e.target.checked } })
-                  }
-                />
-                <span className="nexus-settings-slider"></span>
-              </label>
-            </div>
-            <p className="nexus-settings-help-text">
-              Shows a 0-5 star rating control on every task row. Ratings are entirely up to you — a
-              common pattern is 1-2 stars to flag a task worth revisiting, 3 for maybe-later, and 5
-              for resolved. Rating a task 1 or 2 stars offers a quick reflection prompt asking why
-              and what would have improved it.
-            </p>
-
             <div className="nexus-settings-form-group">
               <label>Provider</label>
               <select

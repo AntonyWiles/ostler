@@ -68,6 +68,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
+  TaskReview,
   ProjectKnowledgeDocument,
   ProjectKnowledgeIgnore,
   ProjectKnowledgeScanResult,
@@ -239,6 +240,13 @@ export const IPC_CHANNELS = {
   RESOLVE_BLOCKER: 'nexus:resolve-blocker',
   REVIEW_TASK_STATUS: 'nexus:review-task-status',
   ACCEPT_TASK_STATUS_REVIEW: 'nexus:accept-task-status-review',
+
+  // AI Task Review
+  TASK_REVIEW_GET: 'nexus:task-review-get',
+  TASK_REVIEW_REFRESH: 'nexus:task-review-refresh',
+  TASK_REVIEW_ANNOTATE: 'nexus:task-review-annotate',
+  TASK_REVIEW_ACCEPT: 'nexus:task-review-accept',
+  TASK_REVIEW_DISMISS: 'nexus:task-review-dismiss',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -630,6 +638,21 @@ export interface NexusAPI {
     verificationStatus: PlanningWorkItem['verificationStatus'],
     verificationNotes: string
   ): Promise<Result<PlanningWorkItem>>
+
+  // --- AI Task Review ---
+  getTaskReviews(workItemId: string): Promise<Result<TaskReview[]>>
+  refreshTaskReview(projectId: string, workItemId: string): Promise<Result<TaskReview>>
+  annotateTaskReview(
+    reviewId: string,
+    workItemId: string,
+    humanComment: string
+  ): Promise<Result<TaskReview>>
+  /** Human-confirmed: creates a new work item from the review's proposal and marks the review accepted. */
+  acceptTaskReview(
+    reviewId: string,
+    workItemId: string
+  ): Promise<Result<{ review: TaskReview; createdWorkItem: PlanningWorkItem }>>
+  dismissTaskReview(reviewId: string, workItemId: string): Promise<Result<TaskReview>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

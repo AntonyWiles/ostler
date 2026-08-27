@@ -136,6 +136,35 @@
   color: var(--text-primary, #e0e0e0);
 }
 
+.nexus-agents-quick-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  position: sticky;
+  top: 45px;
+  z-index: 1;
+  background-color: var(--bg-primary, #1e1e1e);
+  padding: 8px 0 12px;
+  margin-bottom: 4px;
+}
+
+.nexus-agents-quick-jump-link {
+  appearance: none;
+  cursor: pointer;
+  background: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 999px;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.78rem;
+  padding: 4px 12px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.nexus-agents-quick-jump-link:hover {
+  color: var(--text-primary, #e0e0e0);
+  border-color: var(--accent-color, #3b82f6);
+}
+
 .nexus-tab-count {
   align-items: center;
   background: var(--accent-color, #3b82f6);
@@ -849,6 +878,20 @@
 .nexus-project-task-actions button {
   padding: 6px 8px;
   font-size: 0.72rem;
+}
+
+.nexus-project-task-actions select {
+  width: 96px;
+  flex-shrink: 0;
+}
+
+.nexus-project-task-tail {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  width: 232px;
+  flex-shrink: 0;
 }
 
 .nexus-project-task-actions button {
@@ -3145,7 +3188,10 @@
 .nexus-agent-task-glyphs {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+  width: 160px;
+  flex-shrink: 0;
 }
 .nexus-project-task .nexus-agent-task-glyphs {
   opacity: 0;
