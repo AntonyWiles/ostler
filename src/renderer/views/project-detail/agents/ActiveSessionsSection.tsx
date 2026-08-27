@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import {
   HarnessProjectState,
@@ -30,7 +30,8 @@ export function ActiveSessionsSection({
   runHarnessAction
 }: ActiveSessionsSectionProps) {
   const [sessionDiffs, setSessionDiffs] = useState<Record<string, HarnessSessionDiff>>({})
-  const [diffLoadingFor, setDiffLoadingFor] = useState<string | null>(null)
+  const [diffLoadingFor, setDiffLoadingFor] = useState<Record<string, boolean>>({})
+  const [diffPanelOpenFor, setDiffPanelOpenFor] = useState<Record<string, boolean>>({})
   const [branchComparisons, setBranchComparisons] = useState<
     Record<string, HarnessSessionBranchComparison>
   >({})
@@ -40,28 +41,36 @@ export function ActiveSessionsSection({
     null
   )
 
-  const toggleSessionDiff = async (sessionId: string) => {
-    if (sessionDiffs[sessionId]) {
-      setSessionDiffs((prev) => {
-        const next = { ...prev }
-        delete next[sessionId]
-        return next
-      })
-      return
-    }
-    setDiffLoadingFor(sessionId)
-    setHarnessError(null)
+  const fetchSessionDiff = async (sessionId: string) => {
+    setDiffLoadingFor((prev) => ({ ...prev, [sessionId]: true }))
     try {
       const result = await window.nexusAPI.getHarnessSessionDiff(id, sessionId)
-      if (!result.ok) {
-        setHarnessError(result.error || 'Failed to load diff')
-        return
-      }
-      setSessionDiffs((prev) => ({ ...prev, [sessionId]: result.value }))
+      if (result.ok) setSessionDiffs((prev) => ({ ...prev, [sessionId]: result.value }))
+    } finally {
+      setDiffLoadingFor((prev) => ({ ...prev, [sessionId]: false }))
+    }
+  }
+
+  // Always-visible per-session +/- stat: fetch once as soon as a session with
+  // a workspace appears, independent of whether its file-list panel is open.
+  useEffect(() => {
+    for (const s of [...harnessState.activeSessions, ...reviewSessions]) {
+      if (s.workspace && !sessionDiffs[s.id] && !diffLoadingFor[s.id]) void fetchSessionDiff(s.id)
+    }
+  }, [harnessState.activeSessions, reviewSessions])
+
+  const toggleSessionDiff = async (sessionId: string) => {
+    if (diffPanelOpenFor[sessionId]) {
+      setDiffPanelOpenFor((prev) => ({ ...prev, [sessionId]: false }))
+      return
+    }
+    setDiffPanelOpenFor((prev) => ({ ...prev, [sessionId]: true }))
+    if (sessionDiffs[sessionId]) return
+    setHarnessError(null)
+    try {
+      await fetchSessionDiff(sessionId)
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to load diff')
-    } finally {
-      setDiffLoadingFor(null)
     }
   }
 
@@ -159,11 +168,22 @@ export function ActiveSessionsSection({
                   </span>
                 )}
                 <span className="nexus-project-detail-session-time">
-                  {s.status === 'done'
-                    ? 'Agent finished'
-                    : s.lastSeenAt
-                      ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
-                      : 'Agent has not connected yet'}
+                  <span>
+                    {s.status === 'done'
+                      ? 'Agent finished'
+                      : s.lastSeenAt
+                        ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
+                        : 'Agent has not connected yet'}
+                  </span>
+                  {s.workspace && sessionDiffs[s.id] && (
+                    <span className="nexus-project-detail-session-diff-stat">
+                      Diff{' '}
+                      <span className="nexus-diff-insertions">
+                        +{sessionDiffs[s.id].insertions}
+                      </span>{' '}
+                      <span className="nexus-diff-deletions">-{sessionDiffs[s.id].deletions}</span>
+                    </span>
+                  )}
                 </span>
               </div>
               <button
@@ -200,13 +220,13 @@ export function ActiveSessionsSection({
               {s.workspace && (
                 <button
                   type="button"
-                  disabled={harnessBusy || diffLoadingFor === s.id}
+                  disabled={harnessBusy || diffLoadingFor[s.id]}
                   className="nexus-harness-small-button"
                   onClick={() => toggleSessionDiff(s.id)}
                 >
-                  {diffLoadingFor === s.id
+                  {diffLoadingFor[s.id]
                     ? 'Loading diff…'
-                    : sessionDiffs[s.id]
+                    : diffPanelOpenFor[s.id]
                       ? 'Hide diff'
                       : 'View diff'}
                 </button>
@@ -299,7 +319,7 @@ export function ActiveSessionsSection({
                   Force end
                 </button>
               )}
-              {sessionDiffs[s.id] && (
+              {diffPanelOpenFor[s.id] && sessionDiffs[s.id] && (
                 <div className="nexus-project-detail-session-diff">
                   <p>
                     <strong>{sessionDiffs[s.id].filesChanged}</strong> file

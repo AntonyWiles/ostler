@@ -2475,12 +2475,21 @@
 }
 
 .nexus-project-detail-session-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   grid-column: 2;
   grid-row: 1 / span 2;
   max-width: 12rem;
   text-align: right;
   font-size: 0.8rem;
   color: var(--text-secondary, #a0a0a0);
+}
+
+.nexus-project-detail-session-diff-stat {
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 @media (max-width: 720px) {
@@ -2492,6 +2501,7 @@
     grid-column: 1;
     grid-row: auto;
     max-width: none;
+    align-items: flex-start;
     text-align: left;
   }
 }
