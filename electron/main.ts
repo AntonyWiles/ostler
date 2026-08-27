@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, dialog, clipboard } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
@@ -52,13 +52,9 @@ import {
   containsNexusSelfManagement
 } from './services/ai-project-boundary'
 import { isWatchedProject, isWithinRoot } from './paths'
-import {
-  CommandRunner,
-  listDirectory,
-  readWorkspaceFile,
-  writeWorkspaceFile
-} from './services/code-workspace-service'
 import { NotificationService } from './services/notification-service'
+import { registerSystemHandlers } from './ipc/system-handlers'
+import { registerCodeWorkspaceHandlers } from './ipc/code-workspace-handlers'
 import * as fs from 'fs'
 
 function formatAgentConversationReportMarkdown(
@@ -101,13 +97,9 @@ function formatAgentConversationReportMarkdown(
 
 let mainWindow: BrowserWindow | null = null
 let notificationService: NotificationService
-const commandRunner = new CommandRunner()
 // Tracks each project's currently-active harness sessions (id -> title) so the
 // harness monitor loop can detect start/end transitions to notify on.
 const trackedHarnessSessions = new Map<string, Map<string, string>>()
-// Code tab command runs the user explicitly cancelled, so their non-zero exit
-// isn't reported as a build failure.
-const cancelledCommandRuns = new Set<string>()
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
@@ -2490,133 +2482,20 @@ function registerHandlers(): void {
     }
   })
 
-  // --- System ---
-  ipcMain.handle(IPC_CHANNELS.OPEN_IN_EXPLORER, async (_event, path: string) => {
-    try {
-      const projectPaths = configStore.getProjects().map((p) => p.path)
-      if (!isWatchedProject(path, projectPaths)) {
-        throw new Error('Path is not within a watched project')
-      }
-      shell.showItemInFolder(path)
-      return { ok: true, value: undefined }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.COPY_TEXT, async (_event, text: string) => {
-    try {
-      if (typeof text !== 'string' || text.length > 250_000)
-        throw new Error('Clipboard text is invalid or too large')
-      clipboard.writeText(text)
-      return { ok: true, value: undefined }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.GET_DATABASE_STATS, async () => {
-    try {
-      return { ok: true, value: database.getStats() }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.PRUNE_DATABASE, async (_event, olderThanDays: number) => {
-    try {
-      return { ok: true, value: database.prune(olderThanDays) }
-    } catch (e) {
-      return { ok: false, error: String(e) }
-    }
-  })
-
-  // --- Code workspace ---
-  ipcMain.handle(
-    IPC_CHANNELS.CODE_LIST_DIRECTORY,
-    async (_event, projectId: string, rootPath: string, relativePath: string) => {
-      try {
-        assertCodeWorkspaceRoot(projectId, rootPath)
-        return { ok: true, value: listDirectory(rootPath, relativePath) }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
-    }
-  )
-
-  ipcMain.handle(
-    IPC_CHANNELS.CODE_READ_FILE,
-    async (_event, projectId: string, rootPath: string, relativePath: string) => {
-      try {
-        assertCodeWorkspaceRoot(projectId, rootPath)
-        return { ok: true, value: readWorkspaceFile(rootPath, relativePath) }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
-    }
-  )
-
-  ipcMain.handle(
-    IPC_CHANNELS.CODE_WRITE_FILE,
-    async (_event, projectId: string, rootPath: string, relativePath: string, content: string) => {
-      try {
-        assertCodeWorkspaceRoot(projectId, rootPath)
-        writeWorkspaceFile(rootPath, relativePath, content)
-        return { ok: true, value: undefined }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
-    }
-  )
-
-  ipcMain.handle(
-    IPC_CHANNELS.CODE_RUN_COMMAND,
-    async (_event, projectId: string, rootPath: string, runId: string, command: string) => {
-      try {
-        assertCodeWorkspaceRoot(projectId, rootPath)
-        commandRunner.run(
-          runId,
-          rootPath,
-          command,
-          (stream, data) => {
-            mainWindow?.webContents.send(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, {
-              runId,
-              stream,
-              data
-            })
-          },
-          (exitCode) => {
-            mainWindow?.webContents.send(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, {
-              runId,
-              stream: 'exit',
-              data: '',
-              exitCode
-            })
-            if (exitCode !== 0 && !cancelledCommandRuns.delete(runId)) {
-              const project = configStore.getProjects().find((item) => item.id === projectId)
-              notificationService.notify(
-                'build_failure',
-                'Command failed',
-                `"${command}" exited with code ${exitCode}${project ? ` — ${project.name}` : ''}`,
-                projectId
-              )
-            }
-          }
-        )
-        return { ok: true, value: undefined }
-      } catch (e) {
-        return { ok: false, error: String(e) }
-      }
-    }
-  )
-
-  ipcMain.handle(IPC_CHANNELS.CODE_CANCEL_COMMAND, async (_event, runId: string) => {
-    try {
-      cancelledCommandRuns.add(runId)
-      commandRunner.cancel(runId)
-      return { ok: true, value: undefined }
-    } catch (e) {
-      return { ok: false, error: String(e) }
+  registerSystemHandlers({ configStore, database })
+  registerCodeWorkspaceHandlers({
+    assertWorkspaceRoot: assertCodeWorkspaceRoot,
+    sendCommandOutput: (output) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, output)
+    },
+    notifyCommandFailure: (projectId, command, exitCode) => {
+      const project = configStore.getProjects().find((item) => item.id === projectId)
+      notificationService.notify(
+        'build_failure',
+        'Command failed',
+        `"${command}" exited with code ${exitCode}${project ? ` — ${project.name}` : ''}`,
+        projectId
+      )
     }
   })
 }
