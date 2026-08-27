@@ -59,6 +59,19 @@
   Don't auto-restore a minimized window before clicking. Without this
   switch, a minimized window is un-minimized (without stealing focus)
   first, since clicking into a collapsed client area is meaningless.
+.PARAMETER Dialog
+  Target the process's topmost enabled top-level window instead of its
+  MainWindowHandle before walking down to the child under the click
+  point. A native modal (window.confirm()/alert(), a Windows MessageBox,
+  a file picker) is a *separate* HWND -- MainWindowHandle keeps pointing
+  at the underlying app window, which Windows disables while the modal is
+  up, so clicks posted there are silently accepted and do nothing. Pass
+  -Dialog whenever the app might have a native modal open (or you just
+  clicked something that could summon one). X/Y must then be relative to
+  that dialog's own client area -- get them from
+  screenshot-window.ps1 -Dialog, not a plain capture. Harmless to pass
+  when no dialog is open: it falls back to the same window
+  MainWindowHandle would have resolved to.
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File click-window.ps1 -ProcessId 12345 -X 120 -Y 260
 .OUTPUTS
@@ -74,7 +87,8 @@ param(
   [Parameter(Mandatory = $true)][int]$Y,
   [switch]$RightClick,
   [switch]$DoubleClick,
-  [switch]$NoAutoRestore
+  [switch]$NoAutoRestore,
+  [switch]$Dialog
 )
 
 Add-Type @"
@@ -88,8 +102,33 @@ public class ClickWindowWin32 {
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProcessId);
+  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 }
 "@
+
+# See screenshot-window.ps1's copy of this helper for the rationale:
+# EnumWindows walks top-level windows top-to-bottom in Z-order, so the
+# first visible+enabled window owned by this pid is a native modal if one
+# is open, else the same window MainWindowHandle would have given us.
+function Get-TopmostOwnedWindow([int]$targetPid) {
+  $script:enumFound = [IntPtr]::Zero
+  $callback = {
+    param($hWnd, $lParam)
+    if (-not [ClickWindowWin32]::IsWindowVisible($hWnd)) { return $true }
+    $owner = 0
+    [ClickWindowWin32]::GetWindowThreadProcessId($hWnd, [ref]$owner) | Out-Null
+    if ($owner -ne $targetPid) { return $true }
+    if (-not [ClickWindowWin32]::IsWindowEnabled($hWnd)) { return $true }
+    $script:enumFound = $hWnd
+    return $false
+  }
+  [ClickWindowWin32]::EnumWindows($callback, [IntPtr]::Zero) | Out-Null
+  return $script:enumFound
+}
 
 # Restores/shows a window without activating it or making it the
 # foreground window -- lets a minimized window be un-minimized without
@@ -123,6 +162,10 @@ if ($ProcessId) {
 }
 
 $handle = $targetProcess.MainWindowHandle
+if ($Dialog) {
+  $topmost = Get-TopmostOwnedWindow $targetProcess.Id
+  if ($topmost -ne [IntPtr]::Zero) { $handle = $topmost }
+}
 if (-not $NoAutoRestore -and [ClickWindowWin32]::IsIconic($handle)) {
   [ClickWindowWin32]::ShowWindow($handle, $SW_SHOWNOACTIVATE) | Out-Null
   Start-Sleep -Milliseconds 250

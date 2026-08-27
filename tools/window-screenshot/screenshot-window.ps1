@@ -69,6 +69,19 @@
   switch, a minimized window is un-minimized (without stealing focus) so
   there's real content to capture; with it, a minimized window is
   captured as-is, which typically yields a near-empty image.
+.PARAMETER Dialog
+  Target the process's topmost enabled top-level window instead of its
+  MainWindowHandle. A native modal (window.confirm()/alert(), a Windows
+  file picker, an "Are you sure?" MessageBox) opens as a *separate* HWND
+  that MainWindowHandle keeps ignoring -- it still points at the
+  underlying app window, which Windows disables for the duration of the
+  modal. Pass -Dialog whenever the app might have a native modal open (or
+  you just clicked something that could summon one) to capture that
+  dialog instead. Coordinates from a -Dialog screenshot are relative to
+  *that* window and must be paired with click-window.ps1 -Dialog -- they
+  don't share an origin with a plain (non-dialog) capture. Harmless to
+  pass when no dialog is actually open: it falls back to the same window
+  MainWindowHandle would have resolved to.
 .EXAMPLE
   # First call: find by title, leave the app open, note the ProcessId line.
   powershell -ExecutionPolicy Bypass -File screenshot-window.ps1 -Title "Nexus Dashboard"
@@ -89,7 +102,8 @@ param(
   [string]$Out,
   [switch]$RequireWindow,
   [switch]$CloseAfter,
-  [switch]$NoAutoRestore
+  [switch]$NoAutoRestore,
+  [switch]$Dialog
 )
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -102,9 +116,35 @@ public class WindowScreenshotWin32 {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProcessId);
+  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
   public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 "@
+
+# EnumWindows visits top-level windows top-to-bottom in Z-order. A native
+# modal (window.confirm(), a MessageBox, a file picker) sits above its
+# disabled owner, so the first visible+enabled window we hit that belongs
+# to this pid is either that modal or, if none is open, the same window
+# MainWindowHandle would have given us anyway.
+function Get-TopmostOwnedWindow([int]$targetPid) {
+  $script:enumFound = [IntPtr]::Zero
+  $callback = {
+    param($hWnd, $lParam)
+    if (-not [WindowScreenshotWin32]::IsWindowVisible($hWnd)) { return $true }
+    $owner = 0
+    [WindowScreenshotWin32]::GetWindowThreadProcessId($hWnd, [ref]$owner) | Out-Null
+    if ($owner -ne $targetPid) { return $true }
+    if (-not [WindowScreenshotWin32]::IsWindowEnabled($hWnd)) { return $true }
+    $script:enumFound = $hWnd
+    return $false
+  }
+  [WindowScreenshotWin32]::EnumWindows($callback, [IntPtr]::Zero) | Out-Null
+  return $script:enumFound
+}
 
 $PW_CLIENTONLY = 0x1
 $PW_RENDERFULLCONTENT = 0x2
@@ -143,6 +183,10 @@ if ($ProcessId) {
 $bitmap = $null
 if ($targetProcess) {
   $handle = $targetProcess.MainWindowHandle
+  if ($Dialog) {
+    $topmost = Get-TopmostOwnedWindow $targetProcess.Id
+    if ($topmost -ne [IntPtr]::Zero) { $handle = $topmost }
+  }
 
   if (-not $NoAutoRestore -and [WindowScreenshotWin32]::IsIconic($handle)) {
     # Un-minimize without activating: the window becomes visible/rendered
