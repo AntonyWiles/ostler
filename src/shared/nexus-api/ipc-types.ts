@@ -7,7 +7,8 @@ import type {
   HermesStatus,
   HermesStreamChunk,
   ImprovementReview,
-  ImprovementTaskDraft
+  ImprovementTaskDraft,
+  SessionTranscriptEntry
 } from './ai-types'
 import type {
   CodeCommandOutputEvent,
@@ -147,6 +148,7 @@ export const IPC_CHANNELS = {
   GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
   UPDATE_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:update-project-auto-dispatch-config',
   HARNESS_SET_TASK_HOLD: 'nexus:harness-set-task-hold',
+  HARNESS_GET_SESSION_TRANSCRIPT: 'nexus:harness-get-session-transcript',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -396,6 +398,10 @@ export interface NexusAPI {
     updates: Partial<ProjectAutoDispatchConfig>
   ): Promise<Result<ProjectAutoDispatchConfig>>
   setHarnessTaskHold(projectId: string, taskId: string, hold: boolean): Promise<Result<HarnessTask>>
+  getHarnessSessionTranscript(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<SessionTranscriptEntry[]>>
 
   // --- AI Chat ---
   sendMessage(

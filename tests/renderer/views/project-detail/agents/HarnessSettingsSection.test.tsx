@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { HarnessSettingsSection } from '@renderer/views/project-detail/agents/HarnessSettingsSection'
+import type { HarnessProjectState, WatchedProject } from '@shared/nexus-api'
+
+describe('HarnessSettingsSection Auto-Dispatch', () => {
+  const mockProject: WatchedProject = {
+    id: 'proj-harness-test',
+    name: 'Nexus Test',
+    path: '/path/to/project',
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'token-bootstrap',
+    harnessCommitRules: []
+  }
+
+  const mockHarnessState: HarnessProjectState = {
+    projectId: 'proj-harness-test',
+    hasHarness: true,
+    activeSessions: [],
+    reviewSessions: [],
+    workspaceCapacity: { used: 0, maximum: 4 },
+    taskQueue: [],
+    filePresence: [],
+    questions: [],
+    watcherRunning: true,
+    snapshots: [],
+    recoveryRecords: []
+  }
+
+  const getAutoDispatchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    value: {
+      projectId: 'proj-harness-test',
+      enabled: false,
+      maxConcurrentEmbeddedSessions: 1,
+      defaultProvider: 'openai',
+      defaultModel: 'gpt-4o'
+    }
+  })
+
+  const updateAutoDispatchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    value: {
+      projectId: 'proj-harness-test',
+      enabled: true,
+      maxConcurrentEmbeddedSessions: 2,
+      defaultProvider: 'anthropic',
+      defaultModel: 'claude-3-5-sonnet-20240620'
+    }
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.nexusAPI = {
+      getProjectAutoDispatchConfig: getAutoDispatchMock,
+      updateProjectAutoDispatchConfig: updateAutoDispatchMock
+    } as unknown as typeof window.nexusAPI
+  })
+
+  it('loads and displays auto-dispatch settings', async () => {
+    render(
+      <HarnessSettingsSection
+        id="proj-harness-test"
+        project={mockProject}
+        setProject={vi.fn()}
+        refreshProjects={vi.fn()}
+        harnessState={mockHarnessState}
+        harnessReport={null}
+        harnessPort={4000}
+        harnessBusy={false}
+        setHarnessBusy={vi.fn()}
+        setHarnessError={vi.fn()}
+        runHarnessAction={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Auto-dispatch settings')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(getAutoDispatchMock).toHaveBeenCalledWith('proj-harness-test')
+    })
+  })
+
+  it('updates auto-dispatch settings on save', async () => {
+    render(
+      <HarnessSettingsSection
+        id="proj-harness-test"
+        project={mockProject}
+        setProject={vi.fn()}
+        refreshProjects={vi.fn()}
+        harnessState={mockHarnessState}
+        harnessReport={null}
+        harnessPort={4000}
+        harnessBusy={false}
+        setHarnessBusy={vi.fn()}
+        setHarnessError={vi.fn()}
+        runHarnessAction={vi.fn()}
+      />
+    )
+
+    await waitFor(() => {
+      expect(getAutoDispatchMock).toHaveBeenCalled()
+    })
+
+    const toggle = screen.getByLabelText('Enable auto-dispatch')
+    fireEvent.click(toggle)
+
+    const concurrencyInput = screen.getByLabelText('Max concurrent embedded sessions')
+    fireEvent.change(concurrencyInput, { target: { value: '2' } })
+
+    const providerSelect = screen.getByLabelText('Default auto-dispatch provider')
+    fireEvent.change(providerSelect, { target: { value: 'anthropic' } })
+
+    const saveButton = screen.getByRole('button', { name: /save auto-dispatch settings/i })
+    fireEvent.click(saveButton)
+
+    await waitFor(() => {
+      expect(updateAutoDispatchMock).toHaveBeenCalledWith('proj-harness-test', {
+        enabled: true,
+        maxConcurrentEmbeddedSessions: 2,
+        defaultProvider: 'anthropic',
+        defaultModel: 'claude-3-5-sonnet-20240620'
+      })
+      expect(screen.getByText('Settings saved')).toBeInTheDocument()
+    })
+  })
+})

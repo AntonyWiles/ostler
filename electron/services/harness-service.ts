@@ -404,4 +404,9 @@ export class HarnessService {
   ): { accepted: number } {
     return sessions.recordSessionTranscript(this.ctx, project, sessionId, entries)
   }
+
+  getSessionTranscript(project: WatchedProject, sessionId: string): SessionTranscriptEntry[] {
+    const transcript = this.ctx.database.getSessionTranscript(project.id, sessionId)
+    return transcript?.entries ?? []
+  }
 }

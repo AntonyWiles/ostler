@@ -110,6 +110,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_AUTO_DISPATCH_CONFIG, projectId, updates),
   setHarnessTaskHold: (projectId, taskId, hold) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_HOLD, projectId, taskId, hold),
+  getHarnessSessionTranscript: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_TRANSCRIPT, projectId, sessionId),
 
   // --- AI Chat ---
   sendMessage: (conversationId, message, projectScope) =>

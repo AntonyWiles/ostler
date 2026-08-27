@@ -42,6 +42,25 @@ export function HarnessSettingsSection({
   const [commitRulesDirty, setCommitRulesDirty] = useState(false)
   const [automationCopied, setAutomationCopied] = useState(false)
 
+  const [autoDispatchEnabled, setAutoDispatchEnabled] = useState(false)
+  const [autoDispatchConcurrency, setAutoDispatchConcurrency] = useState(1)
+  const [autoDispatchProvider, setAutoDispatchProvider] = useState('openai')
+  const [autoDispatchModel, setAutoDispatchModel] = useState('gpt-4o')
+  const [autoDispatchSaving, setAutoDispatchSaving] = useState(false)
+  const [autoDispatchNotice, setAutoDispatchNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!id) return
+    void window.nexusAPI.getProjectAutoDispatchConfig(id).then((res) => {
+      if (res.ok) {
+        setAutoDispatchEnabled(res.value.enabled)
+        setAutoDispatchConcurrency(Math.max(1, res.value.maxConcurrentEmbeddedSessions || 1))
+        setAutoDispatchProvider(res.value.defaultProvider || 'openai')
+        setAutoDispatchModel(res.value.defaultModel || 'gpt-4o')
+      }
+    })
+  }, [id])
+
   useEffect(() => {
     if (!project || commitRulesDirty) return
     setCommitRulesDraft(JSON.stringify(project.harnessCommitRules ?? [], null, 2))
@@ -49,6 +68,163 @@ export function HarnessSettingsSection({
 
   return (
     <>
+      <details
+        className="nexus-project-detail-agent-section nexus-auto-dispatch-settings-card"
+        open
+      >
+        <summary style={{ cursor: 'pointer' }}>
+          <h3 style={{ display: 'inline' }}>Auto-dispatch settings</h3>
+          <span
+            style={{
+              marginLeft: '12px',
+              fontSize: '0.8rem',
+              color: autoDispatchEnabled ? '#10b981' : 'var(--text-secondary, #a0a0a0)'
+            }}
+          >
+            {autoDispatchEnabled
+              ? `● Enabled (${autoDispatchConcurrency} concurrent max)`
+              : '○ Disabled'}
+          </span>
+        </summary>
+        <p className="nexus-project-detail-harness-help" style={{ margin: '10px 0' }}>
+          When enabled, queued tasks are automatically dispatched into sandboxed embedded sessions
+          (powered by opencode) up to the concurrency limit without manual intervention.
+        </p>
+
+        <div
+          className="nexus-auto-dispatch-form"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '14px',
+            margin: '12px 0'
+          }}
+        >
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Auto-Dispatch State</span>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              <input
+                type="checkbox"
+                aria-label="Enable auto-dispatch"
+                checked={autoDispatchEnabled}
+                disabled={harnessBusy || autoDispatchSaving}
+                onChange={(e) => setAutoDispatchEnabled(e.target.checked)}
+              />
+              <span
+                style={{ fontSize: '0.85rem', color: autoDispatchEnabled ? '#10b981' : 'inherit' }}
+              >
+                {autoDispatchEnabled ? 'Enabled' : 'Disabled'}
+              </span>
+            </label>
+          </label>
+
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Max Concurrent Sessions (1–4)</span>
+            <input
+              type="number"
+              aria-label="Max concurrent embedded sessions"
+              min={1}
+              max={4}
+              value={autoDispatchConcurrency}
+              disabled={harnessBusy || autoDispatchSaving || !autoDispatchEnabled}
+              onChange={(e) =>
+                setAutoDispatchConcurrency(
+                  Math.max(1, Math.min(4, parseInt(e.target.value, 10) || 1))
+                )
+              }
+            />
+          </label>
+
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Default Provider</span>
+            <select
+              aria-label="Default auto-dispatch provider"
+              value={autoDispatchProvider}
+              disabled={harnessBusy || autoDispatchSaving}
+              onChange={(e) => {
+                const nextProvider = e.target.value
+                setAutoDispatchProvider(nextProvider)
+                if (nextProvider === 'openai') setAutoDispatchModel('gpt-4o')
+                else if (nextProvider === 'anthropic')
+                  setAutoDispatchModel('claude-3-5-sonnet-20240620')
+                else if (nextProvider === 'google') setAutoDispatchModel('gemini-2.0-flash')
+              }}
+            >
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="google">Google Gemini</option>
+              <option value="custom">Custom Provider</option>
+            </select>
+          </label>
+
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Default Model</span>
+            <input
+              type="text"
+              aria-label="Default auto-dispatch model"
+              value={autoDispatchModel}
+              placeholder="e.g. gpt-4o"
+              disabled={harnessBusy || autoDispatchSaving}
+              onChange={(e) => setAutoDispatchModel(e.target.value)}
+            />
+          </label>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }}>
+          <button
+            type="button"
+            className="nexus-project-detail-btn-primary"
+            disabled={harnessBusy || autoDispatchSaving}
+            onClick={async () => {
+              setAutoDispatchSaving(true)
+              setHarnessError(null)
+              try {
+                const res = await window.nexusAPI.updateProjectAutoDispatchConfig(id, {
+                  enabled: autoDispatchEnabled,
+                  maxConcurrentEmbeddedSessions: autoDispatchEnabled ? autoDispatchConcurrency : 0,
+                  defaultProvider: autoDispatchProvider,
+                  defaultModel: autoDispatchModel.trim()
+                })
+                if (res.ok) {
+                  setAutoDispatchNotice('Settings saved')
+                  setTimeout(() => setAutoDispatchNotice(null), 2500)
+                } else {
+                  setHarnessError(res.error)
+                }
+              } catch (err) {
+                setHarnessError(
+                  err instanceof Error ? err.message : 'Failed to save auto-dispatch settings'
+                )
+              } finally {
+                setAutoDispatchSaving(false)
+              }
+            }}
+          >
+            {autoDispatchSaving ? 'Saving…' : 'Save auto-dispatch settings'}
+          </button>
+          {autoDispatchNotice && (
+            <span style={{ color: '#10b981', fontSize: '0.85rem', fontWeight: 600 }}>
+              {autoDispatchNotice}
+            </span>
+          )}
+        </div>
+      </details>
+
       <details className="nexus-project-detail-agent-section">
         <summary style={{ cursor: 'pointer' }}>
           <h3 style={{ display: 'inline' }}>Agent commit gate</h3>

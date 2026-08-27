@@ -1025,6 +1025,23 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_GET_SESSION_TRANSCRIPT,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const live = await openCodeRunnerService?.getLiveTranscript(sessionId)
+        if (live && live.length > 0) {
+          return { ok: true, value: live }
+        }
+        const entries = harnessService.getSessionTranscript(project, sessionId)
+        return { ok: true, value: entries }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- AI Chat ---
   ipcMain.handle(
     IPC_CHANNELS.SEND_MESSAGE,

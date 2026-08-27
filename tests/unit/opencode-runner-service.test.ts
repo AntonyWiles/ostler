@@ -662,4 +662,79 @@ describe('opencode-runner-service.ts', () => {
 
     await runner.stop(session.id)
   })
+
+  it('records live transcript entries during execution and persists on session stop', async () => {
+    const task = harnessService.addTask(
+      project,
+      'Build Auth System',
+      'Create authentication tokens'
+    )
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+
+    const launch = vi.fn().mockResolvedValue({ pid: 8081 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42018,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    const env = launch.mock.calls[0][3].environment
+    const bridgePort = env.NEXUS_BRIDGE_PORT
+    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+
+    // Send a tool call
+    await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        tool: 'read_file',
+        args: { path: 'app.ts' }
+      })
+    })
+
+    // Check live transcript while session is running
+    const liveEntries = await runner.getLiveTranscript(session.id)
+    expect(liveEntries).not.toBeNull()
+    expect(liveEntries?.length).toBeGreaterThanOrEqual(2)
+    expect(
+      liveEntries?.some((e) => e.role === 'user' && e.content.includes('Build Auth System'))
+    ).toBe(true)
+    expect(liveEntries?.some((e) => e.role === 'tool' && e.content.includes('read_file'))).toBe(
+      true
+    )
+
+    // Stop runner and verify persisted transcript in EventDatabase
+    await runner.stop(session.id)
+
+    const stored = database.getSessionTranscript(project.id, session.id)
+    expect(stored).not.toBeNull()
+    expect(stored?.entries.length).toBeGreaterThanOrEqual(2)
+    expect(stored?.entries.some((e) => e.role === 'tool' && e.content.includes('read_file'))).toBe(
+      true
+    )
+  })
 })

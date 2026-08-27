@@ -292,6 +292,34 @@ export class EventDatabase {
       )
   }
 
+  getSessionTranscript(projectId: string, sessionId: string): SessionTranscript | null {
+    const row = this.db
+      .prepare(
+        'SELECT project_id, session_id, received_at, entries FROM session_transcripts WHERE project_id = ? AND session_id = ? ORDER BY received_at DESC LIMIT 1'
+      )
+      .get(projectId, sessionId) as
+      | {
+          project_id: string
+          session_id: string
+          received_at: number
+          entries: string
+        }
+      | undefined
+
+    if (!row) return null
+    try {
+      const entries = JSON.parse(row.entries) as SessionTranscript['entries']
+      return {
+        projectId: row.project_id,
+        sessionId: row.session_id,
+        receivedAt: new Date(row.received_at).toISOString(),
+        entries
+      }
+    } catch {
+      return null
+    }
+  }
+
   getRecentSessionTranscripts(projectId: string, limit = 20): SessionTranscript[] {
     const rows = this.db
       .prepare(

@@ -14,6 +14,7 @@ import type {
   HarnessSession,
   HarnessTask,
   NexusConfig,
+  SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
@@ -262,6 +263,7 @@ export class OpenCodeRunnerService {
   private readonly deps: OpenCodeRunnerDeps
   private readonly running = new Map<string, RunningEmbeddedSession>()
   private readonly pendingQuestions = new Map<string, PendingQuestion>()
+  private readonly liveTranscripts = new Map<string, SessionTranscriptEntry[]>()
   private bridgeServer: HttpServer | null = null
   private bridgePort: number | null = null
 
@@ -290,6 +292,76 @@ export class OpenCodeRunnerService {
 
   isRunning(sessionId: string): boolean {
     return this.running.has(sessionId)
+  }
+
+  private recordTranscript(sessionId: string, entry: SessionTranscriptEntry): void {
+    const list = this.liveTranscripts.get(sessionId) ?? []
+    list.push(entry)
+    if (list.length > 200) {
+      list.splice(0, list.length - 200)
+    }
+    this.liveTranscripts.set(sessionId, list)
+  }
+
+  async getLiveTranscript(sessionId: string): Promise<SessionTranscriptEntry[] | null> {
+    const inMemory = this.liveTranscripts.get(sessionId)
+    const running = this.running.get(sessionId)
+    if (!running) return inMemory ?? null
+
+    try {
+      const baseUrl = `http://127.0.0.1:${running.port}`
+      const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+      const response = await this.deps.fetchImpl(
+        `${baseUrl}/session/${running.openCodeSessionId}/message`,
+        {
+          headers: { Authorization: authHeader },
+          signal: AbortSignal.timeout(Math.min(2000, this.deps.requestTimeoutMs))
+        }
+      )
+      if (response.ok) {
+        const messages = (await response.json()) as {
+          role?: string
+          time?: number
+          parts?: { type?: string; text?: string }[]
+        }[]
+        if (Array.isArray(messages) && messages.length > 0) {
+          const opencodeEntries: SessionTranscriptEntry[] = []
+          for (const msg of messages) {
+            const role =
+              msg.role === 'user' ? 'user' : msg.role === 'assistant' ? 'assistant' : 'system'
+            const parts = Array.isArray(msg.parts) ? msg.parts : []
+            const textParts = parts
+              .filter((p) => p && typeof p.text === 'string' && p.text.trim())
+              .map((p) => p.text)
+              .join('\n\n')
+            const time =
+              typeof msg.time === 'number'
+                ? new Date(msg.time).toISOString()
+                : new Date().toISOString()
+            if (textParts.trim()) {
+              opencodeEntries.push({
+                role,
+                content: textParts,
+                timestamp: time
+              })
+            }
+          }
+          if (opencodeEntries.length > 0) {
+            const specialEntries = (inMemory ?? []).filter(
+              (e) => e.role === 'tool' || e.content.startsWith('[')
+            )
+            const combined = [...opencodeEntries, ...specialEntries].sort(
+              (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)
+            )
+            this.liveTranscripts.set(sessionId, combined)
+            return combined
+          }
+        }
+      }
+    } catch {
+      // Best-effort live fetch fallback
+    }
+    return inMemory ?? null
   }
 
   /**
@@ -367,6 +439,12 @@ export class OpenCodeRunnerService {
         `${sessionId}: tool call #${running.toolCallCount} (${tool}) intercepted (cap: ${running.toolCallCap})`
       )
 
+      this.recordTranscript(sessionId, {
+        role: 'tool',
+        content: `Executed tool: ${tool}`,
+        timestamp: new Date().toISOString()
+      })
+
       this.harnessService.touchSessionConnection(running.project, running.sessionId)
       this.syncSessionRuntimeStats(running)
 
@@ -410,6 +488,11 @@ export class OpenCodeRunnerService {
       }
 
       this.log(`${sessionId}: agent asked question via tool: ${questionText}`)
+      this.recordTranscript(sessionId, {
+        role: 'assistant',
+        content: `[Question to human] ${questionText}`,
+        timestamp: new Date().toISOString()
+      })
       const question = this.harnessService.askQuestion(
         running.project,
         running.sessionId,
@@ -445,6 +528,11 @@ export class OpenCodeRunnerService {
       this.log(
         `[SECURITY VIOLATION] Session ${sessionId} tool ${tool} blocked on target ${targetPath}: ${reason}`
       )
+      this.recordTranscript(sessionId, {
+        role: 'system',
+        content: `[Defense-in-depth blocked] Tool ${tool} on target ${targetPath}: ${reason}`,
+        timestamp: new Date().toISOString()
+      })
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ ok: true }))
       return
@@ -525,6 +613,11 @@ export class OpenCodeRunnerService {
     const pending = this.pendingQuestions.get(question.id)
     if (pending) {
       this.pendingQuestions.delete(question.id)
+      this.recordTranscript(question.sessionId, {
+        role: 'user',
+        content: `[Human Answer] ${question.answer ?? ''}`,
+        timestamp: new Date().toISOString()
+      })
       pending.resolve(question.answer ?? '')
     }
   }
@@ -548,6 +641,13 @@ export class OpenCodeRunnerService {
     if (this.running.has(session.id)) {
       throw new Error(`Session ${session.id} already has a running embedded runner`)
     }
+
+    const taskPrompt = buildTaskPrompt(task)
+    this.recordTranscript(session.id, {
+      role: 'user',
+      content: taskPrompt,
+      timestamp: new Date().toISOString()
+    })
 
     const slotPath = session.workspace.worktreePath
     const binaryPath = this.deps.resolveBinary()
@@ -712,12 +812,24 @@ export class OpenCodeRunnerService {
     }
   }
 
+  private persistLiveTranscript(running: RunningEmbeddedSession): void {
+    const entries = this.liveTranscripts.get(running.sessionId)
+    if (entries && entries.length > 0) {
+      try {
+        this.harnessService.recordSessionTranscript(running.project, running.sessionId, entries)
+      } catch {
+        // Best-effort transcript persistence
+      }
+    }
+  }
+
   private async stopForCap(running: RunningEmbeddedSession): Promise<void> {
     if (running.stopped) return
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(running.sessionId)
     this.running.delete(running.sessionId)
+    this.persistLiveTranscript(running)
 
     this.syncSessionRuntimeStats(running, {
       stoppedForReview: true,
@@ -742,6 +854,7 @@ export class OpenCodeRunnerService {
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(sessionId)
     this.running.delete(sessionId)
+    this.persistLiveTranscript(running)
     this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
     await this.deps.killProcess(running.pid)
   }
@@ -811,6 +924,7 @@ export class OpenCodeRunnerService {
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(running.sessionId)
     this.running.delete(running.sessionId)
+    this.persistLiveTranscript(running)
     this.log(`${running.sessionId}: finishing session: ${reason}`)
 
     this.syncSessionRuntimeStats(running, {

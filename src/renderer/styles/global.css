@@ -278,6 +278,18 @@ textarea::placeholder {
   color: var(--color-accent);
 }
 
+.badge-embedded {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+}
+
+.badge-external {
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
 /* ─── Status Dot ─────────────────────────────────────────────────────────── */
 
 .status-dot {

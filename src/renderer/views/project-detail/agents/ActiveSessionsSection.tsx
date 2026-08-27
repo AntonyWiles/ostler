@@ -7,6 +7,8 @@ import {
   HarnessSessionDiff
 } from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../types'
+import { ProvenanceBadge } from '../../../components/ProvenanceBadge'
+import { LiveTranscriptModal } from './LiveTranscriptModal'
 
 interface ActiveSessionsSectionProps {
   id: string
@@ -34,6 +36,9 @@ export function ActiveSessionsSection({
   >({})
   const [branchComparisonLoadingFor, setBranchComparisonLoadingFor] = useState<string | null>(null)
   const [copiedCommandFor, setCopiedCommandFor] = useState<string | null>(null)
+  const [selectedTranscriptSession, setSelectedTranscriptSession] = useState<HarnessSession | null>(
+    null
+  )
 
   const toggleSessionDiff = async (sessionId: string) => {
     if (sessionDiffs[sessionId]) {
@@ -127,18 +132,10 @@ export function ActiveSessionsSection({
               <div className="nexus-project-detail-session-info">
                 <div className="nexus-project-detail-session-title-row">
                   <strong>{s.title}</strong>
-                  {s.provenance === 'embedded' && (
-                    <span
-                      className="nexus-project-detail-session-provenance"
-                      title={
-                        s.embeddedRuntime
-                          ? `Nexus-managed opencode ${s.embeddedRuntime.version} process on port ${s.embeddedRuntime.processPort}`
-                          : 'Nexus-managed embedded agent session'
-                      }
-                    >
-                      Embedded
-                    </span>
-                  )}
+                  <ProvenanceBadge
+                    provenance={s.provenance ?? 'external'}
+                    embeddedRuntime={s.embeddedRuntime}
+                  />
                   <span
                     className={
                       s.blocked
@@ -169,6 +166,21 @@ export function ActiveSessionsSection({
                       : 'Agent has not connected yet'}
                 </span>
               </div>
+              <button
+                type="button"
+                disabled={harnessBusy}
+                className="nexus-harness-small-button"
+                title={
+                  s.provenance === 'embedded'
+                    ? 'View live activity transcript for this embedded session'
+                    : 'View session transcript'
+                }
+                onClick={() => setSelectedTranscriptSession(s)}
+              >
+                {s.provenance === 'embedded' && s.status !== 'done'
+                  ? 'Live transcript'
+                  : 'Transcript'}
+              </button>
               {s.workspace && s.status !== 'done' && (
                 <button
                   type="button"
@@ -383,6 +395,13 @@ export function ActiveSessionsSection({
         </ul>
       ) : (
         <p className="nexus-project-detail-empty">No active sessions.</p>
+      )}
+      {selectedTranscriptSession && (
+        <LiveTranscriptModal
+          projectId={id}
+          session={selectedTranscriptSession}
+          onClose={() => setSelectedTranscriptSession(null)}
+        />
       )}
     </div>
   )

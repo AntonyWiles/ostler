@@ -92,25 +92,6 @@ export function ExecutionQueueSection({
     })
   }, [id])
 
-  const toggleAutoDispatch = async (enabled: boolean) => {
-    if (!id || !autoDispatchConfig) return
-    const res = await window.nexusAPI.updateProjectAutoDispatchConfig(id, {
-      enabled,
-      maxConcurrentEmbeddedSessions: enabled
-        ? Math.max(1, autoDispatchConfig.maxConcurrentEmbeddedSessions)
-        : 0
-    })
-    if (res.ok) setAutoDispatchConfig(res.value)
-  }
-
-  const updateConcurrency = async (limit: number) => {
-    if (!id || !autoDispatchConfig) return
-    const res = await window.nexusAPI.updateProjectAutoDispatchConfig(id, {
-      maxConcurrentEmbeddedSessions: limit
-    })
-    if (res.ok) setAutoDispatchConfig(res.value)
-  }
-
   const moveHarnessTask = async (sourceTaskId: string, targetTaskId: string) => {
     if (sourceTaskId === targetTaskId) return
     const orderedTaskIds = runnableHarnessTasks.map((task) => task.id)
@@ -236,6 +217,7 @@ export function ExecutionQueueSection({
           Sort queue by priority
         </button>
         <div
+          className="nexus-queue-auto-dispatch-status"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -244,29 +226,28 @@ export function ExecutionQueueSection({
             fontSize: '12px'
           }}
         >
-          <label
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+          <span
+            className={
+              autoDispatchConfig?.enabled
+                ? 'status-dot status-dot-active'
+                : 'status-dot status-dot-inactive'
+            }
+            title={
+              autoDispatchConfig?.enabled ? 'Auto-dispatch is active' : 'Auto-dispatch is disabled'
+            }
+          />
+          <span
+            style={{
+              color: autoDispatchConfig?.enabled ? '#93c5fd' : 'var(--text-secondary, #a0a0a0)'
+            }}
           >
-            <input
-              type="checkbox"
-              checked={autoDispatchConfig?.enabled ?? false}
-              onChange={(e) => void toggleAutoDispatch(e.target.checked)}
-            />
-            Auto-dispatch
-          </label>
-          {autoDispatchConfig?.enabled && (
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Concurrency:
-              <input
-                type="number"
-                min={1}
-                max={4}
-                value={autoDispatchConfig.maxConcurrentEmbeddedSessions}
-                onChange={(e) => void updateConcurrency(Number(e.target.value))}
-                style={{ width: '45px', padding: '2px 4px' }}
-              />
-            </label>
-          )}
+            Auto-dispatch:{' '}
+            <strong>
+              {autoDispatchConfig?.enabled
+                ? `Active (${autoDispatchConfig.maxConcurrentEmbeddedSessions} max)`
+                : 'Disabled'}
+            </strong>
+          </span>
         </div>
         {executionFilter.isFiltered && (
           <button type="button" onClick={executionFilter.clearAll}>
