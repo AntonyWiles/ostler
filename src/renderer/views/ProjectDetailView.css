@@ -1,11 +1,16 @@
-.nexus-project-detail-container {
+.nexus-project-detail {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
+  width: 100%;
   background-color: var(--bg-primary, #1e1e1e);
   color: var(--text-primary, #e0e0e0);
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 18px 20px;
+  container: project-detail / inline-size;
 }
 
 .nexus-project-detail-loading {
@@ -14,6 +19,9 @@
 }
 
 .nexus-project-detail-header {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
   margin-bottom: 16px;
   background-color: var(--bg-secondary, #252526);
   padding: 14px 16px;
@@ -199,41 +207,24 @@
 /* Grid Layout */
 .nexus-project-detail-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
+  min-width: 0;
+  width: 100%;
 }
 
-.nexus-project-detail-col-left:empty,
-.nexus-project-detail-col-right:empty {
-  display: none;
+.nexus-project-detail-column {
+  min-width: 0;
+  max-width: 100%;
 }
 
-@media (min-width: 1024px) {
-  .nexus-project-detail-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .nexus-project-detail-grid--agents,
-  .nexus-project-detail-grid--insights,
-  .nexus-project-detail-grid--activity,
-  .nexus-project-detail-grid--code {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .nexus-project-detail-grid--agents .nexus-project-detail-col-right,
-  .nexus-project-detail-grid--insights .nexus-project-detail-col-left,
-  .nexus-project-detail-grid--activity .nexus-project-detail-col-left,
-  .nexus-project-detail-grid--code .nexus-project-detail-col-right {
-    display: none;
-  }
-
-  .nexus-project-detail-grid--conversations {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .nexus-project-detail-grid--conversations .nexus-project-detail-col-right {
-    display: none;
-  }
+.nexus-project-detail-grid--agents,
+.nexus-project-detail-grid--code,
+.nexus-project-detail-grid--knowledge,
+.nexus-project-detail-grid--conversations,
+.nexus-project-detail-grid--insights,
+.nexus-project-detail-grid--activity {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .nexus-conversation-list {
@@ -2221,6 +2212,156 @@
   .nexus-execution-task-actions {
     align-items: flex-start;
     text-align: left;
+  }
+}
+
+/* Project Detail responds to its available content width, including when the
+   app sidebar leaves less room than the browser viewport suggests. */
+@container project-detail (max-width: 1100px) {
+  .nexus-project-task-create {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nexus-project-task-create > div,
+  .nexus-project-task-create > input {
+    grid-column: 1 / -1;
+  }
+}
+
+@container project-detail (max-width: 900px) {
+  .nexus-project-detail-title-row,
+  .nexus-project-detail .nexus-knowledge-toolbar,
+  .nexus-execution-queue-header,
+  .nexus-project-detail .nexus-private-workspace header,
+  .nexus-project-detail .nexus-private-workspace footer {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .nexus-project-detail-badges {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .nexus-project-detail-path,
+  .nexus-project-detail-header,
+  .nexus-project-detail-card,
+  .nexus-project-detail-column,
+  .nexus-project-detail-column > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .nexus-project-detail-path {
+    overflow-wrap: anywhere;
+  }
+
+  .nexus-project-task-summary,
+  .nexus-ai-next-tasks-evidence,
+  .nexus-execution-queue-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .nexus-harness-report-metrics,
+  .nexus-project-detail-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nexus-project-task-toolbar,
+  .nexus-execution-queue-toolbar,
+  .nexus-harness-form,
+  .nexus-harness-report-actions,
+  .nexus-project-detail .nexus-knowledge-toolbar-actions {
+    flex-wrap: wrap;
+  }
+
+  .nexus-project-task-toolbar input,
+  .nexus-execution-queue-toolbar input {
+    max-width: none;
+  }
+
+  .nexus-execution-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-project-detail .nexus-knowledge-browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-project-detail .nexus-knowledge-files {
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color, #333);
+  }
+
+  .nexus-project-detail .nexus-code-body,
+  .nexus-project-detail .nexus-project-notes-chat {
+    flex-direction: column;
+  }
+
+  .nexus-project-detail .nexus-code-tree,
+  .nexus-project-detail .nexus-project-notes-chat-sidebar {
+    box-sizing: border-box;
+    width: 100%;
+    flex: 0 0 auto;
+    max-height: 180px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color, #333);
+  }
+}
+
+@container project-detail (max-width: 640px) {
+  .nexus-project-detail-title-row,
+  .nexus-execution-queue-header,
+  .nexus-execution-queue-toolbar,
+  .nexus-project-task-toolbar,
+  .nexus-project-detail .nexus-private-workspace header,
+  .nexus-project-detail .nexus-private-workspace footer,
+  .nexus-project-detail .nexus-project-notes-chat-input {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nexus-project-detail-title-row h1 {
+    font-size: 1.45rem;
+    overflow-wrap: anywhere;
+  }
+
+  .nexus-project-detail-tabs {
+    margin-bottom: 14px;
+  }
+
+  .nexus-project-detail-grid {
+    gap: 14px;
+  }
+
+  .nexus-project-task-create,
+  .nexus-project-task-summary,
+  .nexus-ai-next-tasks-evidence,
+  .nexus-execution-queue-stats,
+  .nexus-harness-report-metrics,
+  .nexus-project-detail-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nexus-project-task-create > * {
+    grid-column: 1 / -1;
+  }
+
+  .nexus-execution-queue-toolbar input,
+  .nexus-execution-queue-toolbar select,
+  .nexus-harness-form input,
+  .nexus-harness-form select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .nexus-project-detail-activity-meta,
+  .nexus-project-detail-session-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
   }
 }
 

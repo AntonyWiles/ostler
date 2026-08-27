@@ -663,6 +663,62 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
 })
 
+test('keeps every Project Detail tab within the available width while resizing', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-responsive-project-'))
+  fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
+  fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const responsive = true\n')
+  const project: WatchedProject = {
+    id: 'e2e-responsive-project',
+    name: 'Responsive project with a deliberately long name',
+    path: projectDir,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: ['responsive-layout'],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'e2e-responsive-token'
+  }
+  await launchApp(project)
+  await window.getByRole('button', { name: 'Open project' }).click()
+
+  for (const width of [1180, 820]) {
+    await window.setViewportSize({ width, height: 900 })
+    for (const tabName of [
+      'Overview',
+      'Agents',
+      'Code',
+      'Knowledge',
+      'Conversations',
+      'AI Review',
+      'Activity'
+    ]) {
+      await window.getByRole('tab', { name: tabName }).click()
+      await expect(window.locator('.nexus-project-detail')).toBeVisible()
+      const dimensions = await window.locator('.nexus-project-detail').evaluate((element) => {
+        const container = element as unknown as { clientWidth: number; scrollWidth: number }
+        return { clientWidth: container.clientWidth, scrollWidth: container.scrollWidth }
+      })
+      expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth + 1)
+      const gridColumnCount = await window
+        .locator('.nexus-project-detail-grid')
+        .evaluate((element) => {
+          const layoutElement = element as unknown as {
+            ownerDocument: {
+              defaultView: {
+                getComputedStyle(target: unknown): { gridTemplateColumns: string }
+              } | null
+            }
+          }
+          const columns = layoutElement.ownerDocument.defaultView?.getComputedStyle(element)
+          return columns?.gridTemplateColumns.trim().split(/\s+/).length ?? 0
+        })
+      expect(gridColumnCount).toBe(1)
+    }
+  }
+})
+
 test('reviews, edits, rejects, cancels, and approves AI next-task proposals in Agents', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-ai-next-project-'))
   let providerRequestBody = ''

@@ -485,18 +485,7 @@ export function ProjectDetailView() {
         activities={activities}
       />
 
-      <div
-        className={`nexus-project-detail-grid${
-          activeTab === 'code'
-            ? ' nexus-project-detail-grid-code'
-            : activeTab === 'knowledge' ||
-                activeTab === 'conversations' ||
-                activeTab === 'agents' ||
-                activeTab === 'insights'
-              ? ' nexus-project-detail-grid-single'
-              : ''
-        }`}
-      >
+      <div className={`nexus-project-detail-grid nexus-project-detail-grid--${activeTab}`}>
         {activeTab === 'overview' && (
           <>
             <div className="nexus-project-detail-column">
