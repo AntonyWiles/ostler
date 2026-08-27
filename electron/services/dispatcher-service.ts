@@ -92,13 +92,12 @@ export class DispatcherService {
         void this.openCodeRunnerService.start(project, session, refreshedTask).catch((error) => {
           console.error(`Auto-dispatched embedded session ${session.id} failed to start:`, error)
           try {
-            this.harnessService.updateSession(
+            this.harnessService.failSession(
               project,
               session.id,
               `Embedded opencode session failed to start: ${
                 error instanceof Error ? error.message : String(error)
-              }`,
-              true
+              }`
             )
           } catch {
             // Best-effort session update; project or session may have already closed

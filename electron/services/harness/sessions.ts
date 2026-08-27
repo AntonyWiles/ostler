@@ -349,6 +349,26 @@ export function settleSessionTasks(
   return settled
 }
 
+/** Marks a session done because it failed to start/run, releasing any claimed task back to pending instead of completing it. */
+export function failSession(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  note: string
+): HarnessSession {
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    updated.statusNote = note.trim()
+    updated.status = 'done'
+    updated.lastUpdate = new Date().toISOString()
+    settleSessionTasks(state, sessionId, 'release')
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(project, 'session_end', updated, `Session failed: ${updated.title}`)
+  return toSession(updated)
+}
+
 /** Emergency override: marks a stuck session done regardless of who owns it. */
 export function forceEndSession(
   ctx: HarnessContext,

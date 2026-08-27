@@ -283,6 +283,10 @@ export class HarnessService {
     return sessions.updateSession(this.ctx, project, sessionId, note, done)
   }
 
+  failSession(project: WatchedProject, sessionId: string, note: string): HarnessSession {
+    return sessions.failSession(this.ctx, project, sessionId, note)
+  }
+
   completeSessionWithAutoContinuation(
     project: WatchedProject,
     sessionId: string,
