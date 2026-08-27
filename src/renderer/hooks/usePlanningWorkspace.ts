@@ -83,13 +83,25 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
-  const [boardGroupBy, setBoardGroupBy] = useState<'none' | 'milestone' | 'origin'>('none')
+  const [boardGroupBy, setBoardGroupBy] = useState<
+    'none' | 'milestone' | 'goal' | 'origin'
+  >('none')
+  const [boardSortBy, setBoardSortBy] = useState<
+    'manual' | 'priority' | 'targetDate' | 'title' | 'created'
+  >('manual')
+  const [boardSortDir, setBoardSortDir] = useState<'asc' | 'desc'>('asc')
+  const [boardHideDone, setBoardHideDone] = useState(false)
+  const [collapsedLaneIds, setCollapsedLaneIds] = useState<string[]>([])
+  const toggleLaneCollapsed = (laneId: string) =>
+    setCollapsedLaneIds((current) =>
+      current.includes(laneId) ? current.filter((id) => id !== laneId) : [...current, laneId]
+    )
   const [pendingMilestoneMove, setPendingMilestoneMove] = useState<{
     item: PlanningWorkItem
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
   } | null>(null)
-  const boardFilter = useSearchFilter({ priority: 'all', milestoneId: 'all' })
+  const boardFilter = useSearchFilter({ priority: 'all', milestoneId: 'all', goalId: 'all' })
   const boardQuery = boardFilter.query
   const setBoardQuery = boardFilter.setQuery
   const boardPriority = boardFilter.filters.priority as PlanningPriority | 'all'
@@ -97,13 +109,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     boardFilter.setFilterValue('priority', value)
   const boardMilestoneId = boardFilter.filters.milestoneId
   const setBoardMilestoneId = (value: string) => boardFilter.setFilterValue('milestoneId', value)
+  const boardGoalId = boardFilter.filters.goalId
+  const setBoardGoalId = (value: string) => boardFilter.setFilterValue('goalId', value)
   const applyBoardPreset = (presetId: string) => {
     const preset = boardPresets.find((candidate) => candidate.id === presetId)
     setSelectedBoardPresetId(presetId)
     if (preset) {
       boardFilter.replaceAll(preset.criteria.query, {
         priority: preset.criteria.priority,
-        milestoneId: preset.criteria.milestoneId
+        milestoneId: preset.criteria.milestoneId,
+        goalId: 'all'
       })
     }
   }
@@ -328,6 +343,23 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     [milestones]
   )
 
+  const goalNames = useMemo(
+    () => new Map(goals.map((goal) => [goal.id, goal.title])),
+    [goals]
+  )
+
+  /** A milestone's goalId, looked up by milestone id — null if unlinked or the milestone itself is missing. */
+  const goalIdByMilestoneId = useMemo(
+    () => new Map(milestones.map((milestone) => [milestone.id, milestone.goalId])),
+    [milestones]
+  )
+
+  const goalIdForItem = useCallback(
+    (item: PlanningWorkItem): string | null =>
+      (item.milestoneId && goalIdByMilestoneId.get(item.milestoneId)) || null,
+    [goalIdByMilestoneId]
+  )
+
   const workItemsById = useMemo(
     () => new Map(workItems.map((item) => [item.id, item])),
     [workItems]
@@ -361,19 +393,55 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     return awaitingReview ? 'review' : 'done'
   }
 
-  const filteredWorkItems = workItems.filter((item) => {
-    const query = boardQuery.trim().toLowerCase()
-    const matchesQuery =
-      !query ||
-      item.title.toLowerCase().includes(query) ||
-      item.description.toLowerCase().includes(query) ||
-      item.labels.some((label) => label.toLowerCase().includes(query))
-    const matchesPriority = boardPriority === 'all' || item.priority === boardPriority
-    const matchesMilestone =
-      boardMilestoneId === 'all' ||
-      (boardMilestoneId === 'none' ? !item.milestoneId : item.milestoneId === boardMilestoneId)
-    return matchesQuery && matchesPriority && matchesMilestone
-  })
+  const PRIORITY_SORT_ORDER: Record<PlanningPriority, number> = {
+    critical: 0,
+    high: 1,
+    medium: 2,
+    low: 3
+  }
+
+  const sortWorkItems = (items: PlanningWorkItem[]): PlanningWorkItem[] => {
+    if (boardSortBy === 'manual') return items
+    const dir = boardSortDir === 'asc' ? 1 : -1
+    return [...items].sort((a, b) => {
+      switch (boardSortBy) {
+        case 'priority':
+          return (PRIORITY_SORT_ORDER[a.priority] - PRIORITY_SORT_ORDER[b.priority]) * dir
+        case 'targetDate': {
+          if (!a.targetDate && !b.targetDate) return 0
+          if (!a.targetDate) return 1
+          if (!b.targetDate) return -1
+          return a.targetDate.localeCompare(b.targetDate) * dir
+        }
+        case 'title':
+          return a.title.localeCompare(b.title) * dir
+        case 'created':
+          return (a.createdAt - b.createdAt) * dir
+        default:
+          return 0
+      }
+    })
+  }
+
+  const filteredWorkItems = sortWorkItems(
+    workItems.filter((item) => {
+      const query = boardQuery.trim().toLowerCase()
+      const matchesQuery =
+        !query ||
+        item.title.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query) ||
+        item.labels.some((label) => label.toLowerCase().includes(query))
+      const matchesPriority = boardPriority === 'all' || item.priority === boardPriority
+      const matchesMilestone =
+        boardMilestoneId === 'all' ||
+        (boardMilestoneId === 'none' ? !item.milestoneId : item.milestoneId === boardMilestoneId)
+      const matchesGoal =
+        boardGoalId === 'all' ||
+        (boardGoalId === 'none' ? !goalIdForItem(item) : goalIdForItem(item) === boardGoalId)
+      const matchesVisibility = !boardHideDone || projectedStatus(item) !== 'done'
+      return matchesQuery && matchesPriority && matchesMilestone && matchesGoal && matchesVisibility
+    })
+  )
 
   const itemsByStatus = new Map(
     COLUMNS.map((column) => [
@@ -1400,6 +1468,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setBoardPriority,
     boardMilestoneId,
     setBoardMilestoneId,
+    boardGoalId,
+    setBoardGoalId,
+    boardSortBy,
+    setBoardSortBy,
+    boardSortDir,
+    setBoardSortDir,
+    boardHideDone,
+    setBoardHideDone,
+    collapsedLaneIds,
+    toggleLaneCollapsed,
     boardFiltersActive: boardFilter.isFiltered,
     clearBoardFilters: boardFilter.clearAll,
     aiWorkItemDraft,
@@ -1465,6 +1543,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     createSubtask,
 
     milestoneNames,
+    goalNames,
+    goalIdForItem,
     workItemsById,
     executionLabel,
     projectedStatus,

@@ -912,6 +912,31 @@
   min-width: 250px;
 }
 
+.nexus-planning-board-toggle {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  align-self: center;
+}
+
+.nexus-planning-swimlane-collapse {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.nexus-planning-swimlane-collapse:hover {
+  color: var(--color-text);
+}
+
+.nexus-planning-swimlane--collapsed .nexus-planning-swimlane-header {
+  border-bottom: none;
+}
+
 .nexus-planning-board-result-count {
   align-self: center;
   margin-left: 4px;

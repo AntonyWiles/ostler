@@ -53,7 +53,19 @@ export function PlanningCard({
         <span className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}>
           {item.priority}
         </span>
-        {item.milestoneId && <span>{ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>}
+        {item.milestoneId && (
+          <span title="Milestone">
+            🎯 {ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}
+          </span>
+        )}
+        {ws.goalIdForItem(item) && (
+          <span title="Goal">🏁 {ws.goalNames.get(ws.goalIdForItem(item)!) ?? 'Goal'}</span>
+        )}
+        {item.taskCode && (
+          <span title={item.phaseName ? `Phase ${item.phaseCode}: ${item.phaseName}` : 'Task code'}>
+            {item.taskCode}
+          </span>
+        )}
         <div className="nexus-planning-card-glyphs">
           {ws.projectedStatus(item) !== 'done' && !item.linkedHarnessTaskId && (
             <button

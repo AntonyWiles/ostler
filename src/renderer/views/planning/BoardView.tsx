@@ -131,6 +131,21 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
     }
   ]
 
+  const goalLanes: Swimlane[] = [
+    ...ws.goals.map((goal) => ({
+      id: goal.id,
+      title: goal.title,
+      subtitle: goal.outcome || undefined,
+      items: ws.filteredWorkItems.filter((item) => ws.goalIdForItem(item) === goal.id)
+    })),
+    {
+      id: 'no-goal',
+      title: 'No goal',
+      subtitle: 'Work items whose milestone has no linked goal',
+      items: ws.filteredWorkItems.filter((item) => !ws.goalIdForItem(item))
+    }
+  ]
+
   const originLanes: Swimlane[] = [
     {
       id: 'origin-human',
@@ -155,9 +170,11 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
   const lanes =
     ws.boardGroupBy === 'milestone'
       ? milestoneLanes
-      : ws.boardGroupBy === 'origin'
-        ? originLanes
-        : []
+      : ws.boardGroupBy === 'goal'
+        ? goalLanes
+        : ws.boardGroupBy === 'origin'
+          ? originLanes
+          : []
 
   return (
     <>
@@ -272,6 +289,18 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           </select>
         </label>
         <label>
+          <span>Goal</span>
+          <select value={ws.boardGoalId} onChange={(event) => ws.setBoardGoalId(event.target.value)}>
+            <option value="all">All goals</option>
+            <option value="none">No goal</option>
+            {ws.goals.map((goal) => (
+              <option key={goal.id} value={goal.id}>
+                {goal.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           <span>Saved filters</span>
           <select
             aria-label="Saved filter presets"
@@ -304,13 +333,49 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           <select
             value={ws.boardGroupBy}
             onChange={(event) =>
-              ws.setBoardGroupBy(event.target.value as 'none' | 'milestone' | 'origin')
+              ws.setBoardGroupBy(event.target.value as 'none' | 'milestone' | 'goal' | 'origin')
             }
           >
             <option value="none">None</option>
             <option value="milestone">Milestone</option>
+            <option value="goal">Goal</option>
             <option value="origin">Origin</option>
           </select>
+        </label>
+        <label>
+          <span>Sort by</span>
+          <select
+            value={ws.boardSortBy}
+            onChange={(event) =>
+              ws.setBoardSortBy(
+                event.target.value as 'manual' | 'priority' | 'targetDate' | 'title' | 'created'
+              )
+            }
+          >
+            <option value="manual">Manual</option>
+            <option value="priority">Priority</option>
+            <option value="targetDate">Due date</option>
+            <option value="title">Title</option>
+            <option value="created">Created</option>
+          </select>
+        </label>
+        {ws.boardSortBy !== 'manual' && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            title={ws.boardSortDir === 'asc' ? 'Ascending — click to reverse' : 'Descending — click to reverse'}
+            onClick={() => ws.setBoardSortDir(ws.boardSortDir === 'asc' ? 'desc' : 'asc')}
+          >
+            {ws.boardSortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
+          </button>
+        )}
+        <label className="nexus-planning-board-toggle">
+          <input
+            type="checkbox"
+            checked={ws.boardHideDone}
+            onChange={(event) => ws.setBoardHideDone(event.target.checked)}
+          />
+          <span>Hide done</span>
         </label>
         <span className="nexus-planning-board-result-count">
           {ws.filteredWorkItems.length} of {ws.workItems.length} items
@@ -400,13 +465,24 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
               </div>
             ))}
           </div>
-          {lanes.map((lane) => (
+          {lanes.map((lane) => {
+            const collapsed = ws.collapsedLaneIds.includes(lane.id)
+            return (
             <section
-              className="nexus-planning-swimlane"
+              className={`nexus-planning-swimlane${collapsed ? ' nexus-planning-swimlane--collapsed' : ''}`}
               key={lane.id}
               aria-label={`Swimlane: ${lane.title}`}
             >
               <header className="nexus-planning-swimlane-header">
+                <button
+                  type="button"
+                  className="nexus-planning-swimlane-collapse"
+                  aria-expanded={!collapsed}
+                  aria-label={collapsed ? `Expand ${lane.title}` : `Collapse ${lane.title}`}
+                  onClick={() => ws.toggleLaneCollapsed(lane.id)}
+                >
+                  {collapsed ? '▸' : '▾'}
+                </button>
                 <div className="nexus-planning-swimlane-title-group">
                   <h3>{lane.title}</h3>
                   {lane.subtitle && (
@@ -415,6 +491,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                 </div>
                 <span className="nexus-planning-swimlane-count">{lane.items.length} items</span>
               </header>
+              {!collapsed && (
               <div className="nexus-planning-swimlane-grid">
                 {COLUMNS.map((column) => {
                   const items = lane.items.filter(
@@ -491,8 +568,10 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                   )
                 })}
               </div>
+              )}
             </section>
-          ))}
+            )
+          })}
         </div>
       )}
 
