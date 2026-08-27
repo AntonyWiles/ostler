@@ -307,8 +307,7 @@ const api: NexusAPI = {
       milestoneId,
       approval
     ),
-  listOpenBlockers: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.LIST_OPEN_BLOCKERS, projectId),
+  listOpenBlockers: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_OPEN_BLOCKERS, projectId),
   reportBlocker: (workItemId, description, resolutionOptions) =>
     ipcRenderer.invoke(IPC_CHANNELS.REPORT_BLOCKER, workItemId, description, resolutionOptions),
   resolveBlocker: (blockerId, choice, note) =>

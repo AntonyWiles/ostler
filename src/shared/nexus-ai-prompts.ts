@@ -163,7 +163,7 @@ export function buildTaskSplitUserPrompt(evidence: unknown): string {
   return [
     'Split the supplied approved master plan into a full phase -> task -> subtask tree, nested at most three levels deep.',
     'Use only the supplied master plan and planning evidence. Do not claim to inspect files or execute work.',
-    'Each task/subtask must carry context, task, constraints, acceptanceCriteria, outOfScope, priority, rationale, evidence, and an optional reliesOn array naming other task codes in this same plan that must be Done first (never a task\'s own ancestor or descendant).',
+    "Each task/subtask must carry context, task, constraints, acceptanceCriteria, outOfScope, priority, rationale, evidence, and an optional reliesOn array naming other task codes in this same plan that must be Done first (never a task's own ancestor or descendant).",
     'Return JSON only with this exact shape:',
     '{"phases":[{"code":"string","name":"string","tasks":[{"title":"string","context":"string","task":"string","constraints":["string"],"acceptanceCriteria":["string"],"outOfScope":["string"],"reliesOn":["string"],"priority":"low|medium|high|critical","rationale":"string","evidence":["string"],"subtasks":[]}]}]}',
     'Node codes are assigned by the caller from array position, not by you — omit any "code" field. Nest "subtasks" the same shape, to a maximum depth of three.',

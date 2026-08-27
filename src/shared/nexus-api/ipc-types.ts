@@ -623,15 +623,8 @@ export interface NexusAPI {
     description: string,
     resolutionOptions: string[]
   ): Promise<Result<PlanningBlocker>>
-  resolveBlocker(
-    blockerId: string,
-    choice: string,
-    note: string
-  ): Promise<Result<PlanningBlocker>>
-  reviewTaskStatus(
-    projectId: string,
-    workItemIds: string[]
-  ): Promise<Result<TaskStatusReviewDraft>>
+  resolveBlocker(blockerId: string, choice: string, note: string): Promise<Result<PlanningBlocker>>
+  reviewTaskStatus(projectId: string, workItemIds: string[]): Promise<Result<TaskStatusReviewDraft>>
   acceptTaskStatusReview(
     workItemId: string,
     verificationStatus: PlanningWorkItem['verificationStatus'],

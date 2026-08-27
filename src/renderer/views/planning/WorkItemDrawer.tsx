@@ -64,7 +64,12 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
             {VERIFICATION_LABELS[item.verificationStatus] ?? item.verificationStatus}
           </span>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void runReview()}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy}
+          onClick={() => void runReview()}
+        >
           {busy ? 'Reviewing…' : 'Review with AI'}
         </button>
       </header>
@@ -90,7 +95,11 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
               {finding.confidence} confidence
             </span>
             <div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFinding(null)}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setFinding(null)}
+              >
                 Dismiss
               </button>
               <button

@@ -403,7 +403,10 @@ describe('PlanningService', () => {
       status: 'ready',
       parentWorkItemId: parent.id
     })
-    const standalone = service.createWorkItem('project-one', { title: 'Standalone', status: 'ready' })
+    const standalone = service.createWorkItem('project-one', {
+      title: 'Standalone',
+      status: 'ready'
+    })
 
     expect(service.isWorkItemEligibleForDispatch('project-one', parent.id)).toBe(false)
     expect(service.isWorkItemEligibleForDispatch('project-one', child.id)).toBe(true)

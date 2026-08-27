@@ -61,7 +61,9 @@ export function BlockersOverviewSection({
                 type="button"
                 className="nexus-blockers-overview-task-link"
                 onClick={() => {
-                  const item = planningWorkItems.find((candidate) => candidate.id === blocker.workItemId)
+                  const item = planningWorkItems.find(
+                    (candidate) => candidate.id === blocker.workItemId
+                  )
                   if (item && openPlanningTask) openPlanningTask(item)
                 }}
               >

@@ -2691,12 +2691,7 @@ function registerHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.REPORT_BLOCKER,
-    async (
-      _event,
-      workItemId: string,
-      description: string,
-      resolutionOptions: string[]
-    ) => {
+    async (_event, workItemId: string, description: string, resolutionOptions: string[]) => {
       try {
         return {
           ok: true,

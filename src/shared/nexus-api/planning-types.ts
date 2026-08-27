@@ -61,11 +61,7 @@ export type PlanningPriority = 'low' | 'medium' | 'high' | 'critical'
 export type PlanningWorkItemOrigin = 'human' | 'ai-approved' | 'imported'
 
 export type PlanningVerificationStatus =
-  | 'unverified'
-  | 'pending'
-  | 'passed'
-  | 'failed'
-  | 'needs-rework'
+  'unverified' | 'pending' | 'passed' | 'failed' | 'needs-rework'
 export type PlanningVerifiedBy = 'human' | 'ai-review'
 
 export interface PlanningGoal {

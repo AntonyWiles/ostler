@@ -707,7 +707,11 @@ export class PlanningService {
       ['human', 'ai-review'] as PlanningVerifiedBy[],
       'verified by'
     )
-    const verificationNotes = this.optionalText(updates.verificationNotes, 'Verification notes', 4000)
+    const verificationNotes = this.optionalText(
+      updates.verificationNotes,
+      'Verification notes',
+      4000
+    )
     const verifiedAt = Date.now()
     this.db
       .prepare(
@@ -807,8 +811,7 @@ export class PlanningService {
     resolvedBy: string
   ): PlanningBlocker {
     const row = this.db.prepare('SELECT * FROM planning_blockers WHERE id = ?').get(blockerId) as
-      | BlockerRow
-      | undefined
+      BlockerRow | undefined
     if (!row) throw new Error('Blocker was not found')
     const current = this.toBlocker(row)
     if (current.status === 'resolved') throw new Error('Blocker is already resolved')
@@ -857,14 +860,15 @@ export class PlanningService {
     const key = this.requiredText(idempotencyKey, 'Idempotency key', 200)
     const existing = this.db
       .prepare(
-        "SELECT id FROM planning_work_items WHERE project_id = ? AND labels LIKE ? ORDER BY created_at ASC"
+        'SELECT id FROM planning_work_items WHERE project_id = ? AND labels LIKE ? ORDER BY created_at ASC'
       )
       .all(projectId, `%${key.replace(/[%_]/g, '')}%`) as { id: string }[]
     if (existing.length > 0) {
       const items = this.listWorkItems(projectId)
       const byId = new Map(items.map((item) => [item.id, item]))
-      const previouslyCreated = existing.map((row) => byId.get(row.id)).filter(Boolean) as
-        PlanningWorkItem[]
+      const previouslyCreated = existing
+        .map((row) => byId.get(row.id))
+        .filter(Boolean) as PlanningWorkItem[]
       if (previouslyCreated.length > 0) return previouslyCreated
     }
 
@@ -1321,14 +1325,10 @@ export class PlanningService {
       this.db.exec("ALTER TABLE planning_work_items ADD COLUMN task_code TEXT NOT NULL DEFAULT ''")
     }
     if (!workItemColumns.some((column) => column.name === 'phase_code')) {
-      this.db.exec(
-        "ALTER TABLE planning_work_items ADD COLUMN phase_code TEXT NOT NULL DEFAULT ''"
-      )
+      this.db.exec("ALTER TABLE planning_work_items ADD COLUMN phase_code TEXT NOT NULL DEFAULT ''")
     }
     if (!workItemColumns.some((column) => column.name === 'phase_name')) {
-      this.db.exec(
-        "ALTER TABLE planning_work_items ADD COLUMN phase_name TEXT NOT NULL DEFAULT ''"
-      )
+      this.db.exec("ALTER TABLE planning_work_items ADD COLUMN phase_name TEXT NOT NULL DEFAULT ''")
     }
     if (!workItemColumns.some((column) => column.name === 'verification_status')) {
       this.db.exec(

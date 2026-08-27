@@ -168,7 +168,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       >
         <header>
           <div>
-            <span className="nexus-planning-eyebrow">AGENT PLAN &amp; SPLIT · STEP {stepNumber(step)} / 4</span>
+            <span className="nexus-planning-eyebrow">
+              AGENT PLAN &amp; SPLIT · STEP {stepNumber(step)} / 4
+            </span>
             <h2 id="agent-plan-wizard-title">Agent plan for “{goal.title}”</h2>
           </div>
           <button aria-label="Close agent plan wizard" onClick={close} disabled={busy}>
@@ -190,7 +192,11 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 work, non-negotiable rules, and a phase list — no tasks yet. Review and approve it
                 before the (more expensive) full task split runs.
               </p>
-              <button className="btn btn-primary" onClick={() => void generateMasterPlan()} disabled={busy}>
+              <button
+                className="btn btn-primary"
+                onClick={() => void generateMasterPlan()}
+                disabled={busy}
+              >
                 {busy ? 'Drafting…' : 'Draft master plan'}
               </button>
             </div>
@@ -316,7 +322,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 onClick={() => void createTasks()}
                 disabled={busy || includedCount === 0}
               >
-                {busy ? 'Creating…' : `Done — create ${includedCount} task${includedCount === 1 ? '' : 's'}`}
+                {busy
+                  ? 'Creating…'
+                  : `Done — create ${includedCount} task${includedCount === 1 ? '' : 's'}`}
               </button>
             </>
           )}
