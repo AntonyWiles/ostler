@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useRef,
   ReactNode
 } from 'react'
 import type { WatchedProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
@@ -27,8 +28,15 @@ export function NexusProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const hasLoadedOnce = useRef(false)
+
   const refreshProjects = useCallback(async () => {
-    setLoading(true)
+    // Only show the loading state for the very first load. Later calls
+    // (from the poll-driven onProjectStateChange listener) happen silently
+    // in the background - toggling this back to true made the whole
+    // project view flash to a bare "Loading..." screen on every refresh,
+    // even while the project was completely idle.
+    if (!hasLoadedOnce.current) setLoading(true)
     try {
       const res = await window.nexusAPI.getProjects()
       if (res.ok) {
@@ -47,6 +55,7 @@ export function NexusProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
     } finally {
+      hasLoadedOnce.current = true
       setLoading(false)
     }
   }, [])
