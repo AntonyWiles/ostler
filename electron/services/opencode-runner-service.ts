@@ -89,6 +89,8 @@ export interface OpenCodeRunnerDeps {
   requestTimeoutMs: number
   /** Budget for accepting the first task message, longer since opencode may still be warming up its provider connection. */
   sendMessageTimeoutMs: number
+  /** Maximum tool calls allowed before stopping session for human review. */
+  maxToolCalls?: number
 }
 
 function defaultResolveBinary(): string {
@@ -142,7 +144,8 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   maxPolls: 240, // ~20 minutes at the default interval
   healthCheckTimeoutMs: 20000,
   requestTimeoutMs: 15000,
-  sendMessageTimeoutMs: 15 * 60 * 1000
+  sendMessageTimeoutMs: 15 * 60 * 1000,
+  maxToolCalls: 50
 }
 
 interface RunningEmbeddedSession {
@@ -158,6 +161,14 @@ interface RunningEmbeddedSession {
   lastMessageCount?: number
   slotPath: string
   bridgeSecret: string
+  toolCallCount: number
+  turnCount: number
+  toolCallCap: number
+  usage?: {
+    inputTokens?: number
+    outputTokens?: number
+    totalTokens?: number
+  }
 }
 
 interface PendingQuestion {
@@ -349,6 +360,37 @@ export class OpenCodeRunnerService {
       return
     }
 
+    if (url.pathname === '/tool-call') {
+      running.toolCallCount += 1
+      const tool = String(body.tool ?? 'unknown')
+      this.log(
+        `${sessionId}: tool call #${running.toolCallCount} (${tool}) intercepted (cap: ${running.toolCallCap})`
+      )
+
+      this.harnessService.touchSessionConnection(running.project, running.sessionId)
+      this.syncSessionRuntimeStats(running)
+
+      if (running.toolCallCount >= running.toolCallCap) {
+        this.log(
+          `[CAP EXCEEDED] Session ${sessionId} reached cap of ${running.toolCallCap} tool calls. Stopping for human review.`
+        )
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            ok: false,
+            blocked: true,
+            error: `Session reached configured tool-call cap of ${running.toolCallCap} calls.`
+          })
+        )
+        await this.stopForCap(running)
+        return
+      }
+
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
     if (url.pathname === '/event') {
       await this.handlePluginEvent(
         running,
@@ -419,6 +461,23 @@ export class OpenCodeRunnerService {
     if (!event || !event.type) return
 
     this.log(`${running.sessionId}: received plugin event ${event.type}`)
+
+    if (event.type === 'message.created' || event.type === 'message.updated') {
+      running.turnCount += 1
+      this.syncSessionRuntimeStats(running)
+    }
+
+    // Extract best-effort token usage if provided by opencode/provider
+    const usageObj = (event.properties?.usage || event.properties?.tokenUsage) as
+      { inputTokens?: number; outputTokens?: number; totalTokens?: number } | undefined
+    if (usageObj && typeof usageObj === 'object') {
+      running.usage = {
+        inputTokens: usageObj.inputTokens ?? running.usage?.inputTokens,
+        outputTokens: usageObj.outputTokens ?? running.usage?.outputTokens,
+        totalTokens: usageObj.totalTokens ?? running.usage?.totalTokens
+      }
+      this.syncSessionRuntimeStats(running)
+    }
 
     if (event.type === 'session.status') {
       const statusObj = event.properties?.status as { type?: string } | undefined
@@ -587,6 +646,9 @@ export class OpenCodeRunnerService {
         openCodeSessionId
       })
 
+      const config = this.getConfig()
+      const toolCallCap = this.deps.maxToolCalls ?? config.harness?.maxSessionToolCalls ?? 50
+
       const running: RunningEmbeddedSession = {
         project,
         sessionId: session.id,
@@ -598,9 +660,14 @@ export class OpenCodeRunnerService {
         pollTimer: null,
         stopped: false,
         slotPath,
-        bridgeSecret
+        bridgeSecret,
+        toolCallCount: 0,
+        turnCount: 0,
+        toolCallCap
       }
       this.running.set(session.id, running)
+
+      this.syncSessionRuntimeStats(running)
 
       const target = resolveOpenCodeTarget(config)
       this.log(
@@ -624,6 +691,49 @@ export class OpenCodeRunnerService {
     }
   }
 
+  private syncSessionRuntimeStats(
+    running: RunningEmbeddedSession,
+    overrides?: Partial<import('@shared/nexus-api').HarnessEmbeddedRuntime>
+  ): void {
+    try {
+      this.harnessService.setEmbeddedRuntime(running.project, running.sessionId, {
+        kind: 'opencode',
+        version: OPENCODE_VERSION,
+        processPort: running.port,
+        openCodeSessionId: running.openCodeSessionId,
+        toolCallCount: running.toolCallCount,
+        turnCount: running.turnCount,
+        toolCallCap: running.toolCallCap,
+        usage: running.usage,
+        ...overrides
+      })
+    } catch {
+      // Best-effort runtime sync
+    }
+  }
+
+  private async stopForCap(running: RunningEmbeddedSession): Promise<void> {
+    if (running.stopped) return
+    running.stopped = true
+    if (running.pollTimer) clearTimeout(running.pollTimer)
+    this.cleanupPendingQuestions(running.sessionId)
+    this.running.delete(running.sessionId)
+
+    this.syncSessionRuntimeStats(running, {
+      stoppedForReview: true,
+      stopReason: 'turn_cap_exceeded'
+    })
+
+    const note = `Stopped for human review: exceeded tool-call cap of ${running.toolCallCap} calls.`
+    this.log(`${running.sessionId}: ${note}`)
+    try {
+      this.harnessService.updateSession(running.project, running.sessionId, note, true)
+      this.harnessService.refreshReport(running.project)
+    } finally {
+      await this.deps.killProcess(running.pid)
+    }
+  }
+
   /** Explicit stop, e.g. a human force-ending the session from the UI. */
   async stop(sessionId: string): Promise<void> {
     const running = this.running.get(sessionId)
@@ -632,6 +742,7 @@ export class OpenCodeRunnerService {
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(sessionId)
     this.running.delete(sessionId)
+    this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
     await this.deps.killProcess(running.pid)
   }
 
@@ -701,6 +812,15 @@ export class OpenCodeRunnerService {
     this.cleanupPendingQuestions(running.sessionId)
     this.running.delete(running.sessionId)
     this.log(`${running.sessionId}: finishing session: ${reason}`)
+
+    this.syncSessionRuntimeStats(running, {
+      stopReason: reason.includes('error')
+        ? 'error'
+        : reason.includes('timed out')
+          ? 'timeout'
+          : 'idle'
+    })
+
     try {
       this.harnessService.completeSessionWithAutoContinuation(
         running.project,
@@ -708,6 +828,7 @@ export class OpenCodeRunnerService {
         `Embedded opencode session ${reason}.`,
         running.taskId
       )
+      this.harnessService.refreshReport(running.project)
     } finally {
       await this.deps.killProcess(running.pid)
     }

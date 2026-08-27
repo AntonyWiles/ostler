@@ -93,13 +93,15 @@ export interface HarnessAutomationOptions {
   reportIntervalMs: number
   staleSessionThresholdMs: number
   reportRetentionDays: number
+  maxSessionToolCalls: number
 }
 
 export const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
   pollIntervalMs: 10000,
   reportIntervalMs: 60000,
   staleSessionThresholdMs: 30 * 60 * 1000,
-  reportRetentionDays: 30
+  reportRetentionDays: 30,
+  maxSessionToolCalls: 50
 }
 
 /**

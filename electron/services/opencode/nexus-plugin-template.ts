@@ -91,6 +91,34 @@ export const NexusPlugin = async (ctx) => {
           throw new Error('Nexus defense-in-depth: Tool execution outside workspace slot is blocked (' + target + ')');
         }
       }
+
+      // Record tool call and enforce turn/tool-call cap
+      if (bridgePort) {
+        try {
+          const res = await fetch('http://127.0.0.1:' + bridgePort + '/tool-call', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + bridgeSecret
+            },
+            body: JSON.stringify({
+              sessionId,
+              projectId,
+              tool: input?.tool
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.blocked) {
+              throw new Error('Nexus cost limit: ' + (data.error || 'Turn/tool-call cap reached'));
+            }
+          }
+        } catch (e) {
+          if (e.message && e.message.startsWith('Nexus cost limit:')) {
+            throw e;
+          }
+        }
+      }
     }
   };
 };

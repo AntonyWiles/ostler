@@ -424,4 +424,242 @@ describe('opencode-runner-service.ts', () => {
       })
     ).rejects.toThrow(/not an embedded session/)
   })
+
+  it('passes provider API key as environment variable only and never writes it to disk anywhere', async () => {
+    const secretApiKey = 'sk-ant-SUPER-SECRET-API-KEY-NEVER-PERSIST-TO-DISK-12345'
+    const customConfig: NexusConfig = {
+      ...DEFAULT_CONFIG,
+      ai: {
+        ...DEFAULT_CONFIG.ai,
+        provider: 'anthropic',
+        apiKey: secretApiKey
+      }
+    }
+
+    const task = harnessService.addTask(project, 'Secret Task', 'Work with secret key')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+
+    const launch = vi.fn().mockResolvedValue({ pid: 6060 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => customConfig,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42015,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    // Verify key was passed strictly in environment options to launcher
+    expect(launch).toHaveBeenCalledTimes(1)
+    const launchEnv = launch.mock.calls[0][3].environment
+    expect(launchEnv.ANTHROPIC_API_KEY).toBe(secretApiKey)
+
+    // Recursively check all files under tempDir (including slot directory, .opencode, .nexus-opencode-home, dataDir, logs)
+    function getAllFiles(dir: string): string[] {
+      const entries = fs.readdirSync(dir, { withFileTypes: true })
+      const files: string[] = []
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          files.push(...getAllFiles(full))
+        } else if (entry.isFile()) {
+          files.push(full)
+        }
+      }
+      return files
+    }
+
+    const allWrittenFiles = getAllFiles(tempDir)
+    expect(allWrittenFiles.length).toBeGreaterThan(0)
+
+    for (const filePath of allWrittenFiles) {
+      const content = fs.readFileSync(filePath, 'utf8')
+      expect(content).not.toContain(secretApiKey)
+    }
+
+    await runner.stop(session.id)
+  })
+
+  it('stops session when tool-call cap is reached, flags for review, and generates report alert', async () => {
+    const task = harnessService.addTask(project, 'Capped Task', 'Run runaway tools')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+
+    const launch = vi.fn().mockResolvedValue({ pid: 7070 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42016,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000,
+        maxToolCalls: 2 // hard cap at 2 tool calls
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    const env = launch.mock.calls[0][3].environment
+    const bridgePort = env.NEXUS_BRIDGE_PORT
+    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+
+    expect(runner.isRunning(session.id)).toBe(true)
+
+    // First tool call: within cap (1 < 2)
+    const call1Res = await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        tool: 'read_file'
+      })
+    })
+    const call1Data = await call1Res.json()
+    expect(call1Data).toEqual({ ok: true })
+    expect(runner.isRunning(session.id)).toBe(true)
+
+    // Second tool call: hits cap (2 >= 2)
+    const call2Res = await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        tool: 'bash'
+      })
+    })
+    const call2Data = await call2Res.json()
+    expect(call2Data.blocked).toBe(true)
+    expect(call2Data.error).toContain('configured tool-call cap of 2 calls')
+
+    // Runner stopped the session and killed child process
+    expect(runner.isRunning(session.id)).toBe(false)
+    expect(killProcess).toHaveBeenCalledWith(7070)
+
+    // State verification: session is done and in reviewSessions awaiting human review
+    const state = harnessService.getState(project)
+    const stoppedSession = state.reviewSessions.find((s) => s.id === session.id)
+    expect(stoppedSession).toBeDefined()
+    expect(stoppedSession?.status).toBe('done')
+    expect(stoppedSession?.statusNote).toContain('Stopped for human review: exceeded tool-call cap')
+    expect(stoppedSession?.embeddedRuntime?.stoppedForReview).toBe(true)
+    expect(stoppedSession?.embeddedRuntime?.stopReason).toBe('turn_cap_exceeded')
+    expect(stoppedSession?.embeddedRuntime?.toolCallCount).toBe(2)
+    expect(stoppedSession?.embeddedRuntime?.toolCallCap).toBe(2)
+
+    // Report alert verification
+    const report = harnessService.getReport(project)
+    expect(report.healthStatus).toBe('warning')
+    const cappedAlert = report.alerts.find((a) => a.code === 'embedded_session_capped')
+    expect(cappedAlert).toBeDefined()
+    expect(cappedAlert?.severity).toBe('warning')
+    expect(cappedAlert?.title).toContain('1 embedded session stopped at tool-call cap')
+    expect(cappedAlert?.detail).toContain('stopped for review')
+    expect(cappedAlert?.detail).toContain('Spend tracking is currently token/turn-capped')
+  })
+
+  it('records assistant turn counts and best-effort usage from events', async () => {
+    const task = harnessService.addTask(project, 'Spend Task', 'Track usage')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+
+    const launch = vi.fn().mockResolvedValue({ pid: 8080 })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42017,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    await runner.start(project, session, claimedTask)
+
+    const env = launch.mock.calls[0][3].environment
+    const bridgePort = env.NEXUS_BRIDGE_PORT
+    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+
+    // Send message.created event with usage
+    await fetch(`http://127.0.0.1:${bridgePort}/event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        event: {
+          id: 'evt_msg_1',
+          type: 'message.created',
+          properties: {
+            usage: {
+              inputTokens: 120,
+              outputTokens: 45,
+              totalTokens: 165
+            }
+          }
+        }
+      })
+    })
+
+    const state = harnessService.getState(project)
+    const active = state.activeSessions.find((s) => s.id === session.id)
+    expect(active?.embeddedRuntime?.turnCount).toBe(1)
+    expect(active?.embeddedRuntime?.usage).toEqual({
+      inputTokens: 120,
+      outputTokens: 45,
+      totalTokens: 165
+    })
+
+    await runner.stop(session.id)
+  })
 })

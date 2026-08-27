@@ -45,6 +45,10 @@ export function startMonitoring(
     reportRetentionDays: Math.max(
       1,
       automation.reportRetentionDays ?? DEFAULT_AUTOMATION_OPTIONS.reportRetentionDays
+    ),
+    maxSessionToolCalls: Math.max(
+      1,
+      automation.maxSessionToolCalls ?? DEFAULT_AUTOMATION_OPTIONS.maxSessionToolCalls
     )
   }
   const report = publishReport(ctx, project, options)
@@ -193,6 +197,21 @@ export function createReport(
       code: 'stale_sessions',
       title: `${staleSessions.length} stale session${staleSessions.length === 1 ? '' : 's'}`,
       detail: `${staleSessions.map((session) => session.title).join(', ')} has not reported an update within the configured threshold.`
+    })
+  }
+  const activeOrReviewSessions = [...activeSessions, ...reviewSessions]
+  const cappedSessions = activeOrReviewSessions.filter(
+    (session) =>
+      session.embeddedRuntime?.stoppedForReview === true ||
+      session.embeddedRuntime?.stopReason === 'turn_cap_exceeded' ||
+      session.statusNote.toLowerCase().includes('exceeded tool-call cap')
+  )
+  if (cappedSessions.length > 0) {
+    alerts.push({
+      severity: 'warning',
+      code: 'embedded_session_capped',
+      title: `${cappedSessions.length} embedded session${cappedSessions.length === 1 ? '' : 's'} stopped at tool-call cap`,
+      detail: `${cappedSessions.map((session) => session.title).join(', ')} reached the tool-call cap (${options.maxSessionToolCalls ?? 50} tool calls) without completing and was stopped for review. Spend tracking is currently token/turn-capped (live provider spend API is deferred).`
     })
   }
   if (orphanedFiles.length > 0) {
