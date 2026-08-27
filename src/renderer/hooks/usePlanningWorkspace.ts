@@ -152,6 +152,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }
   const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
+  const [aiImproveBusy, setAiImproveBusy] = useState(false)
   const [handoffCopied, setHandoffCopied] = useState(false)
   const [workItemMenu, setWorkItemMenu] = useState<{
     itemId: string
@@ -443,17 +444,19 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   }
 
   const closeWorkItem = () => {
-    if (!busy) {
-      setSelectedWorkItemId(null)
-      setAiWorkItemDraft(null)
-    }
+    // Closing must never be blocked by an in-flight action (e.g. an AI improve
+    // call, which can take a long time): the drawer becoming unclosable read as
+    // the whole app freezing. Any async result that lands after close is still
+    // applied to state harmlessly by its own handler.
+    setSelectedWorkItemId(null)
+    setAiWorkItemDraft(null)
   }
 
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
 
   const improveWorkItem = async () => {
     if (!selectedWorkItem) return
-    setBusy(true)
+    setAiImproveBusy(true)
     setError(null)
     try {
       const result = await window.nexusAPI.improvePlanningWorkItem(
@@ -467,13 +470,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         improvementError instanceof Error ? improvementError.message : 'Failed to improve work item'
       )
     } finally {
-      setBusy(false)
+      setAiImproveBusy(false)
     }
   }
 
   const improveSpecificWorkItem = async (item: PlanningWorkItem) => {
     openWorkItem(item)
-    setBusy(true)
+    setAiImproveBusy(true)
     setError(null)
     try {
       const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
@@ -486,7 +489,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           : 'Failed to improve the work item'
       )
     } finally {
-      setBusy(false)
+      setAiImproveBusy(false)
     }
   }
 
@@ -1357,6 +1360,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     clearBoardFilters: boardFilter.clearAll,
     aiWorkItemDraft,
     setAiWorkItemDraft,
+    aiImproveBusy,
     handoffCopied,
     workItemMenu,
     setWorkItemMenu,

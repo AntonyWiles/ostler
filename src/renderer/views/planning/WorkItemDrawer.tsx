@@ -24,7 +24,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             <span className="nexus-planning-eyebrow">WORK ITEM</span>
             <h2 id="planning-work-item-title">Edit details</h2>
           </div>
-          <button aria-label="Close details" onClick={ws.closeWorkItem} disabled={ws.busy}>
+          <button aria-label="Close details" onClick={ws.closeWorkItem}>
             ×
           </button>
         </header>
@@ -42,10 +42,10 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             <button
               type="button"
               className="btn btn-secondary"
-              disabled={ws.busy}
+              disabled={ws.aiImproveBusy}
               onClick={() => void ws.improveWorkItem()}
             >
-              {ws.busy ? 'Improving…' : 'Improve with AI'}
+              {ws.aiImproveBusy ? 'Improving…' : 'Improve with AI'}
             </button>
           </div>
           {selectedWorkItem.linkedHarnessTaskId &&
@@ -385,12 +385,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           <footer>
             <span>Created {new Date(selectedWorkItem.createdAt).toLocaleDateString()}</span>
             <div>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={ws.closeWorkItem}
-                disabled={ws.busy}
-              >
+              <button type="button" className="btn btn-secondary" onClick={ws.closeWorkItem}>
                 Cancel
               </button>
               <button type="submit" className="btn btn-primary" disabled={ws.busy}>
