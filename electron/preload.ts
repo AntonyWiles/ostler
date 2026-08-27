@@ -225,6 +225,16 @@ const api: NexusAPI = {
       actionId,
       reviewNotes
     ),
+  recordAIProjectBriefActionCreation: (projectId, actionId, type, recordId) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.RECORD_AI_PROJECT_BRIEF_ACTION_CREATION,
+      projectId,
+      actionId,
+      type,
+      recordId
+    ),
+  undoAIProjectBriefActionCreation: (projectId, actionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_AI_PROJECT_BRIEF_ACTION_CREATION, projectId, actionId),
   getProjectKnowledge: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, projectId),
   addProjectKnowledgeFolder: (projectId) =>

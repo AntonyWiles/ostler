@@ -103,6 +103,24 @@ describe('PlanningService', () => {
     })
   })
 
+  it('undoes empty goals and milestones but protects records that gained children', () => {
+    const emptyGoal = service.createGoal('project-one', { title: 'Accidental goal' })
+    const emptyMilestone = service.createMilestone('project-one', { name: 'Accidental milestone' })
+    service.deleteGoal(emptyGoal.id)
+    service.deleteMilestone(emptyMilestone.id)
+    expect(service.listGoals('project-one')).toEqual([])
+    expect(service.listMilestones('project-one')).toEqual([])
+
+    const goal = service.createGoal('project-one', { title: 'Goal with milestone' })
+    const milestone = service.createMilestone('project-one', {
+      name: 'Milestone with task',
+      goalId: goal.id
+    })
+    service.createWorkItem('project-one', { title: 'Linked work', milestoneId: milestone.id })
+    expect(() => service.deleteGoal(goal.id)).toThrow('has milestones')
+    expect(() => service.deleteMilestone(milestone.id)).toThrow('has work items')
+  })
+
   it('deletes unlinked work but protects linked agent execution records', () => {
     const disposable = service.createWorkItem('project-one', { title: 'Discard this' })
     service.deleteWorkItem(disposable.id)

@@ -181,7 +181,8 @@ export class AIPlanningService {
         ...action,
         id: action.id || `legacy-brief-action-${index + 1}`,
         reviewStatus: action.reviewStatus || 'pending',
-        reviewNotes: action.reviewNotes || ''
+        reviewNotes: action.reviewNotes || '',
+        creation: action.creation || null
       }))
     }
   }
@@ -265,7 +266,8 @@ export class AIPlanningService {
               rationale: action.rationale.trim().slice(0, 1000),
               evidence: this.stringList(action.evidence, 10),
               reviewStatus: 'pending',
-              reviewNotes: ''
+              reviewNotes: '',
+              creation: null
             }
           ]
         })
@@ -396,6 +398,45 @@ export class AIPlanningService {
         action.id === actionId
           ? { ...action, reviewStatus, reviewNotes: reviewNotes.trim().slice(0, 2000) }
           : action
+      )
+    }
+    this.storage.writeProjectBrief(updated)
+    return updated
+  }
+
+  recordProjectBriefActionCreation(
+    projectId: string,
+    actionId: string,
+    type: 'goal' | 'milestone' | 'work-item',
+    recordId: string
+  ): AIProjectBrief {
+    const brief = this.getProjectBrief(projectId)
+    if (!brief) throw new Error('Generate a project brief first')
+    const action = brief.nextActions.find((candidate) => candidate.id === actionId)
+    if (!action) throw new Error('Brief recommendation was not found')
+    if (action.reviewStatus !== 'approved') throw new Error('Approve the recommendation first')
+    if (action.creation) throw new Error('This recommendation has already been created')
+    const updated = {
+      ...brief,
+      nextActions: brief.nextActions.map((candidate) =>
+        candidate.id === actionId
+          ? { ...candidate, creation: { type, recordId, createdAt: new Date().toISOString() } }
+          : candidate
+      )
+    }
+    this.storage.writeProjectBrief(updated)
+    return updated
+  }
+
+  clearProjectBriefActionCreation(projectId: string, actionId: string): AIProjectBrief {
+    const brief = this.getProjectBrief(projectId)
+    if (!brief) throw new Error('Generate a project brief first')
+    if (!brief.nextActions.some((candidate) => candidate.id === actionId))
+      throw new Error('Brief recommendation was not found')
+    const updated = {
+      ...brief,
+      nextActions: brief.nextActions.map((candidate) =>
+        candidate.id === actionId ? { ...candidate, creation: null } : candidate
       )
     }
     this.storage.writeProjectBrief(updated)

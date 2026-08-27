@@ -239,6 +239,14 @@ export class PlanningService {
     return goal
   }
 
+  deleteGoal(goalId: string): void {
+    const goal = this.requireGoal(goalId)
+    this.requireProject(goal.projectId)
+    if (this.listMilestones(goal.projectId).some((milestone) => milestone.goalId === goalId))
+      throw new Error('This goal now has milestones and cannot be undone')
+    this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
+  }
+
   listMilestones(projectId: string): PlanningMilestone[] {
     this.requireProject(projectId)
     const rows = this.db
@@ -330,6 +338,14 @@ export class PlanningService {
         milestone.id
       )
     return milestone
+  }
+
+  deleteMilestone(milestoneId: string): void {
+    const milestone = this.requireMilestone(milestoneId)
+    this.requireProject(milestone.projectId)
+    if (this.listWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId))
+      throw new Error('This milestone now has work items and cannot be undone')
+    this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
   }
 
   listWorkItems(projectId: string): PlanningWorkItem[] {

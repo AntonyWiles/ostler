@@ -344,6 +344,28 @@ describe('AIPlanningService', () => {
       model: 'test-model'
     })
     expect(brief.nextActions[0].evidence).toEqual(['One workspace is awaiting review.'])
+    const reviewed = service.updateProjectBriefActionReview(
+      'project-one',
+      brief.nextActions[0].id,
+      'approved',
+      ''
+    )
+    const created = service.recordProjectBriefActionCreation(
+      'project-one',
+      brief.nextActions[0].id,
+      'milestone',
+      'milestone-one'
+    )
+    expect(created.nextActions[0].creation).toMatchObject({
+      type: 'milestone',
+      recordId: 'milestone-one'
+    })
+    expect(service.getProjectBrief('project-one')).toEqual(created)
+    expect(
+      service.clearProjectBriefActionCreation('project-one', brief.nextActions[0].id).nextActions[0]
+        .creation
+    ).toBeNull()
+    expect(reviewed.nextActions[0].reviewStatus).toBe('approved')
     expect(
       fs.existsSync(path.join(directories[0], 'ai', 'project-briefs', 'project-one', 'latest.json'))
     ).toBe(true)

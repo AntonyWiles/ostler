@@ -339,6 +339,11 @@ export interface AIProjectBriefAction {
   evidence: string[]
   reviewStatus: 'pending' | 'approved' | 'rejected'
   reviewNotes: string
+  creation: {
+    type: 'goal' | 'milestone' | 'work-item'
+    recordId: string
+    createdAt: string
+  } | null
 }
 
 export interface AIProjectBrief {

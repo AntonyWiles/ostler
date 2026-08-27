@@ -195,6 +195,8 @@ export const IPC_CHANNELS = {
   GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
   REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
   REGENERATE_AI_PROJECT_BRIEF_ACTION: 'nexus:regenerate-ai-project-brief-action',
+  RECORD_AI_PROJECT_BRIEF_ACTION_CREATION: 'nexus:record-ai-project-brief-action-creation',
+  UNDO_AI_PROJECT_BRIEF_ACTION_CREATION: 'nexus:undo-ai-project-brief-action-creation',
   GET_PROJECT_KNOWLEDGE: 'nexus:get-project-knowledge',
   ADD_PROJECT_KNOWLEDGE_FOLDER: 'nexus:add-project-knowledge-folder',
   REMOVE_PROJECT_KNOWLEDGE_FOLDER: 'nexus:remove-project-knowledge-folder',
@@ -510,6 +512,16 @@ export interface NexusAPI {
     projectId: string,
     actionId: string,
     reviewNotes: string
+  ): Promise<Result<AIProjectBrief>>
+  recordAIProjectBriefActionCreation(
+    projectId: string,
+    actionId: string,
+    type: 'goal' | 'milestone' | 'work-item',
+    recordId: string
+  ): Promise<Result<AIProjectBrief>>
+  undoAIProjectBriefActionCreation(
+    projectId: string,
+    actionId: string
   ): Promise<Result<AIProjectBrief>>
   getProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeState>>
   addProjectKnowledgeFolder(projectId: string): Promise<Result<ProjectKnowledgeScanResult | null>>

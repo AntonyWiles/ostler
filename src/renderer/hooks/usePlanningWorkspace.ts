@@ -73,6 +73,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
   const [briefTab, setBriefTab] = useState<'overview' | 'recommendations'>('overview')
   const [briefActionNotes, setBriefActionNotes] = useState<Record<string, string>>({})
+  const [briefCreationDraft, setBriefCreationDraft] = useState<{
+    actionId: string
+    type: 'goal' | 'milestone'
+  } | null>(null)
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
@@ -404,6 +408,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const closeCreate = () => {
     setCreateMode(null)
+    setBriefCreationDraft(null)
     resetCreateForm()
   }
 
@@ -506,6 +511,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           outcome: goalOutcome
         })
         if (!result.ok) throw new Error(result.error)
+        if (briefCreationDraft?.type === 'goal') {
+          const briefResult = await window.nexusAPI.recordAIProjectBriefActionCreation(
+            projectId,
+            briefCreationDraft.actionId,
+            'goal',
+            result.value.id
+          )
+          if (!briefResult.ok) throw new Error(briefResult.error)
+          setProjectBrief(briefResult.value)
+        }
       } else if (createMode === 'milestone') {
         const result = await window.nexusAPI.createPlanningMilestone(projectId, {
           name: milestoneName,
@@ -514,6 +529,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           targetDate: milestoneTargetDate || null
         })
         if (!result.ok) throw new Error(result.error)
+        if (briefCreationDraft?.type === 'milestone') {
+          const briefResult = await window.nexusAPI.recordAIProjectBriefActionCreation(
+            projectId,
+            briefCreationDraft.actionId,
+            'milestone',
+            result.value.id
+          )
+          if (!briefResult.ok) throw new Error(briefResult.error)
+          setProjectBrief(briefResult.value)
+        }
       } else if (createMode === 'decision') {
         const result = await window.nexusAPI.createPlanningDecision(projectId, {
           title: decisionTitle,
@@ -953,16 +978,18 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     action: AIProjectBrief['nextActions'][number],
     type: 'goal' | 'milestone' | 'work-item'
   ) => {
-    if (!projectId || action.reviewStatus !== 'approved') return
+    if (!projectId || action.reviewStatus !== 'approved' || action.creation) return
     if (type === 'goal') {
       setGoalTitle(action.title)
       setGoalOutcome(action.rationale)
+      setBriefCreationDraft({ actionId: action.id, type: 'goal' })
       setCreateMode('goal')
       return
     }
     if (type === 'milestone') {
       setMilestoneName(action.title)
       setMilestoneOutcome(action.rationale)
+      setBriefCreationDraft({ actionId: action.id, type: 'milestone' })
       setCreateMode('milestone')
       return
     }
@@ -983,6 +1010,14 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         createResult.value.id
       )
       if (!queueResult.ok) throw new Error(queueResult.error)
+      const briefResult = await window.nexusAPI.recordAIProjectBriefActionCreation(
+        projectId,
+        action.id,
+        'work-item',
+        queueResult.value.workItem.id
+      )
+      if (!briefResult.ok) throw new Error(briefResult.error)
+      setProjectBrief(briefResult.value)
       const harnessResult = await window.nexusAPI.getHarnessState(projectId)
       if (harnessResult.ok) setHarnessState(harnessResult.value)
       await loadPlanning()
@@ -994,6 +1029,24 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setWorkspaceView('board')
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : 'Failed to create agent task')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const undoBriefActionCreation = async (action: AIProjectBrief['nextActions'][number]) => {
+    if (!projectId || !action.creation) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.undoAIProjectBriefActionCreation(projectId, action.id)
+      if (!result.ok) throw new Error(result.error)
+      setProjectBrief(result.value)
+      await loadPlanning()
+      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
+    } catch (undoError) {
+      setError(undoError instanceof Error ? undoError.message : 'Failed to undo created item')
     } finally {
       setBusy(false)
     }
@@ -1398,6 +1451,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     reviewBriefAction,
     regenerateBriefAction,
     createFromBriefAction,
+    undoBriefActionCreation,
     setMilestoneStatus,
     selectedHarnessTask,
     selectedHarnessSession,

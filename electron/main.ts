@@ -1939,6 +1939,84 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.RECORD_AI_PROJECT_BRIEF_ACTION_CREATION,
+    async (
+      _event,
+      projectId: string,
+      actionId: string,
+      type: 'goal' | 'milestone' | 'work-item',
+      recordId: string
+    ) => {
+      try {
+        getProject(projectId)
+        const recordProjectId =
+          type === 'goal'
+            ? planningService.getGoal(recordId).projectId
+            : type === 'milestone'
+              ? planningService.listMilestones(projectId).find((item) => item.id === recordId)
+                  ?.projectId
+              : planningService.getWorkItem(recordId).projectId
+        if (recordProjectId !== projectId) throw new Error('Created planning record was not found')
+        return {
+          ok: true,
+          value: aiPlanningService.recordProjectBriefActionCreation(
+            projectId,
+            actionId,
+            type,
+            recordId
+          )
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UNDO_AI_PROJECT_BRIEF_ACTION_CREATION,
+    async (_event, projectId: string, actionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const brief = aiPlanningService.getProjectBrief(projectId)
+        const action = brief?.nextActions.find((candidate) => candidate.id === actionId)
+        if (!action?.creation) throw new Error('This recommendation has not been created')
+        const { type, recordId } = action.creation
+        if (type === 'goal') {
+          if (planningService.getGoal(recordId).projectId !== projectId)
+            throw new Error('Created goal was not found')
+          planningService.deleteGoal(recordId)
+        } else if (type === 'milestone') {
+          const milestone = planningService
+            .listMilestones(projectId)
+            .find((candidate) => candidate.id === recordId)
+          if (!milestone) throw new Error('Created milestone was not found')
+          planningService.deleteMilestone(recordId)
+        } else {
+          const item = planningService.getWorkItem(recordId)
+          if (item.projectId !== projectId) throw new Error('Created task was not found')
+          if (item.linkedHarnessTaskId) {
+            const linkedTask = harnessService
+              .getState(project)
+              .taskQueue.find((task) => task.id === item.linkedHarnessTaskId)
+            if (linkedTask && linkedTask.status !== 'cancelled') {
+              harnessService.cancelTask(project, linkedTask.id, item.id)
+              notifyHarnessState(project)
+            }
+            planningService.clearHarnessHandoff(projectId, item.id, item.linkedHarnessTaskId)
+          }
+          planningService.deleteWorkItem(recordId)
+        }
+        return {
+          ok: true,
+          value: aiPlanningService.clearProjectBriefActionCreation(projectId, actionId)
+        }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   ipcMain.handle(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, async (_event, projectId: string) => {
     try {
       getProject(projectId)

@@ -147,7 +147,12 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
                   <div className="nexus-planning-brief-overview-actions">
                     <h4>Action items</h4>
                     <p>
-                      {ws.projectBrief.nextActions.length} AI recommendations are ready for review.
+                      {ws.projectBrief.nextActions.length > 0 &&
+                      ws.projectBrief.nextActions.every(
+                        (action) => action.reviewStatus === 'approved' && action.creation
+                      )
+                        ? 'All AI recommendations have been approved and created.'
+                        : `${ws.projectBrief.nextActions.length} AI recommendations are ready for review.`}
                     </p>
                     <button
                       type="button"
@@ -182,6 +187,18 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
             )}
             {ws.briefTab === 'recommendations' && (
               <div className="nexus-planning-brief-actions-panel">
+                {ws.projectBrief.nextActions.length > 0 &&
+                  ws.projectBrief.nextActions.every(
+                    (action) => action.reviewStatus === 'approved' && action.creation
+                  ) && (
+                    <div className="nexus-planning-brief-complete" role="status">
+                      <span aria-hidden="true">✓</span>
+                      <div>
+                        <strong>All action items created</strong>
+                        <p>Every recommendation in this brief has been approved and added.</p>
+                      </div>
+                    </div>
+                  )}
                 <p className="nexus-planning-brief-actions-intro">
                   Review each recommendation independently. Approve one before creating a planning
                   record from it.
@@ -197,9 +214,9 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
                         <h4>{action.title}</h4>
                       </div>
                       <span
-                        className={`nexus-planning-brief-action-status nexus-planning-brief-action-status--${action.reviewStatus || 'pending'}`}
+                        className={`nexus-planning-brief-action-status nexus-planning-brief-action-status--${action.creation ? 'created' : action.reviewStatus || 'pending'}`}
                       >
-                        {action.reviewStatus || 'pending'}
+                        {action.creation ? 'created' : action.reviewStatus || 'pending'}
                       </span>
                     </header>
                     <p>{action.rationale}</p>
@@ -224,7 +241,7 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
                       <button
                         type="button"
                         className="btn btn-primary"
-                        disabled={ws.busy}
+                        disabled={ws.busy || Boolean(action.creation)}
                         onClick={() => void ws.reviewBriefAction(action, 'approved')}
                       >
                         Approve
@@ -232,7 +249,7 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        disabled={ws.busy}
+                        disabled={ws.busy || Boolean(action.creation)}
                         onClick={() => void ws.reviewBriefAction(action, 'rejected')}
                       >
                         Reject
@@ -240,7 +257,7 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        disabled={ws.busy}
+                        disabled={ws.busy || Boolean(action.creation)}
                         onClick={() => void ws.regenerateBriefAction(action)}
                       >
                         ↻ Regenerate
@@ -250,31 +267,50 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
                       className="nexus-planning-brief-create-actions"
                       aria-label={`Create planning record from ${action.title}`}
                     >
-                      <span>Create as</span>
-                      <button
-                        type="button"
-                        title="Create a goal"
-                        disabled={ws.busy || action.reviewStatus !== 'approved'}
-                        onClick={() => void ws.createFromBriefAction(action, 'goal')}
-                      >
-                        ◎ Goal
-                      </button>
-                      <button
-                        type="button"
-                        title="Create a milestone"
-                        disabled={ws.busy || action.reviewStatus !== 'approved'}
-                        onClick={() => void ws.createFromBriefAction(action, 'milestone')}
-                      >
-                        ◇ Milestone
-                      </button>
-                      <button
-                        type="button"
-                        title="Create and queue a task, then show its agent prompt"
-                        disabled={ws.busy || action.reviewStatus !== 'approved'}
-                        onClick={() => void ws.createFromBriefAction(action, 'work-item')}
-                      >
-                        ▣ Task + prompt
-                      </button>
+                      {action.creation ? (
+                        <>
+                          <span>
+                            Created as{' '}
+                            {action.creation.type === 'work-item' ? 'task' : action.creation.type}
+                          </span>
+                          <button
+                            type="button"
+                            className="nexus-planning-brief-undo"
+                            disabled={ws.busy}
+                            onClick={() => void ws.undoBriefActionCreation(action)}
+                          >
+                            Undo creation
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span>Create as</span>
+                          <button
+                            type="button"
+                            title="Create a goal"
+                            disabled={ws.busy || action.reviewStatus !== 'approved'}
+                            onClick={() => void ws.createFromBriefAction(action, 'goal')}
+                          >
+                            ◎ Goal
+                          </button>
+                          <button
+                            type="button"
+                            title="Create a milestone"
+                            disabled={ws.busy || action.reviewStatus !== 'approved'}
+                            onClick={() => void ws.createFromBriefAction(action, 'milestone')}
+                          >
+                            ◇ Milestone
+                          </button>
+                          <button
+                            type="button"
+                            title="Create and queue a task, then show its agent prompt"
+                            disabled={ws.busy || action.reviewStatus !== 'approved'}
+                            onClick={() => void ws.createFromBriefAction(action, 'work-item')}
+                          >
+                            ▣ Task + prompt
+                          </button>
+                        </>
+                      )}
                     </div>
                   </article>
                 ))}

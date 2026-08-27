@@ -472,6 +472,38 @@
   color: #fca5a5;
   background: rgb(239 68 68 / 16%);
 }
+
+.nexus-planning-brief-action-status--created {
+  color: #86efac;
+  background: rgb(34 197 94 / 16%);
+}
+
+.nexus-planning-brief-complete {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid rgb(34 197 94 / 38%);
+  border-radius: 12px;
+  background: rgb(34 197 94 / 9%);
+  color: var(--color-text-primary);
+}
+
+.nexus-planning-brief-complete > span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #07110b;
+  font-weight: 800;
+}
+
+.nexus-planning-brief-complete p {
+  margin: 3px 0 0;
+  color: var(--color-text-secondary);
+}
 .nexus-planning-brief-review-actions,
 .nexus-planning-brief-create-actions {
   display: flex;
