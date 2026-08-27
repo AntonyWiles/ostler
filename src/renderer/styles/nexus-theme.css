@@ -1,0 +1,466 @@
+/*
+ * Nexus visual language
+ *
+ * The Planning workspace is the reference design: atmospheric canvas,
+ * translucent slate surfaces, quiet borders, compact segmented navigation,
+ * rounded controls, and blue focus accents. This layer applies that language
+ * to legacy views without coupling their feature CSS to Planning selectors.
+ */
+
+:root {
+  --nexus-canvas-glow: radial-gradient(circle at 88% 0%, rgb(59 130 246 / 9%), transparent 30%);
+  --nexus-panel: rgb(25 29 38 / 82%);
+  --nexus-panel-strong: rgb(25 29 38 / 95%);
+  --nexus-panel-soft: rgb(20 24 33 / 60%);
+  --nexus-control: rgb(15 23 42 / 55%);
+  --nexus-border: rgb(71 85 105 / 72%);
+  --nexus-focus-ring: 0 0 0 3px rgb(59 130 246 / 16%);
+  --nexus-panel-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+}
+
+[data-theme='light'] {
+  --nexus-canvas-glow: radial-gradient(circle at 88% 0%, rgb(59 130 246 / 10%), transparent 34%);
+  --nexus-panel: rgb(255 255 255 / 84%);
+  --nexus-panel-strong: rgb(255 255 255 / 96%);
+  --nexus-panel-soft: rgb(241 245 249 / 72%);
+  --nexus-control: rgb(241 245 249 / 78%);
+  --nexus-border: rgb(203 213 225 / 82%);
+  --nexus-panel-shadow: 0 8px 28px rgb(15 23 42 / 8%);
+}
+
+html,
+body,
+#root,
+.nexus-layout,
+.nexus-content {
+  background: var(--nexus-canvas-glow), var(--color-bg);
+}
+
+.nexus-content {
+  isolation: isolate;
+}
+
+/* App chrome */
+.nexus-sidebar {
+  background: var(--nexus-panel-strong);
+  border-right-color: var(--nexus-border);
+  backdrop-filter: blur(18px);
+}
+
+.nexus-sidebar-header {
+  min-height: 64px;
+  border-bottom: 1px solid var(--nexus-border);
+}
+
+.nexus-sidebar-logo {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.nexus-sidebar-nav {
+  gap: 4px;
+  padding: 10px 8px;
+}
+
+.nexus-sidebar-link {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nexus-sidebar-link:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nexus-sidebar-link.active {
+  background: var(--color-surface-active);
+  border-color: var(--nexus-border);
+  border-left-color: var(--color-accent);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.nexus-sidebar-divider,
+.nexus-sidebar-footer {
+  border-color: var(--nexus-border);
+}
+
+.projects-title {
+  padding: 10px 16px 6px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.nexus-statusbar {
+  height: 30px;
+  background: var(--nexus-panel-strong);
+  border-top: 1px solid var(--nexus-border);
+  color: var(--color-text-secondary);
+  backdrop-filter: blur(18px);
+}
+
+/* Shared page canvas and headings */
+.nexus-dashboard-view,
+.nexus-project-detail,
+.nexus-settings-container,
+.nexus-timeline-container,
+.nexus-chat-container {
+  background: var(--nexus-canvas-glow), var(--color-bg);
+}
+
+.nexus-dashboard-view,
+.nexus-project-detail {
+  padding: 18px 20px;
+}
+
+.dashboard-header,
+.nexus-settings-header,
+.nexus-chat-header {
+  border-color: var(--nexus-border);
+}
+
+.dashboard-header h1,
+.nexus-project-detail-title-row h1,
+.nexus-settings-header h1,
+.nexus-chat-header h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* Planning-style panels and cards */
+.nexus-project-card,
+.activity-container,
+.nexus-project-detail-header,
+.nexus-project-detail-section,
+.nexus-project-detail-card,
+.nexus-settings-project-item,
+.nexus-settings-database-stats,
+.nexus-settings-about,
+.nexus-chat-sidebar,
+.nexus-chat-message.assistant .nexus-chat-bubble,
+.nexus-chat-prompts button,
+.nexus-timeline-stats,
+.nexus-filter-bar,
+.nexus-conversation-list article,
+.nexus-conversation-report,
+.nexus-project-detail-panel,
+.nexus-agent-harness-card,
+.nexus-code-panel,
+.nexus-knowledge-panel,
+.nexus-insights-panel {
+  background: var(--nexus-panel);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.nexus-project-card {
+  max-width: none;
+  border-left-width: 3px;
+  padding: 15px 16px;
+  box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
+}
+
+.nexus-project-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--nexus-panel-shadow);
+  transform: translateY(-2px);
+}
+
+.activity-container {
+  padding: 12px;
+}
+
+.nexus-activity-item {
+  background: var(--color-surface);
+  border-color: var(--nexus-border);
+  border-radius: var(--radius-md);
+}
+
+.no-projects,
+.nexus-planning-empty,
+.nexus-timeline-empty,
+.nexus-chat-empty {
+  background: var(--nexus-panel-soft);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+/* Segmented navigation */
+.nexus-project-detail-tabs,
+.nexus-settings-tabs {
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.nexus-project-detail-tabs {
+  top: 8px;
+  min-height: 42px;
+  margin-bottom: 18px;
+}
+
+.nexus-project-detail-tabs button,
+.nexus-settings-tab {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nexus-project-detail-tabs button:hover,
+.nexus-settings-tab:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.nexus-project-detail-tabs button.active,
+.nexus-settings-tab.active {
+  background: var(--color-surface-active);
+  border: 0;
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.nexus-settings-container {
+  padding: 18px 20px;
+  gap: 12px;
+}
+
+.nexus-settings-header,
+.nexus-settings-tabs,
+.nexus-settings-content {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.nexus-settings-header {
+  padding-top: 0;
+  padding-bottom: 12px;
+}
+
+.nexus-settings-content {
+  padding-top: 8px;
+}
+
+.nexus-settings-section {
+  max-width: 920px;
+  padding: 18px;
+  background: var(--nexus-panel);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Controls */
+button,
+input,
+textarea,
+select {
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+input,
+textarea,
+select,
+.nexus-settings-form-group input[type='text'],
+.nexus-settings-form-group input[type='password'],
+.nexus-settings-form-group input[type='number'],
+.nexus-settings-form-group select,
+.nexus-settings-form-group textarea,
+.nexus-filter-bar select,
+.nexus-filter-bar input,
+.nexus-chat-input-area textarea,
+.nexus-timeline-bottom select {
+  background: var(--nexus-control);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-accent);
+  box-shadow: var(--nexus-focus-ring);
+}
+
+.nexus-settings-btn-primary,
+.nexus-chat-new-btn,
+.nexus-chat-input-area button,
+.nexus-timeline-load-more,
+.nexus-timeline-export {
+  padding: 8px 14px;
+  background: #2563eb;
+  border: 1px solid #3b82f6;
+  border-radius: var(--radius-sm);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.nexus-settings-btn-primary:hover,
+.nexus-chat-new-btn:hover,
+.nexus-chat-input-area button:hover:not(:disabled),
+.nexus-timeline-load-more:hover,
+.nexus-timeline-export:hover {
+  background: #3b82f6;
+}
+
+/* Timeline */
+.nexus-timeline-container {
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.nexus-filter-bar,
+.nexus-timeline-stats,
+.nexus-timeline-bottom {
+  padding: 12px 14px;
+}
+
+.nexus-filter-bar {
+  gap: 10px;
+}
+
+.nexus-timeline-main {
+  overflow: auto;
+  background: var(--nexus-panel-soft);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-lg);
+}
+
+.nexus-timeline-group-header {
+  background: var(--nexus-panel-strong);
+  border-color: var(--nexus-border);
+  color: var(--color-text-secondary);
+  backdrop-filter: blur(14px);
+}
+
+.nexus-timeline-event,
+.nexus-timeline-event:nth-child(even) {
+  background: transparent;
+  border-color: var(--nexus-border);
+}
+
+.nexus-timeline-event:hover {
+  background: var(--color-surface-hover);
+}
+
+.nexus-timeline-project-badge,
+.nexus-timeline-category {
+  background: var(--color-surface-hover);
+  border: 1px solid var(--nexus-border);
+  border-radius: 999px;
+}
+
+.nexus-timeline-bottom {
+  background: var(--nexus-panel);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-lg);
+}
+
+.nexus-timeline-bottom select {
+  margin-right: 8px;
+  padding: 8px 12px;
+}
+
+/* AI chat */
+.nexus-chat-container {
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.nexus-chat-sidebar {
+  width: 240px;
+  overflow: hidden;
+}
+
+.nexus-chat-item {
+  margin: 0 8px 4px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.nexus-chat-item:hover,
+.nexus-chat-item.active {
+  background: var(--color-surface-hover);
+  border-color: var(--nexus-border);
+}
+
+.nexus-chat-main {
+  overflow: hidden;
+  background: var(--nexus-panel-soft);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--radius-lg);
+}
+
+.nexus-chat-header,
+.nexus-chat-input-area {
+  background: var(--nexus-panel);
+}
+
+.nexus-chat-bubble {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.nexus-chat-message.user .nexus-chat-bubble {
+  background: #2563eb;
+}
+
+.nexus-chat-prompts {
+  width: min(520px, 80%);
+}
+
+.nexus-chat-prompts button {
+  padding: 10px 14px;
+  text-align: left;
+}
+
+/* Dialogs and overlays across features */
+[class*='modal-backdrop'],
+[class*='drawer-backdrop'] {
+  background: rgb(4 7 12 / 66%);
+  backdrop-filter: blur(4px);
+}
+
+[class*='modal']:not([class*='backdrop']),
+[class*='drawer']:not([class*='backdrop']) {
+  border-color: var(--nexus-border);
+}
+
+@media (max-width: 900px) {
+  .nexus-dashboard-view,
+  .nexus-project-detail,
+  .nexus-settings-container,
+  .nexus-timeline-container,
+  .nexus-chat-container {
+    padding: 14px;
+  }
+
+  .nexus-chat-sidebar {
+    width: 200px;
+  }
+}

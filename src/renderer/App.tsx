@@ -8,6 +8,7 @@ import { AIChatView } from './views/AIChatView'
 import { SettingsView } from './views/SettingsView'
 import { ProjectDetailView } from './views/ProjectDetailView'
 import { PlanningView } from './views/PlanningView'
+import './styles/nexus-theme.css'
 
 export function App() {
   return (

@@ -212,18 +212,7 @@ export const TimelineView: React.FC = () => {
           Load More
         </button>
         <div>
-          <select
-            onChange={(e) => handleExport(e.target.value as 'json' | 'csv')}
-            defaultValue=""
-            style={{
-              marginRight: 8,
-              padding: '8px 12px',
-              borderRadius: 4,
-              background: '#333',
-              color: '#fff',
-              border: '1px solid #444'
-            }}
-          >
+          <select onChange={(e) => handleExport(e.target.value as 'json' | 'csv')} defaultValue="">
             <option value="" disabled>
               Export as...
             </option>
