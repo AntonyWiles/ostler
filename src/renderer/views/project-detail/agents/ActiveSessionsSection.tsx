@@ -186,6 +186,7 @@ export function ActiveSessionsSection({
                   )}
                 </span>
               </div>
+              <div className="nexus-harness-session-actions">
               <button
                 type="button"
                 disabled={harnessBusy}
@@ -319,6 +320,7 @@ export function ActiveSessionsSection({
                   Force end
                 </button>
               )}
+              </div>
               {diffPanelOpenFor[s.id] && sessionDiffs[s.id] && (
                 <div className="nexus-project-detail-session-diff">
                   <p>

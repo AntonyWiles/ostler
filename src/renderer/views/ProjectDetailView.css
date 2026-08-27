@@ -1878,19 +1878,35 @@
 
 .nexus-harness-form button,
 .nexus-harness-task-actions button,
+.nexus-harness-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 .nexus-harness-small-button,
 .nexus-harness-snapshot-list button {
-  border: 0;
-  border-radius: 5px;
-  background: #2563eb;
-  color: white;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 6px;
+  background: var(--bg-secondary, #252526);
+  color: var(--text-secondary, #a0a0a0);
   cursor: pointer;
-  padding: 7px 10px;
+  font-size: 0.8rem;
+  padding: 6px 12px;
   white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.nexus-harness-small-button:hover:not(:disabled),
+.nexus-harness-snapshot-list button:hover:not(:disabled) {
+  color: var(--text-primary, #e0e0e0);
+  border-color: var(--accent-color, #3b82f6);
 }
 
 .nexus-harness-form button:disabled,
 .nexus-harness-task-actions button:disabled,
+.nexus-harness-small-button:disabled,
 .nexus-harness-snapshot-list button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -2543,7 +2559,14 @@
 }
 
 .nexus-harness-danger {
-  background: #7f1d1d !important;
+  background: var(--bg-secondary, #252526) !important;
+  border-color: var(--danger-color, #ef4444) !important;
+  color: var(--danger-color, #ef4444) !important;
+}
+
+.nexus-harness-danger:hover:not(:disabled) {
+  background: var(--danger-color, #ef4444) !important;
+  color: white !important;
 }
 
 .nexus-project-detail-session-list,
