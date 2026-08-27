@@ -58,11 +58,17 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
     }
   })
 
+  const getConfigMock = vi.fn().mockResolvedValue({
+    ok: true,
+    value: { automationApi: { enabled: true, port: 8935 } }
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     window.nexusAPI = {
       getProjectAutoDispatchConfig: getAutoDispatchMock,
-      updateProjectAutoDispatchConfig: updateAutoDispatchMock
+      updateProjectAutoDispatchConfig: updateAutoDispatchMock,
+      getConfig: getConfigMock
     } as unknown as typeof window.nexusAPI
   })
 
@@ -136,6 +142,53 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
         defaultModel: 'claude-3-5-sonnet-20240620'
       })
       expect(screen.getByText('Settings saved')).toBeInTheDocument()
+    })
+  })
+
+  it('copies the automation base URL, project id, and token together', async () => {
+    const copyTextMock = vi.fn().mockResolvedValue({ ok: true, value: undefined })
+    window.nexusAPI = {
+      getProjectAutoDispatchConfig: getAutoDispatchMock,
+      updateProjectAutoDispatchConfig: updateAutoDispatchMock,
+      getConfig: getConfigMock,
+      copyText: copyTextMock
+    } as unknown as typeof window.nexusAPI
+
+    render(
+      <HarnessSettingsSection
+        id="proj-harness-test"
+        project={{ ...mockProject, automationToken: 'automation-secret' }}
+        setProject={vi.fn()}
+        refreshProjects={vi.fn()}
+        harnessState={mockHarnessState}
+        harnessReport={null}
+        harnessPort={4000}
+        harnessBusy={false}
+        setHarnessBusy={vi.fn()}
+        setHarnessError={vi.fn()}
+        runHarnessAction={vi.fn()}
+      />
+    )
+
+    await waitFor(() => expect(getConfigMock).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByText('Planning automation API'))
+    // The "Connect manually (advanced)" harness section has its own Copy
+    // button; the automation section's is the first one in document order.
+    const [copyButton] = screen.getAllByRole('button', { name: 'Copy' })
+    await waitFor(() => expect(copyButton).not.toBeDisabled())
+    fireEvent.click(copyButton)
+
+    await waitFor(() => {
+      expect(copyTextMock).toHaveBeenCalledWith(
+        [
+          'Base URL: http://127.0.0.1:8935/automation/proj-harness-test',
+          'Project ID: proj-harness-test',
+          'Authorization: Bearer automation-secret',
+          '',
+          'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
+        ].join('\n')
+      )
     })
   })
 })

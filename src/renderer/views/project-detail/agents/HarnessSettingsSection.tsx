@@ -6,7 +6,11 @@ import {
   normalizeHarnessCommitRules,
   WatchedProject
 } from '@shared/nexus-api'
-import { buildHarnessBaseUrl, isHarnessPort } from '../../../lib/harness-url'
+import {
+  buildAutomationBaseUrl,
+  buildHarnessBaseUrl,
+  isHarnessPort
+} from '../../../lib/harness-url'
 
 interface HarnessSettingsSectionProps {
   id: string
@@ -41,6 +45,7 @@ export function HarnessSettingsSection({
   const [commitRulesDraft, setCommitRulesDraft] = useState('[]')
   const [commitRulesDirty, setCommitRulesDirty] = useState(false)
   const [automationCopied, setAutomationCopied] = useState(false)
+  const [automationPort, setAutomationPort] = useState<number | null>(null)
 
   const [autoDispatchEnabled, setAutoDispatchEnabled] = useState(false)
   const [autoDispatchConcurrency, setAutoDispatchConcurrency] = useState(1)
@@ -49,6 +54,12 @@ export function HarnessSettingsSection({
   const [autoDispatchModel, setAutoDispatchModel] = useState('gpt-4o')
   const [autoDispatchSaving, setAutoDispatchSaving] = useState(false)
   const [autoDispatchNotice, setAutoDispatchNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    void window.nexusAPI.getConfig().then((res) => {
+      if (res.ok) setAutomationPort(res.value.automationApi.port)
+    })
+  }, [])
 
   useEffect(() => {
     if (!id) return
@@ -328,10 +339,18 @@ export function HarnessSettingsSection({
             <code className="nexus-harness-token">{project.automationToken}</code>
             <button
               type="button"
-              disabled={harnessBusy}
+              disabled={harnessBusy || !isHarnessPort(automationPort)}
+              title="Copies the base URL, project id, and bearer token needed to call the automation API"
               onClick={async () => {
+                if (!isHarnessPort(automationPort)) return
                 const r = await window.nexusAPI.copyText(
-                  `Authorization: Bearer ${project.automationToken}`
+                  [
+                    `Base URL: ${buildAutomationBaseUrl(automationPort, project.id)}`,
+                    `Project ID: ${project.id}`,
+                    `Authorization: Bearer ${project.automationToken}`,
+                    '',
+                    'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
+                  ].join('\n')
                 )
                 if (!r.ok) setHarnessError(r.error)
                 else {

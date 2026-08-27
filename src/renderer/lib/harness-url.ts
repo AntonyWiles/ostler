@@ -11,3 +11,9 @@ export function buildHarnessBaseUrl(port: number, projectId: string): string {
   if (!isHarnessPort(port)) throw new Error('Harness API port is unavailable')
   return `http://127.0.0.1:${port}/harness/${projectId}`
 }
+
+/** Builds the planning automation API base URL, e.g. for a copy-to-clipboard connection string. */
+export function buildAutomationBaseUrl(port: number, projectId: string): string {
+  if (!isHarnessPort(port)) throw new Error('Automation API port is unavailable')
+  return `http://127.0.0.1:${port}/automation/${projectId}`
+}
