@@ -39,6 +39,7 @@ export interface HarnessContext {
   snapshotPath(projectId: string, snapshotId: string): string
   workspaceDir(projectId: string, sessionId: string): string
   mergeReviewDir(projectId: string, sessionId: string): string
+  driftCheckDir(projectId: string, sessionId: string): string
   recoveryPath(projectId: string, recoveryId: string, relativePath: string): string
   commitRulesPath(projectId: string): string
   commitHooksDir(projectId: string, sessionId: string): string
@@ -101,6 +102,10 @@ export class HarnessContextImpl implements HarnessContext {
 
   mergeReviewDir(projectId: string, sessionId: string): string {
     return path.join(this.projectDir(projectId), 'merge-reviews', sessionId)
+  }
+
+  driftCheckDir(projectId: string, sessionId: string): string {
+    return path.join(this.projectDir(projectId), 'drift-checks', sessionId)
   }
 
   recoveryPath(projectId: string, recoveryId: string, relativePath: string): string {

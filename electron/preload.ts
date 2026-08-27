@@ -93,6 +93,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_BRANCH_COMPARISON, projectId, sessionId),
   getHarnessWorkspaceComparison: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, projectId),
+  getProjectDriftOverview: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_PROJECT_DRIFT, projectId),
+  checkSessionDriftConflicts: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CHECK_SESSION_DRIFT_CONFLICTS, projectId, sessionId),
   importHarnessHumanCheckout: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, projectId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>

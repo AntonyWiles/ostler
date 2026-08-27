@@ -26,7 +26,8 @@ import type {
   HarnessSnapshot,
   HarnessTask,
   NexusWorkspaceComparison,
-  ProjectAutoDispatchConfig
+  ProjectAutoDispatchConfig,
+  ProjectDriftOverview
 } from './harness-types'
 import type {
   AIDecisionApproval,
@@ -137,6 +138,8 @@ export const IPC_CHANNELS = {
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_GET_SESSION_BRANCH_COMPARISON: 'nexus:harness-get-session-branch-comparison',
   HARNESS_GET_WORKSPACE_COMPARISON: 'nexus:harness-get-workspace-comparison',
+  HARNESS_GET_PROJECT_DRIFT: 'nexus:harness-get-project-drift',
+  HARNESS_CHECK_SESSION_DRIFT_CONFLICTS: 'nexus:harness-check-session-drift-conflicts',
   HARNESS_IMPORT_HUMAN_CHECKOUT: 'nexus:harness-import-human-checkout',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
@@ -360,6 +363,13 @@ export interface NexusAPI {
     sessionId: string
   ): Promise<Result<HarnessSessionBranchComparison>>
   getHarnessWorkspaceComparison(projectId: string): Promise<Result<NexusWorkspaceComparison>>
+  /** Read-only: drift of every worktree Nexus manages for this project from its default branch. */
+  getProjectDriftOverview(projectId: string): Promise<Result<ProjectDriftOverview>>
+  /** On-demand, read-only: files that would conflict if a session's branch were merged now. */
+  checkSessionDriftConflicts(
+    projectId: string,
+    sessionId: string
+  ): Promise<Result<{ conflictFiles: string[] }>>
   /** Human-confirmed: imports committed human work into private Nexus control. */
   importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
   /**

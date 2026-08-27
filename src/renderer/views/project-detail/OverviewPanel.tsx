@@ -4,6 +4,7 @@ import { AIProjectBrief, GitCommit, GitProjectState, WatchedProject } from '@sha
 import { ProjectNotesChat } from '../../components/ProjectNotesChat'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
+import { DriftOverview } from './DriftOverview'
 
 interface OverviewPanelProps {
   id: string
@@ -92,6 +93,8 @@ export function OverviewPanel({
           </p>
         )}
       </div>
+
+      <DriftOverview projectId={id} />
 
       <div className="nexus-project-detail-card">
         <div className="nexus-knowledge-toolbar">

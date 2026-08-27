@@ -42,6 +42,34 @@ export interface NexusWorkspaceComparison {
 }
 
 /**
+ * One worktree/branch Nexus is tracking for a project - the private control
+ * workspace, the human's own checkout, or one agent session - positioned by
+ * how far it has drifted from the project's default branch.
+ */
+export interface ProjectDriftNode {
+  /** sessionId for a session/review node, or 'control'/'human'. */
+  id: string
+  kind: 'control' | 'human' | 'session' | 'review'
+  label: string
+  branch: string | null
+  ahead: number
+  behind: number
+  /** Files that differ from the default branch; null when not computed (e.g. comparison unavailable). */
+  changedFiles: number | null
+  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
+  workingTree: { modified: number; untracked: number; staged: number; conflicted: number } | null
+  severity: 'ok' | 'warning' | 'critical'
+}
+
+/** Read-only snapshot of how far every worktree Nexus manages for a project has drifted from its default branch. */
+export interface ProjectDriftOverview {
+  projectId: string
+  defaultBranch: string | null
+  generatedAt: number
+  nodes: ProjectDriftNode[]
+}
+
+/**
  * Read-only comparison of a finished session's branch against the project's
  * default branch, plus copyable (never executed) command text for a human
  * to turn the branch into a diff review or PR themselves. Nexus never runs

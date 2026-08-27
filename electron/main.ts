@@ -910,6 +910,30 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(IPC_CHANNELS.HARNESS_GET_PROJECT_DRIFT, async (_event, projectId: string) => {
+    try {
+      return {
+        ok: true,
+        value: await harnessService.getProjectDriftOverview(getProject(projectId))
+      }
+    } catch (e) {
+      return { ok: false, error: String(e) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_CHECK_SESSION_DRIFT_CONFLICTS,
+    async (_event, projectId: string, sessionId: string) => {
+      try {
+        const project = getProject(projectId)
+        const result = await harnessService.checkSessionDriftConflicts(project, sessionId)
+        return { ok: true, value: result }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   ipcMain.handle(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, async (_event, projectId: string) => {
     try {
       return {

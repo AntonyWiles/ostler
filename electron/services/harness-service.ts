@@ -12,12 +12,14 @@ import type {
   HarnessTask,
   NexusWorkspaceComparison,
   PlanningPriority,
+  ProjectDriftOverview,
   SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
 import { HarnessContextImpl } from './harness/context'
 import * as gitWorktree from './harness/git-worktree'
+import * as projectDrift from './harness/project-drift'
 import * as sessions from './harness/sessions'
 import * as taskQueue from './harness/task-queue'
 import * as filePresence from './harness/file-presence'
@@ -198,6 +200,27 @@ export class HarnessService {
     sessionId: string
   ): Promise<HarnessSessionBranchComparison> {
     return gitWorktree.getSessionBranchComparison(this.ctx, project, sessionId)
+  }
+
+  /**
+   * Read-only: how far every worktree Nexus manages for this project - the
+   * control workspace, the human checkout, and every active/review session -
+   * has drifted from the project's default branch.
+   */
+  async getProjectDriftOverview(project: WatchedProject): Promise<ProjectDriftOverview> {
+    return projectDrift.getProjectDriftOverview(this.ctx, project)
+  }
+
+  /**
+   * On-demand, read-only: what would conflict if a session's branch were
+   * merged right now. Creates and always tears down its own ephemeral
+   * scratch worktree - never the persistent one `prepareMergeReview` uses.
+   */
+  async checkSessionDriftConflicts(
+    project: WatchedProject,
+    sessionId: string
+  ): Promise<{ conflictFiles: string[] }> {
+    return projectDrift.checkSessionDriftConflicts(this.ctx, project, sessionId)
   }
 
   /**
