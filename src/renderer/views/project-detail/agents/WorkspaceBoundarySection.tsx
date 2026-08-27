@@ -36,12 +36,29 @@ export function WorkspaceBoundarySection({
 
   return (
     <>
-      <section className="nexus-private-workspace" aria-label="Private Nexus workspace">
-        <header>
-          <div>
-            <span className="nexus-private-workspace-eyebrow">Workspace boundary</span>
-            <h3>Nexus owns agent Git work</h3>
-          </div>
+      <details
+        className="nexus-private-workspace"
+        aria-label="Private Nexus workspace"
+        open={
+          workspaceComparison !== null && !workspaceComparison.agentStartAllowed ? true : undefined
+        }
+      >
+        <summary style={{ cursor: 'pointer' }}>
+          <header>
+            <div>
+              <span className="nexus-private-workspace-eyebrow">Workspace boundary</span>
+              <h3>Nexus owns agent Git work</h3>
+            </div>
+            <span>
+              {workspaceComparison?.available
+                ? `${workspaceComparison.relationship} · ${workspaceComparison.ahead} ahead · ${workspaceComparison.behind} behind`
+                : workspaceComparison
+                  ? 'origin comparison unavailable'
+                  : 'not checked yet'}
+            </span>
+          </header>
+        </summary>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '12px 0 0' }}>
           <button
             type="button"
             onClick={() => void refreshWorkspaceComparison()}
@@ -49,7 +66,7 @@ export function WorkspaceBoundarySection({
           >
             {workspaceComparisonBusy ? 'Checking origin…' : 'Refresh origin'}
           </button>
-        </header>
+        </div>
         <div className="nexus-private-workspace-flow">
           <div>
             <strong>Your checkout</strong>
@@ -143,7 +160,7 @@ export function WorkspaceBoundarySection({
             </button>
           </footer>
         )}
-      </section>
+      </details>
 
       <details
         className="nexus-project-detail-agent-section nexus-agent-launch-disclosure"

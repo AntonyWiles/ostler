@@ -70,10 +70,7 @@ export function HarnessSettingsSection({
 
   return (
     <>
-      <details
-        className="nexus-project-detail-agent-section nexus-auto-dispatch-settings-card"
-        open
-      >
+      <details className="nexus-project-detail-agent-section nexus-auto-dispatch-settings-card">
         <summary style={{ cursor: 'pointer' }}>
           <h3 style={{ display: 'inline' }}>Auto-dispatch settings</h3>
           <span
@@ -595,8 +592,13 @@ export function HarnessSettingsSection({
         </div>
       </details>
 
-      <div className="nexus-project-detail-agent-section">
-        <h3>File Presence</h3>
+      <details
+        className="nexus-project-detail-agent-section"
+        open={harnessState.filePresence.length > 0 || undefined}
+      >
+        <summary style={{ cursor: 'pointer' }}>
+          <h3 style={{ display: 'inline' }}>File Presence</h3>
+        </summary>
         {harnessState.filePresence.length > 0 ? (
           <ul className="nexus-project-detail-file-list">
             {harnessState.filePresence.map((f) => (
@@ -620,10 +622,12 @@ export function HarnessSettingsSection({
         ) : (
           <p className="nexus-project-detail-empty">No locked or checked out files.</p>
         )}
-      </div>
+      </details>
 
-      <div className="nexus-project-detail-agent-section">
-        <h3>Snapshots & Recovery</h3>
+      <details className="nexus-project-detail-agent-section">
+        <summary style={{ cursor: 'pointer' }}>
+          <h3 style={{ display: 'inline' }}>Snapshots &amp; Recovery</h3>
+        </summary>
         <div className="nexus-harness-form">
           <input
             value={snapshotPath}
@@ -675,7 +679,7 @@ export function HarnessSettingsSection({
             Last recovery export: {harnessState.recoveryRecords.at(-1)?.relativePath}
           </p>
         )}
-      </div>
+      </details>
     </>
   )
 }
