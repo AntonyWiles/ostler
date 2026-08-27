@@ -926,6 +926,46 @@
   border-radius: 5px;
 }
 
+.nexus-rating-reflection-modal {
+  display: flex;
+  width: min(480px, 100%);
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #555);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
+}
+
+.nexus-rating-reflection-modal h2 {
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.95rem;
+}
+
+.nexus-rating-reflection-modal textarea {
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--text-primary, #e0e0e0);
+  background: var(--bg-input, #1c1f26);
+  border: 1px solid var(--border-color, #3c4658);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.nexus-rating-reflection-modal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.nexus-rating-reflection-modal footer button {
+  padding: 8px 13px;
+  border-radius: 5px;
+}
+
 .nexus-ai-next-tasks-modal {
   display: flex;
   width: min(1040px, 100%);
@@ -3057,6 +3097,38 @@
 .nexus-knowledge-ignores button {
   padding: 6px 10px;
 }
+.nexus-star-rating {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 1px;
+}
+.nexus-star-rating button {
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  font-size: 0.9rem;
+  line-height: 1;
+  color: var(--text-muted, #565f73);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.nexus-star-rating button.nexus-star--filled {
+  color: #facc15;
+  opacity: 1;
+}
+.nexus-star-rating:hover button {
+  color: #facc15;
+  opacity: 0.35;
+}
+.nexus-star-rating button:hover,
+.nexus-star-rating button:hover ~ button {
+  color: #facc15;
+  opacity: 1;
+}
+
 .nexus-agent-task-glyphs {
   display: flex;
   align-items: center;

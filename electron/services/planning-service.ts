@@ -77,6 +77,8 @@ interface WorkItemRow {
   origin: PlanningWorkItem['origin']
   linked_harness_task_id: string | null
   auto_queue: number
+  rating: number
+  rating_note: string
   created_at: number
   updated_at: number
 }
@@ -474,6 +476,8 @@ export class PlanningService {
       origin,
       linkedHarnessTaskId: null,
       autoQueue: Boolean(input.autoQueue),
+      rating: 0,
+      ratingNote: '',
       createdAt: now,
       updatedAt: now
     }
@@ -483,8 +487,8 @@ export class PlanningService {
         .prepare(
           `INSERT INTO planning_work_items
             (id, project_id, milestone_id, title, description, status, priority, labels,
-             acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, rating, rating_note, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -500,6 +504,8 @@ export class PlanningService {
           item.origin,
           item.linkedHarnessTaskId,
           item.autoQueue ? 1 : 0,
+          item.rating,
+          item.ratingNote,
           item.createdAt,
           item.updatedAt
         )
@@ -568,6 +574,11 @@ export class PlanningService {
       targetDate:
         updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
+      rating: updates.rating === undefined ? current.rating : this.ratingValue(updates.rating),
+      ratingNote:
+        updates.ratingNote === undefined
+          ? current.ratingNote
+          : this.optionalText(updates.ratingNote, 'Rating note', 4000),
       updatedAt: Date.now()
     }
     const update = this.db.transaction(() => {
@@ -575,7 +586,7 @@ export class PlanningService {
         .prepare(
           `UPDATE planning_work_items
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
-               acceptance_criteria = ?, target_date = ?, auto_queue = ?, updated_at = ?
+               acceptance_criteria = ?, target_date = ?, auto_queue = ?, rating = ?, rating_note = ?, updated_at = ?
            WHERE id = ?`
         )
         .run(
@@ -588,6 +599,8 @@ export class PlanningService {
           JSON.stringify(item.acceptanceCriteria),
           item.targetDate,
           item.autoQueue ? 1 : 0,
+          item.rating,
+          item.ratingNote,
           item.updatedAt,
           item.id
         )
@@ -885,6 +898,8 @@ export class PlanningService {
         origin TEXT NOT NULL,
         linked_harness_task_id TEXT,
         auto_queue INTEGER NOT NULL DEFAULT 0,
+        rating INTEGER NOT NULL DEFAULT 0,
+        rating_note TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
         FOREIGN KEY (milestone_id) REFERENCES planning_milestones(id) ON DELETE SET NULL
@@ -960,6 +975,14 @@ export class PlanningService {
     if (!workItemColumns.some((column) => column.name === 'auto_queue')) {
       this.db.exec(
         'ALTER TABLE planning_work_items ADD COLUMN auto_queue INTEGER NOT NULL DEFAULT 0'
+      )
+    }
+    if (!workItemColumns.some((column) => column.name === 'rating')) {
+      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN rating INTEGER NOT NULL DEFAULT 0')
+    }
+    if (!workItemColumns.some((column) => column.name === 'rating_note')) {
+      this.db.exec(
+        "ALTER TABLE planning_work_items ADD COLUMN rating_note TEXT NOT NULL DEFAULT ''"
       )
     }
   }
@@ -1182,6 +1205,8 @@ export class PlanningService {
       origin: row.origin,
       linkedHarnessTaskId: row.linked_harness_task_id,
       autoQueue: Boolean(row.auto_queue),
+      rating: row.rating,
+      ratingNote: row.rating_note,
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }
@@ -1191,6 +1216,13 @@ export class PlanningService {
     if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`)
     if (value.trim().length > maximum) throw new Error(`${label} is too long`)
     return value.trim()
+  }
+
+  private ratingValue(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 5) {
+      throw new Error('Rating must be a whole number between 0 and 5')
+    }
+    return value
   }
 
   private optionalText(value: unknown, label: string, maximum: number): string {

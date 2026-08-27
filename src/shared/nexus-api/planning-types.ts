@@ -99,6 +99,10 @@ export interface PlanningWorkItem {
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null
   autoQueue: boolean
+  /** User-set 0-5 star rating. 0 means unrated. Whole numbers only. */
+  rating: number
+  /** Free-text answers from the "why this rating?" reflection prompt. */
+  ratingNote: string
   createdAt: number
   updatedAt: number
 }
@@ -151,6 +155,8 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'dependencyIds'
     | 'targetDate'
     | 'autoQueue'
+    | 'rating'
+    | 'ratingNote'
   >
 >
 

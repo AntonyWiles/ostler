@@ -43,6 +43,9 @@ const existingItem: PlanningWorkItem = {
   targetDate: null,
   origin: 'human',
   linkedHarnessTaskId: null,
+  autoQueue: false,
+  rating: 0,
+  ratingNote: '',
   createdAt: 0,
   updatedAt: 0
 }

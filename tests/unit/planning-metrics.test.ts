@@ -17,6 +17,8 @@ const item: PlanningWorkItem = {
   origin: 'human',
   linkedHarnessTaskId: null,
   autoQueue: false,
+  rating: 0,
+  ratingNote: '',
   createdAt: 0,
   updatedAt: 20_000
 }
