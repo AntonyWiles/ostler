@@ -193,7 +193,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 before the (more expensive) full task split runs.
               </p>
               <button
-                className="btn btn-primary"
+                className="btn btn-primary btn-ai"
                 onClick={() => void generateMasterPlan()}
                 disabled={busy}
               >
@@ -304,7 +304,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 Cancel
               </button>
               <button
-                className="btn btn-primary"
+                className="btn btn-primary btn-ai"
                 onClick={() => void approveMasterPlanAndSplit()}
                 disabled={busy || [...phaseIncluded.values()].every((included) => !included)}
               >

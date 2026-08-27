@@ -540,11 +540,11 @@ export function ProjectTasksCard({
         </div>
         <button
           type="button"
-          className="nexus-project-detail-btn-primary"
+          className="nexus-project-detail-btn-primary btn-ai"
           disabled={nextTasksBusy}
           onClick={() => void generateNextTasks()}
         >
-          {nextTasksBusy && !nextTasksDraft ? 'Reading database...' : 'Draft next 5 tasks'}
+          {nextTasksBusy && !nextTasksDraft ? 'Reading database...' : 'Draft next 5 tasks…'}
         </button>
       </section>
       {nextTasksError && !nextTasksDraft && (

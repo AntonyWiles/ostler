@@ -77,13 +77,13 @@ export function PlanningView() {
             </div>
             <div className="nexus-planning-actions">
               <button className="btn btn-secondary" onClick={() => ws.setCreateMode('goal')}>
-                New goal
+                New goal…
               </button>
               <button className="btn btn-secondary" onClick={() => ws.setCreateMode('milestone')}>
-                New milestone
+                New milestone…
               </button>
               <button className="btn btn-primary" onClick={() => ws.openWorkItemCreate()}>
-                + New work item
+                + New work item…
               </button>
             </div>
           </section>

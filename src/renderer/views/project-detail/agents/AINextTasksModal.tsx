@@ -271,7 +271,12 @@ export function AINextTasksModal({
             <button type="button" disabled={nextTasksBusy} onClick={closeNextTasksDraft}>
               Cancel draft
             </button>
-            <button type="button" disabled={nextTasksBusy} onClick={() => void generateNextTasks()}>
+            <button
+              type="button"
+              className="btn-ai"
+              disabled={nextTasksBusy}
+              onClick={() => void generateNextTasks()}
+            >
               {nextTasksBusy ? 'Generating...' : 'Regenerate 5'}
             </button>
             <button

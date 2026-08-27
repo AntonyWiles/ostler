@@ -40,6 +40,7 @@ export function InsightsPanel({
           </div>
           <button
             type="button"
+            className="btn-ai"
             disabled={reviewBusy}
             onClick={async () => {
               setReviewBusy(true)
@@ -157,7 +158,7 @@ export function InsightsPanel({
                           })
                         }}
                       >
-                        {suggestion.draftPreparedAt ? 'Refresh task draft' : 'Prepare task draft'}
+                        {suggestion.draftPreparedAt ? 'Refresh task draft…' : 'Prepare task draft…'}
                       </button>
                     </div>
                   </li>

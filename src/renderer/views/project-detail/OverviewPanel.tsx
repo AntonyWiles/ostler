@@ -59,7 +59,7 @@ export function OverviewPanel({
             <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
           </div>
           <button
-            className={`nexus-project-detail-btn-secondary${knowledgeBusy ? ' busy' : ''}`}
+            className={`nexus-project-detail-btn-secondary btn-ai${knowledgeBusy ? ' busy' : ''}`}
             disabled={knowledgeBusy}
             onClick={async () => {
               if (!id) return

@@ -122,7 +122,7 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
                     type="button"
                     onClick={() => ws.openWorkItemCreate('backlog', milestone.id)}
                   >
-                    + Add the first linked work item
+                    + Add the first linked work item…
                   </button>
                 )}
               </div>

@@ -195,6 +195,31 @@ button:focus-visible {
   border-radius: var(--radius-sm);
 }
 
+/*
+ * Marks a button that triggers a Nexus AI call — the app-wide visual cue for
+ * "this uses AI", not for buttons that merely approve/save AI-drafted
+ * content. Layers on top of whichever base button class is already present
+ * (.btn-primary, .nexus-project-detail-btn-primary, .nexus-settings-btn-primary,
+ * ...) — this app has three parallel button-class systems across views with
+ * no shared cascade order, so !important is what makes one color modifier
+ * reliably win over all three regardless of file import order.
+ */
+.btn-ai {
+  background: linear-gradient(135deg, #2563eb, #7c3aed) !important;
+  color: white !important;
+  border: none !important;
+  box-shadow: 0 8px 24px rgb(59 130 246 / 20%);
+}
+
+.btn-ai:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1d4ed8, #6d28d9) !important;
+}
+
+.btn-ai:disabled {
+  opacity: 0.6;
+  box-shadow: none;
+}
+
 /* ─── Input Base ─────────────────────────────────────────────────────────── */
 
 input,

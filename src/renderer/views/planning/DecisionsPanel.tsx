@@ -15,11 +15,11 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
         <div className="nexus-planning-decisions-actions">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-ai"
             disabled={ws.busy}
             onClick={() => void ws.draftAIDecision()}
           >
-            {ws.busy ? 'Working…' : 'Draft with AI'}
+            {ws.busy ? 'Working…' : 'Draft with AI…'}
           </button>
           <button
             type="button"
@@ -27,7 +27,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
             disabled={ws.busy}
             onClick={() => ws.openDecisionCreate()}
           >
-            + New decision
+            + New decision…
           </button>
         </div>
       </header>
@@ -61,7 +61,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
                     disabled={ws.busy}
                     onClick={() => ws.openDecisionEdit(decision)}
                   >
-                    Edit
+                    Edit…
                   </button>
                   <button
                     type="button"
@@ -135,11 +135,11 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
             <div className="nexus-planning-decisions-empty-actions">
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary btn-ai"
                 disabled={ws.busy}
                 onClick={() => void ws.draftAIDecision()}
               >
-                Draft decision from notes with AI
+                Draft decision from notes with AI…
               </button>
               <button
                 type="button"
@@ -147,7 +147,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
                 disabled={ws.busy}
                 onClick={() => ws.openDecisionCreate()}
               >
-                Create decision record
+                Create decision record…
               </button>
             </div>
           </div>

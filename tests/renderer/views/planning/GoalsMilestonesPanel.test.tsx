@@ -56,7 +56,7 @@ describe('GoalsMilestonesPanel', () => {
     expect(screen.getByText('Ship initial release to users')).toBeInTheDocument()
 
     // Test break down with AI button
-    fireEvent.click(screen.getByRole('button', { name: 'Break down with AI' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Break down with AI…' }))
     expect(breakDownGoal).toHaveBeenCalledWith(mockGoals[0])
 
     // Test goal status change
@@ -65,7 +65,7 @@ describe('GoalsMilestonesPanel', () => {
     expect(setGoalStatus).toHaveBeenCalledWith(mockGoals[0], 'achieved')
 
     // Test add goal button
-    const addButtons = screen.getAllByRole('button', { name: '+ Add' })
+    const addButtons = screen.getAllByRole('button', { name: '+ Add…' })
     fireEvent.click(addButtons[0])
     expect(setCreateMode).toHaveBeenCalledWith('goal')
   })
@@ -120,7 +120,7 @@ describe('GoalsMilestonesPanel', () => {
     expect(setMilestoneStatus).toHaveBeenCalledWith(mockMilestones[0], 'active')
 
     // Test add milestone button
-    const addButtons = screen.getAllByRole('button', { name: '+ Add' })
+    const addButtons = screen.getAllByRole('button', { name: '+ Add…' })
     fireEvent.click(addButtons[1])
     expect(setCreateMode).toHaveBeenCalledWith('milestone')
   })

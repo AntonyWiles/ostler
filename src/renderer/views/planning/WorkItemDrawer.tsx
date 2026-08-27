@@ -318,7 +318,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             </div>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-ai"
               disabled={ws.aiImproveBusy}
               onClick={() => void ws.improveWorkItem()}
             >
@@ -684,11 +684,11 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               <div className="nexus-planning-linked-decisions-actions">
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-ghost btn-sm btn-ai"
                   disabled={ws.busy}
                   onClick={() => void ws.draftAIDecision(selectedWorkItem.id)}
                 >
-                  Draft with AI
+                  Draft with AI…
                 </button>
                 <button
                   type="button"
@@ -696,7 +696,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   disabled={ws.busy}
                   onClick={() => ws.openDecisionCreate(selectedWorkItem.id)}
                 >
-                  + Record
+                  + Record…
                 </button>
               </div>
             </header>

@@ -34,8 +34,10 @@ export function KnowledgePanel({
     useState<ProjectKnowledgeDocument | null>(null)
   const [showClearKnowledgeConfirm, setShowClearKnowledgeConfirm] = useState(false)
 
-  const pendingDocuments = knowledge?.documents.filter((item) => item.status === 'needs-review') ?? []
-  const reviewedDocuments = knowledge?.documents.filter((item) => item.status !== 'needs-review') ?? []
+  const pendingDocuments =
+    knowledge?.documents.filter((item) => item.status === 'needs-review') ?? []
+  const reviewedDocuments =
+    knowledge?.documents.filter((item) => item.status !== 'needs-review') ?? []
 
   const selected =
     knowledge?.documents.find((item) => item.id === selectedKnowledgeId) ?? pendingDocuments[0]
@@ -254,7 +256,7 @@ export function KnowledgePanel({
               }
               onClick={() => setShowClearKnowledgeConfirm(true)}
             >
-              Reset tracking
+              Reset tracking…
             </button>
           </div>
         </div>
@@ -352,6 +354,7 @@ export function KnowledgePanel({
                   </button>
                   <button onClick={() => void reviewKnowledge(selected, 'accepted')}>Accept</button>
                   <button
+                    className="btn-ai"
                     disabled={knowledgeBusy || !knowledgeFeedback.trim()}
                     onClick={() => void regenerateKnowledge(selected)}
                   >

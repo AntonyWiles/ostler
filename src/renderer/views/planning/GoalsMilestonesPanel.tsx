@@ -11,7 +11,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
             <h2>Goals</h2>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={() => ws.setCreateMode('goal')}>
-            + Add
+            + Add…
           </button>
         </header>
         <div className="nexus-planning-structure-list">
@@ -24,11 +24,11 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               <div className="nexus-planning-goal-actions">
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-secondary btn-sm btn-ai"
                   disabled={ws.busy}
                   onClick={() => void ws.breakDownGoal(goal)}
                 >
-                  {ws.busy ? 'Working…' : 'Break down with AI'}
+                  {ws.busy ? 'Working…' : 'Break down with AI…'}
                 </button>
                 <button
                   type="button"
@@ -36,7 +36,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   disabled={ws.busy}
                   onClick={() => ws.openAgentPlanWizard(goal)}
                 >
-                  Agent plan &amp; split
+                  Agent plan &amp; split…
                 </button>
                 <select
                   aria-label={`Goal status ${goal.title}`}
@@ -63,7 +63,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
             <h2>Milestones</h2>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={() => ws.setCreateMode('milestone')}>
-            + Add
+            + Add…
           </button>
         </header>
         <div className="nexus-planning-structure-list">

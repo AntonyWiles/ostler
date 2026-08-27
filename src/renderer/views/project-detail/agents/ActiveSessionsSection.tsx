@@ -198,8 +198,8 @@ export function ActiveSessionsSection({
                 onClick={() => setSelectedTranscriptSession(s)}
               >
                 {s.provenance === 'embedded' && s.status !== 'done'
-                  ? 'Live transcript'
-                  : 'Transcript'}
+                  ? 'Live transcript…'
+                  : 'Transcript…'}
               </button>
               {s.workspace && s.status !== 'done' && (
                 <button

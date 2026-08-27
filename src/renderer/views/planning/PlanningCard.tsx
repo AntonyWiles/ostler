@@ -65,6 +65,7 @@ export function PlanningCard({
             </button>
           )}
           <button
+            className="btn-ai"
             title="Edit with AI"
             aria-label={`Edit ${item.title} with AI`}
             onClick={() => void ws.improveSpecificWorkItem(item)}
