@@ -136,33 +136,64 @@
   color: var(--text-primary, #e0e0e0);
 }
 
-.nexus-agents-quick-jump {
+.nexus-agents-layout {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.nexus-agents-subtabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
   position: sticky;
   top: 45px;
-  z-index: 1;
-  background-color: var(--bg-primary, #1e1e1e);
-  padding: 8px 0 12px;
-  margin-bottom: 4px;
+  background-color: var(--bg-secondary, #252526);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 8px;
+  padding: 6px;
 }
 
-.nexus-agents-quick-jump-link {
+.nexus-agents-subtab {
   appearance: none;
   cursor: pointer;
-  background: var(--bg-secondary, #252526);
-  border: 1px solid var(--border-color, #333);
-  border-radius: 999px;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
   color: var(--text-secondary, #a0a0a0);
-  font-size: 0.78rem;
-  padding: 4px 12px;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  font-size: 0.85rem;
+  text-align: left;
+  padding: 8px 10px;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.nexus-agents-quick-jump-link:hover {
+.nexus-agents-subtab:hover {
   color: var(--text-primary, #e0e0e0);
-  border-color: var(--accent-color, #3b82f6);
+  background-color: var(--bg-hover, rgb(255 255 255 / 6%));
+}
+
+.nexus-agents-subtab.active {
+  color: var(--text-primary, #e0e0e0);
+  background-color: var(--bg-hover, rgb(255 255 255 / 6%));
+  border-left-color: var(--accent-color, #3b82f6);
+}
+
+.nexus-agents-content {
+  min-width: 0;
+}
+
+@container project-detail (max-width: 640px) {
+  .nexus-agents-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-agents-subtabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    position: static;
+  }
 }
 
 .nexus-tab-count {

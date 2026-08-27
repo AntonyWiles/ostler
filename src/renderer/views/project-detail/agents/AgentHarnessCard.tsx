@@ -15,8 +15,10 @@ import { ExecutionQueueSection } from './ExecutionQueueSection'
 import { BlockersOverviewSection } from './BlockersOverviewSection'
 import { ActiveSessionsSection } from './ActiveSessionsSection'
 import { HarnessSettingsSection } from './HarnessSettingsSection'
+import { AgentsSubTab } from './AgentsSubTabs'
 
 interface AgentHarnessCardProps {
+  section: Exclude<AgentsSubTab, 'tasks'>
   id: string
   project: WatchedProject
   setProject: React.Dispatch<React.SetStateAction<WatchedProject | null>>
@@ -59,6 +61,7 @@ interface AgentHarnessCardProps {
 }
 
 export function AgentHarnessCard({
+  section,
   id,
   project,
   setProject,
@@ -124,73 +127,83 @@ export function AgentHarnessCard({
       </p>
       {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
 
-      <WorkspaceBoundarySection
-        harnessState={harnessState}
-        workspaceComparison={workspaceComparison}
-        workspaceComparisonBusy={workspaceComparisonBusy}
-        refreshWorkspaceComparison={refreshWorkspaceComparison}
-        importHumanCheckoutIntoControl={importHumanCheckoutIntoControl}
-        openCodeWorkspace={openCodeWorkspace}
-        harnessBusy={harnessBusy}
-        workspaceSlotsFull={workspaceSlotsFull}
-        workspaceCapacity={workspaceCapacity}
-        startedSessionPrompt={startedSessionPrompt}
-        startSandboxedSession={startSandboxedSession}
-        setHarnessError={setHarnessError}
-      />
+      {section === 'workspace' && (
+        <WorkspaceBoundarySection
+          harnessState={harnessState}
+          workspaceComparison={workspaceComparison}
+          workspaceComparisonBusy={workspaceComparisonBusy}
+          refreshWorkspaceComparison={refreshWorkspaceComparison}
+          importHumanCheckoutIntoControl={importHumanCheckoutIntoControl}
+          openCodeWorkspace={openCodeWorkspace}
+          harnessBusy={harnessBusy}
+          workspaceSlotsFull={workspaceSlotsFull}
+          workspaceCapacity={workspaceCapacity}
+          startedSessionPrompt={startedSessionPrompt}
+          startSandboxedSession={startSandboxedSession}
+          setHarnessError={setHarnessError}
+        />
+      )}
 
-      <ExecutionQueueSection
-        id={id}
-        harnessState={harnessState}
-        reviewSessions={reviewSessions}
-        runnableHarnessTasks={runnableHarnessTasks}
-        workspaceSlotsFull={workspaceSlotsFull}
-        planningWorkItems={planningWorkItems}
-        planningMilestones={planningMilestones}
-        harnessBusy={harnessBusy}
-        openPlanningTask={openPlanningTask}
-        copyPlanningTaskHandoff={copyPlanningTaskHandoff}
-        setAgentTaskMenu={setAgentTaskMenu}
-        startSandboxedSession={startSandboxedSession}
-        startEmbeddedSession={startEmbeddedSession}
-        nudgeHarnessTask={nudgeHarnessTask}
-        toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
-        changeHarnessTaskPriority={changeHarnessTaskPriority}
-        cancelHarnessTask={cancelHarnessTask}
-        resumeSessionPrompt={resumeSessionPrompt}
-        runHarnessAction={runHarnessAction}
-        persistHarnessQueueOrder={persistHarnessQueueOrder}
-      />
+      {section === 'queue' && (
+        <ExecutionQueueSection
+          id={id}
+          harnessState={harnessState}
+          reviewSessions={reviewSessions}
+          runnableHarnessTasks={runnableHarnessTasks}
+          workspaceSlotsFull={workspaceSlotsFull}
+          planningWorkItems={planningWorkItems}
+          planningMilestones={planningMilestones}
+          harnessBusy={harnessBusy}
+          openPlanningTask={openPlanningTask}
+          copyPlanningTaskHandoff={copyPlanningTaskHandoff}
+          setAgentTaskMenu={setAgentTaskMenu}
+          startSandboxedSession={startSandboxedSession}
+          startEmbeddedSession={startEmbeddedSession}
+          nudgeHarnessTask={nudgeHarnessTask}
+          toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
+          changeHarnessTaskPriority={changeHarnessTaskPriority}
+          cancelHarnessTask={cancelHarnessTask}
+          resumeSessionPrompt={resumeSessionPrompt}
+          runHarnessAction={runHarnessAction}
+          persistHarnessQueueOrder={persistHarnessQueueOrder}
+        />
+      )}
 
-      <BlockersOverviewSection
-        projectId={id}
-        planningWorkItems={planningWorkItems}
-        openPlanningTask={openPlanningTask}
-      />
+      {section === 'blockers' && (
+        <BlockersOverviewSection
+          projectId={id}
+          planningWorkItems={planningWorkItems}
+          openPlanningTask={openPlanningTask}
+        />
+      )}
 
-      <HarnessSettingsSection
-        id={id}
-        project={project}
-        setProject={setProject}
-        refreshProjects={refreshProjects}
-        harnessState={harnessState}
-        harnessReport={harnessReport}
-        harnessPort={harnessPort}
-        harnessBusy={harnessBusy}
-        setHarnessBusy={setHarnessBusy}
-        setHarnessError={setHarnessError}
-        runHarnessAction={runHarnessAction}
-      />
+      {section === 'settings' && (
+        <HarnessSettingsSection
+          id={id}
+          project={project}
+          setProject={setProject}
+          refreshProjects={refreshProjects}
+          harnessState={harnessState}
+          harnessReport={harnessReport}
+          harnessPort={harnessPort}
+          harnessBusy={harnessBusy}
+          setHarnessBusy={setHarnessBusy}
+          setHarnessError={setHarnessError}
+          runHarnessAction={runHarnessAction}
+        />
+      )}
 
-      <ActiveSessionsSection
-        id={id}
-        harnessState={harnessState}
-        reviewSessions={reviewSessions}
-        harnessBusy={harnessBusy}
-        setHarnessError={setHarnessError}
-        openCodeWorkspace={openCodeWorkspace}
-        runHarnessAction={runHarnessAction}
-      />
+      {section === 'sessions' && (
+        <ActiveSessionsSection
+          id={id}
+          harnessState={harnessState}
+          reviewSessions={reviewSessions}
+          harnessBusy={harnessBusy}
+          setHarnessError={setHarnessError}
+          openCodeWorkspace={openCodeWorkspace}
+          runHarnessAction={runHarnessAction}
+        />
+      )}
     </div>
   )
 }

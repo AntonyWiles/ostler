@@ -13,6 +13,7 @@ import {
 import { AgentTaskMenuState, CodeWorkspaceRoot, NextTaskReviewItem } from '../types'
 import { ProjectTasksCard } from './ProjectTasksCard'
 import { AgentHarnessCard } from './AgentHarnessCard'
+import { AgentsSubTabNav, useAgentsSubTab } from './AgentsSubTabs'
 
 interface AgentsPanelProps {
   id: string
@@ -140,81 +141,93 @@ export function AgentsPanel({
   cancelHarnessTask
 }: AgentsPanelProps) {
   const reviewSessions = harnessState?.reviewSessions ?? []
+  const [activeSubTab, selectSubTab] = useAgentsSubTab()
 
   return (
-    <>
-      <ProjectTasksCard
-        id={id}
-        project={project}
-        planningWorkItems={planningWorkItems}
-        setPlanningWorkItems={setPlanningWorkItems}
-        planningMilestones={planningMilestones}
-        harnessState={harnessState}
-        setHarnessState={setHarnessState}
-        reviewSessions={reviewSessions}
-        planningLoadEpoch={planningLoadEpoch}
-        loadProjectData={loadProjectData}
-        openPlanningTask={openPlanningTask}
-        updatePlanningTask={updatePlanningTask}
-        queuePlanningTask={queuePlanningTask}
-        copyPlanningTaskHandoff={copyPlanningTaskHandoff}
-        deletePlanningTask={deletePlanningTask}
-        canDeletePlanningTask={canDeletePlanningTask}
-        hasAvailableHandoff={hasAvailableHandoff}
-        projectedPlanningTaskStatus={projectedPlanningTaskStatus}
-        setAgentTaskMenu={setAgentTaskMenu}
-        setNextTasksDraft={setNextTasksDraft}
-        setNextTaskReviews={setNextTaskReviews}
-        setNextTasksBusy={setNextTasksBusy}
-        setNextTasksError={setNextTasksError}
-        nextTasksBusy={nextTasksBusy}
-        nextTasksDraft={nextTasksDraft}
-        nextTasksError={nextTasksError}
-        planningTaskBusy={planningTaskBusy}
-        setPlanningTaskBusy={setPlanningTaskBusy}
-        planningTaskError={planningTaskError}
-        setPlanningTaskError={setPlanningTaskError}
-        planningTaskNotice={planningTaskNotice}
-        setPlanningTaskNotice={setPlanningTaskNotice}
-        navigate={navigate}
-      />
+    <div className="nexus-agents-layout">
+      <AgentsSubTabNav activeSubTab={activeSubTab} selectSubTab={selectSubTab} />
 
-      {harnessState && (
-        <AgentHarnessCard
-          id={id}
-          project={project}
-          setProject={setProject}
-          refreshProjects={refreshProjects}
-          harnessState={harnessState}
-          harnessReport={harnessReport}
-          workspaceComparison={workspaceComparison}
-          workspaceComparisonBusy={workspaceComparisonBusy}
-          refreshWorkspaceComparison={refreshWorkspaceComparison}
-          importHumanCheckoutIntoControl={importHumanCheckoutIntoControl}
-          openCodeWorkspace={openCodeWorkspace}
-          planningWorkItems={planningWorkItems}
-          planningMilestones={planningMilestones}
-          openPlanningTask={openPlanningTask}
-          copyPlanningTaskHandoff={copyPlanningTaskHandoff}
-          setAgentTaskMenu={setAgentTaskMenu}
-          loadProjectData={loadProjectData}
-          runHarnessAction={runHarnessAction}
-          harnessBusy={harnessBusy}
-          setHarnessBusy={setHarnessBusy}
-          harnessError={harnessError}
-          setHarnessError={setHarnessError}
-          harnessPort={harnessPort}
-          setHarnessPort={setHarnessPort}
-          startedSessionPrompt={startedSessionPrompt}
-          resumeSessionPrompt={resumeSessionPrompt}
-          startSandboxedSession={startSandboxedSession}
-          startEmbeddedSession={startEmbeddedSession}
-          nudgeHarnessTask={nudgeHarnessTask}
-          toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
-          changeHarnessTaskPriority={changeHarnessTaskPriority}
-          cancelHarnessTask={cancelHarnessTask}
-        />
-      )}
-    </>
+      <div className="nexus-agents-content">
+        {activeSubTab === 'tasks' && (
+          <ProjectTasksCard
+            id={id}
+            project={project}
+            planningWorkItems={planningWorkItems}
+            setPlanningWorkItems={setPlanningWorkItems}
+            planningMilestones={planningMilestones}
+            harnessState={harnessState}
+            setHarnessState={setHarnessState}
+            reviewSessions={reviewSessions}
+            planningLoadEpoch={planningLoadEpoch}
+            loadProjectData={loadProjectData}
+            openPlanningTask={openPlanningTask}
+            updatePlanningTask={updatePlanningTask}
+            queuePlanningTask={queuePlanningTask}
+            copyPlanningTaskHandoff={copyPlanningTaskHandoff}
+            deletePlanningTask={deletePlanningTask}
+            canDeletePlanningTask={canDeletePlanningTask}
+            hasAvailableHandoff={hasAvailableHandoff}
+            projectedPlanningTaskStatus={projectedPlanningTaskStatus}
+            setAgentTaskMenu={setAgentTaskMenu}
+            setNextTasksDraft={setNextTasksDraft}
+            setNextTaskReviews={setNextTaskReviews}
+            setNextTasksBusy={setNextTasksBusy}
+            setNextTasksError={setNextTasksError}
+            nextTasksBusy={nextTasksBusy}
+            nextTasksDraft={nextTasksDraft}
+            nextTasksError={nextTasksError}
+            planningTaskBusy={planningTaskBusy}
+            setPlanningTaskBusy={setPlanningTaskBusy}
+            planningTaskError={planningTaskError}
+            setPlanningTaskError={setPlanningTaskError}
+            planningTaskNotice={planningTaskNotice}
+            setPlanningTaskNotice={setPlanningTaskNotice}
+            navigate={navigate}
+          />
+        )}
+
+        {activeSubTab !== 'tasks' && harnessState && (
+          <AgentHarnessCard
+            section={activeSubTab}
+            id={id}
+            project={project}
+            setProject={setProject}
+            refreshProjects={refreshProjects}
+            harnessState={harnessState}
+            harnessReport={harnessReport}
+            workspaceComparison={workspaceComparison}
+            workspaceComparisonBusy={workspaceComparisonBusy}
+            refreshWorkspaceComparison={refreshWorkspaceComparison}
+            importHumanCheckoutIntoControl={importHumanCheckoutIntoControl}
+            openCodeWorkspace={openCodeWorkspace}
+            planningWorkItems={planningWorkItems}
+            planningMilestones={planningMilestones}
+            openPlanningTask={openPlanningTask}
+            copyPlanningTaskHandoff={copyPlanningTaskHandoff}
+            setAgentTaskMenu={setAgentTaskMenu}
+            loadProjectData={loadProjectData}
+            runHarnessAction={runHarnessAction}
+            harnessBusy={harnessBusy}
+            setHarnessBusy={setHarnessBusy}
+            harnessError={harnessError}
+            setHarnessError={setHarnessError}
+            harnessPort={harnessPort}
+            setHarnessPort={setHarnessPort}
+            startedSessionPrompt={startedSessionPrompt}
+            resumeSessionPrompt={resumeSessionPrompt}
+            startSandboxedSession={startSandboxedSession}
+            startEmbeddedSession={startEmbeddedSession}
+            nudgeHarnessTask={nudgeHarnessTask}
+            toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
+            changeHarnessTaskPriority={changeHarnessTaskPriority}
+            cancelHarnessTask={cancelHarnessTask}
+          />
+        )}
+
+        {activeSubTab !== 'tasks' && !harnessState && (
+          <p className="nexus-project-detail-empty">Harness data isn't available for this project yet.</p>
+        )}
+      </div>
+    </div>
   )
 }
