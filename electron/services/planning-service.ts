@@ -91,6 +91,8 @@ interface WorkItemRow {
   task_code: string
   phase_code: string
   phase_name: string
+  subtask_phase_number: number | null
+  subtask_phase_name: string
   verification_status: PlanningVerificationStatus
   verified_by: PlanningVerifiedBy | null
   verified_at: number | null
@@ -507,8 +509,18 @@ export class PlanningService {
     const milestoneId = input.milestoneId ?? null
     if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
     const now = Date.now()
+    const id = uuidv4()
+    const parentWorkItemId = input.parentWorkItemId ?? null
+    if (parentWorkItemId) this.requireWorkItemForProject(parentWorkItemId, projectId)
+    const { subtaskPhaseNumber, subtaskPhaseName } = this.validateSubtaskPlacement(
+      id,
+      projectId,
+      parentWorkItemId,
+      input.subtaskPhaseNumber,
+      input.subtaskPhaseName
+    )
     const item: PlanningWorkItem = {
-      id: uuidv4(),
+      id,
       projectId,
       milestoneId,
       title: this.requiredText(input.title, 'Work item title', 200),
@@ -524,10 +536,12 @@ export class PlanningService {
       autoQueue: Boolean(input.autoQueue),
       rating: 0,
       ratingNote: '',
-      parentWorkItemId: input.parentWorkItemId ?? null,
+      parentWorkItemId,
       taskCode: this.optionalText(input.taskCode, 'Task code', 40),
       phaseCode: this.optionalText(input.phaseCode, 'Phase code', 40),
       phaseName: this.optionalText(input.phaseName, 'Phase name', 160),
+      subtaskPhaseNumber,
+      subtaskPhaseName,
       verificationStatus: 'unverified',
       verifiedBy: null,
       verifiedAt: null,
@@ -535,17 +549,19 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now
     }
-    this.validateDependencies(item.id, projectId, item.dependencyIds)
-    if (item.parentWorkItemId) this.requireWorkItemForProject(item.parentWorkItemId, projectId)
+    this.validateDependencies(item.id, projectId, item.dependencyIds, {
+      parentWorkItemId: item.parentWorkItemId,
+      subtaskPhaseNumber: item.subtaskPhaseNumber
+    })
     const insert = this.db.transaction(() => {
       this.db
         .prepare(
           `INSERT INTO planning_work_items
             (id, project_id, milestone_id, title, description, status, priority, labels,
              acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, rating, rating_note,
-             parent_work_item_id, task_code, phase_code, phase_name,
+             parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -567,6 +583,8 @@ export class PlanningService {
           item.taskCode,
           item.phaseCode,
           item.phaseName,
+          item.subtaskPhaseNumber,
+          item.subtaskPhaseName,
           item.verificationStatus,
           item.verifiedBy,
           item.verifiedAt,
@@ -607,10 +625,32 @@ export class PlanningService {
       updates.dependencyIds === undefined
         ? current.dependencyIds
         : this.uniqueIds(updates.dependencyIds)
-    this.validateDependencies(current.id, current.projectId, dependencyIds)
+    const { subtaskPhaseNumber, subtaskPhaseName } =
+      updates.subtaskPhaseNumber === undefined && updates.subtaskPhaseName === undefined
+        ? {
+            subtaskPhaseNumber: current.subtaskPhaseNumber,
+            subtaskPhaseName: current.subtaskPhaseName
+          }
+        : this.validateSubtaskPlacement(
+            current.id,
+            current.projectId,
+            current.parentWorkItemId,
+            updates.subtaskPhaseNumber === undefined
+              ? current.subtaskPhaseNumber
+              : updates.subtaskPhaseNumber,
+            updates.subtaskPhaseName === undefined
+              ? current.subtaskPhaseName
+              : updates.subtaskPhaseName
+          )
+    this.validateDependencies(current.id, current.projectId, dependencyIds, {
+      parentWorkItemId: current.parentWorkItemId,
+      subtaskPhaseNumber
+    })
     const item: PlanningWorkItem = {
       ...current,
       milestoneId,
+      subtaskPhaseNumber,
+      subtaskPhaseName,
       title:
         updates.title === undefined
           ? current.title
@@ -651,7 +691,8 @@ export class PlanningService {
         .prepare(
           `UPDATE planning_work_items
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
-               acceptance_criteria = ?, target_date = ?, auto_queue = ?, rating = ?, rating_note = ?, updated_at = ?
+               acceptance_criteria = ?, target_date = ?, auto_queue = ?, rating = ?, rating_note = ?,
+               subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?
            WHERE id = ?`
         )
         .run(
@@ -666,6 +707,8 @@ export class PlanningService {
           item.autoQueue ? 1 : 0,
           item.rating,
           item.ratingNote,
+          item.subtaskPhaseNumber,
+          item.subtaskPhaseName,
           item.updatedAt,
           item.id
         )
@@ -931,8 +974,14 @@ export class PlanningService {
         const status: PlanningWorkItemStatus = dependencyIds.length === 0 ? 'ready' : 'backlog'
         this.updateWorkItem(id, { dependencyIds, status })
         if (parentWorkItemId) {
+          // Every AI-split subtask lands in an implicit "phase 1" under its
+          // parent — the master-plan/task-split flow's own phase concept
+          // (top-level phaseCode/phaseName) is orthogonal to this per-parent
+          // subtask phase, which only matters for the manual subtask UI.
           this.db
-            .prepare('UPDATE planning_work_items SET parent_work_item_id = ? WHERE id = ?')
+            .prepare(
+              'UPDATE planning_work_items SET parent_work_item_id = ?, subtask_phase_number = 1 WHERE id = ?'
+            )
             .run(parentWorkItemId, id)
         }
       }
@@ -1330,6 +1379,14 @@ export class PlanningService {
     if (!workItemColumns.some((column) => column.name === 'phase_name')) {
       this.db.exec("ALTER TABLE planning_work_items ADD COLUMN phase_name TEXT NOT NULL DEFAULT ''")
     }
+    if (!workItemColumns.some((column) => column.name === 'subtask_phase_number')) {
+      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN subtask_phase_number INTEGER')
+    }
+    if (!workItemColumns.some((column) => column.name === 'subtask_phase_name')) {
+      this.db.exec(
+        "ALTER TABLE planning_work_items ADD COLUMN subtask_phase_name TEXT NOT NULL DEFAULT ''"
+      )
+    }
     if (!workItemColumns.some((column) => column.name === 'verification_status')) {
       this.db.exec(
         "ALTER TABLE planning_work_items ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'unverified'"
@@ -1414,7 +1471,81 @@ export class PlanningService {
     if (!this.getProjectIds().includes(projectId)) throw new Error('Project not found')
   }
 
-  private validateDependencies(itemId: string, projectId: string, dependencyIds: string[]): void {
+  /** 0 for null, 1 for a top-level item, 2 for its child, 3 for its grandchild. */
+  private depthOf(workItemId: string | null): number {
+    let depth = 0
+    let currentId = workItemId
+    const seen = new Set<string>()
+    while (currentId) {
+      if (seen.has(currentId)) break
+      seen.add(currentId)
+      depth++
+      const row = this.db
+        .prepare('SELECT parent_work_item_id FROM planning_work_items WHERE id = ?')
+        .get(currentId) as { parent_work_item_id: string | null } | undefined
+      currentId = row?.parent_work_item_id ?? null
+    }
+    return depth
+  }
+
+  /**
+   * Resolves and validates the (parentWorkItemId, subtaskPhaseNumber,
+   * subtaskPhaseName) triple for a create or update: enforces the 3-level
+   * nesting cap and that every sibling sharing a phase number under the same
+   * parent shares one canonical phase name (the first one set wins).
+   */
+  private validateSubtaskPlacement(
+    itemId: string,
+    projectId: string,
+    parentWorkItemId: string | null,
+    subtaskPhaseNumberInput: number | null | undefined,
+    subtaskPhaseNameInput: string | undefined
+  ): { subtaskPhaseNumber: number | null; subtaskPhaseName: string } {
+    if (!parentWorkItemId) return { subtaskPhaseNumber: null, subtaskPhaseName: '' }
+    if (parentWorkItemId === itemId) throw new Error('A work item cannot be its own parent')
+    const parent = this.requireWorkItem(parentWorkItemId)
+    if (parent.projectId !== projectId) {
+      throw new Error('Parent work item belongs to another project')
+    }
+    if (this.depthOf(parentWorkItemId) >= 3) {
+      throw new Error('Subtasks may only nest three levels deep')
+    }
+    const number = subtaskPhaseNumberInput ?? 1
+    if (!Number.isInteger(number) || number < 1 || number > 20) {
+      throw new Error('Subtask phase number must be a whole number between 1 and 20')
+    }
+    const name = this.optionalText(subtaskPhaseNameInput, 'Subtask phase name', 160)
+    const sibling = this.db
+      .prepare(
+        `SELECT subtask_phase_name FROM planning_work_items
+         WHERE parent_work_item_id = ? AND subtask_phase_number = ? AND id != ?
+         LIMIT 1`
+      )
+      .get(parentWorkItemId, number, itemId) as { subtask_phase_name: string } | undefined
+    if (!sibling) return { subtaskPhaseNumber: number, subtaskPhaseName: name }
+    if (name && name !== sibling.subtask_phase_name) {
+      throw new Error(
+        sibling.subtask_phase_name
+          ? `Phase ${number} under this parent is already named "${sibling.subtask_phase_name}" — use that name or a different phase number`
+          : `Phase ${number} under this parent has no name yet — clear this field or rename it there first`
+      )
+    }
+    return { subtaskPhaseNumber: number, subtaskPhaseName: sibling.subtask_phase_name }
+  }
+
+  /**
+   * A subtask (parentWorkItemId set) may only depend on its direct parent or
+   * on siblings in the same (parentWorkItemId, subtaskPhaseNumber) phase —
+   * never on an arbitrary project-wide task. This keeps the dependency picker
+   * a short, locally-scoped list instead of a project-wide matrix. Top-level
+   * items are unrestricted, matching prior behavior.
+   */
+  private validateDependencies(
+    itemId: string,
+    projectId: string,
+    dependencyIds: string[],
+    scope?: { parentWorkItemId: string | null; subtaskPhaseNumber: number | null }
+  ): void {
     if (dependencyIds.includes(itemId)) throw new Error('A work item cannot depend on itself')
     const items = this.listWorkItems(projectId)
     const itemIds = new Set(items.map((item) => item.id))
@@ -1425,6 +1556,23 @@ export class PlanningService {
           .get(dependencyId) as { project_id: string } | undefined
         if (other) throw new Error('Planning dependencies cannot cross projects')
         throw new Error('Planning dependency not found')
+      }
+    }
+
+    if (scope?.parentWorkItemId) {
+      const allowed = new Set<string>([scope.parentWorkItemId])
+      for (const item of items) {
+        if (
+          item.parentWorkItemId === scope.parentWorkItemId &&
+          item.subtaskPhaseNumber === scope.subtaskPhaseNumber
+        ) {
+          allowed.add(item.id)
+        }
+      }
+      if (dependencyIds.some((dependencyId) => !allowed.has(dependencyId))) {
+        throw new Error(
+          'A subtask can only depend on its parent task or on sibling tasks in the same phase'
+        )
       }
     }
 
@@ -1581,6 +1729,8 @@ export class PlanningService {
       taskCode: row.task_code,
       phaseCode: row.phase_code,
       phaseName: row.phase_name,
+      subtaskPhaseNumber: row.subtask_phase_number,
+      subtaskPhaseName: row.subtask_phase_name,
       verificationStatus: row.verification_status,
       verifiedBy: row.verified_by,
       verifiedAt: row.verified_at,

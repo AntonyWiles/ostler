@@ -50,6 +50,8 @@ const existingItem: PlanningWorkItem = {
   taskCode: '',
   phaseCode: '',
   phaseName: '',
+  subtaskPhaseNumber: null,
+  subtaskPhaseName: '',
   verificationStatus: 'unverified',
   verifiedBy: null,
   verifiedAt: null,

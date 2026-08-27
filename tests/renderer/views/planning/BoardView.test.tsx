@@ -33,6 +33,8 @@ function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkI
     taskCode: '',
     phaseCode: '',
     phaseName: '',
+    subtaskPhaseNumber: null,
+    subtaskPhaseName: '',
     verificationStatus: 'unverified',
     verifiedBy: null,
     verifiedAt: null,

@@ -205,6 +205,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [editCriteria, setEditCriteria] = useState('')
   const [editDependencyIds, setEditDependencyIds] = useState<string[]>([])
   const [editAutoQueue, setEditAutoQueue] = useState(false)
+  const [editSubtaskPhaseNumber, setEditSubtaskPhaseNumber] = useState<number | null>(null)
+  const [editSubtaskPhaseName, setEditSubtaskPhaseName] = useState('')
 
   const loadPlanning = useCallback(async () => {
     if (!projectId) {
@@ -443,6 +445,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setEditCriteria(item.acceptanceCriteria.join('\n'))
     setEditDependencyIds(item.dependencyIds)
     setEditAutoQueue(item.autoQueue)
+    setEditSubtaskPhaseNumber(item.subtaskPhaseNumber)
+    setEditSubtaskPhaseName(item.subtaskPhaseName)
     setAiWorkItemDraft(null)
   }
 
@@ -747,7 +751,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           .map((criterion) => criterion.trim())
           .filter(Boolean),
         dependencyIds: editDependencyIds,
-        autoQueue: editAutoQueue
+        autoQueue: editAutoQueue,
+        ...(selectedWorkItem?.parentWorkItemId
+          ? {
+              subtaskPhaseNumber: editSubtaskPhaseNumber,
+              subtaskPhaseName: editSubtaskPhaseName
+            }
+          : {})
       })
       if (!result.ok) throw new Error(result.error)
       setWorkItems((current) =>
@@ -756,6 +766,37 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setSelectedWorkItemId(null)
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Failed to save work item')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /**
+   * Creates a new child work item under `parent`, in the given (1-based)
+   * subtask phase. Enabling subtasks on a plain task is nothing more than
+   * calling this once — there is no separate "enable" flag to flip first.
+   */
+  const createSubtask = async (
+    parent: PlanningWorkItem,
+    title: string,
+    subtaskPhaseNumber: number,
+    subtaskPhaseName: string
+  ): Promise<PlanningWorkItem | null> => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
+        title,
+        parentWorkItemId: parent.id,
+        subtaskPhaseNumber,
+        subtaskPhaseName
+      })
+      if (!result.ok) throw new Error(result.error)
+      setWorkItems((current) => [result.value, ...current])
+      return result.value
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : 'Failed to add subtask')
+      return null
     } finally {
       setBusy(false)
     }
@@ -1417,6 +1458,11 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setEditDependencyIds,
     editAutoQueue,
     setEditAutoQueue,
+    editSubtaskPhaseNumber,
+    setEditSubtaskPhaseNumber,
+    editSubtaskPhaseName,
+    setEditSubtaskPhaseName,
+    createSubtask,
 
     milestoneNames,
     workItemsById,

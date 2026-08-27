@@ -115,6 +115,15 @@ export interface PlanningWorkItem {
   phaseCode: string
   /** The phase label this item belongs to. Empty for non-plan items. */
   phaseName: string
+  /**
+   * 1-based phase number scoped to `parentWorkItemId` — meaningless without
+   * it. Two different parents can each have their own "phase 1" without
+   * conflict, since the pair (parentWorkItemId, subtaskPhaseNumber) is what's
+   * unique, not the number alone. Null when parentWorkItemId is null.
+   */
+  subtaskPhaseNumber: number | null
+  /** Free-text label for the subtask phase, shared by every sibling in it. Empty until set. */
+  subtaskPhaseName: string
   verificationStatus: PlanningVerificationStatus
   verifiedBy: PlanningVerifiedBy | null
   verifiedAt: number | null
@@ -160,6 +169,9 @@ export interface CreatePlanningWorkItemInput {
   taskCode?: string
   phaseCode?: string
   phaseName?: string
+  /** Required (and only meaningful) when parentWorkItemId is set. Defaults to 1 if omitted. */
+  subtaskPhaseNumber?: number | null
+  subtaskPhaseName?: string
 }
 
 export type UpdatePlanningWorkItemInput = Partial<
@@ -177,6 +189,8 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'autoQueue'
     | 'rating'
     | 'ratingNote'
+    | 'subtaskPhaseNumber'
+    | 'subtaskPhaseName'
   >
 >
 

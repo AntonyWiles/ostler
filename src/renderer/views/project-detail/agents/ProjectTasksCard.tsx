@@ -95,6 +95,7 @@ export function ProjectTasksCard({
     'all'
   )
   const [starRatingsEnabled, setStarRatingsEnabled] = useState(true)
+  const [collapsedTaskIds, setCollapsedTaskIds] = useState<Set<string>>(new Set())
   const [planningTaskRatingFilter, setPlanningTaskRatingFilter] = useState<number | 'all'>('all')
   const [planningTaskSortByRating, setPlanningTaskSortByRating] = useState(false)
   const [ratingReflectionTask, setRatingReflectionTask] = useState<PlanningWorkItem | null>(null)
@@ -102,7 +103,8 @@ export function ProjectTasksCard({
   useEffect(() => {
     let cancelled = false
     window.nexusAPI.getConfig().then((result) => {
-      if (!cancelled && result.ok) setStarRatingsEnabled(result.value.ui?.starRatingsEnabled ?? true)
+      if (!cancelled && result.ok)
+        setStarRatingsEnabled(result.value.ui?.starRatingsEnabled ?? true)
     })
     return () => {
       cancelled = true
@@ -268,6 +270,31 @@ export function ProjectTasksCard({
     })
     .sort((a, b) => (planningTaskSortByRating ? b.rating - a.rating : 0))
 
+  // Group the already-filtered list into a tree: a task whose real parent got
+  // filtered out (or has none) becomes an effective root, so the visible
+  // hierarchy always stays consistent with the current filter/search.
+  const filteredIds = new Set(filteredPlanningTasks.map((task) => task.id))
+  const childrenByParent = new Map<string, PlanningWorkItem[]>()
+  for (const task of filteredPlanningTasks) {
+    if (task.parentWorkItemId && filteredIds.has(task.parentWorkItemId)) {
+      const list = childrenByParent.get(task.parentWorkItemId) ?? []
+      list.push(task)
+      childrenByParent.set(task.parentWorkItemId, list)
+    }
+  }
+  const rootPlanningTasks = filteredPlanningTasks.filter(
+    (task) => !task.parentWorkItemId || !filteredIds.has(task.parentWorkItemId)
+  )
+
+  const toggleTaskCollapsed = (taskId: string) => {
+    setCollapsedTaskIds((current) => {
+      const next = new Set(current)
+      if (next.has(taskId)) next.delete(taskId)
+      else next.add(taskId)
+      return next
+    })
+  }
+
   const eligibleBacklogTasks = filteredPlanningTasks.filter((task) => {
     if (task.status !== 'backlog' || task.linkedHarnessTaskId) return false
     return task.dependencyIds.every(
@@ -280,6 +307,225 @@ export function ProjectTasksCard({
     planningTaskFilter === 'backlog'
       ? filteredPlanningTasks.length - eligibleBacklogTasks.length
       : 0
+
+  const renderTask = (task: PlanningWorkItem, depth: number): React.ReactNode => {
+    const status = projectedPlanningTaskStatus(task)
+    const milestone = planningMilestones.find((candidate) => candidate.id === task.milestoneId)
+    const dependenciesComplete = task.dependencyIds.every((dependencyId) => {
+      const dependency = planningWorkItems.find((candidate) => candidate.id === dependencyId)
+      return dependency ? projectedPlanningTaskStatus(dependency) === 'done' : false
+    })
+    const children = childrenByParent.get(task.id) ?? []
+    const collapsed = collapsedTaskIds.has(task.id)
+    return (
+      <div key={task.id} className="nexus-project-task-branch">
+        <article
+          className={`nexus-project-task nexus-project-task--${status}`}
+          style={depth > 0 ? { marginLeft: depth * 20 } : undefined}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            setAgentTaskMenu({
+              kind: 'planning',
+              id: task.id,
+              x: event.clientX,
+              y: event.clientY
+            })
+          }}
+        >
+          <div className="nexus-project-task-row">
+            {children.length > 0 ? (
+              <button
+                type="button"
+                className="nexus-plan-task-tree-toggle"
+                aria-expanded={!collapsed}
+                aria-label={
+                  collapsed
+                    ? `Expand subtasks of ${task.title}`
+                    : `Collapse subtasks of ${task.title}`
+                }
+                onClick={() => toggleTaskCollapsed(task.id)}
+              >
+                {collapsed ? '▸' : '▾'}
+              </button>
+            ) : (
+              depth > 0 && <span className="nexus-plan-task-tree-toggle-spacer" />
+            )}
+            <button
+              type="button"
+              className="nexus-project-task-main"
+              onClick={() => openPlanningTask(task)}
+            >
+              <span className={`nexus-project-task-status nexus-project-task-status--${status}`}>
+                {PROJECT_TASK_STATUSES.find((candidate) => candidate.value === status)?.label}
+              </span>
+              <span className="nexus-project-task-copy">
+                <strong>{task.title}</strong>
+                {task.description && <small>{task.description}</small>}
+                <span>
+                  {task.subtaskPhaseNumber != null
+                    ? `Phase ${task.subtaskPhaseNumber}${task.subtaskPhaseName ? ` — ${task.subtaskPhaseName}` : ''} · `
+                    : ''}
+                  {task.priority} priority
+                  {task.autoQueue ? ' · auto-continue' : ''}
+                  {milestone ? ` · ${milestone.name}` : ''}
+                  {task.dependencyIds.length > 0
+                    ? ` · ${task.dependencyIds.length} dependencies`
+                    : ''}
+                </span>
+              </span>
+            </button>
+          </div>
+          <div className="nexus-project-task-actions">
+            {starRatingsEnabled && (
+              <div
+                className="nexus-star-rating"
+                role="radiogroup"
+                aria-label={`Rate ${task.title}`}
+                title={
+                  task.rating > 0
+                    ? `${task.rating} star${task.rating === 1 ? '' : 's'} — double-click or right-click a star to clear`
+                    : 'Rate this task'
+                }
+              >
+                {[5, 4, 3, 2, 1].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={
+                      value <= task.rating ? 'nexus-star nexus-star--filled' : 'nexus-star'
+                    }
+                    aria-label={`Rate ${task.title} ${value} star${value === 1 ? '' : 's'}`}
+                    onClick={() => rateTask(task, value)}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation()
+                      clearTaskRating(task)
+                    }}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      clearTaskRating(task)
+                    }}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="nexus-agent-task-glyphs">
+              {status === 'backlog' && !task.linkedHarnessTaskId && (
+                <button
+                  title="Mark ready"
+                  aria-label={`Mark ${task.title} ready`}
+                  onClick={() => void updatePlanningTask(task, { status: 'ready' })}
+                >
+                  ✓
+                </button>
+              )}
+              <button
+                title="Edit task"
+                aria-label={`Edit ${task.title}`}
+                onClick={() => openPlanningTask(task)}
+              >
+                ✎
+              </button>
+              {task.status === 'ready' && !task.linkedHarnessTaskId && dependenciesComplete && (
+                <button
+                  title="Queue for agent"
+                  aria-label={`Queue ${task.title}`}
+                  onClick={() => void queuePlanningTask(task)}
+                >
+                  ▶
+                </button>
+              )}
+              {hasAvailableHandoff(task) && (
+                <button
+                  title="Copy prompt and token"
+                  aria-label={`Copy agent handoff for ${task.title}`}
+                  onClick={() => void copyPlanningTaskHandoff(task)}
+                >
+                  ⧉
+                </button>
+              )}
+              <button
+                title="More actions"
+                aria-label={`More actions for ${task.title}`}
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  setAgentTaskMenu({
+                    kind: 'planning',
+                    id: task.id,
+                    x: rect.right,
+                    y: rect.bottom
+                  })
+                }}
+              >
+                ⋯
+              </button>
+              {canDeletePlanningTask(task) && (
+                <button
+                  className="danger"
+                  title="Delete task"
+                  aria-label={`Delete ${task.title}`}
+                  onClick={() => void deletePlanningTask(task)}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <select
+              aria-label={`Project task status ${task.title}`}
+              value={status}
+              disabled={planningTaskBusy || task.linkedHarnessTaskId !== null}
+              onChange={(event) =>
+                void updatePlanningTask(task, {
+                  status: event.target.value as PlanningWorkItemStatus
+                })
+              }
+            >
+              {PROJECT_TASK_STATUSES.map((candidate) => (
+                <option key={candidate.value} value={candidate.value}>
+                  {candidate.label}
+                </option>
+              ))}
+            </select>
+            {task.status === 'ready' && !task.linkedHarnessTaskId && (
+              <button
+                type="button"
+                disabled={planningTaskBusy || !dependenciesComplete}
+                title={
+                  dependenciesComplete
+                    ? 'Create one linked harness task'
+                    : 'Complete dependencies before queuing'
+                }
+                onClick={() => void queuePlanningTask(task)}
+              >
+                Queue for agent
+              </button>
+            )}
+            {task.linkedHarnessTaskId && (
+              <>
+                {status === 'review' && (
+                  <button
+                    type="button"
+                    onClick={() => reviewWorkspaceForTask(task)}
+                    title="Review the finished agent workspace, then merge or discard it"
+                  >
+                    Review workspace
+                  </button>
+                )}
+                <span className="nexus-project-task-linked">Linked to execution</span>
+              </>
+            )}
+          </div>
+        </article>
+        {!collapsed && children.length > 0 && (
+          <div className="nexus-project-task-children">
+            {children.map((child) => renderTask(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="nexus-project-detail-card nexus-project-tasks">
@@ -481,193 +727,7 @@ export function ProjectTasksCard({
       )}
 
       <div className="nexus-project-task-list" aria-label="Project task list">
-        {filteredPlanningTasks.map((task) => {
-          const status = projectedPlanningTaskStatus(task)
-          const milestone = planningMilestones.find(
-            (candidate) => candidate.id === task.milestoneId
-          )
-          const dependenciesComplete = task.dependencyIds.every((dependencyId) => {
-            const dependency = planningWorkItems.find((candidate) => candidate.id === dependencyId)
-            return dependency ? projectedPlanningTaskStatus(dependency) === 'done' : false
-          })
-          return (
-            <article
-              key={task.id}
-              className={`nexus-project-task nexus-project-task--${status}`}
-              onContextMenu={(event) => {
-                event.preventDefault()
-                setAgentTaskMenu({
-                  kind: 'planning',
-                  id: task.id,
-                  x: event.clientX,
-                  y: event.clientY
-                })
-              }}
-            >
-              <button
-                type="button"
-                className="nexus-project-task-main"
-                onClick={() => openPlanningTask(task)}
-              >
-                <span className={`nexus-project-task-status nexus-project-task-status--${status}`}>
-                  {PROJECT_TASK_STATUSES.find((candidate) => candidate.value === status)?.label}
-                </span>
-                <span className="nexus-project-task-copy">
-                  <strong>{task.title}</strong>
-                  {task.description && <small>{task.description}</small>}
-                  <span>
-                    {task.priority} priority
-                    {task.autoQueue ? ' · auto-continue' : ''}
-                    {milestone ? ` · ${milestone.name}` : ''}
-                    {task.dependencyIds.length > 0
-                      ? ` · ${task.dependencyIds.length} dependencies`
-                      : ''}
-                  </span>
-                </span>
-              </button>
-              <div className="nexus-project-task-actions">
-                {starRatingsEnabled && (
-                  <div
-                    className="nexus-star-rating"
-                    role="radiogroup"
-                    aria-label={`Rate ${task.title}`}
-                    title={
-                      task.rating > 0
-                        ? `${task.rating} star${task.rating === 1 ? '' : 's'} — double-click or right-click a star to clear`
-                        : 'Rate this task'
-                    }
-                  >
-                    {[5, 4, 3, 2, 1].map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={value <= task.rating ? 'nexus-star nexus-star--filled' : 'nexus-star'}
-                        aria-label={`Rate ${task.title} ${value} star${value === 1 ? '' : 's'}`}
-                        onClick={() => rateTask(task, value)}
-                        onDoubleClick={(event) => {
-                          event.stopPropagation()
-                          clearTaskRating(task)
-                        }}
-                        onContextMenu={(event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                          clearTaskRating(task)
-                        }}
-                      >
-                        ★
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="nexus-agent-task-glyphs">
-                  {status === 'backlog' && !task.linkedHarnessTaskId && (
-                    <button
-                      title="Mark ready"
-                      aria-label={`Mark ${task.title} ready`}
-                      onClick={() => void updatePlanningTask(task, { status: 'ready' })}
-                    >
-                      ✓
-                    </button>
-                  )}
-                  <button
-                    title="Edit task"
-                    aria-label={`Edit ${task.title}`}
-                    onClick={() => openPlanningTask(task)}
-                  >
-                    ✎
-                  </button>
-                  {task.status === 'ready' && !task.linkedHarnessTaskId && dependenciesComplete && (
-                    <button
-                      title="Queue for agent"
-                      aria-label={`Queue ${task.title}`}
-                      onClick={() => void queuePlanningTask(task)}
-                    >
-                      ▶
-                    </button>
-                  )}
-                  {hasAvailableHandoff(task) && (
-                    <button
-                      title="Copy prompt and token"
-                      aria-label={`Copy agent handoff for ${task.title}`}
-                      onClick={() => void copyPlanningTaskHandoff(task)}
-                    >
-                      ⧉
-                    </button>
-                  )}
-                  <button
-                    title="More actions"
-                    aria-label={`More actions for ${task.title}`}
-                    onClick={(event) => {
-                      const rect = event.currentTarget.getBoundingClientRect()
-                      setAgentTaskMenu({
-                        kind: 'planning',
-                        id: task.id,
-                        x: rect.right,
-                        y: rect.bottom
-                      })
-                    }}
-                  >
-                    ⋯
-                  </button>
-                  {canDeletePlanningTask(task) && (
-                    <button
-                      className="danger"
-                      title="Delete task"
-                      aria-label={`Delete ${task.title}`}
-                      onClick={() => void deletePlanningTask(task)}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-                <select
-                  aria-label={`Project task status ${task.title}`}
-                  value={status}
-                  disabled={planningTaskBusy || task.linkedHarnessTaskId !== null}
-                  onChange={(event) =>
-                    void updatePlanningTask(task, {
-                      status: event.target.value as PlanningWorkItemStatus
-                    })
-                  }
-                >
-                  {PROJECT_TASK_STATUSES.map((candidate) => (
-                    <option key={candidate.value} value={candidate.value}>
-                      {candidate.label}
-                    </option>
-                  ))}
-                </select>
-                {task.status === 'ready' && !task.linkedHarnessTaskId && (
-                  <button
-                    type="button"
-                    disabled={planningTaskBusy || !dependenciesComplete}
-                    title={
-                      dependenciesComplete
-                        ? 'Create one linked harness task'
-                        : 'Complete dependencies before queuing'
-                    }
-                    onClick={() => void queuePlanningTask(task)}
-                  >
-                    Queue for agent
-                  </button>
-                )}
-                {task.linkedHarnessTaskId && (
-                  <>
-                    {status === 'review' && (
-                      <button
-                        type="button"
-                        onClick={() => reviewWorkspaceForTask(task)}
-                        title="Review the finished agent workspace, then merge or discard it"
-                      >
-                        Review workspace
-                      </button>
-                    )}
-                    <span className="nexus-project-task-linked">Linked to execution</span>
-                  </>
-                )}
-              </div>
-            </article>
-          )
-        })}
+        {rootPlanningTasks.map((task) => renderTask(task, 0))}
         {filteredPlanningTasks.length === 0 && (
           <div className="nexus-project-tasks-empty">
             {planningWorkItems.length === 0

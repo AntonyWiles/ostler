@@ -1971,6 +1971,87 @@
   font-size: 11px;
 }
 
+.nexus-planning-subtasks {
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-subtasks-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nexus-planning-subtasks-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.nexus-planning-subtask-phase-label {
+  margin-bottom: 4px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.nexus-planning-subtask-phase ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nexus-planning-subtask-phase li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgb(255 255 255 / 4%);
+  border-radius: var(--radius-sm);
+}
+
+.nexus-planning-subtask-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nexus-planning-add-subtask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nexus-planning-add-subtask input {
+  flex: 1 1 160px;
+}
+
+.nexus-planning-add-subtask select {
+  flex: 0 0 auto;
+}
+
+.nexus-planning-subtask-depth-limit {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
 .nexus-planning-drawer footer {
   display: flex;
   align-items: center;

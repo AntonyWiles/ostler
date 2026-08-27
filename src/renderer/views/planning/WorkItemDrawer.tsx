@@ -1,10 +1,170 @@
 import { useState } from 'react'
 import type {
   PlanningPriority,
+  PlanningWorkItem,
   PlanningWorkItemStatus,
   TaskStatusReviewItem
 } from '@shared/nexus-api'
 import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+
+/** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
+function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
+  let depth = 1
+  let current: PlanningWorkItem = item
+  const seen = new Set<string>([item.id])
+  while (current.parentWorkItemId) {
+    const parent = byId.get(current.parentWorkItemId)
+    if (!parent || seen.has(parent.id)) break
+    seen.add(parent.id)
+    depth++
+    current = parent
+  }
+  return depth
+}
+
+/** Distinct (phaseNumber, phaseName) pairs already used by children of `parentId`, sorted by phase number. */
+function subtaskPhasesOf(
+  workItems: PlanningWorkItem[],
+  parentId: string
+): { number: number; name: string }[] {
+  const byNumber = new Map<number, string>()
+  for (const child of workItems) {
+    if (child.parentWorkItemId === parentId && child.subtaskPhaseNumber != null) {
+      byNumber.set(child.subtaskPhaseNumber, child.subtaskPhaseName)
+    }
+  }
+  return Array.from(byNumber.entries())
+    .map(([number, name]) => ({ number, name }))
+    .sort((a, b) => a.number - b.number)
+}
+
+function SubtasksSection({ ws }: { ws: PlanningWorkspace }) {
+  const item = ws.selectedWorkItem
+  const [expanded, setExpanded] = useState(true)
+  const [newTitle, setNewTitle] = useState('')
+  const [phaseChoice, setPhaseChoice] = useState('')
+  const [newPhaseName, setNewPhaseName] = useState('')
+  if (!item) return null
+
+  const depth = depthOf(item, ws.workItemsById)
+  const children = ws.workItems.filter((candidate) => candidate.parentWorkItemId === item.id)
+  const phases = subtaskPhasesOf(ws.workItems, item.id)
+  const nextPhaseNumber =
+    phases.length > 0 ? Math.max(...phases.map((phase) => phase.number)) + 1 : 1
+  const canAddSubtask = depth < 3
+
+  if (children.length === 0 && !canAddSubtask) return null
+
+  const addSubtask = async () => {
+    if (!newTitle.trim() || !phaseChoice) return
+    const phaseNumber = phaseChoice === 'new' ? nextPhaseNumber : Number(phaseChoice)
+    const phaseName =
+      phaseChoice === 'new'
+        ? newPhaseName.trim()
+        : (phases.find((phase) => phase.number === phaseNumber)?.name ?? '')
+    const created = await ws.createSubtask(item, newTitle.trim(), phaseNumber, phaseName)
+    if (created) {
+      setNewTitle('')
+      setNewPhaseName('')
+      setPhaseChoice('')
+    }
+  }
+
+  return (
+    <section className="nexus-planning-subtasks" aria-label="Subtasks">
+      <header className="nexus-planning-subtasks-header">
+        <button
+          type="button"
+          className="nexus-plan-task-tree-toggle"
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Collapse subtasks' : 'Expand subtasks'}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? '▾' : '▸'}
+        </button>
+        <strong>Subtasks{children.length > 0 ? ` (${children.length})` : ''}</strong>
+      </header>
+      {expanded && (
+        <div className="nexus-planning-subtasks-body">
+          {phases.map((phase) => (
+            <div key={phase.number} className="nexus-planning-subtask-phase">
+              <div className="nexus-planning-subtask-phase-label">
+                Phase {phase.number}
+                {phase.name ? ` — ${phase.name}` : ''}
+              </div>
+              <ul>
+                {children
+                  .filter((child) => (child.subtaskPhaseNumber ?? 1) === phase.number)
+                  .map((child) => (
+                    <li key={child.id}>
+                      <button
+                        type="button"
+                        className="nexus-planning-subtask-link"
+                        onClick={() => ws.openWorkItem(child)}
+                      >
+                        {child.title}
+                      </button>
+                      <span
+                        className={`nexus-project-task-status nexus-project-task-status--${child.status}`}
+                      >
+                        {COLUMNS.find((column) => column.status === child.status)?.label}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+          {canAddSubtask ? (
+            <div className="nexus-planning-add-subtask">
+              <input
+                value={newTitle}
+                onChange={(event) => setNewTitle(event.target.value)}
+                placeholder="New subtask title"
+                aria-label="New subtask title"
+              />
+              <select
+                aria-label="New subtask phase"
+                value={phaseChoice}
+                onChange={(event) => setPhaseChoice(event.target.value)}
+              >
+                <option value="" disabled>
+                  Choose a phase…
+                </option>
+                {phases.map((phase) => (
+                  <option key={phase.number} value={String(phase.number)}>
+                    Phase {phase.number}
+                    {phase.name ? ` — ${phase.name}` : ''}
+                  </option>
+                ))}
+                <option value="new">+ New phase (Phase {nextPhaseNumber})</option>
+              </select>
+              {phaseChoice === 'new' && (
+                <input
+                  value={newPhaseName}
+                  onChange={(event) => setNewPhaseName(event.target.value)}
+                  placeholder="Phase name (optional)"
+                  aria-label="New phase name"
+                />
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={ws.busy || !newTitle.trim() || !phaseChoice}
+                onClick={() => void addSubtask()}
+              >
+                Add subtask
+              </button>
+            </div>
+          ) : (
+            <p className="nexus-planning-subtask-depth-limit">
+              Subtasks nest up to three levels deep — this item is already at the limit.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
 
 const VERIFICATION_LABELS: Record<string, string> = {
   unverified: 'Unverified',
@@ -172,6 +332,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             </div>
           )}
           <VerificationSection ws={ws} />
+          <SubtasksSection ws={ws} />
           {selectedWorkItem.linkedHarnessTaskId &&
             ws.harnessState?.taskQueue.some(
               (task) =>
@@ -416,12 +577,76 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               <small>Eligible for same-agent continuation after it is explicitly queued.</small>
             </span>
           </label>
+          {selectedWorkItem.parentWorkItemId &&
+            (() => {
+              const parentId = selectedWorkItem.parentWorkItemId as string
+              const phases = subtaskPhasesOf(ws.workItems, parentId)
+              const nextPhaseNumber =
+                phases.length > 0 ? Math.max(...phases.map((phase) => phase.number)) + 1 : 1
+              const siblingCount = ws.workItems.filter(
+                (candidate) =>
+                  candidate.parentWorkItemId === parentId &&
+                  candidate.subtaskPhaseNumber === ws.editSubtaskPhaseNumber &&
+                  candidate.id !== selectedWorkItem.id
+              ).length
+              return (
+                <div className="nexus-planning-form-row">
+                  <label>
+                    Phase
+                    <select
+                      value={ws.editSubtaskPhaseNumber ?? ''}
+                      onChange={(event) => {
+                        const number = Number(event.target.value)
+                        ws.setEditSubtaskPhaseNumber(number)
+                        const phase = phases.find((candidate) => candidate.number === number)
+                        ws.setEditSubtaskPhaseName(phase?.name ?? '')
+                      }}
+                    >
+                      {phases.map((phase) => (
+                        <option key={phase.number} value={phase.number}>
+                          Phase {phase.number}
+                          {phase.name ? ` — ${phase.name}` : ''}
+                        </option>
+                      ))}
+                      {!phases.some((phase) => phase.number === ws.editSubtaskPhaseNumber) && (
+                        <option value={nextPhaseNumber}>Phase {nextPhaseNumber} (new)</option>
+                      )}
+                    </select>
+                  </label>
+                  <label>
+                    Phase name
+                    <input
+                      value={ws.editSubtaskPhaseName}
+                      disabled={siblingCount > 0}
+                      title={
+                        siblingCount > 0
+                          ? 'Other tasks already share this phase name; rename them there instead'
+                          : undefined
+                      }
+                      onChange={(event) => ws.setEditSubtaskPhaseName(event.target.value)}
+                      placeholder="e.g. Backend"
+                    />
+                  </label>
+                </div>
+              )
+            })()}
           <fieldset className="nexus-planning-dependencies">
             <legend>Dependencies</legend>
-            <p>Select work that must be completed before this item.</p>
+            <p>
+              {selectedWorkItem.parentWorkItemId
+                ? 'Select work in this phase, or its parent task, that must be completed first.'
+                : 'Select work that must be completed before this item.'}
+            </p>
             <div>
               {ws.workItems
                 .filter((item) => item.id !== selectedWorkItem.id)
+                .filter(
+                  (item) =>
+                    !selectedWorkItem.parentWorkItemId ||
+                    item.id === selectedWorkItem.parentWorkItemId ||
+                    (item.parentWorkItemId === selectedWorkItem.parentWorkItemId &&
+                      item.subtaskPhaseNumber === selectedWorkItem.subtaskPhaseNumber)
+                )
                 .map((item) => (
                   <label key={item.id}>
                     <input

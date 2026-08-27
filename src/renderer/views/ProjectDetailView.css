@@ -752,6 +752,28 @@
   background: rgb(255 255 255 / 2%);
 }
 
+.nexus-project-task-branch {
+  display: flex;
+  flex-direction: column;
+}
+
+.nexus-project-task-children {
+  display: flex;
+  flex-direction: column;
+}
+
+.nexus-project-task-row {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.nexus-project-task-row .nexus-plan-task-tree-toggle,
+.nexus-project-task-row .nexus-plan-task-tree-toggle-spacer {
+  margin-top: 6px;
+}
+
 .nexus-project-task-main {
   display: flex;
   min-width: 0;

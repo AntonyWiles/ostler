@@ -426,6 +426,100 @@ describe('PlanningService', () => {
     expect(service.listOpenBlockers('project-one')).toEqual([])
   })
 
+  it('defaults a subtask to phase 1 and keeps a phase name consistent across its siblings', () => {
+    const parent = service.createWorkItem('project-one', { title: 'Parent' })
+    const child1 = service.createWorkItem('project-one', {
+      title: 'Child 1',
+      parentWorkItemId: parent.id,
+      subtaskPhaseName: 'Backend'
+    })
+    expect(child1).toMatchObject({ subtaskPhaseNumber: 1, subtaskPhaseName: 'Backend' })
+
+    // A second child of the same phase inherits the name even if it omits it.
+    const child2 = service.createWorkItem('project-one', {
+      title: 'Child 2',
+      parentWorkItemId: parent.id,
+      subtaskPhaseNumber: 1
+    })
+    expect(child2.subtaskPhaseName).toBe('Backend')
+
+    // A conflicting name for the same phase number is rejected.
+    expect(() =>
+      service.createWorkItem('project-one', {
+        title: 'Child 3',
+        parentWorkItemId: parent.id,
+        subtaskPhaseNumber: 1,
+        subtaskPhaseName: 'Frontend'
+      })
+    ).toThrow('already named "Backend"')
+
+    // A different phase number under the same parent is independent.
+    const phase2Child = service.createWorkItem('project-one', {
+      title: 'Phase 2 task',
+      parentWorkItemId: parent.id,
+      subtaskPhaseNumber: 2,
+      subtaskPhaseName: 'Frontend'
+    })
+    expect(phase2Child).toMatchObject({ subtaskPhaseNumber: 2, subtaskPhaseName: 'Frontend' })
+  })
+
+  it('rejects subtasks nested more than three levels deep', () => {
+    const top = service.createWorkItem('project-one', { title: 'Top' })
+    const child = service.createWorkItem('project-one', {
+      title: 'Child',
+      parentWorkItemId: top.id
+    })
+    const grandchild = service.createWorkItem('project-one', {
+      title: 'Grandchild',
+      parentWorkItemId: child.id
+    })
+    expect(() =>
+      service.createWorkItem('project-one', {
+        title: 'Great-grandchild',
+        parentWorkItemId: grandchild.id
+      })
+    ).toThrow('Subtasks may only nest three levels deep')
+  })
+
+  it('restricts a subtask dependency picker to its own phase and its parent', () => {
+    const parent = service.createWorkItem('project-one', { title: 'Parent' })
+    const sibling1 = service.createWorkItem('project-one', {
+      title: 'Sibling 1',
+      parentWorkItemId: parent.id,
+      subtaskPhaseNumber: 1
+    })
+    const sibling2 = service.createWorkItem('project-one', {
+      title: 'Sibling 2',
+      parentWorkItemId: parent.id,
+      subtaskPhaseNumber: 1
+    })
+    const otherPhaseTask = service.createWorkItem('project-one', {
+      title: 'Other phase task',
+      parentWorkItemId: parent.id,
+      subtaskPhaseNumber: 2
+    })
+    const unrelated = service.createWorkItem('project-one', { title: 'Unrelated top-level task' })
+
+    // Depending on a same-phase sibling or the parent is fine.
+    const updated = service.updateWorkItem(sibling1.id, {
+      dependencyIds: [sibling2.id, parent.id]
+    })
+    expect(updated.dependencyIds.sort()).toEqual([parent.id, sibling2.id].sort())
+
+    // Depending on a different phase's task or an unrelated top-level task is rejected.
+    expect(() =>
+      service.updateWorkItem(sibling1.id, { dependencyIds: [otherPhaseTask.id] })
+    ).toThrow('same phase')
+    expect(() => service.updateWorkItem(sibling1.id, { dependencyIds: [unrelated.id] })).toThrow(
+      'same phase'
+    )
+
+    // Top-level items remain unrestricted.
+    expect(() =>
+      service.updateWorkItem(unrelated.id, { dependencyIds: [otherPhaseTask.id] })
+    ).not.toThrow()
+  })
+
   it('creates a full agent-plan-split tree, wires dependencies and parents, and is idempotent per key', () => {
     const items = service.createAgentPlanTasks(
       'project-one',
