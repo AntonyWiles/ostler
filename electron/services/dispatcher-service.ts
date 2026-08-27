@@ -1,0 +1,154 @@
+import type {
+  HarnessProjectState,
+  HarnessSession,
+  HarnessTask,
+  WatchedProject
+} from '@shared/nexus-api'
+import type { ConfigStore } from '../config-store'
+import type { HarnessService } from './harness-service'
+import type { OpenCodeRunnerService } from './opencode-runner-service'
+import type { PlanningService } from './planning-service'
+
+/**
+ * Phase 4 (H4) Automatic Dispatcher:
+ * Automatically starts embedded agent sessions for eligible queued tasks when a project
+ * has auto-dispatch enabled and available concurrency capacity.
+ *
+ * Invariants:
+ * 1. Default disabled (enabled: false, maxConcurrentEmbeddedSessions: 0).
+ * 2. Concurrency limit is strictly enforced (never exceeds configured capacity).
+ * 3. Planning dependency completion and Ready status are strictly gated via PlanningService.
+ * 4. Held tasks (task.hold === true) are never automatically dispatched.
+ * 5. Evaluations per project are serialized to prevent concurrent dispatch race conditions.
+ */
+export class DispatcherService {
+  private readonly projectQueues = new Map<string, Promise<unknown>>()
+
+  constructor(
+    private readonly harnessService: HarnessService,
+    private readonly openCodeRunnerService: OpenCodeRunnerService,
+    private readonly planningService: PlanningService,
+    private readonly configStore: ConfigStore,
+    private readonly notifyHarnessState?: (project: WatchedProject) => void
+  ) {}
+
+  /**
+   * Evaluates the task queue for a project and dispatches eligible tasks into new
+   * embedded agent sessions up to the project's configured concurrency capacity.
+   * Serialized per project to prevent race conditions.
+   */
+  async evaluate(projectId: string): Promise<HarnessSession[]> {
+    const previous = this.projectQueues.get(projectId) ?? Promise.resolve()
+    const next = previous.catch(() => {}).then(() => this.runEvaluation(projectId))
+
+    this.projectQueues.set(projectId, next)
+    return next
+  }
+
+  private async runEvaluation(projectId: string): Promise<HarnessSession[]> {
+    let project: WatchedProject | undefined
+    try {
+      project = this.configStore.getProjects().find((p) => p.id === projectId)
+      if (!project) return []
+    } catch {
+      return []
+    }
+
+    const config = this.configStore.getProjectAutoDispatchConfig(projectId)
+    if (!config.enabled || config.maxConcurrentEmbeddedSessions <= 0) {
+      return []
+    }
+
+    const state = this.harnessService.getState(project)
+    const activeEmbeddedCount = state.activeSessions.filter(
+      (session) => session.provenance === 'embedded'
+    ).length
+
+    const spareCapacity = config.maxConcurrentEmbeddedSessions - activeEmbeddedCount
+    if (spareCapacity <= 0) {
+      return []
+    }
+
+    const eligibleTasks = this.getEligibleTasks(project, state, spareCapacity)
+    if (eligibleTasks.length === 0) {
+      return []
+    }
+
+    const launchedSessions: HarnessSession[] = []
+
+    for (const task of eligibleTasks) {
+      try {
+        const session = await this.harnessService.startEmbeddedSessionForTask(project, task.id)
+        this.harnessService.touchSessionConnection(project, session.id)
+        this.notifyState(project)
+
+        const refreshedTask =
+          this.harnessService
+            .getState(project)
+            .taskQueue.find((item) => item.claimedBy === session.id) ?? task
+
+        launchedSessions.push(session)
+
+        void this.openCodeRunnerService.start(project, session, refreshedTask).catch((error) => {
+          console.error(`Auto-dispatched embedded session ${session.id} failed to start:`, error)
+          try {
+            this.harnessService.updateSession(
+              project,
+              session.id,
+              `Embedded opencode session failed to start: ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+              true
+            )
+          } catch {
+            // Best-effort session update; project or session may have already closed
+          } finally {
+            this.notifyState(project)
+          }
+        })
+      } catch (error) {
+        console.error(`Failed to dispatch task ${task.id} for project ${projectId}:`, error)
+      }
+    }
+
+    if (launchedSessions.length > 0) {
+      this.notifyState(project)
+    }
+
+    return launchedSessions
+  }
+
+  private getEligibleTasks(
+    project: WatchedProject,
+    state: HarnessProjectState,
+    limit: number
+  ): HarnessTask[] {
+    const eligible: HarnessTask[] = []
+
+    for (const task of state.taskQueue) {
+      if (eligible.length >= limit) break
+
+      if (task.status !== 'pending') continue
+      if (task.reservedBy !== null || task.claimedBy !== null) continue
+      if (task.hold === true) continue
+
+      if (task.planningWorkItemId) {
+        const isEligible = this.planningService.isWorkItemEligibleForDispatch(
+          project.id,
+          task.planningWorkItemId
+        )
+        if (!isEligible) continue
+      }
+
+      eligible.push(task)
+    }
+
+    return eligible
+  }
+
+  private notifyState(project: WatchedProject): void {
+    if (this.notifyHarnessState) {
+      this.notifyHarnessState(project)
+    }
+  }
+}

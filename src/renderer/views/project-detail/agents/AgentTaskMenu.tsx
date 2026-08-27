@@ -260,6 +260,18 @@ export function AgentTaskMenu({
               ↻ {executionTask.autoContinue ? 'Disable' : 'Enable'} auto-continue
             </button>
           )}
+          {stage === 'queued' && (
+            <button
+              onClick={() => {
+                setAgentTaskMenu(null)
+                void runHarnessAction(() =>
+                  window.nexusAPI.setHarnessTaskHold(id, executionTask.id, !executionTask.hold)
+                )
+              }}
+            >
+              {executionTask.hold ? '▶ Resume dispatch' : '⏸ Put on hold'}
+            </button>
+          )}
           <div className="label">Priority</div>
           <div className="grid">
             {(['critical', 'high', 'medium', 'low'] as PlanningPriority[]).map((priority) => (

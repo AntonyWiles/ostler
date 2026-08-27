@@ -104,6 +104,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, projectId, sessionId),
   forceClearHarnessFile: (projectId, relativePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, projectId, relativePath),
+  getProjectAutoDispatchConfig: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, projectId),
+  updateProjectAutoDispatchConfig: (projectId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_AUTO_DISPATCH_CONFIG, projectId, updates),
+  setHarnessTaskHold: (projectId, taskId, hold) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_HOLD, projectId, taskId, hold),
 
   // --- AI Chat ---
   sendMessage: (conversationId, message, projectScope) =>

@@ -1,3 +1,5 @@
+import type { ProjectAutoDispatchConfig } from './harness-types'
+
 // ─── Project Types ──────────────────────────────────────────────────────────
 
 export interface WatchedProject {
@@ -17,6 +19,8 @@ export interface WatchedProject {
   automationToken?: string
   /** Rules enforced by Git hooks in Nexus-provisioned agent workspaces only. */
   harnessCommitRules?: HarnessCommitRule[]
+  /** Per-project automatic dispatcher configuration for embedded agent sessions. */
+  autoDispatch?: ProjectAutoDispatchConfig
 }
 
 export type HarnessCommitRuleKind =

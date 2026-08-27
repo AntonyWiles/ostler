@@ -6,6 +6,7 @@ import {
   NexusConfig,
   NexusConfigUpdate,
   WatchedProject,
+  ProjectAutoDispatchConfig,
   DEFAULT_CONFIG,
   normalizeHarnessCommitRules
 } from '@shared/nexus-api'
@@ -333,5 +334,49 @@ export class ConfigStore {
     Object.assign(project, updates)
     this.save()
     return project
+  }
+
+  public getProjectAutoDispatchConfig(projectId: string): ProjectAutoDispatchConfig {
+    const project = this.config.projects.find((p) => p.id === projectId)
+    if (!project) {
+      throw new Error(`Project with ID ${projectId} not found`)
+    }
+    return {
+      projectId: project.id,
+      enabled: project.autoDispatch?.enabled ?? false,
+      maxConcurrentEmbeddedSessions: project.autoDispatch?.maxConcurrentEmbeddedSessions ?? 0,
+      defaultProvider: project.autoDispatch?.defaultProvider ?? '',
+      defaultModel: project.autoDispatch?.defaultModel ?? ''
+    }
+  }
+
+  public updateProjectAutoDispatchConfig(
+    projectId: string,
+    updates: Partial<ProjectAutoDispatchConfig>
+  ): ProjectAutoDispatchConfig {
+    const project = this.config.projects.find((p) => p.id === projectId)
+    if (!project) {
+      throw new Error(`Project with ID ${projectId} not found`)
+    }
+    const current = this.getProjectAutoDispatchConfig(projectId)
+    const next: ProjectAutoDispatchConfig = {
+      projectId: project.id,
+      enabled: updates.enabled !== undefined ? Boolean(updates.enabled) : current.enabled,
+      maxConcurrentEmbeddedSessions:
+        updates.maxConcurrentEmbeddedSessions !== undefined
+          ? Math.max(0, Math.floor(updates.maxConcurrentEmbeddedSessions))
+          : current.maxConcurrentEmbeddedSessions,
+      defaultProvider:
+        updates.defaultProvider !== undefined
+          ? String(updates.defaultProvider).trim()
+          : current.defaultProvider,
+      defaultModel:
+        updates.defaultModel !== undefined
+          ? String(updates.defaultModel).trim()
+          : current.defaultModel
+    }
+    project.autoDispatch = next
+    this.save()
+    return next
   }
 }

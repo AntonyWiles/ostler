@@ -33,6 +33,7 @@ export interface StoredTask {
   priority: PlanningPriority
   planningWorkItemId: string | null
   autoContinue: boolean
+  hold: boolean
 }
 
 /**

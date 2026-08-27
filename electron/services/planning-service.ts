@@ -348,6 +348,31 @@ export class PlanningService {
   }
 
   /**
+   * Checks whether a planning work item is eligible for automatic agent dispatch:
+   * 1. Work item belongs to the requested project
+   * 2. Status is 'ready' or 'active' (not 'blocked', 'backlog', or 'done')
+   * 3. All dependencies are in 'done' status
+   */
+  isWorkItemEligibleForDispatch(projectId: string, workItemId: string): boolean {
+    try {
+      this.requireProject(projectId)
+      const item = this.requireWorkItem(workItemId)
+      if (item.projectId !== projectId) return false
+      if (item.status !== 'ready' && item.status !== 'active') return false
+
+      const items = new Map(
+        this.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
+      )
+      const incomplete = item.dependencyIds
+        .map((dependencyId) => items.get(dependencyId))
+        .filter((dependency) => dependency?.status !== 'done')
+      return incomplete.length === 0
+    } catch {
+      return false
+    }
+  }
+
+  /**
    * Reserves one stable harness task identifier before the harness write. A
    * retry reuses that identifier, making the cross-store handoff idempotent
    * even if the process stops between the planning and harness writes.

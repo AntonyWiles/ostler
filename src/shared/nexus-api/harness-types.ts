@@ -167,6 +167,14 @@ export interface HarnessQuestion {
   status: 'pending' | 'answered'
 }
 
+export interface ProjectAutoDispatchConfig {
+  projectId: string
+  enabled: boolean
+  maxConcurrentEmbeddedSessions: number
+  defaultProvider: string
+  defaultModel: string
+}
+
 export interface HarnessTask {
   id: string
   title: string
@@ -180,6 +188,8 @@ export interface HarnessTask {
   planningWorkItemId: string | null
   /** Human-enabled: this queued task may be handed to the same agent after it finishes its current task. */
   autoContinue: boolean
+  /** Human-enabled: paused/held task skipped by the automatic dispatcher. */
+  hold?: boolean
 }
 
 export interface HarnessSessionCompletionResult {

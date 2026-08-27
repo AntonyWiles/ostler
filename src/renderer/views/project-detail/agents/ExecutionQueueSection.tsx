@@ -1,11 +1,12 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   HarnessProjectState,
   HarnessSession,
   HarnessTask,
   PlanningMilestone,
   PlanningPriority,
-  PlanningWorkItem
+  PlanningWorkItem,
+  ProjectAutoDispatchConfig
 } from '@shared/nexus-api'
 import { useSearchFilter } from '../../../hooks/useSearchFilter'
 import {
@@ -80,6 +81,35 @@ export function ExecutionQueueSection({
   const setHarnessTaskPriorityFilter = (value: PlanningPriority | 'all') =>
     executionFilter.setFilterValue('priority', value)
   const [draggedHarnessTaskId, setDraggedHarnessTaskId] = useState<string | null>(null)
+  const [autoDispatchConfig, setAutoDispatchConfig] = useState<ProjectAutoDispatchConfig | null>(
+    null
+  )
+
+  useEffect(() => {
+    if (!id) return
+    void window.nexusAPI.getProjectAutoDispatchConfig(id).then((res) => {
+      if (res.ok) setAutoDispatchConfig(res.value)
+    })
+  }, [id])
+
+  const toggleAutoDispatch = async (enabled: boolean) => {
+    if (!id || !autoDispatchConfig) return
+    const res = await window.nexusAPI.updateProjectAutoDispatchConfig(id, {
+      enabled,
+      maxConcurrentEmbeddedSessions: enabled
+        ? Math.max(1, autoDispatchConfig.maxConcurrentEmbeddedSessions)
+        : 0
+    })
+    if (res.ok) setAutoDispatchConfig(res.value)
+  }
+
+  const updateConcurrency = async (limit: number) => {
+    if (!id || !autoDispatchConfig) return
+    const res = await window.nexusAPI.updateProjectAutoDispatchConfig(id, {
+      maxConcurrentEmbeddedSessions: limit
+    })
+    if (res.ok) setAutoDispatchConfig(res.value)
+  }
 
   const moveHarnessTask = async (sourceTaskId: string, targetTaskId: string) => {
     if (sourceTaskId === targetTaskId) return
@@ -205,6 +235,39 @@ export function ExecutionQueueSection({
         >
           Sort queue by priority
         </button>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginLeft: 'auto',
+            fontSize: '12px'
+          }}
+        >
+          <label
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+          >
+            <input
+              type="checkbox"
+              checked={autoDispatchConfig?.enabled ?? false}
+              onChange={(e) => void toggleAutoDispatch(e.target.checked)}
+            />
+            Auto-dispatch
+          </label>
+          {autoDispatchConfig?.enabled && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              Concurrency:
+              <input
+                type="number"
+                min={1}
+                max={4}
+                value={autoDispatchConfig.maxConcurrentEmbeddedSessions}
+                onChange={(e) => void updateConcurrency(Number(e.target.value))}
+                style={{ width: '45px', padding: '2px 4px' }}
+              />
+            </label>
+          )}
+        </div>
         {executionFilter.isFiltered && (
           <button type="button" onClick={executionFilter.clearAll}>
             Clear filters
@@ -294,6 +357,14 @@ export function ExecutionQueueSection({
                     {task.autoContinue && (
                       <span className="nexus-auto-queue-badge">↻ Auto-continue</span>
                     )}
+                    {task.hold && (
+                      <span
+                        className="nexus-auto-queue-badge"
+                        style={{ background: '#f59e0b', color: '#000' }}
+                      >
+                        ⏸ On hold
+                      </span>
+                    )}
                     <p>{task.details || 'No execution details were provided.'}</p>
                   </div>
                 </div>
@@ -365,6 +436,19 @@ export function ExecutionQueueSection({
                         onClick={() => void toggleHarnessTaskAutoContinue(task)}
                       >
                         ↻
+                      </button>
+                    )}
+                    {stage === 'queued' && (
+                      <button
+                        title={task.hold ? 'Resume dispatch' : 'Put on hold'}
+                        aria-label={`Toggle hold for ${task.title}`}
+                        onClick={() =>
+                          void runHarnessAction(() =>
+                            window.nexusAPI.setHarnessTaskHold(id, task.id, !task.hold)
+                          )
+                        }
+                      >
+                        {task.hold ? '▶' : '⏸'}
                       </button>
                     )}
                     <button

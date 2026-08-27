@@ -26,7 +26,8 @@ import type {
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
-  WatchedProject
+  WatchedProject,
+  ProjectAutoDispatchConfig
 } from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
 import { EventDatabase } from './services/event-database'
@@ -39,6 +40,7 @@ import {
 } from './services/harness-service'
 import { HarnessHttpServer } from './services/harness-http-server'
 import { OpenCodeRunnerService } from './services/opencode-runner-service'
+import { DispatcherService } from './services/dispatcher-service'
 import { AutomationHttpServer } from './services/automation-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
@@ -126,6 +128,7 @@ let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
+let dispatcherService!: DispatcherService
 let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
@@ -976,6 +979,46 @@ function registerHandlers(): void {
         harnessService.forceClearFilePresence(project, safeRelativePath)
         notifyHarnessState(project)
         return { ok: true, value: undefined }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG,
+    async (_event, projectId: string) => {
+      try {
+        const config = configStore.getProjectAutoDispatchConfig(projectId)
+        return { ok: true, value: config }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.UPDATE_PROJECT_AUTO_DISPATCH_CONFIG,
+    async (_event, projectId: string, updates: Partial<ProjectAutoDispatchConfig>) => {
+      try {
+        const config = configStore.updateProjectAutoDispatchConfig(projectId, updates)
+        const project = getProject(projectId)
+        notifyHarnessState(project)
+        return { ok: true, value: config }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.HARNESS_SET_TASK_HOLD,
+    async (_event, projectId: string, taskId: string, hold: boolean) => {
+      try {
+        const project = getProject(projectId)
+        const task = harnessService.setTaskHold(project, taskId, hold)
+        notifyHarnessState(project)
+        return { ok: true, value: task }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -2618,6 +2661,9 @@ function startHarnessMonitoring(project: WatchedProject): void {
         field: 'harness',
         data: state
       })
+      void dispatcherService?.evaluate(projectId).catch((err) => {
+        console.error(`Auto-dispatcher evaluation failed for project ${projectId}:`, err)
+      })
     },
     {
       reportIntervalMs: harnessConfig.reportIntervalMs,
@@ -2695,6 +2741,9 @@ function notifyHarnessState(project: WatchedProject): void {
     projectId: project.id,
     field: 'harness',
     data: harnessService.getState(project)
+  })
+  void dispatcherService?.evaluate(project.id).catch((err) => {
+    console.error(`Auto-dispatcher evaluation failed for project ${project.id}:`, err)
   })
 }
 
@@ -2796,6 +2845,13 @@ app.whenReady().then(async () => {
     harnessService,
     () => configStore.get(),
     dataDir
+  )
+  dispatcherService = new DispatcherService(
+    harnessService,
+    openCodeRunnerService,
+    planningService,
+    configStore,
+    (project) => notifyHarnessState(project)
   )
   const { ImprovementReviewService } = await import('./services/improvement-review-service')
   improvementReviewService = new ImprovementReviewService(

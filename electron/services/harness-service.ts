@@ -296,6 +296,10 @@ export class HarnessService {
     )
   }
 
+  setTaskHold(project: WatchedProject, taskId: string, hold: boolean): HarnessTask {
+    return taskQueue.setTaskHold(this.ctx, project, taskId, hold)
+  }
+
   setTaskAutoContinue(project: WatchedProject, taskId: string, enabled: boolean): HarnessTask {
     return taskQueue.setTaskAutoContinue(this.ctx, project, taskId, enabled)
   }

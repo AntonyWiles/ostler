@@ -254,7 +254,8 @@ export class HarnessContextImpl implements HarnessContext {
           reservedBy: task.reservedBy ?? null,
           priority: task.priority ?? 'medium',
           planningWorkItemId: task.planningWorkItemId ?? null,
-          autoContinue: task.autoContinue ?? false
+          autoContinue: task.autoContinue ?? false,
+          hold: task.hold ?? false
         })),
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],

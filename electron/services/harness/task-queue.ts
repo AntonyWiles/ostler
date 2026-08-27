@@ -35,7 +35,8 @@ export function addTask(
     reservedBy: null,
     priority: requireTaskPriority(priority),
     planningWorkItemId,
-    autoContinue
+    autoContinue,
+    hold: false
   }
   let result = task
   ctx.mutate(project, (state) => {
@@ -55,6 +56,24 @@ export function addTask(
     state.tasks.push(task)
   })
   return result
+}
+
+export function setTaskHold(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  hold: boolean
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const task = state.tasks.find((candidate) => candidate.id === taskId)
+    if (!task) throw new Error('Harness task not found')
+    if (task.status !== 'pending') throw new Error('Only pending tasks can change hold status')
+    task.hold = Boolean(hold)
+    updated = task
+  })
+  if (!updated) throw new Error('Harness task update failed')
+  return { ...updated }
 }
 
 export function setTaskAutoContinue(

@@ -28,7 +28,8 @@ import type {
   HarnessSessionDiff,
   HarnessSnapshot,
   HarnessTask,
-  NexusWorkspaceComparison
+  NexusWorkspaceComparison,
+  ProjectAutoDispatchConfig
 } from './harness-types'
 import type {
   AIDecisionApproval,
@@ -143,6 +144,9 @@ export const IPC_CHANNELS = {
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
+  GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
+  UPDATE_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:update-project-auto-dispatch-config',
+  HARNESS_SET_TASK_HOLD: 'nexus:harness-set-task-hold',
 
   // AI Chat
   SEND_MESSAGE: 'nexus:send-message',
@@ -386,6 +390,12 @@ export interface NexusAPI {
     sessionId: string
   ): Promise<Result<HarnessMergeReviewWorkspace>>
   forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
+  getProjectAutoDispatchConfig(projectId: string): Promise<Result<ProjectAutoDispatchConfig>>
+  updateProjectAutoDispatchConfig(
+    projectId: string,
+    updates: Partial<ProjectAutoDispatchConfig>
+  ): Promise<Result<ProjectAutoDispatchConfig>>
+  setHarnessTaskHold(projectId: string, taskId: string, hold: boolean): Promise<Result<HarnessTask>>
 
   // --- AI Chat ---
   sendMessage(
