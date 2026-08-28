@@ -143,8 +143,8 @@ let projectNotesService: import('./services/project-notes-service').ProjectNotes
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: 1600,
+    height: 1000,
     minWidth: 900,
     minHeight: 600,
     title: 'Nexus Dashboard',
