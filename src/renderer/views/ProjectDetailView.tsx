@@ -133,7 +133,7 @@ export function ProjectDetailView() {
   const activeTab = useMemo<ProjectDetailTab>(() => {
     const requested = searchParams.get('tab')
     if (
-      requested === 'agents' ||
+      requested === 'overview' ||
       requested === 'code' ||
       requested === 'knowledge' ||
       requested === 'conversations' ||
@@ -142,13 +142,38 @@ export function ProjectDetailView() {
     ) {
       return requested
     }
-    return 'overview'
-  }, [searchParams])
+    if (requested === null) {
+      // No tab in the URL yet (just arrived from the sidebar) -- open on
+      // whichever tab was last used for this project instead of always
+      // defaulting to Agents.
+      try {
+        const remembered = id && localStorage.getItem(`nexus.lastTab.${id}`)
+        if (
+          remembered === 'overview' ||
+          remembered === 'code' ||
+          remembered === 'knowledge' ||
+          remembered === 'conversations' ||
+          remembered === 'insights' ||
+          remembered === 'activity'
+        ) {
+          return remembered
+        }
+      } catch {
+        // localStorage unavailable -- fall through to the default below
+      }
+    }
+    return 'agents'
+  }, [searchParams, id])
 
   const selectTab = (tab: ProjectDetailTab) => {
+    try {
+      if (id) localStorage.setItem(`nexus.lastTab.${id}`, tab)
+    } catch {
+      // ignore -- remembering the tab is a convenience, not required
+    }
     setSearchParams((current) => {
       const next = new URLSearchParams(current)
-      if (tab === 'overview') next.delete('tab')
+      if (tab === 'agents') next.delete('tab')
       else next.set('tab', tab)
       return next
     })

@@ -30,15 +30,6 @@ export function ProjectDetailTabsNav({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'overview'}
-          className={`nexus-project-detail-tab${activeTab === 'overview' ? ' active' : ''}`}
-          onClick={() => selectTab('overview')}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={activeTab === 'agents'}
           className={`nexus-project-detail-tab${activeTab === 'agents' ? ' active' : ''}`}
           onClick={() => selectTab('agents')}
@@ -105,6 +96,15 @@ export function ProjectDetailTabsNav({
         >
           Activity
           {activities.length > 0 && <span className="nexus-tab-count">{activities.length}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          className={`nexus-project-detail-tab${activeTab === 'overview' ? ' active' : ''}`}
+          onClick={() => selectTab('overview')}
+        >
+          Overview
         </button>
       </nav>
 

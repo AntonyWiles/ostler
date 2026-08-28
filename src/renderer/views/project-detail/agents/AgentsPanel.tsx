@@ -13,6 +13,7 @@ import {
 import { AgentTaskMenuState, CodeWorkspaceRoot, NextTaskReviewItem } from '../types'
 import { ProjectTasksCard } from './ProjectTasksCard'
 import { AgentHarnessCard } from './AgentHarnessCard'
+import { ActiveSessionsSection } from './ActiveSessionsSection'
 import { AgentsSubTabNav, useAgentsSubTab } from './AgentsSubTabs'
 
 interface AgentsPanelProps {
@@ -141,7 +142,7 @@ export function AgentsPanel({
   cancelHarnessTask
 }: AgentsPanelProps) {
   const reviewSessions = harnessState?.reviewSessions ?? []
-  const [activeSubTab, selectSubTab] = useAgentsSubTab()
+  const [activeSubTab, selectSubTab] = useAgentsSubTab(id)
 
   return (
     <div className="nexus-agents-layout">
@@ -184,6 +185,20 @@ export function AgentsPanel({
             setPlanningTaskNotice={setPlanningTaskNotice}
             navigate={navigate}
           />
+        )}
+
+        {activeSubTab === 'tasks' && harnessState && (
+          <div className="nexus-project-detail-card">
+            <ActiveSessionsSection
+              id={id}
+              harnessState={harnessState}
+              reviewSessions={reviewSessions}
+              harnessBusy={harnessBusy}
+              setHarnessError={setHarnessError}
+              openCodeWorkspace={openCodeWorkspace}
+              runHarnessAction={runHarnessAction}
+            />
+          </div>
         )}
 
         {activeSubTab !== 'tasks' && harnessState && (

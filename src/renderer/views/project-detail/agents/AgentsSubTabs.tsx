@@ -1,25 +1,38 @@
 import React from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-export type AgentsSubTab = 'tasks' | 'workspace' | 'queue' | 'blockers' | 'settings' | 'sessions'
+export type AgentsSubTab = 'tasks' | 'workspace' | 'queue' | 'blockers' | 'settings'
 
 const SUB_TABS: Array<{ id: AgentsSubTab; label: string }> = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'workspace', label: 'Workspace' },
   { id: 'queue', label: 'Queue' },
   { id: 'blockers', label: 'Blockers' },
-  { id: 'settings', label: 'Settings' },
-  { id: 'sessions', label: 'Sessions' }
+  { id: 'settings', label: 'Settings' }
 ]
 
-export function useAgentsSubTab(): [AgentsSubTab, (tab: AgentsSubTab) => void] {
+export function useAgentsSubTab(projectId?: string): [AgentsSubTab, (tab: AgentsSubTab) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
   const raw = searchParams.get('section')
-  const activeSubTab: AgentsSubTab = SUB_TABS.some((s) => s.id === raw)
-    ? (raw as AgentsSubTab)
-    : 'tasks'
+  let activeSubTab: AgentsSubTab = SUB_TABS.some((s) => s.id === raw) ? (raw as AgentsSubTab) : 'tasks'
+
+  if (raw === null && projectId) {
+    // No section in the URL yet -- reopen whichever sub-tab was last used
+    // for this project instead of always resetting to Tasks.
+    try {
+      const remembered = localStorage.getItem(`nexus.lastAgentsSection.${projectId}`)
+      if (SUB_TABS.some((s) => s.id === remembered)) activeSubTab = remembered as AgentsSubTab
+    } catch {
+      // localStorage unavailable -- keep the Tasks default
+    }
+  }
 
   const selectSubTab = (tab: AgentsSubTab) => {
+    try {
+      if (projectId) localStorage.setItem(`nexus.lastAgentsSection.${projectId}`, tab)
+    } catch {
+      // ignore -- remembering the sub-tab is a convenience, not required
+    }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)

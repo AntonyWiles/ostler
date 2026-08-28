@@ -561,7 +561,7 @@ export function ExecutionQueueSection({
                     <button
                       type="button"
                       onClick={() => {
-                        selectSubTab('sessions')
+                        selectSubTab('tasks')
                         scrollToHarnessSession(session.id)
                       }}
                     >

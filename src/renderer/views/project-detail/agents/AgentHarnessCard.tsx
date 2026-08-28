@@ -13,7 +13,6 @@ import { AgentTaskMenuState, CodeWorkspaceRoot } from '../types'
 import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
 import { ExecutionQueueSection } from './ExecutionQueueSection'
 import { BlockersOverviewSection } from './BlockersOverviewSection'
-import { ActiveSessionsSection } from './ActiveSessionsSection'
 import { HarnessSettingsSection } from './HarnessSettingsSection'
 import { AgentsSubTab } from './AgentsSubTabs'
 
@@ -189,18 +188,6 @@ export function AgentHarnessCard({
           harnessBusy={harnessBusy}
           setHarnessBusy={setHarnessBusy}
           setHarnessError={setHarnessError}
-          runHarnessAction={runHarnessAction}
-        />
-      )}
-
-      {section === 'sessions' && (
-        <ActiveSessionsSection
-          id={id}
-          harnessState={harnessState}
-          reviewSessions={reviewSessions}
-          harnessBusy={harnessBusy}
-          setHarnessError={setHarnessError}
-          openCodeWorkspace={openCodeWorkspace}
           runHarnessAction={runHarnessAction}
         />
       )}

@@ -1430,6 +1430,8 @@
   list-style: none;
   padding: 0;
   margin: 0;
+  max-height: 420px;
+  overflow-y: auto;
 }
 
 .nexus-project-detail-commit-list li {
@@ -2782,6 +2784,47 @@
   color: #ef4444;
 }
 
+.nexus-project-detail-diff-patch {
+  margin: 10px 0 0;
+  padding: 8px 0;
+  max-height: 420px;
+  overflow: auto;
+  background-color: var(--bg-secondary, #1f2937);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 4px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.nexus-project-detail-diff-patch > div {
+  padding: 0 10px;
+}
+
+.nexus-diff-line-add {
+  color: #10b981;
+  background-color: rgb(16 185 129 / 12%);
+}
+
+.nexus-diff-line-remove {
+  color: #ef4444;
+  background-color: rgb(239 68 68 / 12%);
+}
+
+.nexus-diff-line-hunk-header {
+  color: #60a5fa;
+}
+
+.nexus-diff-line-file-header {
+  color: var(--text-secondary, #999);
+  font-weight: 600;
+}
+
+.nexus-diff-line-context {
+  color: var(--text-secondary, #a0a0a0);
+}
+
 .nexus-project-detail-task-list li {
   display: flex;
   justify-content: space-between;
@@ -3483,6 +3526,7 @@
 
 .nexus-drift-overview {
   margin-top: 16px;
+  min-height: 148px;
 }
 .nexus-drift-subtitle {
   margin: 4px 0 0;

@@ -352,6 +352,16 @@ export function ActiveSessionsSection({
                       No changes yet relative to {sessionDiffs[s.id].baseBranch}.
                     </p>
                   )}
+                  {sessionDiffs[s.id].patch && (
+                    <>
+                      <DiffPatchView patch={sessionDiffs[s.id].patch} />
+                      {sessionDiffs[s.id].patchTruncated && (
+                        <p className="nexus-project-detail-empty">
+                          Patch preview truncated — showing a bounded excerpt only.
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
               {branchComparisons[s.id] && (
@@ -426,5 +436,33 @@ export function ActiveSessionsSection({
         />
       )}
     </div>
+  )
+}
+
+/** Renders a bounded unified diff patch with per-line add/remove/context coloring. */
+function DiffPatchView({ patch }: { patch: string }): React.ReactElement {
+  const lines = patch.split('\n')
+  return (
+    <pre className="nexus-project-detail-diff-patch">
+      {lines.map((line, i) => {
+        let className = 'nexus-diff-line-context'
+        if (line.startsWith('+++') || line.startsWith('---')) {
+          className = 'nexus-diff-line-file-header'
+        } else if (line.startsWith('@@')) {
+          className = 'nexus-diff-line-hunk-header'
+        } else if (line.startsWith('+')) {
+          className = 'nexus-diff-line-add'
+        } else if (line.startsWith('-')) {
+          className = 'nexus-diff-line-remove'
+        } else if (line.startsWith('diff --git') || line.startsWith('index ')) {
+          className = 'nexus-diff-line-file-header'
+        }
+        return (
+          <div key={i} className={className}>
+            {line.length > 0 ? line : ' '}
+          </div>
+        )
+      })}
+    </pre>
   )
 }

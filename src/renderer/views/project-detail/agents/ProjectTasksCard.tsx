@@ -221,7 +221,7 @@ export function ProjectTasksCard({
       (candidate) => candidate.id === harnessTask?.claimedBy
     )
     if (!session) return
-    selectSubTab('sessions')
+    selectSubTab('tasks')
     scrollToHarnessSession(session.id)
   }
 
