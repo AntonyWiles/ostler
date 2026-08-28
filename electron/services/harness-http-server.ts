@@ -324,7 +324,8 @@ export class HarnessHttpServer {
           project,
           segments[1],
           str(body.note),
-          typeof body.completedTaskId === 'string' ? body.completedTaskId : null
+          typeof body.completedTaskId === 'string' ? body.completedTaskId : null,
+          parseTaskReport(body.report)
         )
         this.onMutation(project)
         return {
@@ -441,10 +442,12 @@ const HELP_ROUTES: HelpRoute[] = [
     body: {
       note: 'string',
       done: 'boolean',
-      completedTaskId: 'string (required for auto-continuation)'
+      completedTaskId: 'string (required for auto-continuation)',
+      report:
+        '{ filesChanged: string[] (relative paths), summary: string (1-2 sentences) } — required alongside done: true'
     },
     description:
-      'Report progress. With done: true, always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task.'
+      'Report progress. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
   },
   {
     method: 'POST',
@@ -542,7 +545,7 @@ function buildHelp(projectId: string): unknown {
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true and inspect nextAssignment before stopping.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
@@ -562,7 +565,7 @@ function buildContinuationPrompt(
     `Task: ${task.title}`,
     task.details ? `Details: ${task.details}` : '',
     '',
-    `Do not call session/start and do not claim or create another task. Continue in the existing workspace. When finished, commit and verify the work, then POST the documented session update with done: true and completedTaskId: "${task.id}"; inspect nextAssignment again.`
+    `Do not call session/start and do not claim or create another task. Continue in the existing workspace. When finished, commit and verify the work, then POST the documented session update with done: true, completedTaskId: "${task.id}", and a report (files changed + a short summary); inspect nextAssignment again.`
   ]
     .filter(Boolean)
     .join('\n')
@@ -604,6 +607,29 @@ function endpointSignature(requestUrl: string | undefined): string {
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : ''
+}
+
+const MAX_REPORT_FILES = 200
+const MAX_REPORT_FILE_LENGTH = 500
+const MAX_REPORT_SUMMARY_LENGTH = 2000
+
+/**
+ * Validates an agent-submitted completion report from `session/:id/update`.
+ * Both fields are required and non-empty -- a report is only ever attached
+ * when the agent actually supplied one, never synthesized by Nexus.
+ */
+function parseTaskReport(value: unknown): import('@shared/nexus-api').HarnessTaskReport | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  const filesChanged = Array.isArray(candidate.filesChanged)
+    ? candidate.filesChanged
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim().slice(0, MAX_REPORT_FILE_LENGTH))
+        .slice(0, MAX_REPORT_FILES)
+    : []
+  const summary = str(candidate.summary).trim().slice(0, MAX_REPORT_SUMMARY_LENGTH)
+  if (filesChanged.length === 0 || !summary) return null
+  return { filesChanged, summary, submittedAt: new Date().toISOString() }
 }
 
 function optionalTaskPriority(value: unknown): PlanningPriority {

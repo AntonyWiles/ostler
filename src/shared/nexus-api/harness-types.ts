@@ -207,6 +207,18 @@ export interface ProjectAutoDispatchConfig {
   defaultModel: string
 }
 
+/**
+ * Agent-authored completion report: the files it changed and a short
+ * summary of what it did, submitted through the harness API alongside
+ * `done: true`. Distinct from anything Nexus itself generates, so the UI
+ * must always label it as coming from the agent, not from Nexus.
+ */
+export interface HarnessTaskReport {
+  filesChanged: string[]
+  summary: string
+  submittedAt: string
+}
+
 export interface HarnessTask {
   id: string
   title: string
@@ -222,6 +234,8 @@ export interface HarnessTask {
   autoContinue: boolean
   /** Human-enabled: paused/held task skipped by the automatic dispatcher. */
   hold?: boolean
+  /** Set when the completing agent submitted a completion report. Never present for a still-pending or claimed task. */
+  report?: HarnessTaskReport | null
 }
 
 export interface HarnessSessionCompletionResult {

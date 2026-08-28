@@ -16,6 +16,7 @@ import { AgentsPanel } from './project-detail/agents/AgentsPanel'
 import { AINextTasksModal } from './project-detail/agents/AINextTasksModal'
 import { ProjectTaskEditorModal } from './project-detail/agents/ProjectTaskEditorModal'
 import { AgentTaskMenu } from './project-detail/agents/AgentTaskMenu'
+import { AgentReportModal } from './project-detail/agents/AgentReportModal'
 import './ProjectDetailView.css'
 
 export function ProjectDetailView() {
@@ -129,6 +130,7 @@ export function ProjectDetailView() {
   const [knowledgeBusy, setKnowledgeBusy] = useState(false)
   const [knowledgeError, setKnowledgeError] = useState<string | null>(null)
   const [agentTaskMenu, setAgentTaskMenu] = useState<AgentTaskMenuState>(null)
+  const [viewingAgentReportTask, setViewingAgentReportTask] = useState<HarnessTask | null>(null)
 
   const activeTab = useMemo<ProjectDetailTab>(() => {
     const requested = searchParams.get('tab')
@@ -692,6 +694,7 @@ export function ProjectDetailView() {
           planningTaskBusy={planningTaskBusy}
           projectedPlanningTaskStatus={projectedPlanningTaskStatus}
           canDeletePlanningTask={canDeletePlanningTask}
+          onViewReport={setViewingAgentReportTask}
           openPlanningTask={openPlanningTask}
           updatePlanningTask={updatePlanningTask}
           queuePlanningTask={queuePlanningTask}
@@ -705,6 +708,13 @@ export function ProjectDetailView() {
           changeHarnessTaskPriority={changeHarnessTaskPriority}
           cancelHarnessTask={cancelHarnessTask}
           runHarnessAction={runHarnessAction}
+        />
+      )}
+
+      {viewingAgentReportTask && (
+        <AgentReportModal
+          task={viewingAgentReportTask}
+          onClose={() => setViewingAgentReportTask(null)}
         />
       )}
     </div>

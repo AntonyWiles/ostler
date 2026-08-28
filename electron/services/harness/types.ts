@@ -7,6 +7,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessSession,
   HarnessSnapshot,
+  HarnessTaskReport,
   PlanningPriority,
   WatchedProject
 } from '@shared/nexus-api'
@@ -34,6 +35,7 @@ export interface StoredTask {
   planningWorkItemId: string | null
   autoContinue: boolean
   hold: boolean
+  report?: HarnessTaskReport | null
 }
 
 /**

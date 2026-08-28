@@ -3,6 +3,7 @@ import type {
   HarnessEmbeddedRuntime,
   HarnessSession,
   HarnessTask,
+  HarnessTaskReport,
   SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
@@ -240,7 +241,8 @@ export function updateSession(
   project: WatchedProject,
   sessionId: string,
   note: string,
-  done: boolean
+  done: boolean,
+  report: HarnessTaskReport | null = null
 ): HarnessSession {
   let updated: StoredSession | undefined
   const completedTaskIds: string[] = []
@@ -250,7 +252,7 @@ export function updateSession(
     updated.status = done ? 'done' : 'active'
     updated.lastUpdate = new Date().toISOString()
     if (done) {
-      completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete'))
+      completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete', report))
     }
   })
   if (!updated) throw new Error('Session update failed')
@@ -276,7 +278,8 @@ export function completeSessionWithAutoContinuation(
   project: WatchedProject,
   sessionId: string,
   note: string,
-  completedTaskId: string | null
+  completedTaskId: string | null,
+  report: HarnessTaskReport | null = null
 ): { session: HarnessSession; nextTask: HarnessTask | null } {
   let updated: StoredSession | undefined
   let nextTask: StoredTask | undefined
@@ -293,7 +296,7 @@ export function completeSessionWithAutoContinuation(
     }
     updated.statusNote = note.trim()
     updated.lastUpdate = new Date().toISOString()
-    completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete'))
+    completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete', report))
     nextTask = completedTaskId
       ? state.tasks.find(
           (task) => task.status === 'pending' && !task.reservedBy && task.autoContinue
@@ -334,7 +337,8 @@ export function completeSessionWithAutoContinuation(
 export function settleSessionTasks(
   state: StoredHarnessState,
   sessionId: string,
-  outcome: 'complete' | 'release'
+  outcome: 'complete' | 'release',
+  report: HarnessTaskReport | null = null
 ): string[] {
   const settled: string[] = []
   for (const task of state.tasks) {
@@ -344,6 +348,7 @@ export function settleSessionTasks(
     task.status = isClaimed && outcome === 'complete' ? 'complete' : 'pending'
     task.claimedBy = isClaimed && outcome === 'complete' ? sessionId : null
     task.reservedBy = null
+    if (isClaimed && outcome === 'complete' && report) task.report = report
     settled.push(task.id)
   }
   return settled

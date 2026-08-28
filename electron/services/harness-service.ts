@@ -10,6 +10,7 @@ import type {
   HarnessSessionDiff,
   HarnessSnapshot,
   HarnessTask,
+  HarnessTaskReport,
   NexusWorkspaceComparison,
   PlanningPriority,
   ProjectDriftOverview,
@@ -278,9 +279,10 @@ export class HarnessService {
     project: WatchedProject,
     sessionId: string,
     note: string,
-    done: boolean
+    done: boolean,
+    report: HarnessTaskReport | null = null
   ): HarnessSession {
-    return sessions.updateSession(this.ctx, project, sessionId, note, done)
+    return sessions.updateSession(this.ctx, project, sessionId, note, done, report)
   }
 
   failSession(project: WatchedProject, sessionId: string, note: string): HarnessSession {
@@ -291,14 +293,16 @@ export class HarnessService {
     project: WatchedProject,
     sessionId: string,
     note: string,
-    completedTaskId: string | null
+    completedTaskId: string | null,
+    report: HarnessTaskReport | null = null
   ): { session: HarnessSession; nextTask: HarnessTask | null } {
     return sessions.completeSessionWithAutoContinuation(
       this.ctx,
       project,
       sessionId,
       note,
-      completedTaskId
+      completedTaskId,
+      report
     )
   }
 

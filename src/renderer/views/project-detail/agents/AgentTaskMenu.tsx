@@ -21,6 +21,7 @@ interface AgentTaskMenuProps {
   planningTaskBusy: boolean
   projectedPlanningTaskStatus: (task: PlanningWorkItem) => PlanningWorkItemStatus
   canDeletePlanningTask: (task: PlanningWorkItem) => boolean
+  onViewReport: (task: HarnessTask) => void
   openPlanningTask: (task: PlanningWorkItem) => void
   updatePlanningTask: (
     task: PlanningWorkItem,
@@ -58,6 +59,7 @@ export function AgentTaskMenu({
   planningTaskBusy,
   projectedPlanningTaskStatus,
   canDeletePlanningTask,
+  onViewReport,
   openPlanningTask,
   updatePlanningTask,
   queuePlanningTask,
@@ -81,6 +83,9 @@ export function AgentTaskMenu({
       ? harnessState?.taskQueue.find((item) => item.id === agentTaskMenu.id)
       : null
   if (!planningTask && !executionTask) return null
+  const linkedExecutionTask = planningTask
+    ? harnessState?.taskQueue.find((task) => task.id === planningTask.linkedHarnessTaskId)
+    : executionTask
   const stage = executionTask ? getHarnessTaskStage(executionTask) : null
   const linkedWork = executionTask
     ? planningWorkItems.find(
@@ -109,6 +114,19 @@ export function AgentTaskMenu({
       }}
       onClick={(event) => event.stopPropagation()}
     >
+      {linkedExecutionTask?.report && (
+        <>
+          <button
+            onClick={() => {
+              setAgentTaskMenu(null)
+              onViewReport(linkedExecutionTask)
+            }}
+          >
+            📋 View agent's report
+          </button>
+          <div className="separator" />
+        </>
+      )}
       {planningTask && (
         <>
           <button

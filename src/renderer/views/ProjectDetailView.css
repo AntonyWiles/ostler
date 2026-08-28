@@ -654,6 +654,18 @@
   letter-spacing: 0.14em;
 }
 
+.nexus-agent-report-modal .nexus-project-task-kicker {
+  color: #f59e0b;
+}
+
+.nexus-agent-report-modal .nexus-harness-report-summary {
+  padding: 12px;
+  border: 1px solid var(--border-color, #333);
+  border-left: 3px solid #f59e0b;
+  border-radius: 4px;
+  background: var(--bg-primary, #2a2a2a);
+}
+
 .nexus-project-task-create {
   display: grid;
   grid-template-columns: auto minmax(240px, 1fr) 120px 110px 160px auto;
