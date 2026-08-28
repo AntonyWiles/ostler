@@ -7,8 +7,16 @@ import {
 } from 'http'
 import { randomBytes } from 'crypto'
 import * as path from 'path'
-import { execFile } from 'child_process'
-import { readFileSync, appendFileSync, mkdirSync, writeFileSync, existsSync, statSync } from 'fs'
+import { execFile, spawn } from 'child_process'
+import {
+  readFileSync,
+  appendFileSync,
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  statSync,
+  openSync
+} from 'fs'
 import type {
   HarnessQuestion,
   HarnessSession,
@@ -18,7 +26,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
-import { launchUnderSlotIdentity, isSandboxSupported } from './sandbox-service'
+import { isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import {
   resolveCustomProviderEndpointStyle,
@@ -33,8 +41,9 @@ import {
 
 /**
  * Phase 2 (H2) embedded-session runner: owns the lifecycle of one opencode
- * `serve` process launched inside a session's already-provisioned, Low-IL
- * sandboxed slot.
+ * `serve` process launched inside a session's already-provisioned worktree
+ * slot, at normal (Medium) integrity -- see the `launch` doc comment on
+ * `OpenCodeRunnerDeps` below for why this is no longer Low-IL sandboxed.
  *
  * Provides an event-driven plugin bridge via a loopback HTTP server:
  * 1. Session/task lifecycle events: hooks opencode's `session.status`,
@@ -152,9 +161,45 @@ export interface OpenCodeLaunchHandle {
   openCodeSessionId: string
 }
 
+export interface OpenCodeProcessLaunchOptions {
+  /** Optional diagnostic file to redirect the child's stdout/stderr into. */
+  outputPath?: string
+  /** Per-child environment overrides. */
+  environment?: Readonly<Record<string, string>>
+}
+
+export interface OpenCodeProcessLaunchResult {
+  pid: number
+}
+
 export interface OpenCodeRunnerDeps {
-  /** Defaults to the real Low-IL launcher. Overridable so tests never spawn a real process. */
-  launch: typeof launchUnderSlotIdentity
+  /**
+   * Defaults to a normal (Medium-integrity) child process launch. Overridable
+   * so tests never spawn a real process.
+   *
+   * Embedded sessions previously launched at Windows Low Integrity as an
+   * OS-enforced write boundary (see `sandbox-service.ts`), but Git Bash's
+   * MSYS2 runtime cannot run under Low Integrity at all -- it fails creating
+   * a required shared-memory object with an Access Denied
+   * (`NtCreateDirectoryObject(\BaseNamedObjects\msys-2.0...)`), which broke
+   * every bash-tool call an embedded agent made, including `git commit`.
+   * Confirmed via a real agent transcript, and a targeted fix (pre-warming
+   * that object at Medium integrity first) was implemented and tested
+   * directly against the failure -- it did not help. Low Integrity is now
+   * deliberately not used for embedded sessions; there is currently no
+   * OS-enforced write boundary keeping an embedded agent inside its own
+   * worktree, only the isolated git worktree itself and the plugin's
+   * defense-in-depth path validation (`slot-path-check.ts`), which is
+   * advisory, not OS-enforced. Accepted knowingly by the project owner
+   * 2026-08-28 in exchange for embedded agents actually being able to use
+   * git; see docs/architecture-decisions/002-embedded-agent-sessions.md.
+   */
+  launch: (
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    options?: OpenCodeProcessLaunchOptions
+  ) => Promise<OpenCodeProcessLaunchResult>
   /** Defaults to the global fetch. Overridable for tests. */
   fetchImpl: typeof fetch
   /** Defaults to resolving the vendored opencode-ai package. Overridable for tests. */
@@ -179,6 +224,35 @@ export interface OpenCodeRunnerDeps {
 }
 
 const TOOL_CALL_RATE_WINDOW_MS = 60_000
+
+/** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
+async function defaultLaunch(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  options: OpenCodeProcessLaunchOptions = {}
+): Promise<OpenCodeProcessLaunchResult> {
+  const output = options.outputPath ? openSync(options.outputPath, 'a') : 'ignore'
+  const child = spawn(command, args, {
+    cwd,
+    env: { ...process.env, ...options.environment },
+    stdio: ['ignore', output, output],
+    windowsHide: true
+  })
+  return new Promise((resolvePromise, reject) => {
+    child.once('error', reject)
+    // 'spawn' fires once the OS has actually created the process and its pid
+    // is valid; resolving on it (rather than synchronously on child.pid)
+    // avoids a race with a caller using that pid before the process exists.
+    child.once('spawn', () => {
+      if (!child.pid) {
+        reject(new Error('Process spawned without a pid'))
+        return
+      }
+      resolvePromise({ pid: child.pid })
+    })
+  })
+}
 
 function defaultResolveBinary(): string {
   const pkgPath = require.resolve('opencode-ai/package.json')
@@ -221,7 +295,7 @@ async function defaultChoosePort(): Promise<number> {
 }
 
 export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
-  launch: launchUnderSlotIdentity,
+  launch: defaultLaunch,
   fetchImpl: fetch,
   resolveBinary: defaultResolveBinary,
   killProcess: defaultKillProcess,
@@ -299,13 +373,14 @@ function buildSlotEnvironment(slotPath: string, password: string): Record<string
     OPENCODE_SERVER_USERNAME: 'nexus',
     // opencode installs a provider's ai-sdk adapter package (e.g.
     // @ai-sdk/openai-compatible for CUSTOM_PROVIDER_ID) via npm at runtime.
-    // npm's cache defaults to the real user's %LOCALAPPDATA%\npm-cache,
-    // which this Low-Integrity sandboxed process cannot write to (Windows
-    // Mandatory Integrity Control blocks writes to a higher-IL user's
-    // AppData) -- that install silently failed with EPERM and, unlike the
-    // bundled opencode-go provider, a synthesized custom provider actually
-    // needs its adapter package present, so every message send 500'd.
-    // Redirect npm's cache into the slot's own writable home instead.
+    // Originally required because this process ran at Low Integrity and
+    // couldn't write to the real user's %LOCALAPPDATA%\npm-cache at all
+    // (that install silently failed with EPERM, and unlike the bundled
+    // opencode-go provider, a synthesized custom provider actually needs its
+    // adapter package present, so every message send 500'd). Now that the
+    // process runs at normal integrity it could use the shared cache, but
+    // keeping it slot-local still avoids concurrent sessions racing on or
+    // polluting a shared npm cache, so the redirect stays.
     npm_config_cache: path.join(home, 'npm-cache')
   }
 }
@@ -740,7 +815,7 @@ export class OpenCodeRunnerService {
    */
   async start(project: WatchedProject, session: HarnessSession, task: HarnessTask): Promise<void> {
     if (!isSandboxSupported) {
-      throw new Error('Embedded opencode sessions require Windows Low-Integrity sandboxing')
+      throw new Error('Embedded opencode sessions are currently only supported on Windows')
     }
     if (session.provenance !== 'embedded') {
       throw new Error(`Session ${session.id} is not an embedded session`)

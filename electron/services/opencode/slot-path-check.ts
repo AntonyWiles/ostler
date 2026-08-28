@@ -4,8 +4,13 @@ import * as path from 'path'
  * Validates that a target path resolves inside the designated workspace slot directory.
  * Returns true if valid, false if the path escapes the slot boundary.
  *
- * This check is defense-in-depth applied at the tool/plugin layer; OS-level Low Integrity
- * sandboxing remains the primary write boundary.
+ * This check is applied at the tool/plugin layer. It is currently the ONLY boundary keeping
+ * an embedded agent inside its own worktree -- there is no OS-level Low Integrity enforcement
+ * backing it (removed 2026-08-28 because Git Bash/MSYS2 cannot run under Low Integrity at all;
+ * see docs/architecture-decisions/002-embedded-agent-sessions.md and the `launch` doc comment
+ * on `OpenCodeRunnerDeps` in opencode-runner-service.ts). Treat this check accordingly: it is
+ * advisory-strength, not a real security boundary, and can in principle be bypassed by a tool
+ * call this validation doesn't cover.
  */
 export function isPathWithinSlot(slotPath: string, targetPath: string): boolean {
   if (!targetPath || !slotPath) return false
