@@ -847,4 +847,75 @@ describe('opencode-runner-service.ts', () => {
       true
     )
   })
+
+  it('stop() marks the session done with a note instead of leaving it silently active', async () => {
+    const task = harnessService.addTask(project, 'Stoppable task', 'Do the thing')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
+      launch: vi.fn().mockResolvedValue({ pid: 5151 }),
+      fetchImpl: fakeFetch([1]),
+      resolveBinary: () => 'C:\\fake\\opencode.exe',
+      killProcess: vi.fn().mockResolvedValue(undefined),
+      choosePort: async () => 42021,
+      pollIntervalMs: 100000,
+      idleStablePolls: 100,
+      maxPolls: 50,
+      healthCheckTimeoutMs: 1000
+    })
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService.getState(project).taskQueue.find((t) => t.id === task.id)!
+    await runner.start(project, session, claimedTask)
+
+    await runner.stop(session.id, 'Stopped: force-released by human.')
+
+    const state = harnessService.getState(project)
+    const stopped = state.reviewSessions.find((s) => s.id === session.id)
+    expect(stopped?.status).toBe('done')
+    expect(stopped?.statusNote).toBe('Stopped: force-released by human.')
+  })
+
+  it('stopAll() stops every tracked session, e.g. when Nexus itself is shutting down', async () => {
+    const taskA = harnessService.addTask(project, 'Task A', 'A')
+    const taskB = harnessService.addTask(project, 'Task B', 'B')
+    const sessionA = await harnessService.startEmbeddedSessionForTask(project, taskA.id)
+    const sessionB = await harnessService.startEmbeddedSessionForTask(project, taskB.id)
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
+      launch: vi.fn().mockResolvedValue({ pid: 6161 }),
+      fetchImpl: fakeFetch([1]),
+      resolveBinary: () => 'C:\\fake\\opencode.exe',
+      killProcess,
+      choosePort: async () => 42022,
+      pollIntervalMs: 100000,
+      idleStablePolls: 100,
+      maxPolls: 50,
+      healthCheckTimeoutMs: 1000
+    })
+    harnessService.touchSessionConnection(project, sessionA.id)
+    harnessService.touchSessionConnection(project, sessionB.id)
+    await runner.start(
+      project,
+      sessionA,
+      harnessService.getState(project).taskQueue.find((t) => t.id === taskA.id)!
+    )
+    await runner.start(
+      project,
+      sessionB,
+      harnessService.getState(project).taskQueue.find((t) => t.id === taskB.id)!
+    )
+    expect(runner.isRunning(sessionA.id)).toBe(true)
+    expect(runner.isRunning(sessionB.id)).toBe(true)
+
+    await runner.stopAll()
+
+    expect(runner.isRunning(sessionA.id)).toBe(false)
+    expect(runner.isRunning(sessionB.id)).toBe(false)
+    expect(killProcess).toHaveBeenCalledTimes(2)
+    const state = harnessService.getState(project)
+    for (const id of [sessionA.id, sessionB.id]) {
+      const stopped = state.reviewSessions.find((s) => s.id === id)
+      expect(stopped?.status).toBe('done')
+      expect(stopped?.statusNote).toContain('Nexus Dashboard was closed')
+    }
+  })
 })

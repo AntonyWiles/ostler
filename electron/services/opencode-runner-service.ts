@@ -989,8 +989,14 @@ export class OpenCodeRunnerService {
     }
   }
 
-  /** Explicit stop, e.g. a human force-ending the session from the UI. */
-  async stop(sessionId: string): Promise<void> {
+  /**
+   * Explicit stop, e.g. a human force-ending a stuck session from the UI, or
+   * Nexus itself shutting down while a session was still running. Marks the
+   * session done (same "stopped, needs review" outcome as hitting the
+   * tool-call cap) so it lands in the review queue instead of silently
+   * disappearing while its process is still alive but unmanaged.
+   */
+  async stop(sessionId: string, note = 'Stopped by request.'): Promise<void> {
     const running = this.running.get(sessionId)
     if (!running) return
     running.stopped = true
@@ -999,7 +1005,36 @@ export class OpenCodeRunnerService {
     this.running.delete(sessionId)
     this.persistLiveTranscript(running)
     this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
+    this.log(`${sessionId}: ${note}`)
+    try {
+      this.harnessService.updateSession(running.project, sessionId, note, true)
+      this.harnessService.refreshReport(running.project)
+    } catch (error) {
+      this.log(`${sessionId}: failed to record stop: ${String(error)}`)
+    }
     await this.deps.killProcess(running.pid)
+  }
+
+  /**
+   * Stops every embedded session this instance is still tracking. Call this
+   * on app shutdown: without it, a session's opencode.exe child process
+   * (launched detached under its own sandboxed identity, so it is not a
+   * child of the Electron process in the OS process tree) keeps running
+   * after Nexus quits -- invisible, unmanaged, and still spending API
+   * budget -- until something kills it by hand.
+   */
+  async stopAll(): Promise<void> {
+    const sessionIds = [...this.running.keys()]
+    await Promise.all(
+      sessionIds.map((sessionId) =>
+        this.stop(
+          sessionId,
+          'Stopped: Nexus Dashboard was closed while this session was running.'
+        ).catch((error) =>
+          this.log(`${sessionId}: error stopping during shutdown: ${String(error)}`)
+        )
+      )
+    )
   }
 
   private cleanupPendingQuestions(sessionId: string): void {

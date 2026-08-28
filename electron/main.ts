@@ -239,7 +239,10 @@ function startServices(): void {
   })
 }
 
-function stopServices(): void {
+async function stopServices(): Promise<void> {
+  // Must run before harnessHttpServer/database shut down -- it still needs
+  // both to record each stopped session's final state.
+  await openCodeRunnerService?.stopAll()
   fileWatcher.stopAll()
   gitReader.stopAll()
   harnessService.stopAll()
@@ -773,7 +776,16 @@ function registerHandlers(): void {
     async (_event, projectId: string, taskId: string) => {
       try {
         const project = getProject(projectId)
+        const claimedBy = harnessService
+          .getState(project)
+          .taskQueue.find((item) => item.id === taskId)?.claimedBy
         const task = harnessService.forceReleaseTask(project, taskId)
+        // Force-release only frees the task in Nexus's own bookkeeping -- if
+        // an embedded opencode session was still driving it, that process
+        // keeps running detached and unmanaged unless it's stopped here too.
+        if (claimedBy && openCodeRunnerService?.isRunning(claimedBy)) {
+          await openCodeRunnerService.stop(claimedBy, 'Stopped: force-released by human.')
+        }
         notifyHarnessState(project)
         return { ok: true, value: task }
       } catch (e) {
@@ -3327,10 +3339,11 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  stopServices()
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  void stopServices().finally(() => {
+    if (process.platform !== 'darwin') {
+      app.quit()
+    }
+  })
 })
 
 app.on('before-quit', () => {
