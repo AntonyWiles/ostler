@@ -15,6 +15,8 @@ import {
   HARNESS_TASK_FILTERS,
   HarnessTaskStage
 } from '../types'
+import { useAgentsSubTab } from './AgentsSubTabs'
+import { scrollToHarnessSession } from './scrollToHarnessSession'
 
 interface ExecutionQueueSectionProps {
   id: string
@@ -68,6 +70,7 @@ export function ExecutionQueueSection({
   runHarnessAction,
   persistHarnessQueueOrder
 }: ExecutionQueueSectionProps) {
+  const [, selectSubTab] = useAgentsSubTab()
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
@@ -558,9 +561,8 @@ export function ExecutionQueueSection({
                     <button
                       type="button"
                       onClick={() => {
-                        document
-                          .getElementById(`harness-session-${session.id}`)
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                        selectSubTab('sessions')
+                        scrollToHarnessSession(session.id)
                       }}
                     >
                       Review workspace

@@ -11,6 +11,8 @@ import {
 } from '@shared/nexus-api'
 import { AgentTaskMenuState, NextTaskReviewItem, PROJECT_TASK_STATUSES } from '../types'
 import { TaskReviewPanel } from './TaskReviewPanel'
+import { useAgentsSubTab } from './AgentsSubTabs'
+import { scrollToHarnessSession } from './scrollToHarnessSession'
 
 interface ProjectTasksCardProps {
   id: string
@@ -85,6 +87,7 @@ export function ProjectTasksCard({
   setPlanningTaskNotice,
   navigate
 }: ProjectTasksCardProps) {
+  const [, selectSubTab] = useAgentsSubTab()
   const [planningTaskTitle, setPlanningTaskTitle] = useState('')
   const [planningTaskPriority, setPlanningTaskPriority] = useState<PlanningPriority>('medium')
   const [planningTaskStatus, setPlanningTaskStatus] = useState<PlanningWorkItemStatus>('backlog')
@@ -218,10 +221,8 @@ export function ProjectTasksCard({
       (candidate) => candidate.id === harnessTask?.claimedBy
     )
     if (!session) return
-    document.getElementById(`harness-session-${session.id}`)?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center'
-    })
+    selectSubTab('sessions')
+    scrollToHarnessSession(session.id)
   }
 
   const planningTasksByStatus = new Map(
