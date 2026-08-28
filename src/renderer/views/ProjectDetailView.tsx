@@ -317,7 +317,7 @@ export function ProjectDetailView() {
       }
       const session = startResult.value
       if (session.workspace) {
-        openCodeWorkspace({
+        setCodeWorkspaceRoot({
           label: `${session.title} (${session.workspace.slotId})`,
           path: session.workspace.worktreePath
         })
@@ -348,7 +348,7 @@ export function ProjectDetailView() {
         return
       }
       if (result.value.workspace) {
-        openCodeWorkspace({
+        setCodeWorkspaceRoot({
           label: `${result.value.title} (${result.value.workspace.slotId})`,
           path: result.value.workspace.worktreePath
         })
