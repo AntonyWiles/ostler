@@ -618,6 +618,91 @@ describe('opencode-runner-service.ts', () => {
     expect(cappedAlert?.detail).toContain('Spend tracking is currently token/turn-capped')
   })
 
+  it('does not overwrite a cap-triggered stop with a false "failed to start" when the in-flight sendMessage rejects', async () => {
+    // Reproduces the real-world race: opencode's POST /message stays pending for
+    // the whole agent turn. If a tool call trips the cap mid-turn, stopForCap()
+    // kills the process, which makes that same pending sendMessage() reject --
+    // but the session was already correctly stopped for review, not "failed".
+    const task = harnessService.addTask(project, 'Runaway Task', 'Run wild tools')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+
+    let rejectMessage: (error: Error) => void = () => {}
+    const messagePromise = new Promise<Response>((_, reject) => {
+      rejectMessage = reject
+    })
+    const killProcess = vi.fn(async () => {
+      rejectMessage(new TypeError('fetch failed'))
+    })
+    const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.endsWith('/doc')) return new Response(null, { status: 200 })
+      if (method === 'POST' && url.endsWith('/session')) {
+        return new Response(JSON.stringify({ id: 'oc-session-1' }), { status: 200 })
+      }
+      if (method === 'POST' && url.endsWith('/message')) return messagePromise
+      if (method === 'GET' && url.endsWith('/message')) {
+        return new Response(JSON.stringify([]), { status: 200 })
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`)
+    }) as unknown as typeof fetch
+
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch: vi.fn().mockResolvedValue({ pid: 9090 }),
+        fetchImpl,
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42017,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000,
+        maxToolCalls: 1 // hard cap at 1 tool call so it trips while sendMessage is still pending
+      }
+    )
+
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+
+    const startPromise = runner.start(project, session, claimedTask)
+    await vi.waitFor(() => expect(runner.isRunning(session.id)).toBe(true))
+
+    const launchMock = (
+      runner as unknown as {
+        deps: { launch: ReturnType<typeof vi.fn> }
+      }
+    ).deps.launch
+    const bridgePort = launchMock.mock.calls[0][3].environment.NEXUS_BRIDGE_PORT
+    const bridgeSecret = launchMock.mock.calls[0][3].environment.NEXUS_BRIDGE_SECRET
+
+    const toolCallRes = await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify({ sessionId: session.id, projectId: project.id, tool: 'bash' })
+    })
+    const toolCallData = await toolCallRes.json()
+    expect(toolCallData.blocked).toBe(true)
+
+    // The old bug: this rejected with the "fetch failed" error, which the
+    // caller (main.ts) turned into "Embedded opencode session failed to
+    // start", stomping the correct cap-stop note. It must resolve instead.
+    await expect(startPromise).resolves.toBeUndefined()
+
+    const state = harnessService.getState(project)
+    const stoppedSession = state.reviewSessions.find((s) => s.id === session.id)
+    expect(stoppedSession?.statusNote).toContain('Stopped for human review: exceeded tool-call cap')
+    expect(stoppedSession?.statusNote).not.toContain('failed to start')
+  })
+
   it('records assistant turn counts and best-effort usage from events', async () => {
     const task = harnessService.addTask(project, 'Spend Task', 'Track usage')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)

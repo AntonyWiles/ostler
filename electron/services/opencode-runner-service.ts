@@ -839,6 +839,11 @@ export class OpenCodeRunnerService {
     const baseUrl = `http://127.0.0.1:${port}`
     const authHeader = `Basic ${Buffer.from(`nexus:${password}`).toString('base64')}`
 
+    // Tracked outside the try so the catch block can tell a genuine startup
+    // failure apart from a fetch rejection caused by stopForCap()/stop()
+    // killing this same process out from under an in-flight sendMessage().
+    let runningRef: RunningEmbeddedSession | null = null
+
     try {
       this.log(`${session.id}: waiting for health at ${baseUrl}`)
       await this.waitForHealthy(baseUrl, authHeader)
@@ -875,6 +880,7 @@ export class OpenCodeRunnerService {
         deferredFinishReason: null
       }
       this.running.set(session.id, running)
+      runningRef = running
 
       this.syncSessionRuntimeStats(running)
 
@@ -895,6 +901,20 @@ export class OpenCodeRunnerService {
       // Fallback polling safety net (events are primary)
       this.schedulePollWithCounters(running, 0, 0)
     } catch (error) {
+      if (runningRef?.stopped) {
+        // stopForCap()/stop() already killed this same process out from
+        // under our in-flight sendMessage(), which is exactly why it just
+        // rejected. That stop already recorded the real outcome (cap
+        // exceeded, manual stop, etc.) -- this fetch failure is not a new
+        // failure and must not overwrite it with a misleading "failed to
+        // start" note.
+        this.log(
+          `${session.id}: sendMessage rejected after an intentional stop (expected): ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        )
+        return
+      }
       this.log(
         `${session.id}: failed before completion, killing pid=${pid}: ${
           error instanceof Error ? (error.stack ?? error.message) : String(error)
