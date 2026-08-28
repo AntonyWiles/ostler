@@ -1290,6 +1290,27 @@ function registerHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.TASK_REVIEW_RESOLVE,
+    async (_event, reviewId: string, workItemId: string, includeComment: boolean) => {
+      try {
+        const item = planningService.getWorkItem(workItemId)
+        const project = getProject(item.projectId)
+        const result = await taskReviewService.resolve(
+          item.projectId,
+          workItemId,
+          reviewId,
+          includeComment
+        )
+        const queued = queueWorkItemForHarness(project, result.createdWorkItem.id)
+        notifyHarnessState(project)
+        return { ok: true, value: { review: result.review, createdWorkItem: queued.workItem } }
+      } catch (e) {
+        return { ok: false, error: String(e) }
+      }
+    }
+  )
+
   // --- Planning ---
   ipcMain.handle(IPC_CHANNELS.GET_PLANNING_GOALS, async (_event, projectId: string) => {
     try {
@@ -1615,36 +1636,9 @@ function registerHandlers(): void {
     async (_event, projectId: string, workItemId: string) => {
       try {
         const project = getProject(projectId)
-        const sourceItem = planningService.getWorkItem(workItemId)
-        if (sourceItem.origin === 'ai-approved') {
-          assertDestinationProjectOutput({
-            title: sourceItem.title,
-            description: sourceItem.description,
-            acceptanceCriteria: sourceItem.acceptanceCriteria
-          })
-        }
-        const workItem = planningService.prepareHarnessHandoff(projectId, workItemId)
-        const taskId = workItem.linkedHarnessTaskId
-        if (!taskId) throw new Error('Planning work item handoff reservation failed')
-        const existing = harnessService
-          .getState(project)
-          .taskQueue.find((task) => task.id === taskId)
-        if (existing?.status === 'cancelled') {
-          throw new Error('Cancelled execution must return to Ready before it can be queued again')
-        }
-        const task = existing
-          ? harnessService.setTaskPriority(project, existing.id, workItem.priority, workItem.id)
-          : harnessService.addTask(
-              project,
-              workItem.title,
-              formatPlanningTaskDetails(workItem),
-              taskId,
-              workItem.priority,
-              workItem.id,
-              workItem.autoQueue
-            )
+        const result = queueWorkItemForHarness(project, workItemId)
         notifyHarnessState(project)
-        return { ok: true, value: { workItem, task } }
+        return { ok: true, value: result }
       } catch (e) {
         return { ok: false, error: String(e) }
       }
@@ -3066,6 +3060,40 @@ function notifyHarnessState(project: WatchedProject): void {
   void dispatcherService?.evaluate(project.id).catch((err) => {
     console.error(`Auto-dispatcher evaluation failed for project ${project.id}:`, err)
   })
+}
+
+/** Reserves a harness handoff for a planning work item and adds/reprioritizes its queue entry. */
+function queueWorkItemForHarness(
+  project: WatchedProject,
+  workItemId: string
+): { workItem: PlanningWorkItem; task: HarnessTask } {
+  const sourceItem = planningService.getWorkItem(workItemId)
+  if (sourceItem.origin === 'ai-approved') {
+    assertDestinationProjectOutput({
+      title: sourceItem.title,
+      description: sourceItem.description,
+      acceptanceCriteria: sourceItem.acceptanceCriteria
+    })
+  }
+  const workItem = planningService.prepareHarnessHandoff(project.id, workItemId)
+  const taskId = workItem.linkedHarnessTaskId
+  if (!taskId) throw new Error('Planning work item handoff reservation failed')
+  const existing = harnessService.getState(project).taskQueue.find((task) => task.id === taskId)
+  if (existing?.status === 'cancelled') {
+    throw new Error('Cancelled execution must return to Ready before it can be queued again')
+  }
+  const task = existing
+    ? harnessService.setTaskPriority(project, existing.id, workItem.priority, workItem.id)
+    : harnessService.addTask(
+        project,
+        workItem.title,
+        formatPlanningTaskDetails(workItem),
+        taskId,
+        workItem.priority,
+        workItem.id,
+        workItem.autoQueue
+      )
+  return { workItem, task }
 }
 
 function formatPlanningTaskDetails(item: PlanningWorkItem): string {

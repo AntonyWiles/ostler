@@ -158,6 +158,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_ACCEPT, reviewId, workItemId),
   dismissTaskReview: (reviewId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_DISMISS, reviewId, workItemId),
+  resolveTaskReview: (reviewId, workItemId, includeComment) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_RESOLVE, reviewId, workItemId, includeComment),
 
   // --- Planning ---
   getPlanningGoals: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_GOALS, projectId),

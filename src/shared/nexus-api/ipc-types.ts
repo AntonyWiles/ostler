@@ -247,6 +247,7 @@ export const IPC_CHANNELS = {
   TASK_REVIEW_ANNOTATE: 'nexus:task-review-annotate',
   TASK_REVIEW_ACCEPT: 'nexus:task-review-accept',
   TASK_REVIEW_DISMISS: 'nexus:task-review-dismiss',
+  TASK_REVIEW_RESOLVE: 'nexus:task-review-resolve',
 
   // Config
   GET_CONFIG: 'nexus:get-config',
@@ -653,6 +654,16 @@ export interface NexusAPI {
     workItemId: string
   ): Promise<Result<{ review: TaskReview; createdWorkItem: PlanningWorkItem }>>
   dismissTaskReview(reviewId: string, workItemId: string): Promise<Result<TaskReview>>
+  /**
+   * Human-confirmed: has the AI draft a new task aimed at resolving this
+   * review's diagnosis and downstream effects, creates it, marks the review
+   * accepted, and immediately queues the new task for the harness.
+   */
+  resolveTaskReview(
+    reviewId: string,
+    workItemId: string,
+    includeComment: boolean
+  ): Promise<Result<{ review: TaskReview; createdWorkItem: PlanningWorkItem }>>
 
   // --- Config ---
   getConfig(): Promise<Result<NexusConfig>>

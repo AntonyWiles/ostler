@@ -1,11 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type {
   NexusConfig,
+  PlanningPriority,
   PlanningWorkItem,
   TaskReview,
   WatchedProject
 } from '@shared/nexus-api'
-import { buildTaskReviewUserPrompt, NEXUS_AI_REPORTING_SYSTEM_PROMPT } from '@shared/nexus-api'
+import {
+  buildTaskReviewUserPrompt,
+  buildTaskReviewResolutionUserPrompt,
+  NEXUS_AI_REPORTING_SYSTEM_PROMPT
+} from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
 import type { EventDatabase } from './event-database'
@@ -121,6 +126,122 @@ export class TaskReviewService {
     this.storage.updateTaskReview(projectId, workItemId, review)
     this.onUpdated(projectId)
     return { review, createdWorkItem }
+  }
+
+  /**
+   * Human-confirmed: has the AI draft a single new work item aimed at
+   * resolving this review's diagnosis and downstream effects (optionally
+   * folding in the human's own comment) and creates it, marking the review
+   * accepted. Queuing the created task for the harness is the caller's
+   * responsibility.
+   */
+  async resolve(
+    projectId: string,
+    workItemId: string,
+    reviewId: string,
+    includeComment: boolean
+  ): Promise<{ review: TaskReview; createdWorkItem: PlanningWorkItem }> {
+    const review = this.requireReview(projectId, workItemId, reviewId)
+    if (review.status === 'accepted' && review.createdWorkItemId) {
+      const existing = this.planningService.getWorkItem(review.createdWorkItemId)
+      return { review, createdWorkItem: existing }
+    }
+
+    const source = this.planningService.getWorkItem(workItemId)
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) {
+      throw new Error('AI provider or API key is not configured.')
+    }
+
+    const evidence = {
+      taskTitle: source.title,
+      diagnosis: review.diagnosis,
+      downstreamEffects: review.downstreamEffects,
+      humanNotes: includeComment && review.humanComment ? review.humanComment : null
+    }
+    const prompt = buildTaskReviewResolutionUserPrompt(evidence)
+
+    const provider = createProvider(
+      config.ai.provider,
+      config.ai.baseUrl || '',
+      apiKey,
+      config.ai.model || 'gpt-4o'
+    )
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_REPORTING_SYSTEM_PROMPT },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model: config.ai.model || 'gpt-4o',
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+
+    const proposal = this.parseResolutionProposal(response)
+    const createdWorkItem = this.planningService.createWorkItem(
+      projectId,
+      {
+        title: proposal.title,
+        description: proposal.description,
+        priority: proposal.priority,
+        acceptanceCriteria: proposal.acceptanceCriteria,
+        milestoneId: source.milestoneId,
+        // No dependencyIds: unlike accept()'s created work item (left in the
+        // backlog for a human to queue later), this one is queued
+        // immediately below -- it must not depend on the very task it exists
+        // to resolve, which is what's stalled in the first place.
+        status: 'ready'
+      },
+      'ai-approved'
+    )
+
+    review.status = 'accepted'
+    review.createdWorkItemId = createdWorkItem.id
+    this.storage.updateTaskReview(projectId, workItemId, review)
+    this.onUpdated(projectId)
+    return { review, createdWorkItem }
+  }
+
+  private parseResolutionProposal(response: string): {
+    title: string
+    description: string
+    priority: PlanningPriority
+    acceptanceCriteria: string[]
+  } {
+    const json = response
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+    let parsed: Record<string, unknown>
+    try {
+      parsed = JSON.parse(json)
+    } catch {
+      throw new Error('AI returned an invalid task format.')
+    }
+    const title = this.shortText(parsed.title, 140)
+    const description = this.shortText(parsed.description, 2000)
+    const priority =
+      parsed.priority === 'low' ||
+      parsed.priority === 'medium' ||
+      parsed.priority === 'high' ||
+      parsed.priority === 'critical'
+        ? parsed.priority
+        : 'medium'
+    const acceptanceCriteria = Array.isArray(parsed.acceptanceCriteria)
+      ? parsed.acceptanceCriteria
+          .filter((value): value is string => typeof value === 'string')
+          .map((value) => value.slice(0, 500))
+          .slice(0, 30)
+      : []
+    if (!title || !description) throw new Error('AI returned an incomplete task format.')
+    return { title, description, priority, acceptanceCriteria }
   }
 
   private requireReview(projectId: string, workItemId: string, reviewId: string): TaskReview {

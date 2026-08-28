@@ -1808,6 +1808,24 @@
   flex: 1;
 }
 
+.nexus-task-review-resolve {
+  align-items: center;
+  border-top: 1px solid var(--border-color, #333);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+.nexus-task-review-resolve-checkbox {
+  align-items: center;
+  color: var(--text-secondary, #a0a0a0);
+  display: flex;
+  font-size: 0.85rem;
+  gap: 6px;
+}
+
 .nexus-improvement-priority {
   border-radius: 999px;
   font-size: 0.7rem;

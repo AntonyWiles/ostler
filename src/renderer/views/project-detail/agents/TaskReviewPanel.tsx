@@ -30,6 +30,8 @@ export function TaskReviewPanel({
   const [comment, setComment] = useState('')
   const [confirmingAccept, setConfirmingAccept] = useState(false)
   const [createdWorkItemId, setCreatedWorkItemId] = useState<string | null>(null)
+  const [includeNotesInResolution, setIncludeNotesInResolution] = useState(true)
+  const [resolving, setResolving] = useState(false)
 
   const latest = history.length ? history[history.length - 1] : null
 
@@ -107,6 +109,29 @@ export function TaskReviewPanel({
     } finally {
       setBusy(false)
       setConfirmingAccept(false)
+    }
+  }
+
+  const generateResolutionTask = async () => {
+    if (!latest) return
+    setBusy(true)
+    setResolving(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.resolveTaskReview(
+        latest.id,
+        task.id,
+        includeNotesInResolution
+      )
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      onWorkItemCreated(result.value.createdWorkItem)
+      onClose()
+    } finally {
+      setBusy(false)
+      setResolving(false)
     }
   }
 
@@ -259,6 +284,27 @@ export function TaskReviewPanel({
                     </button>
                   )}
                 </div>
+
+                {latest.status === 'open' && !createdWorkItemId && (
+                  <div className="nexus-task-review-resolve">
+                    <label className="nexus-task-review-resolve-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={includeNotesInResolution}
+                        onChange={(event) => setIncludeNotesInResolution(event.target.checked)}
+                      />
+                      Include my notes in the generated task
+                    </label>
+                    <button
+                      type="button"
+                      className="nexus-project-detail-btn-primary"
+                      disabled={busy}
+                      onClick={() => void generateResolutionTask()}
+                    >
+                      {resolving ? 'Generating & queuing…' : 'Generate task to resolve this…'}
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </>
