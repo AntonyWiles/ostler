@@ -35,7 +35,8 @@ describe('ProvenanceBadge', () => {
           processPort: 4096,
           openCodeSessionId: 'sess-123',
           toolCallCount: 12,
-          toolCallCap: 50,
+          maxToolCallsPerMinute: 50,
+          toolCallsInLastMinute: 5,
           turnCount: 4,
           usage: { totalTokens: 15400 }
         }}
@@ -45,7 +46,7 @@ describe('ProvenanceBadge', () => {
     expect(badge).toBeInTheDocument()
     expect(container.firstChild).toHaveAttribute(
       'title',
-      'Nexus-managed opencode 1.18.23 process on port 4096 · Tool calls: 12 / 50 · Turns: 4 · Tokens: 15,400'
+      'Nexus-managed opencode 1.18.23 process on port 4096 · Tool calls: 12 · Rate: 5/50 per minute · Turns: 4 · Tokens: 15,400'
     )
   })
 
@@ -59,14 +60,14 @@ describe('ProvenanceBadge', () => {
           processPort: 4096,
           openCodeSessionId: 'sess-123',
           toolCallCount: 50,
-          toolCallCap: 50,
+          maxToolCallsPerMinute: 50,
           stoppedForReview: true
         }}
       />
     )
     expect(container.firstChild).toHaveAttribute(
       'title',
-      'Nexus-managed opencode 1.18.23 process on port 4096 · Tool calls: 50 / 50 · Stopped for review'
+      'Nexus-managed opencode 1.18.23 process on port 4096 · Tool calls: 50 · Rate: limit 50/minute · Stopped for review'
     )
   })
 })

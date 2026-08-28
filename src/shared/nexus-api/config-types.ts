@@ -56,8 +56,8 @@ export interface NexusConfig {
     reportRetentionDays: number
     /** Loopback-only port the agent-facing harness HTTP API listens on. */
     port: number
-    /** Maximum tool calls allowed per embedded session before stopping for human review. */
-    maxSessionToolCalls: number
+    /** Maximum tool calls allowed within any rolling 60-second window before stopping for human review. */
+    maxToolCallsPerMinute: number
   }
   automationApi: { enabled: boolean; port: number }
 }
@@ -151,7 +151,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     staleSessionThresholdMs: 30 * 60 * 1000,
     reportRetentionDays: 30,
     port: 8934,
-    maxSessionToolCalls: 50
+    maxToolCallsPerMinute: 50
   },
   automationApi: { enabled: true, port: 8935 }
 }

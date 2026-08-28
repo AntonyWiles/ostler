@@ -142,16 +142,18 @@ export interface HarnessEmbeddedRuntime {
   processPort: number
   /** opencode's own session id, for correlating with its own logs/SDK calls. */
   openCodeSessionId: string
-  /** Total tool calls intercepted and executed in this session. */
+  /** Total tool calls intercepted and executed in this session, lifetime (not rate-limited). */
   toolCallCount?: number
   /** Number of assistant turns executed. */
   turnCount?: number
-  /** Configured tool-call cap for this session. */
-  toolCallCap?: number
-  /** True if the session was stopped by Nexus for human review due to exceeding the cap. */
+  /** Configured tool-call rate limit for this session, calls allowed per rolling 60-second window. */
+  maxToolCallsPerMinute?: number
+  /** Tool calls made within the current rolling 60-second window. */
+  toolCallsInLastMinute?: number
+  /** True if the session was stopped by Nexus for human review due to exceeding the rate limit. */
   stoppedForReview?: boolean
   /** Reason why the embedded session concluded. */
-  stopReason?: 'idle' | 'turn_cap_exceeded' | 'error' | 'manual' | string
+  stopReason?: 'idle' | 'tool_call_rate_exceeded' | 'error' | 'manual' | string
   /** Best-effort token usage reported by provider/opencode. */
   usage?: {
     inputTokens?: number

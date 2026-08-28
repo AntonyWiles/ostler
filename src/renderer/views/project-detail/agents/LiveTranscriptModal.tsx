@@ -153,12 +153,16 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
               Port: <strong>{runtime.processPort}</strong>
             </span>
             <span>
-              Tool Calls:{' '}
-              <strong>
-                {runtime.toolCallCount ?? 0}
-                {runtime.toolCallCap ? ` / ${runtime.toolCallCap}` : ''}
-              </strong>
+              Tool Calls: <strong>{runtime.toolCallCount ?? 0}</strong>
             </span>
+            {runtime.maxToolCallsPerMinute && (
+              <span>
+                Rate:{' '}
+                <strong>
+                  {runtime.toolCallsInLastMinute ?? 0} / {runtime.maxToolCallsPerMinute} per minute
+                </strong>
+              </span>
+            )}
             <span>
               Turns: <strong>{runtime.turnCount ?? 0}</strong>
             </span>

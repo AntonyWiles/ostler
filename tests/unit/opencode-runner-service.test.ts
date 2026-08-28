@@ -521,7 +521,7 @@ describe('opencode-runner-service.ts', () => {
     await runner.stop(session.id)
   })
 
-  it('stops session when tool-call cap is reached, flags for review, and generates report alert', async () => {
+  it('stops session when the tool-call rate limit is exceeded, flags for review, and generates report alert', async () => {
     const task = harnessService.addTask(project, 'Capped Task', 'Run runaway tools')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
 
@@ -541,7 +541,7 @@ describe('opencode-runner-service.ts', () => {
         idleStablePolls: 100,
         maxPolls: 50,
         healthCheckTimeoutMs: 1000,
-        maxToolCalls: 2 // hard cap at 2 tool calls
+        maxToolCallsPerMinute: 2 // rate limit: 2 calls per rolling 60s window
       }
     )
 
@@ -558,7 +558,7 @@ describe('opencode-runner-service.ts', () => {
 
     expect(runner.isRunning(session.id)).toBe(true)
 
-    // First tool call: within cap (1 < 2)
+    // First tool call: within the per-minute limit (1 < 2)
     const call1Res = await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
       method: 'POST',
       headers: {
@@ -575,7 +575,7 @@ describe('opencode-runner-service.ts', () => {
     expect(call1Data).toEqual({ ok: true })
     expect(runner.isRunning(session.id)).toBe(true)
 
-    // Second tool call: hits cap (2 >= 2)
+    // Second tool call within the same minute: hits the rate limit (2 >= 2)
     const call2Res = await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
       method: 'POST',
       headers: {
@@ -590,7 +590,7 @@ describe('opencode-runner-service.ts', () => {
     })
     const call2Data = await call2Res.json()
     expect(call2Data.blocked).toBe(true)
-    expect(call2Data.error).toContain('configured tool-call cap of 2 calls')
+    expect(call2Data.error).toContain('configured tool-call rate limit of 2 calls/minute')
 
     // Runner stopped the session and killed child process
     expect(runner.isRunning(session.id)).toBe(false)
@@ -601,11 +601,13 @@ describe('opencode-runner-service.ts', () => {
     const stoppedSession = state.reviewSessions.find((s) => s.id === session.id)
     expect(stoppedSession).toBeDefined()
     expect(stoppedSession?.status).toBe('done')
-    expect(stoppedSession?.statusNote).toContain('Stopped for human review: exceeded tool-call cap')
+    expect(stoppedSession?.statusNote).toContain(
+      'Stopped for human review: exceeded the tool-call rate limit'
+    )
     expect(stoppedSession?.embeddedRuntime?.stoppedForReview).toBe(true)
-    expect(stoppedSession?.embeddedRuntime?.stopReason).toBe('turn_cap_exceeded')
+    expect(stoppedSession?.embeddedRuntime?.stopReason).toBe('tool_call_rate_exceeded')
     expect(stoppedSession?.embeddedRuntime?.toolCallCount).toBe(2)
-    expect(stoppedSession?.embeddedRuntime?.toolCallCap).toBe(2)
+    expect(stoppedSession?.embeddedRuntime?.maxToolCallsPerMinute).toBe(2)
 
     // Report alert verification
     const report = harnessService.getReport(project)
@@ -613,14 +615,14 @@ describe('opencode-runner-service.ts', () => {
     const cappedAlert = report.alerts.find((a) => a.code === 'embedded_session_capped')
     expect(cappedAlert).toBeDefined()
     expect(cappedAlert?.severity).toBe('warning')
-    expect(cappedAlert?.title).toContain('1 embedded session stopped at tool-call cap')
+    expect(cappedAlert?.title).toContain('1 embedded session stopped at the tool-call rate limit')
     expect(cappedAlert?.detail).toContain('stopped for review')
     expect(cappedAlert?.detail).toContain('Spend tracking is currently token/turn-capped')
   })
 
-  it('does not overwrite a cap-triggered stop with a false "failed to start" when the in-flight sendMessage rejects', async () => {
+  it('does not overwrite a rate-limited stop with a false "failed to start" when the in-flight sendMessage rejects', async () => {
     // Reproduces the real-world race: opencode's POST /message stays pending for
-    // the whole agent turn. If a tool call trips the cap mid-turn, stopForCap()
+    // the whole agent turn. If a tool call trips the rate limit mid-turn, stopForRateLimit()
     // kills the process, which makes that same pending sendMessage() reject --
     // but the session was already correctly stopped for review, not "failed".
     const task = harnessService.addTask(project, 'Runaway Task', 'Run wild tools')
@@ -661,7 +663,7 @@ describe('opencode-runner-service.ts', () => {
         idleStablePolls: 100,
         maxPolls: 50,
         healthCheckTimeoutMs: 1000,
-        maxToolCalls: 1 // hard cap at 1 tool call so it trips while sendMessage is still pending
+        maxToolCallsPerMinute: 1 // trips on the first call while sendMessage is still pending
       }
     )
 
@@ -699,7 +701,9 @@ describe('opencode-runner-service.ts', () => {
 
     const state = harnessService.getState(project)
     const stoppedSession = state.reviewSessions.find((s) => s.id === session.id)
-    expect(stoppedSession?.statusNote).toContain('Stopped for human review: exceeded tool-call cap')
+    expect(stoppedSession?.statusNote).toContain(
+      'Stopped for human review: exceeded the tool-call rate limit'
+    )
     expect(stoppedSession?.statusNote).not.toContain('failed to start')
   })
 

@@ -29,7 +29,8 @@ describe('LiveTranscriptModal', () => {
       processPort: 4200,
       openCodeSessionId: 'oc-1',
       toolCallCount: 3,
-      toolCallCap: 50,
+      maxToolCallsPerMinute: 50,
+      toolCallsInLastMinute: 1,
       turnCount: 2,
       usage: { totalTokens: 8200 }
     }
@@ -79,7 +80,8 @@ describe('LiveTranscriptModal', () => {
 
     expect(screen.getByText('Live Agent Transcript')).toBeInTheDocument()
     expect(screen.getByText('4200')).toBeInTheDocument()
-    expect(screen.getByText(/3 \/ 50/)).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText(/1 \/ 50 per minute/)).toBeInTheDocument()
     expect(screen.getByText('8,200')).toBeInTheDocument()
 
     await waitFor(() => {

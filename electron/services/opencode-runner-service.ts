@@ -174,9 +174,11 @@ export interface OpenCodeRunnerDeps {
   createSessionTimeoutMs: number
   /** Budget for accepting the first task message, longer since opencode may still be warming up its provider connection. */
   sendMessageTimeoutMs: number
-  /** Maximum tool calls allowed before stopping session for human review. */
-  maxToolCalls?: number
+  /** Maximum tool calls allowed within any rolling 60-second window before stopping session for human review. */
+  maxToolCallsPerMinute?: number
 }
+
+const TOOL_CALL_RATE_WINDOW_MS = 60_000
 
 function defaultResolveBinary(): string {
   const pkgPath = require.resolve('opencode-ai/package.json')
@@ -231,7 +233,7 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   requestTimeoutMs: 15000,
   createSessionTimeoutMs: 60000,
   sendMessageTimeoutMs: 15 * 60 * 1000,
-  maxToolCalls: 50
+  maxToolCallsPerMinute: 50
 }
 
 interface RunningEmbeddedSession {
@@ -248,8 +250,10 @@ interface RunningEmbeddedSession {
   slotPath: string
   bridgeSecret: string
   toolCallCount: number
+  /** Timestamps (ms) of tool calls within the current rolling rate-limit window, oldest first. */
+  toolCallTimestamps: number[]
   turnCount: number
-  toolCallCap: number
+  maxToolCallsPerMinute: number
   /** True while the initial sendMessage() HTTP call is still in flight. A `session.status: idle` event can arrive over the plugin bridge before that call's own HTTP response comes back (they race over the same underlying request), so an idle event received while this is true does not yet mean the turn genuinely succeeded -- see deferredFinishReason. */
   initialMessagePending: boolean
   /** Set instead of calling finish() when an idle/error event arrives while initialMessagePending is still true. Resolved once sendMessage() settles: applied if it succeeded, discarded (in favor of the real failure) if it didn't. */
@@ -533,9 +537,16 @@ export class OpenCodeRunnerService {
 
     if (url.pathname === '/tool-call') {
       running.toolCallCount += 1
+      const now = Date.now()
+      running.toolCallTimestamps.push(now)
+      const windowStart = now - TOOL_CALL_RATE_WINDOW_MS
+      while (running.toolCallTimestamps.length && running.toolCallTimestamps[0] < windowStart) {
+        running.toolCallTimestamps.shift()
+      }
+      const callsInWindow = running.toolCallTimestamps.length
       const tool = String(body.tool ?? 'unknown')
       this.log(
-        `${sessionId}: tool call #${running.toolCallCount} (${tool}) intercepted (cap: ${running.toolCallCap})`
+        `${sessionId}: tool call #${running.toolCallCount} (${tool}) intercepted (${callsInWindow}/${running.maxToolCallsPerMinute} in the last minute)`
       )
 
       this.recordTranscript(sessionId, {
@@ -545,21 +556,21 @@ export class OpenCodeRunnerService {
       })
 
       this.harnessService.touchSessionConnection(running.project, running.sessionId)
-      this.syncSessionRuntimeStats(running)
+      this.syncSessionRuntimeStats(running, { toolCallsInLastMinute: callsInWindow })
 
-      if (running.toolCallCount >= running.toolCallCap) {
+      if (callsInWindow >= running.maxToolCallsPerMinute) {
         this.log(
-          `[CAP EXCEEDED] Session ${sessionId} reached cap of ${running.toolCallCap} tool calls. Stopping for human review.`
+          `[RATE LIMIT EXCEEDED] Session ${sessionId} made ${callsInWindow} tool calls in the last minute (limit ${running.maxToolCallsPerMinute}). Stopping for human review.`
         )
         res.writeHead(200, { 'Content-Type': 'application/json' })
         res.end(
           JSON.stringify({
             ok: false,
             blocked: true,
-            error: `Session reached configured tool-call cap of ${running.toolCallCap} calls.`
+            error: `Session exceeded the configured tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
           })
         )
-        await this.stopForCap(running)
+        await this.stopForRateLimit(running)
         return
       }
 
@@ -840,7 +851,7 @@ export class OpenCodeRunnerService {
     const authHeader = `Basic ${Buffer.from(`nexus:${password}`).toString('base64')}`
 
     // Tracked outside the try so the catch block can tell a genuine startup
-    // failure apart from a fetch rejection caused by stopForCap()/stop()
+    // failure apart from a fetch rejection caused by stopForRateLimit()/stop()
     // killing this same process out from under an in-flight sendMessage().
     let runningRef: RunningEmbeddedSession | null = null
 
@@ -859,7 +870,8 @@ export class OpenCodeRunnerService {
       })
 
       const config = this.getConfig()
-      const toolCallCap = this.deps.maxToolCalls ?? config.harness?.maxSessionToolCalls ?? 50
+      const maxToolCallsPerMinute =
+        this.deps.maxToolCallsPerMinute ?? config.harness?.maxToolCallsPerMinute ?? 50
 
       const running: RunningEmbeddedSession = {
         project,
@@ -874,8 +886,9 @@ export class OpenCodeRunnerService {
         slotPath,
         bridgeSecret,
         toolCallCount: 0,
+        toolCallTimestamps: [],
         turnCount: 0,
-        toolCallCap,
+        maxToolCallsPerMinute,
         initialMessagePending: true,
         deferredFinishReason: null
       }
@@ -902,7 +915,7 @@ export class OpenCodeRunnerService {
       this.schedulePollWithCounters(running, 0, 0)
     } catch (error) {
       if (runningRef?.stopped) {
-        // stopForCap()/stop() already killed this same process out from
+        // stopForRateLimit()/stop() already killed this same process out from
         // under our in-flight sendMessage(), which is exactly why it just
         // rejected. That stop already recorded the real outcome (cap
         // exceeded, manual stop, etc.) -- this fetch failure is not a new
@@ -946,7 +959,7 @@ export class OpenCodeRunnerService {
         openCodeSessionId: running.openCodeSessionId,
         toolCallCount: running.toolCallCount,
         turnCount: running.turnCount,
-        toolCallCap: running.toolCallCap,
+        maxToolCallsPerMinute: running.maxToolCallsPerMinute,
         usage: running.usage,
         ...overrides
       })
@@ -966,7 +979,7 @@ export class OpenCodeRunnerService {
     }
   }
 
-  private async stopForCap(running: RunningEmbeddedSession): Promise<void> {
+  private async stopForRateLimit(running: RunningEmbeddedSession): Promise<void> {
     if (running.stopped) return
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
@@ -976,10 +989,10 @@ export class OpenCodeRunnerService {
 
     this.syncSessionRuntimeStats(running, {
       stoppedForReview: true,
-      stopReason: 'turn_cap_exceeded'
+      stopReason: 'tool_call_rate_exceeded'
     })
 
-    const note = `Stopped for human review: exceeded tool-call cap of ${running.toolCallCap} calls.`
+    const note = `Stopped for human review: exceeded the tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
     this.log(`${running.sessionId}: ${note}`)
     try {
       this.harnessService.updateSession(running.project, running.sessionId, note, true)

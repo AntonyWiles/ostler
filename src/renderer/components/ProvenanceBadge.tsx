@@ -21,8 +21,14 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
         `Nexus-managed opencode ${embeddedRuntime.version} process on port ${embeddedRuntime.processPort}`
       ]
       if (typeof embeddedRuntime.toolCallCount === 'number') {
-        const capInfo = embeddedRuntime.toolCallCap ? ` / ${embeddedRuntime.toolCallCap}` : ''
-        parts.push(`Tool calls: ${embeddedRuntime.toolCallCount}${capInfo}`)
+        parts.push(`Tool calls: ${embeddedRuntime.toolCallCount}`)
+      }
+      if (embeddedRuntime.maxToolCallsPerMinute) {
+        const rateInfo =
+          typeof embeddedRuntime.toolCallsInLastMinute === 'number'
+            ? `${embeddedRuntime.toolCallsInLastMinute}/${embeddedRuntime.maxToolCallsPerMinute} per minute`
+            : `limit ${embeddedRuntime.maxToolCallsPerMinute}/minute`
+        parts.push(`Rate: ${rateInfo}`)
       }
       if (typeof embeddedRuntime.turnCount === 'number') {
         parts.push(`Turns: ${embeddedRuntime.turnCount}`)

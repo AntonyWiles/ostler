@@ -2988,7 +2988,8 @@ function startHarnessMonitoring(project: WatchedProject): void {
     {
       reportIntervalMs: harnessConfig.reportIntervalMs,
       staleSessionThresholdMs: harnessConfig.staleSessionThresholdMs,
-      reportRetentionDays: harnessConfig.reportRetentionDays
+      reportRetentionDays: harnessConfig.reportRetentionDays,
+      maxToolCallsPerMinute: harnessConfig.maxToolCallsPerMinute
     }
   )
 }

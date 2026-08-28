@@ -46,9 +46,9 @@ export function startMonitoring(
       1,
       automation.reportRetentionDays ?? DEFAULT_AUTOMATION_OPTIONS.reportRetentionDays
     ),
-    maxSessionToolCalls: Math.max(
+    maxToolCallsPerMinute: Math.max(
       1,
-      automation.maxSessionToolCalls ?? DEFAULT_AUTOMATION_OPTIONS.maxSessionToolCalls
+      automation.maxToolCallsPerMinute ?? DEFAULT_AUTOMATION_OPTIONS.maxToolCallsPerMinute
     )
   }
   const report = publishReport(ctx, project, options)
@@ -203,15 +203,15 @@ export function createReport(
   const cappedSessions = activeOrReviewSessions.filter(
     (session) =>
       session.embeddedRuntime?.stoppedForReview === true ||
-      session.embeddedRuntime?.stopReason === 'turn_cap_exceeded' ||
-      session.statusNote.toLowerCase().includes('exceeded tool-call cap')
+      session.embeddedRuntime?.stopReason === 'tool_call_rate_exceeded' ||
+      session.statusNote.toLowerCase().includes('tool-call rate limit')
   )
   if (cappedSessions.length > 0) {
     alerts.push({
       severity: 'warning',
       code: 'embedded_session_capped',
-      title: `${cappedSessions.length} embedded session${cappedSessions.length === 1 ? '' : 's'} stopped at tool-call cap`,
-      detail: `${cappedSessions.map((session) => session.title).join(', ')} reached the tool-call cap (${options.maxSessionToolCalls ?? 50} tool calls) without completing and was stopped for review. Spend tracking is currently token/turn-capped (live provider spend API is deferred).`
+      title: `${cappedSessions.length} embedded session${cappedSessions.length === 1 ? '' : 's'} stopped at the tool-call rate limit`,
+      detail: `${cappedSessions.map((session) => session.title).join(', ')} exceeded the tool-call rate limit (${options.maxToolCallsPerMinute ?? 50} calls/minute) and was stopped for review. Spend tracking is currently token/turn-capped (live provider spend API is deferred).`
     })
   }
   if (orphanedFiles.length > 0) {
