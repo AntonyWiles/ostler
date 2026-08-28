@@ -323,6 +323,12 @@ export class AutomationHttpServer {
       return respond(res, 401, { ok: false, error: 'Invalid or missing automation token' })
     }
     if (isHelp) return respond(res, 200, { ok: true, value: buildHelp(project.id) })
+    if (!project.enabled && req.method !== 'GET') {
+      return respond(res, 403, {
+        ok: false,
+        error: 'Project is disabled; automation cannot modify it'
+      })
+    }
     try {
       const body = asRecord(await readJson(req))
       const resource = parts[2]

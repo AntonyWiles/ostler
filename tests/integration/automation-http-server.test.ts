@@ -289,6 +289,23 @@ describe('automation-http-server.ts planning routes', () => {
     expect(missingProjectsToken.status).toBe(401)
   })
 
+  it('rejects mutations for a disabled project but still allows reads', async () => {
+    project.enabled = false
+
+    const create = await call('POST', `/automation/${project.id}/work-items`, {
+      title: 'Should not be created'
+    })
+    expect(create.status).toBe(403)
+    const createBody = await json<{ ok: boolean; error: string }>(create)
+    expect(createBody.ok).toBe(false)
+    expect(createBody.error).toMatch(/disabled/i)
+
+    const read = await call('GET', `/automation/${project.id}/work-items`)
+    expect(read.status).toBe(200)
+
+    expect(planning.listWorkItems(project.id)).toHaveLength(0)
+  })
+
   it('reports, lists, and resolves blockers, restoring dispatch eligibility', async () => {
     const item = planning.createWorkItem(project.id, { title: 'Blockable work', status: 'ready' })
     expect(planning.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(true)
