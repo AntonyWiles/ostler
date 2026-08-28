@@ -458,7 +458,7 @@ export class AutomationHttpServer {
         value = this.planning.reportBlocker(
           workItemId,
           body.description as string,
-          'human',
+          'agent',
           resolutionOptions
         )
       } else if (req.method === 'POST' && resource === 'blockers' && id && action === 'resolve') {

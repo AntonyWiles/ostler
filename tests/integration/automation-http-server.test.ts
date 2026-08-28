@@ -322,7 +322,7 @@ describe('automation-http-server.ts planning routes', () => {
     }>(reportResponse)
     expect(reportBody.value).toMatchObject({
       workItemId: item.id,
-      reportedBy: 'human',
+      reportedBy: 'agent',
       status: 'open'
     })
     expect(planning.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(false)
