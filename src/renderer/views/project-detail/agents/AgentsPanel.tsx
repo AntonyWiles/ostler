@@ -10,10 +10,11 @@ import {
   PlanningWorkItemStatus,
   WatchedProject
 } from '@shared/nexus-api'
+import { useState } from 'react'
 import { AgentTaskMenuState, CodeWorkspaceRoot, NextTaskReviewItem } from '../types'
 import { ProjectTasksCard } from './ProjectTasksCard'
 import { AgentHarnessCard } from './AgentHarnessCard'
-import { ActiveSessionsSection } from './ActiveSessionsSection'
+import { SessionReviewModal } from './SessionReviewModal'
 import { AgentsSubTabNav, useAgentsSubTab } from './AgentsSubTabs'
 
 interface AgentsPanelProps {
@@ -143,6 +144,12 @@ export function AgentsPanel({
 }: AgentsPanelProps) {
   const reviewSessions = harnessState?.reviewSessions ?? []
   const [activeSubTab, selectSubTab] = useAgentsSubTab(id)
+  const [reviewingSessionId, setReviewingSessionId] = useState<string | null>(null)
+  const reviewingSession = reviewingSessionId
+    ? [...(harnessState?.activeSessions ?? []), ...reviewSessions].find(
+        (session) => session.id === reviewingSessionId
+      )
+    : undefined
 
   return (
     <div className="nexus-agents-layout">
@@ -184,21 +191,8 @@ export function AgentsPanel({
             planningTaskNotice={planningTaskNotice}
             setPlanningTaskNotice={setPlanningTaskNotice}
             navigate={navigate}
+            openSessionReview={setReviewingSessionId}
           />
-        )}
-
-        {activeSubTab === 'tasks' && harnessState && (
-          <div className="nexus-project-detail-card">
-            <ActiveSessionsSection
-              id={id}
-              harnessState={harnessState}
-              reviewSessions={reviewSessions}
-              harnessBusy={harnessBusy}
-              setHarnessError={setHarnessError}
-              openCodeWorkspace={openCodeWorkspace}
-              runHarnessAction={runHarnessAction}
-            />
-          </div>
         )}
 
         {activeSubTab !== 'tasks' && harnessState && (
@@ -236,6 +230,7 @@ export function AgentsPanel({
             toggleHarnessTaskAutoContinue={toggleHarnessTaskAutoContinue}
             changeHarnessTaskPriority={changeHarnessTaskPriority}
             cancelHarnessTask={cancelHarnessTask}
+            openSessionReview={setReviewingSessionId}
           />
         )}
 
@@ -243,6 +238,18 @@ export function AgentsPanel({
           <p className="nexus-project-detail-empty">Harness data isn't available for this project yet.</p>
         )}
       </div>
+
+      {reviewingSession && (
+        <SessionReviewModal
+          id={id}
+          session={reviewingSession}
+          harnessBusy={harnessBusy}
+          setHarnessError={setHarnessError}
+          openCodeWorkspace={openCodeWorkspace}
+          runHarnessAction={runHarnessAction}
+          onClose={() => setReviewingSessionId(null)}
+        />
+      )}
     </div>
   )
 }

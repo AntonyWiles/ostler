@@ -15,8 +15,6 @@ import {
   HARNESS_TASK_FILTERS,
   HarnessTaskStage
 } from '../types'
-import { useAgentsSubTab } from './AgentsSubTabs'
-import { scrollToHarnessSession } from './scrollToHarnessSession'
 
 interface ExecutionQueueSectionProps {
   id: string
@@ -46,6 +44,7 @@ interface ExecutionQueueSectionProps {
   ) => Promise<void>
   runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
   persistHarnessQueueOrder: (orderedTaskIds: string[]) => Promise<boolean>
+  openSessionReview: (sessionId: string) => void
 }
 
 export function ExecutionQueueSection({
@@ -68,9 +67,9 @@ export function ExecutionQueueSection({
   cancelHarnessTask,
   resumeSessionPrompt,
   runHarnessAction,
-  persistHarnessQueueOrder
+  persistHarnessQueueOrder,
+  openSessionReview
 }: ExecutionQueueSectionProps) {
-  const [, selectSubTab] = useAgentsSubTab()
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
@@ -558,13 +557,7 @@ export function ExecutionQueueSection({
                     </button>
                   )}
                   {stage === 'complete' && session?.workspace && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        selectSubTab('tasks')
-                        scrollToHarnessSession(session.id)
-                      }}
-                    >
+                    <button type="button" onClick={() => openSessionReview(session.id)}>
                       Review workspace
                     </button>
                   )}

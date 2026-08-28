@@ -57,6 +57,7 @@ interface AgentHarnessCardProps {
   toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
   changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
   cancelHarnessTask: (task: HarnessTask) => Promise<void>
+  openSessionReview: (sessionId: string) => void
 }
 
 export function AgentHarnessCard({
@@ -91,7 +92,8 @@ export function AgentHarnessCard({
   nudgeHarnessTask,
   toggleHarnessTaskAutoContinue,
   changeHarnessTaskPriority,
-  cancelHarnessTask
+  cancelHarnessTask,
+  openSessionReview
 }: AgentHarnessCardProps) {
   const reviewSessions = harnessState.reviewSessions ?? []
   const workspaceCapacity = harnessState.workspaceCapacity ?? { used: 0, maximum: 4 }
@@ -165,6 +167,7 @@ export function AgentHarnessCard({
           resumeSessionPrompt={resumeSessionPrompt}
           runHarnessAction={runHarnessAction}
           persistHarnessQueueOrder={persistHarnessQueueOrder}
+          openSessionReview={openSessionReview}
         />
       )}
 

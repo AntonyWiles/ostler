@@ -2783,6 +2783,12 @@
   opacity: 0.55;
 }
 
+.nexus-session-review-modal {
+  width: min(100%, 860px);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
 .nexus-project-detail-diff-file-list {
   list-style: none;
   padding: 0;
