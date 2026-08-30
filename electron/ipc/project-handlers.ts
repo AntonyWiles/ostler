@@ -27,7 +27,6 @@ export interface ProjectHandlerDependencies {
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
   validateProjectRelativePath(project: WatchedProject, relativePath: string): string
-  startImprovementReviews(): void
 }
 
 /** Registers projects, watcher, event, Git, and runtime-configuration IPC. */
@@ -42,8 +41,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     runtimeController,
     getMainWindow,
     getProject,
-    validateProjectRelativePath,
-    startImprovementReviews
+    validateProjectRelativePath
   } = dependencies
 
   handleIpc(IPC_CHANNELS.GET_PROJECTS, () => configStore.getProjects())
@@ -51,7 +49,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   handleIpc(IPC_CHANNELS.ADD_PROJECT, (_event, projectPath: string, name: string) => {
     const project = configStore.addProject(projectPath, name)
     runtimeController.start(project)
-    startImprovementReviews()
     return project
   })
 
@@ -71,7 +68,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (previous.enabled !== project.enabled) {
       if (project.enabled) runtimeController.start(project)
       else runtimeController.stop(project.id)
-      startImprovementReviews()
     }
     return project
   })
@@ -207,7 +203,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
         }
       }
     }
-    if (updates.ai || updates.projects) startImprovementReviews()
     return config
   })
 }

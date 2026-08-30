@@ -2,8 +2,6 @@ import { app, BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
-  AgentConversationReport,
-  AgentConversationReportAnnotation,
   GitCommit,
   PlanningReadinessReport,
   PlanningWorkItem,
@@ -22,12 +20,7 @@ import { AutomationHttpServer } from './services/automation-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
 import { buildReadinessReport } from '../src/shared/planning-readiness'
-import { ProjectKnowledgeService } from './services/project-knowledge-service'
-import { AgentConversationService } from './services/agent-conversation-service'
-import {
-  assertDestinationProjectOutput,
-  containsNexusSelfManagement
-} from './services/ai-project-boundary'
+import { assertDestinationProjectOutput } from './services/ai-project-boundary'
 import { isWatchedProject, isWithinRoot } from './paths'
 import { NotificationService } from './services/notification-service'
 import { ProjectRuntimeController } from './services/project-runtime-controller'
@@ -37,45 +30,8 @@ import { registerProjectHandlers } from './ipc/project-handlers'
 import { registerHarnessHandlers } from './ipc/harness-handlers'
 import { registerAiHandlers } from './ipc/ai-handlers'
 import { registerPlanningHandlers } from './ipc/planning-handlers'
-import { registerKnowledgeHandlers } from './ipc/knowledge-handlers'
 import { registerPlanningWorkflowHandlers } from './ipc/planning-workflow-handlers'
 import * as fs from 'fs'
-
-function formatAgentConversationReportMarkdown(
-  report: AgentConversationReport,
-  annotations: AgentConversationReportAnnotation[],
-  projectName: string
-): string {
-  const sections = [
-    '# Agent conversation report',
-    `Project: ${projectName}`,
-    `Generated: ${report.generatedAt}`,
-    `Provider: ${report.provider} / ${report.model}`,
-    `Source conversations: ${report.sourceConversationCount}`,
-    report.summary.trim()
-  ]
-  for (const [label, items] of [
-    ['Decisions', report.decisions],
-    ['Open questions', report.openQuestions],
-    ['Suggested tasks', report.suggestedTasks],
-    ['Warnings', report.warnings]
-  ] as [string, string[]][]) {
-    if (items.length) sections.push(`## ${label}\n\n${items.map((item) => `- ${item}`).join('\n')}`)
-  }
-  if (annotations.length) {
-    sections.push(
-      `## Annotations\n\n${annotations
-        .map((annotation) => {
-          const response = annotation.aiResponse
-            ? `\n\nAI response:\n\n${annotation.aiResponse}`
-            : ''
-          return `### ${annotation.createdAt}\n\n${annotation.text}${response}`
-        })
-        .join('\n\n')}`
-    )
-  }
-  return `${sections.join('\n\n')}\n`
-}
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
@@ -108,12 +64,8 @@ let dispatcherService!: DispatcherService
 let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
-let projectKnowledgeService!: ProjectKnowledgeService
-let agentConversationService!: AgentConversationService
-let improvementReviewService!: import('./services/improvement-review-service').ImprovementReviewService
 let taskReviewService!: import('./services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
-let projectKnowledgeScanTimer: ReturnType<typeof setInterval> | null = null
 
 // ─── Window ─────────────────────────────────────────────────────────────────
 
@@ -184,7 +136,6 @@ function startServices(): void {
     harnessHttpServer.start(config.harness.port)
   }
   if (config.automationApi.enabled) automationHttpServer.start(config.automationApi.port)
-  startImprovementReviews()
 
   // Forward file watcher events to renderer and database
   fileWatcher.on('watch-event', (event) => {
@@ -206,7 +157,6 @@ async function stopServices(): Promise<void> {
   harnessService.stopAll()
   harnessHttpServer.stop()
   automationHttpServer.stop()
-  improvementReviewService.stop()
   planningService.close()
   database.close()
 }
@@ -224,8 +174,7 @@ function registerHandlers(): void {
     runtimeController: projectRuntimeController,
     getMainWindow: () => mainWindow,
     getProject,
-    validateProjectRelativePath,
-    startImprovementReviews
+    validateProjectRelativePath
   })
 
   registerHarnessHandlers({
@@ -243,7 +192,6 @@ function registerHandlers(): void {
     dataDir,
     configStore,
     database,
-    improvementReviewService,
     planningService,
     taskReviewService,
     getMainWindow: () => mainWindow,
@@ -263,18 +211,6 @@ function registerHandlers(): void {
     queueWorkItemForHarness,
     formatPlanningAgentHandoff,
     notifyHarnessState
-  })
-
-  registerKnowledgeHandlers({
-    database,
-    agentConversationService,
-    aiPlanningService,
-    planningService,
-    projectKnowledgeService,
-    getMainWindow: () => mainWindow,
-    getProject,
-    validateProjectRelativePath,
-    formatAgentConversationReportMarkdown
   })
 
   registerPlanningWorkflowHandlers({
@@ -501,10 +437,6 @@ function formatPlanningAgentHandoff(
   ].join('\n')
 }
 
-function startImprovementReviews(): void {
-  improvementReviewService.start(configStore.getProjects())
-}
-
 /**
  * Imports a bounded, read-only history when a project is first monitored.
  * Repeated syncs are safe because git_events is keyed by project and commit SHA.
@@ -514,25 +446,6 @@ async function syncProjectGitHistory(project: WatchedProject): Promise<void> {
   for (const commit of commits) {
     database.insertGitEvent(project.id, { ...commit, branch: '' })
   }
-}
-
-function startProjectKnowledgeScanning(): void {
-  const scanAll = () => {
-    for (const project of configStore.getProjects()) {
-      if (!project.enabled) continue
-      void projectKnowledgeService
-        .scan(project)
-        .catch((error) =>
-          console.error(`Scheduled document scan failed for ${project.name}:`, error)
-        )
-      void agentConversationService
-        .scan(project)
-        .catch((error) =>
-          console.error(`Scheduled conversation import failed for ${project.name}:`, error)
-        )
-    }
-  }
-  projectKnowledgeScanTimer = setInterval(scanAll, 15 * 60 * 1000)
 }
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
@@ -549,8 +462,6 @@ app.whenReady().then(async () => {
     configStore.getProjects().map((project) => project.id)
   )
   aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
-  projectKnowledgeService = new ProjectKnowledgeService(database)
-  agentConversationService = new AgentConversationService(database, () => configStore.getProjects())
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
@@ -565,92 +476,6 @@ app.whenReady().then(async () => {
     planningService,
     configStore,
     (project) => notifyHarnessState(project)
-  )
-  const { ImprovementReviewService } = await import('./services/improvement-review-service')
-  improvementReviewService = new ImprovementReviewService(
-    dataDir,
-    database,
-    () => configStore.get(),
-    (projectId) => {
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'improvementReview',
-        data: null
-      })
-    },
-    (project) => {
-      const harness = harnessService.getState(project)
-      return {
-        planning: {
-          goals: planningService
-            .listGoals(project.id)
-            .map(({ id, title, outcome, status, updatedAt }) => ({
-              id,
-              title,
-              outcome,
-              status,
-              updatedAt
-            })),
-          milestones: planningService
-            .listMilestones(project.id)
-            .map(({ id, name, outcome, status, targetDate, updatedAt }) => ({
-              id,
-              name,
-              outcome,
-              status,
-              targetDate,
-              updatedAt
-            })),
-          workItems: planningService
-            .listWorkItems(project.id)
-            .filter(
-              (item) =>
-                item.origin !== 'ai-approved' ||
-                !containsNexusSelfManagement({
-                  title: item.title,
-                  description: item.description,
-                  acceptanceCriteria: item.acceptanceCriteria
-                })
-            )
-            .map(
-              ({ id, title, description, status, priority, updatedAt, linkedHarnessTaskId }) => ({
-                id,
-                title,
-                description,
-                status,
-                priority,
-                updatedAt,
-                linkedHarnessTaskId
-              })
-            )
-        },
-        // Knowledge excerpts quote the project's own files and are supplied
-        // through the separate project-content callback below, so only a
-        // review the user explicitly asked for can send them.
-        knowledgeDocumentCount: database
-          .getProjectKnowledge(project.id)
-          .filter((item) => item.status !== 'rejected').length,
-        execution: {
-          activeSessions: harness.activeSessions.length,
-          reviewSessions: harness.reviewSessions.length,
-          queuedTasks: harness.taskQueue.filter((task) => task.status === 'pending').length,
-          unansweredQuestions: harness.questions.filter((question) => question.status === 'pending')
-            .length
-        }
-      }
-    },
-    (project) => ({
-      knowledge: database
-        .getProjectKnowledge(project.id)
-        .filter((item) => item.status !== 'rejected')
-        .map(({ relativePath, modifiedAt, status, feedback, content }) => ({
-          relativePath,
-          modifiedAt,
-          status,
-          feedback,
-          excerpt: content.slice(0, 1500)
-        }))
-    })
   )
   const { TaskReviewService } = await import('./services/task-review-service')
   taskReviewService = new TaskReviewService(
@@ -751,7 +576,6 @@ app.whenReady().then(async () => {
   mainWindow = createWindow()
   notificationService = new NotificationService(() => configStore.get(), mainWindow)
   startServices()
-  startProjectKnowledgeScanning()
 
   if (isSmokeTest) {
     console.log('NEXUS_READY')
@@ -771,8 +595,4 @@ app.on('window-all-closed', () => {
       app.quit()
     }
   })
-})
-
-app.on('before-quit', () => {
-  if (projectKnowledgeScanTimer) clearInterval(projectKnowledgeScanTimer)
 })

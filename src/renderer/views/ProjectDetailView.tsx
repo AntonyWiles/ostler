@@ -10,10 +10,6 @@ import { AgentTaskMenuState, CodeWorkspaceRoot, ProjectDetailTab } from './proje
 import { ProjectDetailTabsNav } from './project-detail/ProjectDetailTabsNav'
 import { OverviewPanel, OverviewRightColumn } from './project-detail/OverviewPanel'
 import { CodePanel } from './project-detail/CodePanel'
-import { KnowledgePanel } from './project-detail/KnowledgePanel'
-import { AgentConversationsPanel } from './project-detail/AgentConversationsPanel'
-import { InsightsPanel } from './project-detail/InsightsPanel'
-import { ActivityPanel } from './project-detail/ActivityPanel'
 import { AgentsPanel } from './project-detail/agents/AgentsPanel'
 import { AINextTasksModal } from './project-detail/agents/AINextTasksModal'
 import { ProjectTaskEditorModal } from './project-detail/agents/ProjectTaskEditorModal'
@@ -42,27 +38,13 @@ export function ProjectDetailView() {
     importHumanCheckoutIntoControl,
     harnessPort,
     setHarnessPort,
-    activities,
-    improvementReview,
-    setImprovementReview,
     planningMilestones,
     planningWorkItems,
     setPlanningWorkItems,
     projectBrief,
     setProjectBrief,
-    knowledge,
-    setKnowledge,
-    knowledgeIgnores,
-    setKnowledgeIgnores,
-    agentConversations,
-    setAgentConversations,
     harnessError,
     setHarnessError,
-    annotationDrafts,
-    setAnnotationDrafts,
-    conversationReportPromptDraft,
-    setConversationReportPromptDraft,
-    conversationReportPromptDirtyRef,
     planningLoadEpoch,
     loadProjectData
   } = useProjectDetailData(id)
@@ -128,21 +110,12 @@ export function ProjectDetailView() {
   const [codeWorkspaceRoot, setCodeWorkspaceRoot] = useState<CodeWorkspaceRoot | null>(null)
   const [activeReconciliationRoot, setActiveReconciliationRoot] =
     useState<CodeWorkspaceRoot | null>(null)
-  const [knowledgeBusy, setKnowledgeBusy] = useState(false)
-  const [knowledgeError, setKnowledgeError] = useState<string | null>(null)
   const [agentTaskMenu, setAgentTaskMenu] = useState<AgentTaskMenuState>(null)
   const [viewingAgentReportTask, setViewingAgentReportTask] = useState<HarnessTask | null>(null)
 
   const activeTab = useMemo<ProjectDetailTab>(() => {
     const requested = searchParams.get('tab')
-    if (
-      requested === 'overview' ||
-      requested === 'code' ||
-      requested === 'knowledge' ||
-      requested === 'conversations' ||
-      requested === 'insights' ||
-      requested === 'activity'
-    ) {
+    if (requested === 'overview' || requested === 'code') {
       return requested
     }
     if (requested === null) {
@@ -151,14 +124,7 @@ export function ProjectDetailView() {
       // defaulting to Agents.
       try {
         const remembered = id && localStorage.getItem(`nexus.lastTab.${id}`)
-        if (
-          remembered === 'overview' ||
-          remembered === 'code' ||
-          remembered === 'knowledge' ||
-          remembered === 'conversations' ||
-          remembered === 'insights' ||
-          remembered === 'activity'
-        ) {
+        if (remembered === 'overview' || remembered === 'code') {
           return remembered
         }
       } catch {
@@ -500,14 +466,7 @@ export function ProjectDetailView() {
 
   return (
     <div className="nexus-project-detail">
-      <ProjectDetailTabsNav
-        activeTab={activeTab}
-        selectTab={selectTab}
-        knowledge={knowledge}
-        agentConversations={agentConversations}
-        improvementReview={improvementReview}
-        activities={activities}
-      />
+      <ProjectDetailTabsNav activeTab={activeTab} selectTab={selectTab} />
 
       <div className={`nexus-project-detail-grid nexus-project-detail-grid--${activeTab}`}>
         {activeTab === 'overview' && (
@@ -519,9 +478,6 @@ export function ProjectDetailView() {
                 setProjectBrief={setProjectBrief}
                 gitState={gitState}
                 recentCommits={recentCommits}
-                knowledgeBusy={knowledgeBusy}
-                setKnowledgeBusy={setKnowledgeBusy}
-                setKnowledgeError={setKnowledgeError}
               />
             </div>
             <div className="nexus-project-detail-column">
@@ -599,55 +555,6 @@ export function ProjectDetailView() {
               onExitReconciliation={exitReconciliationWorkspace}
             />
           </div>
-        )}
-
-        {activeTab === 'knowledge' && (
-          <div className="nexus-project-detail-column">
-            <KnowledgePanel
-              id={id!}
-              knowledge={knowledge}
-              setKnowledge={setKnowledge}
-              knowledgeIgnores={knowledgeIgnores}
-              setKnowledgeIgnores={setKnowledgeIgnores}
-              knowledgeBusy={knowledgeBusy}
-              setKnowledgeBusy={setKnowledgeBusy}
-              knowledgeError={knowledgeError}
-              setKnowledgeError={setKnowledgeError}
-            />
-          </div>
-        )}
-
-        {activeTab === 'conversations' && (
-          <div className="nexus-project-detail-column">
-            <AgentConversationsPanel
-              id={id!}
-              project={project}
-              agentConversations={agentConversations}
-              setAgentConversations={setAgentConversations}
-              conversationReportPromptDraft={conversationReportPromptDraft}
-              setConversationReportPromptDraft={setConversationReportPromptDraft}
-              conversationReportPromptDirtyRef={conversationReportPromptDirtyRef}
-            />
-          </div>
-        )}
-
-        {activeTab === 'insights' && (
-          <div className="nexus-project-detail-column">
-            <InsightsPanel
-              project={project}
-              improvementReview={improvementReview}
-              setImprovementReview={setImprovementReview}
-              annotationDrafts={annotationDrafts}
-              setAnnotationDrafts={setAnnotationDrafts}
-              loadProjectData={loadProjectData}
-            />
-          </div>
-        )}
-
-        {activeTab === 'activity' && (
-          <>
-            <ActivityPanel project={project} activities={activities} />
-          </>
         )}
       </div>
 

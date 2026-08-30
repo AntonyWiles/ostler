@@ -1,8 +1,5 @@
 import type { AIProvider } from './ai-types'
-import {
-  DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
-  DEFAULT_NEXUS_AI_SYSTEM_PROMPT
-} from '../nexus-ai-prompts'
+import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { WatchedProject } from './project-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
@@ -17,7 +14,6 @@ export interface NexusConfig {
     maxTokens: number
     temperature: number
     systemPrompt: string
-    agentConversationReportPrompt: string
     /** Scheduled, read-only improvement reviews sourced only from Nexus user data. */
     improvementReviewEnabled: boolean
     improvementReviewIntervalMs: number
@@ -103,7 +99,6 @@ export const DEFAULT_CONFIG: NexusConfig = {
     // AI provider without the user asking for it, so it is opt-in.
     improvementReviewEnabled: false,
     improvementReviewIntervalMs: 15 * 60 * 1000,
-    agentConversationReportPrompt: DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
     systemPrompt: DEFAULT_NEXUS_AI_SYSTEM_PROMPT
   },
   watcher: {

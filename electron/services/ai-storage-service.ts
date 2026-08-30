@@ -8,8 +8,6 @@ import type {
   AIProjectBrief,
   AITaskSplitDraft,
   AIWorkItemImprovement,
-  ImprovementReview,
-  ImprovementTaskDraft,
   TaskReview,
   TaskStatusReviewDraft
 } from '@shared/nexus-api'
@@ -46,47 +44,6 @@ export class AIStorageService {
     const timestamp = new Date().toISOString()
     fs.appendFileSync(statusPath, `\n\n---\n\n## ${timestamp}\n\n${trimmed}\n`, 'utf8')
     return statusPath
-  }
-
-  readImprovementReview(projectId: string): ImprovementReview | null {
-    const reviewPath = this.improvementReviewPath(projectId)
-    if (!fs.existsSync(reviewPath)) return null
-    if (fs.lstatSync(reviewPath).isSymbolicLink()) {
-      throw new Error('AI storage file must not be a symbolic link')
-    }
-    return JSON.parse(fs.readFileSync(reviewPath, 'utf8')) as ImprovementReview
-  }
-
-  writeImprovementReview(projectId: string, review: ImprovementReview): void {
-    const reviewPath = this.improvementReviewPath(projectId)
-    if (fs.existsSync(reviewPath) && fs.lstatSync(reviewPath).isSymbolicLink()) {
-      throw new Error('AI storage file must not be a symbolic link')
-    }
-    const tempPath = this.resolveWithinRoot(path.dirname(reviewPath), 'latest.json.tmp')
-    if (fs.existsSync(tempPath) && fs.lstatSync(tempPath).isSymbolicLink()) {
-      throw new Error('AI storage file must not be a symbolic link')
-    }
-    fs.writeFileSync(tempPath, JSON.stringify(review, null, 2), 'utf8')
-    fs.renameSync(tempPath, reviewPath)
-  }
-
-  writeImprovementTaskDraft(draft: ImprovementTaskDraft): string {
-    this.validateProjectId(draft.projectId)
-    if (!/^[a-f0-9]{24}$/.test(draft.suggestionId)) {
-      throw new Error('Invalid improvement suggestion identifier')
-    }
-    const draftsDir = this.ensureDirectory('ai', 'task-drafts', draft.projectId)
-    const draftPath = this.resolveWithinRoot(draftsDir, `${draft.suggestionId}.json`)
-    if (fs.existsSync(draftPath) && fs.lstatSync(draftPath).isSymbolicLink()) {
-      throw new Error('AI storage file must not be a symbolic link')
-    }
-    const tempPath = this.resolveWithinRoot(draftsDir, `${draft.suggestionId}.json.tmp`)
-    if (fs.existsSync(tempPath) && fs.lstatSync(tempPath).isSymbolicLink()) {
-      throw new Error('AI storage file must not be a symbolic link')
-    }
-    fs.writeFileSync(tempPath, JSON.stringify(draft, null, 2), 'utf8')
-    fs.renameSync(tempPath, draftPath)
-    return draftPath
   }
 
   writePlanningDraft(draft: AIPlanningDraft): string {
@@ -347,12 +304,6 @@ export class AIStorageService {
     }
     const reviewsDir = this.ensureDirectory('ai', 'task-reviews', projectId)
     return this.resolveWithinRoot(reviewsDir, `${workItemId}.json`)
-  }
-
-  private improvementReviewPath(projectId: string): string {
-    this.validateProjectId(projectId)
-    const reviewsDir = this.ensureDirectory('ai', 'improvement-reviews', projectId)
-    return this.resolveWithinRoot(reviewsDir, 'latest.json')
   }
 
   private planningDraftPath(projectId: string, goalId: string): string {

@@ -22,19 +22,6 @@ describe('built-in AI / harness boundary', () => {
     expect(source).not.toContain("'harness'")
   })
 
-  it('keeps improvement reviews and task handoffs outside the harness control plane', () => {
-    const reviewSource = fs.readFileSync(
-      path.join(root, 'electron/services/improvement-review-service.ts'),
-      'utf8'
-    )
-    const mainSource = fs.readFileSync(path.join(root, 'electron/main.ts'), 'utf8')
-
-    expect(reviewSource).not.toContain('getHarnessEvents')
-    expect(reviewSource).not.toContain('HarnessService')
-    expect(mainSource).not.toContain('QUEUE_IMPROVEMENT_SUGGESTION')
-    expect(mainSource).not.toContain('harnessService.addTask(project, taskName, taskDescription)')
-  })
-
   it('keeps AI planning drafts outside the harness control plane', () => {
     const source = fs.readFileSync(
       path.join(root, 'electron/services/ai-planning-service.ts'),

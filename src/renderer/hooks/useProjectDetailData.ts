@@ -5,16 +5,10 @@ import {
   HarnessReport,
   HarnessProjectState,
   NexusWorkspaceComparison,
-  ImprovementReview,
-  WatchEvent,
   GitCommit,
   PlanningMilestone,
   PlanningWorkItem,
-  AIProjectBrief,
-  AgentConversationState,
-  ProjectKnowledgeState,
-  ProjectKnowledgeIgnore,
-  DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
+  AIProjectBrief
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 
@@ -31,22 +25,12 @@ export function useProjectDetailData(id: string | undefined) {
   )
   const [workspaceComparisonBusy, setWorkspaceComparisonBusy] = useState(false)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
-  const [activities, setActivities] = useState<WatchEvent[]>([])
-  const [improvementReview, setImprovementReview] = useState<ImprovementReview | null>(null)
   const [planningMilestones, setPlanningMilestones] = useState<PlanningMilestone[]>([])
   const [planningWorkItems, setPlanningWorkItems] = useState<PlanningWorkItem[]>([])
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
-  const [knowledge, setKnowledge] = useState<ProjectKnowledgeState | null>(null)
-  const [knowledgeIgnores, setKnowledgeIgnores] = useState<ProjectKnowledgeIgnore[]>([])
-  const [agentConversations, setAgentConversations] = useState<AgentConversationState | null>(null)
   const [harnessError, setHarnessError] = useState<string | null>(null)
-  const [annotationDrafts, setAnnotationDrafts] = useState<Record<string, string>>({})
-  const [conversationReportPromptDraft, setConversationReportPromptDraft] = useState(
-    DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
-  )
 
   const planningLoadEpoch = useRef(0)
-  const conversationReportPromptDirtyRef = useRef(false)
 
   const loadProjectData = useCallback(async () => {
     if (!id) return
@@ -73,24 +57,6 @@ export function useProjectDetailData(id: string | undefined) {
         setHarnessReport(reportRes.value)
       }
 
-      const eventsRes = await window.nexusAPI.getRecentEvents({ projectId: id, limit: 50 })
-      if (eventsRes.ok) {
-        setActivities(eventsRes.value)
-      }
-
-      const improvementRes = await window.nexusAPI.getImprovementReview(id)
-      if (improvementRes.ok) {
-        setImprovementReview(improvementRes.value)
-        setAnnotationDrafts(
-          Object.fromEntries(
-            (improvementRes.value?.suggestions || []).map((suggestion) => [
-              suggestion.id,
-              suggestion.annotation
-            ])
-          )
-        )
-      }
-
       const [milestonesRes, workItemsRes] = await Promise.all([
         window.nexusAPI.getPlanningMilestones(id),
         window.nexusAPI.getPlanningWorkItems(id)
@@ -102,36 +68,10 @@ export function useProjectDetailData(id: string | undefined) {
         setPlanningWorkItems(workItemsRes.value)
       }
 
-      if (
-        typeof window.nexusAPI.getAIProjectBrief === 'function' &&
-        typeof window.nexusAPI.getProjectKnowledge === 'function'
-      ) {
-        const [briefRes, knowledgeRes, ignoresRes] = await Promise.all([
-          window.nexusAPI.getAIProjectBrief(id),
-          window.nexusAPI.getProjectKnowledge(id),
-          typeof window.nexusAPI.getProjectKnowledgeIgnores === 'function'
-            ? window.nexusAPI.getProjectKnowledgeIgnores(id)
-            : Promise.resolve({ ok: true as const, value: [] })
-        ])
-        if (briefRes.ok) setProjectBrief(briefRes.value)
-        if (knowledgeRes.ok) setKnowledge(knowledgeRes.value)
-        if (ignoresRes.ok) setKnowledgeIgnores(ignoresRes.value)
-      }
-      if (typeof window.nexusAPI.getAgentConversations === 'function') {
-        const conversationsRes = await window.nexusAPI.getAgentConversations(id)
-        if (conversationsRes.ok) setAgentConversations(conversationsRes.value)
-      }
-
+      const briefRes = await window.nexusAPI.getAIProjectBrief(id)
+      if (briefRes.ok) setProjectBrief(briefRes.value)
       const configRes = await window.nexusAPI.getConfig()
-      if (configRes.ok) {
-        setHarnessPort(configRes.value.harness.port)
-        if (!conversationReportPromptDirtyRef.current) {
-          setConversationReportPromptDraft(
-            configRes.value.ai.agentConversationReportPrompt ||
-              DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
-          )
-        }
-      }
+      if (configRes.ok) setHarnessPort(configRes.value.harness.port)
     } catch (e) {
       console.error('Failed to load project details', e)
     }
@@ -220,29 +160,14 @@ export function useProjectDetailData(id: string | undefined) {
     setWorkspaceComparisonBusy,
     harnessPort,
     setHarnessPort,
-    activities,
-    setActivities,
-    improvementReview,
-    setImprovementReview,
     planningMilestones,
     setPlanningMilestones,
     planningWorkItems,
     setPlanningWorkItems,
     projectBrief,
     setProjectBrief,
-    knowledge,
-    setKnowledge,
-    knowledgeIgnores,
-    setKnowledgeIgnores,
-    agentConversations,
-    setAgentConversations,
     harnessError,
     setHarnessError,
-    annotationDrafts,
-    setAnnotationDrafts,
-    conversationReportPromptDraft,
-    setConversationReportPromptDraft,
-    conversationReportPromptDirtyRef,
     planningLoadEpoch,
     loadProjectData,
     refreshWorkspaceComparison,

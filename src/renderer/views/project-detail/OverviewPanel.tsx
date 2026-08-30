@@ -13,9 +13,6 @@ interface OverviewPanelProps {
   setProjectBrief: (brief: AIProjectBrief | null) => void
   gitState: GitProjectState | null
   recentCommits: GitCommit[]
-  knowledgeBusy: boolean
-  setKnowledgeBusy: (busy: boolean) => void
-  setKnowledgeError: (err: string | null) => void
 }
 
 export function OverviewPanel({
@@ -23,11 +20,10 @@ export function OverviewPanel({
   projectBrief,
   setProjectBrief,
   gitState,
-  recentCommits,
-  knowledgeBusy,
-  setKnowledgeBusy,
-  setKnowledgeError
+  recentCommits
 }: OverviewPanelProps) {
+  const [briefBusy, setBriefBusy] = useState(false)
+  const [briefError, setBriefError] = useState<string | null>(null)
   const [expandedCommit, setExpandedCommit] = useState<string | null>(null)
   const [diffTarget, setDiffTarget] = useState<{ commitHash: string; filePath: string } | null>(
     null
@@ -60,18 +56,18 @@ export function OverviewPanel({
             <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
           </div>
           <button
-            className={`btn btn-secondary btn-ai${knowledgeBusy ? ' busy' : ''}`}
-            disabled={knowledgeBusy}
+            className={`btn btn-secondary btn-ai${briefBusy ? ' busy' : ''}`}
+            disabled={briefBusy}
             onClick={async () => {
               if (!id) return
-              setKnowledgeBusy(true)
+              setBriefBusy(true)
               const result = await window.nexusAPI.generateAIProjectBrief(id)
               if (result.ok) setProjectBrief(result.value)
-              else setKnowledgeError(result.error)
-              setKnowledgeBusy(false)
+              else setBriefError(result.error)
+              setBriefBusy(false)
             }}
           >
-            {knowledgeBusy
+            {briefBusy
               ? projectBrief
                 ? 'Refreshing…'
                 : 'Generating…'
@@ -80,6 +76,11 @@ export function OverviewPanel({
                 : 'Generate summary'}
           </button>
         </div>
+        {briefError && (
+          <p className="nexus-project-detail-error" role="alert">
+            {briefError}
+          </p>
+        )}
         {projectBrief ? (
           <>
             <p>{projectBrief.summary}</p>

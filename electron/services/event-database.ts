@@ -14,8 +14,6 @@ import { ChatRepository } from './database/chat-repository'
 import { HarnessRepository, type HarnessEventRecord } from './database/harness-repository'
 import { WatchEventRepository } from './database/watch-event-repository'
 import { GitEventRepository } from './database/git-event-repository'
-import { KnowledgeRepository } from './database/knowledge-repository'
-import { ConversationRepository } from './database/conversation-repository'
 
 type HarnessEventRow = HarnessEventRecord
 
@@ -34,8 +32,6 @@ export class EventDatabase {
   private readonly harnessRepository: HarnessRepository
   private readonly watchEventRepository: WatchEventRepository
   private readonly gitEventRepository: GitEventRepository
-  private readonly knowledgeRepository: KnowledgeRepository
-  private readonly conversationRepository: ConversationRepository
 
   /**
    * Initializes the event database
@@ -50,8 +46,6 @@ export class EventDatabase {
     this.harnessRepository = new HarnessRepository(this.db)
     this.watchEventRepository = new WatchEventRepository(this.db)
     this.gitEventRepository = new GitEventRepository(this.db)
-    this.knowledgeRepository = new KnowledgeRepository(this.db)
-    this.conversationRepository = new ConversationRepository(this.db)
   }
 
   /**
@@ -242,49 +236,6 @@ export class EventDatabase {
     return this.harnessRepository.listTranscripts(projectId, limit)
   }
 
-  replaceProjectKnowledge: KnowledgeRepository['replaceProjectKnowledge'] = (...args) =>
-    this.knowledgeRepository.replaceProjectKnowledge(...args)
-  getProjectKnowledge: KnowledgeRepository['getProjectKnowledge'] = (...args) =>
-    this.knowledgeRepository.getProjectKnowledge(...args)
-  getProjectKnowledgeFolders: KnowledgeRepository['getProjectKnowledgeFolders'] = (...args) =>
-    this.knowledgeRepository.getProjectKnowledgeFolders(...args)
-  addProjectKnowledgeFolder: KnowledgeRepository['addProjectKnowledgeFolder'] = (...args) =>
-    this.knowledgeRepository.addProjectKnowledgeFolder(...args)
-  removeProjectKnowledgeFolder: KnowledgeRepository['removeProjectKnowledgeFolder'] = (...args) =>
-    this.knowledgeRepository.removeProjectKnowledgeFolder(...args)
-  clearProjectKnowledge: KnowledgeRepository['clearProjectKnowledge'] = (...args) =>
-    this.knowledgeRepository.clearProjectKnowledge(...args)
-  updateProjectKnowledge: KnowledgeRepository['updateProjectKnowledge'] = (...args) =>
-    this.knowledgeRepository.updateProjectKnowledge(...args)
-  getProjectKnowledgeIgnores: KnowledgeRepository['getProjectKnowledgeIgnores'] = (...args) =>
-    this.knowledgeRepository.getProjectKnowledgeIgnores(...args)
-  ignoreProjectKnowledgeFile: KnowledgeRepository['ignoreProjectKnowledgeFile'] = (...args) =>
-    this.knowledgeRepository.ignoreProjectKnowledgeFile(...args)
-  restoreProjectKnowledgeFile: KnowledgeRepository['restoreProjectKnowledgeFile'] = (...args) =>
-    this.knowledgeRepository.restoreProjectKnowledgeFile(...args)
-  getAgentConversationSources: ConversationRepository['getAgentConversationSources'] = (...args) =>
-    this.conversationRepository.getAgentConversationSources(...args)
-  addAgentConversationSource: ConversationRepository['addAgentConversationSource'] = (...args) =>
-    this.conversationRepository.addAgentConversationSource(...args)
-  removeAgentConversationSource: ConversationRepository['removeAgentConversationSource'] = (
-    ...args
-  ) => this.conversationRepository.removeAgentConversationSource(...args)
-  replaceAgentConversationsForSource: ConversationRepository['replaceAgentConversationsForSource'] =
-    (...args) => this.conversationRepository.replaceAgentConversationsForSource(...args)
-  getAgentConversations: ConversationRepository['getAgentConversations'] = (...args) =>
-    this.conversationRepository.getAgentConversations(...args)
-  saveAgentConversationReport: ConversationRepository['saveAgentConversationReport'] = (...args) =>
-    this.conversationRepository.saveAgentConversationReport(...args)
-  getAgentConversationReport: ConversationRepository['getAgentConversationReport'] = (...args) =>
-    this.conversationRepository.getAgentConversationReport(...args)
-  getAgentConversationReportHistory: ConversationRepository['getAgentConversationReportHistory'] = (
-    ...args
-  ) => this.conversationRepository.getAgentConversationReportHistory(...args)
-  deleteAgentConversationReport: ConversationRepository['deleteAgentConversationReport'] = (
-    ...args
-  ) => this.conversationRepository.deleteAgentConversationReport(...args)
-  saveAgentConversationReportAnnotation: ConversationRepository['saveAgentConversationReportAnnotation'] =
-    (...args) => this.conversationRepository.saveAgentConversationReportAnnotation(...args)
   insertWatchEvent(event: WatchEvent): void {
     this.watchEventRepository.insert(event)
   }

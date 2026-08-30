@@ -2,8 +2,6 @@ import type {
   AIConnectionTest,
   AIConversation,
   AIStreamChunk,
-  ImprovementReview,
-  ImprovementTaskDraft,
   SessionTranscriptEntry
 } from './ai-types'
 import type {
@@ -34,10 +32,6 @@ import type {
 import type {
   AIDecisionApproval,
   AIDecisionDraft,
-  AgentConversationImportResult,
-  AgentConversationReport,
-  AgentConversationReportAnnotation,
-  AgentConversationState,
   AIMasterPlanApproval,
   AIMasterPlanDraft,
   AINextTaskApproval,
@@ -54,7 +48,6 @@ import type {
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   HarnessTaskPlanningUpdate,
-  KnowledgeItemStatus,
   PlanningBlocker,
   PlanningBlockerWithWorkItem,
   PlanningDecision,
@@ -71,10 +64,6 @@ import type {
   PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
   TaskReview,
-  ProjectKnowledgeDocument,
-  ProjectKnowledgeIgnore,
-  ProjectKnowledgeScanResult,
-  ProjectKnowledgeState,
   TaskStatusReviewDraft,
   UpdatePlanningDecisionInput,
   UpdatePlanningBoardPresetInput,
@@ -175,10 +164,6 @@ export const IPC_CHANNELS = {
   DELETE_CONVERSATION: 'nexus:delete-conversation',
   SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
-  GET_IMPROVEMENT_REVIEW: 'nexus:get-improvement-review',
-  REFRESH_IMPROVEMENT_REVIEW: 'nexus:refresh-improvement-review',
-  ANNOTATE_IMPROVEMENT_SUGGESTION: 'nexus:annotate-improvement-suggestion',
-  PREPARE_IMPROVEMENT_TASK_DRAFT: 'nexus:prepare-improvement-task-draft',
 
   // Planning
   GET_PLANNING_GOALS: 'nexus:get-planning-goals',
@@ -218,24 +203,6 @@ export const IPC_CHANNELS = {
   REGENERATE_AI_PROJECT_BRIEF_ACTION: 'nexus:regenerate-ai-project-brief-action',
   RECORD_AI_PROJECT_BRIEF_ACTION_CREATION: 'nexus:record-ai-project-brief-action-creation',
   UNDO_AI_PROJECT_BRIEF_ACTION_CREATION: 'nexus:undo-ai-project-brief-action-creation',
-  GET_PROJECT_KNOWLEDGE: 'nexus:get-project-knowledge',
-  ADD_PROJECT_KNOWLEDGE_FOLDER: 'nexus:add-project-knowledge-folder',
-  REMOVE_PROJECT_KNOWLEDGE_FOLDER: 'nexus:remove-project-knowledge-folder',
-  CLEAR_PROJECT_KNOWLEDGE: 'nexus:clear-project-knowledge',
-  UPDATE_PROJECT_KNOWLEDGE: 'nexus:update-project-knowledge',
-  GENERATE_KNOWLEDGE_PROMPT: 'nexus:generate-knowledge-prompt',
-  REGENERATE_PROJECT_KNOWLEDGE: 'nexus:regenerate-project-knowledge',
-  GET_PROJECT_KNOWLEDGE_IGNORES: 'nexus:get-project-knowledge-ignores',
-  IGNORE_PROJECT_KNOWLEDGE_FILE: 'nexus:ignore-project-knowledge-file',
-  RESTORE_PROJECT_KNOWLEDGE_FILE: 'nexus:restore-project-knowledge-file',
-  GET_AGENT_CONVERSATIONS: 'nexus:get-agent-conversations',
-  ADD_AGENT_CONVERSATION_SOURCE: 'nexus:add-agent-conversation-source',
-  REMOVE_AGENT_CONVERSATION_SOURCE: 'nexus:remove-agent-conversation-source',
-  IMPORT_AGENT_CONVERSATIONS: 'nexus:import-agent-conversations',
-  GENERATE_AGENT_CONVERSATION_REPORT: 'nexus:generate-agent-conversation-report',
-  DELETE_AGENT_CONVERSATION_REPORT: 'nexus:delete-agent-conversation-report',
-  EXPORT_AGENT_CONVERSATION_REPORT: 'nexus:export-agent-conversation-report',
-  ANNOTATE_AGENT_CONVERSATION_REPORT: 'nexus:annotate-agent-conversation-report',
   IMPROVE_PLANNING_WORK_ITEM: 'nexus:improve-planning-work-item',
   DRAFT_AI_DECISION: 'nexus:draft-ai-decision',
   APPROVE_AI_DECISION: 'nexus:approve-ai-decision',
@@ -478,20 +445,6 @@ export interface NexusAPI {
   saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
   testAIConnection(): Promise<Result<AIConnectionTest>>
 
-  getImprovementReview(projectId: string): Promise<Result<ImprovementReview | null>>
-  refreshImprovementReview(projectId: string): Promise<Result<ImprovementReview>>
-  annotateImprovementSuggestion(
-    projectId: string,
-    suggestionId: string,
-    annotation: string
-  ): Promise<Result<ImprovementReview>>
-  prepareImprovementTaskDraft(
-    projectId: string,
-    suggestionId: string,
-    taskName: string,
-    taskDescription: string
-  ): Promise<Result<ImprovementTaskDraft>>
-
   // --- Planning ---
   getPlanningGoals(projectId: string): Promise<Result<PlanningGoal[]>>
   createPlanningGoal(
@@ -593,41 +546,6 @@ export interface NexusAPI {
     projectId: string,
     actionId: string
   ): Promise<Result<AIProjectBrief>>
-  getProjectKnowledge(projectId: string): Promise<Result<ProjectKnowledgeState>>
-  addProjectKnowledgeFolder(projectId: string): Promise<Result<ProjectKnowledgeScanResult | null>>
-  removeProjectKnowledgeFolder(projectId: string, folderPath: string): Promise<Result<void>>
-  clearProjectKnowledge(projectId: string): Promise<Result<void>>
-  updateProjectKnowledge(
-    projectId: string,
-    documentId: string,
-    updates: { status?: KnowledgeItemStatus; feedback?: string; content?: string }
-  ): Promise<Result<ProjectKnowledgeDocument>>
-  generateKnowledgePrompt(projectId: string, documentId: string): Promise<Result<string>>
-  regenerateProjectKnowledge(
-    projectId: string,
-    documentId: string,
-    instruction: string
-  ): Promise<Result<ProjectKnowledgeDocument>>
-  getProjectKnowledgeIgnores(projectId: string): Promise<Result<ProjectKnowledgeIgnore[]>>
-  ignoreProjectKnowledgeFile(
-    projectId: string,
-    documentId: string
-  ): Promise<Result<ProjectKnowledgeIgnore>>
-  restoreProjectKnowledgeFile(projectId: string, relativePath: string): Promise<Result<void>>
-  getAgentConversations(projectId: string): Promise<Result<AgentConversationState>>
-  addAgentConversationSource(
-    projectId: string
-  ): Promise<Result<AgentConversationImportResult | null>>
-  removeAgentConversationSource(projectId: string, folderPath: string): Promise<Result<void>>
-  importAgentConversations(projectId: string): Promise<Result<AgentConversationImportResult>>
-  generateAgentConversationReport(projectId: string): Promise<Result<AgentConversationReport>>
-  deleteAgentConversationReport(projectId: string, reportId: string): Promise<Result<void>>
-  exportAgentConversationReport(projectId: string, reportId: string): Promise<Result<string>>
-  annotateAgentConversationReport(
-    projectId: string,
-    reportId: string,
-    annotation: string
-  ): Promise<Result<AgentConversationReportAnnotation>>
   improvePlanningWorkItem(
     projectId: string,
     workItemId: string

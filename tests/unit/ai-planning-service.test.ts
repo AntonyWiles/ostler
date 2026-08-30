@@ -4,7 +4,6 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CONFIG,
-  type AgentConversation,
   type NexusConfig,
   type PlanningGoal,
   type PlanningWorkItem
@@ -90,68 +89,6 @@ afterEach(() => {
 })
 
 describe('AIPlanningService', () => {
-  it('accepts a plain-text or Markdown conversation report without JSON parsing', async () => {
-    chat.mockReturnValue(response('# Handoff report\n\n- The watcher needs review.'))
-    const service = createService()
-    const conversation: AgentConversation = {
-      id: 'conversation-one',
-      projectId: 'project-one',
-      sourcePath: 'C:\\sessions',
-      sourceFile: 'C:\\sessions\\session.jsonl',
-      provider: 'other',
-      title: 'Review the watcher',
-      content: '[user] Review the watcher.\n\n[assistant] The watcher needs review.',
-      messageCount: 2,
-      modifiedAt: 0,
-      importedAt: 0
-    }
-
-    const report = await service.generateAgentConversationReport('project-one', [conversation])
-
-    expect(report.summary).toBe('# Handoff report\n\n- The watcher needs review.')
-    expect(report.decisions).toEqual([])
-    expect(chat.mock.calls[0][0]).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          role: 'system',
-          content: expect.stringContaining('Prepare a concise engineering handoff report')
-        }),
-        expect.objectContaining({
-          role: 'user',
-          content: expect.stringContaining('Review the watcher')
-        })
-      ])
-    )
-  })
-
-  it('uses the saved report prompt as the system message', async () => {
-    chat.mockReturnValue(response('A tailored report.'))
-    const config = configured()
-    config.ai.agentConversationReportPrompt = 'Use a terse format and return a checklist.'
-    const service = createService(() => config)
-    const conversation: AgentConversation = {
-      id: 'conversation-two',
-      projectId: 'project-one',
-      sourcePath: 'C:\\sessions',
-      sourceFile: 'C:\\sessions\\session.jsonl',
-      provider: 'other',
-      title: 'Review the watcher',
-      content: '[assistant] The watcher needs review.',
-      messageCount: 1,
-      modifiedAt: 0,
-      importedAt: 0
-    }
-
-    await service.generateAgentConversationReport('project-one', [conversation])
-
-    const messages = chat.mock.calls[0][0]
-    expect(messages[0]).toEqual({
-      role: 'system',
-      content: 'Use a terse format and return a checklist.'
-    })
-    expect(messages[1].content).toContain('Review the watcher')
-  })
-
   it('generates exactly five next tasks from bounded database evidence and persists the draft', async () => {
     const suggestions = Array.from({ length: 5 }, (_, index) => ({
       title: `Next task ${index + 1}`,

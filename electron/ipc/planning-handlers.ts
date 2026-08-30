@@ -366,7 +366,6 @@ export function registerPlanningHandlers({
       .getHarnessEvents(projectId, 80)
       .filter((event) => event.timestamp >= since)
       .slice(0, 40)
-    const agentConversations = database.getAgentConversations(projectId, 12)
     const watchStats = database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
     return await aiPlanningService.generateNextTasks(
       projectId,
@@ -432,12 +431,6 @@ export function registerPlanningHandlers({
           eventType: event.event_type,
           agentTitle: event.agent_title.slice(0, 200),
           details: event.details.slice(0, 500)
-        })),
-        importedAgentConversations: agentConversations.map((conversation) => ({
-          provider: conversation.provider,
-          title: conversation.title,
-          source: conversation.sourceFile,
-          excerpt: conversation.content.slice(0, 3000)
         })),
         watchStats: {
           totalEvents: watchStats.totalEvents,
@@ -509,10 +502,6 @@ export function registerPlanningHandlers({
     const milestones = planningService.listMilestones(projectId)
     const workItems = planningService.listWorkItems(projectId)
     const harness = harnessService.getState(project)
-    const knowledge = database
-      .getProjectKnowledge(projectId)
-      .filter((item) => item.status !== 'rejected')
-    const agentConversations = database.getAgentConversations(projectId, 12)
     return await aiPlanningService.generateProjectBrief(projectId, project.name, {
       goals: goals.slice(0, 25).map(({ title, outcome, status }) => ({
         title,
@@ -538,19 +527,7 @@ export function registerPlanningHandlers({
         unansweredQuestions: harness.questions.filter((question) => question.status === 'pending')
           .length,
         workspaceCapacity: harness.workspaceCapacity
-      },
-      indexedDocuments: knowledge.slice(0, 40).map((item) => ({
-        source: item.relativePath,
-        reviewStatus: item.status,
-        humanFeedback: item.feedback,
-        excerpt: item.content.slice(0, 2500)
-      })),
-      importedAgentConversations: agentConversations.map((conversation) => ({
-        provider: conversation.provider,
-        title: conversation.title,
-        source: conversation.sourceFile,
-        excerpt: conversation.content.slice(0, 3000)
-      }))
+      }
     })
   })
   handleIpc(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, async (_event, projectId: string) => {

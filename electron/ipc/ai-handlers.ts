@@ -8,14 +8,12 @@ import {
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
 import type { EventDatabase } from '../services/event-database'
-import type { ImprovementReviewService } from '../services/improvement-review-service'
 import type { PlanningService } from '../services/planning-service'
 import type { TaskReviewService } from '../services/task-review-service'
 export interface AiHandlerDependencies {
   dataDir: string
   configStore: ConfigStore
   database: EventDatabase
-  improvementReviewService: ImprovementReviewService
   planningService: PlanningService
   taskReviewService: TaskReviewService
   getMainWindow(): BrowserWindow | null
@@ -34,7 +32,6 @@ export function registerAiHandlers({
   dataDir,
   configStore,
   database,
-  improvementReviewService,
   planningService,
   taskReviewService,
   getMainWindow,
@@ -102,40 +99,6 @@ export function registerAiHandlers({
     const result = await aiService.testConnection()
     return result
   })
-  // --- Scheduled AI improvement reviews ---
-  handleIpc(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, async (_event, projectId: string) => {
-    getProject(projectId)
-    return improvementReviewService.getReview(projectId)
-  })
-  handleIpc(IPC_CHANNELS.REFRESH_IMPROVEMENT_REVIEW, async (_event, projectId: string) => {
-    const project = getProject(projectId)
-    return await improvementReviewService.refresh(project, 'manual')
-  })
-  handleIpc(
-    IPC_CHANNELS.ANNOTATE_IMPROVEMENT_SUGGESTION,
-    async (_event, projectId: string, suggestionId: string, annotation: string) => {
-      getProject(projectId)
-      return improvementReviewService.annotate(projectId, suggestionId, annotation)
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.PREPARE_IMPROVEMENT_TASK_DRAFT,
-    async (
-      _event,
-      projectId: string,
-      suggestionId: string,
-      taskName: string,
-      taskDescription: string
-    ) => {
-      getProject(projectId)
-      return improvementReviewService.prepareTaskDraft(
-        projectId,
-        suggestionId,
-        taskName,
-        taskDescription
-      )
-    }
-  )
   // --- AI Task Review ---
   handleIpc(IPC_CHANNELS.TASK_REVIEW_GET, async (_event, workItemId: string) => {
     const item = planningService.getWorkItem(workItemId)

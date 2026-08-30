@@ -8,8 +8,6 @@ import {
   WatchedProject,
   ProjectAutoDispatchConfig,
   DEFAULT_CONFIG,
-  LEGACY_AGENT_CONVERSATION_EVIDENCE_SUFFIX,
-  LEGACY_AGENT_CONVERSATION_REPORT_PROMPT,
   normalizeHarnessCommitRules
 } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
@@ -112,17 +110,6 @@ export class ConfigStore {
 
       // Backfill harness tokens for projects saved before the harness HTTP API existed
       let needsSave = false
-      if (merged.ai.agentConversationReportPrompt === LEGACY_AGENT_CONVERSATION_REPORT_PROMPT) {
-        merged.ai.agentConversationReportPrompt = DEFAULT_CONFIG.ai.agentConversationReportPrompt
-        needsSave = true
-      } else if (
-        merged.ai.agentConversationReportPrompt.endsWith(LEGACY_AGENT_CONVERSATION_EVIDENCE_SUFFIX)
-      ) {
-        merged.ai.agentConversationReportPrompt = merged.ai.agentConversationReportPrompt
-          .slice(0, -LEGACY_AGENT_CONVERSATION_EVIDENCE_SUFFIX.length)
-          .trim()
-        needsSave = true
-      }
       for (const project of merged.projects) {
         if (!project.harnessToken) {
           project.harnessToken = randomBytes(24).toString('hex')

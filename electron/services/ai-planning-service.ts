@@ -9,8 +9,6 @@ import type {
   AIPlanTaskNode,
   AIProjectBrief,
   AIProjectBriefAction,
-  AgentConversation,
-  AgentConversationReport,
   AITaskSplitDraft,
   AIWorkItemImprovement,
   NexusConfig,
@@ -22,7 +20,6 @@ import type {
   TaskStatusReviewItem
 } from '@shared/nexus-api'
 import {
-  buildConversationEvidenceUserPrompt,
   buildDecisionDraftUserPrompt,
   buildGoalBreakdownUserPrompt,
   buildKnowledgeRewriteUserPrompt,
@@ -30,16 +27,13 @@ import {
   buildNextTasksUserPrompt,
   buildProjectBriefUserPrompt,
   buildRecommendationRevisionUserPrompt,
-  buildReportAnnotationUserPrompt,
   buildTaskSplitUserPrompt,
   buildTaskStatusReviewUserPrompt,
   buildWorkItemImprovementUserPrompt,
-  DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
   NEXUS_AI_COORDINATION_SYSTEM_PROMPT,
   NEXUS_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT,
   NEXUS_AI_PLANNING_SYSTEM_PROMPT,
   NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
-  NEXUS_AI_REPORT_ANNOTATION_SYSTEM_PROMPT,
   NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT
 } from '@shared/nexus-api'
 import { createProvider } from './ai-provider'
@@ -69,22 +63,6 @@ function parseDraft(response: string, kind: string): Record<string, unknown> {
 
 function planningPriority(value: unknown): PlanningPriority {
   return value === 'low' || value === 'high' || value === 'critical' ? value : 'medium'
-}
-
-function sanitizeAgentEvidence(text: string, projectName: string): string {
-  return text
-    .replace(/https?:\/\/[^\s"'`<>|]+/gi, '')
-    .replace(/[A-Za-z]:[\\/][^\s"'`<>|]+/g, (rawPath) => {
-      const trailing = rawPath.match(/[\]}'"`,.;:!?]+$/)?.[0] || ''
-      const core = trailing ? rawPath.slice(0, -trailing.length) : rawPath
-      const normalized = core.replace(/\\/g, '/')
-      const projectIndex = normalized.toLowerCase().indexOf(`/${projectName.toLowerCase()}/`)
-      if (projectIndex >= 0) {
-        return `${projectName}\\${normalized.slice(projectIndex + projectName.length + 2).replace(/\//g, '\\')}${trailing}`
-      }
-      const basename = normalized.split('/').filter(Boolean).pop() || ''
-      return `${basename}${trailing}`
-    })
 }
 
 /** Structured advisory planning only; deliberately has no harness dependency. */
@@ -327,91 +305,6 @@ export class AIPlanningService {
     })
     this.storage.writeProjectBrief(brief)
     return brief
-  }
-
-  async generateAgentConversationReport(
-    projectId: string,
-    conversations: AgentConversation[]
-  ): Promise<AgentConversationReport> {
-    const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    if (!conversations.length) throw new Error('Import at least one agent conversation first')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
-    const projectName =
-      config.projects.find((project) => project.id === projectId)?.name || 'project'
-    const evidence = conversations.slice(0, 30).map((conversation) => ({
-      source: conversation.sourceFile.split(/[\\/]/).pop() || 'session.jsonl',
-      provider: conversation.provider,
-      title: sanitizeAgentEvidence(conversation.title, projectName),
-      transcript: sanitizeAgentEvidence(conversation.content.slice(0, 12_000), projectName)
-    }))
-    const systemPrompt =
-      config.ai.agentConversationReportPrompt.trim() || DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
-    const evidencePrompt = buildConversationEvidenceUserPrompt(evidence)
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: evidencePrompt }
-      ],
-      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
-    ))
-      response += chunk
-    const reportText = response.trim()
-    if (!reportText) throw new Error('AI returned an empty conversation report')
-    return {
-      projectId,
-      generatedAt: new Date().toISOString(),
-      provider: config.ai.provider,
-      model,
-      sourceConversationCount: evidence.length,
-      summary: reportText,
-      decisions: [],
-      openQuestions: [],
-      suggestedTasks: [],
-      warnings: []
-    }
-  }
-
-  async annotateAgentConversationReport(
-    projectId: string,
-    report: AgentConversationReport,
-    annotation: string
-  ): Promise<string> {
-    const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const text = annotation.trim().slice(0, 8_000)
-    if (!text) throw new Error('Enter an annotation before sending it to the AI')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
-    const safeReport = {
-      summary: report.summary,
-      decisions: report.decisions,
-      openQuestions: report.openQuestions,
-      suggestedTasks: report.suggestedTasks,
-      warnings: report.warnings
-    }
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        {
-          role: 'system',
-          content: NEXUS_AI_REPORT_ANNOTATION_SYSTEM_PROMPT
-        },
-        {
-          role: 'user',
-          content: buildReportAnnotationUserPrompt(projectId, safeReport, text)
-        }
-      ],
-      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
-    ))
-      response += chunk
-    const trimmed = response.trim()
-    if (!trimmed) throw new Error('AI returned an empty annotation response')
-    return trimmed.slice(0, 8_000)
   }
 
   updateProjectBriefActionReview(

@@ -160,26 +160,6 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE, projectId, content),
   testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
 
-  getImprovementReview: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_IMPROVEMENT_REVIEW, projectId),
-  refreshImprovementReview: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.REFRESH_IMPROVEMENT_REVIEW, projectId),
-  annotateImprovementSuggestion: (projectId, suggestionId, annotation) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.ANNOTATE_IMPROVEMENT_SUGGESTION,
-      projectId,
-      suggestionId,
-      annotation
-    ),
-  prepareImprovementTaskDraft: (projectId, suggestionId, taskName, taskDescription) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.PREPARE_IMPROVEMENT_TASK_DRAFT,
-      projectId,
-      suggestionId,
-      taskName,
-      taskDescription
-    ),
-
   // --- AI Task Review ---
   getTaskReviews: (workItemId) => ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_GET, workItemId),
   refreshTaskReview: (projectId, workItemId) =>
@@ -284,52 +264,6 @@ const api: NexusAPI = {
     ),
   undoAIProjectBriefActionCreation: (projectId, actionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.UNDO_AI_PROJECT_BRIEF_ACTION_CREATION, projectId, actionId),
-  getProjectKnowledge: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE, projectId),
-  addProjectKnowledgeFolder: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT_KNOWLEDGE_FOLDER, projectId),
-  removeProjectKnowledgeFolder: (projectId, folderPath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT_KNOWLEDGE_FOLDER, projectId, folderPath),
-  clearProjectKnowledge: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.CLEAR_PROJECT_KNOWLEDGE, projectId),
-  updateProjectKnowledge: (projectId, documentId, updates) =>
-    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_KNOWLEDGE, projectId, documentId, updates),
-  generateKnowledgePrompt: (projectId, documentId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_KNOWLEDGE_PROMPT, projectId, documentId),
-  regenerateProjectKnowledge: (projectId, documentId, instruction) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.REGENERATE_PROJECT_KNOWLEDGE,
-      projectId,
-      documentId,
-      instruction
-    ),
-  getProjectKnowledgeIgnores: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_KNOWLEDGE_IGNORES, projectId),
-  ignoreProjectKnowledgeFile: (projectId, documentId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.IGNORE_PROJECT_KNOWLEDGE_FILE, projectId, documentId),
-  restoreProjectKnowledgeFile: (projectId, relativePath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PROJECT_KNOWLEDGE_FILE, projectId, relativePath),
-  getAgentConversations: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_AGENT_CONVERSATIONS, projectId),
-  addAgentConversationSource: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.ADD_AGENT_CONVERSATION_SOURCE, projectId),
-  removeAgentConversationSource: (projectId, folderPath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_AGENT_CONVERSATION_SOURCE, projectId, folderPath),
-  importAgentConversations: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.IMPORT_AGENT_CONVERSATIONS, projectId),
-  generateAgentConversationReport: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AGENT_CONVERSATION_REPORT, projectId),
-  deleteAgentConversationReport: (projectId, reportId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.DELETE_AGENT_CONVERSATION_REPORT, projectId, reportId),
-  exportAgentConversationReport: (projectId, reportId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_AGENT_CONVERSATION_REPORT, projectId, reportId),
-  annotateAgentConversationReport: (projectId, reportId, annotation) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.ANNOTATE_AGENT_CONVERSATION_REPORT,
-      projectId,
-      reportId,
-      annotation
-    ),
   improvePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM, projectId, workItemId),
   draftAIDecision: (projectId, workItemId) =>
