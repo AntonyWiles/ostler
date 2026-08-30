@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PlanningBlockerWithWorkItem, PlanningWorkItem } from '@shared/nexus-api'
+import { assertResult } from '../../../utils/unwrap-result'
 
 interface BlockersOverviewSectionProps {
   projectId: string
@@ -38,7 +39,7 @@ export function BlockersOverviewSection({
     setError(null)
     try {
       const result = await window.nexusAPI.resolveBlocker(blockerId, choice, '')
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setBlockers((current) => current.filter((blocker) => blocker.id !== blockerId))
     } catch (resolveError) {
       setError(resolveError instanceof Error ? resolveError.message : 'Failed to resolve blocker')

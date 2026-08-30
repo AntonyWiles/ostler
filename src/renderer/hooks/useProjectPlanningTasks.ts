@@ -9,6 +9,7 @@ import {
   WatchedProject
 } from '@shared/nexus-api'
 import { NextTaskReviewItem } from '../views/project-detail/types'
+import { assertResult } from '../utils/unwrap-result'
 
 interface UseProjectPlanningTasksParams {
   id: string | undefined
@@ -77,7 +78,7 @@ export function useProjectPlanningTasks({
     setPlanningTaskError(null)
     try {
       const result = await window.nexusAPI.updatePlanningWorkItem(task.id, updates)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setPlanningWorkItems((current) =>
         current.map((candidate) => (candidate.id === result.value.id ? result.value : candidate))
       )
@@ -114,7 +115,7 @@ export function useProjectPlanningTasks({
     setPlanningTaskNotice(null)
     try {
       const result = await window.nexusAPI.queuePlanningWorkItem(task.projectId, task.id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setPlanningWorkItems((current) =>
         current.map((candidate) =>
           candidate.id === result.value.workItem.id ? result.value.workItem : candidate
@@ -145,7 +146,7 @@ export function useProjectPlanningTasks({
     setPlanningTaskError(null)
     try {
       const result = await window.nexusAPI.deletePlanningWorkItem(task.id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setPlanningWorkItems((current) => current.filter((item) => item.id !== task.id))
       if (selectedPlanningTaskId === task.id) setSelectedPlanningTaskId(null)
     } catch (error) {
@@ -207,7 +208,7 @@ export function useProjectPlanningTasks({
     setNextTasksError(null)
     try {
       const result = await window.nexusAPI.generateAINextTasks(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setNextTasksDraft(result.value)
       setNextTaskReviews(
         result.value.suggestions.map((suggestion, suggestionIndex) => ({
@@ -256,7 +257,7 @@ export function useProjectPlanningTasks({
           status: item.status
         }))
       )
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await loadProjectData()
       setNextTasksDraft(null)
       setNextTaskReviews([])

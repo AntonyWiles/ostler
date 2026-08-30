@@ -37,6 +37,7 @@ export default defineConfig({
   },
   renderer: {
     root: '.',
+    publicDir: resolve('node_modules/monaco-editor/min'),
     build: {
       rollupOptions: {
         input: resolve('index.html')

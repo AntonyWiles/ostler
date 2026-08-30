@@ -1,5 +1,4 @@
 import Database from 'better-sqlite3'
-import { v4 as uuidv4 } from 'uuid'
 import * as fs from 'fs'
 import {
   WatchEvent,
@@ -8,76 +7,17 @@ import {
   GitCommit,
   AIConversation,
   AIMessage,
-  AgentConversation,
-  AgentConversationReportAnnotation,
-  AgentConversationReportHistory,
-  AgentConversationReport,
-  AgentConversationSource,
   SessionTranscript,
-  DatabaseStats,
-  FileCategory,
-  FileChangeType
+  DatabaseStats
 } from '@shared/nexus-api'
+import { ChatRepository } from './database/chat-repository'
+import { HarnessRepository, type HarnessEventRecord } from './database/harness-repository'
+import { WatchEventRepository } from './database/watch-event-repository'
+import { GitEventRepository } from './database/git-event-repository'
+import { KnowledgeRepository } from './database/knowledge-repository'
+import { ConversationRepository } from './database/conversation-repository'
 
-const ALL_CATEGORIES: FileCategory[] = [
-  'source',
-  'style',
-  'markup',
-  'config',
-  'documentation',
-  'build',
-  'test',
-  'media',
-  'dependency',
-  'other'
-]
-
-const ALL_TYPES: FileChangeType[] = ['add', 'change', 'unlink', 'addDir', 'unlinkDir']
-
-interface WatchEventRow {
-  id: string
-  project_id: string
-  timestamp: number
-  type: string
-  relative_path: string
-  extension: string
-  size_bytes: number | null
-  category: string
-}
-
-interface GitEventRow {
-  id: string
-  project_id: string
-  timestamp: number
-  hash: string
-  abbreviated_hash: string
-  author: string
-  message: string
-  body: string
-  date: string
-  files_changed: number
-  insertions: number
-  deletions: number
-  branch: string
-}
-
-interface HarnessEventRow {
-  id: string
-  project_id: string
-  timestamp: number
-  event_type: string
-  agent_session_id: string
-  agent_title: string
-  details: string
-}
-
-interface AIConversationRow {
-  id: string
-  timestamp: number
-  project_id: string | null
-  title: string
-  messages: string
-}
+type HarnessEventRow = HarnessEventRecord
 
 interface CountRow {
   count: number
@@ -90,6 +30,12 @@ interface MinTimeRow {
 export class EventDatabase {
   private db: Database.Database
   private dbPath: string
+  private readonly chatRepository: ChatRepository
+  private readonly harnessRepository: HarnessRepository
+  private readonly watchEventRepository: WatchEventRepository
+  private readonly gitEventRepository: GitEventRepository
+  private readonly knowledgeRepository: KnowledgeRepository
+  private readonly conversationRepository: ConversationRepository
 
   /**
    * Initializes the event database
@@ -100,6 +46,12 @@ export class EventDatabase {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.migrate()
+    this.chatRepository = new ChatRepository(this.db)
+    this.harnessRepository = new HarnessRepository(this.db)
+    this.watchEventRepository = new WatchEventRepository(this.db)
+    this.gitEventRepository = new GitEventRepository(this.db)
+    this.knowledgeRepository = new KnowledgeRepository(this.db)
+    this.conversationRepository = new ConversationRepository(this.db)
   }
 
   /**
@@ -279,751 +231,82 @@ export class EventDatabase {
   }
 
   insertSessionTranscript(transcript: SessionTranscript): void {
-    this.db
-      .prepare(
-        'INSERT INTO session_transcripts (id, project_id, session_id, received_at, entries) VALUES (?, ?, ?, ?, ?)'
-      )
-      .run(
-        uuidv4(),
-        transcript.projectId,
-        transcript.sessionId,
-        Date.parse(transcript.receivedAt),
-        JSON.stringify(transcript.entries)
-      )
+    this.harnessRepository.insertTranscript(transcript)
   }
 
   getSessionTranscript(projectId: string, sessionId: string): SessionTranscript | null {
-    const row = this.db
-      .prepare(
-        'SELECT project_id, session_id, received_at, entries FROM session_transcripts WHERE project_id = ? AND session_id = ? ORDER BY received_at DESC LIMIT 1'
-      )
-      .get(projectId, sessionId) as
-      | {
-          project_id: string
-          session_id: string
-          received_at: number
-          entries: string
-        }
-      | undefined
-
-    if (!row) return null
-    try {
-      const entries = JSON.parse(row.entries) as SessionTranscript['entries']
-      return {
-        projectId: row.project_id,
-        sessionId: row.session_id,
-        receivedAt: new Date(row.received_at).toISOString(),
-        entries
-      }
-    } catch {
-      return null
-    }
+    return this.harnessRepository.getTranscript(projectId, sessionId)
   }
 
   getRecentSessionTranscripts(projectId: string, limit = 20): SessionTranscript[] {
-    const rows = this.db
-      .prepare(
-        'SELECT project_id, session_id, received_at, entries FROM session_transcripts WHERE project_id = ? ORDER BY received_at DESC LIMIT ?'
-      )
-      .all(projectId, limit) as {
-      project_id: string
-      session_id: string
-      received_at: number
-      entries: string
-    }[]
-    return rows.flatMap((row) => {
-      try {
-        const entries = JSON.parse(row.entries) as SessionTranscript['entries']
-        return [
-          {
-            projectId: row.project_id,
-            sessionId: row.session_id,
-            receivedAt: new Date(row.received_at).toISOString(),
-            entries
-          }
-        ]
-      } catch {
-        return []
-      }
-    })
+    return this.harnessRepository.listTranscripts(projectId, limit)
   }
 
-  replaceProjectKnowledge(
-    projectId: string,
-    documents: import('@shared/nexus-api').ProjectKnowledgeDocument[]
-  ): void {
-    const upsert = this.db.prepare(`INSERT INTO project_knowledge
-      (id, project_id, relative_path, extension, title, content, size_bytes, modified_at, indexed_at, status, feedback)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(project_id, relative_path) DO UPDATE SET extension=excluded.extension, title=excluded.title,
-      content=excluded.content, size_bytes=excluded.size_bytes, modified_at=excluded.modified_at, indexed_at=excluded.indexed_at`)
-    this.db.transaction(() => {
-      this.db.prepare('DELETE FROM project_knowledge WHERE project_id = ?').run(projectId)
-      for (const item of documents)
-        upsert.run(
-          item.id,
-          projectId,
-          item.relativePath,
-          item.extension,
-          item.title,
-          item.content,
-          item.sizeBytes,
-          item.modifiedAt,
-          item.indexedAt,
-          item.status,
-          item.feedback
-        )
-    })()
-  }
-
-  getProjectKnowledge(projectId: string): import('@shared/nexus-api').ProjectKnowledgeDocument[] {
-    const rows = this.db
-      .prepare('SELECT * FROM project_knowledge WHERE project_id = ? ORDER BY relative_path')
-      .all(projectId) as Record<string, unknown>[]
-    return rows.map((row) => ({
-      id: String(row.id),
-      projectId: String(row.project_id),
-      relativePath: String(row.relative_path),
-      extension: String(row.extension),
-      title: String(row.title),
-      content: String(row.content),
-      sizeBytes: Number(row.size_bytes),
-      modifiedAt: Number(row.modified_at),
-      indexedAt: Number(row.indexed_at),
-      status: String(row.status) as import('@shared/nexus-api').KnowledgeItemStatus,
-      feedback: String(row.feedback)
-    }))
-  }
-
-  getProjectKnowledgeFolders(
-    projectId: string
-  ): import('@shared/nexus-api').ProjectKnowledgeFolder[] {
-    const rows = this.db
-      .prepare(
-        'SELECT project_id, path, added_at FROM project_knowledge_folders WHERE project_id = ? ORDER BY path'
-      )
-      .all(projectId) as { project_id: string; path: string; added_at: number }[]
-    return rows.map((row) => ({ projectId: row.project_id, path: row.path, addedAt: row.added_at }))
-  }
-
-  addProjectKnowledgeFolder(projectId: string, folderPath: string): void {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO project_knowledge_folders (project_id, path, added_at) VALUES (?, ?, ?)'
-      )
-      .run(projectId, folderPath, Date.now())
-  }
-
-  removeProjectKnowledgeFolder(projectId: string, folderPath: string): void {
-    this.db
-      .prepare('DELETE FROM project_knowledge_folders WHERE project_id = ? AND path = ?')
-      .run(projectId, folderPath)
-  }
-
-  clearProjectKnowledge(projectId: string): void {
-    this.db.transaction(() => {
-      this.db.prepare('DELETE FROM project_knowledge WHERE project_id = ?').run(projectId)
-      this.db.prepare('DELETE FROM project_knowledge_ignores WHERE project_id = ?').run(projectId)
-      this.db.prepare('DELETE FROM project_knowledge_folders WHERE project_id = ?').run(projectId)
-    })()
-  }
-
-  updateProjectKnowledge(
-    projectId: string,
-    documentId: string,
-    updates: {
-      status?: import('@shared/nexus-api').KnowledgeItemStatus
-      feedback?: string
-      content?: string
-    }
-  ): import('@shared/nexus-api').ProjectKnowledgeDocument {
-    const current = this.getProjectKnowledge(projectId).find((item) => item.id === documentId)
-    if (!current) throw new Error('Knowledge document not found')
-    const next = { ...current, ...updates }
-    this.db
-      .prepare(
-        'UPDATE project_knowledge SET status = ?, feedback = ?, content = ? WHERE id = ? AND project_id = ?'
-      )
-      .run(next.status, next.feedback, next.content, documentId, projectId)
-    return next
-  }
-
-  getProjectKnowledgeIgnores(
-    projectId: string
-  ): import('@shared/nexus-api').ProjectKnowledgeIgnore[] {
-    const rows = this.db
-      .prepare(
-        'SELECT project_id, relative_path, ignored_at FROM project_knowledge_ignores WHERE project_id = ? ORDER BY relative_path'
-      )
-      .all(projectId) as { project_id: string; relative_path: string; ignored_at: number }[]
-    return rows.map((row) => ({
-      projectId: row.project_id,
-      relativePath: row.relative_path,
-      ignoredAt: row.ignored_at
-    }))
-  }
-
-  ignoreProjectKnowledgeFile(
-    projectId: string,
-    documentId: string
-  ): import('@shared/nexus-api').ProjectKnowledgeIgnore {
-    const document = this.getProjectKnowledge(projectId).find((item) => item.id === documentId)
-    if (!document) throw new Error('Knowledge document not found')
-    const ignoredAt = Date.now()
-    this.db.transaction(() => {
-      this.db
-        .prepare(
-          'INSERT OR REPLACE INTO project_knowledge_ignores (project_id, relative_path, ignored_at) VALUES (?, ?, ?)'
-        )
-        .run(projectId, document.relativePath, ignoredAt)
-      this.db
-        .prepare('DELETE FROM project_knowledge WHERE project_id = ? AND id = ?')
-        .run(projectId, documentId)
-    })()
-    return { projectId, relativePath: document.relativePath, ignoredAt }
-  }
-
-  restoreProjectKnowledgeFile(projectId: string, relativePath: string): void {
-    this.db
-      .prepare('DELETE FROM project_knowledge_ignores WHERE project_id = ? AND relative_path = ?')
-      .run(projectId, relativePath)
-  }
-
-  getAgentConversationSources(projectId: string): AgentConversationSource[] {
-    return (
-      this.db
-        .prepare(
-          'SELECT project_id, path, added_at, last_imported_at FROM agent_conversation_sources WHERE project_id = ? ORDER BY path'
-        )
-        .all(projectId) as {
-        project_id: string
-        path: string
-        added_at: number
-        last_imported_at: number | null
-      }[]
-    ).map((row) => ({
-      projectId: row.project_id,
-      path: row.path,
-      addedAt: row.added_at,
-      lastImportedAt: row.last_imported_at
-    }))
-  }
-
-  addAgentConversationSource(projectId: string, folderPath: string): void {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO agent_conversation_sources (project_id, path, added_at) VALUES (?, ?, ?)'
-      )
-      .run(projectId, folderPath, Date.now())
-  }
-
-  removeAgentConversationSource(projectId: string, folderPath: string): void {
-    this.db.transaction(() => {
-      this.db
-        .prepare('DELETE FROM agent_conversation_sources WHERE project_id = ? AND path = ?')
-        .run(projectId, folderPath)
-      this.db
-        .prepare('DELETE FROM agent_conversations WHERE project_id = ? AND source_path = ?')
-        .run(projectId, folderPath)
-    })()
-  }
-
-  replaceAgentConversationsForSource(
-    projectId: string,
-    sourcePath: string,
-    conversations: AgentConversation[]
-  ): void {
-    this.db.transaction(() => {
-      this.db
-        .prepare('DELETE FROM agent_conversations WHERE project_id = ? AND source_path = ?')
-        .run(projectId, sourcePath)
-      const insert = this.db.prepare(`
-        INSERT INTO agent_conversations
-          (id, project_id, source_path, source_file, provider, title, content, message_count, modified_at, imported_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      for (const conversation of conversations) {
-        insert.run(
-          conversation.id,
-          conversation.projectId,
-          conversation.sourcePath,
-          conversation.sourceFile,
-          conversation.provider,
-          conversation.title,
-          conversation.content,
-          conversation.messageCount,
-          conversation.modifiedAt,
-          conversation.importedAt
-        )
-      }
-      this.db
-        .prepare(
-          'UPDATE agent_conversation_sources SET last_imported_at = ? WHERE project_id = ? AND path = ?'
-        )
-        .run(Date.now(), projectId, sourcePath)
-    })()
-  }
-
-  getAgentConversations(projectId: string, limit = 100): AgentConversation[] {
-    const rows = this.db
-      .prepare(
-        'SELECT * FROM agent_conversations WHERE project_id = ? ORDER BY modified_at DESC LIMIT ?'
-      )
-      .all(projectId, limit) as Record<string, unknown>[]
-    return rows.map((row) => ({
-      id: String(row.id),
-      projectId: String(row.project_id),
-      sourcePath: String(row.source_path),
-      sourceFile: String(row.source_file),
-      provider: String(row.provider) as AgentConversation['provider'],
-      title: String(row.title),
-      content: String(row.content),
-      messageCount: Number(row.message_count),
-      modifiedAt: Number(row.modified_at),
-      importedAt: Number(row.imported_at)
-    }))
-  }
-
-  saveAgentConversationReport(report: AgentConversationReport): AgentConversationReport {
-    const savedReport: AgentConversationReport = {
-      ...report,
-      reportId: report.reportId || uuidv4()
-    }
-    const generatedAt = Date.parse(savedReport.generatedAt) || Date.now()
-    this.db.transaction(() => {
-      this.db
-        .prepare(
-          'INSERT OR REPLACE INTO agent_conversation_reports (project_id, report, generated_at) VALUES (?, ?, ?)'
-        )
-        .run(savedReport.projectId, JSON.stringify(savedReport), generatedAt)
-      this.db
-        .prepare(
-          'INSERT OR REPLACE INTO agent_conversation_report_history (id, project_id, report, generated_at) VALUES (?, ?, ?, ?)'
-        )
-        .run(savedReport.reportId, savedReport.projectId, JSON.stringify(savedReport), generatedAt)
-    })()
-    return savedReport
-  }
-
-  getAgentConversationReport(projectId: string): AgentConversationReport | null {
-    const row = this.db
-      .prepare('SELECT report FROM agent_conversation_reports WHERE project_id = ?')
-      .get(projectId) as { report: string } | undefined
-    if (!row) return null
-    try {
-      return JSON.parse(row.report) as AgentConversationReport
-    } catch {
-      return null
-    }
-  }
-
-  getAgentConversationReportHistory(
-    projectId: string,
-    limit = 50
-  ): AgentConversationReportHistory[] {
-    const rows = this.db
-      .prepare(
-        'SELECT id, report FROM agent_conversation_report_history WHERE project_id = ? ORDER BY generated_at DESC LIMIT ?'
-      )
-      .all(projectId, limit) as { id: string; report: string }[]
-    return rows.flatMap((row) => {
-      try {
-        const report = { ...(JSON.parse(row.report) as AgentConversationReport), reportId: row.id }
-        const annotations = this.getAgentConversationReportAnnotations(row.id, projectId)
-        return [{ report, annotations }]
-      } catch {
-        return []
-      }
-    })
-  }
-
-  deleteAgentConversationReport(projectId: string, reportId: string): void {
-    const report = this.db
-      .prepare('SELECT id FROM agent_conversation_report_history WHERE id = ? AND project_id = ?')
-      .get(reportId, projectId) as { id: string } | undefined
-    if (!report) throw new Error('Conversation report was not found for this project')
-
-    this.db.transaction(() => {
-      this.db
-        .prepare(
-          'DELETE FROM agent_conversation_report_annotations WHERE report_id = ? AND project_id = ?'
-        )
-        .run(reportId, projectId)
-      this.db
-        .prepare('DELETE FROM agent_conversation_report_history WHERE id = ? AND project_id = ?')
-        .run(reportId, projectId)
-
-      const latest = this.db
-        .prepare(
-          'SELECT report FROM agent_conversation_report_history WHERE project_id = ? ORDER BY generated_at DESC LIMIT 1'
-        )
-        .get(projectId) as { report: string } | undefined
-      if (latest) {
-        const generatedAt = (() => {
-          try {
-            return Date.parse((JSON.parse(latest.report) as AgentConversationReport).generatedAt)
-          } catch {
-            return Date.now()
-          }
-        })()
-        this.db
-          .prepare(
-            'INSERT OR REPLACE INTO agent_conversation_reports (project_id, report, generated_at) VALUES (?, ?, ?)'
-          )
-          .run(projectId, latest.report, Number.isFinite(generatedAt) ? generatedAt : Date.now())
-      } else {
-        this.db
-          .prepare('DELETE FROM agent_conversation_reports WHERE project_id = ?')
-          .run(projectId)
-      }
-    })()
-  }
-
-  private getAgentConversationReportAnnotations(
-    reportId: string,
-    projectId: string
-  ): AgentConversationReportAnnotation[] {
-    const rows = this.db
-      .prepare(
-        'SELECT id, report_id, project_id, annotation, ai_response, created_at FROM agent_conversation_report_annotations WHERE report_id = ? AND project_id = ? ORDER BY created_at ASC'
-      )
-      .all(reportId, projectId) as {
-      id: string
-      report_id: string
-      project_id: string
-      annotation: string
-      ai_response: string | null
-      created_at: number
-    }[]
-    return rows.map((row) => ({
-      id: row.id,
-      reportId: row.report_id,
-      projectId: row.project_id,
-      createdAt: new Date(row.created_at).toISOString(),
-      text: row.annotation,
-      aiResponse: row.ai_response
-    }))
-  }
-
-  saveAgentConversationReportAnnotation(
-    projectId: string,
-    reportId: string,
-    text: string,
-    aiResponse: string | null
-  ): AgentConversationReportAnnotation {
-    const report = this.db
-      .prepare('SELECT id FROM agent_conversation_report_history WHERE id = ? AND project_id = ?')
-      .get(reportId, projectId) as { id: string } | undefined
-    if (!report) throw new Error('Conversation report was not found for this project')
-    const annotation: AgentConversationReportAnnotation = {
-      id: uuidv4(),
-      reportId,
-      projectId,
-      createdAt: new Date().toISOString(),
-      text,
-      aiResponse
-    }
-    this.db
-      .prepare(
-        'INSERT INTO agent_conversation_report_annotations (id, report_id, project_id, annotation, ai_response, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        annotation.id,
-        annotation.reportId,
-        annotation.projectId,
-        annotation.text,
-        annotation.aiResponse,
-        Date.parse(annotation.createdAt)
-      )
-    return annotation
-  }
-
-  /**
-   * Inserts a file system watch event
-   */
+  replaceProjectKnowledge: KnowledgeRepository['replaceProjectKnowledge'] = (...args) =>
+    this.knowledgeRepository.replaceProjectKnowledge(...args)
+  getProjectKnowledge: KnowledgeRepository['getProjectKnowledge'] = (...args) =>
+    this.knowledgeRepository.getProjectKnowledge(...args)
+  getProjectKnowledgeFolders: KnowledgeRepository['getProjectKnowledgeFolders'] = (...args) =>
+    this.knowledgeRepository.getProjectKnowledgeFolders(...args)
+  addProjectKnowledgeFolder: KnowledgeRepository['addProjectKnowledgeFolder'] = (...args) =>
+    this.knowledgeRepository.addProjectKnowledgeFolder(...args)
+  removeProjectKnowledgeFolder: KnowledgeRepository['removeProjectKnowledgeFolder'] = (...args) =>
+    this.knowledgeRepository.removeProjectKnowledgeFolder(...args)
+  clearProjectKnowledge: KnowledgeRepository['clearProjectKnowledge'] = (...args) =>
+    this.knowledgeRepository.clearProjectKnowledge(...args)
+  updateProjectKnowledge: KnowledgeRepository['updateProjectKnowledge'] = (...args) =>
+    this.knowledgeRepository.updateProjectKnowledge(...args)
+  getProjectKnowledgeIgnores: KnowledgeRepository['getProjectKnowledgeIgnores'] = (...args) =>
+    this.knowledgeRepository.getProjectKnowledgeIgnores(...args)
+  ignoreProjectKnowledgeFile: KnowledgeRepository['ignoreProjectKnowledgeFile'] = (...args) =>
+    this.knowledgeRepository.ignoreProjectKnowledgeFile(...args)
+  restoreProjectKnowledgeFile: KnowledgeRepository['restoreProjectKnowledgeFile'] = (...args) =>
+    this.knowledgeRepository.restoreProjectKnowledgeFile(...args)
+  getAgentConversationSources: ConversationRepository['getAgentConversationSources'] = (...args) =>
+    this.conversationRepository.getAgentConversationSources(...args)
+  addAgentConversationSource: ConversationRepository['addAgentConversationSource'] = (...args) =>
+    this.conversationRepository.addAgentConversationSource(...args)
+  removeAgentConversationSource: ConversationRepository['removeAgentConversationSource'] = (
+    ...args
+  ) => this.conversationRepository.removeAgentConversationSource(...args)
+  replaceAgentConversationsForSource: ConversationRepository['replaceAgentConversationsForSource'] =
+    (...args) => this.conversationRepository.replaceAgentConversationsForSource(...args)
+  getAgentConversations: ConversationRepository['getAgentConversations'] = (...args) =>
+    this.conversationRepository.getAgentConversations(...args)
+  saveAgentConversationReport: ConversationRepository['saveAgentConversationReport'] = (...args) =>
+    this.conversationRepository.saveAgentConversationReport(...args)
+  getAgentConversationReport: ConversationRepository['getAgentConversationReport'] = (...args) =>
+    this.conversationRepository.getAgentConversationReport(...args)
+  getAgentConversationReportHistory: ConversationRepository['getAgentConversationReportHistory'] = (
+    ...args
+  ) => this.conversationRepository.getAgentConversationReportHistory(...args)
+  deleteAgentConversationReport: ConversationRepository['deleteAgentConversationReport'] = (
+    ...args
+  ) => this.conversationRepository.deleteAgentConversationReport(...args)
+  saveAgentConversationReportAnnotation: ConversationRepository['saveAgentConversationReportAnnotation'] =
+    (...args) => this.conversationRepository.saveAgentConversationReportAnnotation(...args)
   insertWatchEvent(event: WatchEvent): void {
-    try {
-      const stmt = this.db.prepare(`
-        INSERT INTO watch_events (id, project_id, timestamp, type, relative_path, extension, size_bytes, category)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      stmt.run(
-        event.id,
-        event.projectId,
-        event.timestamp,
-        event.type,
-        event.relativePath,
-        event.extension || '',
-        event.sizeBytes || null,
-        event.category
-      )
-    } catch (error) {
-      console.error('Failed to insert watch event:', error)
-    }
+    this.watchEventRepository.insert(event)
   }
 
-  /**
-   * Retrieves recent watch events based on query parameters
-   */
   getRecentEvents(query: EventQuery): WatchEvent[] {
-    try {
-      const conditions: string[] = []
-      const params: (string | number)[] = []
-
-      if (query.projectId) {
-        conditions.push('project_id = ?')
-        params.push(query.projectId)
-      }
-      if (query.category) {
-        conditions.push('category = ?')
-        params.push(query.category)
-      }
-      if (query.type) {
-        conditions.push('type = ?')
-        params.push(query.type)
-      }
-      if (query.since) {
-        conditions.push('timestamp >= ?')
-        params.push(query.since)
-      }
-      if (query.until) {
-        conditions.push('timestamp <= ?')
-        params.push(query.until)
-      }
-      if (query.search) {
-        conditions.push('relative_path LIKE ?')
-        params.push(`%${query.search}%`)
-      }
-
-      let sql = 'SELECT * FROM watch_events'
-      if (conditions.length > 0) {
-        sql += ' WHERE ' + conditions.join(' AND ')
-      }
-
-      sql += ' ORDER BY timestamp DESC'
-
-      if (query.limit) {
-        sql += ' LIMIT ?'
-        params.push(query.limit)
-        if (query.offset) {
-          sql += ' OFFSET ?'
-          params.push(query.offset)
-        }
-      } else {
-        sql += ' LIMIT 100'
-      }
-
-      const stmt = this.db.prepare(sql)
-      const rows = stmt.all(...params) as WatchEventRow[]
-
-      return rows.map((row) => ({
-        id: row.id,
-        projectId: row.project_id,
-        timestamp: row.timestamp,
-        type: row.type as FileChangeType,
-        relativePath: row.relative_path,
-        extension: row.extension,
-        sizeBytes: row.size_bytes,
-        category: row.category as FileCategory
-      }))
-    } catch (error) {
-      console.error('Failed to get recent events:', error)
-      return []
-    }
+    return this.watchEventRepository.list(query)
   }
 
-  /**
-   * Gets aggregated statistics for file events within a time window
-   */
   getEventStats(projectId: string, windowMs: number): EventStats {
-    const defaultStats: EventStats = {
-      totalEvents: 0,
-      eventsByCategory: ALL_CATEGORIES.reduce(
-        (acc, cat) => {
-          acc[cat] = 0
-          return acc
-        },
-        {} as Record<FileCategory, number>
-      ),
-      eventsByType: ALL_TYPES.reduce(
-        (acc, type) => {
-          acc[type] = 0
-          return acc
-        },
-        {} as Record<FileChangeType, number>
-      ),
-      hotFiles: [],
-      eventsPerHour: []
-    }
-
-    try {
-      const now = Date.now()
-      const since = now - windowMs
-
-      // Category breakdown
-      const catStmt = this.db.prepare(`
-        SELECT category, COUNT(*) as count
-        FROM watch_events
-        WHERE project_id = ? AND timestamp >= ?
-        GROUP BY category
-      `)
-      const catRows = catStmt.all(projectId, since) as { category: string; count: number }[]
-      const eventsByCategory = { ...defaultStats.eventsByCategory }
-      let totalEvents = 0
-      for (const row of catRows) {
-        if (row.category in eventsByCategory) {
-          eventsByCategory[row.category as FileCategory] = row.count
-        }
-        totalEvents += row.count
-      }
-
-      // Type breakdown
-      const typeStmt = this.db.prepare(`
-        SELECT type, COUNT(*) as count
-        FROM watch_events
-        WHERE project_id = ? AND timestamp >= ?
-        GROUP BY type
-      `)
-      const typeRows = typeStmt.all(projectId, since) as { type: string; count: number }[]
-      const eventsByType = { ...defaultStats.eventsByType }
-      for (const row of typeRows) {
-        if (row.type in eventsByType) {
-          eventsByType[row.type as FileChangeType] = row.count
-        }
-      }
-
-      // Hot files
-      const hotStmt = this.db.prepare(`
-        SELECT relative_path as path, COUNT(*) as count
-        FROM watch_events
-        WHERE project_id = ? AND timestamp >= ?
-        GROUP BY relative_path
-        ORDER BY count DESC
-        LIMIT 10
-      `)
-      const hotFiles = (hotStmt.all(projectId, since) as { path: string; count: number }[]).map(
-        (r) => ({
-          path: r.path,
-          count: r.count
-        })
-      )
-
-      // Events per hour (last 24h)
-      const hourStmt = this.db.prepare(`
-        SELECT ((timestamp / 3600000) % 24) as hour, COUNT(*) as count
-        FROM watch_events
-        WHERE project_id = ? AND timestamp >= ?
-        GROUP BY hour
-        ORDER BY hour ASC
-      `)
-      const eventsPerHour = (
-        hourStmt.all(projectId, since) as { hour: number; count: number }[]
-      ).map((r) => ({
-        hour: r.hour,
-        count: r.count
-      }))
-
-      return {
-        totalEvents,
-        eventsByCategory,
-        eventsByType,
-        hotFiles,
-        eventsPerHour
-      }
-    } catch (error) {
-      console.error('Failed to get event stats:', error)
-      return defaultStats
-    }
+    return this.watchEventRepository.getStats(projectId, windowMs)
   }
-
-  /**
-   * Inserts a git commit event
-   */
   insertGitEvent(projectId: string, commit: GitCommit & { branch: string }): void {
-    try {
-      const stmt = this.db.prepare(`
-        INSERT INTO git_events (id, project_id, timestamp, hash, abbreviated_hash, author, message, body, date, files_changed, insertions, deletions, branch)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(project_id, hash) DO UPDATE SET
-          timestamp=excluded.timestamp,
-          abbreviated_hash=excluded.abbreviated_hash,
-          author=excluded.author,
-          message=excluded.message,
-          body=excluded.body,
-          date=excluded.date,
-          files_changed=excluded.files_changed,
-          insertions=excluded.insertions,
-          deletions=excluded.deletions,
-          branch=excluded.branch
-      `)
-      stmt.run(
-        uuidv4(),
-        projectId,
-        Date.parse(commit.date) || Date.now(),
-        commit.hash,
-        commit.abbreviatedHash || commit.hash.substring(0, 7),
-        commit.author,
-        commit.message,
-        commit.body || '',
-        commit.date,
-        commit.filesChanged || 0,
-        commit.insertions || 0,
-        commit.deletions || 0,
-        commit.branch
-      )
-    } catch (error) {
-      console.error('Failed to insert git event:', error)
-    }
+    this.gitEventRepository.insert(projectId, commit)
   }
 
-  /**
-   * Retrieves the latest commit hash for a project
-   */
   getLatestGitHash(projectId: string): string | null {
-    try {
-      const stmt = this.db.prepare(`
-        SELECT hash FROM git_events
-        WHERE project_id = ?
-        ORDER BY timestamp DESC
-        LIMIT 1
-      `)
-      const row = stmt.get(projectId) as { hash: string } | undefined
-      return row ? row.hash : null
-    } catch (error) {
-      console.error('Failed to get latest git hash:', error)
-      return null
-    }
+    return this.gitEventRepository.getLatestHash(projectId)
   }
 
-  /**
-   * Retrieves recent git events for a project
-   */
   getGitEvents(projectId: string, limit: number): GitCommit[] {
-    try {
-      const stmt = this.db.prepare(`
-        SELECT * FROM git_events
-        WHERE project_id = ?
-        ORDER BY timestamp DESC
-        LIMIT ?
-      `)
-      const rows = stmt.all(projectId, limit) as GitEventRow[]
-      return rows.map((row) => ({
-        hash: row.hash,
-        abbreviatedHash: row.abbreviated_hash || (row.hash ? row.hash.substring(0, 7) : ''),
-        message: row.message,
-        body: row.body || '',
-        author: row.author,
-        date: row.date || new Date(row.timestamp).toISOString(),
-        filesChanged: row.files_changed,
-        insertions: row.insertions,
-        deletions: row.deletions
-      }))
-    } catch (error) {
-      console.error('Failed to get git events:', error)
-      return []
-    }
+    return this.gitEventRepository.list(projectId, limit)
   }
-
   /**
    * Inserts a test harness agent event
    */
@@ -1037,19 +320,7 @@ export class EventDatabase {
     details: string
   }): void {
     try {
-      const stmt = this.db.prepare(`
-        INSERT INTO harness_events (id, project_id, timestamp, event_type, agent_session_id, agent_title, details)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      stmt.run(
-        event.id,
-        event.projectId,
-        event.timestamp,
-        event.eventType,
-        event.agentSessionId,
-        event.agentTitle,
-        event.details
-      )
+      this.harnessRepository.insertEvent(event)
     } catch (error) {
       console.error('Failed to insert harness event:', error)
     }
@@ -1060,22 +331,7 @@ export class EventDatabase {
    */
   getHarnessEvents(projectId: string, limit: number): HarnessEventRow[] {
     try {
-      const stmt = this.db.prepare(`
-        SELECT * FROM harness_events
-        WHERE project_id = ?
-        ORDER BY timestamp DESC
-        LIMIT ?
-      `)
-      const rows = stmt.all(projectId, limit) as HarnessEventRow[]
-      return rows.map((row) => ({
-        id: row.id,
-        project_id: row.project_id,
-        timestamp: row.timestamp,
-        event_type: row.event_type,
-        agent_session_id: row.agent_session_id,
-        agent_title: row.agent_title,
-        details: row.details
-      }))
+      return this.harnessRepository.listEvents(projectId, limit)
     } catch (error) {
       console.error('Failed to get harness events:', error)
       return []
@@ -1087,11 +343,7 @@ export class EventDatabase {
    */
   createConversation(id: string, title: string, projectId: string | null): void {
     try {
-      const stmt = this.db.prepare(`
-        INSERT INTO ai_conversations (id, timestamp, project_id, title, messages)
-        VALUES (?, ?, ?, ?, ?)
-      `)
-      stmt.run(id, Date.now(), projectId, title, '[]')
+      this.chatRepository.create(id, title, projectId)
     } catch (error) {
       console.error('Failed to create conversation:', error)
     }
@@ -1102,18 +354,7 @@ export class EventDatabase {
    */
   getConversations(): AIConversation[] {
     try {
-      const stmt = this.db.prepare(`
-        SELECT * FROM ai_conversations
-        ORDER BY timestamp DESC
-      `)
-      const rows = stmt.all() as AIConversationRow[]
-      return rows.map((row) => ({
-        id: row.id,
-        timestamp: row.timestamp,
-        projectId: row.project_id,
-        title: row.title,
-        messages: JSON.parse(row.messages || '[]') as AIMessage[]
-      }))
+      return this.chatRepository.list()
     } catch (error) {
       console.error('Failed to get conversations:', error)
       return []
@@ -1125,20 +366,7 @@ export class EventDatabase {
    */
   getConversation(id: string): AIConversation | null {
     try {
-      const stmt = this.db.prepare(`
-        SELECT * FROM ai_conversations
-        WHERE id = ?
-      `)
-      const row = stmt.get(id) as AIConversationRow | undefined
-      if (!row) return null
-
-      return {
-        id: row.id,
-        timestamp: row.timestamp,
-        projectId: row.project_id,
-        title: row.title,
-        messages: JSON.parse(row.messages || '[]') as AIMessage[]
-      }
+      return this.chatRepository.get(id)
     } catch (error) {
       console.error('Failed to get conversation:', error)
       return null
@@ -1150,12 +378,7 @@ export class EventDatabase {
    */
   updateConversationMessages(id: string, messages: AIMessage[]): void {
     try {
-      const stmt = this.db.prepare(`
-        UPDATE ai_conversations
-        SET messages = ?, timestamp = ?
-        WHERE id = ?
-      `)
-      stmt.run(JSON.stringify(messages), Date.now(), id)
+      this.chatRepository.updateMessages(id, messages)
     } catch (error) {
       console.error('Failed to update conversation messages:', error)
     }
@@ -1166,11 +389,7 @@ export class EventDatabase {
    */
   deleteConversation(id: string): void {
     try {
-      const stmt = this.db.prepare(`
-        DELETE FROM ai_conversations
-        WHERE id = ?
-      `)
-      stmt.run(id)
+      this.chatRepository.delete(id)
     } catch (error) {
       console.error('Failed to delete conversation:', error)
     }

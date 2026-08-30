@@ -4,6 +4,7 @@ import {
   ProjectKnowledgeIgnore,
   ProjectKnowledgeState
 } from '@shared/nexus-api'
+import { assertResult } from '../../utils/unwrap-result'
 
 interface KnowledgePanelProps {
   id: string
@@ -54,7 +55,7 @@ export function KnowledgePanel({
     setKnowledgeError(null)
     try {
       const result = await window.nexusAPI.addProjectKnowledgeFolder(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       if (!result.value) return
       const refreshed = await window.nexusAPI.getProjectKnowledge(id)
       if (refreshed.ok) setKnowledge(refreshed.value)
@@ -75,7 +76,7 @@ export function KnowledgePanel({
     setKnowledgeError(null)
     try {
       const result = await window.nexusAPI.removeProjectKnowledgeFolder(id, folderPath)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       const refreshed = await window.nexusAPI.getProjectKnowledge(id)
       if (refreshed.ok) setKnowledge(refreshed.value)
     } catch (error) {
@@ -91,7 +92,7 @@ export function KnowledgePanel({
     setKnowledgeError(null)
     try {
       const result = await window.nexusAPI.clearProjectKnowledge(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setKnowledge({
         documents: [],
         folders: [],
@@ -169,7 +170,7 @@ export function KnowledgePanel({
         document.id,
         knowledgeFeedback
       )
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setKnowledge((current) =>
         current
           ? {

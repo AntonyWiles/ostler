@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { AIMasterPlanDraft, AITaskSplitDraft, PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { assertResult } from '../../utils/unwrap-result'
 import {
   flattenPlanTaskNodes,
   initialPlanTaskTreeEdits,
@@ -48,7 +49,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     setError(null)
     try {
       const result = await window.nexusAPI.generateAIMasterPlan(goal.projectId, goal.id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setMasterPlan(result.value)
       setSummary(result.value.summary)
       setAuditFindings(result.value.auditFindings)
@@ -76,13 +77,13 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         masterPlan.draftId,
         { summary, auditFindings, nonNegotiableRules, phases }
       )
-      if (!approveResult.ok) throw new Error(approveResult.error)
+      assertResult(approveResult)
       const splitResult = await window.nexusAPI.generateAITaskSplit(
         goal.projectId,
         goal.id,
         masterPlan.draftId
       )
-      if (!splitResult.ok) throw new Error(splitResult.error)
+      assertResult(splitResult)
       setTaskSplit(splitResult.value)
       setEdits(initialPlanTaskTreeEdits(splitResult.value.phases.flatMap((phase) => phase.tasks)))
       setStep('task-split')
@@ -141,7 +142,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         null,
         { phases: taskSplit.phases.map(({ code, name }) => ({ code, name })), nodes }
       )
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setCreatedItems(result.value)
       setStep('done')
       await ws.loadPlanning()

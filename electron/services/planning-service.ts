@@ -35,6 +35,7 @@ import type {
 } from '@shared/nexus-api'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
 import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
+import { PlanningWorkflowService } from './planning-workflow-service'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -151,6 +152,7 @@ interface BoardPresetRow {
  */
 export class PlanningService {
   private readonly db: Database.Database
+  private readonly workflows: PlanningWorkflowService
 
   constructor(
     dbPath: string,
@@ -160,6 +162,7 @@ export class PlanningService {
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     this.migrate()
+    this.workflows = new PlanningWorkflowService(this)
   }
 
   close(): void {
@@ -406,100 +409,19 @@ export class PlanningService {
    * 5. It has no child work items — container/parent plan nodes are never directly dispatched
    */
   isWorkItemEligibleForDispatch(projectId: string, workItemId: string): boolean {
-    try {
-      this.requireProject(projectId)
-      const item = this.requireWorkItem(workItemId)
-      if (item.projectId !== projectId) return false
-      if (item.status !== 'ready' && item.status !== 'active') return false
-
-      const items = new Map(
-        this.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
-      )
-      const incomplete = item.dependencyIds
-        .map((dependencyId) => items.get(dependencyId))
-        .filter((dependency) => dependency?.status !== 'done')
-      if (incomplete.length > 0) return false
-
-      const openBlocker = this.db
-        .prepare(
-          "SELECT 1 FROM planning_blockers WHERE work_item_id = ? AND status = 'open' LIMIT 1"
-        )
-        .get(workItemId)
-      if (openBlocker) return false
-
-      const hasChildren = this.db
-        .prepare('SELECT 1 FROM planning_work_items WHERE parent_work_item_id = ? LIMIT 1')
-        .get(workItemId)
-      if (hasChildren) return false
-
-      return true
-    } catch {
-      return false
-    }
+    return this.workflows.isWorkItemEligibleForDispatch(projectId, workItemId)
   }
-
-  /**
-   * Reserves one stable harness task identifier before the harness write. A
-   * retry reuses that identifier, making the cross-store handoff idempotent
-   * even if the process stops between the planning and harness writes.
-   */
   prepareHarnessHandoff(projectId: string, workItemId: string): PlanningWorkItem {
-    this.requireProject(projectId)
-    const item = this.requireWorkItem(workItemId)
-    if (item.projectId !== projectId)
-      throw new Error('Planning work item belongs to another project')
-    if (item.linkedHarnessTaskId) return item
-    if (item.status !== 'ready') throw new Error('Only Ready work can be queued for an agent')
-
-    const items = new Map(
-      this.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
-    )
-    const incomplete = item.dependencyIds
-      .map((dependencyId) => items.get(dependencyId))
-      .filter((dependency) => dependency?.status !== 'done')
-    if (incomplete.length > 0) {
-      throw new Error('Complete all dependencies before queuing this work for an agent')
-    }
-
-    const taskId = uuidv4()
-    const updatedAt = Date.now()
-    this.db
-      .prepare(
-        `UPDATE planning_work_items
-         SET linked_harness_task_id = ?, updated_at = ?
-         WHERE id = ? AND linked_harness_task_id IS NULL`
-      )
-      .run(taskId, updatedAt, item.id)
-    return { ...item, linkedHarnessTaskId: taskId, updatedAt }
+    return this.workflows.prepareHarnessHandoff(projectId, workItemId)
   }
 
-  /**
-   * Returns cancelled execution work to Ready planning without erasing the
-   * cancelled harness record. A later handoff receives a fresh task id.
-   */
   clearHarnessHandoff(
     projectId: string,
     workItemId: string,
     harnessTaskId: string
   ): PlanningWorkItem {
-    this.requireProject(projectId)
-    const item = this.requireWorkItem(workItemId)
-    if (item.projectId !== projectId)
-      throw new Error('Planning work item belongs to another project')
-    if (item.linkedHarnessTaskId !== harnessTaskId) {
-      throw new Error('Planning work item is not linked to this harness task')
-    }
-    const updatedAt = Date.now()
-    this.db
-      .prepare(
-        `UPDATE planning_work_items
-         SET linked_harness_task_id = NULL, updated_at = ?
-         WHERE id = ? AND linked_harness_task_id = ?`
-      )
-      .run(updatedAt, item.id, harnessTaskId)
-    return { ...item, linkedHarnessTaskId: null, updatedAt }
+    return this.workflows.clearHarnessHandoff(projectId, workItemId, harnessTaskId)
   }
-
   createWorkItem(
     projectId: string,
     input: CreatePlanningWorkItemInput,
@@ -886,101 +808,8 @@ export class PlanningService {
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
     idempotencyKey: string
   ): PlanningWorkItem[] {
-    this.requireProject(projectId)
-    if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
-    if (!Array.isArray(phases) || phases.length === 0 || phases.length > 8) {
-      throw new Error('An agent plan must contain between one and eight phases')
-    }
-    const key = this.requiredText(idempotencyKey, 'Idempotency key', 200)
-    const existing = this.db
-      .prepare(
-        'SELECT id FROM planning_work_items WHERE project_id = ? AND labels LIKE ? ORDER BY created_at ASC'
-      )
-      .all(projectId, `%${key.replace(/[%_]/g, '')}%`) as { id: string }[]
-    if (existing.length > 0) {
-      const items = this.listWorkItems(projectId)
-      const byId = new Map(items.map((item) => [item.id, item]))
-      const previouslyCreated = existing
-        .map((row) => byId.get(row.id))
-        .filter(Boolean) as PlanningWorkItem[]
-      if (previouslyCreated.length > 0) return previouslyCreated
-    }
-
-    type FlatNode = { node: AIPlanTaskNode; phaseCode: string; phaseName: string }
-    const flat: FlatNode[] = []
-    const flatten = (node: AIPlanTaskNode, phaseCode: string, phaseName: string): void => {
-      flat.push({ node, phaseCode, phaseName })
-      for (const child of node.subtasks.slice(0, 5)) flatten(child, phaseCode, phaseName)
-    }
-    for (const phase of phases) {
-      const topLevel = phase.tasks.slice(0, 12)
-      if (phase.tasks.length > 12) {
-        throw new Error(`Phase ${phase.code} has more than twelve top-level tasks`)
-      }
-      for (const task of topLevel) flatten(task, phase.code, phase.name)
-    }
-    if (flat.length === 0) throw new Error('No tasks were selected for this plan')
-    if (flat.length > 60) throw new Error('An agent plan may not exceed sixty total nodes')
-
-    const codeToNode = new Map(flat.map((entry) => [entry.node.code, entry.node]))
-    const parentCodeOf = (code: string): string | null => {
-      const lastDot = code.lastIndexOf('.')
-      return lastDot === -1 ? null : code.slice(0, lastDot)
-    }
-
-    return this.db.transaction(() => {
-      const codeToId = new Map<string, string>()
-      const created: PlanningWorkItem[] = []
-      for (const { node, phaseCode, phaseName } of flat) {
-        const item = this.createWorkItem(
-          projectId,
-          {
-            title: node.title,
-            description: [node.context, node.task].filter(Boolean).join('\n\n'),
-            milestoneId,
-            status: 'backlog',
-            priority: node.priority,
-            labels: ['agent-plan-split', idempotencyKey],
-            acceptanceCriteria: node.acceptanceCriteria,
-            taskCode: node.code,
-            phaseCode,
-            phaseName
-          },
-          'ai-approved'
-        )
-        codeToId.set(node.code, item.id)
-        created.push(item)
-      }
-
-      for (const { node } of flat) {
-        const id = codeToId.get(node.code)
-        if (!id) continue
-        const dependencyIds = node.reliesOn
-          .filter((code) => codeToNode.has(code))
-          .map((code) => codeToId.get(code))
-          .filter((value): value is string => Boolean(value))
-        const parentCode = parentCodeOf(node.code)
-        const parentWorkItemId =
-          parentCode && codeToId.has(parentCode) ? (codeToId.get(parentCode) ?? null) : null
-        const status: PlanningWorkItemStatus = dependencyIds.length === 0 ? 'ready' : 'backlog'
-        this.updateWorkItem(id, { dependencyIds, status })
-        if (parentWorkItemId) {
-          // Every AI-split subtask lands in an implicit "phase 1" under its
-          // parent — the master-plan/task-split flow's own phase concept
-          // (top-level phaseCode/phaseName) is orthogonal to this per-parent
-          // subtask phase, which only matters for the manual subtask UI.
-          this.db
-            .prepare(
-              'UPDATE planning_work_items SET parent_work_item_id = ?, subtask_phase_number = 1 WHERE id = ?'
-            )
-            .run(parentWorkItemId, id)
-        }
-      }
-
-      return created.map((item) => this.requireWorkItem(item.id))
-    })()
+    return this.workflows.createAgentPlanTasks(projectId, milestoneId, phases, idempotencyKey)
   }
-
   listDecisions(projectId: string): PlanningDecision[] {
     this.requireProject(projectId)
     const rows = this.db
@@ -1214,6 +1043,36 @@ export class PlanningService {
     this.db.prepare('DELETE FROM planning_board_presets WHERE id = ?').run(presetId)
   }
 
+  /** Runs a multi-record planning workflow atomically on this service's connection. */
+  runInTransaction<T>(operation: () => T): T {
+    return this.db.transaction(operation)()
+  }
+
+  /** Persistence primitive used by the cross-store harness handoff workflow. */
+  compareAndSetHarnessTaskId(
+    workItemId: string,
+    expected: string | null,
+    next: string | null
+  ): PlanningWorkItem {
+    const updatedAt = Date.now()
+    const statement =
+      expected === null
+        ? 'UPDATE planning_work_items SET linked_harness_task_id = ?, updated_at = ? WHERE id = ? AND linked_harness_task_id IS NULL'
+        : 'UPDATE planning_work_items SET linked_harness_task_id = ?, updated_at = ? WHERE id = ? AND linked_harness_task_id = ?'
+    const parameters =
+      expected === null ? [next, updatedAt, workItemId] : [next, updatedAt, workItemId, expected]
+    this.db.prepare(statement).run(...parameters)
+    return this.getWorkItem(workItemId)
+  }
+
+  /** Persistence primitive for the hierarchy created by an approved agent plan. */
+  setAgentPlanParent(workItemId: string, parentWorkItemId: string): void {
+    this.db
+      .prepare(
+        'UPDATE planning_work_items SET parent_work_item_id = ?, subtask_phase_number = 1 WHERE id = ?'
+      )
+      .run(parentWorkItemId, workItemId)
+  }
   private migrate(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS planning_goals (

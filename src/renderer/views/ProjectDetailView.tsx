@@ -4,6 +4,7 @@ import { HarnessTask, PlanningPriority } from '@shared/nexus-api'
 import { buildHarnessBaseUrl, isHarnessPort } from '../lib/harness-url'
 import { useProjectDetailData } from '../hooks/useProjectDetailData'
 import { useProjectPlanningTasks } from '../hooks/useProjectPlanningTasks'
+import { assertResult } from '../utils/unwrap-result'
 import { AgentTaskMenuState, CodeWorkspaceRoot, ProjectDetailTab } from './project-detail/types'
 import { ProjectDetailTabsNav } from './project-detail/ProjectDetailTabsNav'
 import { OverviewPanel, OverviewRightColumn } from './project-detail/OverviewPanel'
@@ -403,7 +404,7 @@ export function ProjectDetailView() {
     setHarnessError(null)
     try {
       const result = await window.nexusAPI.reorderHarnessTasks(id!, orderedTaskIds)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to reorder queue')
@@ -422,7 +423,7 @@ export function ProjectDetailView() {
         task.id,
         !task.autoContinue
       )
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to update auto-continue')
@@ -437,7 +438,7 @@ export function ProjectDetailView() {
     setHarnessError(null)
     try {
       const result = await window.nexusAPI.setHarnessTaskPriority(id, task.id, priority)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to update task priority')
@@ -458,7 +459,7 @@ export function ProjectDetailView() {
     setHarnessError(null)
     try {
       const result = await window.nexusAPI.cancelHarnessTask(id, task.id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to cancel task')

@@ -9,6 +9,7 @@ import {
   PlanningWorkItem,
   WatchedProject
 } from '@shared/nexus-api'
+import { assertResult } from '../../../utils/unwrap-result'
 import { AgentTaskMenuState, CodeWorkspaceRoot } from '../types'
 import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
 import { ExecutionQueueSection } from './ExecutionQueueSection'
@@ -107,7 +108,7 @@ export function AgentHarnessCard({
     setHarnessError(null)
     try {
       const result = await window.nexusAPI.reorderHarnessTasks(id, orderedTaskIds)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await loadProjectData()
       return true
     } catch (error) {

@@ -11,6 +11,7 @@ import {
 } from '@shared/nexus-api'
 import { AgentTaskMenuState, NextTaskReviewItem, PROJECT_TASK_STATUSES } from '../types'
 import { TaskReviewPanel } from './TaskReviewPanel'
+import { assertResult } from '../../../utils/unwrap-result'
 
 interface ProjectTasksCardProps {
   id: string
@@ -111,7 +112,7 @@ export function ProjectTasksCard({
         milestoneId: planningTaskMilestoneId || null,
         autoQueue: planningTaskAutoQueue
       })
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setPlanningWorkItems((current) => [result.value, ...current])
       setPlanningTaskTitle('')
       setPlanningTaskAutoQueue(false)
@@ -128,7 +129,7 @@ export function ProjectTasksCard({
     setNextTasksError(null)
     try {
       const result = await window.nexusAPI.generateAINextTasks(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setNextTasksDraft(result.value)
       setNextTaskReviews(
         result.value.suggestions.map((suggestion, suggestionIndex) => ({

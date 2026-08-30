@@ -54,7 +54,6 @@ export function SessionReviewModal({
   // Always-visible +/- stat: fetch as soon as the modal opens for a session with a workspace.
   useEffect(() => {
     if (s.workspace && !diff && !diffLoading) void fetchDiff()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.id])
 
   const toggleDiff = async () => {

@@ -6,6 +6,7 @@ import {
   DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT,
   WatchedProject
 } from '@shared/nexus-api'
+import { assertResult } from '../../utils/unwrap-result'
 
 interface AgentConversationsPanelProps {
   id: string
@@ -89,7 +90,7 @@ export function AgentConversationsPanel({
   const refreshAgentConversations = async () => {
     if (!id) return
     const result = await window.nexusAPI.getAgentConversations(id)
-    if (!result.ok) throw new Error(result.error)
+    assertResult(result)
     setAgentConversations(result.value)
   }
 
@@ -99,7 +100,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.addAgentConversationSource(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       if (result.value) setAgentConversationImportResult(result.value)
       await refreshAgentConversations()
       if (result.value?.errors.length) {
@@ -120,7 +121,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.importAgentConversations(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setAgentConversationImportResult(result.value)
       await refreshAgentConversations()
       if (result.value.errors.length) setAgentConversationError(result.value.errors.join('\n'))
@@ -139,7 +140,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.removeAgentConversationSource(id, folderPath)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await refreshAgentConversations()
     } catch (error) {
       setAgentConversationError(error instanceof Error ? error.message : 'Could not remove folder')
@@ -158,7 +159,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.generateAgentConversationReport(id)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setSelectedConversationReportId(result.value.reportId || null)
       await refreshAgentConversations()
     } catch (error) {
@@ -178,7 +179,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.deleteAgentConversationReport(id, reportId)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       await refreshAgentConversations()
     } catch (error) {
       setAgentConversationError(
@@ -196,7 +197,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.exportAgentConversationReport(id, reportId)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       if (result.value) setAgentConversationNotice('Report exported')
     } catch (error) {
       setAgentConversationError(
@@ -226,7 +227,7 @@ export function AgentConversationsPanel({
       const result = await window.nexusAPI.updateConfig({
         ai: { agentConversationReportPrompt: prompt }
       })
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setConversationReportPromptDraft(
         result.value.ai.agentConversationReportPrompt || DEFAULT_AGENT_CONVERSATION_REPORT_PROMPT
       )
@@ -260,7 +261,7 @@ export function AgentConversationsPanel({
     setAgentConversationError(null)
     try {
       const result = await window.nexusAPI.annotateAgentConversationReport(id, reportId, annotation)
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setConversationReportAnnotationDrafts((current) => ({ ...current, [reportId]: '' }))
       await refreshAgentConversations()
     } catch (error) {

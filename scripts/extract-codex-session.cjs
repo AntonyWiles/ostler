@@ -11,6 +11,14 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const {
+  basenameAny,
+  cleanText,
+  firstString,
+  isObject,
+  projectMatch,
+  projectFolderName
+} = require('./agent-session-parser-core.cjs')
 
 const FORMAT = 'nexus.agent-session'
 const SCHEMA_VERSION = 1
@@ -73,46 +81,6 @@ class SessionExtractionError extends Error {
     this.name = 'SessionExtractionError'
     this.code = code
   }
-}
-
-function isObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function textFrom(value) {
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) return value.map(textFrom).filter(Boolean).join('\n')
-  if (!isObject(value)) return ''
-
-  // These are the text-bearing fields used by common agent response items. We do
-  // not walk arbitrary object properties because that would pull metadata,
-  // encrypted content, IDs, and tool payloads into the conversation.
-  return [
-    value.text,
-    value.thinking,
-    value.output_text,
-    value.input_text,
-    value.summary_text,
-    value.content,
-    value.summary,
-    value.value
-  ]
-    .map(textFrom)
-    .filter(Boolean)
-    .join('\n')
-}
-
-function cleanText(value) {
-  return textFrom(value).replace(/\r\n/g, '\n').trim()
-}
-
-function firstString(...values) {
-  return values.find((value) => typeof value === 'string' && value.trim())?.trim() || ''
-}
-
-function basenameAny(value) {
-  const normalized = value.replace(/[\\/]+$/, '')
-  return path.win32.basename(normalized) || path.posix.basename(normalized)
 }
 
 function projectNameFromRepository(repositoryUrl) {
@@ -259,56 +227,6 @@ function sessionMetadata(records) {
   const projectName = basenameAny(directory) || projectNameFromRepository(repositoryUrl)
 
   return { id, directory, repositoryUrl, branch, projectName }
-}
-
-function comparablePath(value) {
-  if (!value) return ''
-  const normalized = value.replace(/[\\/]+/g, '\\').replace(/\\$/, '')
-  return normalized.toLowerCase()
-}
-
-function projectFolderName(project) {
-  return basenameAny(firstString(project.path, project.name))
-}
-
-function projectMatch(metadata, projects) {
-  if (!Array.isArray(projects)) return { status: 'unresolved' }
-
-  const sessionPath = comparablePath(metadata.directory)
-  const exactPathMatches = sessionPath
-    ? projects.filter((project) => comparablePath(project.path) === sessionPath)
-    : []
-  const folderMatches = projects.filter(
-    (project) => projectFolderName(project).toLowerCase() === metadata.projectName.toLowerCase()
-  )
-  const nameMatches = projects.filter(
-    (project) => firstString(project.name).toLowerCase() === metadata.projectName.toLowerCase()
-  )
-  const candidates = [
-    ...new Map(
-      [...(exactPathMatches.length ? exactPathMatches : [...folderMatches, ...nameMatches])].map(
-        (project) => [project.id, project]
-      )
-    ).values()
-  ]
-
-  if (candidates.length === 1) {
-    return {
-      status: 'matched',
-      id: candidates[0].id,
-      name: firstString(candidates[0].name, projectFolderName(candidates[0]))
-    }
-  }
-  if (candidates.length > 1) {
-    return {
-      status: 'ambiguous',
-      candidates: candidates.map((project) => ({
-        id: project.id,
-        name: firstString(project.name, projectFolderName(project))
-      }))
-    }
-  }
-  return { status: 'unmatched' }
 }
 
 function validateProjectManifest(value, manifestPath) {

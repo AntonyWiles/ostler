@@ -6,6 +6,7 @@ import type {
   TaskStatusReviewItem
 } from '@shared/nexus-api'
 import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { assertResult } from '../../utils/unwrap-result'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -186,7 +187,7 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
     setReviewError(null)
     try {
       const result = await window.nexusAPI.reviewTaskStatus(item.projectId, [item.id])
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setFinding(result.value.items[0] ?? null)
     } catch (error) {
       setReviewError(error instanceof Error ? error.message : 'Review failed')
@@ -205,7 +206,7 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
         finding.recommendedVerification,
         finding.evidenceAssessment
       )
-      if (!result.ok) throw new Error(result.error)
+      assertResult(result)
       setFinding(null)
       await ws.loadPlanning()
     } catch (error) {

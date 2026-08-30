@@ -1,5 +1,12 @@
-import path from 'node:path'
 import type { WatchedProject } from '@shared/nexus-api'
+import {
+  basenameAny,
+  cleanText,
+  firstString,
+  isObject,
+  projectMatch,
+  sanitizeText as sanitizeSessionText
+} from '../../scripts/agent-session-parser-core.cjs'
 
 export type AgentSessionMessage = {
   role: 'user' | 'assistant' | 'reasoning'
@@ -28,99 +35,13 @@ export class AgentSessionFormatError extends Error {
   }
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function textFrom(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) return value.map(textFrom).filter(Boolean).join('\n')
-  if (!isObject(value)) return ''
-  return [
-    value.text,
-    value.thinking,
-    value.output_text,
-    value.input_text,
-    value.summary_text,
-    value.content,
-    value.summary,
-    value.value
-  ]
-    .map(textFrom)
-    .filter(Boolean)
-    .join('\n')
-}
-
-function cleanText(value: unknown): string {
-  return textFrom(value).replace(/\r\n/g, '\n').trim()
-}
-
-function firstString(...values: unknown[]): string {
-  return (
-    values
-      .find((value) => typeof value === 'string' && value.trim())
-      ?.toString()
-      .trim() || ''
-  )
-}
-
-function basenameAny(value: string): string {
-  const normalized = value.replace(/[\\/]+$/, '')
-  return path.win32.basename(normalized) || path.posix.basename(normalized)
-}
-
-function comparablePath(value: string): string {
-  return value
-    .replace(/[\\/]+/g, '\\')
-    .replace(/\\$/, '')
-    .toLowerCase()
-}
-
-function projectFolderName(project: WatchedProject): string {
-  return basenameAny(project.path || project.name)
-}
-
 export function matchAgentProject(
   projectDirectory: string,
   projectName: string,
   projects: WatchedProject[]
 ): AgentProjectMatch {
-  const exactPathMatches = projectDirectory
-    ? projects.filter(
-        (project) => comparablePath(project.path) === comparablePath(projectDirectory)
-      )
-    : []
-  const folderMatches = projects.filter(
-    (project) => projectFolderName(project).toLowerCase() === projectName.toLowerCase()
-  )
-  const nameMatches = projects.filter(
-    (project) => project.name.trim().toLowerCase() === projectName.toLowerCase()
-  )
-  const candidates = [
-    ...new Map(
-      [...(exactPathMatches.length ? exactPathMatches : [...folderMatches, ...nameMatches])].map(
-        (project) => [project.id, project]
-      )
-    ).values()
-  ]
-
-  if (candidates.length === 1) {
-    return {
-      status: 'matched',
-      id: candidates[0].id,
-      name: candidates[0].name || projectFolderName(candidates[0])
-    }
-  }
-  if (candidates.length > 1) {
-    return {
-      status: 'ambiguous',
-      candidates: candidates.map((project) => ({
-        id: project.id,
-        name: project.name || projectFolderName(project)
-      }))
-    }
-  }
-  return { status: 'unmatched' }
+  const match = projectMatch({ directory: projectDirectory, projectName }, projects)
+  return match.status === 'unresolved' ? { status: 'unmatched' } : match
 }
 
 function conversationText(role: string, content: string): string {
@@ -134,30 +55,8 @@ function conversationText(role: string, content: string): string {
   return content
 }
 
-function normalizePathReference(value: string): string {
-  return value.replace(/\\/g, '/').replace(/\/$/, '')
-}
-
-function sanitizePathReference(value: string, directory: string, projectName: string): string {
-  const normalized = normalizePathReference(value)
-  if (!normalized) return ''
-  const root = normalizePathReference(directory)
-  if (root && normalized.toLowerCase().startsWith(`${root.toLowerCase()}/`)) {
-    return `${projectName}\\${normalized.slice(root.length + 1).replace(/\//g, '\\')}`
-  }
-  if (root && normalized.toLowerCase() === root.toLowerCase()) return projectName
-  if (/^[A-Za-z]:\//.test(normalized) || normalized.startsWith('/')) return basenameAny(normalized)
-  return normalized.replace(/\//g, '\\')
-}
-
 function sanitizeText(text: string, directory: string, projectName: string): string {
-  return text
-    .replace(/https?:\/\/[^\s"'`<>|]+/gi, '')
-    .replace(/[A-Za-z]:[\\/][^\s"'`<>|]+/g, (rawPath) => {
-      const trailing = rawPath.match(/[\]}'"`,.;:!?]+$/)?.[0] || ''
-      const core = trailing ? rawPath.slice(0, -trailing.length) : rawPath
-      return `${sanitizePathReference(core, directory, projectName)}${trailing}`
-    })
+  return sanitizeSessionText(text, { directory, projectName, stripUrls: true })
 }
 
 export function sanitizeForProject(text: string, directory: string, projectName: string): string {
