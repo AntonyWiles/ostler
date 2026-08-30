@@ -38,7 +38,7 @@ export function AIChatView() {
     <div className="nexus-chat-container">
       <div className="nexus-chat-sidebar">
         <button
-          className="nexus-chat-new-btn"
+          className="btn btn-primary"
           onClick={() => createConversation('New Conversation')}
         >
           + New Chat

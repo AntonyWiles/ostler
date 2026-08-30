@@ -229,7 +229,7 @@ export function HarnessSettingsSection({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }}>
           <button
             type="button"
-            className="nexus-project-detail-btn-primary"
+            className="btn btn-primary"
             disabled={harnessBusy || autoDispatchSaving}
             onClick={async () => {
               setAutoDispatchSaving(true)

@@ -254,7 +254,7 @@ export function SettingsView() {
           <div className="nexus-settings-section">
             <div className="nexus-settings-section-header">
               <h2>Watched Projects</h2>
-              <button className="nexus-settings-btn-primary" onClick={handleAddProject}>
+              <button className="btn btn-primary" onClick={handleAddProject}>
                 Add Project…
               </button>
             </div>
@@ -522,7 +522,7 @@ export function SettingsView() {
             </div>
 
             <div className="nexus-settings-actions">
-              <button className="nexus-settings-btn-primary" onClick={handleTestConnection}>
+              <button className="btn btn-primary" onClick={handleTestConnection}>
                 Test Connection
               </button>
               {testResult && <span className="nexus-settings-test-result">{testResult}</span>}
@@ -585,7 +585,7 @@ export function SettingsView() {
                 Cancel
               </button>
               <button
-                className="nexus-settings-btn-primary"
+                className="btn btn-primary"
                 onClick={() => void confirmAddProject()}
                 disabled={isAddingProject}
               >

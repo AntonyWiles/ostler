@@ -5,7 +5,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ['out/**', 'dist/**', 'node_modules/**', 'spike/**']
+    ignores: ['out/**', 'dist/**', 'node_modules/**']
   },
   {
     files: ['scripts/**/*.cjs'],

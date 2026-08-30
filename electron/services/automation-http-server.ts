@@ -15,6 +15,7 @@ import type {
 } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
 import type { HarnessService } from './harness-service'
+import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 
 interface HelpRoute {
   method: 'GET' | 'POST' | 'PATCH'
@@ -117,6 +118,13 @@ const HELP_ROUTES: HelpRoute[] = [
     request: 'JSON body: { priority: "low" | "medium" | "high" | "critical" }.',
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: { priority: 'high' }
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/start-embedded',
+    description: 'Start a pending task immediately as a Nexus-managed embedded session.',
+    request: 'No body.',
+    response: '{ ok: true, value: HarnessSession }'
   },
   {
     method: 'GET',
@@ -278,14 +286,18 @@ export class AutomationHttpServer {
     private readonly onHarnessStateChange?: (project: WatchedProject) => void,
     private readonly getReadinessReports?: (
       project: WatchedProject
-    ) => Promise<PlanningReadinessReport[]>
+    ) => Promise<PlanningReadinessReport[]>,
+    private readonly startEmbeddedTask?: (
+      project: WatchedProject,
+      taskId: string
+    ) => Promise<unknown>
   ) {}
 
   start(port: number): void {
     this.stop()
     this.server = createServer((req, res) =>
       this.handle(req, res).catch(() =>
-        respond(res, 500, { ok: false, error: 'Internal server error' })
+        respondJson(res, 500, { ok: false, error: 'Internal server error' })
       )
     )
     this.server.listen(port, '127.0.0.1')
@@ -298,14 +310,14 @@ export class AutomationHttpServer {
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const parts = new URL(req.url ?? '/', 'http://127.0.0.1').pathname.split('/').filter(Boolean)
     if (parts[0] !== 'automation' || !parts[1])
-      return respond(res, 404, { ok: false, error: 'Unknown route' })
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     const projects = this.getProjects()
     if (req.method === 'GET' && parts[1] === 'projects' && parts.length === 2) {
       const token = bearerToken(req)
       if (!token || !projects.some((project) => project.automationToken === token)) {
-        return respond(res, 401, { ok: false, error: 'Invalid or missing automation token' })
+        return respondJson(res, 401, { ok: false, error: 'Invalid or missing automation token' })
       }
-      return respond(res, 200, {
+      return respondJson(res, 200, {
         ok: true,
         value: projects.map(({ id, name, enabled, automationToken }) => ({
           id,
@@ -316,34 +328,34 @@ export class AutomationHttpServer {
       })
     }
     const project = projects.find((p) => p.id === parts[1])
-    if (!project) return respond(res, 404, { ok: false, error: 'Unknown project' })
+    if (!project) return respondJson(res, 404, { ok: false, error: 'Unknown project' })
     const isHelp = req.method === 'GET' && parts.slice(2).join('/') === 'help'
     const token = bearerToken(req)
     if (!isHelp && (!project.automationToken || token !== project.automationToken)) {
-      return respond(res, 401, { ok: false, error: 'Invalid or missing automation token' })
+      return respondJson(res, 401, { ok: false, error: 'Invalid or missing automation token' })
     }
-    if (isHelp) return respond(res, 200, { ok: true, value: buildHelp(project.id) })
+    if (isHelp) return respondJson(res, 200, { ok: true, value: buildHelp(project.id) })
     if (!project.enabled && req.method !== 'GET') {
-      return respond(res, 403, {
+      return respondJson(res, 403, {
         ok: false,
         error: 'Project is disabled; automation cannot modify it'
       })
     }
     try {
-      const body = asRecord(await readJson(req))
+      const body = await readJsonRecord(req)
       const resource = parts[2]
       const id = parts[3]
       const action = parts[4]
       if (req.method === 'GET' && resource === 'status' && !id && !action) {
-        return respond(res, 200, { ok: true, value: await this.getStatus(project) })
+        return respondJson(res, 200, { ok: true, value: await this.getStatus(project) })
       }
       if (req.method === 'GET' && resource === 'report' && !id && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
-        return respond(res, 200, { ok: true, value: this.harness.getReport(project) })
+        return respondJson(res, 200, { ok: true, value: this.harness.getReport(project) })
       }
       if (req.method === 'GET' && resource === 'tasks' && !id && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
-        return respond(res, 200, { ok: true, value: this.harness.getState(project).taskQueue })
+        return respondJson(res, 200, { ok: true, value: this.harness.getState(project).taskQueue })
       }
       if (this.harness && resource === 'tasks') {
         let value: unknown
@@ -395,6 +407,9 @@ export class AutomationHttpServer {
           const priority = body.priority as PlanningPriority
           value = this.harness.setTaskPriority(project, id, priority, linkedWorkItem?.id ?? null)
           if (linkedWorkItem) this.planning!.updateWorkItem(linkedWorkItem.id, { priority })
+        } else if (req.method === 'POST' && id && action === 'start-embedded') {
+          if (!this.startEmbeddedTask) throw new Error('Embedded runner unavailable')
+          value = await this.startEmbeddedTask(project, id)
         } else {
           value = undefined
         }
@@ -405,18 +420,22 @@ export class AutomationHttpServer {
             `automation-api task ${(req.method ?? '').toLowerCase()}`
           )
           this.onHarnessStateChange?.(project)
-          return respond(res, 200, { ok: true, value })
+          return respondJson(res, 200, { ok: true, value })
         }
       }
-      if (!this.planning) return respond(res, 500, { ok: false, error: 'Planning API unavailable' })
+      if (!this.planning)
+        return respondJson(res, 500, { ok: false, error: 'Planning API unavailable' })
       if (req.method === 'GET' && resource === 'goals')
-        return respond(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
+        return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
-        return respond(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
+        return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
       if (req.method === 'GET' && resource === 'work-items')
-        return respond(res, 200, { ok: true, value: this.planning.listWorkItems(project.id) })
+        return respondJson(res, 200, { ok: true, value: this.planning.listWorkItems(project.id) })
       if (req.method === 'GET' && resource === 'blockers')
-        return respond(res, 200, { ok: true, value: this.planning.listOpenBlockers(project.id) })
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.listOpenBlockers(project.id)
+        })
       let value: unknown
       if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
         value = split(this.planning, project.id, id, body)
@@ -469,7 +488,7 @@ export class AutomationHttpServer {
           'automation-api'
         )
         this.onHarnessStateChange?.(project)
-      } else return respond(res, 404, { ok: false, error: 'Unknown route' })
+      } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       if (req.method === 'POST' || req.method === 'PATCH') {
         this.recordMutation(
           project,
@@ -477,9 +496,9 @@ export class AutomationHttpServer {
           `${req.method} planning ${resource}`
         )
       }
-      return respond(res, 200, { ok: true, value })
+      return respondJson(res, 200, { ok: true, value })
     } catch (error) {
-      return respond(res, 400, {
+      return respondJson(res, 400, {
         ok: false,
         error: error instanceof Error ? error.message : 'Invalid request'
       })
@@ -548,17 +567,6 @@ export class AutomationHttpServer {
   }
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) chunks.push(Buffer.from(chunk))
-  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
-}
-
-function bearerToken(req: IncomingMessage): string {
-  const authorization = req.headers.authorization ?? ''
-  return authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
-}
-
 function countStatuses<T extends { status: string }, S extends string>(
   items: T[],
   statuses: readonly S[]
@@ -622,12 +630,4 @@ function planningTaskDetails(item: PlanningWorkItem): string {
   if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
   sections.push(`Nexus planning work item: ${item.id}`)
   return sections.filter(Boolean).join('\n\n')
-}
-function respond(res: ServerResponse, status: number, payload: unknown): void {
-  const body = JSON.stringify(payload)
-  res.writeHead(status, {
-    'Content-Type': 'application/json',
-    'Content-Length': Buffer.byteLength(body)
-  })
-  res.end(body)
 }

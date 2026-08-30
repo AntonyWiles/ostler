@@ -303,11 +303,8 @@ select:focus {
   box-shadow: var(--nexus-focus-ring);
 }
 
-.nexus-settings-btn-primary,
-.nexus-chat-new-btn,
 .nexus-chat-input-area button,
-.nexus-timeline-load-more,
-.nexus-timeline-export {
+.nexus-timeline-load-more {
   padding: 8px 14px;
   background: #2563eb;
   border: 1px solid #3b82f6;
@@ -317,11 +314,8 @@ select:focus {
   font-weight: 700;
 }
 
-.nexus-settings-btn-primary:hover,
-.nexus-chat-new-btn:hover,
 .nexus-chat-input-area button:hover:not(:disabled),
-.nexus-timeline-load-more:hover,
-.nexus-timeline-export:hover {
+.nexus-timeline-load-more:hover {
   background: #3b82f6;
 }
 

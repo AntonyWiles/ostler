@@ -59,6 +59,18 @@ function extractJsonObject(response: string): string {
   return stripped.slice(start, end + 1)
 }
 
+function parseDraft(response: string, kind: string): Record<string, unknown> {
+  try {
+    return JSON.parse(extractJsonObject(response)) as Record<string, unknown>
+  } catch {
+    throw new Error(`AI returned an invalid ${kind}`)
+  }
+}
+
+function planningPriority(value: unknown): PlanningPriority {
+  return value === 'low' || value === 'high' || value === 'critical' ? value : 'medium'
+}
+
 function sanitizeAgentEvidence(text: string, projectName: string): string {
   return text
     .replace(/https?:\/\/[^\s"'`<>|]+/gi, '')
@@ -845,16 +857,11 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIPlanningDraft {
-    let parsed: {
+    const parsed = parseDraft(response, 'planning draft') as {
       summary?: unknown
       assumptions?: unknown
       warnings?: unknown
       suggestions?: unknown
-    }
-    try {
-      parsed = this.parseJsonObject(response) as typeof parsed
-    } catch {
-      throw new Error('AI returned an invalid planning draft')
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
       throw new Error('AI returned an incomplete planning draft')
@@ -865,10 +872,7 @@ export class AIPlanningService {
         if (!value || typeof value !== 'object') return []
         const item = value as Record<string, unknown>
         if (typeof item.title !== 'string' || typeof item.description !== 'string') return []
-        const priority: PlanningPriority =
-          item.priority === 'low' || item.priority === 'high' || item.priority === 'critical'
-            ? item.priority
-            : 'medium'
+        const priority = planningPriority(item.priority)
         const acceptanceCriteria = Array.isArray(item.acceptanceCriteria)
           ? item.acceptanceCriteria
               .filter((entry): entry is string => typeof entry === 'string')
@@ -913,16 +917,11 @@ export class AIPlanningService {
     response: string,
     evidenceSummary: AINextTasksEvidenceSummary
   ): AINextTasksDraft {
-    let parsed: {
+    const parsed = parseDraft(response, 'next-task draft') as {
       summary?: unknown
       assumptions?: unknown
       warnings?: unknown
       suggestions?: unknown
-    }
-    try {
-      parsed = this.parseJsonObject(response) as typeof parsed
-    } catch {
-      throw new Error('AI returned an invalid next-task draft')
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
       throw new Error('AI returned an incomplete next-task draft')
@@ -933,10 +932,7 @@ export class AIPlanningService {
         if (!value || typeof value !== 'object') return []
         const item = value as Record<string, unknown>
         if (typeof item.title !== 'string' || typeof item.description !== 'string') return []
-        const priority: PlanningPriority =
-          item.priority === 'low' || item.priority === 'high' || item.priority === 'critical'
-            ? item.priority
-            : 'medium'
+        const priority = planningPriority(item.priority)
         return [
           {
             title: item.title.trim().slice(0, 200),
@@ -982,12 +978,7 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIDecisionDraft {
-    let parsed: Record<string, unknown>
-    try {
-      parsed = this.parseJsonObject(response)
-    } catch {
-      throw new Error('AI returned an invalid decision draft')
-    }
+    const parsed = parseDraft(response, 'decision draft')
     if (typeof parsed.title !== 'string' || typeof parsed.decision !== 'string') {
       throw new Error('AI returned an incomplete decision draft')
     }
@@ -1052,18 +1043,13 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIMasterPlanDraft {
-    let parsed: {
+    const parsed = parseDraft(response, 'master plan') as {
       summary?: unknown
       auditFindings?: unknown
       nonNegotiableRules?: unknown
       phases?: unknown
       assumptions?: unknown
       warnings?: unknown
-    }
-    try {
-      parsed = this.parseJsonObject(response) as typeof parsed
-    } catch {
-      throw new Error('AI returned an invalid master plan')
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.phases)) {
       throw new Error('AI returned an incomplete master plan')
@@ -1113,12 +1099,7 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AITaskSplitDraft {
-    let parsed: { phases?: unknown }
-    try {
-      parsed = this.parseJsonObject(response) as typeof parsed
-    } catch {
-      throw new Error('AI returned an invalid task split')
-    }
+    const parsed = parseDraft(response, 'task split') as { phases?: unknown }
     if (!Array.isArray(parsed.phases)) {
       throw new Error('AI returned an incomplete task split')
     }
@@ -1130,10 +1111,7 @@ export class AIPlanningService {
       if (typeof raw.title !== 'string' || typeof raw.task !== 'string') return []
       totalNodes += 1
       if (totalNodes > 60) return []
-      const priority: PlanningPriority =
-        raw.priority === 'low' || raw.priority === 'high' || raw.priority === 'critical'
-          ? raw.priority
-          : 'medium'
+      const priority = planningPriority(raw.priority)
       const subtasksRaw = Array.isArray(raw.subtasks) ? raw.subtasks : []
       const subtasks =
         depth < 3
@@ -1197,12 +1175,7 @@ export class AIPlanningService {
     response: string,
     expectedWorkItemIds: string[]
   ): TaskStatusReviewDraft {
-    let parsed: { items?: unknown }
-    try {
-      parsed = this.parseJsonObject(response) as typeof parsed
-    } catch {
-      throw new Error('AI returned an invalid task status review')
-    }
+    const parsed = parseDraft(response, 'task status review') as { items?: unknown }
     if (!Array.isArray(parsed.items)) {
       throw new Error('AI returned an incomplete task status review')
     }
@@ -1264,24 +1237,5 @@ export class AIPlanningService {
           .map((entry) => entry.trim().slice(0, 500))
           .filter(Boolean)
       : []
-  }
-
-  /**
-   * Providers occasionally add a short lead-in despite a JSON-only prompt.
-   * Recover the enclosing JSON object, then let each draft parser enforce its
-   * own required schema rather than throwing away an otherwise valid draft.
-   */
-  private parseJsonObject(response: string): Record<string, unknown> {
-    const trimmed = response.trim()
-    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)?.[1]?.trim()
-    const candidate = fenced || trimmed
-    try {
-      return JSON.parse(candidate) as Record<string, unknown>
-    } catch {
-      const start = candidate.indexOf('{')
-      const end = candidate.lastIndexOf('}')
-      if (start < 0 || end <= start) throw new Error('No JSON object found')
-      return JSON.parse(candidate.slice(start, end + 1)) as Record<string, unknown>
-    }
   }
 }

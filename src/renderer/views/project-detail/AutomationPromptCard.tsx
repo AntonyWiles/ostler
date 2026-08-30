@@ -94,7 +94,7 @@ export function AutomationPromptCard({ project }: { project: WatchedProject }) {
           />
           <button
             type="button"
-            className="nexus-project-detail-btn-secondary"
+            className="btn btn-secondary"
             disabled={!canGenerate}
             onClick={() => {
               if (!isHarnessPort(automationPort)) {
@@ -115,7 +115,7 @@ export function AutomationPromptCard({ project }: { project: WatchedProject }) {
               <textarea style={{ width: '100%' }} rows={12} readOnly value={generatedPrompt} />
               <button
                 type="button"
-                className="nexus-project-detail-btn-secondary"
+                className="btn btn-secondary"
                 onClick={async () => {
                   const r = await window.nexusAPI.copyText(generatedPrompt)
                   if (!r.ok) setError(r.error)

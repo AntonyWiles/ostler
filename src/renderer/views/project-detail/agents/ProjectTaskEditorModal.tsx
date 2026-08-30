@@ -165,7 +165,7 @@ export function ProjectTaskEditorModal({
           </button>
           <button
             type="button"
-            className="nexus-project-detail-btn-primary"
+            className="btn btn-primary"
             disabled={planningTaskBusy || !planningTaskEditTitle.trim()}
             onClick={onSave}
           >

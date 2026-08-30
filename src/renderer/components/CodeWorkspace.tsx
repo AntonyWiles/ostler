@@ -314,7 +314,7 @@ export function CodeWorkspace({
                     </span>
                     <button
                       type="button"
-                      className="nexus-project-detail-btn-primary"
+                      className="btn btn-primary"
                       disabled={!dirty || saving}
                       onClick={() => void saveFile()}
                     >

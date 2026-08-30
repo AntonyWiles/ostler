@@ -109,22 +109,6 @@
   background-color: var(--bg-secondary, #2a2a2a);
 }
 
-.nexus-timeline-load-more,
-.nexus-timeline-export {
-  padding: 8px 16px;
-  background-color: var(--accent-color, #007acc);
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.nexus-timeline-load-more:hover,
-.nexus-timeline-export:hover {
-  background-color: var(--accent-hover, #005999);
-}
-
 .nexus-timeline-empty {
   display: flex;
   flex-direction: column;

@@ -18,87 +18,6 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
-/* Shared action-button look, used throughout the project detail view so any
-   button carrying these classes reads as clickable and shows busy state. */
-.nexus-project-detail-btn-primary,
-.nexus-project-detail-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 120ms ease,
-    border-color 120ms ease,
-    transform 60ms ease;
-}
-
-.nexus-project-detail-btn-primary {
-  background: var(--accent-color, #3b82f6);
-  border: 1px solid var(--accent-color, #3b82f6);
-  color: white;
-}
-
-.nexus-project-detail-btn-primary:hover:not(:disabled) {
-  background: #2563eb;
-  border-color: #2563eb;
-}
-
-.nexus-project-detail-btn-secondary {
-  background: var(--bg-input, #272727);
-  border: 1px solid var(--border-color, #444);
-  color: var(--text-primary, #e0e0e0);
-}
-
-.nexus-project-detail-btn-secondary:hover:not(:disabled) {
-  background: var(--hover-bg, rgba(255, 255, 255, 0.08));
-  border-color: var(--text-secondary, #999);
-}
-
-.nexus-project-detail-btn-primary:active:not(:disabled),
-.nexus-project-detail-btn-secondary:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.nexus-project-detail-btn-primary:disabled,
-.nexus-project-detail-btn-secondary:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
-
-.nexus-project-detail-btn-primary.busy,
-.nexus-project-detail-btn-secondary.busy {
-  cursor: progress;
-}
-
-.nexus-project-detail-btn-primary.busy::before,
-.nexus-project-detail-btn-secondary.busy::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-top-color: transparent;
-  animation: nexus-btn-spin 700ms linear infinite;
-}
-
-@keyframes nexus-btn-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.nexus-project-detail-btn-secondary[aria-pressed='true'] {
-  background: rgba(59, 130, 246, 0.18);
-  border-color: var(--accent-color, #3b82f6);
-  color: var(--accent-color, #93c5fd);
-}
-
 .nexus-project-detail-tabs {
   align-items: center;
   box-sizing: border-box;
@@ -248,13 +167,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.nexus-conversation-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.nexus-conversation-list article,
 .nexus-conversation-report {
   background: var(--bg-input, #3c3c3c);
   border: 1px solid var(--border-color, #555);
@@ -262,28 +174,6 @@
   padding: 12px;
 }
 
-.nexus-conversation-list header {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-}
-
-.nexus-conversation-list header span {
-  color: var(--accent-color, #3b82f6);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-}
-
-.nexus-conversation-list small {
-  color: var(--text-secondary, #a0a0a0);
-  display: block;
-  margin-top: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nexus-conversation-list p,
 .nexus-conversation-report p {
   margin: 8px 0 0;
 }
@@ -694,7 +584,7 @@
 }
 
 .nexus-project-task-create button,
-.nexus-project-task-editor .nexus-project-detail-btn-primary {
+.nexus-project-task-editor .btn-primary {
   padding: 8px 13px;
   color: white;
   background: var(--accent-color, #3b82f6);
@@ -1027,46 +917,6 @@
 }
 
 .nexus-project-task-editor > footer button {
-  padding: 8px 13px;
-  border-radius: 5px;
-}
-
-.nexus-rating-reflection-modal {
-  display: flex;
-  width: min(480px, 100%);
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  background: var(--bg-secondary, #252526);
-  border: 1px solid var(--border-color, #555);
-  border-radius: 12px;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
-}
-
-.nexus-rating-reflection-modal h2 {
-  margin: 2px 0 0;
-  padding: 0;
-  border: 0;
-  font-size: 0.95rem;
-}
-
-.nexus-rating-reflection-modal textarea {
-  width: 100%;
-  padding: 8px 10px;
-  color: var(--text-primary, #e0e0e0);
-  background: var(--bg-input, #1c1f26);
-  border: 1px solid var(--border-color, #3c4658);
-  border-radius: 6px;
-  resize: vertical;
-}
-
-.nexus-rating-reflection-modal footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.nexus-rating-reflection-modal footer button {
   padding: 8px 13px;
   border-radius: 5px;
 }
@@ -1619,11 +1469,62 @@
 }
 
 .nexus-project-detail-harness-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: #fca5a5;
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.35);
   border-radius: 6px;
   padding: 8px 10px;
+}
+
+.nexus-project-detail-harness-error .btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+}
+
+.nexus-open-checkout-menu {
+  flex-shrink: 0;
+  position: relative;
+}
+
+.nexus-open-checkout-menu > summary {
+  list-style: none;
+  user-select: none;
+}
+
+.nexus-open-checkout-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nexus-open-checkout-menu > div {
+  background: var(--bg-secondary, #172033);
+  border: 1px solid var(--border-color, #3b465a);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  display: grid;
+  min-width: 170px;
+  padding: 4px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 20;
+}
+
+.nexus-open-checkout-menu button {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text-primary, #e5e7eb);
+  cursor: pointer;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.nexus-open-checkout-menu button:hover {
+  background: rgb(96 165 250 / 16%);
 }
 
 .nexus-harness-automation {
@@ -1909,7 +1810,6 @@
 }
 
 .nexus-harness-form button,
-.nexus-harness-task-actions button,
 .nexus-harness-session-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1937,21 +1837,10 @@
 }
 
 .nexus-harness-form button:disabled,
-.nexus-harness-task-actions button:disabled,
 .nexus-harness-small-button:disabled,
 .nexus-harness-snapshot-list button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-.nexus-harness-task-actions {
-  display: flex;
-  gap: 6px;
-  margin-left: 10px;
-}
-
-.nexus-harness-task-actions button:last-child {
-  background: #4b5563;
 }
 
 .nexus-execution-queue {
@@ -2475,8 +2364,7 @@
     min-width: 0;
   }
 
-  .nexus-project-detail-activity-meta,
-  .nexus-project-detail-session-title-row {
+  .nexus-project-detail-activity-meta {
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
@@ -2601,19 +2489,10 @@
   color: white !important;
 }
 
-.nexus-project-detail-session-list,
-.nexus-project-detail-task-list,
 .nexus-project-detail-file-list {
   list-style: none;
   padding: 0;
   margin: 0;
-}
-
-.nexus-project-detail-session-list li {
-  background-color: var(--bg-input, #3c3c3c);
-  padding: 12px;
-  border-radius: 6px;
-  margin-bottom: 8px;
 }
 
 .nexus-project-detail-session-info {
@@ -2625,27 +2504,9 @@
   margin-bottom: 8px;
 }
 
-.nexus-project-detail-session-title-row {
-  display: flex;
-  min-width: 0;
-  gap: 8px;
-  align-items: baseline;
-  flex-wrap: wrap;
-}
-
 .nexus-project-detail-session-status {
   color: #10b981;
   font-size: 0.85rem;
-}
-
-.nexus-project-detail-session-provenance {
-  color: #a78bfa;
-  border: 1px solid #a78bfa;
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .nexus-project-detail-session-workspace {
@@ -2861,49 +2722,6 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
-.nexus-project-detail-task-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px;
-  border-bottom: 1px solid var(--border-color, #333);
-}
-
-.nexus-project-detail-task-desc {
-  font-size: 0.9rem;
-}
-
-.nexus-project-detail-task-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nexus-project-detail-task-badge {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 0.75rem;
-  text-transform: capitalize;
-}
-
-.nexus-project-detail-task-badge.pending {
-  background-color: #4b5563;
-  color: white;
-}
-.nexus-project-detail-task-badge.claimed {
-  background-color: #3b82f6;
-  color: white;
-}
-.nexus-project-detail-task-badge.complete {
-  background-color: #10b981;
-  color: white;
-}
-
-.nexus-project-detail-task-owner {
-  font-size: 0.8rem;
-  color: var(--text-secondary, #a0a0a0);
-}
-
 .nexus-project-detail-file-list li {
   display: flex;
   justify-content: space-between;
@@ -3041,12 +2859,6 @@
   text-transform: uppercase;
 }
 
-.nexus-project-detail-grid--knowledge .nexus-project-detail-col-left {
-  grid-column: 1 / -1;
-}
-.nexus-project-detail-grid--knowledge .nexus-project-detail-col-right {
-  display: none;
-}
 .nexus-project-summary small,
 .nexus-knowledge-card small {
   color: var(--text-secondary, #a0a0a0);
@@ -3286,38 +3098,6 @@
 .nexus-knowledge-ignores button {
   padding: 6px 10px;
 }
-.nexus-star-rating {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 1px;
-}
-.nexus-star-rating button {
-  padding: 0;
-  width: 16px;
-  height: 16px;
-  font-size: 0.9rem;
-  line-height: 1;
-  color: var(--text-muted, #565f73);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  opacity: 0.55;
-}
-.nexus-star-rating button.nexus-star--filled {
-  color: #facc15;
-  opacity: 1;
-}
-.nexus-star-rating:hover button {
-  color: #facc15;
-  opacity: 0.35;
-}
-.nexus-star-rating button:hover,
-.nexus-star-rating button:hover ~ button {
-  color: #facc15;
-  opacity: 1;
-}
-
 .nexus-agent-task-glyphs {
   display: flex;
   align-items: center;

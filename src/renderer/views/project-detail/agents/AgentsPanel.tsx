@@ -1,5 +1,4 @@
 import {
-  AINextTasksDraft,
   HarnessProjectState,
   HarnessReport,
   HarnessTask,
@@ -11,7 +10,7 @@ import {
   WatchedProject
 } from '@shared/nexus-api'
 import { useState } from 'react'
-import { AgentTaskMenuState, CodeWorkspaceRoot, NextTaskReviewItem } from '../types'
+import { AgentTaskMenuState, CodeWorkspaceRoot } from '../types'
 import { ProjectTasksCard } from './ProjectTasksCard'
 import { AgentHarnessCard } from './AgentHarnessCard'
 import { SessionReviewModal } from './SessionReviewModal'
@@ -47,12 +46,9 @@ interface AgentsPanelProps {
   hasAvailableHandoff: (task: PlanningWorkItem) => boolean
   projectedPlanningTaskStatus: (task: PlanningWorkItem) => PlanningWorkItemStatus
   setAgentTaskMenu: (menu: AgentTaskMenuState) => void
-  setNextTasksDraft: (draft: AINextTasksDraft | null) => void
-  setNextTaskReviews: (reviews: NextTaskReviewItem[]) => void
-  setNextTasksBusy: (busy: boolean) => void
-  setNextTasksError: (err: string | null) => void
+  generateNextTasks: () => Promise<void>
   nextTasksBusy: boolean
-  nextTasksDraft: AINextTasksDraft | null
+  nextTasksDraftOpen: boolean
   nextTasksError: string | null
   planningTaskBusy: boolean
   setPlanningTaskBusy: (busy: boolean) => void
@@ -112,12 +108,9 @@ export function AgentsPanel({
   hasAvailableHandoff,
   projectedPlanningTaskStatus,
   setAgentTaskMenu,
-  setNextTasksDraft,
-  setNextTaskReviews,
-  setNextTasksBusy,
-  setNextTasksError,
+  generateNextTasks,
   nextTasksBusy,
-  nextTasksDraft,
+  nextTasksDraftOpen,
   nextTasksError,
   planningTaskBusy,
   setPlanningTaskBusy,
@@ -167,7 +160,6 @@ export function AgentsPanel({
             setHarnessState={setHarnessState}
             reviewSessions={reviewSessions}
             planningLoadEpoch={planningLoadEpoch}
-            loadProjectData={loadProjectData}
             openPlanningTask={openPlanningTask}
             updatePlanningTask={updatePlanningTask}
             queuePlanningTask={queuePlanningTask}
@@ -177,12 +169,9 @@ export function AgentsPanel({
             hasAvailableHandoff={hasAvailableHandoff}
             projectedPlanningTaskStatus={projectedPlanningTaskStatus}
             setAgentTaskMenu={setAgentTaskMenu}
-            setNextTasksDraft={setNextTasksDraft}
-            setNextTaskReviews={setNextTaskReviews}
-            setNextTasksBusy={setNextTasksBusy}
-            setNextTasksError={setNextTasksError}
+            generateNextTasks={generateNextTasks}
             nextTasksBusy={nextTasksBusy}
-            nextTasksDraft={nextTasksDraft}
+            nextTasksDraftOpen={nextTasksDraftOpen}
             nextTasksError={nextTasksError}
             planningTaskBusy={planningTaskBusy}
             setPlanningTaskBusy={setPlanningTaskBusy}

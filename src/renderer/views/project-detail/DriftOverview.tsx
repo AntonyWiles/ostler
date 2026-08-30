@@ -70,7 +70,7 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
           </p>
         </div>
         <button
-          className={`nexus-project-detail-btn-secondary${loading ? ' busy' : ''}`}
+          className={`btn btn-secondary${loading ? ' busy' : ''}`}
           disabled={loading}
           onClick={() => void load()}
         >
@@ -179,7 +179,7 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
                       </span>
                       {showConflictAction && (
                         <button
-                          className={`nexus-project-detail-btn-secondary${check?.loading ? ' busy' : ''}`}
+                          className={`btn btn-secondary${check?.loading ? ' busy' : ''}`}
                           disabled={check?.loading}
                           onClick={() => void checkConflicts(node.id)}
                         >

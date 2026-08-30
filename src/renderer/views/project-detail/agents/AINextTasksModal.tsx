@@ -281,7 +281,7 @@ export function AINextTasksModal({
             </button>
             <button
               type="button"
-              className="nexus-project-detail-btn-primary"
+              className="btn btn-primary"
               disabled={
                 nextTasksBusy ||
                 nextTaskReviews.every((item) => !item.included) ||

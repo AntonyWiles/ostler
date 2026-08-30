@@ -1201,57 +1201,30 @@ export class PlanningService {
         ON planning_work_items(linked_harness_task_id)
         WHERE linked_harness_task_id IS NOT NULL;
     `)
-    const workItemColumns = this.db.prepare('PRAGMA table_info(planning_work_items)').all() as {
-      name: string
-    }[]
-    if (!workItemColumns.some((column) => column.name === 'auto_queue')) {
-      this.db.exec(
-        'ALTER TABLE planning_work_items ADD COLUMN auto_queue INTEGER NOT NULL DEFAULT 0'
+    const existingColumns = new Set(
+      (this.db.prepare('PRAGMA table_info(planning_work_items)').all() as { name: string }[]).map(
+        ({ name }) => name
       )
+    )
+    const addedColumns: Record<string, string> = {
+      auto_queue: 'INTEGER NOT NULL DEFAULT 0',
+      rating: 'INTEGER NOT NULL DEFAULT 0',
+      rating_note: "TEXT NOT NULL DEFAULT ''",
+      parent_work_item_id: 'TEXT',
+      task_code: "TEXT NOT NULL DEFAULT ''",
+      phase_code: "TEXT NOT NULL DEFAULT ''",
+      phase_name: "TEXT NOT NULL DEFAULT ''",
+      subtask_phase_number: 'INTEGER',
+      subtask_phase_name: "TEXT NOT NULL DEFAULT ''",
+      verification_status: "TEXT NOT NULL DEFAULT 'unverified'",
+      verified_by: 'TEXT',
+      verified_at: 'INTEGER',
+      verification_notes: "TEXT NOT NULL DEFAULT ''"
     }
-    if (!workItemColumns.some((column) => column.name === 'rating')) {
-      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN rating INTEGER NOT NULL DEFAULT 0')
-    }
-    if (!workItemColumns.some((column) => column.name === 'rating_note')) {
-      this.db.exec(
-        "ALTER TABLE planning_work_items ADD COLUMN rating_note TEXT NOT NULL DEFAULT ''"
-      )
-    }
-    if (!workItemColumns.some((column) => column.name === 'parent_work_item_id')) {
-      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN parent_work_item_id TEXT')
-    }
-    if (!workItemColumns.some((column) => column.name === 'task_code')) {
-      this.db.exec("ALTER TABLE planning_work_items ADD COLUMN task_code TEXT NOT NULL DEFAULT ''")
-    }
-    if (!workItemColumns.some((column) => column.name === 'phase_code')) {
-      this.db.exec("ALTER TABLE planning_work_items ADD COLUMN phase_code TEXT NOT NULL DEFAULT ''")
-    }
-    if (!workItemColumns.some((column) => column.name === 'phase_name')) {
-      this.db.exec("ALTER TABLE planning_work_items ADD COLUMN phase_name TEXT NOT NULL DEFAULT ''")
-    }
-    if (!workItemColumns.some((column) => column.name === 'subtask_phase_number')) {
-      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN subtask_phase_number INTEGER')
-    }
-    if (!workItemColumns.some((column) => column.name === 'subtask_phase_name')) {
-      this.db.exec(
-        "ALTER TABLE planning_work_items ADD COLUMN subtask_phase_name TEXT NOT NULL DEFAULT ''"
-      )
-    }
-    if (!workItemColumns.some((column) => column.name === 'verification_status')) {
-      this.db.exec(
-        "ALTER TABLE planning_work_items ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'unverified'"
-      )
-    }
-    if (!workItemColumns.some((column) => column.name === 'verified_by')) {
-      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN verified_by TEXT')
-    }
-    if (!workItemColumns.some((column) => column.name === 'verified_at')) {
-      this.db.exec('ALTER TABLE planning_work_items ADD COLUMN verified_at INTEGER')
-    }
-    if (!workItemColumns.some((column) => column.name === 'verification_notes')) {
-      this.db.exec(
-        "ALTER TABLE planning_work_items ADD COLUMN verification_notes TEXT NOT NULL DEFAULT ''"
-      )
+    for (const [name, definition] of Object.entries(addedColumns)) {
+      if (!existingColumns.has(name)) {
+        this.db.exec(`ALTER TABLE planning_work_items ADD COLUMN ${name} ${definition}`)
+      }
     }
     this.db.exec(
       'CREATE INDEX IF NOT EXISTS idx_planning_work_items_parent ON planning_work_items(parent_work_item_id)'

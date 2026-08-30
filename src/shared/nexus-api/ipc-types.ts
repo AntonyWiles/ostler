@@ -16,6 +16,8 @@ import type {
 import type { NexusConfig, NexusConfigUpdate, NexusNotification } from './config-types'
 import type {
   HarnessMergeReviewWorkspace,
+  HumanControlConflict,
+  HumanControlReconciliation,
   HarnessProjectState,
   HarnessQuestion,
   HarnessRecoveryRecord,
@@ -149,6 +151,14 @@ export const IPC_CHANNELS = {
   HARNESS_GET_PROJECT_DRIFT: 'nexus:harness-get-project-drift',
   HARNESS_CHECK_SESSION_DRIFT_CONFLICTS: 'nexus:harness-check-session-drift-conflicts',
   HARNESS_IMPORT_HUMAN_CHECKOUT: 'nexus:harness-import-human-checkout',
+  HARNESS_GET_HUMAN_RECONCILIATION: 'nexus:harness-get-human-reconciliation',
+  HARNESS_PREPARE_HUMAN_RECONCILIATION: 'nexus:harness-prepare-human-reconciliation',
+  HARNESS_READ_HUMAN_CONFLICT: 'nexus:harness-read-human-conflict',
+  HARNESS_WRITE_HUMAN_RESOLUTION: 'nexus:harness-write-human-resolution',
+  HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE: 'nexus:harness-accept-human-conflict-side',
+  HARNESS_MARK_HUMAN_CONFLICT_RESOLVED: 'nexus:harness-mark-human-conflict-resolved',
+  HARNESS_APPLY_HUMAN_RECONCILIATION: 'nexus:harness-apply-human-reconciliation',
+  HARNESS_DISCARD_HUMAN_RECONCILIATION: 'nexus:harness-discard-human-reconciliation',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
@@ -255,6 +265,7 @@ export const IPC_CHANNELS = {
 
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
+  OPEN_CHECKOUT: 'nexus:open-checkout',
   COPY_TEXT: 'nexus:copy-text',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
   PRUNE_DATABASE: 'nexus:prune-database',
@@ -399,6 +410,14 @@ export interface NexusAPI {
   ): Promise<Result<{ conflictFiles: string[] }>>
   /** Human-confirmed: imports committed human work into private Nexus control. */
   importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
+  getHumanControlReconciliation(projectId: string): Promise<Result<HumanControlReconciliation>>
+  prepareHumanControlReconciliation(projectId: string): Promise<Result<HumanControlReconciliation>>
+  readHumanControlConflict(projectId: string, relativePath: string): Promise<Result<HumanControlConflict>>
+  writeHumanControlResolution(projectId: string, relativePath: string, content: string): Promise<Result<HumanControlReconciliation>>
+  acceptHumanControlConflictSide(projectId: string, relativePath: string, side: 'human' | 'nexus' | 'both'): Promise<Result<HumanControlReconciliation>>
+  markHumanControlConflictResolved(projectId: string, relativePath: string): Promise<Result<HumanControlReconciliation>>
+  applyHumanControlReconciliation(projectId: string): Promise<Result<NexusWorkspaceComparison>>
+  discardHumanControlReconciliation(projectId: string): Promise<Result<void>>
   /**
    * Human-confirmed: merges a session's branch into the project's real
    * working tree (`git merge --no-ff`). Refuses if the project's working
@@ -671,6 +690,7 @@ export interface NexusAPI {
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>
+  openCheckout(path: string, mode: 'vscode' | 'other'): Promise<Result<void>>
   copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>
   pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>

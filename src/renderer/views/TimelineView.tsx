@@ -205,7 +205,7 @@ export const TimelineView: React.FC = () => {
 
       <div className="nexus-timeline-bottom">
         <button
-          className="nexus-timeline-load-more"
+          className="btn btn-primary"
           onClick={() => fetchEvents(true)}
           disabled={loading || events.length === 0}
         >

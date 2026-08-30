@@ -1,4 +1,7 @@
 import { clipboard, shell } from 'electron'
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
 import { isWatchedProject } from '../paths'
@@ -12,12 +15,59 @@ export interface SystemHandlerDependencies {
 
 /** Registers the small, service-independent operating-system IPC surface. */
 export function registerSystemHandlers({ configStore, database }: SystemHandlerDependencies): void {
-  handleIpc(IPC_CHANNELS.OPEN_IN_EXPLORER, (_event, path: string) => {
+  const requireWatchedProject = (path: string): void => {
     const projectPaths = configStore.getProjects().map((project) => project.path)
     if (!isWatchedProject(path, projectPaths)) {
       throw new Error('Path is not within a watched project')
     }
+  }
+
+  handleIpc(IPC_CHANNELS.OPEN_IN_EXPLORER, (_event, path: string) => {
+    requireWatchedProject(path)
     shell.showItemInFolder(path)
+  })
+
+  handleIpc(IPC_CHANNELS.OPEN_CHECKOUT, async (_event, path: string, mode: string) => {
+    requireWatchedProject(path)
+    if (mode === 'vscode') {
+      const vscodeExecutable = [
+        process.env.LOCALAPPDATA &&
+          join(process.env.LOCALAPPDATA, 'Programs', 'Microsoft VS Code', 'Code.exe'),
+        process.env.ProgramFiles && join(process.env.ProgramFiles, 'Microsoft VS Code', 'Code.exe'),
+        process.env['ProgramFiles(x86)'] &&
+          join(process.env['ProgramFiles(x86)'], 'Microsoft VS Code', 'Code.exe')
+      ].find((candidate): candidate is string => Boolean(candidate && existsSync(candidate)))
+      if (!vscodeExecutable) throw new Error('Visual Studio Code is not installed')
+
+      await new Promise<void>((resolve, reject) => {
+        const vscode = spawn(vscodeExecutable, ['--new-window', path], {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true
+        })
+        vscode.once('error', reject)
+        vscode.once('spawn', () => {
+          vscode.unref()
+          resolve()
+        })
+      })
+      return
+    }
+    if (mode !== 'other') throw new Error('Invalid checkout open mode')
+    if (process.platform !== 'win32') throw new Error('The app picker is only available on Windows')
+
+    await new Promise<void>((resolve, reject) => {
+      const picker = spawn('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', path], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true
+      })
+      picker.once('error', reject)
+      picker.once('spawn', () => {
+        picker.unref()
+        resolve()
+      })
+    })
   })
 
   handleIpc(IPC_CHANNELS.COPY_TEXT, (_event, text: string) => {

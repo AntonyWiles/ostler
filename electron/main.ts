@@ -710,6 +710,28 @@ app.whenReady().then(async () => {
           gitConflicted: git.workingTreeStatus.conflicted
         })
       })
+    },
+    async (project, taskId) => {
+      const session = await harnessService.startEmbeddedSessionForTask(project, taskId)
+      harnessService.touchSessionConnection(project, session.id)
+      notifyHarnessState(project)
+      const task = harnessService
+        .getState(project)
+        .taskQueue.find((item) => item.claimedBy === session.id)
+      if (!task) throw new Error('Reserved task could not be located after session start')
+      void openCodeRunnerService.start(project, session, task).catch((error) => {
+        console.error(`Embedded session ${session.id} failed to start:`, error)
+        try {
+          harnessService.failSession(
+            project,
+            session.id,
+            `Embedded opencode session failed to start: ${error instanceof Error ? error.message : String(error)}`
+          )
+        } finally {
+          notifyHarnessState(project)
+        }
+      })
+      return session
     }
   )
 

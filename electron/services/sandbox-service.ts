@@ -49,7 +49,7 @@ function runPowershellCapturingStdout(args: readonly string[]): Promise<string> 
  * real project) stays at the default Medium label and rejects writes from a
  * Low-integrity process with a genuine Access Denied.
  *
- * Mechanism proven in docs/proposals/spike-a1-low-integrity.md.
+ * Uses Windows integrity labels to enforce the write boundary.
  */
 export const isSandboxSupported = process.platform === 'win32'
 

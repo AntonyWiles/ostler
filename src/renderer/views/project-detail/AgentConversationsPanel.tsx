@@ -294,7 +294,7 @@ export function AgentConversationsPanel({
           </div>
           <div className="nexus-knowledge-toolbar-actions">
             <button
-              className="nexus-project-detail-btn-primary"
+              className="btn btn-primary"
               disabled={agentConversationBusy}
               onClick={() => void addAgentConversationFolder()}
             >
@@ -344,7 +344,7 @@ export function AgentConversationsPanel({
               Write the system instructions you want Nexus AI to follow when generating the report.
             </small>
             <button
-              className="nexus-project-detail-btn-primary"
+              className="btn btn-primary"
               disabled={
                 conversationReportPromptSaving ||
                 !conversationReportPromptDraft.trim() ||
@@ -545,7 +545,7 @@ export function AgentConversationsPanel({
                       placeholder="Correct a detail, ask a follow-up, or add context…"
                     />
                     <button
-                      className="nexus-project-detail-btn-primary"
+                      className="btn btn-primary"
                       disabled={conversationReportAnnotationBusy === selectedReport.reportId}
                       onClick={() =>
                         void annotateAgentConversationReport(selectedReport.reportId as string)

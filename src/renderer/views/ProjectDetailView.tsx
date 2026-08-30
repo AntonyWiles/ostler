@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { HarnessTask, PlanningPriority } from '@shared/nexus-api'
-import { buildHarnessBaseUrl, isHarnessPort } from '../lib/harness-url'
+import { isHarnessPort } from '../lib/harness-url'
+import { buildHarnessSessionPrompt } from '../lib/harness-session-prompt'
 import { useProjectDetailData } from '../hooks/useProjectDetailData'
 import { useProjectPlanningTasks } from '../hooks/useProjectPlanningTasks'
 import { assertResult } from '../utils/unwrap-result'
@@ -93,13 +94,10 @@ export function ProjectDetailView() {
     planningTaskEditAutoQueue,
     setPlanningTaskEditAutoQueue,
     nextTasksDraft,
-    setNextTasksDraft,
     nextTaskReviews,
     setNextTaskReviews,
     nextTasksBusy,
-    setNextTasksBusy,
     nextTasksError,
-    setNextTasksError,
     openPlanningTask,
     closePlanningTask,
     savePlanningTask,
@@ -258,33 +256,6 @@ export function ProjectDetailView() {
     }
   }
 
-  const buildSessionPrompt = (
-    port: number,
-    session: {
-      id: string
-      token: string
-      workspace: { worktreePath: string; baseBranch: string; baseCommit: string } | null
-    },
-    task: { title: string; details: string | null }
-  ): string =>
-    (session.workspace
-      ? ''
-      : 'This project is not a Git repo, so there is no isolated workspace - use the Code tab, working directly in the project.\n\n') +
-    `Base URL: ${buildHarnessBaseUrl(port, id!)}\n` +
-    `\nAuthorization header:\nBearer ${session.token}\n\n` +
-    `You are session ${session.id}. Your assigned task is reserved for you:\n` +
-    `Task: ${task.title}\n` +
-    (task.details ? `Details: ${task.details}\n` : '') +
-    `\nFIRST ACTION — REQUIRED BEFORE STARTING WORK:\n` +
-    `Run this command now:\n` +
-    `curl.exe -fsS -H "Authorization: Bearer ${session.token}" "${buildHarnessBaseUrl(port, id!)}/help"\n\n` +
-    `Do not inspect files or begin the task until that request succeeds. The successful request claims your reserved task and returns the harness API contract. If it fails, stop and report the connection error instead of working outside Nexus.\n\n` +
-    `This session already exists. Never call POST /session/start, and do not create or claim a task yourself.\n` +
-    `Work only on the assigned task. REQUIRED HANDOFF DOCUMENTATION: before reporting completion, update the appropriate project documentation with what you changed, verification performed, issues or risks found, work that remains incomplete, and clear instructions or context for the next agent. Commit that documentation with your work. Then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
-    (session.workspace
-      ? `You are already in the isolated working directory. Your executable baseline is ${session.workspace.baseBranch} at ${session.workspace.baseCommit}. Do all work here, not in the human project checkout; human-only Git activity may be newer but is unavailable to you until Nexus explicitly imports it.`
-      : `Work in the project directory directly.`)
-
   const resumeSessionPrompt = async (
     session: {
       id: string
@@ -305,7 +276,7 @@ export function ProjectDetailView() {
       return
     }
     setHarnessPort(port)
-    setStartedSessionPrompt(buildSessionPrompt(port, session, task))
+    setStartedSessionPrompt(buildHarnessSessionPrompt(port, id!, session, task))
   }
 
   const startSandboxedSession = async () => {
@@ -350,7 +321,7 @@ export function ProjectDetailView() {
           path: session.workspace.worktreePath
         })
       }
-      setStartedSessionPrompt(buildSessionPrompt(port, session, task))
+      setStartedSessionPrompt(buildHarnessSessionPrompt(port, id!, session, task))
       await loadProjectData()
     } catch (error) {
       setHarnessError(error instanceof Error ? error.message : 'Failed to start sandboxed session')
@@ -477,7 +448,7 @@ export function ProjectDetailView() {
       <div className="nexus-project-detail-not-found">
         <h2>Project Not Found</h2>
         <p>The requested project does not exist or has been removed.</p>
-        <button className="nexus-project-detail-btn-secondary" onClick={() => navigate('/')}>
+        <button className="btn btn-secondary" onClick={() => navigate('/')}>
           Back to Dashboard
         </button>
       </div>
@@ -545,12 +516,9 @@ export function ProjectDetailView() {
               hasAvailableHandoff={hasAvailableHandoff}
               projectedPlanningTaskStatus={projectedPlanningTaskStatus}
               setAgentTaskMenu={setAgentTaskMenu}
-              setNextTasksDraft={setNextTasksDraft}
-              setNextTaskReviews={setNextTaskReviews}
-              setNextTasksBusy={setNextTasksBusy}
-              setNextTasksError={setNextTasksError}
+              generateNextTasks={generateNextTasks}
               nextTasksBusy={nextTasksBusy}
-              nextTasksDraft={nextTasksDraft}
+              nextTasksDraftOpen={nextTasksDraft !== null}
               nextTasksError={nextTasksError}
               planningTaskBusy={planningTaskBusy}
               setPlanningTaskBusy={setPlanningTaskBusy}

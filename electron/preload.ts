@@ -9,6 +9,12 @@ import {
   CodeCommandOutputEvent
 } from '@shared/nexus-api'
 
+function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
+  const handler = (_event: Electron.IpcRendererEvent, data: T) => callback(data)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
 const api: NexusAPI = {
   // --- Projects ---
   getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
@@ -99,6 +105,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CHECK_SESSION_DRIFT_CONFLICTS, projectId, sessionId),
   importHarnessHumanCheckout: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, projectId),
+  getHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_HUMAN_RECONCILIATION, projectId),
+  prepareHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_HUMAN_RECONCILIATION, projectId),
+  readHumanControlConflict: (projectId, relativePath) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT, projectId, relativePath),
+  writeHumanControlResolution: (projectId, relativePath, content) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION, projectId, relativePath, content),
+  acceptHumanControlConflictSide: (projectId, relativePath, side) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE, projectId, relativePath, side),
+  markHumanControlConflictResolved: (projectId, relativePath) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED, projectId, relativePath),
+  applyHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, projectId),
+  discardHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, projectId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>
@@ -341,6 +355,7 @@ const api: NexusAPI = {
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
+  openCheckout: (path, mode) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_CHECKOUT, path, mode),
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.COPY_TEXT, text),
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
   pruneDatabase: (olderThanDays) => ipcRenderer.invoke(IPC_CHANNELS.PRUNE_DATABASE, olderThanDays),
@@ -357,32 +372,15 @@ const api: NexusAPI = {
   cancelCodeCommand: (runId) => ipcRenderer.invoke(IPC_CHANNELS.CODE_CANCEL_COMMAND, runId),
 
   // --- Subscriptions ---
-  onWatchEvent: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: WatchEvent) => callback(data)
-    ipcRenderer.on(IPC_CHANNELS.ON_WATCH_EVENT, handler)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_WATCH_EVENT, handler)
-  },
-  onAIStreamChunk: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: AIStreamChunk) => callback(data)
-    ipcRenderer.on(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_AI_STREAM_CHUNK, handler)
-  },
-  onProjectStateChange: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: ProjectStateUpdate) => callback(data)
-    ipcRenderer.on(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, handler)
-  },
-  onNotification: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: NexusNotification) => callback(data)
-    ipcRenderer.on(IPC_CHANNELS.ON_NOTIFICATION, handler)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_NOTIFICATION, handler)
-  },
-  onCodeCommandOutput: (callback) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: CodeCommandOutputEvent) =>
-      callback(data)
-    ipcRenderer.on(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, handler)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, handler)
-  }
+  onWatchEvent: (callback) => subscribe<WatchEvent>(IPC_CHANNELS.ON_WATCH_EVENT, callback),
+  onAIStreamChunk: (callback) =>
+    subscribe<AIStreamChunk>(IPC_CHANNELS.ON_AI_STREAM_CHUNK, callback),
+  onProjectStateChange: (callback) =>
+    subscribe<ProjectStateUpdate>(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, callback),
+  onNotification: (callback) =>
+    subscribe<NexusNotification>(IPC_CHANNELS.ON_NOTIFICATION, callback),
+  onCodeCommandOutput: (callback) =>
+    subscribe<CodeCommandOutputEvent>(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, callback)
 }
 
 contextBridge.exposeInMainWorld('nexusAPI', api)

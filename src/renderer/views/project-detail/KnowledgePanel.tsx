@@ -239,7 +239,7 @@ export function KnowledgePanel({
           </div>
           <div className="nexus-knowledge-toolbar-actions">
             <button
-              className={`nexus-project-detail-btn-primary${knowledgeBusy ? ' busy' : ''}`}
+              className={`btn btn-primary${knowledgeBusy ? ' busy' : ''}`}
               disabled={knowledgeBusy}
               onClick={() => void addKnowledgeFolder()}
             >
@@ -362,7 +362,7 @@ export function KnowledgePanel({
                     {knowledgeBusy ? 'Regenerating…' : 'Regenerate with feedback'}
                   </button>
                   <button
-                    className="nexus-project-detail-btn-primary"
+                    className="btn btn-primary"
                     onClick={() => void copyEngineeringPrompt(selected)}
                   >
                     Copy engineering prompt

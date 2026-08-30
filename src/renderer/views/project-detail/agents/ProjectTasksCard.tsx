@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import {
-  AINextTasksDraft,
   HarnessProjectState,
   HarnessSession,
   PlanningMilestone,
@@ -9,7 +8,7 @@ import {
   PlanningWorkItemStatus,
   WatchedProject
 } from '@shared/nexus-api'
-import { AgentTaskMenuState, NextTaskReviewItem, PROJECT_TASK_STATUSES } from '../types'
+import { AgentTaskMenuState, PROJECT_TASK_STATUSES } from '../types'
 import { TaskReviewPanel } from './TaskReviewPanel'
 import { assertResult } from '../../../utils/unwrap-result'
 
@@ -23,7 +22,6 @@ interface ProjectTasksCardProps {
   setHarnessState: React.Dispatch<React.SetStateAction<HarnessProjectState | null>>
   reviewSessions: HarnessSession[]
   planningLoadEpoch: React.MutableRefObject<number>
-  loadProjectData: () => Promise<void>
   openPlanningTask: (task: PlanningWorkItem) => void
   updatePlanningTask: (
     task: PlanningWorkItem,
@@ -36,12 +34,9 @@ interface ProjectTasksCardProps {
   hasAvailableHandoff: (task: PlanningWorkItem) => boolean
   projectedPlanningTaskStatus: (task: PlanningWorkItem) => PlanningWorkItemStatus
   setAgentTaskMenu: (menu: AgentTaskMenuState) => void
-  setNextTasksDraft: (draft: AINextTasksDraft | null) => void
-  setNextTaskReviews: (reviews: NextTaskReviewItem[]) => void
-  setNextTasksBusy: (busy: boolean) => void
-  setNextTasksError: (err: string | null) => void
+  generateNextTasks: () => Promise<void>
   nextTasksBusy: boolean
-  nextTasksDraft: AINextTasksDraft | null
+  nextTasksDraftOpen: boolean
   nextTasksError: string | null
   planningTaskBusy: boolean
   setPlanningTaskBusy: (busy: boolean) => void
@@ -72,12 +67,9 @@ export function ProjectTasksCard({
   hasAvailableHandoff,
   projectedPlanningTaskStatus,
   setAgentTaskMenu,
-  setNextTasksDraft,
-  setNextTaskReviews,
-  setNextTasksBusy,
-  setNextTasksError,
+  generateNextTasks,
   nextTasksBusy,
-  nextTasksDraft,
+  nextTasksDraftOpen,
   nextTasksError,
   planningTaskBusy,
   setPlanningTaskBusy,
@@ -120,35 +112,6 @@ export function ProjectTasksCard({
       setPlanningTaskError(error instanceof Error ? error.message : 'Failed to create task')
     } finally {
       setPlanningTaskBusy(false)
-    }
-  }
-
-  const generateNextTasks = async () => {
-    if (!id) return
-    setNextTasksBusy(true)
-    setNextTasksError(null)
-    try {
-      const result = await window.nexusAPI.generateAINextTasks(id)
-      assertResult(result)
-      setNextTasksDraft(result.value)
-      setNextTaskReviews(
-        result.value.suggestions.map((suggestion, suggestionIndex) => ({
-          suggestionIndex,
-          included: true,
-          title: suggestion.title,
-          description: suggestion.description,
-          priority: suggestion.priority,
-          acceptanceCriteria: suggestion.acceptanceCriteria.join('\n'),
-          milestoneId: '',
-          status: 'backlog'
-        }))
-      )
-    } catch (error) {
-      setNextTasksError(
-        error instanceof Error ? error.message : 'Failed to generate the next five tasks'
-      )
-    } finally {
-      setNextTasksBusy(false)
     }
   }
 
@@ -489,14 +452,14 @@ export function ProjectTasksCard({
         </div>
         <button
           type="button"
-          className="nexus-project-detail-btn-primary btn-ai"
+          className="btn btn-primary btn-ai"
           disabled={nextTasksBusy}
           onClick={() => void generateNextTasks()}
         >
-          {nextTasksBusy && !nextTasksDraft ? 'Reading database...' : 'Draft next 5 tasks…'}
+          {nextTasksBusy && !nextTasksDraftOpen ? 'Reading database...' : 'Draft next 5 tasks…'}
         </button>
       </section>
-      {nextTasksError && !nextTasksDraft && (
+      {nextTasksError && !nextTasksDraftOpen && (
         <div className="nexus-project-tasks-error" role="alert">
           {nextTasksError}
         </div>
@@ -562,7 +525,7 @@ export function ProjectTasksCard({
           </label>
           <button
             type="button"
-            className="nexus-project-detail-btn-primary"
+            className="btn btn-primary"
             disabled={planningTaskBusy || !planningTaskTitle.trim()}
             onClick={() => void createPlanningTask()}
           >

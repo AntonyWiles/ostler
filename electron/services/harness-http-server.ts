@@ -8,8 +8,7 @@ import type {
   HarnessService
 } from './harness-service'
 import type { PlanningService } from './planning-service'
-
-const MAX_BODY_BYTES = 1024 * 1024
+import { readJsonRecord, respondJson } from './loopback-http'
 
 interface RouteContext {
   project: WatchedProject
@@ -41,7 +40,7 @@ export class HarnessHttpServer {
     this.server = createServer((req, res) => {
       this.handle(req, res).catch((error) => {
         this.audit(req, endpointSignature(req.url), 'internal_error', 500)
-        respond(res, 500, {
+        respondJson(res, 500, {
           ok: false,
           error: error instanceof Error ? error.message : String(error)
         })
@@ -61,19 +60,19 @@ export class HarnessHttpServer {
     const endpoint = endpointSignature(url.pathname)
     if (parts[0] !== 'harness' || !parts[1]) {
       this.audit(req, endpoint, 'not_applicable', 404)
-      respond(res, 404, { ok: false, error: 'Unknown route' })
+      respondJson(res, 404, { ok: false, error: 'Unknown route' })
       return
     }
 
     const project = this.getProjects().find((p) => p.id === parts[1])
     if (!project) {
       this.audit(req, endpoint, 'not_applicable', 404)
-      respond(res, 404, { ok: false, error: 'Unknown project' })
+      respondJson(res, 404, { ok: false, error: 'Unknown project' })
       return
     }
     if (!project.enabled) {
       this.audit(req, endpoint, 'not_applicable', 403, project.id)
-      respond(res, 403, { ok: false, error: 'Project is disabled' })
+      respondJson(res, 403, { ok: false, error: 'Project is disabled' })
       return
     }
 
@@ -83,7 +82,7 @@ export class HarnessHttpServer {
     if (!auth.valid) {
       if (auth.expiredSessionId) {
         this.audit(req, endpoint, 'expired_session', 410, project.id)
-        respond(res, 410, {
+        respondJson(res, 410, {
           ok: false,
           error:
             'This harness session is already complete and its token has been revoked. Stop retrying this request; start a new session only for new work.'
@@ -91,7 +90,7 @@ export class HarnessHttpServer {
         return
       }
       this.audit(req, endpoint, 'invalid', 401, project.id)
-      respond(res, 401, { ok: false, error: 'Invalid or missing harness token' })
+      respondJson(res, 401, { ok: false, error: 'Invalid or missing harness token' })
       return
     }
     // A session-scoped token (as opposed to the project's shared bootstrap
@@ -107,10 +106,10 @@ export class HarnessHttpServer {
 
     let body: Record<string, unknown>
     try {
-      body = req.method === 'POST' ? await readJsonBody(req) : {}
+      body = req.method === 'POST' ? await readJsonRecord(req) : {}
     } catch (error) {
       this.audit(req, endpoint, 'valid', 400, project.id)
-      respond(res, 400, {
+      respondJson(res, 400, {
         ok: false,
         error: error instanceof Error ? error.message : String(error)
       })
@@ -122,14 +121,14 @@ export class HarnessHttpServer {
       const value = await this.route(req.method ?? 'GET', context)
       if (value === undefined) {
         this.audit(req, endpoint, 'valid', 404, project.id)
-        respond(res, 404, { ok: false, error: 'Unknown route' })
+        respondJson(res, 404, { ok: false, error: 'Unknown route' })
         return
       }
       this.audit(req, endpoint, 'valid', 200, project.id)
-      respond(res, 200, { ok: true, value })
+      respondJson(res, 200, { ok: true, value })
     } catch (error) {
       this.audit(req, endpoint, 'valid', 400, project.id)
-      respond(res, 400, {
+      respondJson(res, 400, {
         ok: false,
         error: error instanceof Error ? error.message : String(error)
       })
@@ -644,30 +643,4 @@ function requireTaskAction(value: string): HarnessTaskAction {
 function requireFileAction(value: string): HarnessFilePresenceAction {
   if (value === 'checkout' || value === 'lock' || value === 'clear') return value
   throw new Error(`Unknown file action: ${value}`)
-}
-
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    size += chunk.length
-    if (size > MAX_BODY_BYTES) throw new Error('Request body too large')
-    chunks.push(chunk)
-  }
-  if (chunks.length === 0) return {}
-  try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    throw new Error('Request body must be valid JSON')
-  }
-}
-
-function respond(res: ServerResponse, status: number, payload: unknown): void {
-  const body = JSON.stringify(payload)
-  res.writeHead(status, {
-    'Content-Type': 'application/json',
-    'Content-Length': Buffer.byteLength(body)
-  })
-  res.end(body)
 }

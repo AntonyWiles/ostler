@@ -39,8 +39,6 @@
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.6.0",
-    "react-syntax-highlighter": "^15.6.0",
-    "react-window": "^1.8.11",
     "rehype-sanitize": "^6.0.0",
     "simple-git": "^3.27.0",
     "uuid": "^11.1.0"
@@ -101,8 +99,6 @@
     "@types/better-sqlite3": "^7.6.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@types/react-syntax-highlighter": "^15.5.0",
-    "@types/react-window": "^1.8.8",
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-react": "^4.5.0",
     "electron": "^43.0.0",

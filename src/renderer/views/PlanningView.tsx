@@ -11,6 +11,7 @@ import { DecisionsPanel } from './planning/DecisionsPanel'
 import { GoalsMilestonesPanel } from './planning/GoalsMilestonesPanel'
 import { MilestonesPortfolio } from './planning/MilestonesPortfolio'
 import { TodayView } from './planning/TodayView'
+import { TaskQueueDialog } from './planning/TaskQueueDialog'
 import { PortfolioView } from './planning/PortfolioView'
 import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
 import { WorkItemDrawer } from './planning/WorkItemDrawer'
@@ -21,6 +22,7 @@ export function PlanningView() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [projectId, setProjectId] = useState(() => searchParams.get('project') ?? '')
+  const [taskQueueOpen, setTaskQueueOpen] = useState(false)
 
   useEffect(() => {
     if (!projectId && projects.length > 0) setProjectId(projects[0].id)
@@ -76,6 +78,12 @@ export function PlanningView() {
               </div>
             </div>
             <div className="nexus-planning-actions">
+              <button
+                className="btn btn-secondary nexus-planning-task-queue-open"
+                onClick={() => setTaskQueueOpen(true)}
+              >
+                Open Task Queue…
+              </button>
               <button className="btn btn-secondary" onClick={() => ws.setCreateMode('goal')}>
                 New goal…
               </button>
@@ -88,7 +96,7 @@ export function PlanningView() {
             </div>
           </section>
 
-          <section className="nexus-planning-summary" aria-label="Planning summary">
+          <section className="nexus-planning-summary" aria-label="Planning and flow summary">
             <div>
               <span>Goals</span>
               <strong>{ws.goals.filter((goal) => goal.status === 'active').length}</strong>
@@ -112,31 +120,31 @@ export function PlanningView() {
                   (ws.itemsByStatus.get('review')?.length ?? 0)}
               </strong>
             </div>
+            {ws.projectMetrics && (
+              <>
+                <div>
+                  <span>Completed</span>
+                  <strong>{ws.projectMetrics.completedCount}</strong>
+                </div>
+                <div>
+                  <span>Avg lead time</span>
+                  <strong>{formatMetricDuration(ws.projectMetrics.averageLeadTimeMs)}</strong>
+                </div>
+                <div>
+                  <span>Avg cycle time</span>
+                  <strong>{formatMetricDuration(ws.projectMetrics.averageCycleTimeMs)}</strong>
+                </div>
+                <div>
+                  <span>Queue age</span>
+                  <strong>{formatMetricDuration(ws.projectMetrics.averageQueueAgeMs)}</strong>
+                </div>
+                <div>
+                  <span>Blocked time</span>
+                  <strong>{formatMetricDuration(ws.projectMetrics.totalBlockedTimeMs)}</strong>
+                </div>
+              </>
+            )}
           </section>
-          {ws.projectMetrics && (
-            <section className="nexus-planning-summary" aria-label="Flow metrics">
-              <div>
-                <span>Completed</span>
-                <strong>{ws.projectMetrics.completedCount}</strong>
-              </div>
-              <div>
-                <span>Avg lead time</span>
-                <strong>{formatMetricDuration(ws.projectMetrics.averageLeadTimeMs)}</strong>
-              </div>
-              <div>
-                <span>Avg cycle time</span>
-                <strong>{formatMetricDuration(ws.projectMetrics.averageCycleTimeMs)}</strong>
-              </div>
-              <div>
-                <span>Queue age</span>
-                <strong>{formatMetricDuration(ws.projectMetrics.averageQueueAgeMs)}</strong>
-              </div>
-              <div>
-                <span>Blocked time</span>
-                <strong>{formatMetricDuration(ws.projectMetrics.totalBlockedTimeMs)}</strong>
-              </div>
-            </section>
-          )}
 
           {ws.workspaceView !== 'milestones' &&
             ws.workspaceView !== 'decisions' &&
@@ -211,6 +219,9 @@ export function PlanningView() {
       <AiDecisionDialog ws={ws} />
       <AgentPlanWizard ws={ws} />
       <WorkItemDrawer ws={ws} />
+      {taskQueueOpen && (
+        <TaskQueueDialog projectId={projectId} ws={ws} onClose={() => setTaskQueueOpen(false)} />
+      )}
     </div>
   )
 }

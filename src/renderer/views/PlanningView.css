@@ -84,32 +84,41 @@
   gap: 8px;
 }
 
+.nexus-planning-task-queue-open {
+  min-width: 142px;
+  letter-spacing: 0.03em;
+}
+
 .nexus-planning-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(130px, 1fr));
+  grid-auto-columns: minmax(128px, 1fr);
+  grid-auto-flow: column;
   gap: 1px;
-  margin: 16px 0;
-  overflow: hidden;
+  margin: 8px 0;
+  overflow-x: auto;
   background: var(--color-border);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .nexus-planning-summary div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 12px 16px;
+  min-width: 0;
+  padding: 5px 9px;
   background: var(--color-surface);
+  white-space: nowrap;
 }
 
 .nexus-planning-summary span {
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: 10px;
 }
 
 .nexus-planning-summary strong {
-  font-size: 20px;
+  margin-left: 8px;
+  font-size: 15px;
 }
 
 .nexus-planning-structure {
@@ -1498,8 +1507,123 @@
   padding: 12px 20px 18px;
 }
 
+.nexus-planning-task-queue-modal {
+  display: flex;
+  width: min(1480px, 100%);
+  max-height: calc(100vh - 24px);
+  overflow: hidden;
+  flex-direction: column;
+}
+
+.nexus-planning-task-queue-backdrop {
+  padding: 12px;
+}
+
+.nexus-planning-task-queue-body {
+  flex: 1 1 auto;
+  min-height: 180px;
+  padding: 14px 18px;
+  overflow: auto;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task-list {
+  max-height: none;
+  padding-right: 0;
+  overflow: visible;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task {
+  grid-template-columns: minmax(360px, 1fr) minmax(160px, 0.32fr) minmax(260px, auto);
+  gap: 10px;
+  padding: 9px 10px;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task-priority {
+  flex-direction: row;
+  gap: 5px;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task-priority select {
+  width: auto;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task-actions {
+  display: flex;
+  max-width: 330px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-flow: row wrap;
+  gap: 5px;
+}
+
+.nexus-planning-task-queue-modal .nexus-agent-task-glyphs,
+.nexus-planning-task-queue-modal .nexus-execution-task-order-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task-actions button {
+  padding: 5px 8px;
+  font-size: 0.7rem;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-task-actions > span {
+  flex-basis: 100%;
+}
+
+.nexus-planning-task-queue-modal .nexus-execution-queue-toolbar input,
+.nexus-planning-task-queue-modal .nexus-execution-queue-toolbar select {
+  width: auto;
+}
+
+.nexus-planning-task-queue-prompt {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: rgb(37 99 235 / 8%);
+  border: 1px solid rgb(59 130 246 / 30%);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-task-queue-prompt summary {
+  color: #bfdbfe;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nexus-planning-task-queue-prompt pre {
+  max-height: 220px;
+  margin: 10px 0;
+  padding: 10px;
+  overflow: auto;
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.nexus-planning-task-queue-empty {
+  display: grid;
+  min-height: 150px;
+  margin: 0;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.nexus-planning-task-queue-totals {
+  margin-right: auto;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
 .nexus-planning-ai-review {
-  width: min(720px, 100%);
+  width: min(1160px, 100%);
 }
 
 .nexus-planning-ai-review-body {
@@ -1522,8 +1646,8 @@
 }
 
 .nexus-planning-ai-caveats {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   margin: -5px 0 14px;
   color: var(--color-text-muted);
@@ -1531,8 +1655,9 @@
 }
 
 .nexus-planning-ai-suggestions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 8px;
 }
 
@@ -1621,6 +1746,13 @@
   margin-right: auto;
   color: var(--color-text-muted);
   font-size: 10px;
+}
+
+@media (max-width: 1050px) {
+  .nexus-planning-ai-caveats,
+  .nexus-planning-ai-suggestions {
+    grid-template-columns: 1fr;
+  }
 }
 
 .nexus-planning-drawer-backdrop {
@@ -2426,9 +2558,6 @@
   .nexus-planning-board-toolbar select,
   .nexus-planning-board-search input {
     width: 100%;
-  }
-  .nexus-planning-summary {
-    grid-template-columns: 1fr 1fr;
   }
   .nexus-planning-structure {
     grid-template-columns: 1fr;

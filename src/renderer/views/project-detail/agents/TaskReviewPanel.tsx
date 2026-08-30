@@ -208,7 +208,7 @@ export function TaskReviewPanel({
                     {latest.status === 'open' && !createdWorkItemId && (
                       <button
                         type="button"
-                        className="nexus-project-detail-btn-primary"
+                        className="btn btn-primary"
                         disabled={busy}
                         onClick={() => setConfirmingAccept(true)}
                       >
@@ -297,7 +297,7 @@ export function TaskReviewPanel({
                     </label>
                     <button
                       type="button"
-                      className="nexus-project-detail-btn-primary"
+                      className="btn btn-primary"
                       disabled={busy}
                       onClick={() => void generateResolutionTask()}
                     >
@@ -349,7 +349,7 @@ export function TaskReviewPanel({
               </button>
               <button
                 type="button"
-                className="nexus-project-detail-btn-primary"
+                className="btn btn-primary"
                 disabled={busy}
                 onClick={() => void confirmAccept()}
               >

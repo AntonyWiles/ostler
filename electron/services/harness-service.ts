@@ -1,6 +1,8 @@
 import type {
   HarnessEmbeddedRuntime,
   HarnessMergeReviewWorkspace,
+  HumanControlConflict,
+  HumanControlReconciliation,
   HarnessProjectState,
   HarnessQuestion,
   HarnessRecoveryRecord,
@@ -174,6 +176,31 @@ export class HarnessService {
    */
   async importHumanCheckoutIntoControl(project: WatchedProject): Promise<NexusWorkspaceComparison> {
     return gitWorktree.importHumanCheckoutIntoControl(this.ctx, project)
+  }
+
+  async getHumanControlReconciliation(project: WatchedProject): Promise<HumanControlReconciliation> {
+    return gitWorktree.getHumanControlReconciliation(this.ctx, project)
+  }
+  async prepareHumanControlReconciliation(project: WatchedProject): Promise<HumanControlReconciliation> {
+    return gitWorktree.prepareHumanControlReconciliation(this.ctx, project)
+  }
+  async readHumanControlConflict(project: WatchedProject, relativePath: string): Promise<HumanControlConflict> {
+    return gitWorktree.readHumanControlConflict(this.ctx, project, relativePath)
+  }
+  async writeHumanControlResolution(project: WatchedProject, relativePath: string, content: string): Promise<HumanControlReconciliation> {
+    return gitWorktree.writeHumanControlResolution(this.ctx, project, relativePath, content)
+  }
+  async acceptHumanControlConflictSide(project: WatchedProject, relativePath: string, side: 'human' | 'nexus' | 'both'): Promise<HumanControlReconciliation> {
+    return gitWorktree.acceptHumanControlConflictSide(this.ctx, project, relativePath, side)
+  }
+  async markHumanControlConflictResolved(project: WatchedProject, relativePath: string): Promise<HumanControlReconciliation> {
+    return gitWorktree.markHumanControlConflictResolved(this.ctx, project, relativePath)
+  }
+  async applyHumanControlReconciliation(project: WatchedProject): Promise<NexusWorkspaceComparison> {
+    return gitWorktree.applyHumanControlReconciliation(this.ctx, project)
+  }
+  async discardHumanControlReconciliation(project: WatchedProject): Promise<void> {
+    return gitWorktree.discardHumanControlReconciliation(this.ctx, project)
   }
 
   /** Fetches origin only into the private control repository and never pushes. */

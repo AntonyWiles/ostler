@@ -121,6 +121,27 @@ export interface HarnessMergeReviewWorkspace {
   conflictFiles: string[]
 }
 
+/** Durable, Nexus-owned workspace for resolving a committed human/control conflict. */
+export interface HumanControlReconciliation {
+  active: boolean
+  stale: boolean
+  message: string | null
+  worktreePath: string | null
+  branchName: string | null
+  originalControlCommit: string | null
+  humanCommit: string | null
+  humanBranch: string | null
+  conflictFiles: Array<{ path: string; state: 'unresolved' | 'modified' | 'resolved' }>
+}
+
+export interface HumanControlConflict {
+  path: string
+  base: string | null
+  nexus: string | null
+  human: string | null
+  result: string
+}
+
 /**
  * Which process actually drives a session's agent work. `external` (the
  * default, and the only kind until embedded sessions shipped) is a fresh

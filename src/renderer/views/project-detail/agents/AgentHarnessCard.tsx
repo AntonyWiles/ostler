@@ -119,6 +119,14 @@ export function AgentHarnessCard({
     }
   }
 
+  const openCheckout = async (mode: 'vscode' | 'other') => {
+    try {
+      assertResult(await window.nexusAPI.openCheckout(project.path, mode))
+    } catch (error) {
+      setHarnessError(error instanceof Error ? error.message : 'Failed to open checkout')
+    }
+  }
+
   return (
     <div className="nexus-project-detail-card">
       <h2>Nexus Harness</h2>
@@ -127,7 +135,22 @@ export function AgentHarnessCard({
         API below; Nexus records what happened and gives you emergency overrides and a place to
         answer agent questions.
       </p>
-      {harnessError && <p className="nexus-project-detail-harness-error">{harnessError}</p>}
+      {harnessError && (
+        <div className="nexus-project-detail-harness-error" role="alert">
+          <span>{harnessError}</span>
+          <details className="nexus-open-checkout-menu">
+            <summary className="btn btn-secondary">Open checkout</summary>
+            <div role="menu">
+              <button type="button" role="menuitem" onClick={() => void openCheckout('vscode')}>
+                Visual Studio Code
+              </button>
+              <button type="button" role="menuitem" onClick={() => void openCheckout('other')}>
+                Other…
+              </button>
+            </div>
+          </details>
+        </div>
+      )}
 
       {section === 'workspace' && (
         <WorkspaceBoundarySection

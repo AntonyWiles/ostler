@@ -27,7 +27,7 @@ interface ExecutionQueueSectionProps {
   harnessBusy: boolean
   openPlanningTask: (task: PlanningWorkItem) => void
   copyPlanningTaskHandoff: (task: PlanningWorkItem) => Promise<void>
-  setAgentTaskMenu: (menu: AgentTaskMenuState) => void
+  setAgentTaskMenu?: (menu: AgentTaskMenuState) => void
   startSandboxedSession: () => Promise<void>
   startEmbeddedSession: (taskId: string) => Promise<void>
   nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
@@ -44,7 +44,7 @@ interface ExecutionQueueSectionProps {
   ) => Promise<void>
   runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
   persistHarnessQueueOrder: (orderedTaskIds: string[]) => Promise<boolean>
-  openSessionReview: (sessionId: string) => void
+  openSessionReview?: (sessionId: string) => void
 }
 
 export function ExecutionQueueSection({
@@ -280,6 +280,7 @@ export function ExecutionQueueSection({
                 className={`nexus-execution-task nexus-execution-task--${stage}${draggedHarnessTaskId === task.id ? ' nexus-execution-task--dragging' : ''}`}
                 draggable={stage === 'queued' && !harnessBusy}
                 onContextMenu={(event) => {
+                  if (!setAgentTaskMenu) return
                   event.preventDefault()
                   setAgentTaskMenu({
                     kind: 'execution',
@@ -434,21 +435,23 @@ export function ExecutionQueueSection({
                         {task.hold ? '▶' : '⏸'}
                       </button>
                     )}
-                    <button
-                      title="More actions"
-                      aria-label={`More actions for ${task.title}`}
-                      onClick={(event) => {
-                        const rect = event.currentTarget.getBoundingClientRect()
-                        setAgentTaskMenu({
-                          kind: 'execution',
-                          id: task.id,
-                          x: rect.right,
-                          y: rect.bottom
-                        })
-                      }}
-                    >
-                      ⋯
-                    </button>
+                    {setAgentTaskMenu && (
+                      <button
+                        title="More actions"
+                        aria-label={`More actions for ${task.title}`}
+                        onClick={(event) => {
+                          const rect = event.currentTarget.getBoundingClientRect()
+                          setAgentTaskMenu({
+                            kind: 'execution',
+                            id: task.id,
+                            x: rect.right,
+                            y: rect.bottom
+                          })
+                        }}
+                      >
+                        ⋯
+                      </button>
+                    )}
                     {stage === 'queued' && (
                       <button
                         className="danger"
@@ -556,7 +559,7 @@ export function ExecutionQueueSection({
                       Force release
                     </button>
                   )}
-                  {stage === 'complete' && session?.workspace && (
+                  {stage === 'complete' && session?.workspace && openSessionReview && (
                     <button type="button" onClick={() => openSessionReview(session.id)}>
                       Review workspace
                     </button>

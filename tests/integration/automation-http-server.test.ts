@@ -379,6 +379,7 @@ describe('automation-http-server.ts task queue routes', () => {
   let harness: HarnessService
   let planning: PlanningService
   let server: AutomationHttpServer
+  const embeddedStarts: string[] = []
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-queue-http-'))
@@ -405,10 +406,34 @@ describe('automation-http-server.ts task queue routes', () => {
       path.join(root, 'runtime'),
       undefined,
       planning,
-      harness
+      harness,
+      undefined,
+      undefined,
+      async (_project, taskId) => {
+        embeddedStarts.push(taskId)
+        return { id: 'embedded-session', taskId, provenance: 'embedded' }
+      }
     )
     server.start(queuePort)
     await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  it('starts a queued task through the embedded runner callback', async () => {
+    const added = await call('POST', `/automation/${project.id}/tasks`, {
+      title: 'Embedded smoke test'
+    })
+    const task = (await json<{ value: { id: string } }>(added)).value
+
+    const started = await call(
+      'POST',
+      `/automation/${project.id}/tasks/${task.id}/start-embedded`
+    )
+
+    expect(started.status).toBe(200)
+    expect((await json<{ value: { provenance: string } }>(started)).value.provenance).toBe(
+      'embedded'
+    )
+    expect(embeddedStarts).toEqual([task.id])
   })
 
   afterEach(() => {

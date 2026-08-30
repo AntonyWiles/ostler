@@ -215,22 +215,6 @@ input:checked + .nexus-settings-slider:before {
   transform: translateX(20px);
 }
 
-/* Buttons */
-.nexus-settings-btn-primary {
-  background-color: var(--accent-color, #3b82f6);
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: background-color 0.2s;
-}
-
-.nexus-settings-btn-primary:hover {
-  background-color: #2563eb;
-}
-
 .nexus-settings-btn-secondary {
   background-color: var(--bg-input, #3c3c3c);
   color: var(--text-primary, #e0e0e0);
