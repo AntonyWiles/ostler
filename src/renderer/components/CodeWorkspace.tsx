@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
 import type { CodeDirEntry } from '@shared/nexus-api'
+import { HumanControlReconciliationWorkspace } from './HumanControlReconciliationWorkspace'
 import './CodeWorkspace.css'
 
 export interface CodeWorkspaceRoot {
@@ -14,6 +15,7 @@ interface CodeWorkspaceProps {
   roots: CodeWorkspaceRoot[]
   selectedRoot: CodeWorkspaceRoot | undefined
   onSelectRoot: (root: CodeWorkspaceRoot) => void
+  onExitReconciliation: () => void
 }
 
 const LANGUAGE_BY_EXTENSION: Record<string, string> = {
@@ -61,7 +63,8 @@ export function CodeWorkspace({
   projectId,
   roots,
   selectedRoot,
-  onSelectRoot
+  onSelectRoot,
+  onExitReconciliation
 }: CodeWorkspaceProps) {
   const [currentPath, setCurrentPathState] = useState('')
   const [pathHistory, setPathHistory] = useState<string[]>([''])
@@ -178,6 +181,16 @@ export function CodeWorkspace({
         setFileError(result.error)
         return
       }
+      if (selectedRoot?.label === 'Human/control reconciliation') {
+        const marked = await window.nexusAPI.markHumanControlConflictResolved(
+          projectId,
+          selectedFile
+        )
+        if (!marked.ok) {
+          setFileError(marked.error)
+          return
+        }
+      }
       setOriginalContent(fileContent)
     } finally {
       setSaving(false)
@@ -224,148 +237,176 @@ export function CodeWorkspace({
         </select>
       </div>
 
-      <div className="nexus-code-navbar">
-        <button
-          type="button"
-          title="Back"
-          aria-label="Back"
-          onClick={goBack}
-          disabled={historyIndex === 0}
-        >
-          ←
-        </button>
-        <button
-          type="button"
-          title="Forward"
-          aria-label="Forward"
-          onClick={goForward}
-          disabled={historyIndex >= pathHistory.length - 1}
-        >
-          →
-        </button>
-        <button
-          type="button"
-          title="Go to top-level directory"
-          aria-label="Go to top-level directory"
-          onClick={() => navigateTo('')}
-          disabled={!rootPath}
-        >
-          ⌂
-        </button>
-        <button
-          type="button"
-          title="Refresh"
-          aria-label="Refresh"
-          onClick={refresh}
-          disabled={!rootPath}
-        >
-          ⟳
-        </button>
-        <div className="nexus-code-breadcrumb">
-          <button type="button" onClick={() => navigateTo('')} disabled={!currentPath}>
-            {selectedRoot?.label ?? 'root'}
-          </button>
-          {currentPath
-            .split('/')
-            .filter(Boolean)
-            .map((segment, index, segments) => {
-              const path = segments.slice(0, index + 1).join('/')
-              return (
-                <span key={path}>
-                  {' / '}
-                  <button type="button" onClick={() => navigateTo(path)}>
-                    {segment}
-                  </button>
-                </span>
-              )
-            })}
-        </div>
-      </div>
-
-      {!rootPath ? (
-        <p className="nexus-code-empty">No workspace selected.</p>
+      {selectedRoot?.label === 'Human/control reconciliation' ? (
+        <HumanControlReconciliationWorkspace
+          projectId={projectId}
+          onComplete={onExitReconciliation}
+        />
       ) : (
         <>
-          <div className="nexus-code-body">
-            <nav className="nexus-code-tree" aria-label="Workspace files">
-              {browseError && <p className="nexus-code-browse-notice">{browseError}</p>}
-              {entries.map((entry) => (
-                <button
-                  key={entry.relativePath}
-                  type="button"
-                  className={selectedFile === entry.relativePath ? 'active' : ''}
-                  onClick={() =>
-                    entry.isDirectory ? navigateTo(entry.relativePath) : openFile(entry.relativePath)
-                  }
-                >
-                  {entry.isDirectory ? '📁 ' : '📄 '}
-                  {entry.name}
-                </button>
-              ))}
-              {!entries.length && !browseError && <p>Empty directory.</p>}
-            </nav>
-            <section className="nexus-code-editor">
-              {selectedFile ? (
-                <>
-                  <header>
-                    <span title={selectedFile}>
-                      {selectedFile}
-                      {dirty ? ' •' : ''}
+          <div className="nexus-code-navbar">
+            <button
+              type="button"
+              title="Back"
+              aria-label="Back"
+              onClick={goBack}
+              disabled={historyIndex === 0}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              title="Forward"
+              aria-label="Forward"
+              onClick={goForward}
+              disabled={historyIndex >= pathHistory.length - 1}
+            >
+              →
+            </button>
+            <button
+              type="button"
+              title="Go to top-level directory"
+              aria-label="Go to top-level directory"
+              onClick={() => navigateTo('')}
+              disabled={!rootPath}
+            >
+              ⌂
+            </button>
+            <button
+              type="button"
+              title="Refresh"
+              aria-label="Refresh"
+              onClick={refresh}
+              disabled={!rootPath}
+            >
+              ⟳
+            </button>
+            <div className="nexus-code-breadcrumb">
+              <button type="button" onClick={() => navigateTo('')} disabled={!currentPath}>
+                {selectedRoot?.label ?? 'root'}
+              </button>
+              {currentPath
+                .split('/')
+                .filter(Boolean)
+                .map((segment, index, segments) => {
+                  const path = segments.slice(0, index + 1).join('/')
+                  return (
+                    <span key={path}>
+                      {' / '}
+                      <button type="button" onClick={() => navigateTo(path)}>
+                        {segment}
+                      </button>
                     </span>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={!dirty || saving}
-                      onClick={() => void saveFile()}
-                    >
-                      {saving ? 'Saving…' : 'Save'}
-                    </button>
-                  </header>
-                  {fileError && <p className="nexus-project-tasks-error">{fileError}</p>}
-                  <Editor
-                    height="100%"
-                    language={languageForPath(selectedFile)}
-                    value={fileContent}
-                    onChange={(value) => setFileContent(value ?? '')}
-                    theme="vs-dark"
-                    options={{ minimap: { enabled: true }, fontSize: 13, automaticLayout: true }}
-                  />
-                </>
-              ) : (
-                <p className="nexus-code-empty">Select a file to edit it.</p>
-              )}
-            </section>
+                  )
+                })}
+            </div>
           </div>
 
-          <div className="nexus-code-runner">
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                void runCommand()
-              }}
-            >
-              <input
-                value={command}
-                onChange={(event) => setCommand(event.target.value)}
-                placeholder={`Run a command in ${selectedRoot?.label ?? ''}`}
-                disabled={running}
-              />
-              <button type="submit" disabled={running || !command.trim()}>
-                {running ? 'Running…' : 'Run'}
-              </button>
-              {running && (
-                <button type="button" onClick={() => void cancelCommand()}>
-                  Cancel
-                </button>
-              )}
-              <button type="button" onClick={() => setCommandOutput('')} disabled={!commandOutput}>
-                Clear
-              </button>
-            </form>
-            <pre ref={outputRef} className="nexus-code-output">
-              {commandOutput || 'Output streams here — not an interactive shell.'}
-            </pre>
-          </div>
+          {!rootPath ? (
+            <p className="nexus-code-empty">No workspace selected.</p>
+          ) : (
+            <>
+              <div className="nexus-code-body">
+                <nav className="nexus-code-tree" aria-label="Workspace files">
+                  {browseError && <p className="nexus-code-browse-notice">{browseError}</p>}
+                  {entries.map((entry) => (
+                    <button
+                      key={entry.relativePath}
+                      type="button"
+                      className={selectedFile === entry.relativePath ? 'active' : ''}
+                      onClick={() =>
+                        entry.isDirectory
+                          ? navigateTo(entry.relativePath)
+                          : openFile(entry.relativePath)
+                      }
+                    >
+                      {entry.isDirectory ? '📁 ' : '📄 '}
+                      {entry.name}
+                    </button>
+                  ))}
+                  {!entries.length && !browseError && <p>Empty directory.</p>}
+                </nav>
+                <section className="nexus-code-editor">
+                  {selectedFile ? (
+                    <>
+                      <header>
+                        <span title={selectedFile}>
+                          {selectedFile}
+                          {dirty ? ' •' : ''}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={!dirty || saving}
+                          onClick={() => void saveFile()}
+                        >
+                          {saving ? 'Saving…' : 'Save'}
+                        </button>
+                      </header>
+                      {fileError && <p className="nexus-project-tasks-error">{fileError}</p>}
+                      <Editor
+                        height="100%"
+                        language={languageForPath(selectedFile)}
+                        value={fileContent}
+                        onChange={(value) => setFileContent(value ?? '')}
+                        theme="vs-dark"
+                        options={{
+                          minimap: { enabled: true },
+                          fontSize: 13,
+                          automaticLayout: true
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <p className="nexus-code-empty">Select a file to edit it.</p>
+                  )}
+                </section>
+              </div>
+
+              <div className="nexus-code-runner">
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void runCommand()
+                  }}
+                >
+                  <input
+                    value={command}
+                    onChange={(event) => setCommand(event.target.value)}
+                    placeholder={`Run a command in ${selectedRoot?.label ?? ''}`}
+                    disabled={running}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={running || !command.trim()}
+                  >
+                    {running ? 'Running…' : 'Run'}
+                  </button>
+                  {running && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => void cancelCommand()}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setCommandOutput('')}
+                    disabled={!commandOutput}
+                  >
+                    Clear
+                  </button>
+                </form>
+                <pre ref={outputRef} className="nexus-code-output">
+                  {commandOutput || 'Output streams here — not an interactive shell.'}
+                </pre>
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

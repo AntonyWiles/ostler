@@ -1,6 +1,10 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { HarnessProjectState, NexusWorkspaceComparison } from '@shared/nexus-api'
+import {
+  HarnessProjectState,
+  HumanControlReconciliation,
+  NexusWorkspaceComparison
+} from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../types'
 
 interface WorkspaceBoundarySectionProps {
@@ -33,6 +37,64 @@ export function WorkspaceBoundarySection({
   setHarnessError
 }: WorkspaceBoundarySectionProps) {
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
+  const [reconciliation, setReconciliation] = useState<HumanControlReconciliation | null>(null)
+  const [reconciliationBusy, setReconciliationBusy] = useState(false)
+
+  const refreshReconciliation = async () => {
+    if (!harnessState.projectId) return
+    const result = await window.nexusAPI.getHumanControlReconciliation(harnessState.projectId)
+    if (result.ok) setReconciliation(result.value)
+  }
+  useEffect(() => {
+    void refreshReconciliation()
+    const interval = window.setInterval(() => void refreshReconciliation(), 2_000)
+    return () => window.clearInterval(interval)
+  }, [harnessState.projectId])
+  const prepareReconciliation = async () => {
+    setHarnessError(null)
+    setReconciliationBusy(true)
+    try {
+      const result = await window.nexusAPI.prepareHumanControlReconciliation(harnessState.projectId)
+      if (!result.ok) return setHarnessError(result.error)
+      setReconciliation(result.value)
+      await refreshWorkspaceComparison()
+      if (result.value.worktreePath) {
+        openCodeWorkspace({
+          label: 'Human/control reconciliation',
+          path: result.value.worktreePath
+        })
+      }
+    } finally {
+      setReconciliationBusy(false)
+    }
+  }
+  const discardReconciliation = async () => {
+    if (
+      !confirm(
+        'Discard this isolated reconciliation workspace? Your checkout and Nexus control will remain unchanged.'
+      )
+    )
+      return
+    setReconciliationBusy(true)
+    const result = await window.nexusAPI.discardHumanControlReconciliation(harnessState.projectId)
+    setReconciliationBusy(false)
+    if (!result.ok) return setHarnessError(result.error)
+    await refreshReconciliation()
+  }
+  const applyReconciliation = async () => {
+    if (
+      !confirm(
+        'Apply this validated reconciliation to Nexus private control? Your checkout will remain unchanged.'
+      )
+    )
+      return
+    setReconciliationBusy(true)
+    const result = await window.nexusAPI.applyHumanControlReconciliation(harnessState.projectId)
+    setReconciliationBusy(false)
+    if (!result.ok) return setHarnessError(result.error)
+    await refreshWorkspaceComparison()
+    await refreshReconciliation()
+  }
 
   return (
     <>
@@ -61,6 +123,7 @@ export function WorkspaceBoundarySection({
         <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '12px 0 0' }}>
           <button
             type="button"
+            className="btn btn-secondary btn-sm"
             onClick={() => void refreshWorkspaceComparison()}
             disabled={workspaceComparisonBusy}
           >
@@ -110,18 +173,86 @@ export function WorkspaceBoundarySection({
         </div>
         {workspaceComparison && !workspaceComparison.agentStartAllowed && (
           <div className="nexus-private-workspace-warning">
-            <strong>Agents paused: workspace is not fresh</strong>
-            <span>{workspaceComparison.agentStartMessage}</span>
-            {!workspaceComparison.humanWorkingTreeDirty &&
-              ['human-ahead', 'diverged'].includes(workspaceComparison.humanRelationship) && (
+            <div className="nexus-private-workspace-warning-copy">
+              <strong>Agents paused: workspace is not fresh</strong>
+              <span>{workspaceComparison.agentStartMessage}</span>
+            </div>
+            <div className="nexus-private-workspace-actions">
+              {!workspaceComparison.humanWorkingTreeDirty &&
+                workspaceComparison.humanRelationship === 'human-ahead' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={workspaceComparisonBusy}
+                    onClick={() => void importHumanCheckoutIntoControl()}
+                  >
+                    Import committed human work
+                  </button>
+                )}
+              {workspaceComparison.humanRelationship === 'diverged' && (
                 <button
                   type="button"
-                  disabled={workspaceComparisonBusy}
-                  onClick={() => void importHumanCheckoutIntoControl()}
+                  className="btn btn-primary btn-sm"
+                  disabled={reconciliationBusy}
+                  onClick={() => void prepareReconciliation()}
                 >
-                  Import committed human work
+                  {reconciliationBusy ? 'Preparing…' : 'Resolve in Nexus'}
                 </button>
               )}
+            </div>
+          </div>
+        )}
+        {reconciliation?.active && (
+          <div className="nexus-private-workspace-warning">
+            <strong>
+              {reconciliation.stale
+                ? 'Reconciliation is stale'
+                : 'Human/control reconciliation in progress'}
+            </strong>
+            <span>
+              {reconciliation.conflictFiles.filter((file) => file.state === 'unresolved').length}{' '}
+              {reconciliation.conflictFiles.filter((file) => file.state === 'unresolved').length ===
+              1
+                ? 'conflict'
+                : 'conflicts'}{' '}
+              remaining. Human {reconciliation.humanCommit?.slice(0, 8)} · Nexus{' '}
+              {reconciliation.originalControlCommit?.slice(0, 8)}
+              {reconciliation.message ? ` ${reconciliation.message}` : ''}
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={reconciliationBusy || reconciliation.stale}
+              onClick={() =>
+                reconciliation.worktreePath &&
+                openCodeWorkspace({
+                  label: 'Human/control reconciliation',
+                  path: reconciliation.worktreePath
+                })
+              }
+            >
+              Continue resolution
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={
+                reconciliationBusy ||
+                reconciliation.stale ||
+                reconciliation.conflictFiles.some((file) => file.state === 'unresolved')
+              }
+              onClick={() => void applyReconciliation()}
+            >
+              Apply resolution
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={reconciliationBusy}
+              onClick={() => void discardReconciliation()}
+            >
+              Discard resolution
+            </button>
           </div>
         )}
         {workspaceComparison?.relationship === 'ahead' &&
@@ -137,6 +268,7 @@ export function WorkspaceBoundarySection({
               </span>
               <button
                 type="button"
+                className="btn btn-primary btn-sm"
                 disabled={workspaceComparisonBusy}
                 onClick={() => void importHumanCheckoutIntoControl()}
               >
@@ -149,6 +281,7 @@ export function WorkspaceBoundarySection({
             <code title={workspaceComparison.controlPath}>{workspaceComparison.controlPath}</code>
             <button
               type="button"
+              className="btn btn-secondary btn-sm"
               onClick={() =>
                 openCodeWorkspace({
                   label: 'Nexus private control',
@@ -177,6 +310,7 @@ export function WorkspaceBoundarySection({
         <div className="nexus-harness-form">
           <button
             type="button"
+            className="btn btn-primary"
             disabled={
               harnessBusy ||
               workspaceSlotsFull ||
@@ -198,6 +332,7 @@ export function WorkspaceBoundarySection({
             <pre className="nexus-project-detail-session-prompt">{startedSessionPrompt}</pre>
             <button
               type="button"
+              className="btn btn-secondary"
               onClick={async () => {
                 const copied = await window.nexusAPI.copyText(startedSessionPrompt)
                 if (!copied.ok) {

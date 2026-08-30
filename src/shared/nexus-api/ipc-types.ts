@@ -412,10 +412,24 @@ export interface NexusAPI {
   importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
   getHumanControlReconciliation(projectId: string): Promise<Result<HumanControlReconciliation>>
   prepareHumanControlReconciliation(projectId: string): Promise<Result<HumanControlReconciliation>>
-  readHumanControlConflict(projectId: string, relativePath: string): Promise<Result<HumanControlConflict>>
-  writeHumanControlResolution(projectId: string, relativePath: string, content: string): Promise<Result<HumanControlReconciliation>>
-  acceptHumanControlConflictSide(projectId: string, relativePath: string, side: 'human' | 'nexus' | 'both'): Promise<Result<HumanControlReconciliation>>
-  markHumanControlConflictResolved(projectId: string, relativePath: string): Promise<Result<HumanControlReconciliation>>
+  readHumanControlConflict(
+    projectId: string,
+    relativePath: string
+  ): Promise<Result<HumanControlConflict>>
+  writeHumanControlResolution(
+    projectId: string,
+    relativePath: string,
+    content: string
+  ): Promise<Result<HumanControlReconciliation>>
+  acceptHumanControlConflictSide(
+    projectId: string,
+    relativePath: string,
+    side: 'human' | 'nexus' | 'both'
+  ): Promise<Result<HumanControlReconciliation>>
+  markHumanControlConflictResolved(
+    projectId: string,
+    relativePath: string
+  ): Promise<Result<HumanControlReconciliation>>
   applyHumanControlReconciliation(projectId: string): Promise<Result<NexusWorkspaceComparison>>
   discardHumanControlReconciliation(projectId: string): Promise<Result<void>>
   /**

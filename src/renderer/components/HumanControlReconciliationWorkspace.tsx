@@ -1,0 +1,426 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Editor from '@monaco-editor/react'
+import '../lib/monaco-setup'
+import type { HumanControlConflict, HumanControlReconciliation } from '@shared/nexus-api'
+
+interface Props {
+  projectId: string
+  onComplete: () => void
+}
+
+export function HumanControlReconciliationWorkspace({ projectId, onComplete }: Props) {
+  const [state, setState] = useState<HumanControlReconciliation | null>(null)
+  const [selectedPath, setSelectedPath] = useState<string | null>(null)
+  const [conflict, setConflict] = useState<HumanControlConflict | null>(null)
+  const [draft, setDraft] = useState('')
+  const [savedDraft, setSavedDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [showTechnicalDetails, setShowTechnicalDetails] = useState(false)
+
+  const refreshState = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await window.nexusAPI.getHumanControlReconciliation(projectId)
+      if (!result.ok) {
+        setError(result.error)
+        return null
+      }
+      setState(result.value)
+      return result.value
+    } finally {
+      setLoading(false)
+    }
+  }, [projectId])
+
+  const loadConflict = useCallback(
+    async (relativePath: string) => {
+      setError(null)
+      const result = await window.nexusAPI.readHumanControlConflict(projectId, relativePath)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      setConflict(result.value)
+      setDraft(result.value.result)
+      setSavedDraft(result.value.result)
+    },
+    [projectId]
+  )
+
+  useEffect(() => {
+    void refreshState()
+  }, [refreshState])
+
+  useEffect(() => {
+    if (!state?.active || state.conflictFiles.length === 0) return
+    const stillPresent = selectedPath
+      ? state.conflictFiles.some((file) => file.path === selectedPath)
+      : false
+    if (!stillPresent) {
+      const next =
+        state.conflictFiles.find((file) => file.state === 'unresolved')?.path ??
+        state.conflictFiles[0].path
+      setSelectedPath(next)
+      void loadConflict(next)
+    }
+  }, [loadConflict, selectedPath, state])
+
+  const selectedState = state?.conflictFiles.find((file) => file.path === selectedPath)?.state
+  const unresolvedCount =
+    state?.conflictFiles.filter((file) => file.state === 'unresolved').length ?? 0
+  const dirty = draft !== savedDraft
+
+  const acceptSide = async (side: 'human' | 'nexus' | 'both') => {
+    if (!selectedPath) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.acceptHumanControlConflictSide(
+        projectId,
+        selectedPath,
+        side
+      )
+      if (!result.ok) return setError(result.error)
+      const resolved = await window.nexusAPI.markHumanControlConflictResolved(
+        projectId,
+        selectedPath
+      )
+      if (!resolved.ok) return setError(resolved.error)
+      setState(resolved.value)
+      await loadConflict(selectedPath)
+      setNotice(
+        side === 'human' && conflict?.human === null
+          ? 'Keep deleted selected. This file is resolved and ready to apply.'
+          : side === 'nexus' && conflict?.nexus === null
+            ? 'Keep deleted selected. This file is resolved and ready to apply.'
+            : side === 'human'
+              ? 'Your version selected. This file is resolved and ready to apply.'
+              : side === 'nexus'
+                ? 'Nexus version selected. This file is resolved and ready to apply.'
+                : 'Both versions selected. This file is resolved and ready to apply.'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const save = async () => {
+    if (!selectedPath) return false
+    const result = await window.nexusAPI.writeHumanControlResolution(projectId, selectedPath, draft)
+    if (!result.ok) {
+      setError(result.error)
+      return false
+    }
+    setState(result.value)
+    setSavedDraft(draft)
+    setNotice('Result saved in the isolated Nexus workspace.')
+    return true
+  }
+
+  const markResolved = async () => {
+    if (!selectedPath) return
+    setBusy(true)
+    setError(null)
+    try {
+      if (dirty && !(await save())) return
+      const result = await window.nexusAPI.markHumanControlConflictResolved(projectId, selectedPath)
+      if (!result.ok) return setError(result.error)
+      setState(result.value)
+      setNotice(`${selectedPath} is marked resolved.`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const apply = async () => {
+    if (
+      !confirm(
+        'Apply this reconciliation to Nexus private control? Your checkout will remain unchanged.'
+      )
+    )
+      return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.applyHumanControlReconciliation(projectId)
+      if (!result.ok) return setError(result.error)
+      setState(null)
+      setConflict(null)
+      setNotice('Resolution applied. Nexus control now contains both committed histories.')
+      onComplete()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const discard = async () => {
+    if (
+      !confirm(
+        'Discard this isolated reconciliation? Nexus control and your checkout will remain unchanged.'
+      )
+    )
+      return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.discardHumanControlReconciliation(projectId)
+      if (!result.ok) return setError(result.error)
+      setState(null)
+      setConflict(null)
+      setNotice('The isolated reconciliation was discarded.')
+      onComplete()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const versions = useMemo(
+    () => [
+      { label: 'Common base', value: conflict?.base },
+      { label: 'Nexus control', value: conflict?.nexus },
+      { label: 'Committed human checkout', value: conflict?.human }
+    ],
+    [conflict]
+  )
+
+  const decision = useMemo(() => {
+    if (!conflict || !selectedPath) return null
+    const name = selectedPath.split('/').pop() ?? selectedPath
+    if (conflict.human === null && conflict.nexus !== null) {
+      return {
+        title: `You deleted ${name}; Nexus changed it.`,
+        explanation:
+          'Nexus cannot safely guess whether the deletion or the edited file should win. Your checkout has not been changed.',
+        human: { label: 'Keep it deleted', detail: 'The file stays deleted, as in your checkout.' },
+        nexus: {
+          label: 'Keep the Nexus version',
+          detail: 'Restore the file with Nexus’s changes.'
+        },
+        both: null
+      }
+    }
+    if (conflict.nexus === null && conflict.human !== null) {
+      return {
+        title: `Nexus deleted ${name}; your checkout changed it.`,
+        explanation:
+          'Nexus cannot safely guess whether the deletion or your edited file should win. Your checkout has not been changed.',
+        human: {
+          label: 'Keep your version',
+          detail: 'Restore the file with the version from your checkout.'
+        },
+        nexus: { label: 'Keep it deleted', detail: 'The file stays deleted, as in Nexus control.' },
+        both: null
+      }
+    }
+    return {
+      title: `Both versions changed ${name}.`,
+      explanation:
+        'Choose the version that should become Nexus control, or open the editor to combine them. Your checkout has not been changed.',
+      human: { label: 'Keep your version', detail: 'Use the version from your checkout.' },
+      nexus: {
+        label: 'Keep the Nexus version',
+        detail: 'Use the version already in Nexus control.'
+      },
+      both: {
+        label: 'Start with both versions',
+        detail: 'Combine both versions, then review the result.'
+      }
+    }
+  }, [conflict, selectedPath])
+
+  if (loading) {
+    return (
+      <div className="nexus-reconciliation-empty" role="status">
+        <strong>Loading reconciliation…</strong>
+        <span>Checking the captured human and Nexus commits.</span>
+      </div>
+    )
+  }
+
+  if (!state?.active) {
+    return (
+      <div className="nexus-reconciliation-empty">
+        <strong>{notice ?? 'No active human/control reconciliation.'}</strong>
+        <span>Returning to Agents → Workspace.</span>
+        <button type="button" className="btn btn-primary" onClick={onComplete}>
+          Return to Agents
+        </button>
+        {error && <p className="nexus-project-tasks-error">{error}</p>}
+      </div>
+    )
+  }
+
+  return (
+    <section className="nexus-reconciliation" aria-label="Human and Nexus reconciliation">
+      <header className="nexus-reconciliation-header">
+        <div>
+          <span className="nexus-private-workspace-eyebrow">Isolated Nexus workspace</span>
+          <h3>Choose how Nexus should resolve this change</h3>
+          <p>This changes Nexus private control only. Your checkout is unchanged.</p>
+        </div>
+        <div className="nexus-reconciliation-progress">
+          <strong>
+            {unresolvedCount} {unresolvedCount === 1 ? 'conflict' : 'conflicts'} remaining
+          </strong>
+          <span>{unresolvedCount ? 'Choose or edit the final version' : 'Ready to apply'}</span>
+        </div>
+      </header>
+
+      {state.stale && <p className="nexus-project-tasks-error">{state.message}</p>}
+      {error && <p className="nexus-project-tasks-error">{error}</p>}
+      {notice && <p className="nexus-reconciliation-notice">{notice}</p>}
+
+      <div className="nexus-reconciliation-body">
+        <aside className="nexus-reconciliation-files">
+          <strong>Step 1 — select a file</strong>
+          {state.conflictFiles.map((file) => (
+            <button
+              key={file.path}
+              type="button"
+              className={file.path === selectedPath ? 'active' : ''}
+              onClick={() => {
+                setSelectedPath(file.path)
+                void loadConflict(file.path)
+              }}
+            >
+              <span>{file.path}</span>
+              <em className={`is-${file.state}`}>{file.state}</em>
+            </button>
+          ))}
+        </aside>
+
+        <div className="nexus-reconciliation-editor">
+          {conflict && decision ? (
+            <>
+              <section className="nexus-reconciliation-decision">
+                <span className="nexus-private-workspace-eyebrow">Step 2 — choose the result</span>
+                <h4>{decision.title}</h4>
+                <p>{decision.explanation}</p>
+                <div className="nexus-reconciliation-choice-grid">
+                  <button
+                    type="button"
+                    className="nexus-reconciliation-choice"
+                    disabled={busy || selectedState !== 'unresolved'}
+                    onClick={() => void acceptSide('human')}
+                  >
+                    <strong>{decision.human.label}</strong>
+                    <span>{decision.human.detail}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="nexus-reconciliation-choice"
+                    disabled={busy || selectedState !== 'unresolved'}
+                    onClick={() => void acceptSide('nexus')}
+                  >
+                    <strong>{decision.nexus.label}</strong>
+                    <span>{decision.nexus.detail}</span>
+                  </button>
+                  {decision.both && (
+                    <button
+                      type="button"
+                      className="nexus-reconciliation-choice"
+                      disabled={busy || selectedState !== 'unresolved'}
+                      onClick={() => void acceptSide('both')}
+                    >
+                      <strong>{decision.both.label}</strong>
+                      <span>{decision.both.detail}</span>
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="nexus-reconciliation-link"
+                  onClick={() => setShowTechnicalDetails((visible) => !visible)}
+                >
+                  {showTechnicalDetails
+                    ? 'Hide technical comparison'
+                    : 'Review or edit the technical details'}
+                </button>
+              </section>
+
+              {showTechnicalDetails && (
+                <section className="nexus-reconciliation-technical">
+                  <div className="nexus-reconciliation-versions">
+                    {versions.map((version) => (
+                      <article key={version.label}>
+                        <strong>{version.label}</strong>
+                        <pre>{version.value ?? 'This side deleted the file.'}</pre>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="nexus-reconciliation-result-header">
+                    <div>
+                      <strong>Manual result</strong>
+                      <span>Edit the result, then mark it resolved.</span>
+                    </div>
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={busy || !dirty}
+                        onClick={() => void save()}
+                      >
+                        Save draft
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busy || state.stale || selectedState !== 'unresolved'}
+                        onClick={() => void markResolved()}
+                      >
+                        Use this result
+                      </button>
+                    </div>
+                  </div>
+                  <div className="nexus-reconciliation-result-editor">
+                    <Editor
+                      value={draft}
+                      onChange={(value) => setDraft(value ?? '')}
+                      theme="vs-dark"
+                      options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
+                    />
+                  </div>
+                </section>
+              )}
+
+              <div className="nexus-reconciliation-next-step">
+                <span>
+                  {selectedState === 'unresolved'
+                    ? 'Choose one of the options above, or edit the result manually.'
+                    : 'Step 3 — this file is resolved. Apply the resolution when you are ready.'}
+                </span>
+                <span className={`nexus-reconciliation-file-state is-${selectedState}`}>
+                  {selectedState === 'unresolved' ? 'Needs decision' : 'Resolved'}
+                </span>
+              </div>
+            </>
+          ) : (
+            <p className="nexus-code-empty">Select a conflicting file.</p>
+          )}
+        </div>
+      </div>
+
+      <footer className="nexus-reconciliation-footer">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={() => void discard()}
+        >
+          Discard resolution
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy || state.stale || unresolvedCount > 0}
+          onClick={() => void apply()}
+        >
+          Apply resolution
+        </button>
+      </footer>
+    </section>
+  )
+}

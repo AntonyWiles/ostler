@@ -85,7 +85,10 @@
   font-size: 0.85rem;
   text-align: left;
   padding: 8px 10px;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .nexus-agents-subtab:hover {
@@ -1827,7 +1830,10 @@
   font-size: 0.8rem;
   padding: 6px 12px;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .nexus-harness-small-button:hover:not(:disabled),
@@ -3267,9 +3273,9 @@
 }
 .nexus-private-workspace-warning {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 12px;
   padding: 10px;
   border: 1px solid rgba(251, 191, 36, 0.55);
@@ -3277,6 +3283,19 @@
   background: rgba(120, 74, 8, 0.2);
   color: #fde68a;
   font-size: 0.8rem;
+}
+.nexus-private-workspace-warning-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.nexus-private-workspace-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .nexus-private-workspace-warning span {
   color: var(--text-secondary, #cbd5e1);
@@ -3314,6 +3333,9 @@
   white-space: nowrap;
 }
 @media (max-width: 900px) {
+  .nexus-private-workspace-warning {
+    flex-direction: column;
+  }
   .nexus-private-workspace-flow {
     align-items: stretch;
     flex-direction: column;

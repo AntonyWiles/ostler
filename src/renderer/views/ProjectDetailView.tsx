@@ -126,6 +126,8 @@ export function ProjectDetailView() {
   const [harnessBusy, setHarnessBusy] = useState(false)
   const [startedSessionPrompt, setStartedSessionPrompt] = useState<string | null>(null)
   const [codeWorkspaceRoot, setCodeWorkspaceRoot] = useState<CodeWorkspaceRoot | null>(null)
+  const [activeReconciliationRoot, setActiveReconciliationRoot] =
+    useState<CodeWorkspaceRoot | null>(null)
   const [knowledgeBusy, setKnowledgeBusy] = useState(false)
   const [knowledgeError, setKnowledgeError] = useState<string | null>(null)
   const [agentTaskMenu, setAgentTaskMenu] = useState<AgentTaskMenuState>(null)
@@ -196,8 +198,36 @@ export function ProjectDetailView() {
     }
   }, [agentTaskMenu])
 
+  useEffect(() => {
+    if (!id) return
+    let active = true
+    void window.nexusAPI.getHumanControlReconciliation(id).then((result) => {
+      if (!active || !result.ok) return
+      setActiveReconciliationRoot(
+        result.value.active && result.value.worktreePath
+          ? {
+              label: 'Human/control reconciliation',
+              path: result.value.worktreePath
+            }
+          : null
+      )
+    })
+    return () => {
+      active = false
+    }
+  }, [id])
+
   const codeWorkspaceRoots = useMemo<CodeWorkspaceRoot[]>(() => {
     const roots: CodeWorkspaceRoot[] = []
+    // A human/control reconciliation is an explicit, Nexus-owned scratch
+    // workspace selected from Workspace Boundary. Keep it in the root list
+    // while it is selected so the Code tab does not silently fall back to
+    // private control before the user has finished resolving it.
+    if (activeReconciliationRoot) {
+      roots.push(activeReconciliationRoot)
+    } else if (codeWorkspaceRoot?.label === 'Human/control reconciliation') {
+      roots.push(codeWorkspaceRoot)
+    }
     if (workspaceComparison?.controlPath) {
       roots.push({
         label: 'Nexus private control (default)',
@@ -227,11 +257,24 @@ export function ProjectDetailView() {
       })
     }
     return roots
-  }, [harnessState?.activeSessions, project, reviewSessions, workspaceComparison?.controlPath])
+  }, [
+    codeWorkspaceRoot,
+    activeReconciliationRoot,
+    harnessState?.activeSessions,
+    project,
+    reviewSessions,
+    workspaceComparison?.controlPath
+  ])
 
   const openCodeWorkspace = useCallback((root: CodeWorkspaceRoot) => {
     setCodeWorkspaceRoot(root)
     selectTab('code')
+  }, [])
+
+  const exitReconciliationWorkspace = useCallback(() => {
+    setActiveReconciliationRoot(null)
+    setCodeWorkspaceRoot((root) => (root?.label === 'Human/control reconciliation' ? null : root))
+    selectTab('agents')
   }, [])
 
   const runHarnessAction = async (
@@ -553,6 +596,7 @@ export function ProjectDetailView() {
               roots={codeWorkspaceRoots}
               selectedRoot={codeWorkspaceRoot}
               onSelectRoot={setCodeWorkspaceRoot}
+              onExitReconciliation={exitReconciliationWorkspace}
             />
           </div>
         )}

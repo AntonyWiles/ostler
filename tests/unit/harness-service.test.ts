@@ -606,6 +606,167 @@ describe('harness-service.ts session workspaces', () => {
     expect(comparison.controlCommit).toBe(humanCommit)
   })
 
+  it('imports diverged non-conflicting human work despite merge.ff=only', async () => {
+    const humanGit = simpleGit(projectDir)
+    const sourceBranch = (await humanGit.branch()).current
+    const initial = await service.getWorkspaceComparison(project)
+    const controlGit = simpleGit(initial.controlPath!)
+    await controlGit.checkout('nexus/control')
+    await controlGit.addConfig('user.email', 'test@example.com')
+    await controlGit.addConfig('user.name', 'Test')
+    fs.writeFileSync(path.join(initial.controlPath!, 'src', 'control.ts'), 'control\n')
+    await controlGit.add('.')
+    await controlGit.commit('control change')
+    const originalControl = (await controlGit.revparse(['nexus/control'])).trim()
+    await controlGit.addConfig('merge.ff', 'only')
+
+    fs.writeFileSync(path.join(projectDir, 'src', 'human.ts'), 'human\n')
+    await humanGit.add('.')
+    await humanGit.commit('human change')
+    const humanCommit = (await humanGit.revparse(['HEAD'])).trim()
+
+    await service.importHumanCheckoutIntoControl(project)
+
+    const result = (await controlGit.revparse(['nexus/control'])).trim()
+    expect(await controlGit.raw(['merge-base', '--is-ancestor', originalControl, result])).toBe('')
+    expect(await controlGit.raw(['merge-base', '--is-ancestor', humanCommit, result])).toBe('')
+    expect((await controlGit.status()).isClean()).toBe(true)
+    expect((await humanGit.branch()).current).toBe(sourceBranch)
+    expect((await humanGit.status()).isClean()).toBe(true)
+  })
+
+  it('resolves a genuine human/control conflict in an isolated workspace and fast-forwards control', async () => {
+    const humanGit = simpleGit(projectDir)
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'first\nshared\nlast\n')
+    await humanGit.add('.')
+    await humanGit.commit('expand conflict fixture')
+    const initial = await service.getWorkspaceComparison(project)
+    const controlGit = simpleGit(initial.controlPath!)
+    await controlGit.checkout('nexus/control')
+    await controlGit.addConfig('user.email', 'test@example.com')
+    await controlGit.addConfig('user.name', 'Test')
+    fs.writeFileSync(
+      path.join(initial.controlPath!, 'src', 'app.ts'),
+      'first\nnexus version\nlast\n'
+    )
+    await controlGit.add('.')
+    await controlGit.commit('nexus change')
+    const originalControl = (await controlGit.revparse(['nexus/control'])).trim()
+
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'first\nhuman version\nlast\n')
+    await humanGit.add('.')
+    await humanGit.commit('human change')
+    const humanCommit = (await humanGit.revparse(['HEAD'])).trim()
+    const checkoutBefore = fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')
+
+    expect((await service.getWorkspaceComparison(project)).humanRelationship).toBe('diverged')
+
+    const prepared = await service.prepareHumanControlReconciliation(project)
+    expect(prepared.active).toBe(true)
+    expect(prepared.conflictFiles).toEqual([{ path: 'src/app.ts', state: 'unresolved' }])
+    expect(prepared.worktreePath).not.toBe(projectDir)
+
+    await service.acceptHumanControlConflictSide(project, 'src/app.ts', 'human')
+    const resolved = await service.markHumanControlConflictResolved(project, 'src/app.ts')
+    expect(resolved.conflictFiles).toEqual([{ path: 'src/app.ts', state: 'modified' }])
+    const comparison = await service.applyHumanControlReconciliation(project)
+
+    expect(comparison.agentStartAllowed).toBe(true)
+    const result = (await controlGit.revparse(['nexus/control'])).trim()
+    expect(await controlGit.raw(['merge-base', '--is-ancestor', originalControl, result])).toBe('')
+    expect(await controlGit.raw(['merge-base', '--is-ancestor', humanCommit, result])).toBe('')
+    expect((await controlGit.raw(['show', 'nexus/control:src/app.ts'])).trim()).toBe(
+      'first\nhuman version\nlast'
+    )
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe(checkoutBefore)
+    expect((await service.getHumanControlReconciliation(project)).active).toBe(false)
+  })
+
+  it('recovers an interrupted legacy import before preparing reconciliation', async () => {
+    const humanGit = simpleGit(projectDir)
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'first\nshared\nlast\n')
+    await humanGit.add('.')
+    await humanGit.commit('expand conflict fixture')
+    const initial = await service.getWorkspaceComparison(project)
+    const controlGit = simpleGit(initial.controlPath!)
+    await controlGit.checkout('nexus/control')
+    await controlGit.addConfig('user.email', 'test@example.com')
+    await controlGit.addConfig('user.name', 'Test')
+    fs.writeFileSync(
+      path.join(initial.controlPath!, 'src', 'app.ts'),
+      'first\nnexus version\nlast\n'
+    )
+    await controlGit.add('.')
+    await controlGit.commit('nexus change')
+
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'first\nhuman version\nlast\n')
+    await humanGit.add('.')
+    await humanGit.commit('human change')
+    const sourceBranch = (await humanGit.branch()).current
+    const humanRef = `refs/remotes/nexus-human/${sourceBranch}`
+    await controlGit.fetch([projectDir, `+refs/heads/${sourceBranch}:${humanRef}`])
+    try {
+      await controlGit.raw(['merge', '--no-ff', '--no-commit', humanRef])
+    } catch {
+      // Expected: this recreates the interrupted legacy state seen in the GUI.
+    }
+    expect((await controlGit.raw(['diff', '--name-only', '--diff-filter=U'])).trim()).toBe(
+      'src/app.ts'
+    )
+
+    const prepared = await service.prepareHumanControlReconciliation(project)
+
+    expect(prepared.active).toBe(true)
+    expect(prepared.conflictFiles).toEqual([{ path: 'src/app.ts', state: 'unresolved' }])
+    expect((await controlGit.status()).isClean()).toBe(true)
+    expect(fs.existsSync(path.join(initial.controlPath!, '.git', 'MERGE_HEAD'))).toBe(false)
+  })
+
+  it('can resolve an edit/delete conflict by accepting the human deletion', async () => {
+    const humanGit = simpleGit(projectDir)
+    const deletedPath = path.join(projectDir, 'src', 'deleted-by-human.ts')
+    fs.writeFileSync(deletedPath, 'shared\n')
+    await humanGit.add('.')
+    await humanGit.commit('add deletion fixture')
+
+    const initial = await service.getWorkspaceComparison(project)
+    const controlGit = simpleGit(initial.controlPath!)
+    await controlGit.checkout('nexus/control')
+    await controlGit.addConfig('user.email', 'test@example.com')
+    await controlGit.addConfig('user.name', 'Test')
+    fs.writeFileSync(path.join(initial.controlPath!, 'src', 'deleted-by-human.ts'), 'nexus edit\n')
+    await controlGit.add('.')
+    await controlGit.commit('edit file in Nexus control')
+
+    fs.rmSync(deletedPath)
+    await humanGit.add('.')
+    await humanGit.commit('delete file in human checkout')
+
+    const prepared = await service.prepareHumanControlReconciliation(project)
+    expect(prepared.conflictFiles).toEqual([
+      { path: 'src/deleted-by-human.ts', state: 'unresolved' }
+    ])
+    const conflict = await service.readHumanControlConflict(project, 'src/deleted-by-human.ts')
+    expect(conflict.human).toBeNull()
+    expect(conflict.nexus).toBe('nexus edit\n')
+
+    const resolved = await service.acceptHumanControlConflictSide(
+      project,
+      'src/deleted-by-human.ts',
+      'human'
+    )
+    expect(resolved.conflictFiles).toEqual([{ path: 'src/deleted-by-human.ts', state: 'modified' }])
+    const marked = await service.markHumanControlConflictResolved(
+      project,
+      'src/deleted-by-human.ts'
+    )
+    expect(marked.conflictFiles).toEqual([{ path: 'src/deleted-by-human.ts', state: 'modified' }])
+    await service.applyHumanControlReconciliation(project)
+
+    expect(fs.existsSync(path.join(initial.controlPath!, 'src', 'deleted-by-human.ts'))).toBe(false)
+    expect(fs.existsSync(deletedPath)).toBe(false)
+  })
+
   it("isolates an agent session's edits from the real project working tree", async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!

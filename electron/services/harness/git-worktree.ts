@@ -35,6 +35,8 @@ interface StoredHumanReconciliation {
   humanCommit: string
   humanBranch: string
   createdAt: string
+  /** The files that actually conflicted when the isolated merge began. */
+  conflictFiles?: string[]
 }
 
 /**
@@ -244,11 +246,7 @@ export async function importHumanCheckoutIntoControl(
     return getWorkspaceComparison(ctx, project)
   }
   const controlGit = simpleGit(controlPath)
-  if (!(await controlGit.status()).isClean()) {
-    throw new Error(
-      'Nexus private control has uncommitted changes and cannot safely import human work.'
-    )
-  }
+  await ensureCleanControlForHumanOperation(controlGit, controlPath)
   const importRef = `refs/remotes/nexus-human/${freshness.branch}`
   await controlGit.fetch([project.path, `+refs/heads/${freshness.branch}:${importRef}`])
   if (freshness.relationship === 'control-ahead') {
@@ -264,8 +262,7 @@ export async function importHumanCheckoutIntoControl(
   }
   const originalControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
   try {
-    const controlIsAncestorOfHuman = await isAncestor(controlGit, 'nexus/control', importRef)
-    if (controlIsAncestorOfHuman) {
+    if (freshness.relationship === 'human-ahead') {
       // A fast-forward keeps control on the exact human commit.  Using
       // --no-ff here used to create a content-identical merge commit, which
       // made the monitor permanently show "1 ahead" after an import.
@@ -282,9 +279,9 @@ export async function importHumanCheckoutIntoControl(
         'merge',
         '--no-ff',
         '--no-edit',
-        importRef,
         '-m',
-        `Import human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`
+        `Import human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`,
+        importRef
       ])
     }
   } catch (error) {
@@ -310,9 +307,7 @@ export async function importHumanCheckoutIntoControl(
         `Committed histories conflict in ${conflictFiles.length} file${conflictFiles.length === 1 ? '' : 's'} (${conflictFiles.slice(0, 5).join(', ')}). Your checkout was not changed.`
       )
     }
-    throw new Error(
-      `Import could not start: ${reason}. Your checkout was not changed.`
-    )
+    throw new Error(`Import could not start: ${reason}. Your checkout was not changed.`)
   }
   const newControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
   const [clean, containsOriginal, containsHuman] = await Promise.all([
@@ -342,6 +337,32 @@ function boundedGitError(error: unknown): string {
     .map((item) => item.trim())
     .find((item) => item && !item.startsWith('hint:') && !item.startsWith('git '))
   return (line || 'Git rejected the import').slice(0, 300)
+}
+
+async function ensureCleanControlForHumanOperation(
+  git: ReturnType<typeof simpleGit>,
+  controlPath: string
+): Promise<void> {
+  if ((await git.status()).isClean()) return
+  const gitPath = (await git.raw(['rev-parse', '--git-path', 'MERGE_HEAD'])).trim()
+  const mergeHeadPath = path.isAbsolute(gitPath) ? gitPath : path.resolve(controlPath, gitPath)
+  if (!fs.existsSync(mergeHeadPath)) {
+    throw new Error(
+      'Nexus private control has unrelated uncommitted changes. Open private control to inspect them before retrying.'
+    )
+  }
+  try {
+    await git.raw(['merge', '--abort'])
+  } catch (error) {
+    throw new Error(
+      `Nexus could not clean up the interrupted import: ${boundedGitError(error)}. Your checkout was not changed.`
+    )
+  }
+  if (!(await git.status()).isClean()) {
+    throw new Error(
+      'Nexus could not verify private control after cleaning up the interrupted import. Your checkout was not changed.'
+    )
+  }
 }
 
 export async function isAncestor(
@@ -709,7 +730,17 @@ export async function getHumanControlReconciliation(
     return inactiveReconciliation('Recorded reconciliation workspace is outside Nexus storage.')
   }
   if (!fs.existsSync(metadata.worktreePath)) {
-    return inactiveReconciliation('The recorded reconciliation workspace is missing; discard the stale record.')
+    return {
+      ...inactiveReconciliation(
+        'The recorded reconciliation workspace is missing; discard the stale record.'
+      ),
+      active: true,
+      stale: true,
+      branchName: metadata.branchName,
+      originalControlCommit: metadata.originalControlCommit,
+      humanCommit: metadata.humanCommit,
+      humanBranch: metadata.humanBranch
+    }
   }
   const controlPath = await ensureControlRepository(ctx, project)
   const [human, controlCommit, status] = await Promise.all([
@@ -724,16 +755,26 @@ export async function getHumanControlReconciliation(
     controlCommit.trim() !== metadata.originalControlCommit
   const unresolved = await unmergedPaths(simpleGit(metadata.worktreePath))
   const changed = new Set([...status.modified, ...status.staged])
+  // Older records predate the persisted conflict list. Capture the real
+  // unmerged paths while they are still available rather than presenting
+  // every cleanly merged file as though it needs human attention.
+  const recordedConflicts = metadata.conflictFiles ?? unresolved
+  if (!metadata.conflictFiles && recordedConflicts.length > 0) {
+    metadata.conflictFiles = recordedConflicts
+    saveHumanReconciliation(ctx, metadata)
+  }
   return {
     active: true,
     stale,
-    message: stale ? 'The captured human or Nexus control commit changed; discard and prepare a new resolution.' : null,
+    message: stale
+      ? 'The captured human or Nexus control commit changed; discard and prepare a new resolution.'
+      : null,
     worktreePath: metadata.worktreePath,
     branchName: metadata.branchName,
     originalControlCommit: metadata.originalControlCommit,
     humanCommit: metadata.humanCommit,
     humanBranch: metadata.humanBranch,
-    conflictFiles: [...new Set([...unresolved, ...changed])].sort().map((file) => ({
+    conflictFiles: [...new Set(recordedConflicts)].sort().map((file) => ({
       path: file,
       state: unresolved.includes(file) ? 'unresolved' : changed.has(file) ? 'modified' : 'resolved'
     }))
@@ -748,45 +789,112 @@ export async function prepareHumanControlReconciliation(
   if (existing.active) return existing
   const controlPath = await ensureControlRepository(ctx, project)
   const freshness = await readHumanCheckoutFreshness(project, controlPath)
-  if (freshness.dirty) throw new Error('Commit or stash the human checkout first. Nexus will not import uncommitted changes.')
-  if (freshness.relationship !== 'diverged') throw new Error('Reconciliation is only needed when committed human and Nexus histories diverge.')
+  if (freshness.dirty)
+    throw new Error(
+      'Commit or stash the human checkout first. Nexus will not import uncommitted changes.'
+    )
+  if (freshness.relationship !== 'diverged')
+    throw new Error(
+      'Reconciliation is only needed when committed human and Nexus histories diverge.'
+    )
   const controlGit = simpleGit(controlPath)
-  if (!(await controlGit.status()).isClean()) throw new Error('Nexus private control has uncommitted changes.')
+  await ensureCleanControlForHumanOperation(controlGit, controlPath)
   const originalControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
   const branchName = `nexus/human-reconciliation/${createReconciliationId(project.id, freshness.commit)}`
   const worktreePath = ctx.humanReconciliationDir(project.id)
   fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
-  await controlGit.raw(['worktree', 'add', worktreePath, '-b', branchName, originalControlCommit])
-  const metadata: StoredHumanReconciliation = { projectId: project.id, worktreePath, branchName, originalControlCommit, humanCommit: freshness.commit, humanBranch: freshness.branch, createdAt: new Date().toISOString() }
+  try {
+    await controlGit.raw(['worktree', 'add', worktreePath, '-b', branchName, originalControlCommit])
+  } catch (error) {
+    throw new Error(`Failed to create Nexus reconciliation workspace: ${boundedGitError(error)}`)
+  }
+  if (!fs.existsSync(worktreePath)) {
+    throw new Error('Nexus could not create the isolated reconciliation workspace.')
+  }
+  const metadata: StoredHumanReconciliation = {
+    projectId: project.id,
+    worktreePath,
+    branchName,
+    originalControlCommit,
+    humanCommit: freshness.commit,
+    humanBranch: freshness.branch,
+    createdAt: new Date().toISOString()
+  }
   saveHumanReconciliation(ctx, metadata)
   const scratch = simpleGit(worktreePath)
   try {
-    await scratch.raw(['-c', 'merge.ff=false', 'merge', '--no-ff', '--no-edit', `refs/remotes/nexus-human/${freshness.branch}`, '-m', `Reconcile human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`])
-    // A non-conflicting merge should never strand the user in review; undo
-    // the scratch and use the ordinary, fully verified import path.
-    await discardHumanControlReconciliation(ctx, project)
-    await importHumanCheckoutIntoControl(ctx, project)
-    return await getHumanControlReconciliation(ctx, project)
+    await scratch.raw([
+      'merge',
+      '--no-ff',
+      '--no-edit',
+      '-m',
+      `Reconcile human checkout: ${freshness.branch} (${freshness.commit.slice(0, 8)})`,
+      `refs/remotes/nexus-human/${freshness.branch}`
+    ])
   } catch {
-    const conflicts = await unmergedPaths(scratch)
-    if (!conflicts.length) {
-      await discardHumanControlReconciliation(ctx, project)
-      throw new Error('Import could not start in the isolated workspace. Your checkout was not changed.')
-    }
+    // simple-git versions differ on whether a merge conflict rejects raw().
+    // The index, not stderr or promise shape, is the authority.
   }
-  return getHumanControlReconciliation(ctx, project)
+  const conflicts = await unmergedPaths(scratch)
+  metadata.conflictFiles = conflicts
+  saveHumanReconciliation(ctx, metadata)
+  if (conflicts.length > 0) return getHumanControlReconciliation(ctx, project)
+  try {
+    // A non-conflicting merge should never strand the user in review; undo
+    // the scratch and fast-forward the already-validated merge result.
+    const result = (await scratch.revparse(['HEAD'])).trim()
+    const [containsControl, containsHuman] = await Promise.all([
+      isAncestor(controlGit, originalControlCommit, result),
+      isAncestor(controlGit, freshness.commit, result)
+    ])
+    if (!containsControl || !containsHuman) {
+      throw new Error('Automatic reconciliation result did not contain both captured histories.')
+    }
+    await controlGit.raw(['merge', '--ff-only', result])
+    await discardHumanControlReconciliation(ctx, project)
+    return await getHumanControlReconciliation(ctx, project)
+  } catch (error) {
+    await discardHumanControlReconciliation(ctx, project)
+    throw new Error(
+      `Import could not start in the isolated workspace: ${boundedGitError(error)}. Your checkout was not changed.`
+    )
+  }
 }
 
-export async function readHumanControlConflict(ctx: HarnessContext, project: WatchedProject, relativePath: string): Promise<HumanControlConflict> {
+export async function readHumanControlConflict(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  relativePath: string
+): Promise<HumanControlConflict> {
   const metadata = requireHumanReconciliation(ctx, project)
   const state = await getHumanControlReconciliation(ctx, project)
-  if (!state.conflictFiles.some((file) => file.path === relativePath)) throw new Error('That file is not part of this reconciliation.')
+  if (!state.conflictFiles.some((file) => file.path === relativePath))
+    throw new Error('That file is not part of this reconciliation.')
   const git = simpleGit(metadata.worktreePath)
-  const readStage = async (stage: string) => { try { return await git.raw(['show', `:${stage}:${relativePath}`]) } catch { return null } }
-  return { path: relativePath, base: await readStage('1'), nexus: await readStage('2'), human: await readStage('3'), result: fs.readFileSync(path.join(metadata.worktreePath, relativePath), 'utf8') }
+  const readStage = async (stage: string) => {
+    try {
+      return await git.raw(['show', `:${stage}:${relativePath}`])
+    } catch {
+      return null
+    }
+  }
+  return {
+    path: relativePath,
+    base: await readStage('1'),
+    nexus: await readStage('2'),
+    human: await readStage('3'),
+    result: fs.existsSync(path.join(metadata.worktreePath, relativePath))
+      ? fs.readFileSync(path.join(metadata.worktreePath, relativePath), 'utf8')
+      : ''
+  }
 }
 
-export async function writeHumanControlResolution(ctx: HarnessContext, project: WatchedProject, relativePath: string, content: string): Promise<HumanControlReconciliation> {
+export async function writeHumanControlResolution(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  relativePath: string,
+  content: string
+): Promise<HumanControlReconciliation> {
   const metadata = requireHumanReconciliation(ctx, project)
   assertRecordedConflict(await getHumanControlReconciliation(ctx, project), relativePath)
   const target = path.resolve(metadata.worktreePath, relativePath)
@@ -795,58 +903,160 @@ export async function writeHumanControlResolution(ctx: HarnessContext, project: 
   return getHumanControlReconciliation(ctx, project)
 }
 
-export async function acceptHumanControlConflictSide(ctx: HarnessContext, project: WatchedProject, relativePath: string, side: 'human' | 'nexus' | 'both'): Promise<HumanControlReconciliation> {
+export async function acceptHumanControlConflictSide(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  relativePath: string,
+  side: 'human' | 'nexus' | 'both'
+): Promise<HumanControlReconciliation> {
   const metadata = requireHumanReconciliation(ctx, project)
   const conflict = await readHumanControlConflict(ctx, project, relativePath)
-  const content = side === 'human' ? conflict.human : side === 'nexus' ? conflict.nexus : `${conflict.nexus ?? ''}${conflict.human ?? ''}`
-  if (content === null) throw new Error('The requested conflict side is unavailable.')
+  const content =
+    side === 'human'
+      ? conflict.human
+      : side === 'nexus'
+        ? conflict.nexus
+        : `${conflict.nexus ?? ''}${conflict.human ?? ''}`
+  if (content === null) {
+    // A missing stage with a common base means that side deleted the file.
+    // Selecting it is a complete resolution because there is no text result
+    // left to edit or save.
+    if (conflict.base === null) throw new Error('The requested conflict side is unavailable.')
+    await simpleGit(metadata.worktreePath).raw(['rm', '--', relativePath])
+    return getHumanControlReconciliation(ctx, project)
+  }
   fs.writeFileSync(path.join(metadata.worktreePath, relativePath), content, 'utf8')
   return getHumanControlReconciliation(ctx, project)
 }
 
-export async function markHumanControlConflictResolved(ctx: HarnessContext, project: WatchedProject, relativePath: string): Promise<HumanControlReconciliation> {
+export async function markHumanControlConflictResolved(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  relativePath: string
+): Promise<HumanControlReconciliation> {
   const metadata = requireHumanReconciliation(ctx, project)
-  assertRecordedConflict(await getHumanControlReconciliation(ctx, project), relativePath)
-  const content = fs.readFileSync(path.join(metadata.worktreePath, relativePath), 'utf8')
-  if (/^(<<<<<<<|=======|>>>>>>>)/m.test(content)) throw new Error('Remove conflict markers before marking this file resolved.')
-  await simpleGit(metadata.worktreePath).add([relativePath])
+  const current = await getHumanControlReconciliation(ctx, project)
+  assertRecordedConflict(current, relativePath)
+  // Some choices (notably accepting a deletion) stage a complete resolution
+  // themselves. Treat the renderer's follow-up mark request as idempotent.
+  if (current.conflictFiles.find((file) => file.path === relativePath)?.state !== 'unresolved')
+    return current
+  const target = path.join(metadata.worktreePath, relativePath)
+  const git = simpleGit(metadata.worktreePath)
+  if (fs.existsSync(target)) {
+    const content = fs.readFileSync(target, 'utf8')
+    if (/^(<<<<<<<|=======|>>>>>>>)/m.test(content))
+      throw new Error('Remove conflict markers before marking this file resolved.')
+    await git.add([relativePath])
+  } else {
+    // Deletion is a valid resolution for edit/delete conflicts. Stage it
+    // explicitly without attempting to read a file that no longer exists.
+    await git.raw(['add', '-u', '--', relativePath])
+  }
   return getHumanControlReconciliation(ctx, project)
 }
 
-export async function applyHumanControlReconciliation(ctx: HarnessContext, project: WatchedProject): Promise<NexusWorkspaceComparison> {
+export async function applyHumanControlReconciliation(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<NexusWorkspaceComparison> {
   const metadata = requireHumanReconciliation(ctx, project)
   const state = await getHumanControlReconciliation(ctx, project)
   if (state.stale) throw new Error(state.message!)
   const scratch = simpleGit(metadata.worktreePath)
-  if ((await unmergedPaths(scratch)).length) throw new Error('Resolve and explicitly mark every conflict before applying.')
+  if ((await unmergedPaths(scratch)).length)
+    throw new Error('Resolve and explicitly mark every conflict before applying.')
   const status = await scratch.status()
-  if (!status.isClean()) await scratch.commit('Reconcile committed human checkout with Nexus control')
+  const unstaged = (await scratch.raw(['diff', '--name-only'])).trim()
+  if (unstaged || status.not_added.length) {
+    throw new Error('Save and explicitly mark every reconciliation edit resolved before applying.')
+  }
+  if (!status.isClean())
+    await scratch.commit('Reconcile committed human checkout with Nexus control')
   const result = (await scratch.revparse(['HEAD'])).trim()
   const control = simpleGit(await ensureControlRepository(ctx, project))
-  const [hasControl, hasHuman] = await Promise.all([isAncestor(control, metadata.originalControlCommit, result), isAncestor(control, metadata.humanCommit, result)])
-  if (!hasControl || !hasHuman) throw new Error('Reconciliation result does not contain both captured histories.')
+  const [hasControl, hasHuman] = await Promise.all([
+    isAncestor(control, metadata.originalControlCommit, result),
+    isAncestor(control, metadata.humanCommit, result)
+  ])
+  if (!hasControl || !hasHuman)
+    throw new Error('Reconciliation result does not contain both captured histories.')
   await control.raw(['merge', '--ff-only', result])
   await discardHumanControlReconciliation(ctx, project)
   return getWorkspaceComparison(ctx, project)
 }
 
-export async function discardHumanControlReconciliation(ctx: HarnessContext, project: WatchedProject): Promise<void> {
+export async function discardHumanControlReconciliation(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<void> {
   const metadata = loadHumanReconciliation(ctx, project)
   if (!metadata) return
   const root = ctx.humanReconciliationDir(project.id)
-  if (!isWithinRoot(metadata.worktreePath, root) || !metadata.branchName.startsWith('nexus/human-reconciliation/')) throw new Error('Refusing to discard an untrusted reconciliation workspace.')
+  if (
+    !isWithinRoot(metadata.worktreePath, root) ||
+    !metadata.branchName.startsWith('nexus/human-reconciliation/')
+  )
+    throw new Error('Refusing to discard an untrusted reconciliation workspace.')
   const control = simpleGit(await ensureControlRepository(ctx, project))
-  if (fs.existsSync(metadata.worktreePath)) await control.raw(['worktree', 'remove', '--force', metadata.worktreePath])
-  try { await control.raw(['branch', '-D', metadata.branchName]) } catch { /* worktree removal may have pruned it */ }
+  if (fs.existsSync(metadata.worktreePath))
+    await control.raw(['worktree', 'remove', '--force', metadata.worktreePath])
+  try {
+    await control.raw(['branch', '-D', metadata.branchName])
+  } catch {
+    /* worktree removal may have pruned it */
+  }
   fs.rmSync(ctx.humanReconciliationMetadataPath(project.id), { force: true })
 }
 
-function createReconciliationId(projectId: string, commit: string): string { return `${projectId.replace(/[^a-z0-9]/gi, '').slice(0, 12)}-${commit.slice(0, 8)}` }
-function inactiveReconciliation(message: string | null): HumanControlReconciliation { return { active: false, stale: false, message, worktreePath: null, branchName: null, originalControlCommit: null, humanCommit: null, humanBranch: null, conflictFiles: [] } }
-function loadHumanReconciliation(ctx: HarnessContext, project: WatchedProject): StoredHumanReconciliation | null { try { const item = JSON.parse(fs.readFileSync(ctx.humanReconciliationMetadataPath(project.id), 'utf8')) as StoredHumanReconciliation; return item.projectId === project.id ? item : null } catch { return null } }
-function saveHumanReconciliation(ctx: HarnessContext, item: StoredHumanReconciliation): void { fs.writeFileSync(ctx.humanReconciliationMetadataPath(item.projectId), JSON.stringify(item, null, 2), 'utf8') }
-function requireHumanReconciliation(ctx: HarnessContext, project: WatchedProject): StoredHumanReconciliation { const item = loadHumanReconciliation(ctx, project); if (!item) throw new Error('No active human/control reconciliation exists.'); return item }
-function assertRecordedConflict(state: HumanControlReconciliation, relativePath: string): void { if (!state.conflictFiles.some((file) => file.path === relativePath)) throw new Error('That file is not part of this reconciliation.') }
+function createReconciliationId(projectId: string, commit: string): string {
+  return `${projectId.replace(/[^a-z0-9]/gi, '').slice(0, 12)}-${commit.slice(0, 8)}`
+}
+function inactiveReconciliation(message: string | null): HumanControlReconciliation {
+  return {
+    active: false,
+    stale: false,
+    message,
+    worktreePath: null,
+    branchName: null,
+    originalControlCommit: null,
+    humanCommit: null,
+    humanBranch: null,
+    conflictFiles: []
+  }
+}
+function loadHumanReconciliation(
+  ctx: HarnessContext,
+  project: WatchedProject
+): StoredHumanReconciliation | null {
+  try {
+    const item = JSON.parse(
+      fs.readFileSync(ctx.humanReconciliationMetadataPath(project.id), 'utf8')
+    ) as StoredHumanReconciliation
+    return item.projectId === project.id ? item : null
+  } catch {
+    return null
+  }
+}
+function saveHumanReconciliation(ctx: HarnessContext, item: StoredHumanReconciliation): void {
+  fs.writeFileSync(
+    ctx.humanReconciliationMetadataPath(item.projectId),
+    JSON.stringify(item, null, 2),
+    'utf8'
+  )
+}
+function requireHumanReconciliation(
+  ctx: HarnessContext,
+  project: WatchedProject
+): StoredHumanReconciliation {
+  const item = loadHumanReconciliation(ctx, project)
+  if (!item) throw new Error('No active human/control reconciliation exists.')
+  return item
+}
+function assertRecordedConflict(state: HumanControlReconciliation, relativePath: string): void {
+  if (!state.conflictFiles.some((file) => file.path === relativePath))
+    throw new Error('That file is not part of this reconciliation.')
+}
 
 /**
  * Human-confirmed: merges only into Nexus's private `nexus/control`

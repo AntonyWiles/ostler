@@ -105,14 +105,32 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CHECK_SESSION_DRIFT_CONFLICTS, projectId, sessionId),
   importHarnessHumanCheckout: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, projectId),
-  getHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_HUMAN_RECONCILIATION, projectId),
-  prepareHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_HUMAN_RECONCILIATION, projectId),
-  readHumanControlConflict: (projectId, relativePath) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT, projectId, relativePath),
-  writeHumanControlResolution: (projectId, relativePath, content) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION, projectId, relativePath, content),
-  acceptHumanControlConflictSide: (projectId, relativePath, side) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE, projectId, relativePath, side),
-  markHumanControlConflictResolved: (projectId, relativePath) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED, projectId, relativePath),
-  applyHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, projectId),
-  discardHumanControlReconciliation: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, projectId),
+  getHumanControlReconciliation: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_HUMAN_RECONCILIATION, projectId),
+  prepareHumanControlReconciliation: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_HUMAN_RECONCILIATION, projectId),
+  readHumanControlConflict: (projectId, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT, projectId, relativePath),
+  writeHumanControlResolution: (projectId, relativePath, content) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION,
+      projectId,
+      relativePath,
+      content
+    ),
+  acceptHumanControlConflictSide: (projectId, relativePath, side) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE,
+      projectId,
+      relativePath,
+      side
+    ),
+  markHumanControlConflictResolved: (projectId, relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED, projectId, relativePath),
+  applyHumanControlReconciliation: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, projectId),
+  discardHumanControlReconciliation: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, projectId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>

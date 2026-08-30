@@ -335,30 +335,67 @@ export function registerHarnessHandlers({
   handleIpc(IPC_CHANNELS.HARNESS_PREPARE_HUMAN_RECONCILIATION, async (_event, projectId: string) =>
     harnessService.prepareHumanControlReconciliation(getProject(projectId))
   )
-  handleIpc(IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT, async (_event, projectId: string, relativePath: string) => {
-    const project = getProject(projectId)
-    return harnessService.readHumanControlConflict(project, validateProjectRelativePath(project, relativePath))
-  })
-  handleIpc(IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION, async (_event, projectId: string, relativePath: string, content: string) => {
-    const project = getProject(projectId)
-    if (typeof content !== 'string' || content.length > 2_000_000) throw new Error('Resolution content is invalid or too large.')
-    return harnessService.writeHumanControlResolution(project, validateProjectRelativePath(project, relativePath), content)
-  })
-  handleIpc(IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE, async (_event, projectId: string, relativePath: string, side: 'human' | 'nexus' | 'both') => {
-    const project = getProject(projectId)
-    if (!['human', 'nexus', 'both'].includes(side)) throw new Error('Invalid reconciliation side.')
-    return harnessService.acceptHumanControlConflictSide(project, validateProjectRelativePath(project, relativePath), side)
-  })
-  handleIpc(IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED, async (_event, projectId: string, relativePath: string) => {
-    const project = getProject(projectId)
-    return harnessService.markHumanControlConflictResolved(project, validateProjectRelativePath(project, relativePath))
-  })
+  handleIpc(
+    IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT,
+    async (_event, projectId: string, relativePath: string) => {
+      const project = getProject(projectId)
+      return harnessService.readHumanControlConflict(
+        project,
+        validateProjectRelativePath(project, relativePath)
+      )
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION,
+    async (_event, projectId: string, relativePath: string, content: string) => {
+      const project = getProject(projectId)
+      if (typeof content !== 'string' || content.length > 2_000_000)
+        throw new Error('Resolution content is invalid or too large.')
+      return harnessService.writeHumanControlResolution(
+        project,
+        validateProjectRelativePath(project, relativePath),
+        content
+      )
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE,
+    async (_event, projectId: string, relativePath: string, side: 'human' | 'nexus' | 'both') => {
+      const project = getProject(projectId)
+      if (!['human', 'nexus', 'both'].includes(side))
+        throw new Error('Invalid reconciliation side.')
+      return harnessService.acceptHumanControlConflictSide(
+        project,
+        validateProjectRelativePath(project, relativePath),
+        side
+      )
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED,
+    async (_event, projectId: string, relativePath: string) => {
+      const project = getProject(projectId)
+      return harnessService.markHumanControlConflictResolved(
+        project,
+        validateProjectRelativePath(project, relativePath)
+      )
+    }
+  )
   handleIpc(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, async (_event, projectId: string) => {
-    const project = getProject(projectId); const comparison = await harnessService.applyHumanControlReconciliation(project); notifyHarnessState(project); return comparison
+    const project = getProject(projectId)
+    const comparison = await harnessService.applyHumanControlReconciliation(project)
+    notifyHarnessState(project)
+    return comparison
   })
-  handleIpc(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, async (_event, projectId: string) => {
-    const project = getProject(projectId); await harnessService.discardHumanControlReconciliation(project); notifyHarnessState(project); return undefined
-  })
+  handleIpc(
+    IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION,
+    async (_event, projectId: string) => {
+      const project = getProject(projectId)
+      await harnessService.discardHumanControlReconciliation(project)
+      notifyHarnessState(project)
+      return undefined
+    }
+  )
   handleIpc(
     IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE,
     async (_event, projectId: string, sessionId: string) => {
