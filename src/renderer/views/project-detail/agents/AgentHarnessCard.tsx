@@ -18,7 +18,7 @@ import { HarnessSettingsSection } from './HarnessSettingsSection'
 import { AgentsSubTab } from './AgentsSubTabs'
 
 interface AgentHarnessCardProps {
-  section: Exclude<AgentsSubTab, 'tasks'>
+  section: Exclude<AgentsSubTab, 'tasks'> | 'queue'
   id: string
   project: WatchedProject
   setProject: React.Dispatch<React.SetStateAction<WatchedProject | null>>

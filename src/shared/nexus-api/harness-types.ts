@@ -238,6 +238,10 @@ export interface HarnessTaskReport {
   filesChanged: string[]
   summary: string
   submittedAt: string
+  /** Tool names intercepted by Nexus for an embedded session. */
+  toolsRun?: string[]
+  /** Nexus could not capture the agent's required final report. Review is needed. */
+  missing?: boolean
 }
 
 export interface HarnessTask {

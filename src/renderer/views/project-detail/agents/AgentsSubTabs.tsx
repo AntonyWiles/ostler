@@ -1,27 +1,33 @@
 import React from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-export type AgentsSubTab = 'tasks' | 'workspace' | 'queue' | 'blockers' | 'settings'
+export type AgentsSubTab = 'tasks' | 'workspace' | 'blockers' | 'settings'
 
 const SUB_TABS: Array<{ id: AgentsSubTab; label: string }> = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'workspace', label: 'Workspace' },
-  { id: 'queue', label: 'Queue' },
   { id: 'blockers', label: 'Blockers' },
   { id: 'settings', label: 'Settings' }
 ]
 
+function normalizeSubTab(value: string | null): AgentsSubTab | null {
+  // Queue is now part of Tasks. Keep old bookmarks and remembered navigation
+  // pointed at the unified page instead of dropping them on an unrelated view.
+  if (value === 'queue') return 'tasks'
+  return SUB_TABS.some((tab) => tab.id === value) ? (value as AgentsSubTab) : null
+}
+
 export function useAgentsSubTab(projectId?: string): [AgentsSubTab, (tab: AgentsSubTab) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
   const raw = searchParams.get('section')
-  let activeSubTab: AgentsSubTab = SUB_TABS.some((s) => s.id === raw) ? (raw as AgentsSubTab) : 'tasks'
+  let activeSubTab: AgentsSubTab = normalizeSubTab(raw) ?? 'tasks'
 
   if (raw === null && projectId) {
     // No section in the URL yet -- reopen whichever sub-tab was last used
     // for this project instead of always resetting to Tasks.
     try {
       const remembered = localStorage.getItem(`nexus.lastAgentsSection.${projectId}`)
-      if (SUB_TABS.some((s) => s.id === remembered)) activeSubTab = remembered as AgentsSubTab
+      activeSubTab = normalizeSubTab(remembered) ?? activeSubTab
     } catch {
       // localStorage unavailable -- keep the Tasks default
     }

@@ -21,6 +21,7 @@ import type {
   HarnessQuestion,
   HarnessSession,
   HarnessTask,
+  HarnessTaskReport,
   NexusConfig,
   SessionTranscriptEntry,
   WatchedProject
@@ -134,10 +135,7 @@ function customProviderNpmPackage(style: CustomProviderEndpointStyle): string {
  * through the process environment only -- per H0, it is never written to
  * disk here either.
  */
-function buildCustomProviderConfig(
-  baseUrl: string,
-  modelID: string
-): Record<string, unknown> {
+function buildCustomProviderConfig(baseUrl: string, modelID: string): Record<string, unknown> {
   const style = resolveCustomProviderEndpointStyle(baseUrl, modelID)
   return {
     [CUSTOM_PROVIDER_ID]: {
@@ -353,7 +351,8 @@ function buildTaskPrompt(task: HarnessTask): string {
     '',
     'This is a Nexus-embedded agent session. Work the task to completion inside this workspace, committing your changes as you go.',
     'If you encounter an ambiguity or require a human decision, use the `nexus_ask_question` tool to ask the user and receive their answer before proceeding.',
-    'Once you are finished and have committed your changes, stop making further tool calls.'
+    'Before you finish, send one concise completion report as your final response (maximum 6 bullets). It must state: (1) tools or commands you actually ran; (2) files/code changed and what changed, or “No code changes” with the reason; (3) verification run, or “Not run” with the reason; and (4) any blocker or unfinished work, if applicable. Do not omit a category.',
+    'Once you have sent that report and committed your changes, stop making further tool calls.'
   ]
     .filter(Boolean)
     .join('\n')
@@ -1059,6 +1058,7 @@ export class OpenCodeRunnerService {
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(running.sessionId)
+    const completionReport = await this.buildCompletionReport(running)
     this.running.delete(running.sessionId)
     this.persistLiveTranscript(running)
 
@@ -1070,7 +1070,13 @@ export class OpenCodeRunnerService {
     const note = `Stopped for human review: exceeded the tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
     this.log(`${running.sessionId}: ${note}`)
     try {
-      this.harnessService.updateSession(running.project, running.sessionId, note, true)
+      this.harnessService.updateSession(
+        running.project,
+        running.sessionId,
+        note,
+        true,
+        completionReport
+      )
       this.harnessService.refreshReport(running.project)
     } finally {
       await this.deps.killProcess(running.pid)
@@ -1090,12 +1096,13 @@ export class OpenCodeRunnerService {
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(sessionId)
+    const completionReport = await this.buildCompletionReport(running)
     this.running.delete(sessionId)
     this.persistLiveTranscript(running)
     this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
     this.log(`${sessionId}: ${note}`)
     try {
-      this.harnessService.updateSession(running.project, sessionId, note, true)
+      this.harnessService.updateSession(running.project, sessionId, note, true, completionReport)
       this.harnessService.refreshReport(running.project)
     } catch (error) {
       this.log(`${sessionId}: failed to record stop: ${String(error)}`)
@@ -1208,6 +1215,7 @@ export class OpenCodeRunnerService {
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(running.sessionId)
+    const completionReport = await this.buildCompletionReport(running)
     this.running.delete(running.sessionId)
     this.persistLiveTranscript(running)
     this.log(`${running.sessionId}: finishing session: ${reason}`)
@@ -1225,11 +1233,53 @@ export class OpenCodeRunnerService {
         running.project,
         running.sessionId,
         `Embedded opencode session ${reason}.`,
-        running.taskId
+        running.taskId,
+        completionReport
       )
       this.harnessService.refreshReport(running.project)
     } finally {
       await this.deps.killProcess(running.pid)
+    }
+  }
+
+  /**
+   * Embedded agents finish when OpenCode becomes idle, rather than by calling
+   * the external harness completion route. Turn their final response into the
+   * same visible task report used elsewhere in Nexus, and add independently
+   * observed tool/file evidence alongside it.
+   */
+  private async buildCompletionReport(running: RunningEmbeddedSession): Promise<HarnessTaskReport> {
+    const entries = (await this.getLiveTranscript(running.sessionId)) ?? []
+    const finalResponse = [...entries]
+      .reverse()
+      .find((entry) => entry.role === 'assistant' && !entry.content.startsWith('['))
+      ?.content.trim()
+    let filesChanged: string[] = []
+    try {
+      filesChanged = (
+        await this.harnessService.getSessionDiff(running.project, running.sessionId)
+      ).files
+        .map((file) => file.path)
+        .slice(0, 200)
+    } catch {
+      // A report is still useful if the read-only diff cannot be collected.
+    }
+    const toolsRun = [
+      ...new Set(
+        entries
+          .filter((entry) => entry.role === 'tool')
+          .map((entry) => entry.content.replace(/^Executed tool:\s*/, '').trim())
+          .filter(Boolean)
+      )
+    ]
+    return {
+      filesChanged,
+      toolsRun,
+      summary:
+        finalResponse?.slice(0, 2000) ??
+        'Required completion report was not captured from the embedded agent. Review the session transcript before accepting this workspace.',
+      submittedAt: new Date().toISOString(),
+      missing: !finalResponse
     }
   }
 
@@ -1285,12 +1335,15 @@ export class OpenCodeRunnerService {
     }
     const started = Date.now()
     try {
-      const response = await this.deps.fetchImpl(`${baseUrl}/session/${openCodeSessionId}/message`, {
-        method: 'POST',
-        headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody),
-        signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs)
-      })
+      const response = await this.deps.fetchImpl(
+        `${baseUrl}/session/${openCodeSessionId}/message`,
+        {
+          method: 'POST',
+          headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+          signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs)
+        }
+      )
       let responseBody: unknown
       try {
         responseBody = await response.clone().text()
@@ -1312,7 +1365,10 @@ export class OpenCodeRunnerService {
         throw new Error(`Failed to send the initial task message: HTTP ${response.status}`)
       }
     } catch (error) {
-      if (!(error instanceof Error && error.message.startsWith('Failed to send the initial task message'))) {
+      if (!(
+        error instanceof Error &&
+        error.message.startsWith('Failed to send the initial task message')
+      )) {
         logAiCall({
           kind: 'embedded-harness',
           provider: target.providerID,

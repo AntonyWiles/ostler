@@ -184,9 +184,9 @@ export function AgentsPanel({
           />
         )}
 
-        {activeSubTab !== 'tasks' && harnessState && (
+        {harnessState && (
           <AgentHarnessCard
-            section={activeSubTab}
+            section={activeSubTab === 'tasks' ? 'queue' : activeSubTab}
             id={id}
             project={project}
             setProject={setProject}
@@ -223,8 +223,10 @@ export function AgentsPanel({
           />
         )}
 
-        {activeSubTab !== 'tasks' && !harnessState && (
-          <p className="nexus-project-detail-empty">Harness data isn't available for this project yet.</p>
+        {!harnessState && (
+          <p className="nexus-project-detail-empty">
+            Harness data isn't available for this project yet.
+          </p>
         )}
       </div>
 

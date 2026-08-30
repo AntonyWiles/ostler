@@ -8,9 +8,8 @@ interface AgentReportModalProps {
 }
 
 /**
- * Shows the completion report an agent submitted for a finished task —
- * files it says it changed plus its own short summary. Always labeled as
- * agent-authored content, distinct from anything Nexus itself generates.
+ * Shows the completion report for a finished task, including Nexus-observed
+ * tool and file evidence for embedded sessions.
  */
 export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
   const report = task.report
@@ -26,7 +25,13 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
       >
         <header className="nexus-harness-automation-header">
           <div>
-            <span className="nexus-project-task-kicker">AGENT'S OWN REPORT — NOT WRITTEN BY NEXUS</span>
+            <span className="nexus-project-task-kicker">
+              {report.missing
+                ? 'EMBEDDED COMPLETION REPORT MISSING — REVIEW REQUIRED'
+                : task.report?.toolsRun
+                  ? 'EMBEDDED AGENT COMPLETION REPORT'
+                  : "AGENT'S OWN REPORT — NOT WRITTEN BY NEXUS"}
+            </span>
             <h2 id="agent-report-title" className="overlay-ellipsis">
               {task.title}
             </h2>
@@ -34,11 +39,36 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
         </header>
 
         <p className="nexus-improvement-review-meta">
-          Submitted {formatDistanceToNow(new Date(report.submittedAt))} ago by the agent that completed
-          this task.
+          Submitted {formatDistanceToNow(new Date(report.submittedAt))} ago by the agent that
+          completed this task.
         </p>
 
-        <p className="nexus-harness-report-summary">{report.summary}</p>
+        <p
+          className={
+            report.missing
+              ? 'nexus-project-tasks-error nexus-harness-report-summary'
+              : 'nexus-harness-report-summary'
+          }
+        >
+          {report.summary}
+        </p>
+
+        {report.toolsRun && (
+          <>
+            <h3>Tools run</h3>
+            {report.toolsRun.length ? (
+              <ul className="nexus-project-detail-diff-file-list">
+                {report.toolsRun.map((tool) => (
+                  <li key={tool}>
+                    <code>{tool}</code>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nexus-project-detail-empty">No intercepted tool calls were recorded.</p>
+            )}
+          </>
+        )}
 
         <h3>Files changed</h3>
         {report.filesChanged.length > 0 ? (
@@ -50,7 +80,7 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
             ))}
           </ul>
         ) : (
-          <p className="nexus-project-detail-empty">The agent did not list any changed files.</p>
+          <p className="nexus-project-detail-empty">No changed files were detected.</p>
         )}
 
         <div className="nexus-project-detail-modal-actions">

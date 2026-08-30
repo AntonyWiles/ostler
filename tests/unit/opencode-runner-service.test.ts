@@ -144,13 +144,14 @@ describe('opencode-runner-service.ts', () => {
 
     const launch = vi.fn().mockResolvedValue({ pid: 4242 })
     const killProcess = vi.fn().mockResolvedValue(undefined)
+    const fetchImpl = fakeFetch([1, 1, 1, 1])
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
       path.join(tempDir, 'data'),
       {
         launch,
-        fetchImpl: fakeFetch([1, 1, 1, 1]),
+        fetchImpl,
         resolveBinary: () => 'C:\\fake\\opencode.exe',
         killProcess,
         choosePort: async () => 42011,
@@ -176,6 +177,21 @@ describe('opencode-runner-service.ts', () => {
     expect(options.environment.NEXUS_BRIDGE_PORT).toBeDefined()
     expect(options.environment.NEXUS_BRIDGE_SECRET).toBeDefined()
     expect(options.environment.NEXUS_SESSION_ID).toBe(session.id)
+
+    const messageRequest = vi
+      .mocked(fetchImpl)
+      .mock.calls.find(
+        ([input, init]) =>
+          init?.method === 'POST' && String(input).endsWith('/session/oc-session-1/message')
+      )
+    const prompt = JSON.parse(String(messageRequest?.[1]?.body)) as {
+      parts: Array<{ text: string }>
+    }
+    expect(prompt.parts[0].text).toContain('concise completion report')
+    expect(prompt.parts[0].text).toContain('tools or commands you actually ran')
+    expect(prompt.parts[0].text).toContain('files/code changed')
+    expect(prompt.parts[0].text).toContain('No code changes')
+    expect(prompt.parts[0].text).toContain('verification run')
 
     // Verify injected plugin and tool files in slot
     const slotPath = session.workspace!.worktreePath
@@ -267,6 +283,13 @@ describe('opencode-runner-service.ts', () => {
       (item) => item.id === session.id
     )
     expect(finished?.status).toBe('done')
+    const completedTask = state.taskQueue.find((item) => item.id === task.id)
+    expect(completedTask?.report).toMatchObject({
+      filesChanged: [],
+      toolsRun: [],
+      missing: true
+    })
+    expect(completedTask?.report?.summary).toContain('Required completion report was not captured')
   })
 
   it('updates file presence when file.edited event is received via bridge', async () => {
@@ -855,17 +878,22 @@ describe('opencode-runner-service.ts', () => {
   it('stop() marks the session done with a note instead of leaving it silently active', async () => {
     const task = harnessService.addTask(project, 'Stoppable task', 'Do the thing')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
-    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
-      launch: vi.fn().mockResolvedValue({ pid: 5151 }),
-      fetchImpl: fakeFetch([1]),
-      resolveBinary: () => 'C:\\fake\\opencode.exe',
-      killProcess: vi.fn().mockResolvedValue(undefined),
-      choosePort: async () => 42021,
-      pollIntervalMs: 100000,
-      idleStablePolls: 100,
-      maxPolls: 50,
-      healthCheckTimeoutMs: 1000
-    })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch: vi.fn().mockResolvedValue({ pid: 5151 }),
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        choosePort: async () => 42021,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
     harnessService.touchSessionConnection(project, session.id)
     const claimedTask = harnessService.getState(project).taskQueue.find((t) => t.id === task.id)!
     await runner.start(project, session, claimedTask)
@@ -884,17 +912,22 @@ describe('opencode-runner-service.ts', () => {
     const sessionA = await harnessService.startEmbeddedSessionForTask(project, taskA.id)
     const sessionB = await harnessService.startEmbeddedSessionForTask(project, taskB.id)
     const killProcess = vi.fn().mockResolvedValue(undefined)
-    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
-      launch: vi.fn().mockResolvedValue({ pid: 6161 }),
-      fetchImpl: fakeFetch([1]),
-      resolveBinary: () => 'C:\\fake\\opencode.exe',
-      killProcess,
-      choosePort: async () => 42022,
-      pollIntervalMs: 100000,
-      idleStablePolls: 100,
-      maxPolls: 50,
-      healthCheckTimeoutMs: 1000
-    })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch: vi.fn().mockResolvedValue({ pid: 6161 }),
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => 42022,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
     harnessService.touchSessionConnection(project, sessionA.id)
     harnessService.touchSessionConnection(project, sessionB.id)
     await runner.start(
