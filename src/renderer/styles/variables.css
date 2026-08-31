@@ -48,6 +48,11 @@
   --space-5: 10px;
   --space-6: 12px;
   --space-7: 16px;
+  /* Height of the app status bar. Full-height overlays must stop above it:
+     .nexus-content isolates its stacking context, so the status bar (a later
+     sibling in .nexus-layout) paints over anything inside it regardless of
+     z-index. */
+  --app-statusbar-height: 30px;
   --control-pad-y: 4px;
   --control-pad-x: 10px;
   --font-xs: 10px;

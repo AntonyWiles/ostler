@@ -1461,10 +1461,11 @@
 .nexus-planning-modal-backdrop {
   position: fixed;
   z-index: 100;
-  inset: 0;
+  /* Stops above the status bar for the same reason as the drawer backdrop. */
+  inset: 0 0 var(--app-statusbar-height);
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--space-6);
   background: rgb(4 7 12 / 75%);
   /* Native Windows select popups can stop repainting inside a filtered
      full-window overlay. Keep this layer compositing-simple so inputs remain
@@ -1786,7 +1787,7 @@
 .nexus-planning-drawer-backdrop {
   position: fixed;
   z-index: 105;
-  inset: 0;
+  inset: 0 0 var(--app-statusbar-height);
   display: flex;
   justify-content: flex-end;
   background: rgb(4 7 12 / 55%);
@@ -1794,9 +1795,15 @@
 }
 
 .nexus-planning-drawer {
-  width: min(620px, 92vw);
+  /* Wider than the original 620px: the board behind is dimmed anyway, and the
+     extra width lets the form pair its fields instead of stacking them. */
+  width: min(940px, 68vw);
   height: 100%;
-  overflow: auto;
+  /* Column layout so only the body scrolls: sticky did not hold here because
+     the fixed backdrop is contained by an ancestor rather than the viewport. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--color-bg-secondary);
   border-left: 1px solid var(--color-border-strong);
   box-shadow: -20px 0 70px rgb(0 0 0 / 35%);
@@ -1815,9 +1822,7 @@
 }
 
 .nexus-planning-drawer > header {
-  position: sticky;
-  z-index: 2;
-  top: 0;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1836,8 +1841,19 @@
 
 .nexus-planning-drawer form {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.nexus-planning-drawer-body {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-5);
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--space-5) var(--space-6);
 }
 
@@ -2212,15 +2228,21 @@
   font-size: 11px;
 }
 
-.nexus-planning-drawer footer {
+/* Outside the scroll area entirely, so Cancel and Save are always reachable.
+   They were previously only visible after scrolling the whole form, and sat
+   half-cut against the bottom edge. */
+.nexus-planning-drawer > form > footer {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding-top: 16px;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-6);
+  background: rgb(22 26 34 / 96%);
   border-top: 1px solid var(--color-border);
+  backdrop-filter: blur(8px);
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: var(--font-sm);
 }
 
 .nexus-planning-drawer footer div {
