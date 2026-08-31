@@ -1162,9 +1162,12 @@
 
 .nexus-planning-card-glyphs {
   display: flex;
-  gap: 3px;
+  gap: var(--space-1);
   margin-left: auto;
-  opacity: 0;
+  /* Visible at rest, not hover-only: these are now the card's only inline
+     actions, and a mouse user should be able to see what a card can do
+     without probing it. */
+  opacity: 0.55;
   transition: opacity 120ms ease;
 }
 .nexus-planning-card:hover .nexus-planning-card-glyphs,
@@ -1172,8 +1175,8 @@
   opacity: 1;
 }
 .nexus-planning-card-glyphs button {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 1px solid var(--border-color);
   border-radius: 5px;
