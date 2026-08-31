@@ -18,17 +18,6 @@
   align-items: center;
 }
 
-.nexus-planning-header {
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.nexus-planning-header h1 {
-  margin: 2px 0 4px;
-  font-size: 22px;
-}
-
 .nexus-planning-eyebrow {
   color: var(--color-accent);
   font-size: 10px;
@@ -44,10 +33,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-md);
   font-weight: 600;
-}
-
-.nexus-planning-project-picker select {
-  min-width: 220px;
 }
 
 .nexus-planning-command-bar {
@@ -1376,22 +1361,6 @@
   border-right: 1px solid var(--color-border);
 }
 
-.nexus-planning-move {
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  font-size: 10px;
-}
-
-.nexus-planning-move select {
-  max-width: 120px;
-  padding: 4px 7px;
-  font-size: 11px;
-}
-
 .nexus-planning-card-actions {
   display: grid;
   grid-template-columns: 1fr;
@@ -1405,16 +1374,6 @@
   padding: 5px 8px;
   border-radius: var(--radius-sm);
   font-size: 11px;
-}
-
-.nexus-planning-edit-button {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-hover);
-}
-
-.nexus-planning-edit-button:hover {
-  color: var(--color-text);
-  background: var(--color-surface-active);
 }
 
 .nexus-planning-queue-button {
@@ -1648,15 +1607,6 @@
   white-space: pre-wrap;
 }
 
-.nexus-planning-task-queue-empty {
-  display: grid;
-  min-height: 150px;
-  margin: 0;
-  place-items: center;
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
 .nexus-planning-task-queue-totals {
   margin-right: auto;
   color: var(--color-text-muted);
@@ -1872,32 +1822,6 @@
 
 .nexus-planning-drawer textarea {
   resize: vertical;
-}
-
-.nexus-planning-ai-improve-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 14px;
-  background: rgb(37 99 235 / 9%);
-  border: 1px solid rgb(59 130 246 / 26%);
-  border-radius: var(--radius-md);
-}
-
-.nexus-planning-ai-improve-action > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.nexus-planning-ai-improve-action strong {
-  font-size: 12px;
-}
-
-.nexus-planning-ai-improve-action span {
-  color: var(--color-text-muted);
-  font-size: 10px;
 }
 
 .nexus-planning-agent-handoff {
@@ -2583,9 +2507,6 @@
   .nexus-planning-command-bar {
     align-items: stretch;
     flex-direction: column;
-  }
-  .nexus-planning-project-picker select {
-    width: 100%;
   }
   .nexus-planning-actions {
     flex-wrap: wrap;

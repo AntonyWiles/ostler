@@ -162,27 +162,8 @@ body,
   box-shadow: var(--shadow-sm);
 }
 
-.nexus-project-card {
-  max-width: none;
-  border-left-width: 3px;
-  padding: 15px 16px;
-  box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
-}
-
-.nexus-project-card:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--nexus-panel-shadow);
-  transform: translateY(-2px);
-}
-
 .activity-container {
   padding: 12px;
-}
-
-.nexus-activity-item {
-  background: var(--color-surface);
-  border-color: var(--nexus-border);
-  border-radius: var(--radius-md);
 }
 
 .no-projects,
@@ -303,134 +284,6 @@ select:focus {
   box-shadow: var(--nexus-focus-ring);
 }
 
-.nexus-chat-input-area button,
-.nexus-timeline-load-more {
-  padding: 8px 14px;
-  background: #2563eb;
-  border: 1px solid #3b82f6;
-  border-radius: var(--radius-sm);
-  color: white;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.nexus-chat-input-area button:hover:not(:disabled),
-.nexus-timeline-load-more:hover {
-  background: #3b82f6;
-}
-
-/* Timeline */
-.nexus-timeline-container {
-  gap: 12px;
-  padding: 18px 20px;
-}
-
-.nexus-filter-bar,
-.nexus-timeline-stats,
-.nexus-timeline-bottom {
-  padding: 12px 14px;
-}
-
-.nexus-filter-bar {
-  gap: 10px;
-}
-
-.nexus-timeline-main {
-  overflow: auto;
-  background: var(--nexus-panel-soft);
-  border: 1px solid var(--nexus-border);
-  border-radius: var(--radius-lg);
-}
-
-.nexus-timeline-group-header {
-  background: var(--nexus-panel-strong);
-  border-color: var(--nexus-border);
-  color: var(--color-text-secondary);
-  backdrop-filter: blur(14px);
-}
-
-.nexus-timeline-event,
-.nexus-timeline-event:nth-child(even) {
-  background: transparent;
-  border-color: var(--nexus-border);
-}
-
-.nexus-timeline-event:hover {
-  background: var(--color-surface-hover);
-}
-
-.nexus-timeline-project-badge,
-.nexus-timeline-category {
-  background: var(--color-surface-hover);
-  border: 1px solid var(--nexus-border);
-  border-radius: 999px;
-}
-
-.nexus-timeline-bottom {
-  background: var(--nexus-panel);
-  border: 1px solid var(--nexus-border);
-  border-radius: var(--radius-lg);
-}
-
-.nexus-timeline-bottom select {
-  margin-right: 8px;
-  padding: 8px 12px;
-}
-
-/* AI chat */
-.nexus-chat-container {
-  gap: 12px;
-  padding: 18px 20px;
-}
-
-.nexus-chat-sidebar {
-  width: 240px;
-  overflow: hidden;
-}
-
-.nexus-chat-item {
-  margin: 0 8px 4px;
-  padding: 9px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-}
-
-.nexus-chat-item:hover,
-.nexus-chat-item.active {
-  background: var(--color-surface-hover);
-  border-color: var(--nexus-border);
-}
-
-.nexus-chat-main {
-  overflow: hidden;
-  background: var(--nexus-panel-soft);
-  border: 1px solid var(--nexus-border);
-  border-radius: var(--radius-lg);
-}
-
-.nexus-chat-header,
-.nexus-chat-input-area {
-  background: var(--nexus-panel);
-}
-
-.nexus-chat-bubble {
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.nexus-chat-message.user .nexus-chat-bubble {
-  background: #2563eb;
-}
-
-.nexus-chat-prompts {
-  width: min(520px, 80%);
-}
-
-.nexus-chat-prompts button {
-  padding: 10px 14px;
-  text-align: left;
-}
-
 /* Dialogs and overlays across features */
 [class*='modal-backdrop'],
 [class*='drawer-backdrop'] {
@@ -450,9 +303,5 @@ select:focus {
   .nexus-timeline-container,
   .nexus-chat-container {
     padding: 14px;
-  }
-
-  .nexus-chat-sidebar {
-    width: 200px;
   }
 }
