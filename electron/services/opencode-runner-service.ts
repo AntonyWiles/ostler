@@ -6,6 +6,7 @@ import {
   Server as HttpServer
 } from 'http'
 import { randomBytes } from 'crypto'
+import { Agent } from 'undici'
 import * as path from 'path'
 import { execFile, spawn } from 'child_process'
 import {
@@ -219,6 +220,17 @@ export interface OpenCodeRunnerDeps {
   sendMessageTimeoutMs: number
   /** Maximum tool calls allowed within any rolling 60-second window before stopping session for human review. */
   maxToolCallsPerMinute?: number
+  /**
+   * Dispatcher for the one request that stays open for a whole agent turn.
+   *
+   * opencode holds the response to POST /session/:id/message until the turn
+   * finishes, so no headers arrive until then. undici's default headersTimeout
+   * is 300s, which silently capped sendMessageTimeoutMs and killed any turn
+   * running longer than five minutes with UND_ERR_HEADERS_TIMEOUT -- mid-edit,
+   * before the agent could commit. Disabling the header/body timeouts leaves
+   * sendMessageTimeoutMs as the only budget, which is the intent.
+   */
+  longTurnDispatcher?: unknown
 }
 
 const TOOL_CALL_RATE_WINDOW_MS = 60_000
@@ -292,8 +304,12 @@ async function defaultChoosePort(): Promise<number> {
   })
 }
 
+/** See `longTurnDispatcher` on OpenCodeRunnerDeps for why this exists. */
+const defaultLongTurnDispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 })
+
 export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   launch: defaultLaunch,
+  longTurnDispatcher: defaultLongTurnDispatcher,
   fetchImpl: fetch,
   resolveBinary: defaultResolveBinary,
   killProcess: defaultKillProcess,
@@ -1341,8 +1357,10 @@ export class OpenCodeRunnerService {
           method: 'POST',
           headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
           body: JSON.stringify(requestBody),
-          signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs)
-        }
+          signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs),
+          // Non-standard but honoured by undici, which backs fetch here.
+          ...(this.deps.longTurnDispatcher ? { dispatcher: this.deps.longTurnDispatcher } : {})
+        } as RequestInit
       )
       let responseBody: unknown
       try {

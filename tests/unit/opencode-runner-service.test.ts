@@ -188,6 +188,13 @@ describe('opencode-runner-service.ts', () => {
       parts: Array<{ text: string }>
     }
     expect(prompt.parts[0].text).toContain('concise completion report')
+
+    // The turn-long POST must carry a dispatcher with the header/body timeouts
+    // disabled. undici's 300s headersTimeout default otherwise overrides
+    // sendMessageTimeoutMs and kills any agent turn past five minutes --
+    // observed live, mid-edit, before the agent could commit.
+    const messageInit = messageRequest?.[1] as (RequestInit & { dispatcher?: unknown }) | undefined
+    expect(messageInit?.dispatcher).toBeDefined()
     expect(prompt.parts[0].text).toContain('tools or commands you actually ran')
     expect(prompt.parts[0].text).toContain('files/code changed')
     expect(prompt.parts[0].text).toContain('No code changes')

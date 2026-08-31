@@ -41,6 +41,7 @@
     "react-router-dom": "^7.6.0",
     "rehype-sanitize": "^6.0.0",
     "simple-git": "^3.27.0",
+    "undici": "^7.29.0",
     "uuid": "^11.1.0"
   },
   "build": {
