@@ -105,6 +105,32 @@ export function ExecutionQueueSection({
     await persistHarnessQueueOrder(orderedTaskIds)
   }
 
+  const cancelAllQueued = async () => {
+    if (runnableHarnessTasks.length === 0) return
+    if (
+      !confirm(
+        `Cancel all ${runnableHarnessTasks.length} queued tasks?
+
+Execution records stay in history and linked project work returns to Ready, so each can be queued again later.`
+      )
+    )
+      return
+    for (const task of runnableHarnessTasks) {
+      await cancelHarnessTask(task)
+    }
+  }
+
+  /** Reordering one step at a time meant ten clicks to promote the last task. */
+  const moveHarnessTaskToEdge = async (taskId: string, edge: 'top' | 'bottom') => {
+    const orderedTaskIds = runnableHarnessTasks.map((task) => task.id)
+    const index = orderedTaskIds.indexOf(taskId)
+    if (index < 0) return
+    const [moved] = orderedTaskIds.splice(index, 1)
+    if (edge === 'top') orderedTaskIds.unshift(moved)
+    else orderedTaskIds.push(moved)
+    await persistHarnessQueueOrder(orderedTaskIds)
+  }
+
   const sortHarnessQueueByPriority = async () => {
     const weight: Record<PlanningPriority, number> = {
       critical: 4,
@@ -137,6 +163,17 @@ export function ExecutionQueueSection({
     ])
   )
 
+  // Work you can act on first. With "all" selected the queue was ordered by
+  // creation, so a long tail of completed tasks sat above everything still to
+  // run -- the actionable rows were the ones you had to scroll to find.
+  const STAGE_ORDER: Record<string, number> = {
+    claimed: 0,
+    starting: 1,
+    queued: 2,
+    complete: 3,
+    cancelled: 4
+  }
+
   const filteredHarnessTasks = (harnessState.taskQueue ?? []).filter((task) => {
     const query = harnessTaskQuery.trim().toLowerCase()
     const linkedWork = planningWorkItems.find(
@@ -152,6 +189,15 @@ export function ExecutionQueueSection({
         linkedWork?.title.toLowerCase().includes(query))
     )
   })
+
+  const orderedHarnessTasks =
+    harnessTaskFilter === 'all'
+      ? [...filteredHarnessTasks].sort(
+          (left, right) =>
+            (STAGE_ORDER[getHarnessTaskStage(left)] ?? 9) -
+            (STAGE_ORDER[getHarnessTaskStage(right)] ?? 9)
+        )
+      : filteredHarnessTasks
 
   return (
     <section
@@ -211,6 +257,15 @@ export function ExecutionQueueSection({
         >
           Sort queue by priority
         </button>
+        <button
+          type="button"
+          className="nexus-execution-queue-cancel-all"
+          disabled={harnessBusy || runnableHarnessTasks.length === 0}
+          title="Cancel every queued task. Linked project work returns to Ready."
+          onClick={() => void cancelAllQueued()}
+        >
+          Clear queue
+        </button>
         <div
           className="nexus-queue-auto-dispatch-status"
           style={{
@@ -253,7 +308,7 @@ export function ExecutionQueueSection({
 
       {filteredHarnessTasks.length > 0 ? (
         <ol className="nexus-execution-task-list" aria-label="Execution task list">
-          {filteredHarnessTasks.map((task) => {
+          {orderedHarnessTasks.map((task) => {
             const stage = getHarnessTaskStage(task)
             const linkedWork = planningWorkItems.find(
               (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
@@ -460,6 +515,15 @@ export function ExecutionQueueSection({
                     <div className="nexus-execution-task-order-actions">
                       <button
                         type="button"
+                        aria-label={`Move ${task.title} to the front of the queue`}
+                        title="Move to front"
+                        disabled={harnessBusy || queuePosition === 0}
+                        onClick={() => void moveHarnessTaskToEdge(task.id, 'top')}
+                      >
+                        ⤒
+                      </button>
+                      <button
+                        type="button"
                         aria-label={`Move ${task.title} earlier`}
                         title="Move earlier"
                         disabled={harnessBusy || queuePosition === 0}
@@ -475,6 +539,15 @@ export function ExecutionQueueSection({
                         onClick={() => void nudgeHarnessTask(task.id, 1)}
                       >
                         ↓
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${task.title} to the back of the queue`}
+                        title="Move to back"
+                        disabled={harnessBusy || queuePosition === runnableHarnessTasks.length - 1}
+                        onClick={() => void moveHarnessTaskToEdge(task.id, 'bottom')}
+                      >
+                        ⤓
                       </button>
                     </div>
                   )}

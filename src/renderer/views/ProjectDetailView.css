@@ -2395,3 +2395,12 @@
   font-size: var(--font-md);
   line-height: 1.4;
 }
+
+/* Destructive queue-wide action: available but visually secondary to Start. */
+.nexus-execution-queue-cancel-all {
+  color: var(--color-error);
+}
+
+.nexus-execution-queue-cancel-all:hover:not(:disabled) {
+  border-color: var(--color-error);
+}
