@@ -6,12 +6,10 @@
     radial-gradient(circle at 88% 0%, rgb(59 130 246 / 9%), transparent 30%), var(--color-bg);
 }
 
-.nexus-planning-header,
 .nexus-planning-command-bar,
 .nexus-planning-context,
 .nexus-planning-actions,
 .nexus-planning-card-meta,
-.nexus-planning-move,
 .nexus-planning-modal header,
 .nexus-planning-modal footer {
   display: flex;
@@ -25,7 +23,6 @@
   letter-spacing: 0.16em;
 }
 
-.nexus-planning-project-picker,
 .nexus-planning-modal label {
   display: flex;
   flex-direction: column;
@@ -1368,7 +1365,6 @@
   margin-top: 8px;
 }
 
-.nexus-planning-edit-button,
 .nexus-planning-queue-button {
   width: 100%;
   padding: 5px 8px;
@@ -2503,7 +2499,7 @@
   .nexus-planning-view {
     padding: 18px;
   }
-  .nexus-planning-header,
+
   .nexus-planning-command-bar {
     align-items: stretch;
     flex-direction: column;

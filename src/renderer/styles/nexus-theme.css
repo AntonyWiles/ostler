@@ -109,53 +109,34 @@ body,
 }
 
 /* Shared page canvas and headings */
-.nexus-dashboard-view,
+
 .nexus-project-detail,
-.nexus-settings-container,
-.nexus-timeline-container,
-.nexus-chat-container {
+.nexus-settings-container {
   background: var(--nexus-canvas-glow), var(--color-bg);
 }
 
-.nexus-dashboard-view,
 .nexus-project-detail {
   padding: 18px 20px;
 }
 
 .dashboard-header,
-.nexus-settings-header,
-.nexus-chat-header {
+.nexus-settings-header {
   border-color: var(--nexus-border);
 }
 
 .dashboard-header h1,
-.nexus-settings-header h1,
-.nexus-chat-header h2 {
+.nexus-settings-header h1 {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.025em;
 }
 
 /* Planning-style panels and cards */
-.nexus-project-card,
+
 .activity-container,
-.nexus-project-detail-section,
 .nexus-project-detail-card,
 .nexus-settings-project-item,
-.nexus-settings-database-stats,
-.nexus-settings-about,
-.nexus-chat-sidebar,
-.nexus-chat-message.assistant .nexus-chat-bubble,
-.nexus-chat-prompts button,
-.nexus-timeline-stats,
-.nexus-filter-bar,
-.nexus-conversation-list article,
-.nexus-conversation-report,
-.nexus-project-detail-panel,
-.nexus-agent-harness-card,
-.nexus-code-panel,
-.nexus-knowledge-panel,
-.nexus-insights-panel {
+.nexus-settings-about {
   background: var(--nexus-panel);
   border: 1px solid var(--nexus-border);
   border-radius: var(--radius-lg);
@@ -167,9 +148,7 @@ body,
 }
 
 .no-projects,
-.nexus-planning-empty,
-.nexus-timeline-empty,
-.nexus-chat-empty {
+.nexus-planning-empty {
   background: var(--nexus-panel-soft);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-lg);
@@ -266,11 +245,7 @@ select,
 .nexus-settings-form-group input[type='password'],
 .nexus-settings-form-group input[type='number'],
 .nexus-settings-form-group select,
-.nexus-settings-form-group textarea,
-.nexus-filter-bar select,
-.nexus-filter-bar input,
-.nexus-chat-input-area textarea,
-.nexus-timeline-bottom select {
+.nexus-settings-form-group textarea {
   background: var(--nexus-control);
   border: 1px solid var(--nexus-border);
   border-radius: var(--radius-md);
@@ -297,11 +272,8 @@ select:focus {
 }
 
 @media (max-width: 900px) {
-  .nexus-dashboard-view,
   .nexus-project-detail,
-  .nexus-settings-container,
-  .nexus-timeline-container,
-  .nexus-chat-container {
+  .nexus-settings-container {
     padding: 14px;
   }
 }

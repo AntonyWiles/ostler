@@ -203,8 +203,7 @@
 
 .nexus-reconciliation-header,
 .nexus-reconciliation-footer,
-.nexus-reconciliation-result-header,
-.nexus-reconciliation-actions {
+.nexus-reconciliation-result-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -460,15 +459,10 @@
   white-space: pre-wrap;
 }
 
-.nexus-reconciliation-actions,
 .nexus-reconciliation-result-header {
   justify-content: flex-start;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border-color, #333);
-}
-
-.nexus-reconciliation-actions .nexus-reconciliation-file-state {
-  margin-left: auto;
 }
 
 .nexus-reconciliation-result-header > div {
