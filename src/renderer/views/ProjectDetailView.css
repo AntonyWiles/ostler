@@ -162,12 +162,16 @@
 }
 
 .nexus-project-detail-grid--agents,
-.nexus-project-detail-grid--code,
-.nexus-project-detail-grid--knowledge,
-.nexus-project-detail-grid--conversations,
-.nexus-project-detail-grid--insights,
-.nexus-project-detail-grid--activity {
+.nexus-project-detail-grid--code {
   grid-template-columns: minmax(0, 1fr);
+  /* Let the code workspace take the remaining height of the view. */
+  flex: 1;
+  min-height: 0;
+}
+
+.nexus-project-detail-grid--code .nexus-project-detail-column {
+  min-height: 0;
+  height: 100%;
 }
 
 .nexus-conversation-report {
@@ -1247,29 +1251,29 @@
 
 .nexus-project-detail-git-stats {
   display: flex;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 
+/* Four counts that are usually zero: a label and a number on one line,
+   not four tall tiles. */
 .nexus-project-detail-git-stat {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: var(--space-3);
   background-color: var(--bg-input, #3c3c3c);
-  padding: 10px;
-  border-radius: 6px;
-  min-width: 80px;
-  text-align: center;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
 }
 
 .nexus-project-detail-git-stat .label {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary, #a0a0a0);
-  margin-bottom: 4px;
   text-transform: uppercase;
 }
 
 .nexus-project-detail-git-stat .value {
-  font-size: 1.2rem;
+  font-size: var(--font-lg);
   font-weight: 600;
 }
 

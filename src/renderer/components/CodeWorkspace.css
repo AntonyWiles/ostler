@@ -1,7 +1,10 @@
 .nexus-code-workspace {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 260px);
+  /* Fills the Code tab rather than guessing at the chrome above it -- the
+     old calc(100vh - 260px) was calibrated for a heading and blurb that no
+     longer exist, and left ~170px dead at the bottom. */
+  height: 100%;
   min-height: 480px;
   background: var(--card-bg, #1a1a1a);
   border: 1px solid var(--border-color, #333);
