@@ -66,9 +66,50 @@
   gap: 8px;
 }
 
-.nexus-planning-task-queue-open {
-  min-width: 142px;
+/* ─── Queue status ───────────────────────────────────────────────────────── */
+
+/* Reads as a status readout that happens to be clickable, so "is anything
+   running?" is answerable without opening the harness dialog. */
+.nexus-planning-queue-status {
+  gap: var(--space-3);
+  min-width: 128px;
   letter-spacing: 0.03em;
+}
+
+.nexus-planning-queue-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.nexus-planning-queue-status.is-running .nexus-planning-queue-dot {
+  background: var(--color-success);
+  animation: nexus-queue-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes nexus-queue-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 55%);
+  }
+  50% {
+    opacity: 0.75;
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0%);
+  }
+}
+
+.nexus-planning-queue-count {
+  padding: 0 var(--space-3);
+  border-left: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.nexus-planning-queue-count.is-review {
+  color: var(--color-warning);
 }
 
 .nexus-planning-summary {
@@ -3005,4 +3046,37 @@
 .nexus-planning-milestone-readiness > span[data-state='warn'] {
   border-color: rgb(245 158 11 / 45%);
   color: var(--color-warning);
+}
+
+/* ─── Card execution controls ────────────────────────────────────────────── */
+
+.nexus-planning-start-button {
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid rgb(16 185 129 / 45%);
+  border-radius: var(--radius-sm);
+  background: rgb(16 185 129 / 14%);
+  color: var(--color-success);
+  font-size: var(--font-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nexus-planning-start-button:hover:not(:disabled) {
+  background: rgb(16 185 129 / 24%);
+}
+
+.nexus-planning-start-button:disabled {
+  border-color: var(--color-border);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.nexus-planning-queue-position {
+  display: block;
+  padding: var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  text-align: center;
 }

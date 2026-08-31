@@ -14,6 +14,7 @@ export function PlanningCard({
   onToggle?: (checked: boolean) => void
 }) {
   const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
+  const queuePosition = ws.queuePositionOf(item)
   const aged = isAgedInColumn(changedAt, Date.now())
   return (
     <article
@@ -158,6 +159,24 @@ export function PlanningCard({
           >
             Queue for agent
           </button>
+        )}
+        {queuePosition === 0 && (
+          <button
+            type="button"
+            className="nexus-planning-start-button"
+            disabled={!ws.canStartAgent(item)}
+            title={
+              ws.workspaceSlotsFull
+                ? 'All agent workspaces are in use. Review or discard one first.'
+                : 'Run this task now in a Nexus-managed agent session'
+            }
+            onClick={() => void ws.startWorkItemAgent(item)}
+          >
+            {ws.busy ? 'Starting…' : '▶ Start agent'}
+          </button>
+        )}
+        {queuePosition > 0 && (
+          <span className="nexus-planning-queue-position">{queuePosition} ahead in queue</span>
         )}
       </div>
     </article>

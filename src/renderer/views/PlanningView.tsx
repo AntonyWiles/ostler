@@ -71,10 +71,34 @@ export function PlanningView() {
             </div>
             <div className="nexus-planning-actions">
               <button
-                className="btn btn-secondary nexus-planning-task-queue-open"
+                className={`btn btn-secondary nexus-planning-queue-status${
+                  ws.queueSummary.running > 0 ? ' is-running' : ''
+                }`}
                 onClick={() => setTaskQueueOpen(true)}
+                title={
+                  `${ws.queueSummary.running} in progress · ${ws.queueSummary.starting} starting · ` +
+                  `${ws.queueSummary.queued} queued · ${ws.queueSummary.review} awaiting review · ` +
+                  `${ws.queueSummary.sessions} open session` +
+                  `${ws.queueSummary.sessions === 1 ? '' : 's'} · ` +
+                  `workspaces ${ws.queueSummary.capacity.used}/${ws.queueSummary.capacity.maximum}`
+                }
               >
-                Task Queue…
+                <span className="nexus-planning-queue-dot" />
+                {ws.queueSummary.running > 0
+                  ? `${ws.queueSummary.running} running`
+                  : ws.queueSummary.starting > 0
+                    ? `${ws.queueSummary.starting} starting`
+                    : 'Idle'}
+                {ws.queueSummary.queued > 0 && (
+                  <span className="nexus-planning-queue-count">
+                    {ws.queueSummary.queued} queued
+                  </span>
+                )}
+                {ws.queueSummary.review > 0 && (
+                  <span className="nexus-planning-queue-count is-review">
+                    {ws.queueSummary.review} to review
+                  </span>
+                )}
               </button>
               <button
                 className="btn btn-secondary btn-ai"

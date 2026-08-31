@@ -1416,6 +1416,65 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     harnessState?.questions.filter((question) => question.status === 'pending') ?? []
   const reviewSessions = harnessState?.reviewSessions ?? []
   const activeNow = workItems.filter((item) => projectedStatus(item) === 'active')
+  /**
+   * Tasks an agent could claim right now, in queue order. Mirrors the harness
+   * dialog so the board and the dialog agree on what is next.
+   */
+  const runnableHarnessTasks =
+    harnessState?.taskQueue.filter((task) => task.status === 'pending' && !task.reservedBy) ?? []
+  const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
+  const workspaceSlotsFull = workspaceCapacity.used >= workspaceCapacity.maximum
+
+  /**
+   * At-a-glance execution state for the Planning toolbar.
+   *
+   * `running` counts claimed tasks, not active sessions: a session can be open
+   * without holding a task (an idle or orphaned workspace), and counting those
+   * as "running" made the toolbar disagree with the harness dialog's
+   * "In progress" tile. Sessions are reported separately in the tooltip.
+   */
+  const queueSummary = {
+    running: harnessState?.taskQueue.filter((task) => task.status === 'claimed').length ?? 0,
+    starting:
+      harnessState?.taskQueue.filter((task) => task.status === 'pending' && task.reservedBy)
+        .length ?? 0,
+    queued: runnableHarnessTasks.length,
+    review: harnessState?.reviewSessions.length ?? 0,
+    sessions: harnessState?.activeSessions.length ?? 0,
+    capacity: workspaceCapacity
+  }
+
+  const harnessTaskFor = (item: PlanningWorkItem) =>
+    harnessState?.taskQueue.find((task) => task.id === item.linkedHarnessTaskId) ?? null
+
+  /** 0 when this item is next to run, -1 when it is not waiting in the queue. */
+  const queuePositionOf = (item: PlanningWorkItem) =>
+    item.linkedHarnessTaskId
+      ? runnableHarnessTasks.findIndex((task) => task.id === item.linkedHarnessTaskId)
+      : -1
+
+  /**
+   * The harness only starts the task at the front of the queue, and only when a
+   * workspace slot is free. Both rules are enforced here so the board offers
+   * Start exactly when the dialog would.
+   */
+  const canStartAgent = (item: PlanningWorkItem) =>
+    queuePositionOf(item) === 0 && !workspaceSlotsFull && !busy
+
+  const startWorkItemAgent = async (item: PlanningWorkItem) => {
+    const task = harnessTaskFor(item)
+    if (!task || !canStartAgent(item)) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.startHarnessEmbeddedSession(projectId, task.id)
+      if (!result.ok) setError(result.error)
+      else await loadPlanning()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)
 
   /**
@@ -1617,6 +1676,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     reviewSessions,
     activeNow,
     openAgentAttention,
+    queueSummary,
+    runnableHarnessTasks,
+    workspaceSlotsFull,
+    harnessTaskFor,
+    queuePositionOf,
+    canStartAgent,
+    startWorkItemAgent,
     openSessionWorkItem,
     decisions,
     aiDecisionDraft,
