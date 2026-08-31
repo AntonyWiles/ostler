@@ -61,6 +61,18 @@ try {
 }
 
 const staged = git(['diff', '--cached', '--name-only', '-z']).toString('utf8').split('\0').filter(Boolean)
+const nexusRuntimeFiles = staged.filter((file) =>
+  file === '.opencode' ||
+  file.startsWith('.opencode/') ||
+  file === '.nexus-opencode-home' ||
+  file.startsWith('.nexus-opencode-home/')
+)
+if (nexusRuntimeFiles.length) {
+  reject(
+    'nexus-runtime-path',
+    'Nexus runtime files (.opencode and .nexus-opencode-home) are not project work and cannot be committed.'
+  )
+}
 for (const rule of rules) {
   if (!rule || rule.enabled === false) continue
   const matches = staged.filter((file) => glob(rule.pathPattern, file))

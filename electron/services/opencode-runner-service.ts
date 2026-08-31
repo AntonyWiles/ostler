@@ -374,9 +374,21 @@ function buildTaskPrompt(task: HarnessTask): string {
     .join('\n')
 }
 
+function slotRuntimeHome(slotPath: string): string {
+  // Runtime state must never live inside the Git worktree: it can contain
+  // caches, provider configuration, and generated files that are not agent
+  // deliverables. Keep it beside Nexus's worktree pool instead.
+  return path.join(
+    path.dirname(path.dirname(slotPath)),
+    'runtime',
+    path.basename(slotPath),
+    'opencode-home'
+  )
+}
+
 /** Builds the slot-local XDG/HOME redirection the H0 spike found mandatory under Low IL. */
 function buildSlotEnvironment(slotPath: string, password: string): Record<string, string> {
-  const home = path.join(slotPath, '.nexus-opencode-home')
+  const home = slotRuntimeHome(slotPath)
   return {
     XDG_DATA_HOME: path.join(home, 'data'),
     XDG_CONFIG_HOME: path.join(home, 'config'),
@@ -872,9 +884,10 @@ export class OpenCodeRunnerService {
 
     // Inject Nexus Plugin and Question Tool into the slot
     try {
-      const pluginsDir = path.join(slotPath, '.opencode', 'plugins')
-      const toolsDir = path.join(slotPath, '.opencode', 'tools')
-      const configDir = path.join(slotPath, '.nexus-opencode-home', 'config', 'opencode')
+      const runtimeHome = slotRuntimeHome(slotPath)
+      const pluginsDir = path.join(runtimeHome, 'plugins')
+      const toolsDir = path.join(runtimeHome, 'tools')
+      const configDir = path.join(runtimeHome, 'config', 'opencode')
 
       mkdirSync(pluginsDir, { recursive: true })
       mkdirSync(toolsDir, { recursive: true })

@@ -39,6 +39,25 @@ interface StoredHumanReconciliation {
   conflictFiles?: string[]
 }
 
+/** Nexus-owned runtime directories are never agent deliverables. */
+const NEXUS_SCRATCH_PATHS = ['.opencode', '.nexus-opencode-home']
+
+function excludeNexusScratchPaths(worktreePath: string): void {
+  const gitFile = path.join(worktreePath, '.git')
+  if (!fs.existsSync(gitFile)) return
+  const gitDir = fs.statSync(gitFile).isDirectory()
+    ? gitFile
+    : path.resolve(worktreePath, fs.readFileSync(gitFile, 'utf8').match(/^gitdir:\s*(.+)$/m)?.[1]?.trim() ?? '')
+  if (!gitDir) return
+  const excludePath = path.join(gitDir, 'info', 'exclude')
+  const existing = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : ''
+  const missing = NEXUS_SCRATCH_PATHS.filter((entry) => !existing.includes(entry))
+  if (missing.length) {
+    fs.mkdirSync(path.dirname(excludePath), { recursive: true })
+    fs.appendFileSync(excludePath, `\n# Nexus runtime scratch\n${missing.join('\n')}\n`, 'utf8')
+  }
+}
+
 /**
  * Provisions an isolated Git branch + worktree for a new session, forked from
  * the project's current HEAD. Returns null (not an error) when the project
@@ -81,6 +100,7 @@ export async function provisionWorkspace(
   }
 
   try {
+    excludeNexusScratchPaths(slot.worktreePath)
     ctx.syncCommitRules(project)
     const hooksPath = ctx.commitHooksDir(project.id, sessionId)
     const validatorPath = ctx.commitValidatorPath(project.id, sessionId)
@@ -1173,7 +1193,16 @@ export async function commitSessionWorkspace(
   const trimmedMessage = message.trim()
   if (!trimmedMessage) throw new Error('A commit message is required.')
   const git = simpleGit(session.workspace.worktreePath)
-  if ((await git.status()).isClean()) throw new Error('There are no workspace changes to commit.')
+  const status = await git.status()
+  if (status.isClean()) throw new Error('There are no workspace changes to commit.')
+  const protectedFiles = status.files
+    .map((file) => file.path)
+    .filter((file) => NEXUS_SCRATCH_PATHS.some((entry) => file === entry || file.startsWith(`${entry}/`)))
+  if (protectedFiles.length) {
+    throw new Error(
+      `Nexus runtime files cannot be committed. Remove them from the workspace before accepting changes: ${protectedFiles.join(', ')}`
+    )
+  }
   await git.add('.')
   await git.commit(trimmedMessage)
   return toSession(session)

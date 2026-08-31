@@ -202,11 +202,16 @@ describe('opencode-runner-service.ts', () => {
 
     // Verify injected plugin and tool files in slot
     const slotPath = session.workspace!.worktreePath
-    const pluginPath = path.join(slotPath, '.opencode', 'plugins', 'nexus-plugin.js')
-    const toolPath = path.join(slotPath, '.opencode', 'tools', 'nexus_ask_question.ts')
+    const runtimeHome = path.join(
+      path.dirname(path.dirname(slotPath)),
+      'runtime',
+      path.basename(slotPath),
+      'opencode-home'
+    )
+    const pluginPath = path.join(runtimeHome, 'plugins', 'nexus-plugin.js')
+    const toolPath = path.join(runtimeHome, 'tools', 'nexus_ask_question.ts')
     const configPath = path.join(
-      slotPath,
-      '.nexus-opencode-home',
+      runtimeHome,
       'config',
       'opencode',
       'opencode.json'
@@ -215,6 +220,8 @@ describe('opencode-runner-service.ts', () => {
     expect(fs.existsSync(pluginPath)).toBe(true)
     expect(fs.existsSync(toolPath)).toBe(true)
     expect(fs.existsSync(configPath)).toBe(true)
+    expect(fs.existsSync(path.join(slotPath, '.nexus-opencode-home'))).toBe(false)
+    expect(fs.existsSync(path.join(slotPath, '.opencode'))).toBe(false)
 
     const pluginContent = fs.readFileSync(pluginPath, 'utf8')
     expect(pluginContent).toContain('tool.execute.before')
