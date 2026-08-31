@@ -7,6 +7,7 @@ import type {
 } from '@shared/nexus-api'
 import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { assertResult } from '../../utils/unwrap-result'
+import { TaskReviewPanel } from './TaskReviewPanel'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -180,6 +181,7 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
   const [busy, setBusy] = useState(false)
   const [finding, setFinding] = useState<TaskStatusReviewItem | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
+  const [taskReviewOpen, setTaskReviewOpen] = useState(false)
   if (!item) return null
 
   const runReview = async () => {
@@ -225,15 +227,40 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
             {VERIFICATION_LABELS[item.verificationStatus] ?? item.verificationStatus}
           </span>
         </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={busy}
-          onClick={() => void runReview()}
-        >
-          {busy ? 'Reviewing…' : 'Review with AI'}
-        </button>
+        <div className="nexus-planning-verification-actions">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setTaskReviewOpen(true)}
+          >
+            Review history…
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy}
+            onClick={() => void runReview()}
+          >
+            {busy ? 'Reviewing…' : 'Review with AI'}
+          </button>
+        </div>
       </header>
+
+      {taskReviewOpen && (
+        <TaskReviewPanel
+          task={item}
+          planningWorkItems={ws.workItems}
+          onClose={() => setTaskReviewOpen(false)}
+          onWorkItemCreated={() => void ws.loadPlanning()}
+          onOpenWorkItem={(workItemId) => {
+            const target = ws.workItems.find((candidate) => candidate.id === workItemId)
+            if (target) {
+              setTaskReviewOpen(false)
+              ws.openWorkItem(target)
+            }
+          }}
+        />
+      )}
       {item.verificationNotes && <p>{item.verificationNotes}</p>}
       {reviewError && (
         <div className="nexus-planning-error" role="alert">

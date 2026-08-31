@@ -9,7 +9,7 @@ import {
   WatchedProject
 } from '@shared/nexus-api'
 import { AgentTaskMenuState, PROJECT_TASK_STATUSES } from '../types'
-import { TaskReviewPanel } from './TaskReviewPanel'
+import { TaskReviewPanel } from '../../planning/TaskReviewPanel'
 import { assertResult } from '../../../utils/unwrap-result'
 
 interface ProjectTasksCardProps {

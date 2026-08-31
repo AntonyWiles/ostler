@@ -2948,3 +2948,8 @@
   border-radius: var(--radius-sm);
   font-size: 12px;
 }
+
+.nexus-planning-verification-actions {
+  display: flex;
+  gap: 4px;
+}
