@@ -45,8 +45,17 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
   if (blockers.length === 0 && !error) return null
 
   return (
-    <section className="nexus-planning-focus nexus-blockers-overview" aria-label="Blockers">
-      <h2>Blockers</h2>
+    <article
+      className="nexus-planning-focus nexus-planning-focus--blocked nexus-blockers-overview"
+      aria-label="Blockers"
+    >
+      <header>
+        <div>
+          <span className="nexus-planning-eyebrow">AGENT REPORTED</span>
+          <h2>Blockers</h2>
+        </div>
+        <strong>{blockers.length}</strong>
+      </header>
       {error && <p className="nexus-planning-error">{error}</p>}
       <div className="nexus-blockers-overview-list">
         {blockers.map((blocker) => (
@@ -95,7 +104,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
           </article>
         ))}
       </div>
-    </section>
+    </article>
   )
 }
 

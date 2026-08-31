@@ -39,6 +39,22 @@
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 
+  /* Density -- this is a mouse+keyboard desktop app, not a touch target grid.
+     Controls are sized for pointer precision, not fingertips. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 16px;
+  --control-pad-y: 4px;
+  --control-pad-x: 10px;
+  --font-xs: 10px;
+  --font-sm: 11px;
+  --font-md: 12px;
+  --font-lg: 13px;
+
   /* Misc */
   --radius-sm: 4px;
   --radius-md: 8px;

@@ -39,26 +39,6 @@ export function PlanningView() {
 
   return (
     <div className="nexus-planning-view">
-      <header className="nexus-planning-header">
-        <div>
-          <span className="nexus-planning-eyebrow">PROJECT MANAGEMENT</span>
-          <h1>Planning</h1>
-          <p>Shape outcomes into agent-ready work while keeping execution human-controlled.</p>
-        </div>
-        {projects.length > 0 && (
-          <label className="nexus-planning-project-picker">
-            <span>Project</span>
-            <select value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </header>
-
       {projects.length === 0 ? (
         <section className="nexus-planning-empty">
           <div className="nexus-planning-empty-mark">◇</div>
@@ -73,35 +53,44 @@ export function PlanningView() {
                 className="nexus-planning-project-dot"
                 style={{ background: selectedProject?.color }}
               />
-              <div>
-                <strong>{selectedProject?.name}</strong>
-                <span>
-                  {ws.workItems.length} work items across {ws.milestones.length} milestones
-                </span>
-              </div>
+              <select
+                aria-label="Project"
+                className="nexus-planning-project-select"
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+              >
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+              <span className="nexus-planning-context-counts">
+                {ws.workItems.length} items · {ws.milestones.length} milestones
+              </span>
             </div>
             <div className="nexus-planning-actions">
               <button
                 className="btn btn-secondary nexus-planning-task-queue-open"
                 onClick={() => setTaskQueueOpen(true)}
               >
-                Open Task Queue…
+                Task Queue…
               </button>
               <button
                 className="btn btn-secondary btn-ai"
                 disabled={nextTasks.nextTasksBusy}
                 onClick={() => void nextTasks.generateNextTasks()}
               >
-                {nextTasks.nextTasksBusy ? 'Generating…' : 'Suggest next tasks…'}
+                {nextTasks.nextTasksBusy ? 'Generating…' : 'Suggest tasks…'}
               </button>
               <button className="btn btn-secondary" onClick={() => ws.setCreateMode('goal')}>
-                New goal…
+                + Goal
               </button>
               <button className="btn btn-secondary" onClick={() => ws.setCreateMode('milestone')}>
-                New milestone…
+                + Milestone
               </button>
               <button className="btn btn-primary" onClick={() => ws.openWorkItemCreate()}>
-                + New work item…
+                + Work item
               </button>
             </div>
           </section>

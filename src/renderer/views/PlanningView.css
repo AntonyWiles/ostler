@@ -1,7 +1,7 @@
 .nexus-planning-view {
   height: 100%;
   overflow: auto;
-  padding: 18px 20px;
+  padding: var(--space-5) var(--space-6);
   background:
     radial-gradient(circle at 88% 0%, rgb(59 130 246 / 9%), transparent 30%), var(--color-bg);
 }
@@ -52,8 +52,8 @@
 
 .nexus-planning-command-bar {
   justify-content: space-between;
-  gap: 18px;
-  padding: 14px 16px;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-5);
   background: rgb(25 29 38 / 90%);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -124,8 +124,8 @@
 .nexus-planning-structure {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .nexus-planning-structure-panel {
@@ -139,19 +139,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-border);
 }
 
 .nexus-planning-structure-panel h2 {
   margin-top: 1px;
-  font-size: 14px;
+  font-size: var(--font-lg);
 }
 
 .nexus-planning-structure-list {
   display: flex;
   flex-direction: column;
-  max-height: 190px;
+  max-height: 170px;
   overflow: auto;
 }
 
@@ -159,8 +159,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -249,9 +249,15 @@
 }
 
 .nexus-planning-today-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  /* Column packing rather than a grid: the focus cards have very different
+     heights, and a grid leaves whole empty cells beside the short ones. */
+  columns: 3;
+  column-gap: var(--space-4);
+}
+
+.nexus-planning-today-grid > * {
+  margin-bottom: var(--space-4);
+  break-inside: avoid;
 }
 
 .nexus-planning-focus,
@@ -268,19 +274,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 16px;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
 }
 
 .nexus-planning-focus h2,
 .nexus-planning-brief h2 {
-  margin-top: 2px;
-  font-size: 16px;
+  margin-top: 1px;
+  font-size: var(--font-lg);
 }
 
 .nexus-planning-focus > header > strong {
-  font-size: 25px;
+  font-size: 18px;
 }
 
 .nexus-planning-focus--attention {
@@ -292,12 +298,14 @@
 .nexus-planning-focus--active {
   border-top: 3px solid #8b5cf6;
 }
+.nexus-planning-focus--blocked {
+  border-top: 3px solid #ef4444;
+}
 
 .nexus-planning-focus-list {
   display: flex;
   flex-direction: column;
-  min-height: 90px;
-  max-height: 310px;
+  max-height: 320px;
   overflow: auto;
 }
 
@@ -305,9 +313,9 @@
 .nexus-planning-focus-list > div {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--space-4);
   width: 100%;
-  padding: 11px 14px;
+  padding: var(--space-3) var(--space-5);
   text-align: left;
   border-bottom: 1px solid var(--color-border);
 }
@@ -316,7 +324,9 @@
   background: var(--color-surface-hover);
 }
 .nexus-planning-focus-list > p {
-  padding: 24px 16px;
+  /* "Nothing to do" should cost one line, not a whole card. */
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--font-md);
   text-align: center;
   font-size: 11px;
 }
@@ -366,18 +376,18 @@
   font-size: 11px;
 }
 .nexus-planning-brief-empty {
-  padding: 44px 20px;
+  padding: var(--space-6) var(--space-5);
   text-align: center;
   color: var(--color-text-muted);
 }
 .nexus-planning-brief-content {
-  padding: 20px;
+  padding: var(--space-5);
 }
 .nexus-planning-brief-tabs {
   display: flex;
   gap: 4px;
-  margin: -4px 0 16px;
-  padding: 3px;
+  margin: -2px 0 var(--space-5);
+  padding: 2px;
   width: fit-content;
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -568,8 +578,10 @@
   background: rgb(239 68 68 / 14%);
 }
 .nexus-planning-brief-content > h3 {
-  margin-top: 10px;
-  font-size: 20px;
+  /* A sentence-long headline, not a page title. */
+  margin-top: var(--space-3);
+  font-size: 15px;
+  line-height: 1.35;
 }
 .nexus-planning-brief-content > p {
   max-width: 900px;
@@ -2858,12 +2870,12 @@
 .nexus-blockers-overview-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
 }
 
 .nexus-blockers-overview-item {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -2952,4 +2964,35 @@
 .nexus-planning-verification-actions {
   display: flex;
   gap: 4px;
+}
+
+/* ─── Toolbar ────────────────────────────────────────────────────────────── */
+
+.nexus-planning-project-select {
+  max-width: 220px;
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+}
+
+.nexus-planning-context-counts {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+/* ─── Planning metrics footer ────────────────────────────────────────────── */
+
+.nexus-planning-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.nexus-planning-metrics strong {
+  color: var(--color-text);
+  font-size: var(--font-md);
 }
