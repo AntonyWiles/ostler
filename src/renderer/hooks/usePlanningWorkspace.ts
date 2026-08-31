@@ -1429,6 +1429,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   )
 
   return {
+    projectId,
     goals,
     milestones,
     workItems,

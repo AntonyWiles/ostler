@@ -13,7 +13,6 @@ import { assertResult } from '../../../utils/unwrap-result'
 import { AgentTaskMenuState, CodeWorkspaceRoot } from '../types'
 import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
 import { ExecutionQueueSection } from './ExecutionQueueSection'
-import { BlockersOverviewSection } from './BlockersOverviewSection'
 import { HarnessSettingsSection } from './HarnessSettingsSection'
 import { AgentsSubTab } from './AgentsSubTabs'
 
@@ -192,14 +191,6 @@ export function AgentHarnessCard({
           runHarnessAction={runHarnessAction}
           persistHarnessQueueOrder={persistHarnessQueueOrder}
           openSessionReview={openSessionReview}
-        />
-      )}
-
-      {section === 'blockers' && (
-        <BlockersOverviewSection
-          projectId={id}
-          planningWorkItems={planningWorkItems}
-          openPlanningTask={openPlanningTask}
         />
       )}
 

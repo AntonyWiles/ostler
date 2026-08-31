@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { HarnessSession, HarnessSessionBranchComparison, HarnessSessionDiff } from '@shared/nexus-api'
+import {
+  HarnessSession,
+  HarnessSessionBranchComparison,
+  HarnessSessionDiff
+} from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../types'
 import { ProvenanceBadge } from '../../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
@@ -133,13 +137,18 @@ export function SessionReviewModal({
               {s.title}
             </h2>
           </div>
-          <ProvenanceBadge provenance={s.provenance ?? 'external'} embeddedRuntime={s.embeddedRuntime} />
+          <ProvenanceBadge
+            provenance={s.provenance ?? 'external'}
+            embeddedRuntime={s.embeddedRuntime}
+          />
         </header>
 
         <div className="nexus-project-detail-session-info">
           <span
             className={
-              s.blocked ? 'nexus-project-detail-session-blocked' : 'nexus-project-detail-session-status'
+              s.blocked
+                ? 'nexus-project-detail-session-blocked'
+                : 'nexus-project-detail-session-status'
             }
           >
             {s.blocked
@@ -149,7 +158,10 @@ export function SessionReviewModal({
                 : s.statusNote || 'Running'}
           </span>
           {s.workspace && (
-            <span className="nexus-project-detail-session-workspace" title={s.workspace.worktreePath}>
+            <span
+              className="nexus-project-detail-session-workspace"
+              title={s.workspace.worktreePath}
+            >
               Workspace {s.workspace.slotId} · {s.workspace.branchName}
             </span>
           )}
@@ -182,7 +194,9 @@ export function SessionReviewModal({
             }
             onClick={() => setShowTranscript(true)}
           >
-            {s.provenance === 'embedded' && s.status !== 'done' ? 'Live transcript…' : 'Transcript…'}
+            {s.provenance === 'embedded' && s.status !== 'done'
+              ? 'Live transcript…'
+              : 'Transcript…'}
           </button>
           {s.workspace && s.status !== 'done' && (
             <button
@@ -325,7 +339,9 @@ export function SessionReviewModal({
                 ))}
               </ul>
             ) : (
-              <p className="nexus-project-detail-empty">No changes yet relative to {diff.baseBranch}.</p>
+              <p className="nexus-project-detail-empty">
+                No changes yet relative to {diff.baseBranch}.
+              </p>
             )}
             {diff.patch && (
               <>

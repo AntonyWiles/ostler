@@ -1,19 +1,19 @@
 import React from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-export type AgentsSubTab = 'tasks' | 'workspace' | 'blockers' | 'settings'
+export type AgentsSubTab = 'tasks' | 'workspace' | 'settings'
 
 const SUB_TABS: Array<{ id: AgentsSubTab; label: string }> = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'workspace', label: 'Workspace' },
-  { id: 'blockers', label: 'Blockers' },
   { id: 'settings', label: 'Settings' }
 ]
 
 function normalizeSubTab(value: string | null): AgentsSubTab | null {
-  // Queue is now part of Tasks. Keep old bookmarks and remembered navigation
-  // pointed at the unified page instead of dropping them on an unrelated view.
-  if (value === 'queue') return 'tasks'
+  // Queue is now part of Tasks, and Blockers moved into Planning's Today view.
+  // Keep old bookmarks and remembered navigation pointed somewhere sensible
+  // instead of dropping them on an unrelated view.
+  if (value === 'queue' || value === 'blockers') return 'tasks'
   return SUB_TABS.some((tab) => tab.id === value) ? (value as AgentsSubTab) : null
 }
 

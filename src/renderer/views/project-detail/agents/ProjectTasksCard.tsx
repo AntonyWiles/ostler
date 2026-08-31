@@ -194,18 +194,16 @@ export function ProjectTasksCard({
     ])
   )
 
-  const filteredPlanningTasks = planningWorkItems
-    .filter((task) => {
-      const query = planningTaskQuery.trim().toLowerCase()
-      return (
-        (planningTaskFilter === 'all' ||
-          projectedPlanningTaskStatus(task) === planningTaskFilter) &&
-        (!query ||
-          task.title.toLowerCase().includes(query) ||
-          task.description.toLowerCase().includes(query) ||
-          task.labels.some((label) => label.toLowerCase().includes(query)))
-      )
-    })
+  const filteredPlanningTasks = planningWorkItems.filter((task) => {
+    const query = planningTaskQuery.trim().toLowerCase()
+    return (
+      (planningTaskFilter === 'all' || projectedPlanningTaskStatus(task) === planningTaskFilter) &&
+      (!query ||
+        task.title.toLowerCase().includes(query) ||
+        task.description.toLowerCase().includes(query) ||
+        task.labels.some((label) => label.toLowerCase().includes(query)))
+    )
+  })
 
   // Group the already-filtered list into a tree: a task whose real parent got
   // filtered out (or has none) becomes an effective root, so the visible
@@ -619,7 +617,9 @@ export function ProjectTasksCard({
           task={reviewingTask}
           planningWorkItems={planningWorkItems}
           onClose={() => setReviewingTask(null)}
-          onWorkItemCreated={(workItem) => setPlanningWorkItems((current) => [workItem, ...current])}
+          onWorkItemCreated={(workItem) =>
+            setPlanningWorkItems((current) => [workItem, ...current])
+          }
           onOpenWorkItem={(workItemId) => {
             const target = planningWorkItems.find((candidate) => candidate.id === workItemId)
             if (target) {

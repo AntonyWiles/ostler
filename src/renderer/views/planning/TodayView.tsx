@@ -1,4 +1,5 @@
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { BlockersPanel } from './BlockersPanel'
 
 export function TodayView({ ws }: { ws: PlanningWorkspace }) {
   return (
@@ -47,6 +48,8 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
             )}
           </div>
         </article>
+
+        <BlockersPanel ws={ws} projectId={ws.projectId} />
 
         <article className="nexus-planning-focus nexus-planning-focus--ready">
           <header>

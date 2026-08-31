@@ -75,7 +75,10 @@ export function TaskReviewPanel({
     try {
       const result = await window.nexusAPI.annotateTaskReview(latest.id, task.id, comment)
       if (!result.ok) setError(result.error)
-      else setHistory((current) => current.map((item) => (item.id === latest.id ? result.value : item)))
+      else
+        setHistory((current) =>
+          current.map((item) => (item.id === latest.id ? result.value : item))
+        )
     } finally {
       setBusy(false)
     }
@@ -88,7 +91,10 @@ export function TaskReviewPanel({
     try {
       const result = await window.nexusAPI.dismissTaskReview(latest.id, task.id)
       if (!result.ok) setError(result.error)
-      else setHistory((current) => current.map((item) => (item.id === latest.id ? result.value : item)))
+      else
+        setHistory((current) =>
+          current.map((item) => (item.id === latest.id ? result.value : item))
+        )
     } finally {
       setBusy(false)
     }
@@ -102,7 +108,9 @@ export function TaskReviewPanel({
       const result = await window.nexusAPI.acceptTaskReview(latest.id, task.id)
       if (!result.ok) setError(result.error)
       else {
-        setHistory((current) => current.map((item) => (item.id === latest.id ? result.value.review : item)))
+        setHistory((current) =>
+          current.map((item) => (item.id === latest.id ? result.value.review : item))
+        )
         setCreatedWorkItemId(result.value.createdWorkItem.id)
         onWorkItemCreated(result.value.createdWorkItem)
       }
@@ -174,8 +182,8 @@ export function TaskReviewPanel({
           <p className="nexus-project-detail-empty">Loading review history…</p>
         ) : !latest ? (
           <p className="nexus-project-detail-empty">
-            No review has been generated for this task yet. Click "Review…" to have Nexus AI
-            analyze what happened while it was worked and what it affects downstream.
+            No review has been generated for this task yet. Click "Review…" to have Nexus AI analyze
+            what happened while it was worked and what it affects downstream.
           </p>
         ) : (
           <>
@@ -215,24 +223,31 @@ export function TaskReviewPanel({
                         Accept proposal…
                       </button>
                     )}
-                    {latest.status === 'accepted' && latest.createdWorkItemId && !createdWorkItemId && (
-                      <p className="nexus-improvement-review-meta">
-                        Accepted — created a new task.{' '}
-                        <button
-                          type="button"
-                          onClick={() => onOpenWorkItem(latest.createdWorkItemId!)}
-                        >
-                          Open it
-                        </button>
-                      </p>
-                    )}
+                    {latest.status === 'accepted' &&
+                      latest.createdWorkItemId &&
+                      !createdWorkItemId && (
+                        <p className="nexus-improvement-review-meta">
+                          Accepted — created a new task.{' '}
+                          <button
+                            type="button"
+                            onClick={() => onOpenWorkItem(latest.createdWorkItemId!)}
+                          >
+                            Open it
+                          </button>
+                        </p>
+                      )}
                     {createdWorkItemId && (
                       <p className="nexus-improvement-review-meta">
                         Created a new task from this proposal.{' '}
                         <button type="button" onClick={() => onOpenWorkItem(createdWorkItemId)}>
                           Open it
                         </button>{' '}
-                        <button type="button" className="danger" disabled={busy} onClick={() => void undoCreate()}>
+                        <button
+                          type="button"
+                          className="danger"
+                          disabled={busy}
+                          onClick={() => void undoCreate()}
+                        >
                           Undo (delete it)
                         </button>
                       </p>
@@ -245,11 +260,16 @@ export function TaskReviewPanel({
                     <h3>Downstream effects</h3>
                     <ul className="nexus-improvement-evidence">
                       {latest.downstreamEffects.map((effect) => {
-                        const known = planningWorkItems.some((item) => item.id === effect.workItemId)
+                        const known = planningWorkItems.some(
+                          (item) => item.id === effect.workItemId
+                        )
                         return (
                           <li key={effect.workItemId}>
                             {known ? (
-                              <button type="button" onClick={() => onOpenWorkItem(effect.workItemId)}>
+                              <button
+                                type="button"
+                                onClick={() => onOpenWorkItem(effect.workItemId)}
+                              >
                                 {effect.workItemTitle}
                               </button>
                             ) : (
@@ -326,7 +346,10 @@ export function TaskReviewPanel({
             aria-labelledby="accept-proposal-title"
           >
             <h2 id="accept-proposal-title">Create this task?</h2>
-            <p>This will create a new project task exactly as shown below. Nothing happens until you confirm.</p>
+            <p>
+              This will create a new project task exactly as shown below. Nothing happens until you
+              confirm.
+            </p>
             <div className="nexus-improvement-review-list">
               <div className="nexus-improvement-review-title">
                 <strong>{latest.proposal.title}</strong>

@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningBlockerWithWorkItem, PlanningWorkItem } from '@shared/nexus-api'
-import { assertResult } from '../../../utils/unwrap-result'
+import type { PlanningBlockerWithWorkItem } from '@shared/nexus-api'
+import { assertResult } from '../../utils/unwrap-result'
+import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 
-interface BlockersOverviewSectionProps {
-  projectId: string
-  openPlanningTask?: (task: PlanningWorkItem) => void
-  planningWorkItems: PlanningWorkItem[]
-}
-
-/** Every open `planning_blockers` row for the project, so blockers don't have to be hunted per-task. */
-export function BlockersOverviewSection({
-  projectId,
-  openPlanningTask,
-  planningWorkItems
-}: BlockersOverviewSectionProps) {
+/**
+ * Every open `planning_blockers` row for the project, so agent-reported blockers
+ * can be resolved from Planning instead of the project Agents tab.
+ */
+export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projectId: string }) {
   const [blockers, setBlockers] = useState<PlanningBlockerWithWorkItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -51,9 +45,9 @@ export function BlockersOverviewSection({
   if (blockers.length === 0 && !error) return null
 
   return (
-    <section className="nexus-project-detail-card nexus-blockers-overview" aria-label="Blockers">
+    <section className="nexus-planning-focus nexus-blockers-overview" aria-label="Blockers">
       <h2>Blockers</h2>
-      {error && <p className="nexus-project-detail-harness-error">{error}</p>}
+      {error && <p className="nexus-planning-error">{error}</p>}
       <div className="nexus-blockers-overview-list">
         {blockers.map((blocker) => (
           <article key={blocker.id} className="nexus-blockers-overview-item">
@@ -62,10 +56,8 @@ export function BlockersOverviewSection({
                 type="button"
                 className="nexus-blockers-overview-task-link"
                 onClick={() => {
-                  const item = planningWorkItems.find(
-                    (candidate) => candidate.id === blocker.workItemId
-                  )
-                  if (item && openPlanningTask) openPlanningTask(item)
+                  const item = ws.workItems.find((candidate) => candidate.id === blocker.workItemId)
+                  if (item) ws.openWorkItem(item)
                 }}
               >
                 {blocker.workItemCode ? `${blocker.workItemCode} · ` : ''}
