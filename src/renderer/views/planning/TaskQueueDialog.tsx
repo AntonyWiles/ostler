@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { HarnessTask, PlanningPriority } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { isHarnessPort } from '../../lib/harness-url'
@@ -7,6 +8,8 @@ import {
   type HarnessSessionPromptTarget
 } from '../../lib/harness-session-prompt'
 import { ExecutionQueueSection } from '../project-detail/agents/ExecutionQueueSection'
+import { WorkspaceBoundarySection } from '../project-detail/agents/WorkspaceBoundarySection'
+import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import '../ProjectDetailView.css'
 
 interface TaskQueueDialogProps {
@@ -20,12 +23,19 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
   const [error, setError] = useState<string | null>(null)
   const [sessionPrompt, setSessionPrompt] = useState<string | null>(null)
   const [promptCopied, setPromptCopied] = useState(false)
+  const navigate = useNavigate()
+  const boundary = useWorkspaceComparison(projectId)
   const harnessState = ws.harnessState
   const reviewSessions = harnessState?.reviewSessions ?? []
   const runnableTasks =
     harnessState?.taskQueue.filter((task) => task.status === 'pending' && !task.reservedBy) ?? []
   const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
   const workspaceSlotsFull = workspaceCapacity.used >= workspaceCapacity.maximum
+
+  useEffect(() => {
+    // Only on open -- the section carries its own refresh control.
+    void boundary.refreshWorkspaceComparison()
+  }, [projectId])
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -206,6 +216,37 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
                 {promptCopied ? 'Copied' : 'Copy prompt'}
               </button>
             </details>
+          )}
+
+          {harnessState && (
+            <WorkspaceBoundarySection
+              harnessState={harnessState}
+              workspaceComparison={boundary.workspaceComparison}
+              workspaceComparisonBusy={boundary.workspaceComparisonBusy}
+              refreshWorkspaceComparison={boundary.refreshWorkspaceComparison}
+              importHumanCheckoutIntoControl={boundary.importHumanCheckoutIntoControl}
+              openCodeWorkspace={(root) => {
+                onClose()
+                const params = new URLSearchParams({
+                  tab: 'code',
+                  rootLabel: root.label,
+                  rootPath: root.path
+                })
+                navigate(`/project/${projectId}?${params.toString()}`)
+              }}
+              harnessBusy={busy}
+              workspaceSlotsFull={workspaceSlotsFull}
+              workspaceCapacity={workspaceCapacity}
+              startedSessionPrompt={sessionPrompt}
+              startSandboxedSession={startSandboxedSession}
+              setHarnessError={setError}
+            />
+          )}
+
+          {boundary.harnessError && (
+            <p className="nexus-planning-error" role="alert">
+              {boundary.harnessError}
+            </p>
           )}
 
           {harnessState ? (

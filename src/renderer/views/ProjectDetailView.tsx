@@ -107,7 +107,12 @@ export function ProjectDetailView() {
 
   const [harnessBusy, setHarnessBusy] = useState(false)
   const [startedSessionPrompt, setStartedSessionPrompt] = useState<string | null>(null)
-  const [codeWorkspaceRoot, setCodeWorkspaceRoot] = useState<CodeWorkspaceRoot | null>(null)
+  // Planning can deep-link straight to a specific worktree in the Code tab.
+  const [codeWorkspaceRoot, setCodeWorkspaceRoot] = useState<CodeWorkspaceRoot | null>(() => {
+    const label = searchParams.get('rootLabel')
+    const path = searchParams.get('rootPath')
+    return label && path ? { label, path } : null
+  })
   const [activeReconciliationRoot, setActiveReconciliationRoot] =
     useState<CodeWorkspaceRoot | null>(null)
   const [agentTaskMenu, setAgentTaskMenu] = useState<AgentTaskMenuState>(null)

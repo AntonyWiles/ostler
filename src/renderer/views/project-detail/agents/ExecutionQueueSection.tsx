@@ -163,8 +163,8 @@ export function ExecutionQueueSection({
           <span className="nexus-project-task-kicker">AGENT EXECUTION</span>
           <h3>Task Queue</h3>
           <p>
-            Work agents can claim now. Use project tasks above for planning, then queue Ready work
-            here when it is ready to execute.
+            Work agents can claim now. Shape work on the Planning board, then queue Ready items here
+            when they are ready to execute.
           </p>
         </div>
         <span className="nexus-execution-queue-total">

@@ -4,31 +4,27 @@ import {
   GitProjectState,
   HarnessReport,
   HarnessProjectState,
-  NexusWorkspaceComparison,
   GitCommit,
   PlanningMilestone,
   PlanningWorkItem,
   AIProjectBrief
 } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
+import { useWorkspaceComparison } from './useWorkspaceComparison'
 
 export function useProjectDetailData(id: string | undefined) {
   const { projects, refreshProjects, loading: projectsLoading } = useNexus()
+  const workspace = useWorkspaceComparison(id)
 
   const [project, setProject] = useState<WatchedProject | null>(null)
   const [gitState, setGitState] = useState<GitProjectState | null>(null)
   const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
-  const [workspaceComparison, setWorkspaceComparison] = useState<NexusWorkspaceComparison | null>(
-    null
-  )
-  const [workspaceComparisonBusy, setWorkspaceComparisonBusy] = useState(false)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)
   const [planningMilestones, setPlanningMilestones] = useState<PlanningMilestone[]>([])
   const [planningWorkItems, setPlanningWorkItems] = useState<PlanningWorkItem[]>([])
   const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
-  const [harnessError, setHarnessError] = useState<string | null>(null)
 
   const planningLoadEpoch = useRef(0)
 
@@ -94,53 +90,8 @@ export function useProjectDetailData(id: string | undefined) {
     [id]
   )
 
-  const refreshWorkspaceComparison = async () => {
-    if (!id) return
-    setWorkspaceComparisonBusy(true)
-    setHarnessError(null)
-    try {
-      const result = await window.nexusAPI.getHarnessWorkspaceComparison(id)
-      if (!result.ok) {
-        setHarnessError(result.error)
-        return
-      }
-      setWorkspaceComparison(result.value)
-    } finally {
-      setWorkspaceComparisonBusy(false)
-    }
-  }
-
-  const importHumanCheckoutIntoControl = async () => {
-    if (!id) return
-    const canNormalizeLegacyImport =
-      workspaceComparison?.relationship === 'ahead' &&
-      workspaceComparison.ahead === 1 &&
-      workspaceComparison.behind === 0 &&
-      workspaceComparison.changedFiles === 0 &&
-      workspaceComparison.humanRelationship === 'control-ahead'
-    if (
-      !confirm(
-        canNormalizeLegacyImport
-          ? 'Align Nexus private control with your latest commit?\n\nThis removes only the redundant, content-identical import merge from Nexus control. It never touches your checkout.'
-          : 'Import committed work from your human checkout into Nexus private control?\n\nThis reads only committed changes, never touches your checkout, and may stop if Nexus control has a merge conflict.'
-      )
-    )
-      return
-    setWorkspaceComparisonBusy(true)
-    setHarnessError(null)
-    try {
-      const result = await window.nexusAPI.importHarnessHumanCheckout(id)
-      if (!result.ok) {
-        setHarnessError(result.error)
-        return
-      }
-      setWorkspaceComparison(result.value)
-    } finally {
-      setWorkspaceComparisonBusy(false)
-    }
-  }
-
   return {
+    ...workspace,
     projects,
     refreshProjects,
     projectsLoading,
@@ -154,10 +105,6 @@ export function useProjectDetailData(id: string | undefined) {
     setHarnessState,
     harnessReport,
     setHarnessReport,
-    workspaceComparison,
-    setWorkspaceComparison,
-    workspaceComparisonBusy,
-    setWorkspaceComparisonBusy,
     harnessPort,
     setHarnessPort,
     planningMilestones,
@@ -166,11 +113,7 @@ export function useProjectDetailData(id: string | undefined) {
     setPlanningWorkItems,
     projectBrief,
     setProjectBrief,
-    harnessError,
-    setHarnessError,
     planningLoadEpoch,
-    loadProjectData,
-    refreshWorkspaceComparison,
-    importHumanCheckoutIntoControl
+    loadProjectData
   }
 }
