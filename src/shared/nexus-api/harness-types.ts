@@ -112,6 +112,17 @@ export interface HarnessSessionDiff {
   patch: string
   /** True when the preview was clipped to keep the renderer responsive. */
   patchTruncated: boolean
+  /** Changes already committed on the session branch and therefore eligible for Git merge. */
+  committedFilesChanged: number
+  committedInsertions: number
+  committedDeletions: number
+  /** True when staged, unstaged, or untracked work would be omitted from a merge. */
+  hasUncommittedChanges: boolean
+  /** Paths Git reports as changed but not committed. */
+  uncommittedFiles: string[]
+  /** Authoritative merge state; computed in the main process, never inferred by the renderer. */
+  mergeReadiness: 'ready' | 'needs_commit' | 'no_changes'
+  mergeReadinessReason: string
 }
 
 /** An isolated worktree where a human can resolve a session merge conflict safely. */

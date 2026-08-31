@@ -149,6 +149,7 @@ export const IPC_CHANNELS = {
   HARNESS_APPLY_HUMAN_RECONCILIATION: 'nexus:harness-apply-human-reconciliation',
   HARNESS_DISCARD_HUMAN_RECONCILIATION: 'nexus:harness-discard-human-reconciliation',
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
+  HARNESS_COMMIT_SESSION_WORKSPACE: 'nexus:harness-commit-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
   GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
@@ -358,6 +359,12 @@ export interface NexusAPI {
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
+  /** Human-confirmed: stages and commits all reviewed changes in an isolated session workspace. */
+  commitHarnessSessionWorkspace(
+    projectId: string,
+    sessionId: string,
+    message: string
+  ): Promise<Result<HarnessSession>>
   /**
    * Read-only: ahead/behind counts for a finished session's branch against the
    * project's default branch, plus copyable-only diff/PR command text. Nexus

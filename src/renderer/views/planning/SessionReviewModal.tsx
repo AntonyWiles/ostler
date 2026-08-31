@@ -227,9 +227,13 @@ export function SessionReviewModal({
           {s.workspace && (
             <button
               type="button"
-              disabled={harnessBusy}
+              disabled={harnessBusy || diff?.mergeReadiness !== 'ready'}
               className="nexus-harness-small-button"
-              title={`git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`}
+              title={
+                diff?.mergeReadiness === 'ready'
+                  ? `git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`
+                  : diff?.mergeReadinessReason || 'Load the workspace review before merging.'
+              }
               onClick={() => {
                 if (
                   !confirm(
@@ -240,7 +244,11 @@ export function SessionReviewModal({
                 void runAndClose(() => window.nexusAPI.mergeHarnessSessionWorkspace(id, s.id))
               }}
             >
-              Accept into Nexus
+              {diff?.mergeReadiness === 'needs_commit'
+                ? 'Commit changes first'
+                : diff?.mergeReadiness === 'no_changes'
+                  ? 'No changes to merge'
+                  : 'Accept into Nexus'}
             </button>
           )}
           {s.workspace && s.status === 'done' && (

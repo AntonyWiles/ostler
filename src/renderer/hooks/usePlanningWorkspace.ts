@@ -1360,6 +1360,31 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }
 
+  const commitSelectedSession = async (message: string) => {
+    if (!selectedHarnessSession?.workspace || !projectId) return false
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.commitHarnessSessionWorkspace(
+        projectId,
+        selectedHarnessSession.id,
+        message
+      )
+      assertResult(result)
+      const diffResult = await window.nexusAPI.getHarnessSessionDiff(projectId, selectedHarnessSession.id)
+      if (diffResult.ok) setSessionDiff(diffResult.value)
+      else setError(diffResult.error || 'Changes were committed, but the workspace review could not refresh')
+      return true
+    } catch (commitError) {
+      setError(
+        commitError instanceof Error ? commitError.message : 'Failed to commit session workspace changes'
+      )
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const discardSelectedSession = async () => {
     if (!selectedHarnessSession?.workspace || !projectId) return
     const changes = sessionDiff
@@ -1668,6 +1693,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     selectedHarnessTask,
     selectedHarnessSession,
     mergeSelectedSession,
+    commitSelectedSession,
     discardSelectedSession,
     copyAgentHandoff,
     readyNow,

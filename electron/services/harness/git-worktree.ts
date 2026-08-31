@@ -657,6 +657,9 @@ export async function getSessionDiff(
   const worktreeGit = simpleGit(worktreePath)
   const mergeBase = (await worktreeGit.raw(['merge-base', baseBranch, branchName])).trim()
   const summary = await worktreeGit.diffSummary([mergeBase])
+  const committedSummary = await worktreeGit.diffSummary([mergeBase, 'HEAD'])
+  const workspaceStatus = await worktreeGit.status()
+  const aheadCount = Number((await worktreeGit.raw(['rev-list', '--count', `${baseBranch}..HEAD`])).trim())
   // This is intentionally a bounded, read-only preview. Full diffs can be
   // arbitrarily large and should not make the renderer unresponsive.
   const patchLimit = 200_000
@@ -680,7 +683,22 @@ export async function getSessionDiff(
           }
     ),
     patch: patchTruncated ? rawPatch.slice(0, patchLimit) : rawPatch,
-    patchTruncated
+    patchTruncated,
+    committedFilesChanged: committedSummary.files.length,
+    committedInsertions: committedSummary.insertions,
+    committedDeletions: committedSummary.deletions,
+    hasUncommittedChanges: !workspaceStatus.isClean(),
+    uncommittedFiles: workspaceStatus.files.map((file) => file.path),
+    mergeReadiness: !workspaceStatus.isClean()
+      ? 'needs_commit'
+      : aheadCount > 0
+        ? 'ready'
+        : 'no_changes',
+    mergeReadinessReason: !workspaceStatus.isClean()
+      ? 'Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.'
+      : aheadCount > 0
+        ? 'The session branch has committed changes ready to merge.'
+        : 'The session branch has no committed changes to merge.'
   }
 }
 
@@ -1086,6 +1104,15 @@ export async function mergeSessionWorkspace(
     )
   }
 
+  // A merge only imports commits. Removing a dirty worktree afterwards would
+  // destroy staged, unstaged, or untracked agent work, even when the branch
+  // also has commits. Reject before starting any merge in every dirty case.
+  if (fs.existsSync(worktreePath) && !(await simpleGit(worktreePath).status()).isClean()) {
+    throw new Error(
+      `Cannot merge: "${branchName}" has uncommitted workspace changes. Commit them first; Nexus will not discard work that Git merge cannot import.`
+    )
+  }
+
   // A session branch with no commits makes `git merge --no-ff` a no-op that
   // still exits 0 ("Already up to date"). Continuing from there would remove
   // the worktree with --force and report a successful merge, destroying any
@@ -1093,21 +1120,8 @@ export async function mergeSessionWorkspace(
   const aheadCount = Number(
     (await git.raw(['rev-list', '--count', `${baseBranch}..${branchName}`])).trim()
   )
-  if (aheadCount === 0) {
-    let dirty = false
-    if (fs.existsSync(worktreePath)) {
-      try {
-        dirty = !(await simpleGit(worktreePath).status()).isClean()
-      } catch {
-        // Unreadable worktree: fall through to the no-commits message.
-      }
-    }
-    throw new Error(
-      dirty
-        ? `Nothing to merge: "${branchName}" has no commits, but its workspace still has uncommitted changes. Commit them in the workspace first -- merging now would discard them.`
-        : `Nothing to merge: "${branchName}" has no commits beyond ${baseBranch}.`
-    )
-  }
+  if (aheadCount === 0)
+    throw new Error(`Nothing to merge: "${branchName}" has no commits beyond ${baseBranch}.`)
 
   try {
     await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
@@ -1144,6 +1158,25 @@ export async function mergeSessionWorkspace(
     `Merged session "${updated.title}" into ${baseBranch}`
   )
   return toSession(updated)
+}
+
+/** Human-confirmed: commits all current changes in the session's isolated worktree. */
+export async function commitSessionWorkspace(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  message: string
+): Promise<HarnessSession> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) throw new Error('This session has no workspace to commit (the project is not a Git repo)')
+  const trimmedMessage = message.trim()
+  if (!trimmedMessage) throw new Error('A commit message is required.')
+  const git = simpleGit(session.workspace.worktreePath)
+  if ((await git.status()).isClean()) throw new Error('There are no workspace changes to commit.')
+  await git.add('.')
+  await git.commit(trimmedMessage)
+  return toSession(session)
 }
 
 /**

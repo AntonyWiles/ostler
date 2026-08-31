@@ -1957,6 +1957,15 @@
   box-shadow: 0 0 8px #34d399;
 }
 
+.nexus-planning-session-status.needs-commit {
+  color: #fbbf24;
+}
+
+.nexus-planning-session-status.needs-commit i {
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+}
+
 .nexus-planning-diff-summary {
   flex-wrap: wrap;
   gap: 8px;
@@ -2020,6 +2029,19 @@
 .nexus-planning-git-loading,
 .nexus-planning-diff-truncated {
   margin-top: 11px !important;
+}
+
+/* Git status can contain thousands of generated or cache paths. Keep that
+   diagnostic independently scrollable so it cannot push the form fields and
+   fixed footer out of view. */
+.nexus-planning-uncommitted-files {
+  max-height: 140px;
+  overflow: auto;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  border: 1px solid rgb(148 163 184 / 24%);
+  border-radius: var(--radius-sm);
+  background: rgb(10 15 26 / 72%);
 }
 
 .nexus-planning-diff-truncated {

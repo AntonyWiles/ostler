@@ -862,6 +862,9 @@ describe('harness-service.ts session workspaces', () => {
     expect(diff.files).toHaveLength(0)
     expect(diff.patch).toBe('')
     expect(diff.patchTruncated).toBe(false)
+    expect(diff.mergeReadiness).toBe('no_changes')
+    expect(diff.hasUncommittedChanges).toBe(false)
+    expect(diff.committedFilesChanged).toBe(0)
   })
 
   it('reports what a session changed, matching what a merge would bring in', async () => {
@@ -887,6 +890,42 @@ describe('harness-service.ts session workspaces', () => {
     expect(newFile.deletions).toBe(0)
     expect(diff.patch).toContain('diff --git a/src/app.ts b/src/app.ts')
     expect(diff.patch).toContain('+brand new')
+    expect(diff.mergeReadiness).toBe('ready')
+    expect(diff.hasUncommittedChanges).toBe(false)
+    expect(diff.committedFilesChanged).toBe(2)
+  })
+
+  it('reports a dirty session as needing a commit, including when it already has commits', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'committed agent edit\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'uncommitted edit\n')
+
+    const diff = await service.getSessionDiff(project, session.id)
+
+    expect(diff.mergeReadiness).toBe('needs_commit')
+    expect(diff.hasUncommittedChanges).toBe(true)
+    expect(diff.committedFilesChanged).toBe(1)
+    expect(diff.uncommittedFiles).toContain('src/new-file.ts')
+  })
+
+  it('commits all reviewed workspace changes only when a human supplies a message', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'reviewed agent edit\n')
+
+    await expect(service.commitSessionWorkspace(project, session.id, '   ')).rejects.toThrow(
+      /commit message is required/i
+    )
+    await service.commitSessionWorkspace(project, session.id, 'Complete reviewed agent work')
+
+    const diff = await service.getSessionDiff(project, session.id)
+    expect(diff.mergeReadiness).toBe('ready')
+    expect(diff.hasUncommittedChanges).toBe(false)
+    expect(diff.committedFilesChanged).toBe(1)
   })
 
   it('keeps showing the same diff even after the base branch moves on independently', async () => {
@@ -957,6 +996,26 @@ describe('harness-service.ts session workspaces', () => {
       'uncommitted agent edit'
     )
     expect(service.getState(project).activeSessions).toHaveLength(1)
+  })
+
+  it('refuses to merge a dirty session even when it has committed work, keeping all work intact', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+    const worktreeGit = simpleGit(workspace.worktreePath)
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'committed agent edit\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'uncommitted agent edit\n')
+
+    await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
+      /has uncommitted workspace changes/
+    )
+
+    expect(fs.existsSync(workspace.worktreePath)).toBe(true)
+    expect(fs.readFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'utf8').trim()).toBe(
+      'uncommitted agent edit'
+    )
+    expect((await worktreeGit.raw(['rev-list', '--count', `${workspace.baseBranch}..HEAD`])).trim()).toBe('1')
   })
 
   it('refuses to merge when the project working tree has uncommitted changes', async () => {

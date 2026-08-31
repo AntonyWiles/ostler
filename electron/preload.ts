@@ -133,6 +133,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, projectId),
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
+  commitHarnessSessionWorkspace: (projectId, sessionId, message) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE, projectId, sessionId, message),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, projectId, sessionId),
   prepareHarnessMergeReview: (projectId, sessionId) =>

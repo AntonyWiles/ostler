@@ -406,6 +406,15 @@ export function registerHarnessHandlers({
     }
   )
   handleIpc(
+    IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE,
+    async (_event, projectId: string, sessionId: string, message: string) => {
+      const project = getProject(projectId)
+      const session = await harnessService.commitSessionWorkspace(project, sessionId, message)
+      notifyHarnessState(project)
+      return session
+    }
+  )
+  handleIpc(
     IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE,
     async (_event, projectId: string, sessionId: string) => {
       const project = getProject(projectId)

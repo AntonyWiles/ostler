@@ -291,6 +291,14 @@ export class HarnessService {
     return gitWorktree.mergeSessionWorkspace(this.ctx, project, sessionId)
   }
 
+  async commitSessionWorkspace(
+    project: WatchedProject,
+    sessionId: string,
+    message: string
+  ): Promise<HarnessSession> {
+    return gitWorktree.commitSessionWorkspace(this.ctx, project, sessionId, message)
+  }
+
   /**
    * Human-confirmed: discards a session's branch and worktree without
    * merging anything. Nothing the agent did ever reaches the watched project.

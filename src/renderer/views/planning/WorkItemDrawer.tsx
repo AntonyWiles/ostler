@@ -322,6 +322,7 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
 
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const [reportOpen, setReportOpen] = useState(false)
+  const [commitMessage, setCommitMessage] = useState<string | null>(null)
   if (!ws.selectedWorkItem) return null
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
@@ -417,9 +418,24 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     </p>
                   </div>
                   <span
-                    className={`nexus-planning-session-status ${selectedHarnessSession.status}`}
+                    className={`nexus-planning-session-status ${
+                      selectedHarnessSession.status === 'done' && ws.sessionDiff?.mergeReadiness === 'ready'
+                        ? 'done'
+                        : ws.sessionDiff?.mergeReadiness === 'needs_commit'
+                          ? 'needs-commit'
+                          : selectedHarnessSession.status
+                    }`}
                   >
-                    <i /> {selectedHarnessSession.status === 'done' ? 'Ready to merge' : 'Live'}
+                    <i />{' '}
+                    {selectedHarnessSession.status !== 'done'
+                      ? 'Live'
+                      : ws.sessionDiff?.mergeReadiness === 'ready'
+                        ? 'Ready to merge'
+                        : ws.sessionDiff?.mergeReadiness === 'needs_commit'
+                          ? 'Needs commit'
+                          : ws.sessionDiff?.mergeReadiness === 'no_changes'
+                            ? 'No code changes'
+                            : 'Reviewing workspace'}
                   </span>
                 </header>
                 {ws.sessionDiffLoading && !ws.sessionDiff ? (
@@ -453,7 +469,17 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                       </pre>
                     ) : (
                       <p className="nexus-planning-git-loading">
-                        No committed changes relative to {ws.sessionDiff.baseBranch}.
+                        No workspace changes relative to {ws.sessionDiff.baseBranch}.
+                      </p>
+                    )}
+                    {ws.sessionDiff.mergeReadiness !== 'ready' && (
+                      <p className="nexus-planning-git-loading">
+                        {ws.sessionDiff.mergeReadinessReason}
+                      </p>
+                    )}
+                    {ws.sessionDiff.uncommittedFiles.length > 0 && (
+                      <p className="nexus-planning-git-loading nexus-planning-uncommitted-files">
+                        Uncommitted files: {ws.sessionDiff.uncommittedFiles.join(', ')}
                       </p>
                     )}
                     {ws.sessionDiff.patchTruncated && (
@@ -467,11 +493,23 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={ws.busy}
-                    title={`git merge --no-ff ${selectedHarnessSession.workspace.branchName} into ${selectedHarnessSession.workspace.baseBranch}`}
-                    onClick={() => void ws.mergeSelectedSession()}
+                    disabled={ws.busy || ws.sessionDiff?.mergeReadiness === 'no_changes'}
+                    title={
+                      ws.sessionDiff?.mergeReadiness === 'no_changes'
+                        ? 'There are no changes to accept.'
+                        : 'Review and accept this agent workspace into Nexus.'
+                    }
+                    onClick={() => {
+                      if (ws.sessionDiff?.mergeReadiness === 'needs_commit') {
+                        setCommitMessage(`Complete agent session: ${selectedHarnessSession.title}`)
+                      } else {
+                        void ws.mergeSelectedSession()
+                      }
+                    }}
                   >
-                    Merge to {selectedHarnessSession.workspace.baseBranch}
+                    {ws.sessionDiff?.mergeReadiness === 'no_changes'
+                        ? 'No changes to merge'
+                        : 'Review & accept changes'}
                   </button>
                   <button
                     type="button"
@@ -800,6 +838,66 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
 
       {reportOpen && ws.selectedHarnessTask && (
         <AgentReportModal task={ws.selectedHarnessTask} onClose={() => setReportOpen(false)} />
+      )}
+      {commitMessage !== null && selectedHarnessSession?.workspace && (
+        <div className="nexus-planning-modal-backdrop nexus-planning-commit-modal-backdrop">
+          <section
+            className="nexus-planning-modal nexus-planning-commit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="planning-commit-workspace-title"
+          >
+            <header>
+              <div>
+                <span className="nexus-planning-eyebrow">ISOLATED AGENT WORKSPACE</span>
+                <h2 id="planning-commit-workspace-title">Review &amp; accept changes</h2>
+              </div>
+              <button
+                aria-label="Close commit dialog"
+                type="button"
+                disabled={ws.busy}
+                onClick={() => setCommitMessage(null)}
+              >
+                ×
+              </button>
+            </header>
+            <form
+              onSubmit={async (event) => {
+                event.preventDefault()
+                if (!commitMessage.trim()) return
+                const committed = await ws.commitSelectedSession(commitMessage.trim())
+                if (!committed) return
+                setCommitMessage(null)
+                void ws.mergeSelectedSession()
+              }}
+            >
+              <div className="nexus-planning-modal-body">
+                <p>
+                  Nexus will commit every current change only on{' '}
+                  <strong>{selectedHarnessSession.workspace.branchName}</strong>. Your checked-out
+                  project branch is not changed.
+                </p>
+                <label>
+                  Describe this change
+                  <input
+                    autoFocus
+                    value={commitMessage}
+                    onChange={(event) => setCommitMessage(event.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+              <footer>
+                <button type="button" className="btn btn-secondary" onClick={() => setCommitMessage(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={ws.busy || !commitMessage.trim()}>
+                  Continue
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
       )}
     </div>
   )
