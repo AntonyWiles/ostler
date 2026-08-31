@@ -29,10 +29,11 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
   const boundary = useWorkspaceComparison(projectId)
   const harnessState = ws.harnessState
   const reviewSessions = harnessState?.reviewSessions ?? []
-  const runnableTasks =
-    harnessState?.taskQueue.filter((task) => task.status === 'pending' && !task.reservedBy) ?? []
-  const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
-  const workspaceSlotsFull = workspaceCapacity.used >= workspaceCapacity.maximum
+  // Derived once in the planning workspace so the board and this dialog cannot
+  // disagree about what is runnable or whether a slot is free.
+  const runnableTasks = ws.runnableHarnessTasks
+  const workspaceCapacity = ws.queueSummary.capacity
+  const workspaceSlotsFull = ws.workspaceSlotsFull
 
   useEffect(() => {
     // Only on open -- the section carries its own refresh control.
