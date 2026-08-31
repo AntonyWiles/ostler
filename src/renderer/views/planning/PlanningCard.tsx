@@ -160,23 +160,35 @@ export function PlanningCard({
             Queue for agent
           </button>
         )}
-        {queuePosition === 0 && (
-          <button
-            type="button"
-            className="nexus-planning-start-button"
-            disabled={!ws.canStartAgent(item)}
-            title={
-              ws.workspaceSlotsFull
-                ? 'All agent workspaces are in use. Review or discard one first.'
-                : 'Run this task now in a Nexus-managed agent session'
-            }
-            onClick={() => void ws.startWorkItemAgent(item)}
-          >
-            {ws.busy ? 'Starting…' : '▶ Start agent'}
-          </button>
-        )}
-        {queuePosition > 0 && (
-          <span className="nexus-planning-queue-position">{queuePosition} ahead in queue</span>
+        {queuePosition >= 0 && (
+          <div className="nexus-planning-execution-actions">
+            {queuePosition === 0 ? (
+              <button
+                type="button"
+                className="nexus-planning-start-button"
+                disabled={!ws.canStartAgent(item)}
+                title={
+                  ws.workspaceSlotsFull
+                    ? 'All agent workspaces are in use. Review or discard one first.'
+                    : 'Run this task now as an embedded session: Nexus starts and manages the agent process itself.'
+                }
+                onClick={() => void ws.startWorkItemAgent(item)}
+              >
+                {ws.busy ? 'Starting…' : '▶ Start embedded'}
+              </button>
+            ) : (
+              <span className="nexus-planning-queue-position">{queuePosition} ahead in queue</span>
+            )}
+            <button
+              type="button"
+              className="nexus-planning-handoff-glyph"
+              aria-label={`Copy external agent prompt for ${item.title}`}
+              title="Copy the prompt, harness URL and token for an external agent you run yourself"
+              onClick={() => void ws.copyAgentHandoff(item)}
+            >
+              {ws.handoffCopied ? '✓' : '⧉'}
+            </button>
+          </div>
         )}
       </div>
     </article>

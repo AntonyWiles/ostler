@@ -3050,8 +3050,38 @@
 
 /* ─── Card execution controls ────────────────────────────────────────────── */
 
+/* Embedded (Nexus runs the agent) sits beside a glyph for the external
+   handoff (you run the agent), so the two paths stay distinguishable on the
+   board rather than collapsing into one generic "start". */
+.nexus-planning-execution-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.nexus-planning-execution-actions > .nexus-planning-queue-position {
+  flex: 1;
+}
+
+.nexus-planning-handoff-glyph {
+  flex: 0 0 auto;
+  width: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-lg);
+  cursor: pointer;
+}
+
+.nexus-planning-handoff-glyph:hover {
+  border-color: var(--color-accent);
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
 .nexus-planning-start-button {
-  width: 100%;
+  flex: 1;
   padding: var(--space-3);
   border: 1px solid rgb(16 185 129 / 45%);
   border-radius: var(--radius-sm);
