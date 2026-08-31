@@ -40,9 +40,9 @@
 .nexus-planning-modal label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-md);
   font-weight: 600;
 }
 
@@ -1513,7 +1513,7 @@
 .nexus-planning-form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: var(--space-5);
 }
 
 .nexus-planning-modal-body {
@@ -1826,7 +1826,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 22px;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-6);
   background: rgb(22 26 34 / 96%);
   border-bottom: 1px solid var(--color-border);
   backdrop-filter: blur(8px);
@@ -1841,8 +1842,8 @@
 .nexus-planning-drawer form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 22px;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
 }
 
 .nexus-planning-drawer form > label,
@@ -3016,4 +3017,18 @@
 .nexus-planning-metrics strong {
   color: var(--color-text);
   font-size: var(--font-md);
+}
+
+/* The drawer header names the item being edited rather than repeating
+   "Edit details", which the panel's presence already implies. */
+.nexus-planning-drawer-heading {
+  min-width: 0;
+}
+
+.nexus-planning-drawer-heading h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

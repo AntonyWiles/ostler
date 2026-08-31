@@ -43,7 +43,11 @@ function subtaskPhasesOf(
 
 function SubtasksSection({ ws }: { ws: PlanningWorkspace }) {
   const item = ws.selectedWorkItem
-  const [expanded, setExpanded] = useState(true)
+  // Collapsed unless there is something to see -- an empty add-subtask form
+  // was costing ~120px on every item that has no subtasks.
+  const [expanded, setExpanded] = useState(
+    () => !!item && ws.workItems.some((child) => child.parentWorkItemId === item.id)
+  )
   const [newTitle, setNewTitle] = useState('')
   const [phaseChoice, setPhaseChoice] = useState('')
   const [newPhaseName, setNewPhaseName] = useState('')
@@ -231,6 +235,15 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
         <div className="nexus-planning-verification-actions">
           <button
             type="button"
+            className="btn btn-ghost btn-sm btn-ai"
+            title="Draft clearer scope and observable acceptance criteria"
+            disabled={ws.aiImproveBusy}
+            onClick={() => void ws.improveWorkItem()}
+          >
+            {ws.aiImproveBusy ? 'Improving…' : 'Improve scope'}
+          </button>
+          <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => setTaskReviewOpen(true)}
           >
@@ -327,9 +340,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         aria-labelledby="planning-work-item-title"
       >
         <header>
-          <div>
-            <span className="nexus-planning-eyebrow">WORK ITEM</span>
-            <h2 id="planning-work-item-title">Edit details</h2>
+          <div className="nexus-planning-drawer-heading">
+            <span className="nexus-planning-eyebrow">
+              {selectedWorkItem.taskCode ? selectedWorkItem.taskCode : 'WORK ITEM'}
+            </span>
+            <h2 id="planning-work-item-title" title={selectedWorkItem.title}>
+              {selectedWorkItem.title}
+            </h2>
           </div>
           <button aria-label="Close details" onClick={ws.closeWorkItem}>
             ×
@@ -339,26 +356,6 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           {ws.error && (
             <div className="nexus-planning-error" role="alert">
               {ws.error}
-            </div>
-          )}
-          <div className="nexus-planning-ai-improve-action">
-            <div>
-              <strong>Scope assistant</strong>
-              <span>Draft clearer scope and observable acceptance criteria.</span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-ai"
-              disabled={ws.aiImproveBusy}
-              onClick={() => void ws.improveWorkItem()}
-            >
-              {ws.aiImproveBusy ? 'Improving…' : 'Improve with AI'}
-            </button>
-          </div>
-          {selectedWorkItem.taskCode && (
-            <div className="nexus-plan-task-tree-code" style={{ marginBottom: 10 }}>
-              {selectedWorkItem.phaseCode ? `${selectedWorkItem.phaseName} · ` : ''}
-              {selectedWorkItem.taskCode}
             </div>
           )}
           {ws.selectedHarnessTask?.report && (
