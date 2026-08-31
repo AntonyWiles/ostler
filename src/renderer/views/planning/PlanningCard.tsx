@@ -1,5 +1,5 @@
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
 
 export function PlanningCard({
@@ -47,7 +47,6 @@ export function PlanningCard({
               onChange={(event) => onToggle(event.target.checked)}
               aria-label={`Select ${item.title}`}
             />
-            <span>Select</span>
           </label>
         )}
         <span className={`nexus-planning-priority nexus-planning-priority--${item.priority}`}>
@@ -144,32 +143,7 @@ export function PlanningCard({
           ))}
         </div>
       )}
-      <label className="nexus-planning-move">
-        <span>Move to</span>
-        <select
-          aria-label={`Move ${item.title}`}
-          value={ws.projectedStatus(item)}
-          disabled={ws.busy || item.linkedHarnessTaskId !== null}
-          onChange={(event) =>
-            void ws.moveWorkItem(item, event.target.value as PlanningWorkItemStatus)
-          }
-        >
-          {COLUMNS.map((option) => (
-            <option key={option.status} value={option.status}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
       <div className="nexus-planning-card-actions">
-        <button
-          type="button"
-          className="nexus-planning-edit-button"
-          aria-label={`Edit ${item.title}`}
-          onClick={() => ws.openWorkItem(item)}
-        >
-          Open details
-        </button>
         {item.status === 'ready' && !item.linkedHarnessTaskId && (
           <button
             type="button"
