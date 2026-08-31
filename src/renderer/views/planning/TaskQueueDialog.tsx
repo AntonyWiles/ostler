@@ -183,10 +183,7 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
         aria-labelledby="planning-task-queue-title"
       >
         <header>
-          <div>
-            <span className="nexus-planning-eyebrow">NEXUS HARNESS · AGENT EXECUTION</span>
-            <h2 id="planning-task-queue-title">Nexus Harness</h2>
-          </div>
+          <h2 id="planning-task-queue-title">Nexus Harness</h2>
           <button type="button" aria-label="Close task queue" onClick={onClose} disabled={busy}>
             ×
           </button>

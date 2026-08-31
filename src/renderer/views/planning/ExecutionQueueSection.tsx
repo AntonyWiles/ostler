@@ -159,14 +159,7 @@ export function ExecutionQueueSection({
       aria-label="Agent execution queue"
     >
       <header className="nexus-execution-queue-header">
-        <div>
-          <span className="nexus-project-task-kicker">AGENT EXECUTION</span>
-          <h3>Task Queue</h3>
-          <p>
-            Work agents can claim now. Shape work on the Planning board, then queue Ready items here
-            when they are ready to execute.
-          </p>
-        </div>
+        <h3>Task Queue</h3>
         <span className="nexus-execution-queue-total">
           <strong>{harnessState.taskQueue.length}</strong>
           {harnessState.taskQueue.length === 1 ? ' task' : ' tasks'}

@@ -1858,16 +1858,16 @@
 }
 
 .nexus-execution-queue-header {
-  align-items: flex-start;
+  align-items: center;
   display: flex;
-  gap: 18px;
+  gap: var(--space-5);
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-4);
 }
 
 .nexus-project-detail-agent-section .nexus-execution-queue-header h3 {
-  font-size: 1.18rem;
-  margin: 3px 0 4px;
+  font-size: var(--font-lg);
+  margin: 0;
 }
 
 .nexus-execution-queue-header p {
@@ -1885,22 +1885,22 @@
   border-radius: 999px;
   color: var(--text-secondary, #94a3b8);
   display: flex;
-  font-size: 0.75rem;
-  gap: 5px;
-  padding: 6px 10px;
+  font-size: var(--font-sm);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
   white-space: nowrap;
 }
 
 .nexus-execution-queue-total strong {
   color: var(--text-primary, #f8fafc);
-  font-size: 0.95rem;
+  font-size: var(--font-md);
 }
 
 .nexus-execution-queue-stats {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  margin-bottom: 12px;
+  margin-bottom: var(--space-4);
 }
 
 .nexus-execution-queue-stats button {
@@ -1911,9 +1911,9 @@
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
-  padding: 9px 10px;
+  padding: var(--space-3) var(--space-4);
   text-align: left;
 }
 
@@ -1926,7 +1926,7 @@
 
 .nexus-execution-queue-stats strong {
   color: var(--text-primary, #f8fafc);
-  font-size: 1.05rem;
+  font-size: var(--font-lg);
 }
 
 .nexus-execution-queue-stats span {
@@ -3224,8 +3224,8 @@
   font-weight: 700;
 }
 .nexus-private-workspace {
-  margin: 18px 0;
-  padding: 16px;
+  margin: var(--space-4) 0;
+  padding: var(--space-4) var(--space-5);
   border: 1px solid rgba(96, 165, 250, 0.45);
   border-radius: 10px;
   background: linear-gradient(120deg, rgba(30, 64, 175, 0.18), rgba(15, 23, 42, 0.4));
@@ -3242,7 +3242,8 @@
   justify-content: space-between;
 }
 .nexus-private-workspace h3 {
-  margin: 2px 0 0;
+  margin: 0;
+  font-size: var(--font-lg);
 }
 .nexus-private-workspace-eyebrow {
   color: #93c5fd;
@@ -3554,4 +3555,16 @@
   .nexus-drift-conflict-result {
     padding-left: 12px;
   }
+}
+
+/* Queue rows are for scanning: three lines of detail per task pushed the
+   list to three visible items. Full text stays in the work item drawer. */
+.nexus-execution-task p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--space-2) 0 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--font-md);
+  line-height: 1.4;
 }
