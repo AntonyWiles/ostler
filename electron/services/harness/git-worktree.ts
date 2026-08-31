@@ -1086,6 +1086,29 @@ export async function mergeSessionWorkspace(
     )
   }
 
+  // A session branch with no commits makes `git merge --no-ff` a no-op that
+  // still exits 0 ("Already up to date"). Continuing from there would remove
+  // the worktree with --force and report a successful merge, destroying any
+  // work the agent left uncommitted. Refuse instead, and say which case it is.
+  const aheadCount = Number(
+    (await git.raw(['rev-list', '--count', `${baseBranch}..${branchName}`])).trim()
+  )
+  if (aheadCount === 0) {
+    let dirty = false
+    if (fs.existsSync(worktreePath)) {
+      try {
+        dirty = !(await simpleGit(worktreePath).status()).isClean()
+      } catch {
+        // Unreadable worktree: fall through to the no-commits message.
+      }
+    }
+    throw new Error(
+      dirty
+        ? `Nothing to merge: "${branchName}" has no commits, but its workspace still has uncommitted changes. Commit them in the workspace first -- merging now would discard them.`
+        : `Nothing to merge: "${branchName}" has no commits beyond ${baseBranch}.`
+    )
+  }
+
   try {
     await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
   } catch (error) {

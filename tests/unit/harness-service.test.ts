@@ -937,6 +937,28 @@ describe('harness-service.ts session workspaces', () => {
     expect(fs.existsSync(workspace.worktreePath)).toBe(false)
   })
 
+  it('refuses to merge a session that never committed, keeping its workspace', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const workspace = session.workspace!
+
+    // The agent edited files but never committed -- this happens for real when
+    // an embedded agent cannot run git. `git merge --no-ff` would report
+    // "Already up to date" and exit 0, after which the worktree was removed
+    // with --force and the session marked merged, destroying the edits.
+    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'uncommitted agent edit\n')
+
+    await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
+      /no commits, but its workspace still has uncommitted changes/
+    )
+
+    // The workspace and its unmerged work must survive the refusal.
+    expect(fs.existsSync(workspace.worktreePath)).toBe(true)
+    expect(fs.readFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'utf8').trim()).toBe(
+      'uncommitted agent edit'
+    )
+    expect(service.getState(project).activeSessions).toHaveLength(1)
+  })
+
   it('refuses to merge when the project working tree has uncommitted changes', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!
