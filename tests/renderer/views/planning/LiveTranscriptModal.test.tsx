@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { LiveTranscriptModal } from '@renderer/views/project-detail/agents/LiveTranscriptModal'
+import { LiveTranscriptModal } from '@renderer/views/planning/LiveTranscriptModal'
 import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
 
 describe('LiveTranscriptModal', () => {

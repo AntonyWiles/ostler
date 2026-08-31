@@ -22,6 +22,7 @@ import {
   NotificationSettingsPanel,
   WatcherSettingsPanel
 } from './settings/SettingsPanels'
+import { ProjectHarnessSettings } from './settings/ProjectHarnessSettings'
 
 type TabId =
   'projects' | 'ai' | 'watcher' | 'harness' | 'notifications' | 'git' | 'database' | 'about'
@@ -535,7 +536,10 @@ export function SettingsView() {
         )}
 
         {activeTab === 'harness' && (
-          <HarnessSettingsPanel config={config} saveConfig={saveConfig} />
+          <>
+            <HarnessSettingsPanel config={config} saveConfig={saveConfig} />
+            <ProjectHarnessSettings projects={projects} refreshProjects={() => void loadData()} />
+          </>
         )}
 
         {activeTab === 'notifications' && (

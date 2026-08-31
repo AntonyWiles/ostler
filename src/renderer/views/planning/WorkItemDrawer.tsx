@@ -8,6 +8,7 @@ import type {
 import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { assertResult } from '../../utils/unwrap-result'
 import { TaskReviewPanel } from './TaskReviewPanel'
+import { AgentReportModal } from './AgentReportModal'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -307,6 +308,7 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
 }
 
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
+  const [reportOpen, setReportOpen] = useState(false)
   if (!ws.selectedWorkItem) return null
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
@@ -357,6 +359,21 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             <div className="nexus-plan-task-tree-code" style={{ marginBottom: 10 }}>
               {selectedWorkItem.phaseCode ? `${selectedWorkItem.phaseName} · ` : ''}
               {selectedWorkItem.taskCode}
+            </div>
+          )}
+          {ws.selectedHarnessTask?.report && (
+            <div className="nexus-planning-agent-handoff">
+              <div>
+                <strong>Agent report</strong>
+                <span>What the agent said it did for this task.</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setReportOpen(true)}
+              >
+                View report…
+              </button>
             </div>
           )}
           <VerificationSection ws={ws} />
@@ -772,6 +789,10 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           </footer>
         </form>
       </aside>
+
+      {reportOpen && ws.selectedHarnessTask && (
+        <AgentReportModal task={ws.selectedHarnessTask} onClose={() => setReportOpen(false)} />
+      )}
     </div>
   )
 }

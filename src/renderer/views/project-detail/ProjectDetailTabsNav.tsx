@@ -3,12 +3,6 @@ import { ProjectDetailTab } from './types'
 
 const TABS: Array<{ id: ProjectDetailTab; label: string; heading: string; blurb: string }> = [
   {
-    id: 'agents',
-    label: 'Agents',
-    heading: 'Agents & Planning',
-    blurb: 'Project tasks, execution queue, sandboxed agent sessions, and harness status.'
-  },
-  {
     id: 'code',
     label: 'Code',
     heading: 'Code Workspace',

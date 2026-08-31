@@ -1,7 +1,7 @@
 import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
-import { NextTaskReviewItem } from '../types'
+import { NextTaskReviewItem } from '../project-detail/types'
 
 interface AINextTasksModalProps {
   nextTasksDraft: AINextTasksDraft

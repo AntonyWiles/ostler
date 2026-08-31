@@ -5,8 +5,8 @@ import {
   HarnessSessionBranchComparison,
   HarnessSessionDiff
 } from '@shared/nexus-api'
-import { CodeWorkspaceRoot } from '../types'
-import { ProvenanceBadge } from '../../../components/ProvenanceBadge'
+import { CodeWorkspaceRoot } from '../project-detail/types'
+import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
 
 interface SessionReviewModalProps {

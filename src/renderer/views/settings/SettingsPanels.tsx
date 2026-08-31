@@ -118,9 +118,9 @@ export function HarnessSettingsPanel({ config, saveConfig }: ConfigPanelProps) {
       <h2>Harness Automation</h2>
       <p>
         Nexus runs the agent harness as a local HTTP API — AI agent sessions connect to it directly
-        to claim tasks, lock files, and report status. This tab controls the API and Nexus's own
-        coordination reporting; the harness panel on each project shows the connection details and
-        live state.
+        to claim tasks, lock files, and report status. This tab controls the API, Nexus's own
+        coordination reporting, and each project's harness setup. Live execution state lives in
+        Planning.
       </p>
 
       <ToggleSetting

@@ -6,11 +6,7 @@ import {
   normalizeHarnessCommitRules,
   WatchedProject
 } from '@shared/nexus-api'
-import {
-  buildAutomationBaseUrl,
-  buildHarnessBaseUrl,
-  isHarnessPort
-} from '../../../lib/harness-url'
+import { buildAutomationBaseUrl, buildHarnessBaseUrl, isHarnessPort } from '../../lib/harness-url'
 
 interface HarnessSettingsSectionProps {
   id: string
@@ -40,7 +36,6 @@ export function HarnessSettingsSection({
   runHarnessAction
 }: HarnessSettingsSectionProps) {
   const [snapshotPath, setSnapshotPath] = useState('')
-  const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({})
   const [tokenCopied, setTokenCopied] = useState(false)
   const [commitRulesDraft, setCommitRulesDraft] = useState('[]')
   const [commitRulesDirty, setCommitRulesDirty] = useState(false)
@@ -468,43 +463,6 @@ export function HarnessSettingsSection({
           </button>
         </div>
       </details>
-
-      {harnessState.questions.some((q) => q.status === 'pending') && (
-        <div className="nexus-harness-questions">
-          <h3>Agent questions awaiting an answer</h3>
-          {harnessState.questions
-            .filter((q) => q.status === 'pending')
-            .map((q) => (
-              <div key={q.id} className="nexus-harness-question">
-                <div className="nexus-harness-question-text">
-                  <strong>{q.sessionTitle}</strong> asked: {q.question}
-                </div>
-                <div className="nexus-harness-form">
-                  <input
-                    value={answerDrafts[q.id] || ''}
-                    onChange={(event) =>
-                      setAnswerDrafts((prev) => ({ ...prev, [q.id]: event.target.value }))
-                    }
-                    placeholder="Your answer"
-                    aria-label={`Answer for ${q.sessionTitle}`}
-                  />
-                  <button
-                    type="button"
-                    disabled={harnessBusy || !(answerDrafts[q.id] || '').trim()}
-                    onClick={async () => {
-                      const ok = await runHarnessAction(() =>
-                        window.nexusAPI.answerHarnessQuestion(id, q.id, answerDrafts[q.id])
-                      )
-                      if (ok) setAnswerDrafts((prev) => ({ ...prev, [q.id]: '' }))
-                    }}
-                  >
-                    Answer
-                  </button>
-                </div>
-              </div>
-            ))}
-        </div>
-      )}
 
       <details className="nexus-harness-automation nexus-harness-disclosure">
         <summary>

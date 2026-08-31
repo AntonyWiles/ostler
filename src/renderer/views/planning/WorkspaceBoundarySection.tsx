@@ -5,7 +5,7 @@ import {
   HumanControlReconciliation,
   NexusWorkspaceComparison
 } from '@shared/nexus-api'
-import { CodeWorkspaceRoot } from '../types'
+import { CodeWorkspaceRoot } from '../project-detail/types'
 
 interface WorkspaceBoundarySectionProps {
   harnessState: HarnessProjectState

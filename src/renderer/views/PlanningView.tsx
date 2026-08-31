@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useNexus } from '../context/NexusContext'
 import { usePlanningWorkspace } from '../hooks/usePlanningWorkspace'
+import { useAiNextTasks } from '../hooks/planning/useAiNextTasks'
 import { AgentPlanWizard } from './planning/AgentPlanWizard'
+import { AINextTasksModal } from './planning/AINextTasksModal'
 import { AiBreakdownDialog } from './planning/AiBreakdownDialog'
 import { AiDecisionDialog } from './planning/AiDecisionDialog'
 import { BoardView } from './planning/BoardView'
@@ -32,6 +34,7 @@ export function PlanningView() {
   }, [projectId, projects])
 
   const ws = usePlanningWorkspace(projectId, navigate)
+  const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
   const selectedProject = projects.find((project) => project.id === projectId)
 
   return (
@@ -83,6 +86,13 @@ export function PlanningView() {
                 onClick={() => setTaskQueueOpen(true)}
               >
                 Open Task Queue…
+              </button>
+              <button
+                className="btn btn-secondary btn-ai"
+                disabled={nextTasks.nextTasksBusy}
+                onClick={() => void nextTasks.generateNextTasks()}
+              >
+                {nextTasks.nextTasksBusy ? 'Generating…' : 'Suggest next tasks…'}
               </button>
               <button className="btn btn-secondary" onClick={() => ws.setCreateMode('goal')}>
                 New goal…
@@ -219,6 +229,20 @@ export function PlanningView() {
       <AiDecisionDialog ws={ws} />
       <AgentPlanWizard ws={ws} />
       <WorkItemDrawer ws={ws} />
+      {nextTasks.nextTasksDraft && (
+        <AINextTasksModal
+          nextTasksDraft={nextTasks.nextTasksDraft}
+          nextTaskReviews={nextTasks.nextTaskReviews}
+          nextTasksBusy={nextTasks.nextTasksBusy}
+          nextTasksError={nextTasks.nextTasksError}
+          planningMilestones={ws.milestones}
+          updateNextTaskReview={nextTasks.updateNextTaskReview}
+          closeNextTasksDraft={nextTasks.closeNextTasksDraft}
+          generateNextTasks={() => void nextTasks.generateNextTasks()}
+          approveNextTasks={() => void nextTasks.approveNextTasks()}
+          setNextTaskReviews={nextTasks.setNextTaskReviews}
+        />
+      )}
       {taskQueueOpen && (
         <TaskQueueDialog projectId={projectId} ws={ws} onClose={() => setTaskQueueOpen(false)} />
       )}

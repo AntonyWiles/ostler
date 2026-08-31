@@ -7,8 +7,9 @@ import {
   buildHarnessSessionPrompt,
   type HarnessSessionPromptTarget
 } from '../../lib/harness-session-prompt'
-import { ExecutionQueueSection } from '../project-detail/agents/ExecutionQueueSection'
-import { WorkspaceBoundarySection } from '../project-detail/agents/WorkspaceBoundarySection'
+import { ExecutionQueueSection } from './ExecutionQueueSection'
+import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
+import { SessionReviewModal } from './SessionReviewModal'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import '../ProjectDetailView.css'
 
@@ -23,6 +24,7 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
   const [error, setError] = useState<string | null>(null)
   const [sessionPrompt, setSessionPrompt] = useState<string | null>(null)
   const [promptCopied, setPromptCopied] = useState(false)
+  const [reviewSessionId, setReviewSessionId] = useState<string | null>(null)
   const navigate = useNavigate()
   const boundary = useWorkspaceComparison(projectId)
   const harnessState = ws.harnessState
@@ -273,6 +275,7 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
               resumeSessionPrompt={showSessionPrompt}
               runHarnessAction={runHarnessAction}
               persistHarnessQueueOrder={persistQueueOrder}
+              openSessionReview={setReviewSessionId}
             />
           ) : (
             <p className="nexus-execution-queue-empty">
@@ -290,6 +293,33 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
           </button>
         </footer>
       </section>
+      {reviewSessionId &&
+        (() => {
+          const session = [
+            ...(harnessState?.reviewSessions ?? []),
+            ...(harnessState?.activeSessions ?? [])
+          ].find((candidate) => candidate.id === reviewSessionId)
+          if (!session) return null
+          return (
+            <SessionReviewModal
+              id={projectId}
+              session={session}
+              harnessBusy={busy}
+              setHarnessError={setError}
+              openCodeWorkspace={(root) => {
+                onClose()
+                const params = new URLSearchParams({
+                  tab: 'code',
+                  rootLabel: root.label,
+                  rootPath: root.path
+                })
+                navigate(`/project/${projectId}?${params.toString()}`)
+              }}
+              runHarnessAction={runHarnessAction}
+              onClose={() => setReviewSessionId(null)}
+            />
+          )
+        })()}
     </div>
   )
 }

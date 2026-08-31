@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
-import { ProvenanceBadge } from '../../../components/ProvenanceBadge'
+import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 
 export interface LiveTranscriptModalProps {
   projectId: string

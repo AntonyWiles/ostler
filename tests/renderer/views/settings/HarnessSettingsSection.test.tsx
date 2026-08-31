@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { HarnessSettingsSection } from '@renderer/views/project-detail/agents/HarnessSettingsSection'
+import { HarnessSettingsSection } from '@renderer/views/settings/HarnessSettingsSection'
 import type { HarnessProjectState, WatchedProject } from '@shared/nexus-api'
 
 describe('HarnessSettingsSection Auto-Dispatch', () => {

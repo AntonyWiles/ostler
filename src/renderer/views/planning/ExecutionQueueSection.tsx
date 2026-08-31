@@ -8,13 +8,13 @@ import {
   PlanningWorkItem,
   ProjectAutoDispatchConfig
 } from '@shared/nexus-api'
-import { useSearchFilter } from '../../../hooks/useSearchFilter'
+import { useSearchFilter } from '../../hooks/useSearchFilter'
 import {
   AgentTaskMenuState,
   getHarnessTaskStage,
   HARNESS_TASK_FILTERS,
   HarnessTaskStage
-} from '../types'
+} from '../project-detail/types'
 
 interface ExecutionQueueSectionProps {
   id: string
