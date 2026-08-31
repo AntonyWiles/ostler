@@ -2905,3 +2905,46 @@
   gap: 6px;
   margin-top: 6px;
 }
+
+/* ─── Agent questions ────────────────────────────────────────────────────── */
+
+.nexus-planning-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.nexus-planning-question {
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-planning-question-text {
+  margin: 0 0 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.nexus-planning-question-text strong {
+  color: var(--color-text);
+}
+
+.nexus-planning-question-form {
+  display: flex;
+  gap: 6px;
+}
+
+.nexus-planning-question-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}

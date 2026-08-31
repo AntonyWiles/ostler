@@ -1,5 +1,6 @@
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { BlockersPanel } from './BlockersPanel'
+import { AgentQuestionsPanel } from './AgentQuestionsPanel'
 
 export function TodayView({ ws }: { ws: PlanningWorkspace }) {
   return (
@@ -26,16 +27,20 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
               </button>
             ))}
             {ws.pendingQuestions.map((question) => (
-              <button key={question.id} type="button" onClick={ws.openAgentAttention}>
+              <div key={question.id} className="nexus-planning-focus-static">
                 <span className="nexus-planning-focus-signal nexus-planning-focus-signal--question" />
                 <span>
                   <strong>{question.question}</strong>
-                  <small>Answer agent question →</small>
+                  <small>Answer below</small>
                 </span>
-              </button>
+              </div>
             ))}
             {ws.reviewSessions.map((session) => (
-              <button key={session.id} type="button" onClick={ws.openAgentAttention}>
+              <button
+                key={session.id}
+                type="button"
+                onClick={() => ws.openSessionWorkItem(session)}
+              >
                 <span className="nexus-planning-focus-signal nexus-planning-focus-signal--review" />
                 <span>
                   <strong>{session.title}</strong>
@@ -48,6 +53,8 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
             )}
           </div>
         </article>
+
+        <AgentQuestionsPanel ws={ws} />
 
         <BlockersPanel ws={ws} projectId={ws.projectId} />
 

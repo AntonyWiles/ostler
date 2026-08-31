@@ -1418,6 +1418,20 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const activeNow = workItems.filter((item) => projectedStatus(item) === 'active')
   const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)
 
+  /**
+   * Opens the drawer for the work item a review session belongs to, so a
+   * workspace can be merged or discarded without leaving Planning. Falls back
+   * to the project view only when no work item claims the session.
+   */
+  const openSessionWorkItem = (session: HarnessSession) => {
+    const task = harnessState?.taskQueue.find((candidate) => candidate.claimedBy === session.id)
+    const item = task
+      ? workItems.find((candidate) => candidate.linkedHarnessTaskId === task.id)
+      : undefined
+    if (item) openWorkItem(item)
+    else openAgentAttention()
+  }
+
   const setColumnWipLimit = useCallback(
     async (status: PlanningWorkItemStatus, limit: number | null) => {
       if (!projectId) return
@@ -1603,6 +1617,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     reviewSessions,
     activeNow,
     openAgentAttention,
+    openSessionWorkItem,
     decisions,
     aiDecisionDraft,
     setAiDecisionDraft,

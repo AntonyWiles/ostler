@@ -290,7 +290,10 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
         </label>
         <label>
           <span>Goal</span>
-          <select value={ws.boardGoalId} onChange={(event) => ws.setBoardGoalId(event.target.value)}>
+          <select
+            value={ws.boardGoalId}
+            onChange={(event) => ws.setBoardGoalId(event.target.value)}
+          >
             <option value="all">All goals</option>
             <option value="none">No goal</option>
             {ws.goals.map((goal) => (
@@ -363,7 +366,11 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            title={ws.boardSortDir === 'asc' ? 'Ascending — click to reverse' : 'Descending — click to reverse'}
+            title={
+              ws.boardSortDir === 'asc'
+                ? 'Ascending — click to reverse'
+                : 'Descending — click to reverse'
+            }
             onClick={() => ws.setBoardSortDir(ws.boardSortDir === 'asc' ? 'desc' : 'asc')}
           >
             {ws.boardSortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
@@ -468,108 +475,111 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           {lanes.map((lane) => {
             const collapsed = ws.collapsedLaneIds.includes(lane.id)
             return (
-            <section
-              className={`nexus-planning-swimlane${collapsed ? ' nexus-planning-swimlane--collapsed' : ''}`}
-              key={lane.id}
-              aria-label={`Swimlane: ${lane.title}`}
-            >
-              <header className="nexus-planning-swimlane-header">
-                <button
-                  type="button"
-                  className="nexus-planning-swimlane-collapse"
-                  aria-expanded={!collapsed}
-                  aria-label={collapsed ? `Expand ${lane.title}` : `Collapse ${lane.title}`}
-                  onClick={() => ws.toggleLaneCollapsed(lane.id)}
-                >
-                  {collapsed ? '▸' : '▾'}
-                </button>
-                <div className="nexus-planning-swimlane-title-group">
-                  <h3>{lane.title}</h3>
-                  {lane.subtitle && (
-                    <span className="nexus-planning-swimlane-subtitle">{lane.subtitle}</span>
-                  )}
-                </div>
-                <span className="nexus-planning-swimlane-count">{lane.items.length} items</span>
-              </header>
-              {!collapsed && (
-              <div className="nexus-planning-swimlane-grid">
-                {COLUMNS.map((column) => {
-                  const items = lane.items.filter(
-                    (item) => ws.projectedStatus(item) === column.status
-                  )
-                  const isDragOver =
-                    ws.dragOverStatus === column.status && ws.dragOverLaneId === lane.id
-                  return (
-                    <div
-                      className={`nexus-planning-column nexus-planning-column--${column.status}${
-                        isDragOver ? ' nexus-planning-column--drag-over' : ''
-                      }`}
-                      key={column.status}
-                      onDragOver={(event) => {
-                        event.preventDefault()
-                        event.dataTransfer.dropEffect = 'move'
-                        ws.setDragOverStatus(column.status)
-                        ws.setDragOverLaneId(lane.id)
-                      }}
-                      onDragLeave={() => {
-                        if (ws.dragOverStatus === column.status && ws.dragOverLaneId === lane.id) {
-                          ws.setDragOverStatus(null)
-                          ws.setDragOverLaneId(null)
-                        }
-                      }}
-                      onDrop={(event) => {
-                        event.preventDefault()
-                        const dataId = event.dataTransfer.getData('text/plain')
-                        ws.dropWorkItem(
-                          column.status,
-                          ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined,
-                          dataId || undefined
-                        )
-                      }}
-                    >
-                      <header>
-                        <div>
-                          <h4>{column.label}</h4>
-                          <div className="nexus-planning-column-controls">
-                            <span>{items.length}</span>
-                            <button
-                              type="button"
-                              aria-label={`Add work to ${column.label} in ${lane.title}`}
-                              title={`Add work to ${column.label} in ${lane.title}`}
-                              onClick={() =>
-                                ws.openWorkItemCreate(
-                                  column.status,
-                                  ws.boardGroupBy === 'milestone' && lane.milestoneId
-                                    ? lane.milestoneId
-                                    : ''
-                                )
-                              }
-                            >
-                              +
-                            </button>
+              <section
+                className={`nexus-planning-swimlane${collapsed ? ' nexus-planning-swimlane--collapsed' : ''}`}
+                key={lane.id}
+                aria-label={`Swimlane: ${lane.title}`}
+              >
+                <header className="nexus-planning-swimlane-header">
+                  <button
+                    type="button"
+                    className="nexus-planning-swimlane-collapse"
+                    aria-expanded={!collapsed}
+                    aria-label={collapsed ? `Expand ${lane.title}` : `Collapse ${lane.title}`}
+                    onClick={() => ws.toggleLaneCollapsed(lane.id)}
+                  >
+                    {collapsed ? '▸' : '▾'}
+                  </button>
+                  <div className="nexus-planning-swimlane-title-group">
+                    <h3>{lane.title}</h3>
+                    {lane.subtitle && (
+                      <span className="nexus-planning-swimlane-subtitle">{lane.subtitle}</span>
+                    )}
+                  </div>
+                  <span className="nexus-planning-swimlane-count">{lane.items.length} items</span>
+                </header>
+                {!collapsed && (
+                  <div className="nexus-planning-swimlane-grid">
+                    {COLUMNS.map((column) => {
+                      const items = lane.items.filter(
+                        (item) => ws.projectedStatus(item) === column.status
+                      )
+                      const isDragOver =
+                        ws.dragOverStatus === column.status && ws.dragOverLaneId === lane.id
+                      return (
+                        <div
+                          className={`nexus-planning-column nexus-planning-column--${column.status}${
+                            isDragOver ? ' nexus-planning-column--drag-over' : ''
+                          }`}
+                          key={column.status}
+                          onDragOver={(event) => {
+                            event.preventDefault()
+                            event.dataTransfer.dropEffect = 'move'
+                            ws.setDragOverStatus(column.status)
+                            ws.setDragOverLaneId(lane.id)
+                          }}
+                          onDragLeave={() => {
+                            if (
+                              ws.dragOverStatus === column.status &&
+                              ws.dragOverLaneId === lane.id
+                            ) {
+                              ws.setDragOverStatus(null)
+                              ws.setDragOverLaneId(null)
+                            }
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault()
+                            const dataId = event.dataTransfer.getData('text/plain')
+                            ws.dropWorkItem(
+                              column.status,
+                              ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined,
+                              dataId || undefined
+                            )
+                          }}
+                        >
+                          <header>
+                            <div>
+                              <h4>{column.label}</h4>
+                              <div className="nexus-planning-column-controls">
+                                <span>{items.length}</span>
+                                <button
+                                  type="button"
+                                  aria-label={`Add work to ${column.label} in ${lane.title}`}
+                                  title={`Add work to ${column.label} in ${lane.title}`}
+                                  onClick={() =>
+                                    ws.openWorkItemCreate(
+                                      column.status,
+                                      ws.boardGroupBy === 'milestone' && lane.milestoneId
+                                        ? lane.milestoneId
+                                        : ''
+                                    )
+                                  }
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          </header>
+                          <div className="nexus-planning-column-items">
+                            {items.map((item) => (
+                              <PlanningCard
+                                key={item.id}
+                                item={item}
+                                ws={ws}
+                                selected={selectedIds.includes(item.id)}
+                                onToggle={(checked) => toggleSelected(item.id, checked)}
+                              />
+                            ))}
+                            {!ws.loading && items.length === 0 && (
+                              <div className="nexus-planning-column-empty">No work here</div>
+                            )}
                           </div>
                         </div>
-                      </header>
-                      <div className="nexus-planning-column-items">
-                        {items.map((item) => (
-                          <PlanningCard
-                            key={item.id}
-                            item={item}
-                            ws={ws}
-                            selected={selectedIds.includes(item.id)}
-                            onToggle={(checked) => toggleSelected(item.id, checked)}
-                          />
-                        ))}
-                        {!ws.loading && items.length === 0 && (
-                          <div className="nexus-planning-column-empty">No work here</div>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              )}
-            </section>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
             )
           })}
         </div>

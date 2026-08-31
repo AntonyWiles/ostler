@@ -54,9 +54,7 @@ export function PlanningCard({
           {item.priority}
         </span>
         {item.milestoneId && (
-          <span title="Milestone">
-            🎯 {ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}
-          </span>
+          <span title="Milestone">🎯 {ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
         )}
         {ws.goalIdForItem(item) && (
           <span title="Goal">🏁 {ws.goalNames.get(ws.goalIdForItem(item)!) ?? 'Goal'}</span>
