@@ -24,25 +24,7 @@ export function Sidebar() {
 
       <nav className="nexus-sidebar-nav">
         <Link to="/" className={`nexus-sidebar-link ${location.pathname === '/' ? 'active' : ''}`}>
-          <span className="icon">📊</span> {!collapsed && 'Dashboard'}
-        </Link>
-        <Link
-          to="/timeline"
-          className={`nexus-sidebar-link ${location.pathname === '/timeline' ? 'active' : ''}`}
-        >
-          <span className="icon">📋</span> {!collapsed && 'Timeline'}
-        </Link>
-        <Link
-          to="/planning"
-          className={`nexus-sidebar-link ${location.pathname === '/planning' ? 'active' : ''}`}
-        >
           <span className="icon">◇</span> {!collapsed && 'Planning'}
-        </Link>
-        <Link
-          to="/chat"
-          className={`nexus-sidebar-link ${location.pathname === '/chat' ? 'active' : ''}`}
-        >
-          <span className="icon">🤖</span> {!collapsed && 'AI Chat'}
         </Link>
       </nav>
 
