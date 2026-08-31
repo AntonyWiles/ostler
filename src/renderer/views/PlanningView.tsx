@@ -146,9 +146,11 @@ export function PlanningView() {
           </section>
 
           {/* Goals and milestones are orientation, not work. Board is the work
-              surface, so the panel would cost ~170px above the columns. */}
-          {(ws.workspaceView === 'today' || ws.workspaceView === 'portfolio') &&
-            (ws.goals.length > 0 || ws.milestones.length > 0) && <GoalsMilestonesPanel ws={ws} />}
+              surface, so the panel would cost ~170px above the columns, and
+              Portfolio is cross-project, where one project's goals mislead. */}
+          {ws.workspaceView === 'today' && (ws.goals.length > 0 || ws.milestones.length > 0) && (
+            <GoalsMilestonesPanel ws={ws} />
+          )}
 
           {ws.error && (
             <div className="nexus-planning-error" role="alert">

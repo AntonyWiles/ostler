@@ -144,14 +144,6 @@ export function PortfolioView({ projects }: { projects: WatchedProject[] }) {
           </article>
         ))}
       </div>
-      <aside className="nexus-planning-brief">
-        <strong>Optional AI tools</strong>
-        <p>
-          Ask the existing advisory AI to summarize attention areas, suggest capacity focus, or
-          identify rising risk. Any narration must cite the deterministic facts shown above and
-          never queues or reassigns work.
-        </p>
-      </aside>
     </section>
   )
 }
