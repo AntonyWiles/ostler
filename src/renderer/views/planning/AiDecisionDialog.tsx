@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
   const draft = ws.aiDecisionDraft
@@ -40,12 +41,10 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
   }
 
   return (
-    <div
+    <ModalBackdrop
       className="nexus-planning-modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !ws.busy) ws.closeAiDecisionDraft()
-      }}
+      onClose={ws.closeAiDecisionDraft}
+      canDismiss={!ws.busy}
     >
       <section
         className="nexus-planning-modal nexus-planning-ai-review"
@@ -197,6 +196,6 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
           </form>
         </div>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }

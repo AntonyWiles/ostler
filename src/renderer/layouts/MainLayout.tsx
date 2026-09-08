@@ -1,5 +1,6 @@
 import React from 'react'
 import { Outlet } from 'react-router-dom'
+import { CommandPalette } from '../components/CommandPalette'
 import { Sidebar } from '../components/Sidebar'
 import { StatusBar } from '../components/StatusBar'
 import './MainLayout.css'
@@ -14,6 +15,7 @@ export function MainLayout() {
         </main>
       </div>
       <StatusBar />
+      <CommandPalette />
     </div>
   )
 }

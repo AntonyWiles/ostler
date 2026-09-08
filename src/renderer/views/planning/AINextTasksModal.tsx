@@ -2,6 +2,7 @@ import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
 import { NextTaskReviewItem } from '../project-detail/types'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface AINextTasksModalProps {
   nextTasksDraft: AINextTasksDraft
@@ -29,7 +30,11 @@ export function AINextTasksModal({
   setNextTaskReviews
 }: AINextTasksModalProps) {
   return (
-    <div className="nexus-project-task-editor-backdrop" role="presentation">
+    <ModalBackdrop
+      className="nexus-project-task-editor-backdrop"
+      onClose={closeNextTasksDraft}
+      canDismiss={!nextTasksBusy}
+    >
       <section
         className="nexus-ai-next-tasks-modal"
         role="dialog"
@@ -296,6 +301,6 @@ export function AINextTasksModal({
           </div>
         </footer>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }

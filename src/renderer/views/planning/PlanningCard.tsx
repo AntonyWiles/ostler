@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
@@ -6,19 +7,31 @@ export function PlanningCard({
   item,
   ws,
   selected,
+  focused,
   onToggle
 }: {
   item: PlanningWorkItem
   ws: PlanningWorkspace
   selected?: boolean
+  /** The board's keyboard cursor is on this card. */
+  focused?: boolean
   onToggle?: (checked: boolean) => void
 }) {
   const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
   const queuePosition = ws.queuePositionOf(item)
   const aged = isAgedInColumn(changedAt, Date.now())
+
+  // Keep the keyboard cursor on screen: columns scroll independently, so a
+  // card reached with j/k can otherwise land below the fold.
+  const cardRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focused) cardRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [focused])
+
   return (
     <article
-      className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}${aged ? ' nexus-planning-card--aged' : ''}`}
+      ref={cardRef}
+      className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}${aged ? ' nexus-planning-card--aged' : ''}${focused ? ' nexus-planning-card--focused' : ''}`}
       draggable={!ws.busy && !item.linkedHarnessTaskId}
       onContextMenu={(event) => {
         event.preventDefault()

@@ -1,5 +1,6 @@
 import type { PlanningPriority, PlanningWorkItemStatus, WatchedProject } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 export function CreateRecordModal({
   ws,
@@ -10,12 +11,10 @@ export function CreateRecordModal({
 }) {
   if (!ws.createMode) return null
   return (
-    <div
+    <ModalBackdrop
       className="nexus-planning-modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !ws.busy) ws.closeCreate()
-      }}
+      onClose={ws.closeCreate}
+      canDismiss={!ws.busy}
     >
       <section
         className="nexus-planning-modal"
@@ -311,6 +310,6 @@ export function CreateRecordModal({
           </footer>
         </form>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }

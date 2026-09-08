@@ -11,6 +11,9 @@ export function StatusBar() {
     <footer className="nexus-statusbar">
       <div className="statusbar-left">
         <span>{projects.length} projects connected</span>
+        {/* The palette is the app's only global shortcut; nothing else
+            advertises it. */}
+        <span className="statusbar-hint">Ctrl+K commands</span>
       </div>
       <div className="statusbar-right">
         <span>Watcher: {isWatching ? '● active' : '○ paused'}</span>

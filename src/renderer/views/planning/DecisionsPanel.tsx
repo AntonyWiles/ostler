@@ -1,4 +1,5 @@
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
   return (
@@ -155,12 +156,10 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
       </div>
 
       {ws.editingDecision && (
-        <div
+        <ModalBackdrop
           className="nexus-planning-modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !ws.busy) ws.closeDecisionEdit()
-          }}
+          onClose={ws.closeDecisionEdit}
+          canDismiss={!ws.busy}
         >
           <section
             className="nexus-planning-modal"
@@ -278,7 +277,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
               </footer>
             </form>
           </section>
-        </div>
+        </ModalBackdrop>
       )}
     </section>
   )

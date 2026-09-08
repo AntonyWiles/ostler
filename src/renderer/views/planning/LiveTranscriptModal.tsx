@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 export interface LiveTranscriptModalProps {
   projectId: string
@@ -67,15 +68,7 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
   const runtime = session.embeddedRuntime
 
   return (
-    <div
-      className="nexus-project-detail-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="live-transcript-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
+    <ModalBackdrop className="nexus-project-detail-modal-backdrop" onClose={onClose}>
       <div
         className="nexus-project-detail-modal"
         style={{
@@ -416,6 +409,6 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
           </button>
         </footer>
       </div>
-    </div>
+    </ModalBackdrop>
   )
 }

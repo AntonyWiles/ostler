@@ -993,6 +993,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.nexus-planning-board-keyhint {
+  align-self: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  opacity: 0.75;
+}
+
 .nexus-planning-column {
   min-height: 120px;
   background: rgb(25 29 38 / 72%);
@@ -1143,6 +1150,13 @@
 
 .nexus-planning-card:hover {
   border-color: var(--color-border-strong);
+}
+
+/* The board's keyboard cursor. Ring rather than a background change so it
+   stays legible over the priority and status colouring already on the card. */
+.nexus-planning-card--focused {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 /* Sits inline in the meta row; pushed to the right edge just before the

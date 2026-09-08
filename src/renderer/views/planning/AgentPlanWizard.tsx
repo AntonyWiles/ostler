@@ -9,6 +9,7 @@ import {
   type PlanTaskTreeEdit,
   type PlanTaskTreeEdits
 } from './PlanTaskTree'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 type WizardStep = 'master-plan' | 'task-split' | 'done'
 
@@ -154,12 +155,10 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   }
 
   return (
-    <div
+    <ModalBackdrop
       className="nexus-planning-modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) close()
-      }}
+      onClose={close}
+      canDismiss={!busy}
     >
       <section
         className="nexus-planning-modal nexus-planning-ai-review nexus-agent-plan-wizard"
@@ -336,7 +335,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
           )}
         </footer>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }
 

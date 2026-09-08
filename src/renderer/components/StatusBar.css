@@ -5,8 +5,8 @@
   height: 28px;
   background-color: var(--bg-statusbar, #007acc);
   color: #fff;
-  font-size: 0.75rem;
-  padding: 0 16px;
+  font-size: var(--font-xs);
+  padding: 0 var(--space-4);
   z-index: 100;
 }
 
@@ -14,5 +14,9 @@
 .statusbar-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-7);
+}
+
+.statusbar-hint {
+  opacity: 0.75;
 }

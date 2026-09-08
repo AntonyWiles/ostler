@@ -1,4 +1,5 @@
 import React from 'react'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface GitDiffModalProps {
   filePath: string
@@ -18,7 +19,7 @@ export function GitDiffModal({
   onClose
 }: GitDiffModalProps) {
   return (
-    <div className="nexus-project-task-editor-backdrop" role="presentation">
+    <ModalBackdrop className="nexus-project-task-editor-backdrop" onClose={onClose}>
       <section
         className="nexus-git-diff-modal"
         role="dialog"
@@ -45,6 +46,6 @@ export function GitDiffModal({
           )}
         </div>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }

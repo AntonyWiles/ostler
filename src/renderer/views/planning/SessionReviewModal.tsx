@@ -8,6 +8,7 @@ import {
 import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface SessionReviewModalProps {
   id: string
@@ -123,7 +124,7 @@ export function SessionReviewModal({
   }
 
   return (
-    <div className="nexus-project-detail-modal-backdrop" role="presentation">
+    <ModalBackdrop className="nexus-project-detail-modal-backdrop" onClose={onClose}>
       <section
         className="nexus-project-detail-modal nexus-session-review-modal"
         role="dialog"
@@ -423,7 +424,7 @@ export function SessionReviewModal({
       {showTranscript && (
         <LiveTranscriptModal projectId={id} session={s} onClose={() => setShowTranscript(false)} />
       )}
-    </div>
+    </ModalBackdrop>
   )
 }
 

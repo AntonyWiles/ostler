@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { PlanningWorkItem, TaskReview } from '@shared/nexus-api'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface TaskReviewPanelProps {
   task: PlanningWorkItem
@@ -157,7 +158,11 @@ export function TaskReviewPanel({
   }
 
   return (
-    <div className="nexus-project-detail-modal-backdrop" role="presentation">
+    <ModalBackdrop
+      className="nexus-project-detail-modal-backdrop"
+      onClose={onClose}
+      canDismiss={!busy}
+    >
       <section
         className="nexus-project-detail-modal nexus-task-review-panel"
         role="dialog"
@@ -338,7 +343,11 @@ export function TaskReviewPanel({
       </section>
 
       {confirmingAccept && latest?.proposal && (
-        <div className="nexus-project-detail-modal-backdrop">
+        <ModalBackdrop
+          className="nexus-project-detail-modal-backdrop"
+          onClose={() => setConfirmingAccept(false)}
+          canDismiss={!busy}
+        >
           <div
             className="nexus-project-detail-modal"
             role="dialog"
@@ -380,8 +389,8 @@ export function TaskReviewPanel({
               </button>
             </div>
           </div>
-        </div>
+        </ModalBackdrop>
       )}
-    </div>
+    </ModalBackdrop>
   )
 }

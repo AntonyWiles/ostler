@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { PlanningCard } from './PlanningCard'
+import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 function ColumnWipControl({
   status,
@@ -166,6 +168,17 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
       items: ws.filteredWorkItems.filter((item) => item.origin === 'imported')
     }
   ]
+
+  const boardColumns = COLUMNS.map((column) => ({
+    status: column.status,
+    items: ws.itemsByStatus.get(column.status) ?? []
+  }))
+  const focusedItemId = useBoardKeyboardNav({
+    columns: boardColumns,
+    enabled: ws.boardGroupBy === 'none',
+    onOpen: (item) => ws.openWorkItem(item),
+    onMove: (item, status) => void ws.moveWorkItem(item, status)
+  })
 
   const lanes =
     ws.boardGroupBy === 'milestone'
@@ -387,6 +400,14 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
         <span className="nexus-planning-board-result-count">
           {ws.filteredWorkItems.length} of {ws.workItems.length} items
         </span>
+        {ws.boardGroupBy === 'none' && (
+          <span
+            className="nexus-planning-board-keyhint"
+            title="Arrow keys or hjkl move the cursor, Shift+left/right moves the card between columns, Enter opens it, Escape clears the cursor."
+          >
+            ↑↓←→ move · ⇧←→ restatus · ↵ open
+          </span>
+        )}
         {ws.boardFiltersActive && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={ws.clearBoardFilters}>
             Clear filters
@@ -447,6 +468,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                       key={item.id}
                       item={item}
                       ws={ws}
+                      focused={item.id === focusedItemId}
                       selected={selectedIds.includes(item.id)}
                       onToggle={(checked) => toggleSelected(item.id, checked)}
                     />
@@ -586,10 +608,9 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
       )}
 
       {ws.pendingMilestoneMove && (
-        <div
+        <ModalBackdrop
           className="nexus-planning-modal-backdrop"
-          role="presentation"
-          onClick={() => ws.cancelMilestoneMove()}
+          onClose={() => ws.cancelMilestoneMove()}
         >
           <div
             className="nexus-planning-modal"
@@ -658,7 +679,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
               </button>
             </footer>
           </div>
-        </div>
+        </ModalBackdrop>
       )}
     </>
   )

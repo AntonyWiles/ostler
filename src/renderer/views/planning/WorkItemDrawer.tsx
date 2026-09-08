@@ -9,6 +9,7 @@ import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/useP
 import { assertResult } from '../../utils/unwrap-result'
 import { TaskReviewPanel } from './TaskReviewPanel'
 import { AgentReportModal } from './AgentReportModal'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -327,13 +328,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
   return (
-    <div
-      className="nexus-planning-drawer-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) ws.closeWorkItem()
-      }}
-    >
+    <ModalBackdrop className="nexus-planning-drawer-backdrop" onClose={ws.closeWorkItem}>
       <aside
         className="nexus-planning-drawer"
         role="dialog"
@@ -840,7 +835,11 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         <AgentReportModal task={ws.selectedHarnessTask} onClose={() => setReportOpen(false)} />
       )}
       {commitMessage !== null && selectedHarnessSession?.workspace && (
-        <div className="nexus-planning-modal-backdrop nexus-planning-commit-modal-backdrop">
+        <ModalBackdrop
+          className="nexus-planning-modal-backdrop nexus-planning-commit-modal-backdrop"
+          onClose={() => setCommitMessage(null)}
+          canDismiss={!ws.busy}
+        >
           <section
             className="nexus-planning-modal nexus-planning-commit-modal"
             role="dialog"
@@ -897,8 +896,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               </footer>
             </form>
           </section>
-        </div>
+        </ModalBackdrop>
       )}
-    </div>
+    </ModalBackdrop>
   )
 }

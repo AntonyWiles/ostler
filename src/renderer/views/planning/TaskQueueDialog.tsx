@@ -12,6 +12,7 @@ import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
 import { SessionReviewModal } from './SessionReviewModal'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import '../ProjectDetailView.css'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface TaskQueueDialogProps {
   projectId: string
@@ -39,14 +40,6 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
     // Only on open -- the section carries its own refresh control.
     void boundary.refreshWorkspaceComparison()
   }, [projectId])
-
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [onClose])
 
   const refresh = async () => {
     await ws.loadPlanning()
@@ -170,12 +163,10 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
   }
 
   return (
-    <div
+    <ModalBackdrop
       className="nexus-planning-modal-backdrop nexus-planning-task-queue-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose()
-      }}
+      onClose={onClose}
+      canDismiss={!busy}
     >
       <section
         className="nexus-planning-modal nexus-planning-task-queue-modal"
@@ -318,6 +309,6 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
             />
           )
         })()}
-    </div>
+    </ModalBackdrop>
   )
 }

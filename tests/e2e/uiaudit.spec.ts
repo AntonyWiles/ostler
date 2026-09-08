@@ -92,8 +92,59 @@ test('capture ui', async () => {
     await win.getByText('Fix worktree cleanup race').first().click()
     await win.waitForTimeout(1200)
     await shot('03-workitem-drawer')
-    await win.getByRole('button', { name: 'Cancel' }).first().click()
+    // Lane B: Escape must close the drawer (it previously trapped every click).
+    await win.keyboard.press('Escape')
     await win.waitForTimeout(600)
+    const drawerGone = await win.locator('.nexus-planning-drawer-backdrop').count()
+    console.log('ESCAPE CLOSED DRAWER:', drawerGone === 0)
+  } catch (e) { console.log('drawer fail', String(e)) }
+
+  // Command palette
+  try {
+    await win.keyboard.press('Control+k')
+    await win.waitForTimeout(600)
+    await shot('07-command-palette')
+    await win.keyboard.type('worktree')
+    await win.waitForTimeout(500)
+    await shot('08-command-palette-search')
+    const paletteRows = await win.locator('.nexus-palette-item').allInnerTexts()
+    console.log('PALETTE MATCHES:', JSON.stringify(paletteRows.slice(0, 4)))
+    await win.keyboard.press('Escape')
+    await win.waitForTimeout(400)
+    console.log('ESCAPE CLOSED PALETTE:', (await win.locator('.nexus-palette').count()) === 0)
+  } catch (e) { console.log('palette fail', String(e)) }
+
+  // Board keyboard navigation
+  try {
+    await win.getByRole('tab', { name: 'Board' }).click()
+    await win.waitForTimeout(600)
+    await win.keyboard.press('j')
+    await win.keyboard.press('j')
+    await win.keyboard.press('l')
+    await win.waitForTimeout(400)
+    const focusedTitle = await win.locator('.nexus-planning-card--focused h3').innerText()
+    console.log('BOARD FOCUS AFTER j j l:', focusedTitle)
+    await shot('09-board-keyboard-focus')
+    // 1-5 switch planning views, matching the tab row left to right.
+    await win.keyboard.press('Escape')
+    await win.keyboard.press('2')
+    await win.waitForTimeout(500)
+    const afterTwo = await win.locator('[role="tab"][aria-selected="true"]').innerText()
+    await win.keyboard.press('5')
+    await win.waitForTimeout(500)
+    const afterFive = await win.locator('[role="tab"][aria-selected="true"]').innerText()
+    console.log('VIEW KEYS 2 THEN 5:', afterTwo, '/', afterFive)
+    await win.getByRole('tab', { name: 'Board' }).click()
+    await win.waitForTimeout(400)
+    // Typing a digit into a filter must not switch views.
+    await win.locator('.nexus-planning-board-search input').fill('3')
+    await win.waitForTimeout(400)
+    const stillBoard = await win.locator('[role="tab"][aria-selected="true"]').innerText()
+    console.log('DIGIT IN SEARCH KEPT VIEW:', stillBoard)
+    await win.locator('.nexus-planning-board-search input').fill('')
+  } catch (e) { console.log('board nav fail', String(e)) }
+
+  try {
   } catch (e) { console.log('drawer fail', String(e)) }
   // project detail
   try {

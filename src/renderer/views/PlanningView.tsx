@@ -19,6 +19,21 @@ import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
 import { WorkItemDrawer } from './planning/WorkItemDrawer'
 import './PlanningView.css'
 
+/** Left-to-right, matching the view switcher; the 1-5 shortcuts index into it. */
+const PLANNING_VIEWS = ['portfolio', 'today', 'board', 'milestones', 'decisions'] as const
+type PlanningWorkspaceView = (typeof PLANNING_VIEWS)[number]
+
+/** True when a keystroke belongs to whatever the user is typing into. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  )
+}
+
 export function PlanningView() {
   const { projects } = useNexus()
   const navigate = useNavigate()
@@ -36,6 +51,44 @@ export function PlanningView() {
   const ws = usePlanningWorkspace(projectId, navigate)
   const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
   const selectedProject = projects.find((project) => project.id === projectId)
+
+  // ?view= and ?item= are how the command palette lands somewhere specific.
+  // The item link waits for the project's work items to arrive, then opens the
+  // drawer once -- requestedItemId is cleared so reopening stays a user action.
+  const requestedView = searchParams.get('view')
+  const requestedItemId = searchParams.get('item')
+  const [openedItemId, setOpenedItemId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!requestedView) return
+    if (PLANNING_VIEWS.includes(requestedView as PlanningWorkspaceView)) {
+      ws.setWorkspaceView(requestedView as PlanningWorkspaceView)
+    }
+  }, [requestedView])
+
+  useEffect(() => {
+    if (!requestedItemId || openedItemId === requestedItemId) return
+    const item = ws.workItems.find((candidate) => candidate.id === requestedItemId)
+    if (!item) return
+    setOpenedItemId(requestedItemId)
+    ws.openWorkItem(item)
+  }, [requestedItemId, openedItemId, ws.workItems])
+
+  // 1-5 switch views, the way the tab row reads left to right. Ignored while a
+  // text field or an overlay has focus, so typing "3" into a search box does
+  // not throw the user onto another view.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const index = Number(event.key)
+      if (!Number.isInteger(index) || index < 1 || index > PLANNING_VIEWS.length) return
+      if (isTypingTarget(event.target) || document.querySelector('[role="dialog"]')) return
+      event.preventDefault()
+      ws.setWorkspaceView(PLANNING_VIEWS[index - 1])
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [ws.setWorkspaceView])
 
   return (
     <div className="nexus-planning-view">
@@ -183,46 +236,18 @@ export function PlanningView() {
           )}
 
           <div className="nexus-planning-view-switcher" role="tablist" aria-label="Planning view">
-            <button
-              role="tab"
-              aria-selected={ws.workspaceView === 'portfolio'}
-              className={ws.workspaceView === 'portfolio' ? 'active' : ''}
-              onClick={() => ws.setWorkspaceView('portfolio')}
-            >
-              Portfolio
-            </button>
-            <button
-              role="tab"
-              aria-selected={ws.workspaceView === 'today'}
-              className={ws.workspaceView === 'today' ? 'active' : ''}
-              onClick={() => ws.setWorkspaceView('today')}
-            >
-              Today
-            </button>
-            <button
-              role="tab"
-              aria-selected={ws.workspaceView === 'board'}
-              className={ws.workspaceView === 'board' ? 'active' : ''}
-              onClick={() => ws.setWorkspaceView('board')}
-            >
-              Board
-            </button>
-            <button
-              role="tab"
-              aria-selected={ws.workspaceView === 'milestones'}
-              className={ws.workspaceView === 'milestones' ? 'active' : ''}
-              onClick={() => ws.setWorkspaceView('milestones')}
-            >
-              Milestones
-            </button>
-            <button
-              role="tab"
-              aria-selected={ws.workspaceView === 'decisions'}
-              className={ws.workspaceView === 'decisions' ? 'active' : ''}
-              onClick={() => ws.setWorkspaceView('decisions')}
-            >
-              Decisions
-            </button>
+            {PLANNING_VIEWS.map((view, index) => (
+              <button
+                key={view}
+                role="tab"
+                aria-selected={ws.workspaceView === view}
+                className={ws.workspaceView === view ? 'active' : ''}
+                title={`${view} (${index + 1})`}
+                onClick={() => ws.setWorkspaceView(view)}
+              >
+                {view.charAt(0).toUpperCase() + view.slice(1)}
+              </button>
+            ))}
           </div>
 
           {ws.workspaceView === 'portfolio' ? (

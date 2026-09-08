@@ -1,16 +1,15 @@
 import type { PlanningPriority } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
   if (!ws.aiDraft) return null
   const aiDraft = ws.aiDraft
   return (
-    <div
+    <ModalBackdrop
       className="nexus-planning-modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) ws.closeAiDraft()
-      }}
+      onClose={ws.closeAiDraft}
+      canDismiss={!ws.busy}
     >
       <section
         className="nexus-planning-modal nexus-planning-ai-review"
@@ -140,6 +139,6 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
           </button>
         </footer>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }

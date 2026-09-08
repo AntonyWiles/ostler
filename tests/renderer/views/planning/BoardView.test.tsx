@@ -54,6 +54,13 @@ describe('BoardView WIP limits', () => {
       ])
     )
     return {
+      // BoardView reads these for its goal swimlanes; without them the
+      // component throws before rendering a single column.
+      goals: [],
+      goalIdForItem: () => null,
+      queuePositionOf: () => -1,
+      canStartAgent: () => false,
+      goalNames: new Map(),
       milestones: [],
       workItems: items,
       filteredWorkItems: items,

@@ -1,6 +1,7 @@
 import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { HarnessTask } from '@shared/nexus-api'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface AgentReportModalProps {
   task: HarnessTask
@@ -16,7 +17,7 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
   if (!report) return null
 
   return (
-    <div className="nexus-project-detail-modal-backdrop" role="presentation">
+    <ModalBackdrop className="nexus-project-detail-modal-backdrop" onClose={onClose}>
       <section
         className="nexus-project-detail-modal nexus-agent-report-modal"
         role="dialog"
@@ -89,6 +90,6 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
           </button>
         </div>
       </section>
-    </div>
+    </ModalBackdrop>
   )
 }

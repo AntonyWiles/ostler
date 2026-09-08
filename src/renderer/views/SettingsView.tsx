@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import './SettingsView.css'
 import type {
   WatchedProject,
@@ -23,13 +24,30 @@ import {
   WatcherSettingsPanel
 } from './settings/SettingsPanels'
 import { ProjectHarnessSettings } from './settings/ProjectHarnessSettings'
+import { ModalBackdrop } from '../components/ModalBackdrop'
 
-type TabId =
-  'projects' | 'ai' | 'watcher' | 'harness' | 'notifications' | 'git' | 'database' | 'about'
+const SETTINGS_TABS = [
+  'projects',
+  'ai',
+  'watcher',
+  'harness',
+  'notifications',
+  'git',
+  'database',
+  'about'
+] as const
+
+type TabId = (typeof SETTINGS_TABS)[number]
 
 export function SettingsView() {
   const { projects, refreshProjects } = useNexus()
-  const [activeTab, setActiveTab] = useState<TabId>('projects')
+  const [searchParams] = useSearchParams()
+  // ?tab= lets the command palette land directly on a settings pane instead of
+  // opening Settings and leaving the user to find the tab.
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    const requested = searchParams.get('tab')
+    return SETTINGS_TABS.includes(requested as TabId) ? (requested as TabId) : 'projects'
+  })
   const [config, setConfig] = useState<NexusConfig | null>(null)
   const [editingProject, setEditingProject] = useState<string | null>(null)
   const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
@@ -228,18 +246,7 @@ export function SettingsView() {
       </header>
 
       <nav className="nexus-settings-tabs">
-        {(
-          [
-            'projects',
-            'ai',
-            'watcher',
-            'harness',
-            'notifications',
-            'git',
-            'database',
-            'about'
-          ] as TabId[]
-        ).map((tab) => (
+        {SETTINGS_TABS.map((tab) => (
           <button
             key={tab}
             className={`nexus-settings-tab ${activeTab === tab ? 'active' : ''}`}
@@ -556,7 +563,11 @@ export function SettingsView() {
       </main>
 
       {pendingProjectPath && (
-        <div className="nexus-settings-modal-backdrop">
+        <ModalBackdrop
+          className="nexus-settings-modal-backdrop"
+          onClose={cancelAddProject}
+          canDismiss={!isAddingProject}
+        >
           <div
             className="nexus-settings-modal"
             role="dialog"
@@ -597,7 +608,7 @@ export function SettingsView() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalBackdrop>
       )}
     </div>
   )
