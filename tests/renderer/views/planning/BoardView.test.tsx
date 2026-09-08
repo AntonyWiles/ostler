@@ -60,6 +60,8 @@ describe('BoardView WIP limits', () => {
       goalIdForItem: () => null,
       queuePositionOf: () => -1,
       canStartAgent: () => false,
+      unmetDependencies: () => [],
+      openBlockersByWorkItem: new Map(),
       goalNames: new Map(),
       milestones: [],
       workItems: items,

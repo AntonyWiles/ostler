@@ -3,6 +3,7 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import { execFileSync } from 'child_process'
 import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 
@@ -19,6 +20,16 @@ test('capture ui', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-audit-'))
   const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-audit-proj-'))
   fs.writeFileSync(path.join(projectDir, 'README.md'), '# demo\n')
+  // A real repo with a commit and a dirty tree, so the project header's branch,
+  // working-tree counts and last-commit age are exercised rather than skipped.
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: projectDir, stdio: 'pipe' })
+  git('init', '-b', 'main')
+  git('config', 'user.email', 'audit@example.invalid')
+  git('config', 'user.name', 'UI Audit')
+  git('add', 'README.md')
+  git('commit', '-m', 'Initial commit')
+  fs.writeFileSync(path.join(projectDir, 'README.md'), '# demo\nedited\n')
+  fs.writeFileSync(path.join(projectDir, 'scratch.txt'), 'untracked\n')
   const project: WatchedProject = {
     id: 'audit-project', name: 'Nexus Dashboard', path: projectDir, color: '#8b5cf6',
     enabled: true, customIgnorePatterns: [], notes: '', tags: ['app'], addedAt: Date.now(),
@@ -63,11 +74,27 @@ test('capture ui', async () => {
       ['Milestone rollup metrics', 'ready', 'medium'],
       ['Sidebar project grouping', 'backlog', 'low']
     ]
+    const created: Array<{ id: string; title: string }> = []
     for (const [title, status, priority] of rows) {
-      await api.createPlanningWorkItem(pid, {
+      const result = await api.createPlanningWorkItem(pid, {
         title, description: 'Seeded for UI audit review of layout density.',
         milestoneId: mid, status: status as never, priority: priority as never,
         acceptanceCriteria: ['Behaviour verified', 'Tests updated'], labels: ['harness']
+      })
+      if (result.ok) created.push({ id: result.value.id, title: result.value.title })
+    }
+    // Lane C signals need something to report: an item waiting on two others
+    // (one still open), and one with an overdue target date.
+    const waiter = created.find((c) => c.title === 'Persist agent transcripts')
+    const done = created.find((c) => c.title === 'Add commit workflow for agent workspaces')
+    const openDep = created.find((c) => c.title === 'Harness token rotation')
+    if (waiter && done && openDep) {
+      await api.updatePlanningWorkItem(waiter.id, { dependencyIds: [done.id, openDep.id] })
+    }
+    const overdue = created.find((c) => c.title === 'Drift overview accuracy')
+    if (overdue) {
+      await api.updatePlanningWorkItem(overdue.id, {
+        targetDate: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10)
       })
     }
   })
@@ -76,6 +103,9 @@ test('capture ui', async () => {
   await win.waitForTimeout(3000)
 
   const shot = async (name: string) => { await win.screenshot({ path: path.join(shots, name + '.png') }) }
+
+  const statusbar = await win.locator('.nexus-statusbar').innerText()
+  console.log('STATUS BAR:', JSON.stringify(statusbar))
 
   await shot('01-planning-default')
   for (const tab of ['Portfolio', 'Today', 'Board', 'Milestones', 'Decisions']) {
@@ -122,6 +152,8 @@ test('capture ui', async () => {
     await win.keyboard.press('j')
     await win.keyboard.press('l')
     await win.waitForTimeout(400)
+    const signals = await win.locator('.nexus-planning-card-signals').allInnerTexts()
+    console.log('CARD SIGNALS:', JSON.stringify(signals))
     const focusedTitle = await win.locator('.nexus-planning-card--focused h3').innerText()
     console.log('BOARD FOCUS AFTER j j l:', focusedTitle)
     await shot('09-board-keyboard-focus')
@@ -144,21 +176,21 @@ test('capture ui', async () => {
     await win.locator('.nexus-planning-board-search input').fill('')
   } catch (e) { console.log('board nav fail', String(e)) }
 
-  try {
-  } catch (e) { console.log('drawer fail', String(e)) }
-  // project detail
+  // Project detail
   try {
     await win.getByRole('link', { name: /Nexus Dashboard/ }).click()
     await win.waitForTimeout(2500)
     await shot('04-project-detail')
-    const tabs = await win.locator('.nexus-project-tabs button, [role="tab"]').allInnerTexts()
+    const header = await win.locator('.nexus-project-header').innerText()
+    console.log('PROJECT HEADER:', JSON.stringify(header))
+    const tabs = await win.locator('.nexus-project-detail-tabs button').allInnerTexts()
     console.log('PROJECT TABS:', JSON.stringify(tabs))
     for (const t of tabs.slice(0, 8)) {
       try {
         await win.getByRole('button', { name: t, exact: true }).first().click()
         await win.waitForTimeout(1200)
         await shot('05-project-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
-      } catch { /* ignore */ }
+      } catch { console.log("tab shot skipped", t) }
     }
   } catch (e) { console.log('project fail', String(e)) }
   // settings

@@ -104,7 +104,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     sessionDiffLoading,
     setSessionDiffLoading,
     handoffCopied,
-    setHandoffCopied
+    setHandoffCopied,
+    openBlockers,
+    setOpenBlockers
   } = harness
   const {
     selectedBoardPresetId,
@@ -243,6 +245,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setBoardPresets([])
       setSelectedBoardPresetId('')
       setHarnessState(null)
+      setOpenBlockers([])
       return
     }
     setLoading(true)
@@ -255,7 +258,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         decisionResult,
         wipLimitResult,
         boardPresetResult,
-        harnessResult
+        harnessResult,
+        blockerResult
       ] = await Promise.all([
         window.nexusAPI.getPlanningGoals(projectId),
         window.nexusAPI.getPlanningMilestones(projectId),
@@ -263,7 +267,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         window.nexusAPI.getPlanningDecisions(projectId),
         window.nexusAPI.getPlanningWipLimits(projectId),
         window.nexusAPI.getPlanningBoardPresets(projectId),
-        window.nexusAPI.getHarnessState(projectId)
+        window.nexusAPI.getHarnessState(projectId),
+        window.nexusAPI.listOpenBlockers(projectId)
       ])
       assertResult(goalResult)
       assertResult(milestoneResult)
@@ -287,6 +292,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setBoardPresets(boardPresetResult.ok ? boardPresetResult.value : [])
       setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
       setHarnessState(harnessResult.ok ? harnessResult.value : null)
+      setOpenBlockers(blockerResult.ok ? blockerResult.value : [])
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
     } finally {
@@ -456,10 +462,28 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   )
 
   const dependenciesComplete = (item: PlanningWorkItem) =>
-    item.dependencyIds.every((dependencyId) => {
-      const dependency = workItemsById.get(dependencyId)
-      return dependency ? projectedStatus(dependency) === 'done' : false
-    })
+    unmetDependencies(item).length === 0
+
+  /**
+   * The dependencies still standing between this item and being startable.
+   * Board cards report the count and name them on hover, rather than the old
+   * "3 dependencies" -- which never said whether any of them were outstanding.
+   */
+  const unmetDependencies = (item: PlanningWorkItem): PlanningWorkItem[] =>
+    item.dependencyIds
+      .map((dependencyId) => workItemsById.get(dependencyId))
+      .filter(
+        (dependency): dependency is PlanningWorkItem =>
+          dependency !== undefined && projectedStatus(dependency) !== 'done'
+      )
+
+  const openBlockersByWorkItem = new Map<string, number>()
+  for (const blocker of openBlockers) {
+    openBlockersByWorkItem.set(
+      blocker.workItemId,
+      (openBlockersByWorkItem.get(blocker.workItemId) ?? 0) + 1
+    )
+  }
 
   const resetCreateForm = () => {
     setGoalTitle('')
@@ -1655,6 +1679,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     filteredWorkItems,
     itemsByStatus,
     dependenciesComplete,
+    unmetDependencies,
+    openBlockersByWorkItem,
     closeCreate,
     openWorkItemCreate,
     openWorkItem,

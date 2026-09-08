@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useProjectDetailData } from '../hooks/useProjectDetailData'
 import { CodeWorkspaceRoot, ProjectDetailTab } from './project-detail/types'
 import { ProjectDetailTabsNav } from './project-detail/ProjectDetailTabsNav'
+import { ProjectDetailHeader } from './project-detail/ProjectDetailHeader'
 import { OverviewPanel, OverviewRightColumn } from './project-detail/OverviewPanel'
 import { CodePanel } from './project-detail/CodePanel'
 import './ProjectDetailView.css'
@@ -164,7 +165,14 @@ export function ProjectDetailView() {
 
   return (
     <div className="nexus-project-detail">
-      <ProjectDetailTabsNav activeTab={activeTab} selectTab={selectTab} />
+      <div className="nexus-project-detail-bar">
+        <ProjectDetailHeader
+          project={project}
+          gitState={gitState}
+          harnessState={harnessState}
+        />
+        <ProjectDetailTabsNav activeTab={activeTab} selectTab={selectTab} />
+      </div>
 
       <div className={`nexus-project-detail-grid nexus-project-detail-grid--${activeTab}`}>
         {activeTab === 'overview' && (

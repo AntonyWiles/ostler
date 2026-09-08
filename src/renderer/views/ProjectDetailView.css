@@ -18,18 +18,118 @@
   color: var(--text-secondary, #a0a0a0);
 }
 
+/* Identity and tabs share one band. The tab row alone was two buttons on an
+   otherwise empty strip, and the header had nowhere to live. */
+.nexus-project-detail-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-color, #333);
+  background-color: var(--bg-primary, #1e1e1e);
+}
+
+.nexus-project-header {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--font-md);
+}
+
+.nexus-project-header-dot {
+  width: 4px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+}
+
+.nexus-project-header-name {
+  margin: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-project-header-branch {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-family: monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-project-header-clean,
+.nexus-project-header-commit {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.nexus-project-header-tree {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-3);
+  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.nexus-project-header-tree .is-staged {
+  color: var(--color-success);
+}
+.nexus-project-header-tree .is-modified {
+  color: var(--color-warning);
+}
+.nexus-project-header-tree .is-untracked {
+  color: var(--color-text-muted);
+}
+.nexus-project-header-tree .is-conflicted {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.nexus-project-header-spacer {
+  flex: 1 1 auto;
+}
+
+.nexus-project-header-badge {
+  flex: 0 0 auto;
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nexus-project-header-badge.is-active {
+  color: #c4b5fd;
+  background: rgb(139 92 246 / 18%);
+}
+.nexus-project-header-badge.is-review {
+  color: #86efac;
+  background: rgb(34 197 94 / 18%);
+}
+.nexus-project-header-badge.is-question {
+  color: #fde68a;
+  background: rgb(250 204 21 / 18%);
+}
+
 .nexus-project-detail-tabs {
   align-items: center;
   box-sizing: border-box;
   display: flex;
+  flex: 0 0 auto;
   gap: var(--space-1);
-  margin: 0 0 var(--space-3);
   overflow-x: auto;
-  border-bottom: 1px solid var(--border-color, #333);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background-color: var(--bg-primary, #1e1e1e);
 }
 
 .nexus-project-detail-tabs button {

@@ -20,6 +20,12 @@ export function PlanningCard({
   const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
   const queuePosition = ws.queuePositionOf(item)
   const aged = isAgedInColumn(changedAt, Date.now())
+  const unmet = ws.unmetDependencies(item)
+  const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
+  const overdue =
+    item.targetDate !== null &&
+    ws.projectedStatus(item) !== 'done' &&
+    new Date(item.targetDate).getTime() < Date.now()
 
   // Keep the keyboard cursor on screen: columns scroll independently, so a
   // card reached with j/k can otherwise land below the fold.
@@ -141,13 +147,35 @@ export function PlanningCard({
       )}
       {item.autoQueue && <div className="nexus-auto-queue-badge">↻ Auto-continue</div>}
       {item.description && <p>{item.description}</p>}
-      {(item.targetDate || item.dependencyIds.length > 0) && (
+      {(item.targetDate || item.dependencyIds.length > 0 || blockerCount > 0) && (
         <div className="nexus-planning-card-signals">
-          {item.targetDate && <span>Due {item.targetDate}</span>}
+          {item.targetDate && (
+            <span
+              className={overdue ? 'is-overdue' : undefined}
+              title={overdue ? `Target date passed (${item.targetDate})` : `Due ${item.targetDate}`}
+            >
+              {overdue ? '⚠ ' : ''}Due {item.targetDate}
+            </span>
+          )}
+          {/* "3 dependencies" never said whether any were outstanding, which is
+              the only thing a board reader needs from it. */}
           {item.dependencyIds.length > 0 && (
-            <span>
-              {item.dependencyIds.length}{' '}
-              {item.dependencyIds.length === 1 ? 'dependency' : 'dependencies'}
+            <span
+              className={unmet.length > 0 ? 'is-blocked' : 'is-clear'}
+              title={
+                unmet.length > 0
+                  ? `Waiting on: ${unmet.map((dependency) => dependency.title).join(', ')}`
+                  : `All ${item.dependencyIds.length} dependencies are done`
+              }
+            >
+              {unmet.length > 0
+                ? `${unmet.length} of ${item.dependencyIds.length} deps open`
+                : `deps clear`}
+            </span>
+          )}
+          {blockerCount > 0 && (
+            <span className="is-blocked" title="Open blockers reported against this item">
+              ⚑ {blockerCount} blocker{blockerCount === 1 ? '' : 's'}
             </span>
           )}
         </div>
