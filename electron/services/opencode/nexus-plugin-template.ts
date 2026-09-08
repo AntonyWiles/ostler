@@ -185,3 +185,42 @@ export default tool({
 });
 `
 }
+
+/** Vendored template for the agent's required structured completion report. */
+export function generateNexusCompleteTaskToolTs(
+  bridgePort: number,
+  bridgeSecret: string,
+  sessionId: string,
+  projectId: string
+): string {
+  return `
+import { tool } from "@opencode-ai/plugin";
+
+export default tool({
+  description: "Submit the required final Nexus completion report after all work and commits are complete.",
+  args: {
+    summary: { type: "string", description: "Concise summary of the completed work." },
+    filesChanged: { type: "array", items: { type: "string" }, description: "Relative project files changed; use an empty list for no code changes." },
+    verification: { type: "string", description: "Verification run, or Not run with the reason." },
+    blockers: { type: "string", description: "Remaining blocker or unfinished work, or None." }
+  },
+  async execute(args) {
+    const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
+    const bridgeSecret = process.env.NEXUS_BRIDGE_SECRET || ${JSON.stringify(bridgeSecret)};
+    const sessionId = process.env.NEXUS_SESSION_ID || ${JSON.stringify(sessionId)};
+    const projectId = process.env.NEXUS_PROJECT_ID || ${JSON.stringify(projectId)};
+    try {
+      const res = await fetch("http://127.0.0.1:" + bridgePort + "/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
+        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers })
+      });
+      if (!res.ok) return "Error submitting completion report: HTTP " + res.status;
+      return "Nexus completion report submitted.";
+    } catch (error) {
+      return "Error submitting completion report: " + (error instanceof Error ? error.message : String(error));
+    }
+  }
+});
+`
+}

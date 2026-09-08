@@ -38,7 +38,8 @@ import {
 import { logAiCall } from './ai-call-logger'
 import {
   generateNexusPluginJs,
-  generateNexusAskQuestionToolTs
+  generateNexusAskQuestionToolTs,
+  generateNexusCompleteTaskToolTs
 } from './opencode/nexus-plugin-template'
 
 /**
@@ -351,6 +352,12 @@ interface RunningEmbeddedSession {
     outputTokens?: number
     totalTokens?: number
   }
+  completionReport?: {
+    summary: string
+    filesChanged: string[]
+    verification: string
+    blockers: string
+  }
 }
 
 interface PendingQuestion {
@@ -367,7 +374,7 @@ function buildTaskPrompt(task: HarnessTask): string {
     '',
     'This is a Nexus-embedded agent session. Work the task to completion inside this workspace, committing your changes as you go.',
     'If you encounter an ambiguity or require a human decision, use the `nexus_ask_question` tool to ask the user and receive their answer before proceeding.',
-    'Before you finish, send one concise completion report as your final response (maximum 6 bullets). It must state: (1) tools or commands you actually ran; (2) files/code changed and what changed, or “No code changes” with the reason; (3) verification run, or “Not run” with the reason; and (4) any blocker or unfinished work, if applicable. Do not omit a category.',
+    'After committing your work, call nexus_complete_task as your final action with a concise summary, changed files, verification, and blockers. Do not finish without calling it.',
     'Once you have sent that report and committed your changes, stop making further tool calls.'
   ]
     .filter(Boolean)
@@ -733,6 +740,32 @@ export class OpenCodeRunnerService {
       return
     }
 
+    if (url.pathname === '/complete') {
+      const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
+      const filesChanged = Array.isArray(body.filesChanged)
+        ? body.filesChanged.filter(
+            (file): file is string => typeof file === 'string' && file.trim().length > 0
+          )
+        : []
+      const verification = typeof body.verification === 'string' ? body.verification.trim() : ''
+      const blockers = typeof body.blockers === 'string' ? body.blockers.trim() : ''
+      if (!summary || !verification || !blockers) {
+        res.writeHead(400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok: false, error: 'summary, verification, and blockers are required' }))
+        return
+      }
+      running.completionReport = { summary, filesChanged, verification, blockers }
+      this.log(`${sessionId}: structured completion report received`)
+      this.recordTranscript(sessionId, {
+        role: 'assistant',
+        content: `[Structured completion] ${summary}\nVerification: ${verification}\nBlockers: ${blockers}`,
+        timestamp: new Date().toISOString()
+      })
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
     if (url.pathname === '/security-violation') {
       const tool = String(body.tool ?? 'unknown')
       const targetPath = String(body.targetPath ?? 'unknown')
@@ -904,6 +937,7 @@ export class OpenCodeRunnerService {
       writeFileSync(pluginFile, pluginContent, 'utf8')
 
       const toolFile = path.join(toolsDir, 'nexus_ask_question.ts')
+      const completionToolFile = path.join(toolsDir, 'nexus_complete_task.ts')
       const toolContent = generateNexusAskQuestionToolTs(
         bridgePort,
         bridgeSecret,
@@ -911,6 +945,11 @@ export class OpenCodeRunnerService {
         project.id
       )
       writeFileSync(toolFile, toolContent, 'utf8')
+      writeFileSync(
+        completionToolFile,
+        generateNexusCompleteTaskToolTs(bridgePort, bridgeSecret, session.id, project.id),
+        'utf8'
+      )
 
       const opencodeConfig: Record<string, unknown> = {
         plugin: [pluginFile.replace(/\\/g, '/')]
@@ -1301,14 +1340,20 @@ export class OpenCodeRunnerService {
           .filter(Boolean)
       )
     ]
+    const structured = running.completionReport
     return {
-      filesChanged,
+      filesChanged: structured?.filesChanged.length ? structured.filesChanged : filesChanged,
       toolsRun,
       summary:
-        finalResponse?.slice(0, 2000) ??
-        'Required completion report was not captured from the embedded agent. Review the session transcript before accepting this workspace.',
+        structured
+          ? `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
+              0,
+              2000
+            )
+          : finalResponse?.slice(0, 2000) ??
+            'Required completion report was not captured from the embedded agent. Review the session transcript before accepting this workspace.',
       submittedAt: new Date().toISOString(),
-      missing: !finalResponse
+      missing: !structured && !finalResponse
     }
   }
 

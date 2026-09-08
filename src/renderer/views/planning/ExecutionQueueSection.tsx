@@ -73,7 +73,7 @@ export function ExecutionQueueSection({
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
-  const executionFilter = useSearchFilter({ stage: 'all', priority: 'all' })
+  const executionFilter = useSearchFilter({ stage: 'all', priority: 'all', completed: 'hidden' })
   const harnessTaskQuery = executionFilter.query
   const setHarnessTaskQuery = executionFilter.setQuery
   const harnessTaskFilter = executionFilter.filters.stage as HarnessTaskStage | 'all'
@@ -82,6 +82,16 @@ export function ExecutionQueueSection({
   const harnessTaskPriorityFilter = executionFilter.filters.priority as PlanningPriority | 'all'
   const setHarnessTaskPriorityFilter = (value: PlanningPriority | 'all') =>
     executionFilter.setFilterValue('priority', value)
+  const includeCompleted = executionFilter.filters.completed === 'shown'
+  const setIncludeCompleted = (value: boolean) =>
+    executionFilter.setFilterValue('completed', value ? 'shown' : 'hidden')
+  /**
+   * Finished work is history, not queue: it accumulates forever and pushed the
+   * rows you can still act on down the list. Selecting the Complete stage
+   * explicitly is itself a request to see them, so the default only applies
+   * while some other stage is selected.
+   */
+  const hideCompleted = !includeCompleted && harnessTaskFilter !== 'complete'
   const [draggedHarnessTaskId, setDraggedHarnessTaskId] = useState<string | null>(null)
   const [autoDispatchConfig, setAutoDispatchConfig] = useState<ProjectAutoDispatchConfig | null>(
     null
@@ -154,11 +164,16 @@ Execution records stay in history and linked project work returns to Ready, so e
     await persistHarnessQueueOrder(orderedTaskIds)
   }
 
+  const completedTaskCount = harnessState.taskQueue.filter(
+    (task) => getHarnessTaskStage(task) === 'complete'
+  ).length
+
   const harnessTaskCounts = new Map(
     HARNESS_TASK_FILTERS.map(({ value }) => [
       value,
       value === 'all'
-        ? (harnessState.taskQueue.length ?? 0)
+        ? // The "Open" chip counts what selecting it would actually show.
+          (harnessState.taskQueue.length ?? 0) - (hideCompleted ? completedTaskCount : 0)
         : (harnessState.taskQueue.filter((task) => getHarnessTaskStage(task) === value).length ?? 0)
     ])
   )
@@ -181,6 +196,7 @@ Execution records stay in history and linked project work returns to Ready, so e
     )
     const priority = linkedWork?.priority ?? task.priority
     return (
+      !(hideCompleted && getHarnessTaskStage(task) === 'complete') &&
       (harnessTaskFilter === 'all' || getHarnessTaskStage(task) === harnessTaskFilter) &&
       (harnessTaskPriorityFilter === 'all' || priority === harnessTaskPriorityFilter) &&
       (!query ||
@@ -247,6 +263,17 @@ Execution records stay in history and linked project work returns to Ready, so e
           <option value="medium">Medium</option>
           <option value="low">Low</option>
         </select>
+        <label
+          className="nexus-execution-queue-completed-toggle"
+          title="Completed tasks are hidden by default so the queue shows work you can still act on."
+        >
+          <input
+            type="checkbox"
+            checked={includeCompleted}
+            onChange={(event) => setIncludeCompleted(event.target.checked)}
+          />
+          <span>Include completed{completedTaskCount > 0 ? ` (${completedTaskCount})` : ''}</span>
+        </label>
         <span>
           Showing {filteredHarnessTasks.length} of {harnessState.taskQueue.length}
         </span>
@@ -639,7 +666,13 @@ Execution records stay in history and linked project work returns to Ready, so e
         <div className="nexus-execution-queue-empty">
           {harnessState.taskQueue.length === 0
             ? 'The execution queue is empty. Queue a Ready project task above or add a one-off task below.'
-            : 'No execution tasks match the current filters.'}
+            : hideCompleted && completedTaskCount === harnessState.taskQueue.length
+              ? // Otherwise "nothing matches your filters" reads as a bug when
+                // the user set no filters and the queue is simply all done.
+                `Nothing left to run. ${completedTaskCount} completed ` +
+                `${completedTaskCount === 1 ? 'task is' : 'tasks are'} hidden — ` +
+                'tick "Include completed" to see them.'
+              : 'No execution tasks match the current filters.'}
         </div>
       )}
 

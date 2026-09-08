@@ -1330,6 +1330,26 @@
   min-width: 130px;
 }
 
+.nexus-execution-queue-completed-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* The toolbar's shared input rule stretches every field to 160px; a checkbox
+   is not a field. */
+.nexus-execution-queue-completed-toggle input[type='checkbox'] {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
 .nexus-execution-queue-toolbar span {
   color: var(--text-secondary, #94a3b8);
   font-size: 0.75rem;
