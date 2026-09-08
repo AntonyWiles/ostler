@@ -44,3 +44,6 @@ logs/
 
 # Screenshots produced by tools/window-screenshot are local artifacts.
 tools/window-screenshot/*.png
+
+# Screenshots produced by tests/e2e/uiaudit.spec.ts during UI density work.
+ui-audit-shots/

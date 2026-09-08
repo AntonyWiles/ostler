@@ -81,13 +81,8 @@ export function PortfolioView({ projects }: { projects: WatchedProject[] }) {
     )
   return (
     <section className="nexus-planning-milestones-view" aria-label="Cross-project portfolio">
-      <header>
-        <div>
-          <span className="nexus-planning-eyebrow">PORTFOLIO</span>
-          <h2>Cross-project portfolio</h2>
-          <p>Read-only aggregation of deterministic planning and harness evidence.</p>
-        </div>
-      </header>
+      {/* No title banner: the view switcher already says Portfolio, and the
+          static caption cost ~70px of every screen to repeat it. */}
       <section className="nexus-planning-summary" aria-label="Portfolio summary">
         <div>
           <span>Projects</span>

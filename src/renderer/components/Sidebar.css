@@ -1,7 +1,8 @@
 .nexus-sidebar {
   display: flex;
   flex-direction: column;
-  width: 240px;
+  width: 176px;
+  flex: 0 0 auto;
   background-color: var(--bg-sidebar, #1e1e1e);
   color: var(--text-primary, #e0e0e0);
   border-right: 1px solid var(--border-color, #333);
@@ -11,27 +12,28 @@
 }
 
 .nexus-sidebar.collapsed {
-  width: 60px;
+  width: 40px;
 }
 
 .nexus-sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px;
-  height: 60px;
+  padding: var(--space-2) var(--space-4);
+  height: 32px;
 }
 
 .nexus-sidebar-logo {
-  font-size: 1.2rem;
+  font-size: var(--font-md);
   font-weight: bold;
+  letter-spacing: 0.1em;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .logo-icon {
-  font-size: 1.5rem;
+  font-size: var(--font-lg);
 }
 
 .nexus-sidebar-toggle {
@@ -39,22 +41,25 @@
   border: none;
   color: inherit;
   cursor: pointer;
-  padding: 4px;
+  padding: 0 var(--space-1);
+  font-size: var(--font-sm);
 }
 
 .nexus-sidebar-nav {
   display: flex;
   flex-direction: column;
-  padding: 8px 0;
+  padding: var(--space-1) 0;
 }
 
 .nexus-sidebar-link {
   display: flex;
   align-items: center;
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   text-decoration: none;
   color: inherit;
-  gap: 12px;
+  gap: var(--space-3);
+  font-size: var(--font-lg);
+  border-left: 3px solid transparent;
   transition: background-color 0.2s;
 }
 
@@ -64,19 +69,19 @@
 
 .nexus-sidebar-link.active {
   background-color: var(--bg-active, #3d3d3d);
-  border-left: 3px solid var(--accent-color, #007acc);
+  border-left-color: var(--accent-color, #007acc);
 }
 
 .nexus-sidebar-link .icon {
-  font-size: 1.2rem;
-  min-width: 24px;
+  font-size: var(--font-lg);
+  min-width: 14px;
   text-align: center;
 }
 
 .nexus-sidebar-divider {
   height: 1px;
   background-color: var(--border-color, #333);
-  margin: 8px 0;
+  margin: var(--space-1) 0;
 }
 
 .nexus-sidebar-projects {
@@ -84,10 +89,11 @@
 }
 
 .projects-title {
-  font-size: 0.8rem;
+  font-size: var(--font-xs);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  padding: 8px 16px;
-  color: var(--text-secondary, #999);
+  padding: var(--space-1) var(--space-4);
+  color: var(--text-muted, #999);
   margin: 0;
 }
 
@@ -98,15 +104,16 @@
 }
 
 .project-link {
-  padding: 8px 16px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--font-md);
 }
 
 .project-color {
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  min-width: 10px;
+  min-width: 7px;
 }
 
 .project-name {
@@ -116,20 +123,21 @@
 }
 
 .nexus-sidebar-footer {
-  padding: 16px;
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--border-color, #333);
 }
 
 .watcher-status {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+  color: var(--text-secondary, #999);
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
 }
 

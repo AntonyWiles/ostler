@@ -9,12 +9,12 @@
   color: var(--text-primary, #e0e0e0);
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 18px 20px;
+  padding: var(--space-3) var(--space-4);
   container: project-detail / inline-size;
 }
 
 .nexus-project-detail-loading {
-  padding: 18px 20px;
+  padding: var(--space-3) var(--space-4);
   color: var(--text-secondary, #a0a0a0);
 }
 
@@ -22,9 +22,8 @@
   align-items: center;
   box-sizing: border-box;
   display: flex;
-  gap: 4px;
-  margin: 0 0 20px;
-  min-height: 45px;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
   overflow-x: auto;
   border-bottom: 1px solid var(--border-color, #333);
   position: sticky;
@@ -42,7 +41,7 @@
   cursor: pointer;
   font: inherit;
   font-weight: 600;
-  padding: 10px 14px;
+  padding: var(--space-2) var(--space-6);
   white-space: nowrap;
 }
 
@@ -59,7 +58,7 @@
 .nexus-project-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-4);
   min-width: 0;
   width: 100%;
 }

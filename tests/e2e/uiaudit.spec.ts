@@ -1,0 +1,123 @@
+import { test } from '@playwright/test'
+import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { createRequire } from 'module'
+import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+
+const moduleRequire = createRequire(__filename)
+const root = path.resolve(__dirname, '../..')
+const shots = path.join(root, 'ui-audit-shots')
+
+let app: ElectronApplication
+let win: Page
+
+test('capture ui', async () => {
+  test.setTimeout(180_000)
+  fs.mkdirSync(shots, { recursive: true })
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-audit-'))
+  const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-audit-proj-'))
+  fs.writeFileSync(path.join(projectDir, 'README.md'), '# demo\n')
+  const project: WatchedProject = {
+    id: 'audit-project', name: 'Nexus Dashboard', path: projectDir, color: '#8b5cf6',
+    enabled: true, customIgnorePatterns: [], notes: '', tags: ['app'], addedAt: Date.now(),
+    lastActivity: Date.now(), harnessToken: 'audit-token'
+  }
+  const project2: WatchedProject = {
+    ...project, id: 'audit-project-2', name: 'Harbor Relay', color: '#06b6d4', harnessToken: 't2'
+  }
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
+    ...DEFAULT_CONFIG, projects: [project, project2],
+    harness: { ...DEFAULT_CONFIG.harness, port: 41999 }
+  }, null, 2))
+  const env = { ...process.env }
+  delete env.ELECTRON_RUN_AS_NODE
+  app = await electron.launch({
+    executablePath: moduleRequire('electron') as string,
+    args: [root],
+    env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
+  })
+  win = await app.firstWindow()
+  await win.setViewportSize({ width: 1600, height: 1000 })
+  await win.waitForLoadState('domcontentloaded')
+  await win.waitForTimeout(3000)
+
+  // Seed planning data
+  await win.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const pid = 'audit-project'
+    const g = await api.createPlanningGoal(pid, { title: 'Ship v1 of the harness', outcome: 'Agents run unattended end to end' })
+    const goalId = g.ok ? g.value.id : null
+    const m = await api.createPlanningMilestone(pid, { name: 'Queue reliability', outcome: 'No stuck tasks', goalId, targetDate: new Date(Date.now() + 12*864e5).toISOString() })
+    const mid = m.ok ? m.value.id : null
+    const rows: Array<[string, string, string]> = [
+      ['Fix worktree cleanup race', 'active', 'high'],
+      ['Derive runnable queue once', 'review', 'high'],
+      ['Persist agent transcripts', 'ready', 'medium'],
+      ['Add commit workflow for agent workspaces', 'done', 'medium'],
+      ['Harness token rotation', 'blocked', 'high'],
+      ['Reduce planning board re-renders', 'ready', 'low'],
+      ['Session review keyboard shortcuts', 'backlog', 'low'],
+      ['Drift overview accuracy', 'active', 'medium'],
+      ['Milestone rollup metrics', 'ready', 'medium'],
+      ['Sidebar project grouping', 'backlog', 'low']
+    ]
+    for (const [title, status, priority] of rows) {
+      await api.createPlanningWorkItem(pid, {
+        title, description: 'Seeded for UI audit review of layout density.',
+        milestoneId: mid, status: status as never, priority: priority as never,
+        acceptanceCriteria: ['Behaviour verified', 'Tests updated'], labels: ['harness']
+      })
+    }
+  })
+  await win.waitForTimeout(1500)
+  await win.reload()
+  await win.waitForTimeout(3000)
+
+  const shot = async (name: string) => { await win.screenshot({ path: path.join(shots, name + '.png') }) }
+
+  await shot('01-planning-default')
+  for (const tab of ['Portfolio', 'Today', 'Board', 'Milestones', 'Decisions']) {
+    try {
+      await win.getByRole('tab', { name: tab }).click()
+      await win.waitForTimeout(900)
+      await shot('02-' + tab.toLowerCase())
+    } catch (e) { console.log('tab fail', tab, String(e)) }
+  }
+  // work item drawer
+  try {
+    await win.getByRole('tab', { name: 'Board' }).click()
+    await win.waitForTimeout(600)
+    await win.getByText('Fix worktree cleanup race').first().click()
+    await win.waitForTimeout(1200)
+    await shot('03-workitem-drawer')
+    await win.getByRole('button', { name: 'Cancel' }).first().click()
+    await win.waitForTimeout(600)
+  } catch (e) { console.log('drawer fail', String(e)) }
+  // project detail
+  try {
+    await win.getByRole('link', { name: /Nexus Dashboard/ }).click()
+    await win.waitForTimeout(2500)
+    await shot('04-project-detail')
+    const tabs = await win.locator('.nexus-project-tabs button, [role="tab"]').allInnerTexts()
+    console.log('PROJECT TABS:', JSON.stringify(tabs))
+    for (const t of tabs.slice(0, 8)) {
+      try {
+        await win.getByRole('button', { name: t, exact: true }).first().click()
+        await win.waitForTimeout(1200)
+        await shot('05-project-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
+      } catch { /* ignore */ }
+    }
+  } catch (e) { console.log('project fail', String(e)) }
+  // settings
+  try {
+    await win.getByRole('link', { name: 'Settings' }).click()
+    await win.waitForTimeout(1200)
+    await shot('06-settings')
+  } catch (e) { console.log('settings fail', String(e)) }
+
+  await app.close()
+  fs.rmSync(dataDir, { recursive: true, force: true })
+  fs.rmSync(projectDir, { recursive: true, force: true })
+})

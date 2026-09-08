@@ -64,6 +64,14 @@ export function PlanningCard({
             {item.taskCode}
           </span>
         )}
+        {/* Age rides in the meta row rather than owning a line of its own: it is
+            one short token, and a dedicated row cost every card ~18px. */}
+        <span
+          className="nexus-planning-card-aging"
+          title={`Status changed ${new Date(changedAt).toLocaleString()}`}
+        >
+          {formatTimeInColumn(changedAt, Date.now())}
+        </span>
         <div className="nexus-planning-card-glyphs">
           {ws.projectedStatus(item) !== 'done' && !item.linkedHarnessTaskId && (
             <button
@@ -113,12 +121,6 @@ export function PlanningCard({
           {item.title}
         </button>
       </h3>
-      <div
-        className="nexus-planning-card-aging"
-        title={`Status changed ${new Date(changedAt).toLocaleString()}`}
-      >
-        {formatTimeInColumn(changedAt, Date.now())}
-      </div>
       {ws.executionLabel(item) && (
         <div className="nexus-planning-execution-state">
           <span /> {ws.executionLabel(item)}
