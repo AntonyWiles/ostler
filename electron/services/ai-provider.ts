@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { AIProvider } from '@shared/nexus-api'
 import { logAiCall } from './ai-call-logger'
 
@@ -118,6 +120,24 @@ function isOpenCodeBaseUrl(baseUrl: string): boolean {
   )
 }
 
+/**
+ * OpenCode's zen gateways reject requests that carry no `x-opencode-session`,
+ * which they use to route a conversation consistently and to keep prompt
+ * caching warm across its turns. Callers that own a conversation should pass
+ * its id; everything else shares one stable per-process id so the request is
+ * still accepted.
+ */
+const processOpenCodeSessionId = `nexus-${randomUUID()}`
+
+export function openCodeSessionHeaders(
+  baseUrl: string,
+  sessionId?: string
+): Record<string, string> {
+  if (!isOpenCodeBaseUrl(baseUrl)) return {}
+  const trimmed = sessionId?.trim()
+  return { 'x-opencode-session': trimmed || processOpenCodeSessionId }
+}
+
 function normalizeOpenCodeModelId(baseUrl: string, model: string): string {
   const normalizedModel = model.trim()
   if (!isOpenCodeBaseUrl(baseUrl)) return normalizedModel
@@ -169,7 +189,8 @@ export function resolveCustomProviderEndpointStyle(
   baseUrl: string,
   model: string
 ): CustomProviderEndpointStyle {
-  if (usesOpenCodeResponses(baseUrl, model) || usesOpenAIResponses(baseUrl, model)) return 'responses'
+  if (usesOpenCodeResponses(baseUrl, model) || usesOpenAIResponses(baseUrl, model))
+    return 'responses'
   if (usesOpenCodeMessages(baseUrl, model)) return 'messages'
   return 'chat-completions'
 }
@@ -213,7 +234,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
     private apiKey: string,
-    private providerName = 'OpenAI'
+    private providerName = 'OpenAI',
+    private sessionId?: string
   ) {}
 
   async *chat(
@@ -236,7 +258,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`
+          Authorization: `Bearer ${this.apiKey}`,
+          ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody)
       })
@@ -351,7 +374,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`
+          Authorization: `Bearer ${this.apiKey}`,
+          ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody)
       })
@@ -394,7 +418,8 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
     private apiKey: string,
-    private providerName = 'OpenAI Responses'
+    private providerName = 'OpenAI Responses',
+    private sessionId?: string
   ) {}
 
   private inputFromMessages(messages: { role: string; content: string }[]) {
@@ -463,7 +488,8 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`
+        Authorization: `Bearer ${this.apiKey}`,
+        ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
       body: JSON.stringify({
         model: requestModel,
@@ -571,7 +597,8 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`
+          Authorization: `Bearer ${this.apiKey}`,
+          ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody)
       })
@@ -613,7 +640,8 @@ export class AnthropicProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
     private apiKey: string,
-    private providerName = 'Anthropic'
+    private providerName = 'Anthropic',
+    private sessionId?: string
   ) {}
 
   async *chat(
@@ -675,7 +703,8 @@ export class AnthropicProvider implements AIProviderInterface {
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01'
+        'anthropic-version': '2023-06-01',
+        ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
       body: JSON.stringify({
         messages: nonSystemMessages,
@@ -738,7 +767,8 @@ export class AnthropicProvider implements AIProviderInterface {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': this.apiKey,
-          'anthropic-version': '2023-06-01'
+          'anthropic-version': '2023-06-01',
+          ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody)
       })
@@ -828,13 +858,16 @@ export class GoogleProvider implements AIProviderInterface {
     contents: unknown,
     requestBody: unknown
   ): AsyncGenerator<string, void, unknown> {
-    const res = await fetch(`${this.baseUrl}/models/${model}:streamGenerateContent?key=${this.apiKey}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(requestBody)
-    })
+    const res = await fetch(
+      `${this.baseUrl}/models/${model}:streamGenerateContent?key=${this.apiKey}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(requestBody)
+      }
+    )
 
     if (!res.ok) await throwProviderError(res, 'Google')
     if (!res.body) throw new Error('No response body')
@@ -870,11 +903,14 @@ export class GoogleProvider implements AIProviderInterface {
       contents: [{ role: 'user', parts: [{ text: 'hello' }] }]
     }
     try {
-      const res = await fetch(`${this.baseUrl}/models/${model}:generateContent?key=${this.apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody)
-      })
+      const res = await fetch(
+        `${this.baseUrl}/models/${model}:generateContent?key=${this.apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody)
+        }
+      )
 
       if (!res.ok) await throwProviderError(res, 'Google')
       logAiCall({
@@ -906,18 +942,24 @@ export function createProvider(
   provider: AIProvider,
   baseUrl: string,
   apiKey: string,
-  model = ''
+  model = '',
+  sessionId?: string
 ): AIProviderInterface {
   switch (provider) {
     case 'openai': {
       const resolvedBaseUrl = baseUrl || 'https://api.openai.com/v1'
       if (usesOpenAIResponses(resolvedBaseUrl, model)) {
-        return new OpenAIResponsesProvider(resolvedBaseUrl, apiKey)
+        return new OpenAIResponsesProvider(resolvedBaseUrl, apiKey, 'OpenAI Responses', sessionId)
       }
-      return new OpenAICompatibleProvider(resolvedBaseUrl, apiKey)
+      return new OpenAICompatibleProvider(resolvedBaseUrl, apiKey, 'OpenAI', sessionId)
     }
     case 'anthropic':
-      return new AnthropicProvider(baseUrl || 'https://api.anthropic.com/v1', apiKey)
+      return new AnthropicProvider(
+        baseUrl || 'https://api.anthropic.com/v1',
+        apiKey,
+        'Anthropic',
+        sessionId
+      )
     case 'google':
       return new GoogleProvider(
         baseUrl || 'https://generativelanguage.googleapis.com/v1beta',
@@ -925,18 +967,19 @@ export function createProvider(
       )
     case 'custom':
       if (usesOpenCodeResponses(baseUrl, model)) {
-        return new OpenAIResponsesProvider(baseUrl, apiKey, 'OpenCode Responses')
+        return new OpenAIResponsesProvider(baseUrl, apiKey, 'OpenCode Responses', sessionId)
       }
       if (usesOpenAIResponses(baseUrl, model)) {
-        return new OpenAIResponsesProvider(baseUrl, apiKey)
+        return new OpenAIResponsesProvider(baseUrl, apiKey, 'OpenAI Responses', sessionId)
       }
       if (usesOpenCodeMessages(baseUrl, model)) {
-        return new AnthropicProvider(baseUrl, apiKey, 'OpenCode Messages')
+        return new AnthropicProvider(baseUrl, apiKey, 'OpenCode Messages', sessionId)
       }
       return new OpenAICompatibleProvider(
         baseUrl,
         apiKey,
-        isOpenCodeBaseUrl(baseUrl) ? 'OpenCode' : 'Custom OpenAI-compatible'
+        isOpenCodeBaseUrl(baseUrl) ? 'OpenCode' : 'Custom OpenAI-compatible',
+        sessionId
       )
     default:
       throw new Error(`Unsupported provider: ${provider}`)
