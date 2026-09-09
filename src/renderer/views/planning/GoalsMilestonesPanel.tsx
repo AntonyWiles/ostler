@@ -1,7 +1,120 @@
-import type { PlanningGoalStatus, PlanningMilestoneStatus } from '@shared/nexus-api'
+import { useState } from 'react'
+import type {
+  PlanningGoal,
+  PlanningGoalStatus,
+  PlanningMilestone,
+  PlanningMilestoneStatus
+} from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { ModalBackdrop } from '../../components/ModalBackdrop'
+
+/**
+ * Inline editor shared by both lists. Goals and milestones each have a name
+ * field and an outcome, so one editor covers both rather than two near-copies.
+ */
+function InlineEditor({
+  nameLabel,
+  initialName,
+  initialOutcome,
+  busy,
+  onSave,
+  onCancel
+}: {
+  nameLabel: string
+  initialName: string
+  initialOutcome: string
+  busy: boolean
+  onSave: (name: string, outcome: string) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(initialName)
+  const [outcome, setOutcome] = useState(initialOutcome)
+
+  return (
+    <form
+      className="nexus-planning-structure-editor"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onSave(name, outcome).then((saved) => {
+          if (saved) onCancel()
+        })
+      }}
+    >
+      <label>
+        {nameLabel}
+        <input
+          autoFocus
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+        />
+      </label>
+      <label>
+        Outcome
+        <textarea value={outcome} onChange={(event) => setOutcome(event.target.value)} rows={3} />
+      </label>
+      <div className="nexus-planning-goal-actions">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
 
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
+  // One id at a time: editing two records at once has no meaning here, and a
+  // single slot keeps a deleted record from leaving an orphaned editor open.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [archiveOpen, setArchiveOpen] = useState(false)
+
+  // Archived records leave Today entirely. They are still the project's
+  // history, so they move to the drawer rather than being deleted, and the
+  // lists above stay short enough to read at a glance.
+  const goals = ws.goals.filter((goal) => goal.status !== 'archived')
+  const milestones = ws.milestones.filter((milestone) => milestone.status !== 'archived')
+  const archivedGoals = ws.goals.filter((goal) => goal.status === 'archived')
+  const archivedMilestones = ws.milestones.filter(
+    (milestone) => milestone.status === 'archived'
+  )
+
+  // Archiving hides the record from this panel, so say where it went before
+  // it disappears rather than leaving someone hunting for it.
+  const confirmArchive = (kind: 'goal' | 'milestone', name: string) =>
+    window.confirm(
+      `Archive the ${kind} "${name}"?
+
+It leaves the Today panel and moves to Archived, where you can restore or delete it.`
+    )
+
+  const changeGoalStatus = (goal: PlanningGoal, status: PlanningGoalStatus) => {
+    if (status === 'archived' && !confirmArchive('goal', goal.title)) return
+    void ws.setGoalStatus(goal, status)
+  }
+
+  const changeMilestoneStatus = (milestone: PlanningMilestone, status: PlanningMilestoneStatus) => {
+    if (status === 'archived' && !confirmArchive('milestone', milestone.name)) return
+    void ws.setMilestoneStatus(milestone, status)
+  }
+
+  const confirmDelete = (kind: 'goal' | 'milestone', name: string, contains: string) =>
+    window.confirm(
+      `Delete the ${kind} "${name}"?\n\nThis cannot be undone. ${contains} are not deleted with it — reassign or delete those first if Nexus refuses.`
+    )
+
+  const removeGoal = (goal: PlanningGoal) => {
+    if (!confirmDelete('goal', goal.title, 'Milestones')) return
+    void ws.deleteGoal(goal)
+  }
+
+  const removeMilestone = (milestone: PlanningMilestone) => {
+    if (!confirmDelete('milestone', milestone.name, 'Work items')) return
+    void ws.deleteMilestone(milestone)
+  }
+
   return (
     <section className="nexus-planning-structure" aria-label="Goals and milestones">
       <div className="nexus-planning-structure-panel">
@@ -13,47 +126,81 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           <button className="btn btn-ghost btn-sm" onClick={() => ws.setCreateMode('goal')}>
             + Add…
           </button>
+          {archivedGoals.length > 0 && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setArchiveOpen(true)}>
+              Archived ({archivedGoals.length})
+            </button>
+          )}
         </header>
         <div className="nexus-planning-structure-list">
-          {ws.goals.map((goal) => (
+          {goals.map((goal) => (
             <article key={goal.id}>
-              <div>
-                <strong>{goal.title}</strong>
-                {goal.outcome && <p>{goal.outcome}</p>}
-              </div>
-              <div className="nexus-planning-goal-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm btn-ai"
-                  disabled={ws.busy}
-                  onClick={() => void ws.breakDownGoal(goal)}
-                >
-                  {ws.busy ? 'Working…' : 'Break down with AI…'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={ws.busy}
-                  onClick={() => ws.openAgentPlanWizard(goal)}
-                >
-                  Agent plan &amp; split…
-                </button>
-                <select
-                  aria-label={`Goal status ${goal.title}`}
-                  value={goal.status}
-                  disabled={ws.busy}
-                  onChange={(event) =>
-                    void ws.setGoalStatus(goal, event.target.value as PlanningGoalStatus)
-                  }
-                >
-                  <option value="active">Active</option>
-                  <option value="achieved">Achieved</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
+              {editingId === goal.id ? (
+                <InlineEditor
+                  nameLabel="Goal title"
+                  initialName={goal.title}
+                  initialOutcome={goal.outcome ?? ''}
+                  busy={ws.busy}
+                  onSave={(title, outcome) => ws.editGoalDetails(goal, { title, outcome })}
+                  onCancel={() => setEditingId(null)}
+                />
+              ) : (
+                <>
+                  <div>
+                    <strong>{goal.title}</strong>
+                    {goal.outcome && <p>{goal.outcome}</p>}
+                  </div>
+                  <div className="nexus-planning-goal-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm btn-ai"
+                      disabled={ws.busy}
+                      onClick={() => void ws.breakDownGoal(goal)}
+                    >
+                      {ws.busy ? 'Working…' : 'Break down with AI…'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={ws.busy}
+                      onClick={() => ws.openAgentPlanWizard(goal)}
+                    >
+                      Agent plan &amp; split…
+                    </button>
+                    <select
+                      aria-label={`Goal status ${goal.title}`}
+                      value={goal.status}
+                      disabled={ws.busy}
+                      onChange={(event) =>
+                        changeGoalStatus(goal, event.target.value as PlanningGoalStatus)
+                      }
+                    >
+                      <option value="active">Active</option>
+                      <option value="achieved">Achieved</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={ws.busy}
+                      onClick={() => setEditingId(goal.id)}
+                    >
+                      Edit…
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm nexus-planning-structure-delete"
+                      disabled={ws.busy}
+                      onClick={() => removeGoal(goal)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </>
+              )}
             </article>
           ))}
-          {ws.goals.length === 0 && <p className="nexus-planning-structure-empty">No goals yet.</p>}
+          {goals.length === 0 && <p className="nexus-planning-structure-empty">No goals yet.</p>}
         </div>
       </div>
       <div className="nexus-planning-structure-panel">
@@ -65,38 +212,74 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           <button className="btn btn-ghost btn-sm" onClick={() => ws.setCreateMode('milestone')}>
             + Add…
           </button>
+          {archivedMilestones.length > 0 && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setArchiveOpen(true)}>
+              Archived ({archivedMilestones.length})
+            </button>
+          )}
         </header>
         <div className="nexus-planning-structure-list">
-          {ws.milestones.map((milestone) => (
+          {milestones.map((milestone) => (
             <article key={milestone.id}>
-              <div>
-                <strong>{milestone.name}</strong>
-                <p>
-                  {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
-                  {milestone.goalId
-                    ? ` · ${ws.goals.find((goal) => goal.id === milestone.goalId)?.title ?? 'Goal'}`
-                    : ''}
-                </p>
-              </div>
-              <select
-                aria-label={`Milestone status ${milestone.name}`}
-                value={milestone.status}
-                disabled={ws.busy}
-                onChange={(event) =>
-                  void ws.setMilestoneStatus(
-                    milestone,
-                    event.target.value as PlanningMilestoneStatus
-                  )
-                }
-              >
-                <option value="planned">Planned</option>
-                <option value="active">Active</option>
-                <option value="complete">Complete</option>
-                <option value="archived">Archived</option>
-              </select>
+              {editingId === milestone.id ? (
+                <InlineEditor
+                  nameLabel="Milestone name"
+                  initialName={milestone.name}
+                  initialOutcome={milestone.outcome ?? ''}
+                  busy={ws.busy}
+                  onSave={(name, outcome) => ws.editMilestoneDetails(milestone, { name, outcome })}
+                  onCancel={() => setEditingId(null)}
+                />
+              ) : (
+                <>
+                  <div>
+                    <strong>{milestone.name}</strong>
+                    <p>
+                      {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
+                      {milestone.goalId
+                        ? ` · ${ws.goals.find((goal) => goal.id === milestone.goalId)?.title ?? 'Goal'}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="nexus-planning-goal-actions">
+                    <select
+                      aria-label={`Milestone status ${milestone.name}`}
+                      value={milestone.status}
+                      disabled={ws.busy}
+                      onChange={(event) =>
+                        changeMilestoneStatus(
+                          milestone,
+                          event.target.value as PlanningMilestoneStatus
+                        )
+                      }
+                    >
+                      <option value="planned">Planned</option>
+                      <option value="active">Active</option>
+                      <option value="complete">Complete</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={ws.busy}
+                      onClick={() => setEditingId(milestone.id)}
+                    >
+                      Edit…
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm nexus-planning-structure-delete"
+                      disabled={ws.busy}
+                      onClick={() => removeMilestone(milestone)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </>
+              )}
             </article>
           ))}
-          {ws.milestones.length === 0 && (
+          {milestones.length === 0 && (
             <p className="nexus-planning-structure-empty">No milestones yet.</p>
           )}
         </div>
@@ -120,6 +303,100 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           </div>
         )}
       </div>
+
+      {archiveOpen && (
+        <ModalBackdrop
+          className="nexus-project-detail-modal-backdrop"
+          onClose={() => setArchiveOpen(false)}
+        >
+          <section
+            className="nexus-project-detail-modal nexus-planning-archive-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="planning-archive-title"
+          >
+            <header className="nexus-harness-automation-header">
+              <div>
+                <span className="nexus-project-task-kicker">OUT OF THE WAY</span>
+                <h2 id="planning-archive-title">Archived</h2>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => setArchiveOpen(false)}>
+                Close
+              </button>
+            </header>
+            <p className="nexus-planning-archive-intro">
+              Archived goals and milestones are hidden from Today. Restore one to bring it back, or
+              delete it for good.
+            </p>
+            <h3>Goals</h3>
+            <div className="nexus-planning-structure-list">
+              {archivedGoals.map((goal) => (
+                <article key={goal.id}>
+                  <div>
+                    <strong>{goal.title}</strong>
+                    {goal.outcome && <p>{goal.outcome}</p>}
+                  </div>
+                  <div className="nexus-planning-goal-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={ws.busy}
+                      onClick={() => void ws.setGoalStatus(goal, 'active')}
+                    >
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm nexus-planning-structure-delete"
+                      disabled={ws.busy}
+                      onClick={() => removeGoal(goal)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+              {archivedGoals.length === 0 && (
+                <p className="nexus-planning-structure-empty">No archived goals.</p>
+              )}
+            </div>
+            <h3>Milestones</h3>
+            <div className="nexus-planning-structure-list">
+              {archivedMilestones.map((milestone) => (
+                <article key={milestone.id}>
+                  <div>
+                    <strong>{milestone.name}</strong>
+                    <p>
+                      {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
+                    </p>
+                  </div>
+                  <div className="nexus-planning-goal-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={ws.busy}
+                      onClick={() => void ws.setMilestoneStatus(milestone, 'planned')}
+                    >
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm nexus-planning-structure-delete"
+                      disabled={ws.busy}
+                      onClick={() => removeMilestone(milestone)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+              {archivedMilestones.length === 0 && (
+                <p className="nexus-planning-structure-empty">No archived milestones.</p>
+              )}
+            </div>
+          </section>
+        </ModalBackdrop>
+      )}
     </section>
   )
 }

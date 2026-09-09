@@ -977,6 +977,51 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }
 
+  const editGoalDetails = async (
+    goal: PlanningGoal,
+    updates: { title: string; outcome: string }
+  ) => {
+    const title = updates.title.trim()
+    if (!title) {
+      setError('A goal needs a title.')
+      return false
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningGoal(goal.id, {
+        title,
+        outcome: updates.outcome.trim()
+      })
+      assertResult(result)
+      setGoals((current) =>
+        current.map((candidate) => (candidate.id === goal.id ? result.value : candidate))
+      )
+      return true
+    } catch (editError) {
+      setError(editError instanceof Error ? editError.message : 'Failed to update goal')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deleteGoal = async (goal: PlanningGoal) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.deletePlanningGoal(goal.id)
+      assertResult(result)
+      setGoals((current) => current.filter((candidate) => candidate.id !== goal.id))
+      return true
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete goal')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const breakDownGoal = async (goal: PlanningGoal) => {
     setBusy(true)
     setError(null)
@@ -1194,6 +1239,51 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       if (harnessResult.ok) setHarnessState(harnessResult.value)
     } catch (undoError) {
       setError(undoError instanceof Error ? undoError.message : 'Failed to undo created item')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const editMilestoneDetails = async (
+    milestone: PlanningMilestone,
+    updates: { name: string; outcome: string }
+  ) => {
+    const name = updates.name.trim()
+    if (!name) {
+      setError('A milestone needs a name.')
+      return false
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+        name,
+        outcome: updates.outcome.trim()
+      })
+      assertResult(result)
+      setMilestones((current) =>
+        current.map((candidate) => (candidate.id === milestone.id ? result.value : candidate))
+      )
+      return true
+    } catch (editError) {
+      setError(editError instanceof Error ? editError.message : 'Failed to update milestone')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deleteMilestone = async (milestone: PlanningMilestone) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.deletePlanningMilestone(milestone.id)
+      assertResult(result)
+      setMilestones((current) => current.filter((candidate) => candidate.id !== milestone.id))
+      return true
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete milestone')
+      return false
     } finally {
       setBusy(false)
     }
@@ -1741,6 +1831,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     deleteWorkItem,
     assignWorkItemMilestone,
     setGoalStatus,
+    editGoalDetails,
+    deleteGoal,
     breakDownGoal,
     closeAiDraft,
     addAiSuggestions,
@@ -1751,6 +1843,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     createFromBriefAction,
     undoBriefActionCreation,
     setMilestoneStatus,
+    editMilestoneDetails,
+    deleteMilestone,
     selectedHarnessTask,
     selectedHarnessSession,
     mergeSelectedSession,

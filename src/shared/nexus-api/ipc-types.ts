@@ -170,9 +170,11 @@ export const IPC_CHANNELS = {
   GET_PLANNING_GOALS: 'nexus:get-planning-goals',
   CREATE_PLANNING_GOAL: 'nexus:create-planning-goal',
   UPDATE_PLANNING_GOAL: 'nexus:update-planning-goal',
+  DELETE_PLANNING_GOAL: 'nexus:delete-planning-goal',
   GET_PLANNING_MILESTONES: 'nexus:get-planning-milestones',
   CREATE_PLANNING_MILESTONE: 'nexus:create-planning-milestone',
   UPDATE_PLANNING_MILESTONE: 'nexus:update-planning-milestone',
+  DELETE_PLANNING_MILESTONE: 'nexus:delete-planning-milestone',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
@@ -462,6 +464,7 @@ export interface NexusAPI {
     goalId: string,
     updates: UpdatePlanningGoalInput
   ): Promise<Result<PlanningGoal>>
+  deletePlanningGoal(goalId: string): Promise<Result<void>>
   getPlanningMilestones(projectId: string): Promise<Result<PlanningMilestone[]>>
   createPlanningMilestone(
     projectId: string,
@@ -471,6 +474,7 @@ export interface NexusAPI {
     milestoneId: string,
     updates: UpdatePlanningMilestoneInput
   ): Promise<Result<PlanningMilestone>>
+  deletePlanningMilestone(milestoneId: string): Promise<Result<void>>
   getPlanningWorkItems(projectId: string): Promise<Result<PlanningWorkItem[]>>
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
   getPlanningStatusTransitions(workItemId: string): Promise<Result<PlanningStatusTransition[]>>

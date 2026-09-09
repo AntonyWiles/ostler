@@ -82,6 +82,11 @@ export function registerPlanningHandlers({
       return planningService.updateGoal(goalId, updates)
     }
   )
+  handleIpc(IPC_CHANNELS.DELETE_PLANNING_GOAL, async (_event, goalId: string) => {
+    getProject(planningService.getGoal(goalId).projectId)
+    planningService.deleteGoal(goalId)
+    return undefined
+  })
   handleIpc(IPC_CHANNELS.GET_PLANNING_MILESTONES, async (_event, projectId: string) => {
     getProject(projectId)
     return planningService.listMilestones(projectId)
@@ -99,6 +104,12 @@ export function registerPlanningHandlers({
       return planningService.updateMilestone(milestoneId, updates)
     }
   )
+  handleIpc(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, async (_event, milestoneId: string) => {
+    // deleteMilestone resolves the milestone, checks its project is still
+    // registered, and refuses while work items still point at it.
+    planningService.deleteMilestone(milestoneId)
+    return undefined
+  })
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, async (_event, projectId: string) => {
     getProject(projectId)
     return planningService.listWorkItems(projectId)
