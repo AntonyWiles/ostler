@@ -1,0 +1,257 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import Database from 'better-sqlite3'
+import simpleGit from 'simple-git'
+import type {
+  ProjectRemovalArchive,
+  ProjectRemovalInventory,
+  ProjectRemovalPurge,
+  WatchedProject
+} from '@shared/nexus-api'
+import type { HarnessService } from './harness-service'
+import type { PlanningService } from './planning-service'
+
+/**
+ * Removing a project used to mean forgetting it: the config entry went, the
+ * session worktrees were unregistered, and everything else - planning records,
+ * event history, transcripts, AI drafts, and the private control repository
+ * holding every agent commit - stayed on disk under a directory named after a
+ * hash of an id nothing referenced any more. Recoverable in principle, lost in
+ * practice.
+ *
+ * This service makes removal a deliberate sequence instead: say what is held,
+ * write it back to the project's own folder where the human can actually find
+ * it, and only then delete. Each step is separately callable so the UI can
+ * stop between them, and nothing here deletes anything until `purge` is
+ * called explicitly.
+ */
+export class ProjectRemovalService {
+  constructor(
+    private readonly databasePath: string,
+    private readonly dataDir: string,
+    private readonly planningService: PlanningService,
+    private readonly harnessService: HarnessService
+  ) {}
+
+  /** Directory an archive is written into, inside the project's own folder. */
+  private archiveRoot(project: WatchedProject): string {
+    return path.join(project.path, '.nexus-archive')
+  }
+
+  private openDatabase(): Database.Database {
+    const db = new Database(this.databasePath)
+    db.pragma('foreign_keys = ON')
+    return db
+  }
+
+  /**
+   * Every table carrying a `project_id`, discovered from the schema rather
+   * than hardcoded. A hardcoded list silently stops covering tables added
+   * later, which is exactly how orphaned rows outlive the project they
+   * describe.
+   */
+  private projectScopedTables(db: Database.Database): string[] {
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as { name: string }[]
+    return tables
+      .map((table) => table.name)
+      .filter((name) => {
+        const columns = db.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]
+        return columns.some((column) => column.name === 'project_id')
+      })
+      .sort()
+  }
+
+  /** Read-only: what Nexus is holding for this project, and what removal would touch. */
+  async buildInventory(project: WatchedProject): Promise<ProjectRemovalInventory> {
+    const db = this.openDatabase()
+    let rowCounts: { table: string; rows: number }[]
+    try {
+      rowCounts = this.projectScopedTables(db)
+        .map((table) => ({
+          table,
+          rows: (
+            db.prepare(`SELECT COUNT(*) AS count FROM "${table}" WHERE project_id = ?`).get(
+              project.id
+            ) as { count: number }
+          ).count
+        }))
+        .filter((entry) => entry.rows > 0)
+    } finally {
+      db.close()
+    }
+
+    const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
+    const aiDirectories = [
+      'next-task-drafts',
+      'project-briefs',
+      'planning-drafts',
+      'milestone-advisories',
+      'task-reviews',
+      'decision-drafts',
+      'master-plan-drafts',
+      'task-split-drafts',
+      'work-item-improvements',
+      'task-status-reviews'
+    ]
+      .map((name) => path.join(this.dataDir, 'ai', name, project.id))
+      .filter((directory) => fs.existsSync(directory))
+
+    const harnessState = this.harnessService.getState(project)
+    let unexportedCommits = 0
+    let controlPath: string | null = null
+    let sessionBranches: string[] = []
+    try {
+      const comparison = await this.harnessService.getWorkspaceComparison(project)
+      controlPath = comparison.controlPath
+      unexportedCommits = comparison.ahead
+      if (controlPath) {
+        const branches = await simpleGit(controlPath).branch()
+        sessionBranches = branches.all.filter((branch) => branch.startsWith('nexus/session/'))
+      }
+    } catch {
+      // A project that never ran an agent has no control repository; that is
+      // an empty inventory, not an error worth blocking removal over.
+    }
+
+    return {
+      projectId: project.id,
+      projectName: project.name,
+      projectPath: project.path,
+      rowCounts,
+      totalRows: rowCounts.reduce((sum, entry) => sum + entry.rows, 0),
+      harnessDir: fs.existsSync(harnessDir) ? harnessDir : null,
+      aiDirectories,
+      controlPath,
+      unexportedCommits,
+      sessionBranches,
+      runningSessions: harnessState.activeSessions.length,
+      reviewSessions: harnessState.reviewSessions.length,
+      archiveRoot: this.archiveRoot(project)
+    }
+  }
+
+  /**
+   * Writes the project's Nexus-held records into its own folder as JSON, plus
+   * a README saying what each file is. Inside the project rather than beside
+   * it: the whole point is that the data ends up somewhere the person will
+   * still be able to find once Nexus has forgotten the project exists.
+   */
+  async writeArchive(project: WatchedProject): Promise<ProjectRemovalArchive> {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+    const archivePath = path.join(this.archiveRoot(project), stamp)
+    fs.mkdirSync(archivePath, { recursive: true })
+
+    const db = this.openDatabase()
+    const files: { name: string; rows: number; bytes: number }[] = []
+    try {
+      for (const table of this.projectScopedTables(db)) {
+        const rows = db
+          .prepare(`SELECT * FROM "${table}" WHERE project_id = ?`)
+          .all(project.id) as unknown[]
+        if (rows.length === 0) continue
+        const name = `${table}.json`
+        const contents = JSON.stringify(rows, null, 2)
+        fs.writeFileSync(path.join(archivePath, name), contents, 'utf8')
+        files.push({ name, rows: rows.length, bytes: Buffer.byteLength(contents, 'utf8') })
+      }
+    } finally {
+      db.close()
+    }
+
+    const readme = [
+      `# Nexus archive - ${project.name}`,
+      '',
+      `Written ${new Date().toISOString()} from Nexus's database, before the project`,
+      'was removed from Nexus.',
+      '',
+      'Each JSON file is one database table, containing only this project\'s rows,',
+      'exactly as Nexus stored them. Nothing here is needed by your code; it is',
+      'the planning and history Nexus accumulated, kept so that removing the',
+      'project does not throw it away.',
+      '',
+      '## Files',
+      '',
+      ...files.map((file) => `- \`${file.name}\` - ${file.rows} row(s)`),
+      '',
+      '## Agent commits',
+      '',
+      'Agent work is Git history, not rows, so it is not in these files. It lives',
+      "on branches in this repository if you used \"Copy into my checkout\" before",
+      'removing the project. Check with:',
+      '',
+      '```',
+      'git branch --list "nexus/*"',
+      '```'
+    ].join('\n')
+    fs.writeFileSync(path.join(archivePath, 'README.md'), readme, 'utf8')
+    files.push({
+      name: 'README.md',
+      rows: 0,
+      bytes: Buffer.byteLength(readme, 'utf8')
+    })
+
+    return { archivePath, files }
+  }
+
+  /**
+   * Deletes everything Nexus holds for the project: database rows, AI storage,
+   * and the harness directory including the private control repository.
+   *
+   * Irreversible, and deliberately the only method here that destroys
+   * anything. The caller is responsible for having offered the archive and
+   * the agent-work export first; this does not check, because a project whose
+   * agent never ran has nothing to export and should not be blocked.
+   */
+  async purge(project: WatchedProject): Promise<ProjectRemovalPurge> {
+    // Unregisters the session worktrees before their directory is deleted, so
+    // Git is never left with worktree records pointing at nothing.
+    const retainedBranches = await this.harnessService.releaseProjectWorktrees(project)
+
+    const db = this.openDatabase()
+    const deletedRows: { table: string; rows: number }[] = []
+    try {
+      const tables = this.projectScopedTables(db)
+      const deleteAll = db.transaction(() => {
+        for (const table of tables) {
+          const result = db
+            .prepare(`DELETE FROM "${table}" WHERE project_id = ?`)
+            .run(project.id)
+          if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
+        }
+      })
+      deleteAll()
+    } finally {
+      db.close()
+    }
+
+    const removedPaths: string[] = []
+    const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
+    for (const directory of [
+      harnessDir,
+      ...[
+        'next-task-drafts',
+        'project-briefs',
+        'planning-drafts',
+        'milestone-advisories',
+        'task-reviews',
+        'decision-drafts',
+        'master-plan-drafts',
+        'task-split-drafts',
+        'work-item-improvements',
+        'task-status-reviews'
+      ].map((name) => path.join(this.dataDir, 'ai', name, project.id))
+    ]) {
+      if (!fs.existsSync(directory)) continue
+      // Never delete outside Nexus's own data directory, whatever a stored
+      // path claims: these are the only two roots Nexus ever writes to.
+      const resolved = path.resolve(directory)
+      if (!resolved.startsWith(path.resolve(this.dataDir) + path.sep)) continue
+      fs.rmSync(resolved, { recursive: true, force: true })
+      removedPaths.push(resolved)
+    }
+
+    return { deletedRows, removedPaths, retainedBranches }
+  }
+}

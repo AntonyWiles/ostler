@@ -10,6 +10,7 @@ import type {
 } from '@shared/nexus-api'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
+import { ProjectRemovalWizard } from './settings/ProjectRemovalWizard'
 import {
   CUSTOM_MODEL_VALUE,
   getModelOptions,
@@ -144,38 +145,10 @@ export function SettingsView() {
     }
   }
 
-  const handleRemoveProject = async (id: string) => {
-    // Agent commits live in Nexus's own repository, not the project's, and
-    // removing the project leaves that repository behind under a directory
-    // named after an id nothing references any more. Say so while the export
-    // button is still reachable, and say how much is at stake.
-    const comparison = await window.nexusAPI.getHarnessWorkspaceComparison(id)
-    const unexported = comparison.ok && comparison.value.ahead > 0 ? comparison.value.ahead : 0
-    const confirmed = confirm(
-      'Remove this project from Nexus?\n\n' +
-        'Your project files are not deleted, and nothing in your own repository changes.\n\n' +
-        (unexported > 0
-          ? `WARNING: ${unexported} commit${unexported === 1 ? '' : 's'} of agent work still ${unexported === 1 ? 'exists' : 'exist'} only inside Nexus's private repository. Removing the project leaves that repository on disk with nothing pointing at it.\n\nCancel, open the harness dialog, and use "Copy into my checkout" first.`
-          : 'Nexus holds no agent work your checkout does not already have.')
-    )
-    if (!confirmed) return
-
-    setConfigError(null)
-    setConfigNotice(null)
-    const result = await window.nexusAPI.removeProject(id)
-    if (!result.ok) {
-      setConfigError(result.error)
-      return
-    }
-    if (result.value.retainedBranches.length > 0) {
-      setConfigNotice(
-        // These branches live in Nexus's private repository, never the
-        // project's, so `git branch -D` in the project folder finds nothing.
-        `Project removed. Its agent session branches (${result.value.retainedBranches.join(', ')}) stay in Nexus's private repository, which the app no longer points at. Nothing in your own repository changed.`
-      )
-    }
-    loadData()
-  }
+  // Removal is a guided dialog, not a confirm() box: it has to show what
+  // Nexus holds, offer the agent commits and records a way out first, and
+  // only then delete. See ProjectRemovalWizard.
+  const [removingProject, setRemovingProject] = useState<WatchedProject | null>(null)
 
   const handleToggleProject = async (project: WatchedProject) => {
     await window.nexusAPI.updateProject(project.id, { enabled: !project.enabled })
@@ -351,9 +324,9 @@ export function SettingsView() {
                         <button onClick={() => startEditProject(p)}>Edit</button>
                         <button
                           className="nexus-settings-btn-danger"
-                          onClick={() => handleRemoveProject(p.id)}
+                          onClick={() => setRemovingProject(p)}
                         >
-                          Remove
+                          Remove…
                         </button>
                       </div>
                     </>
@@ -620,6 +593,21 @@ export function SettingsView() {
             </div>
           </div>
         </ModalBackdrop>
+      )}
+
+      {removingProject && (
+        <ProjectRemovalWizard
+          project={removingProject}
+          onClose={() => setRemovingProject(null)}
+          onRemoved={(purge) => {
+            setConfigNotice(
+              `${removingProject.name} removed. ` +
+                `${purge.deletedRows.reduce((sum, entry) => sum + entry.rows, 0)} record(s) and ` +
+                `${purge.removedPaths.length} Nexus folder(s) deleted. Your project files were not touched.`
+            )
+            loadData()
+          }}
+        />
       )}
     </div>
   )

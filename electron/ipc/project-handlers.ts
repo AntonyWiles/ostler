@@ -13,6 +13,7 @@ import type { FileWatcherService } from '../services/file-watcher'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessHttpServer } from '../services/harness-http-server'
 import type { HarnessService } from '../services/harness-service'
+import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { handleIpc } from './handle-ipc'
 
@@ -23,6 +24,7 @@ export interface ProjectHandlerDependencies {
   gitReader: GitReaderService
   harnessService: HarnessService
   harnessHttpServer: HarnessHttpServer
+  projectRemovalService: ProjectRemovalService
   runtimeController: ProjectRuntimeController
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
@@ -38,6 +40,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     gitReader,
     harnessService,
     harnessHttpServer,
+    projectRemovalService,
     runtimeController,
     getMainWindow,
     getProject,
@@ -52,6 +55,19 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     return project
   })
 
+  handleIpc(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, async (_event, id: string) => {
+    return await projectRemovalService.buildInventory(getProject(id))
+  })
+  handleIpc(IPC_CHANNELS.ARCHIVE_PROJECT_DATA, async (_event, id: string) => {
+    return await projectRemovalService.writeArchive(getProject(id))
+  })
+  handleIpc(IPC_CHANNELS.PURGE_PROJECT_DATA, async (_event, id: string) => {
+    const project = getProject(id)
+    runtimeController.stop(id)
+    const purge = await projectRemovalService.purge(project)
+    configStore.removeProject(id)
+    return purge
+  })
   handleIpc(IPC_CHANNELS.REMOVE_PROJECT, async (_event, id: string) => {
     const project = configStore.getProjects().find((item) => item.id === id)
     runtimeController.stop(id)

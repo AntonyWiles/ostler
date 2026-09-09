@@ -237,3 +237,41 @@ export interface GitProjectState {
   recentCommits: GitCommit[]
   remoteUrl: string | null
 }
+
+/**
+ * What Nexus holds for one project, gathered before removing it. Read-only:
+ * building this deletes nothing and writes nothing.
+ */
+export interface ProjectRemovalInventory {
+  projectId: string
+  projectName: string
+  projectPath: string
+  /** Per-table row counts, only for tables that actually hold rows. */
+  rowCounts: { table: string; rows: number }[]
+  totalRows: number
+  /** Nexus's per-project harness directory, or null when it was never created. */
+  harnessDir: string | null
+  aiDirectories: string[]
+  /** Nexus's private control repository, holding every agent commit. */
+  controlPath: string | null
+  /** Commits Nexus holds that the project checkout does not. */
+  unexportedCommits: number
+  sessionBranches: string[]
+  runningSessions: number
+  reviewSessions: number
+  /** Where an archive would be written, inside the project's own folder. */
+  archiveRoot: string
+}
+
+/** Result of writing the project's Nexus-held records into its own folder. */
+export interface ProjectRemovalArchive {
+  archivePath: string
+  files: { name: string; rows: number; bytes: number }[]
+}
+
+/** What a completed purge actually deleted. */
+export interface ProjectRemovalPurge {
+  deletedRows: { table: string; rows: number }[]
+  removedPaths: string[]
+  retainedBranches: string[]
+}

@@ -20,6 +20,10 @@ const api: NexusAPI = {
   getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
   addProject: (path, name) => ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT, path, name),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
+  getProjectRemovalInventory: (id) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, id),
+  archiveProjectData: (id) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PROJECT_DATA, id),
+  purgeProjectData: (id) => ipcRenderer.invoke(IPC_CHANNELS.PURGE_PROJECT_DATA, id),
   updateProject(id, updates) {
     return ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates)
   },

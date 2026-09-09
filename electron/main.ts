@@ -13,6 +13,7 @@ import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
 import { GitReaderService } from './services/git-reader'
 import { HarnessService, normalizeRelativePath } from './services/harness-service'
+import { ProjectRemovalService } from './services/project-removal-service'
 import { HarnessHttpServer } from './services/harness-http-server'
 import { OpenCodeRunnerService } from './services/opencode-runner-service'
 import { DispatcherService } from './services/dispatcher-service'
@@ -58,6 +59,7 @@ let database!: EventDatabase
 let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
+let projectRemovalService!: ProjectRemovalService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
@@ -171,6 +173,7 @@ function registerHandlers(): void {
     gitReader,
     harnessService,
     harnessHttpServer,
+    projectRemovalService,
     runtimeController: projectRuntimeController,
     getMainWindow: () => mainWindow,
     getProject,
@@ -465,6 +468,12 @@ app.whenReady().then(async () => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  projectRemovalService = new ProjectRemovalService(
+    databasePath,
+    dataDir,
+    planningService,
+    harnessService
+  )
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,
     () => configStore.get(),

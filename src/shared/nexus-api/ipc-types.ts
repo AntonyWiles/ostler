@@ -81,6 +81,9 @@ import type {
   GitCommit,
   GitProjectState,
   ProjectRemoval,
+  ProjectRemovalArchive,
+  ProjectRemovalInventory,
+  ProjectRemovalPurge,
   WatchedProject,
   WatcherStatus,
   WatchEvent
@@ -93,6 +96,9 @@ export const IPC_CHANNELS = {
   GET_PROJECTS: 'nexus:get-projects',
   ADD_PROJECT: 'nexus:add-project',
   REMOVE_PROJECT: 'nexus:remove-project',
+  GET_PROJECT_REMOVAL_INVENTORY: 'nexus:get-project-removal-inventory',
+  ARCHIVE_PROJECT_DATA: 'nexus:archive-project-data',
+  PURGE_PROJECT_DATA: 'nexus:purge-project-data',
   UPDATE_PROJECT: 'nexus:update-project',
   BROWSE_FOR_FOLDER: 'nexus:browse-for-folder',
 
@@ -272,6 +278,10 @@ export interface NexusAPI {
   getProjects(): Promise<Result<WatchedProject[]>>
   addProject(path: string, name: string): Promise<Result<WatchedProject>>
   removeProject(id: string): Promise<Result<ProjectRemoval>>
+  getProjectRemovalInventory(id: string): Promise<Result<ProjectRemovalInventory>>
+  archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive>>
+  /** Irreversible: deletes every Nexus-held record and directory, then forgets the project. */
+  purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
   updateProject(id: string, updates: Partial<WatchedProject>): Promise<Result<WatchedProject>>
   browseForFolder(): Promise<Result<string | null>>
 
