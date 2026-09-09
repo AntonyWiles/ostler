@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
+import type { HarnessProjectState, HarnessTask } from '@shared/nexus-api'
+
+function task(id: string, title: string, status: HarnessTask['status']): HarnessTask {
+  return {
+    id,
+    title,
+    details: '',
+    status,
+    priority: 'medium',
+    reservedBy: null,
+    claimedBy: null,
+    createdAt: Date.now(),
+    planningWorkItemId: null
+  } as unknown as HarnessTask
+}
+
+function harnessState(tasks: HarnessTask[]): HarnessProjectState {
+  return {
+    projectId: 'p1',
+    hasHarness: true,
+    activeSessions: [],
+    reviewSessions: [],
+    workspaceCapacity: { used: 0, maximum: 4 },
+    taskQueue: tasks,
+    filePresence: [],
+    questions: [],
+    watcherRunning: true,
+    snapshots: [],
+    recoveryRecords: []
+  } as unknown as HarnessProjectState
+}
+
+function renderQueue(tasks: HarnessTask[]) {
+  ;(globalThis as unknown as { nexusAPI: unknown }).nexusAPI = {
+    getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
+  }
+  return render(
+    <ExecutionQueueSection
+      id="p1"
+      harnessState={harnessState(tasks)}
+      reviewSessions={[]}
+      runnableHarnessTasks={tasks.filter((t) => t.status === 'pending')}
+      workspaceSlotsFull={false}
+      planningWorkItems={[]}
+      planningMilestones={[]}
+      harnessBusy={false}
+      openPlanningTask={vi.fn()}
+      copyPlanningTaskHandoff={vi.fn()}
+      startSandboxedSession={vi.fn()}
+      startEmbeddedSession={vi.fn()}
+      nudgeHarnessTask={vi.fn()}
+      toggleHarnessTaskAutoContinue={vi.fn()}
+      changeHarnessTaskPriority={vi.fn()}
+      cancelHarnessTask={vi.fn()}
+      resumeSessionPrompt={vi.fn()}
+      runHarnessAction={vi.fn()}
+      persistHarnessQueueOrder={vi.fn()}
+    />
+  )
+}
+
+const MIXED = [
+  task('t1', 'Still queued work', 'pending'),
+  task('t2', 'Finished work', 'complete'),
+  task('t3', 'Also finished', 'complete')
+]
+
+describe('ExecutionQueueSection completed tasks', () => {
+  it('hides completed tasks by default', () => {
+    renderQueue(MIXED)
+    expect(screen.getByText('Still queued work')).toBeTruthy()
+    expect(screen.queryByText('Finished work')).toBeNull()
+    expect(screen.queryByText('Also finished')).toBeNull()
+  })
+
+  it('shows them once "Include completed" is ticked', () => {
+    renderQueue(MIXED)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include completed/ }))
+    expect(screen.getByText('Finished work')).toBeTruthy()
+    expect(screen.getByText('Also finished')).toBeTruthy()
+  })
+
+  it('counts the hidden completed tasks on the toggle', () => {
+    renderQueue(MIXED)
+    expect(screen.getByText('Include completed (2)')).toBeTruthy()
+  })
+
+  it('still shows completed tasks when the Complete stage is selected outright', () => {
+    renderQueue(MIXED)
+    fireEvent.click(screen.getByRole('button', { name: /Complete/ }))
+    expect(screen.getByText('Finished work')).toBeTruthy()
+    expect(screen.queryByText('Still queued work')).toBeNull()
+  })
+
+  it('counts the Open chip by what selecting it would show', () => {
+    renderQueue(MIXED)
+    const openChip = screen.getByRole('button', { name: /Open/ })
+    // One runnable task, not all three.
+    expect(openChip.textContent).toContain('1')
+  })
+
+  it('explains an all-complete queue instead of blaming the filters', () => {
+    renderQueue([task('t2', 'Finished work', 'complete')])
+    expect(screen.getByText(/Nothing left to run/)).toBeTruthy()
+    expect(screen.getByText(/1 completed task is hidden/)).toBeTruthy()
+  })
+
+  it('leaves cancelled tasks visible', () => {
+    renderQueue([task('t4', 'Abandoned work', 'cancelled')])
+    expect(screen.getByText('Abandoned work')).toBeTruthy()
+  })
+})

@@ -30,19 +30,26 @@ async function launchApp(
   }
 ) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
-  const port = await new Promise<number>((resolve, reject) => {
-    const probe = net.createServer()
-    probe.once('error', reject)
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address()
-      if (!address || typeof address === 'string') {
-        probe.close()
-        reject(new Error('Failed to reserve an E2E harness port'))
-        return
-      }
-      probe.close((error) => (error ? reject(error) : resolve(address.port)))
+  const reservePort = () =>
+    new Promise<number>((resolve, reject) => {
+      const probe = net.createServer()
+      probe.once('error', reject)
+      probe.listen(0, '127.0.0.1', () => {
+        const address = probe.address()
+        if (!address || typeof address === 'string') {
+          probe.close()
+          reject(new Error('Failed to reserve an E2E port'))
+          return
+        }
+        probe.close((error) => (error ? reject(error) : resolve(address.port)))
+      })
     })
-  })
+  const port = await reservePort()
+  // The automation API needs moving too. It defaults to 8935, so leaving it
+  // alone makes this suite bind the same port as a developer's own
+  // `npm run dev` instance; the app then dies on an EADDRINUSE dialog in the
+  // main process, which surfaces here only as an unexplained test timeout.
+  const automationPort = await reservePort()
   fs.writeFileSync(
     path.join(dataDir, 'config.json'),
     JSON.stringify(
@@ -50,7 +57,8 @@ async function launchApp(
         ...DEFAULT_CONFIG,
         projects: project ? [project] : [],
         ai: { ...DEFAULT_CONFIG.ai, ...options?.ai },
-        harness: { ...DEFAULT_CONFIG.harness, port }
+        harness: { ...DEFAULT_CONFIG.harness, port },
+        automationApi: { ...DEFAULT_CONFIG.automationApi, port: automationPort }
       },
       null,
       2

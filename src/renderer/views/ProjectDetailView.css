@@ -1330,9 +1330,12 @@
   min-width: 130px;
 }
 
-.nexus-execution-queue-completed-toggle {
+/* Scoped through the toolbar to outrank `.nexus-planning-modal label`, which
+   stacks every label in the task queue dialog into a column. */
+.nexus-execution-queue-toolbar .nexus-execution-queue-completed-toggle {
   display: inline-flex;
   flex: 0 0 auto;
+  flex-direction: row;
   align-items: center;
   gap: var(--space-2);
   color: var(--text-secondary, #94a3b8);
@@ -1342,7 +1345,7 @@
 
 /* The toolbar's shared input rule stretches every field to 160px; a checkbox
    is not a field. */
-.nexus-execution-queue-completed-toggle input[type='checkbox'] {
+.nexus-execution-queue-toolbar .nexus-execution-queue-completed-toggle input[type='checkbox'] {
   flex: 0 0 auto;
   min-width: 0;
   width: auto;

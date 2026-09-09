@@ -4,6 +4,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
+import * as net from 'node:net'
 import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 
@@ -13,6 +14,29 @@ const shots = path.join(root, 'ui-audit-shots')
 
 let app: ElectronApplication
 let win: Page
+
+/**
+ * Both of Nexus's servers must be moved off their defaults before launching.
+ * The automation API defaults to 8935, so a run against those defaults binds
+ * the same port as a developer's own `npm run dev` instance and the app dies
+ * on an EADDRINUSE dialog in the main process -- which surfaces here only as
+ * an unexplained test timeout.
+ */
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address()
+      if (!address || typeof address === 'string') {
+        probe.close()
+        reject(new Error('Could not reserve a port'))
+        return
+      }
+      probe.close((error) => (error ? reject(error) : resolve(address.port)))
+    })
+  })
+}
 
 test('capture ui', async () => {
   test.setTimeout(180_000)
@@ -28,8 +52,6 @@ test('capture ui', async () => {
   git('config', 'user.name', 'UI Audit')
   git('add', 'README.md')
   git('commit', '-m', 'Initial commit')
-  fs.writeFileSync(path.join(projectDir, 'README.md'), '# demo\nedited\n')
-  fs.writeFileSync(path.join(projectDir, 'scratch.txt'), 'untracked\n')
   const project: WatchedProject = {
     id: 'audit-project', name: 'Nexus Dashboard', path: projectDir, color: '#8b5cf6',
     enabled: true, customIgnorePatterns: [], notes: '', tags: ['app'], addedAt: Date.now(),
@@ -38,9 +60,12 @@ test('capture ui', async () => {
   const project2: WatchedProject = {
     ...project, id: 'audit-project-2', name: 'Harbor Relay', color: '#06b6d4', harnessToken: 't2'
   }
+  const harnessPort = await freePort()
+  const automationPort = await freePort()
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
     ...DEFAULT_CONFIG, projects: [project, project2],
-    harness: { ...DEFAULT_CONFIG.harness, port: 41999 }
+    harness: { ...DEFAULT_CONFIG.harness, port: harnessPort },
+    automationApi: { ...DEFAULT_CONFIG.automationApi, port: automationPort }
   }, null, 2))
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
@@ -55,7 +80,7 @@ test('capture ui', async () => {
   await win.waitForTimeout(3000)
 
   // Seed planning data
-  await win.evaluate(async () => {
+  const seedReport = await win.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
     const pid = 'audit-project'
     const g = await api.createPlanningGoal(pid, { title: 'Ship v1 of the harness', outcome: 'Agents run unattended end to end' })
@@ -97,7 +122,29 @@ test('capture ui', async () => {
         targetDate: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10)
       })
     }
+
+    // Queue two harness tasks and drive one to completion, so the task queue
+    // has both a runnable row and a completed row to hide.
+    const finished = await api.addHarnessTask(pid, 'Rotate harness token', 'seeded', 'medium')
+    await api.addHarnessTask(pid, 'Backfill session transcripts', 'seeded', 'high')
+    if (finished.ok) {
+      const session = await api.startHarnessTaskSession(pid, finished.value.id)
+      if (!session.ok) return `session failed: ${session.error}`
+      const completed = await api.updateHarnessTask(
+        pid, finished.value.id, 'complete', session.value.id
+      )
+      if (!completed.ok) return `complete failed: ${completed.error}`
+    }
+    const seeded = await api.getHarnessState(pid)
+    return seeded.ok
+      ? seeded.value.taskQueue.map((t) => `${t.title}=${t.status}`).join(', ')
+      : 'no harness state'
   })
+  console.log('SEED QUEUE:', seedReport)
+  // Only now: starting a harness session refuses to run against a dirty human
+  // checkout, but the project header needs one to have anything to report.
+  fs.writeFileSync(path.join(projectDir, 'README.md'), '# demo\nedited\n')
+  fs.writeFileSync(path.join(projectDir, 'scratch.txt'), 'untracked\n')
   await win.waitForTimeout(1500)
   await win.reload()
   await win.waitForTimeout(3000)
@@ -128,6 +175,26 @@ test('capture ui', async () => {
     const drawerGone = await win.locator('.nexus-planning-drawer-backdrop').count()
     console.log('ESCAPE CLOSED DRAWER:', drawerGone === 0)
   } catch (e) { console.log('drawer fail', String(e)) }
+
+  // Task queue: completed tasks hidden by default, revealed by the toggle.
+  try {
+    await win.getByRole('tab', { name: 'Board' }).click()
+    await win.waitForTimeout(500)
+    await win.locator('.nexus-planning-queue-status').click()
+    await win.waitForTimeout(1500)
+    await shot('10-task-queue')
+    const before = await win.locator('.nexus-execution-task-list li').count()
+    const toggle = win.getByRole('checkbox', { name: /Include completed/ })
+    console.log('QUEUE TOGGLE PRESENT:', await toggle.count())
+    console.log('QUEUE TOGGLE CHECKED BY DEFAULT:', await toggle.isChecked())
+    await toggle.check()
+    await win.waitForTimeout(600)
+    const after = await win.locator('.nexus-execution-task-list li').count()
+    console.log('QUEUE ROWS hidden/shown:', before, '/', after)
+    await shot('11-task-queue-include-completed')
+    await win.keyboard.press('Escape')
+    await win.waitForTimeout(500)
+  } catch (e) { console.log('queue fail', String(e)) }
 
   // Command palette
   try {
