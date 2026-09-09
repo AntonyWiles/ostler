@@ -122,6 +122,13 @@ export function registerPlanningHandlers({
   handleIpc(IPC_CHANNELS.GET_PLANNING_STATUS_TRANSITIONS, async (_event, workItemId: string) => {
     return planningService.listStatusTransitions(workItemId)
   })
+  handleIpc(
+    IPC_CHANNELS.GET_PLANNING_LATEST_STATUS_CHANGES,
+    async (_event, projectId: string) => {
+      getProject(projectId)
+      return planningService.latestStatusChanges(projectId)
+    }
+  )
   handleIpc(IPC_CHANNELS.GET_PLANNING_MILESTONE_METRICS, async (_event, milestoneId: string) => {
     return planningService.getMilestoneMetrics(milestoneId)
   })

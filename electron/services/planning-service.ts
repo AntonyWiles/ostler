@@ -181,6 +181,24 @@ export class PlanningService {
       .all(workItemId) as import('@shared/nexus-api').PlanningStatusTransition[]
   }
 
+  /**
+   * The most recent status-change time for every work item in a project, as a
+   * single grouped query rather than one query per item.
+   */
+  latestStatusChanges(projectId: string): Record<string, number> {
+    this.requireProject(projectId)
+    const rows = this.db
+      .prepare(
+        'SELECT history.work_item_id AS workItemId, MAX(history.at) AS at ' +
+          'FROM planning_status_history history ' +
+          'JOIN planning_work_items item ON item.id = history.work_item_id ' +
+          'WHERE item.project_id = ? ' +
+          'GROUP BY history.work_item_id'
+      )
+      .all(projectId) as { workItemId: string; at: number }[]
+    return Object.fromEntries(rows.map((row) => [row.workItemId, row.at]))
+  }
+
   getWorkItemMetrics(workItemId: string, now = Date.now()): PlanningWorkItemMetrics {
     const item = this.requireWorkItem(workItemId)
     return metricsForItem(item, this.listStatusTransitions(item.id), now)

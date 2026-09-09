@@ -108,10 +108,27 @@ export class TaskSplitJobService {
       cancelled: false,
       running: false
     }
+    // A previous split for the same goal is finished with; its context holds
+    // every planned task tree, and nothing looks it up again once the goal
+    // points at a newer job.
+    const supersededJobId = this.jobIdByGoal.get(this.goalKey(input.projectId, input.goalId))
+    if (supersededJobId) this.jobs.delete(supersededJobId)
     this.jobs.set(job.jobId, context)
     this.jobIdByGoal.set(this.goalKey(input.projectId, input.goalId), job.jobId)
-    void this.run(context)
+    this.startRun(context)
     return job
+  }
+
+  /**
+   * `run` records its own failures, but nothing awaits it -- so anything that
+   * escapes it (a renderer that went away mid-progress-emit) would surface as
+   * an unhandled rejection and take the main process with it.
+   */
+  private startRun(context: JobContext): void {
+    void this.run(context).catch((error) => {
+      console.error(`Task split job ${context.job.jobId} failed unexpectedly:`, error)
+      context.running = false
+    })
   }
 
   cancel(jobId: string): TaskSplitJob {
@@ -134,7 +151,7 @@ export class TaskSplitJobService {
     phase.status = 'pending'
     phase.error = null
     this.update(context, { status: 'running', error: null })
-    void this.run(context)
+    this.startRun(context)
     return context.job
   }
 

@@ -189,6 +189,7 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_MILESTONE: 'nexus:delete-planning-milestone',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
+  GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
   GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
   GET_PLANNING_MILESTONE_METRICS: 'nexus:get-planning-milestone-metrics',
   GET_PLANNING_READINESS: 'nexus:get-planning-readiness',
@@ -504,6 +505,14 @@ export interface NexusAPI {
   getPlanningWorkItems(projectId: string): Promise<Result<PlanningWorkItem[]>>
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
   getPlanningStatusTransitions(workItemId: string): Promise<Result<PlanningStatusTransition[]>>
+  /**
+   * When each of a project's work items last changed status, in one call.
+   *
+   * The board needs exactly this timestamp per card for its aging colour.
+   * Asking `getPlanningStatusTransitions` per item meant one IPC round trip
+   * and one query for every work item, repeated on every poll.
+   */
+  getPlanningLatestStatusChanges(projectId: string): Promise<Result<Record<string, number>>>
   getPlanningMilestoneMetrics(milestoneId: string): Promise<Result<PlanningAggregateMetrics>>
   getPlanningReadiness(milestoneId: string): Promise<Result<PlanningReadinessReport>>
   getPlanningProjectMetrics(projectId: string): Promise<Result<PlanningAggregateMetrics>>

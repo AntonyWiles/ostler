@@ -27,7 +27,7 @@ function workItem(overrides: Partial<PlanningWorkItem> = {}): PlanningWorkItem {
 
 function workspace(overrides: Partial<PlanningWorkspace> = {}): PlanningWorkspace {
   return {
-    statusTransitions: new Map(),
+    lastStatusChangeAt: new Map(),
     milestoneNames: new Map(),
     goalNames: new Map(),
     draggingWorkItemId: null,

@@ -34,10 +34,21 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
   const [liveStreaming, setLiveStreaming] = useState(session.status !== 'done')
 
   const feedRef = useRef<HTMLDivElement>(null)
+  // This refetches the whole transcript every 1.5s while an agent is running.
+  // Without these, a fetch slower than the interval had the next one stacked on
+  // it, and a reply for a session the reader had already switched away from
+  // could still overwrite what they were looking at.
+  const fetchInFlight = useRef(false)
+  const shownSessionId = useRef(session.id)
+  shownSessionId.current = session.id
 
   const fetchTranscript = async () => {
+    if (fetchInFlight.current) return
+    fetchInFlight.current = true
+    const requestedSessionId = session.id
     try {
       const res = await window.nexusAPI.getHarnessSessionTranscript(projectId, session.id)
+      if (requestedSessionId !== shownSessionId.current) return
       if (res.ok) {
         setEntries(res.value)
         setError(null)
@@ -45,9 +56,11 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
         setError(res.error)
       }
     } catch (err) {
+      if (requestedSessionId !== shownSessionId.current) return
       setError(err instanceof Error ? err.message : 'Failed to load transcript')
     } finally {
-      setLoading(false)
+      fetchInFlight.current = false
+      if (requestedSessionId === shownSessionId.current) setLoading(false)
     }
   }
 

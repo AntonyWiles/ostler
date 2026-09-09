@@ -17,7 +17,7 @@ export function PlanningCard({
   focused?: boolean
   onToggle?: (checked: boolean) => void
 }) {
-  const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
+  const changedAt = ws.lastStatusChangeAt.get(item.id) ?? item.createdAt
   const queuePosition = ws.queuePositionOf(item)
   const queueWait = ws.queueWaitOf(item)
   const agentSession = ws.sessionForWorkItem(item)

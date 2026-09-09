@@ -43,6 +43,10 @@ export class AIService {
     userMessage: string,
     projectScope: string | null
   ): Promise<void> {
+    // Held outside the try so a failure part-way through a reply can still
+    // save what the model had already produced.
+    let conversation: AIConversation | null = null
+    let assistantMsgObj: AIMessage | null = null
     try {
       const conv = this.database.getConversation(conversationId)
       if (!conv) throw new Error('Conversation not found')
@@ -60,6 +64,7 @@ export class AIService {
       }
       conv.messages.push(userMsgObj)
       this.database.updateConversationMessages(conversationId, conv.messages)
+      conversation = conv
 
       const model = config.ai.model || 'gpt-4o'
       const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
@@ -120,19 +125,23 @@ export class AIService {
 
       const stream = provider.chat(messagesForAI, {
         model,
-        maxTokens: config.ai.maxTokens || 4096,
-        temperature: config.ai.temperature || 0.7,
+        // `??`, not `||`: a deliberate temperature of 0 is the setting people
+        // reach for when they want repeatable answers, and `||` silently
+        // turned it into 0.7.
+        maxTokens: config.ai.maxTokens ?? 4096,
+        temperature: config.ai.temperature ?? 0.7,
         stream: true
       })
 
-      const assistantMsgObj: AIMessage = {
+      const assistantMessage: AIMessage = {
         role: 'assistant',
         content: '',
         timestamp: Date.now()
       }
+      assistantMsgObj = assistantMessage
 
       for await (const chunk of stream) {
-        assistantMsgObj.content += chunk
+        assistantMessage.content += chunk
         const streamChunk: AIStreamChunk = {
           conversationId,
           content: chunk,
@@ -143,7 +152,7 @@ export class AIService {
         }
       }
 
-      conv.messages.push(assistantMsgObj)
+      conv.messages.push(assistantMessage)
       this.database.updateConversationMessages(conversationId, conv.messages)
 
       if (this.mainWindow && !this.mainWindow.isDestroyed()) {
@@ -156,6 +165,18 @@ export class AIService {
     } catch (error) {
       console.error('AI Error:', error)
       const errMessage = error instanceof Error ? error.message : String(error)
+      // The reader watched this text stream in; dropping it on the floor left
+      // the stored conversation ending on an unanswered user message, which
+      // the next turn would then send back to the model as-is.
+      if (conversation && assistantMsgObj && assistantMsgObj.content) {
+        try {
+          assistantMsgObj.content += `\n\n**Error:** ${errMessage}`
+          conversation.messages.push(assistantMsgObj)
+          this.database.updateConversationMessages(conversationId, conversation.messages)
+        } catch (saveError) {
+          console.error('Failed to save the partial AI reply:', saveError)
+        }
+      }
       if (this.mainWindow && !this.mainWindow.isDestroyed()) {
         this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
           conversationId,

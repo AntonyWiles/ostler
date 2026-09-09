@@ -230,6 +230,98 @@ async function throwProviderError(
   )
 }
 
+/**
+ * How long a provider has to start responding, and how long a stream that did
+ * start may then go silent.
+ *
+ * One overall deadline cannot express this: a long generation is legitimate,
+ * an open socket with nothing coming down it is not. Node's fetch applies no
+ * timeout of its own, so without these a stalled provider left the calling IPC
+ * handler pending forever and the UI waiting on a reply that never came.
+ */
+const REQUEST_START_TIMEOUT_MS = 60_000
+const STREAM_IDLE_TIMEOUT_MS = 120_000
+
+interface StreamWatchdog {
+  signal: AbortSignal
+  /** Restarts the idle countdown; call for every chunk that arrives. */
+  keepAlive(): void
+  /** Stops the countdown once the request is finished, either way. */
+  stop(): void
+  /** Which limit aborted the request, if this watchdog is why it aborted. */
+  readonly firedAt: 'start' | 'idle' | null
+}
+
+function startStreamWatchdog(): StreamWatchdog {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let firedAt: 'start' | 'idle' | null = null
+  const arm = (ms: number, reason: 'start' | 'idle'): void => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      firedAt = reason
+      controller.abort()
+    }, ms)
+  }
+  arm(REQUEST_START_TIMEOUT_MS, 'start')
+  return {
+    signal: controller.signal,
+    keepAlive: () => arm(STREAM_IDLE_TIMEOUT_MS, 'idle'),
+    stop: () => {
+      if (timer) clearTimeout(timer)
+      timer = null
+    },
+    get firedAt() {
+      return firedAt
+    }
+  }
+}
+
+/** Turns a bare `AbortError` into something that says which limit was hit. */
+function describeStreamFailure(
+  error: unknown,
+  watchdog: StreamWatchdog,
+  provider: string
+): unknown {
+  if (watchdog.firedAt === 'start') {
+    return new Error(
+      `${provider} did not start responding within ${REQUEST_START_TIMEOUT_MS / 1000}s.`
+    )
+  }
+  if (watchdog.firedAt === 'idle') {
+    return new Error(
+      `${provider} stopped sending output for ${STREAM_IDLE_TIMEOUT_MS / 1000}s; the response is incomplete.`
+    )
+  }
+  return error
+}
+
+/**
+ * Decoded text off a response body, feeding the watchdog on every chunk.
+ *
+ * The `finally` matters as much as the loop: a consumer that stops reading
+ * part-way runs this generator's `return`, and without cancelling the reader
+ * there the connection stayed open with nobody draining it.
+ */
+async function* readResponseStream(
+  res: Response,
+  watchdog: StreamWatchdog
+): AsyncGenerator<string, void, unknown> {
+  if (!res.body) throw new Error('No response body')
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return
+      watchdog.keepAlive()
+      yield decoder.decode(value, { stream: true })
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+}
+
 export class OpenAICompatibleProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
@@ -253,6 +345,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
     const started = Date.now()
     let accumulated = ''
     let statusForLog: number | undefined
+    const watchdog = startStreamWatchdog()
     try {
       const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
         method: 'POST',
@@ -261,9 +354,11 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
           Authorization: `Bearer ${this.apiKey}`,
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        signal: watchdog.signal
       })
       statusForLog = res.status
+      watchdog.keepAlive()
 
       if (!res.ok) {
         await throwProviderError(res, this.providerName, {
@@ -271,17 +366,11 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
           model: requestModel
         })
       }
-      if (!res.body) throw new Error('No response body')
 
-      const reader = res.body.getReader()
-      const decoder = new TextDecoder()
       let buffer = ''
 
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
+      for await (const text of readResponseStream(res, watchdog)) {
+        buffer += text
         const lines = buffer.split('\n')
         buffer = lines.pop() || ''
 
@@ -342,7 +431,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         responseStatus: statusForLog,
         durationMs: Date.now() - started
       })
-    } catch (error) {
+    } catch (rawError) {
+      const error = describeStreamFailure(rawError, watchdog, this.providerName)
       logAiCall({
         kind: 'openai-compatible',
         provider: this.providerName,
@@ -356,6 +446,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         durationMs: Date.now() - started
       })
       throw error
+    } finally {
+      watchdog.stop()
     }
   }
 
@@ -377,7 +469,8 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
           Authorization: `Bearer ${this.apiKey}`,
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(REQUEST_START_TIMEOUT_MS)
       })
 
       if (!res.ok) {
@@ -448,8 +541,9 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     }
     const started = Date.now()
     let accumulated = ''
+    const watchdog = startStreamWatchdog()
     try {
-      for await (const chunk of this.chatInner(messages, options, requestModel)) {
+      for await (const chunk of this.chatInner(messages, options, requestModel, watchdog)) {
         accumulated += chunk
         yield chunk
       }
@@ -463,7 +557,8 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         response: accumulated,
         durationMs: Date.now() - started
       })
-    } catch (error) {
+    } catch (rawError) {
+      const error = describeStreamFailure(rawError, watchdog, this.providerName)
       logAiCall({
         kind: 'openai-responses',
         provider: this.providerName,
@@ -476,13 +571,16 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         durationMs: Date.now() - started
       })
       throw error
+    } finally {
+      watchdog.stop()
     }
   }
 
   private async *chatInner(
     messages: { role: string; content: string }[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean },
-    requestModel: string
+    requestModel: string,
+    watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
     const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
       method: 'POST',
@@ -497,8 +595,10 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         max_output_tokens: options.maxTokens,
         temperature: options.temperature,
         stream: options.stream
-      })
+      }),
+      signal: watchdog.signal
     })
+    watchdog.keepAlive()
 
     if (!res.ok) {
       await throwProviderError(res, this.providerName, {
@@ -506,18 +606,12 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         model: requestModel
       })
     }
-    if (!res.body) throw new Error('No response body')
 
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
     let emittedDelta = false
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
+    for await (const text of readResponseStream(res, watchdog)) {
+      buffer += text
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
 
@@ -600,7 +694,8 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
           Authorization: `Bearer ${this.apiKey}`,
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(REQUEST_START_TIMEOUT_MS)
       })
 
       if (!res.ok) {
@@ -659,8 +754,9 @@ export class AnthropicProvider implements AIProviderInterface {
     }
     const started = Date.now()
     let accumulated = ''
+    const watchdog = startStreamWatchdog()
     try {
-      for await (const chunk of this.chatInner(messages, options, requestModel)) {
+      for await (const chunk of this.chatInner(messages, options, requestModel, watchdog)) {
         accumulated += chunk
         yield chunk
       }
@@ -674,7 +770,8 @@ export class AnthropicProvider implements AIProviderInterface {
         response: accumulated,
         durationMs: Date.now() - started
       })
-    } catch (error) {
+    } catch (rawError) {
+      const error = describeStreamFailure(rawError, watchdog, this.providerName)
       logAiCall({
         kind: 'anthropic',
         provider: this.providerName,
@@ -687,13 +784,16 @@ export class AnthropicProvider implements AIProviderInterface {
         durationMs: Date.now() - started
       })
       throw error
+    } finally {
+      watchdog.stop()
     }
   }
 
   private async *chatInner(
     messages: { role: string; content: string }[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean },
-    requestModel: string
+    requestModel: string,
+    watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
     const systemMessage = messages.find((m) => m.role === 'system')?.content || ''
     const nonSystemMessages = messages.filter((m) => m.role !== 'system')
@@ -713,25 +813,25 @@ export class AnthropicProvider implements AIProviderInterface {
         max_tokens: options.maxTokens,
         temperature: options.temperature,
         stream: options.stream
-      })
+      }),
+      signal: watchdog.signal
     })
+    watchdog.keepAlive()
 
     if (!res.ok) await throwProviderError(res, this.providerName)
-    if (!res.body) throw new Error('No response body')
 
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
+    // One Anthropic SSE event is an `event:` line followed by a `data:` line.
+    // This has to outlive a single read: declared inside the loop, a chunk
+    // boundary falling between those two lines reset it to '', and every text
+    // delta whose `event:` arrived in the previous chunk was silently dropped.
+    let currentEvent = ''
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
+    for await (const text of readResponseStream(res, watchdog)) {
+      buffer += text
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
 
-      let currentEvent = ''
       for (const line of lines) {
         if (line.trim() === '') continue
         if (line.startsWith('event: ')) {
@@ -770,7 +870,8 @@ export class AnthropicProvider implements AIProviderInterface {
           'anthropic-version': '2023-06-01',
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(REQUEST_START_TIMEOUT_MS)
       })
 
       if (!res.ok) await throwProviderError(res, this.providerName)
@@ -824,8 +925,9 @@ export class GoogleProvider implements AIProviderInterface {
     }
     const started = Date.now()
     let accumulated = ''
+    const watchdog = startStreamWatchdog()
     try {
-      for await (const chunk of this.chatInner(options.model, contents, requestBody)) {
+      for await (const chunk of this.chatInner(options.model, requestBody, watchdog)) {
         accumulated += chunk
         yield chunk
       }
@@ -838,7 +940,8 @@ export class GoogleProvider implements AIProviderInterface {
         response: accumulated,
         durationMs: Date.now() - started
       })
-    } catch (error) {
+    } catch (rawError) {
+      const error = describeStreamFailure(rawError, watchdog, 'Google')
       logAiCall({
         kind: 'google',
         baseUrl: this.baseUrl,
@@ -850,51 +953,69 @@ export class GoogleProvider implements AIProviderInterface {
         durationMs: Date.now() - started
       })
       throw error
+    } finally {
+      watchdog.stop()
     }
   }
 
+  /**
+   * `alt=sse` asks Gemini for a Server-Sent Events stream, so each event is a
+   * complete `data:` JSON object.
+   *
+   * The previous reader regex-scraped `"text": "..."` pairs straight out of
+   * the raw body and then cleared the buffer on any match, which threw away
+   * whatever partial event followed the last complete one -- output the user
+   * never saw. It also matched any field named `text` anywhere in the payload.
+   */
   private async *chatInner(
     model: string,
-    contents: unknown,
-    requestBody: unknown
+    requestBody: unknown,
+    watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
-    const res = await fetch(
-      `${this.baseUrl}/models/${model}:streamGenerateContent?key=${this.apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(requestBody)
-      }
-    )
+    const endpoint = `${this.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // The key travels as a header rather than a query parameter: a URL is
+        // the part of a request that ends up in logs and error text.
+        'x-goog-api-key': this.apiKey
+      },
+      body: JSON.stringify(requestBody),
+      signal: watchdog.signal
+    })
+    watchdog.keepAlive()
 
     if (!res.ok) await throwProviderError(res, 'Google')
-    if (!res.body) throw new Error('No response body')
 
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-
+    const emit = function* (payload: string): Generator<string, void, unknown> {
+      if (!payload || payload === '[DONE]') return
       try {
-        const parts = buffer.match(/"text":\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g)
-        if (parts) {
-          for (const part of parts) {
-            const text = JSON.parse(`{${part}}`).text
-            yield text
+        const parsed = JSON.parse(payload) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[]
+        }
+        for (const candidate of parsed.candidates ?? []) {
+          for (const part of candidate.content?.parts ?? []) {
+            if (part.text) yield part.text
           }
-          buffer = ''
         }
       } catch {
-        // Keep buffering
+        // A malformed or partial event carries no text worth yielding.
       }
     }
+
+    for await (const text of readResponseStream(res, watchdog)) {
+      buffer += text
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        yield* emit(line.slice(6).trim())
+      }
+    }
+    if (buffer.startsWith('data: ')) yield* emit(buffer.slice(6).trim())
   }
 
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
@@ -904,11 +1025,12 @@ export class GoogleProvider implements AIProviderInterface {
     }
     try {
       const res = await fetch(
-        `${this.baseUrl}/models/${model}:generateContent?key=${this.apiKey}`,
+        `${this.baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody)
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+          body: JSON.stringify(requestBody),
+          signal: AbortSignal.timeout(REQUEST_START_TIMEOUT_MS)
         }
       )
 

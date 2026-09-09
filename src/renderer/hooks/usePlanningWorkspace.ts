@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assertResult } from '../utils/unwrap-result'
 import { usePlanningData } from './planning/usePlanningData'
 import { usePlanningBoard } from './planning/usePlanningBoard'
@@ -51,8 +51,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setWorkItems,
     projectMetrics,
     setProjectMetrics,
-    statusTransitions,
-    setStatusTransitions,
+    lastStatusChangeAt,
+    setLastStatusChangeAt,
     decisions,
     setDecisions,
     wipLimits,
@@ -237,12 +237,21 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const openAgentPlanWizard = (goal: PlanningGoal) => setAgentPlanGoal(goal)
   const closeAgentPlanWizard = () => setAgentPlanGoal(null)
 
+  /**
+   * Which project the newest load was started for, and whether one is already
+   * running. `loadPlanning` writes about ten pieces of state at the end, and
+   * without these a slow load for a project the user has since navigated away
+   * from would land on top of the one they are actually looking at.
+   */
+  const loadEpoch = useRef(0)
+  const inFlightProjectId = useRef<string | null>(null)
+
   const loadPlanning = useCallback(async () => {
     if (!projectId) {
       setGoals([])
       setMilestones([])
       setWorkItems([])
-      setStatusTransitions(new Map())
+      setLastStatusChangeAt(new Map())
       setProjectMetrics(null)
       setDecisions([])
       setWipLimits({})
@@ -252,6 +261,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setOpenBlockers([])
       return
     }
+    // Skip only a duplicate load of the same project: switching projects must
+    // always start a fresh load, and the epoch below retires the old one.
+    if (inFlightProjectId.current === projectId) return
+    inFlightProjectId.current = projectId
+    loadEpoch.current += 1
+    const epoch = loadEpoch.current
+    const isCurrent = (): boolean => epoch === loadEpoch.current
     setLoading(true)
     setError(null)
     try {
@@ -278,18 +294,22 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       assertResult(milestoneResult)
       assertResult(workItemResult)
       assertResult(decisionResult)
+      if (!isCurrent()) return
       setGoals(goalResult.value)
       setMilestones(milestoneResult.value)
       setWorkItems(workItemResult.value)
-      const transitionEntries = await Promise.all(
-        workItemResult.value.map(async (item) => {
-          const result = await window.nexusAPI.getPlanningStatusTransitions(item.id)
-          return [item.id, result.ok ? result.value : []] as const
-        })
+      // One call for the whole project. This used to be a request per work
+      // item, every fifteen seconds, to read one timestamp from each.
+      const changesResult = await window.nexusAPI.getPlanningLatestStatusChanges(projectId)
+      if (!isCurrent()) return
+      setLastStatusChangeAt(
+        changesResult.ok
+          ? new Map(Object.entries(changesResult.value).map(([id, at]) => [id, Number(at)]))
+          : new Map()
       )
-      setStatusTransitions(new Map(transitionEntries))
       if (typeof window.nexusAPI.getPlanningProjectMetrics === 'function') {
         const metricsResult = await window.nexusAPI.getPlanningProjectMetrics(projectId)
+        if (!isCurrent()) return
         setProjectMetrics(metricsResult.ok ? metricsResult.value : null)
       }
       setDecisions(decisionResult.value)
@@ -298,9 +318,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setHarnessState(harnessResult.ok ? harnessResult.value : null)
       setOpenBlockers(blockerResult.ok ? blockerResult.value : [])
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
+      if (isCurrent()) {
+        setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
+      }
     } finally {
-      setLoading(false)
+      // A load that has already been superseded must not clear the flag out
+      // from under the one that replaced it.
+      if (isCurrent()) {
+        inFlightProjectId.current = null
+        setLoading(false)
+      }
     }
   }, [projectId])
 
@@ -1743,7 +1770,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     goals,
     milestones,
     workItems,
-    statusTransitions,
+    lastStatusChangeAt,
     projectMetrics,
     wipLimits,
     boardPresets,
