@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import {
+  HarnessControlExport,
   HarnessProjectState,
   HumanControlReconciliation,
   NexusWorkspaceComparison
@@ -37,6 +38,26 @@ export function WorkspaceBoundarySection({
   setHarnessError
 }: WorkspaceBoundarySectionProps) {
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
+  const [controlExport, setControlExport] = useState<HarnessControlExport | null>(null)
+  const [exportBusy, setExportBusy] = useState(false)
+
+  /**
+   * Copies the agent work into the human's checkout as a branch. Nexus never
+   * merges it for them, so this is safe to press with a dirty working tree:
+   * nothing they have open is touched.
+   */
+  const exportToCheckout = async () => {
+    setHarnessError(null)
+    setExportBusy(true)
+    try {
+      const result = await window.nexusAPI.exportHarnessControlToCheckout(harnessState.projectId)
+      if (!result.ok) return setHarnessError(result.error)
+      setControlExport(result.value)
+      await refreshWorkspaceComparison()
+    } finally {
+      setExportBusy(false)
+    }
+  }
   const [reconciliation, setReconciliation] = useState<HumanControlReconciliation | null>(null)
   const [reconciliationBusy, setReconciliationBusy] = useState(false)
 
@@ -276,6 +297,49 @@ export function WorkspaceBoundarySection({
               </button>
             </div>
           )}
+        {workspaceComparison?.controlPath && (
+          <div className="nexus-control-export">
+            <div>
+              <strong>Get the agent work into your checkout</strong>
+              <p>
+                Merged agent work lives in Nexus's private repository, not in your project folder.
+                This copies it there as a new branch — your files, your current branch, and your
+                uncommitted changes are untouched, and nothing is pushed. You merge it yourself.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={exportBusy || workspaceComparisonBusy}
+              onClick={() => void exportToCheckout()}
+            >
+              {exportBusy ? 'Copying…' : 'Copy into my checkout…'}
+            </button>
+            {controlExport && (
+              <div className="nexus-control-export-result">
+                <p>
+                  Created <code>{controlExport.branchName}</code> in your checkout,{' '}
+                  {controlExport.ahead} commit{controlExport.ahead === 1 ? '' : 's'} ahead of{' '}
+                  <code>{controlExport.humanBranch}</code>. Review it, then merge:
+                </p>
+                <code className="nexus-control-export-command">{controlExport.diffCommand}</code>
+                <code className="nexus-control-export-command">{controlExport.mergeCommand}</code>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    void navigator.clipboard.writeText(
+                      `${controlExport.diffCommand}
+${controlExport.mergeCommand}`
+                    )
+                  }
+                >
+                  Copy commands
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {workspaceComparison?.controlPath && (
           <footer>
             <code title={workspaceComparison.controlPath}>{workspaceComparison.controlPath}</code>

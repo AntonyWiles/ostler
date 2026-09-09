@@ -95,6 +95,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
   stopEmbeddedHarnessSession: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION, projectId, sessionId),
+  exportHarnessControlToCheckout: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_EXPORT_CONTROL_TO_CHECKOUT, projectId),
   getHarnessSessionDiff: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
   getHarnessSessionBranchComparison: (projectId, sessionId) =>

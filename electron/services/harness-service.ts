@@ -8,6 +8,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessReport,
   HarnessSession,
+  HarnessControlExport,
   HarnessSessionBranchComparison,
   HarnessSessionDiff,
   HarnessSnapshot,
@@ -439,6 +440,11 @@ export class HarnessService {
   }
 
   /** Emergency override: marks a stuck session done regardless of who owns it. */
+  /** Copies merged agent work into the human checkout as a new branch only. */
+  async exportControlToCheckout(project: WatchedProject): Promise<HarnessControlExport> {
+    return gitWorktree.exportControlToCheckout(this.ctx, project)
+  }
+
   forceEndSession(project: WatchedProject, sessionId: string): HarnessSession {
     return sessions.forceEndSession(this.ctx, project, sessionId)
   }

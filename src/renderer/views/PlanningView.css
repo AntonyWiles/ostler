@@ -251,6 +251,49 @@
   border-left-color: var(--color-success);
 }
 
+.nexus-control-export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.nexus-control-export strong {
+  display: block;
+  font-size: var(--font-md);
+}
+
+.nexus-control-export p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-control-export-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+  width: 100%;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.nexus-control-export-command {
+  display: block;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-hover);
+  font-size: var(--font-xs);
+  white-space: pre;
+}
+
 .nexus-review-workspaces {
   margin-bottom: var(--space-3);
   padding: var(--space-3);

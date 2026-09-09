@@ -75,6 +75,29 @@ export interface ProjectDriftOverview {
  * to turn the branch into a diff review or PR themselves. Nexus never runs
  * `diffCommand`/`prCommand`/`fetchCommand` - it only renders and copies them.
  */
+/**
+ * Result of copying Nexus's merged agent work into the human's own checkout.
+ *
+ * Nexus writes exactly one new branch ref there and nothing else: no checkout
+ * switch, no working-tree change, no push. The human merges it themselves,
+ * which keeps the "Nexus stays out of push/PR" boundary intact while giving
+ * the work a way out of the private control repository.
+ */
+export interface HarnessControlExport {
+  /** Branch created in the human checkout, e.g. `nexus/export/2026-09-09-1408`. */
+  branchName: string
+  /** Commit the branch points at. */
+  commit: string
+  /** Commits the exported branch carries that the human's current branch does not. */
+  ahead: number
+  /** The human branch the export was measured against. */
+  humanBranch: string
+  /** Copyable only: merges the exported branch into the current checkout. */
+  mergeCommand: string
+  /** Copyable only: reviews the export before merging it. */
+  diffCommand: string
+}
+
 export interface HarnessSessionBranchComparison {
   available: boolean
   sessionBranch: string | null

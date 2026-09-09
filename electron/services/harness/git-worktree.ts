@@ -2,6 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import type {
+  HarnessControlExport,
   HarnessMergeReviewWorkspace,
   HumanControlConflict,
   HumanControlReconciliation,
@@ -439,6 +440,71 @@ export async function removeRedundantHumanImport(
   if (!isSyntheticImport) return
 
   await git.reset(['--hard', humanRef])
+}
+
+/**
+ * Copies Nexus's merged agent work out of the private control repository and
+ * into the human's own checkout, as a new branch and nothing more.
+ *
+ * This is the only direction Nexus writes to the human's repository, and it
+ * writes exactly one ref: `git fetch` with an explicit refspec touches no
+ * working tree, moves no HEAD, and pushes nothing. Merging stays the human's
+ * decision, so a dirty checkout is not a reason to refuse - their files are
+ * never touched. Without this the agent's work could only leave the control
+ * repository by hand-typed Git, and removing the project would strand it.
+ */
+export async function exportControlToCheckout(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<HarnessControlExport> {
+  const controlPath = await ensureControlRepository(ctx, project)
+  const control = simpleGit(controlPath)
+  const humanGit = simpleGit(project.path)
+  if (!(await humanGit.checkIsRepo())) {
+    throw new Error('This project is not a Git repository, so there is nowhere to export to.')
+  }
+  const humanBranch = (await humanGit.branch()).current
+  if (!humanBranch) {
+    throw new Error('Your checkout is on a detached HEAD; check out a branch before exporting.')
+  }
+
+  const controlCommit = (await control.revparse(['nexus/control'])).trim()
+  // Already present in the human checkout: exporting would create a branch
+  // that says nothing, so say that instead of making one.
+  if (await isAncestor(humanGit, controlCommit, 'HEAD')) {
+    throw new Error('Your checkout already contains every commit Nexus holds. Nothing to export.')
+  }
+
+  const stamp = new Date()
+    .toISOString()
+    .slice(0, 16)
+    .replace(/[:T]/g, '-')
+    .replace(/-(\d\d)-(\d\d)$/, '-$1$2')
+  let branchName = `nexus/export/${stamp}`
+  let suffix = 2
+  // Two exports in the same minute must not collide, and an existing branch
+  // is never overwritten - the refspec below is deliberately not forced.
+  while (
+    (await humanGit.raw(['rev-parse', '--verify', '--quiet', `refs/heads/${branchName}`]).catch(
+      () => ''
+    )).trim()
+  ) {
+    branchName = `nexus/export/${stamp}-${suffix++}`
+  }
+
+  await humanGit.fetch([controlPath, `nexus/control:refs/heads/${branchName}`])
+
+  const ahead = Number(
+    (await humanGit.raw(['rev-list', '--count', `HEAD..refs/heads/${branchName}`])).trim()
+  )
+  return {
+    branchName,
+    commit: controlCommit,
+    ahead,
+    humanBranch,
+    mergeCommand: `git merge --no-ff ${branchName}`,
+    diffCommand: `git diff ${humanBranch}...${branchName}`
+  }
 }
 
 /** Fetches origin only into the private control repository and never pushes. */

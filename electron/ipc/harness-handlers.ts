@@ -287,6 +287,10 @@ export function registerHarnessHandlers({
       return { task, workItem }
     }
   )
+  handleIpc(IPC_CHANNELS.HARNESS_EXPORT_CONTROL_TO_CHECKOUT, async (_event, projectId: string) => {
+    const project = getProject(projectId)
+    return await harnessService.exportControlToCheckout(project)
+  })
   handleIpc(
     IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION,
     async (_event, projectId: string, sessionId: string) => {
