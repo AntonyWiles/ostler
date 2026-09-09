@@ -288,9 +288,29 @@ export function registerHarnessHandlers({
     }
   )
   handleIpc(
+    IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION,
+    async (_event, projectId: string, sessionId: string) => {
+      const project = getProject(projectId)
+      if (!openCodeRunnerService?.isRunning(sessionId)) {
+        throw new Error('That session has no embedded agent running.')
+      }
+      // Stops the agent where it stands and leaves the session and its
+      // worktree alone, so whatever it already committed stays reviewable.
+      await openCodeRunnerService.stop(sessionId, 'Stopped by human.')
+      notifyHarnessState(project)
+      return undefined
+    }
+  )
+  handleIpc(
     IPC_CHANNELS.HARNESS_FORCE_END_SESSION,
     async (_event, projectId: string, sessionId: string) => {
       const project = getProject(projectId)
+      // Ending the session in Nexus's bookkeeping does not stop the agent:
+      // its opencode process is detached, so without this it keeps running
+      // and keeps spending, invisible to the board that just called it done.
+      if (openCodeRunnerService?.isRunning(sessionId)) {
+        await openCodeRunnerService.stop(sessionId, 'Stopped: session force-ended by human.')
+      }
       const session = harnessService.forceEndSession(project, sessionId)
       notifyHarnessState(project)
       return session

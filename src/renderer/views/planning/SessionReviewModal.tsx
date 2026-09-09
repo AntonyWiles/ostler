@@ -313,6 +313,28 @@ export function SessionReviewModal({
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
               onClick={() => {
+                if (
+                  !confirm(
+                    `Stop the agent working on "${s.title}"?
+
+It stops where it stands. The workspace and anything it already committed are kept, so you can still review, merge, or discard them.`
+                  )
+                )
+                  return
+                // Deliberately not runAndClose: the modal stays open so the
+                // transcript is still there to read once the agent halts.
+                void runHarnessAction(() => window.nexusAPI.stopEmbeddedHarnessSession(id, s.id))
+              }}
+            >
+              Stop agent
+            </button>
+          )}
+          {s.status !== 'done' && (
+            <button
+              type="button"
+              disabled={harnessBusy}
+              className="nexus-harness-small-button nexus-harness-danger"
+              onClick={() => {
                 if (!confirm(`Force-end session "${s.title}"? Use this only if it's stuck.`)) return
                 void runAndClose(() => window.nexusAPI.forceEndHarnessSession(id, s.id))
               }}

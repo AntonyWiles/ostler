@@ -134,6 +134,7 @@ export const IPC_CHANNELS = {
   HARNESS_SET_TASK_PRIORITY: 'nexus:harness-set-task-priority',
   HARNESS_SET_TASK_AUTO_CONTINUE: 'nexus:harness-set-task-auto-continue',
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
+  HARNESS_STOP_EMBEDDED_SESSION: 'nexus:harness-stop-embedded-session',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_GET_SESSION_BRANCH_COMPARISON: 'nexus:harness-get-session-branch-comparison',
@@ -362,6 +363,7 @@ export interface NexusAPI {
     enabled: boolean
   ): Promise<Result<HarnessTaskPlanningUpdate>>
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  stopEmbeddedHarnessSession(projectId: string, sessionId: string): Promise<Result<void>>
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
   /** Human-confirmed: stages and commits all reviewed changes in an isolated session workspace. */
