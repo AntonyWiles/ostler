@@ -206,6 +206,57 @@
   white-space: nowrap;
 }
 
+.nexus-planning-milestone-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-hover);
+}
+
+.nexus-planning-milestone-next-kicker {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  letter-spacing: 0.08em;
+}
+
+.nexus-planning-milestone-next strong {
+  font-size: var(--font-md);
+}
+
+.nexus-planning-milestone-next p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-planning-milestone-next button {
+  margin-top: var(--space-1);
+}
+
+/* The stripe carries the urgency, so the card keeps one accent rather than
+   competing with the risk pill above it. */
+.nexus-planning-milestone-next--blocked {
+  border-left-color: var(--color-error);
+}
+
+.nexus-planning-milestone-next--act {
+  border-left-color: var(--color-accent);
+}
+
+.nexus-planning-milestone-next--steady {
+  border-left-color: var(--color-success);
+}
+
+.nexus-planning-milestones-archived-note {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
 .nexus-planning-archive-modal {
   display: flex;
   flex-direction: column;

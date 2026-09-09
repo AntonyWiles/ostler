@@ -1,8 +1,149 @@
-import type { PlanningMilestoneStatus } from '@shared/nexus-api'
+import type { PlanningMilestone, PlanningMilestoneStatus, PlanningWorkItem } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { buildReadinessReport } from '@shared/planning-readiness'
 
+/**
+ * The one thing to do next on a milestone. Green metrics and a row of passing
+ * checks say nothing is wrong; they never say what to do, which left a healthy
+ * milestone looking finished when its work had not started. Deterministic and
+ * ordered most-urgent first, so the card never argues with the risk flag.
+ */
+interface NextStep {
+  label: string
+  detail: string
+  tone: 'blocked' | 'act' | 'steady'
+  action?: { label: string; run: () => void }
+}
+
+function nextStepFor(
+  milestone: PlanningMilestone,
+  items: {
+    linked: PlanningWorkItem[]
+    done: PlanningWorkItem[]
+    active: PlanningWorkItem[]
+    blocked: PlanningWorkItem[]
+    ready: PlanningWorkItem[]
+    review: PlanningWorkItem[]
+    backlog: PlanningWorkItem[]
+  },
+  overdue: boolean,
+  ws: PlanningWorkspace
+): NextStep {
+  if (items.linked.length === 0)
+    return {
+      label: 'Link some work',
+      detail: 'This milestone has no linked work items, so nothing can measure its progress.',
+      tone: 'act',
+      action: {
+        label: 'Add the first item…',
+        run: () => ws.openWorkItemCreate('backlog', milestone.id)
+      }
+    }
+
+  if (items.blocked.length > 0)
+    return {
+      label: `Unblock ${items.blocked.length} item${items.blocked.length === 1 ? '' : 's'}`,
+      detail: 'Blocked work stops this milestone regardless of how the rest looks.',
+      tone: 'blocked',
+      action: {
+        label: `Open "${items.blocked[0].title}"`,
+        run: () => ws.openWorkItem(items.blocked[0])
+      }
+    }
+
+  if (overdue)
+    return {
+      label: 'Past its target date',
+      detail: 'Move the target or cut scope — the date no longer describes the plan.',
+      tone: 'blocked'
+    }
+
+  if (items.done.length === items.linked.length && milestone.status !== 'complete')
+    return {
+      label: 'Every linked item is done',
+      detail: 'Nothing is left to deliver, but the milestone is still open.',
+      tone: 'act',
+      action: {
+        label: 'Mark complete',
+        run: () => void ws.setMilestoneStatus(milestone, 'complete')
+      }
+    }
+
+  if (items.review.length > 0)
+    return {
+      label: `Review ${items.review.length} item${items.review.length === 1 ? '' : 's'}`,
+      detail: 'Finished work is waiting on a human to verify it.',
+      tone: 'act',
+      action: {
+        label: `Open "${items.review[0].title}"`,
+        run: () => ws.openWorkItem(items.review[0])
+      }
+    }
+
+  if (items.active.length === 0 && items.ready.length > 0)
+    return {
+      label: 'Nothing is in progress',
+      detail: `${items.ready.length} item${items.ready.length === 1 ? ' is' : 's are'} ready to start.`,
+      tone: 'act',
+      action: {
+        label: `Start "${items.ready[0].title}"`,
+        run: () => ws.openWorkItem(items.ready[0])
+      }
+    }
+
+  if (items.active.length === 0)
+    return {
+      label: 'Nothing is in progress',
+      detail: `All ${items.backlog.length} remaining item${items.backlog.length === 1 ? ' is' : 's are'} still in the backlog. Refine one until it is ready to start.`,
+      tone: 'act',
+      action: {
+        label: `Refine "${items.backlog[0].title}"`,
+        run: () => ws.openWorkItem(items.backlog[0])
+      }
+    }
+
+  if (milestone.status === 'planned')
+    return {
+      label: 'Work has started',
+      detail: 'The milestone still reads as Planned.',
+      tone: 'act',
+      action: {
+        label: 'Set Active',
+        run: () => void ws.setMilestoneStatus(milestone, 'active')
+      }
+    }
+
+  return {
+    label: `${items.active.length} in progress`,
+    detail: 'Nothing needs a decision right now.',
+    tone: 'steady'
+  }
+}
+
 export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
+  // Archived milestones belong in Today's Archived drawer, not in the middle
+  // of the portfolio where they read as live work.
+  const archivedCount = ws.milestones.filter(
+    (milestone) => milestone.status === 'archived'
+  ).length
+
+  // The service returns milestones by last-updated, so touching one moved it
+  // and the row order looked random. Order by what needs attention instead.
+  const statusRank: Record<PlanningMilestoneStatus, number> = {
+    active: 0,
+    planned: 1,
+    complete: 2,
+    archived: 3
+  }
+  const visibleMilestones = ws.milestones
+    .filter((milestone) => milestone.status !== 'archived')
+    .slice()
+    .sort(
+      (left, right) =>
+        statusRank[left.status] - statusRank[right.status] ||
+        left.name.localeCompare(right.name)
+    )
+
   return (
     <section className="nexus-planning-milestones-view" aria-label="Milestone portfolio">
       <header>
@@ -19,8 +160,14 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
           + New milestone
         </button>
       </header>
+      {archivedCount > 0 && (
+        <p className="nexus-planning-milestones-archived-note">
+          {archivedCount} archived milestone{archivedCount === 1 ? ' is' : 's are'} hidden here.
+          Restore one from Today ▸ Archived.
+        </p>
+      )}
       <div className="nexus-planning-milestone-grid">
-        {ws.milestones.map((milestone) => {
+        {visibleMilestones.map((milestone) => {
           const linkedItems = ws.workItems.filter((item) => item.milestoneId === milestone.id)
           const doneItems = linkedItems.filter((item) => ws.projectedStatus(item) === 'done')
           const blockedItems = linkedItems.filter((item) => ws.projectedStatus(item) === 'blocked')
@@ -39,14 +186,33 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
               : linkedItems.length === 0
                 ? 'No linked work'
                 : 'On track'
+          const readyItems = linkedItems.filter((item) => ws.projectedStatus(item) === 'ready')
+          const reviewItems = linkedItems.filter((item) => ws.projectedStatus(item) === 'review')
+          const backlogItems = linkedItems.filter((item) => ws.projectedStatus(item) === 'backlog')
+          // Real counts: these checks used to be handed zeroes, so they passed
+          // on every card and the whole row read green no matter the state.
           const readiness = buildReadinessReport(milestone.id, {
             items: linkedItems,
             metrics: new Map(),
-            reviewCount: 0,
-            pendingQuestionCount: 0,
+            reviewCount: ws.reviewSessions.length,
+            pendingQuestionCount: ws.pendingQuestions.length,
             gitDirty: false,
             gitConflicted: 0
           })
+          const nextStep = nextStepFor(
+            milestone,
+            {
+              linked: linkedItems,
+              done: doneItems,
+              active: activeItems,
+              blocked: blockedItems,
+              ready: readyItems,
+              review: reviewItems,
+              backlog: backlogItems
+            },
+            overdue,
+            ws
+          )
           return (
             <article className="nexus-planning-milestone-card" key={milestone.id}>
               <header>
@@ -99,6 +265,24 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
               {milestone.targetDate && (
                 <div className="nexus-planning-milestone-target">Target {milestone.targetDate}</div>
               )}
+              <div
+                className={`nexus-planning-milestone-next nexus-planning-milestone-next--${nextStep.tone}`}
+                aria-label="Next step"
+              >
+                <span className="nexus-planning-milestone-next-kicker">NEXT STEP</span>
+                <strong>{nextStep.label}</strong>
+                <p>{nextStep.detail}</p>
+                {nextStep.action && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={ws.busy}
+                    onClick={nextStep.action.run}
+                  >
+                    {nextStep.action.label}
+                  </button>
+                )}
+              </div>
               <div className="nexus-planning-milestone-readiness" aria-label="Release readiness">
                 <strong>Release readiness</strong>
                 {readiness.checks.map((check) => (
@@ -129,7 +313,7 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
             </article>
           )
         })}
-        {ws.milestones.length === 0 && (
+        {visibleMilestones.length === 0 && (
           <div className="nexus-planning-milestones-empty">
             <h3>No milestones yet</h3>
             <p>Create an outcome and link work to start measuring delivery progress.</p>
