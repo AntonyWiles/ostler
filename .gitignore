@@ -47,3 +47,5 @@ tools/window-screenshot/*.png
 
 # Screenshots produced by tests/e2e/uiaudit.spec.ts during UI density work.
 ui-audit-shots/
+
+.claude/allow-tests
