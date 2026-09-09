@@ -719,16 +719,17 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               <legend>Dependencies</legend>
               <p>
                 {selectedWorkItem.parentWorkItemId
-                  ? 'Select work in this phase, or its parent task, that must be completed first.'
+                  ? 'Select sibling work in this phase that must be completed first.'
                   : 'Select work that must be completed before this item.'}
               </p>
               <div>
                 {ws.workItems
                   .filter((item) => item.id !== selectedWorkItem.id)
+                  // The parent is deliberately absent: it only finishes once its
+                  // subtasks do, so depending on it would wait forever.
                   .filter(
                     (item) =>
                       !selectedWorkItem.parentWorkItemId ||
-                      item.id === selectedWorkItem.parentWorkItemId ||
                       (item.parentWorkItemId === selectedWorkItem.parentWorkItemId &&
                         item.subtaskPhaseNumber === selectedWorkItem.subtaskPhaseNumber)
                   )

@@ -1375,7 +1375,7 @@ export class PlanningService {
   /**
    * A subtask (parentWorkItemId set) may only depend on its direct parent or
    * on siblings in the same (parentWorkItemId, subtaskPhaseNumber) phase —
-   * never on an arbitrary project-wide task. This keeps the dependency picker
+   * never on its own parent, and never on an arbitrary project-wide task. This keeps the dependency picker
    * a short, locally-scoped list instead of a project-wide matrix. Top-level
    * items are unrestricted, matching prior behavior.
    */
@@ -1399,7 +1399,15 @@ export class PlanningService {
     }
 
     if (scope?.parentWorkItemId) {
-      const allowed = new Set<string>([scope.parentWorkItemId])
+      // Depending on your own parent is a trap, not a relationship: a parent is
+      // never dispatched directly (it has children), so it can never reach
+      // done, so the subtask waits forever. Siblings only.
+      if (dependencyIds.includes(scope.parentWorkItemId)) {
+        throw new Error(
+          'A subtask cannot depend on its own parent task; the parent only finishes once its subtasks do'
+        )
+      }
+      const allowed = new Set<string>()
       for (const item of items) {
         if (
           item.parentWorkItemId === scope.parentWorkItemId &&
@@ -1410,7 +1418,7 @@ export class PlanningService {
       }
       if (dependencyIds.some((dependencyId) => !allowed.has(dependencyId))) {
         throw new Error(
-          'A subtask can only depend on its parent task or on sibling tasks in the same phase'
+          'A subtask can only depend on sibling tasks in the same phase'
         )
       }
     }

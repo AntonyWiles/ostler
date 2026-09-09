@@ -39,6 +39,9 @@ export class PlanningWorkflowService {
     return item.dependencyIds.filter((dependencyId) => {
       const dependency = items.get(dependencyId)
       if (!dependency) return false
+      // Rows saved before parent dependencies were rejected would otherwise
+      // wait forever: a parent is never dispatched, so it never reaches done.
+      if (item.parentWorkItemId && dependencyId === item.parentWorkItemId) return false
       if (dependency.status === 'done') return false
       if (
         dependency.linkedHarnessTaskId &&
@@ -191,11 +194,14 @@ export class PlanningWorkflowService {
       for (const { node } of flat) {
         const id = codeToId.get(node.code)
         if (!id) continue
+        const parentCode = parentCodeOf(node.code)
+        // A generated plan happily writes "1.2 relies on 1". Honouring that
+        // would strand the subtask: its parent is never dispatched, so it
+        // never reaches done. The containment edge already says it.
         const dependencyIds = node.reliesOn
-          .filter((code) => codeToNode.has(code))
+          .filter((code) => code !== parentCode && codeToNode.has(code))
           .map((code) => codeToId.get(code))
           .filter((value): value is string => Boolean(value))
-        const parentCode = parentCodeOf(node.code)
         const parentWorkItemId = parentCode ? (codeToId.get(parentCode) ?? null) : null
         const status: PlanningWorkItemStatus = dependencyIds.length === 0 ? 'ready' : 'backlog'
         this.planning.updateWorkItem(id, { dependencyIds, status })
