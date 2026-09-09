@@ -145,9 +145,18 @@ export function SettingsView() {
   }
 
   const handleRemoveProject = async (id: string) => {
+    // Agent commits live in Nexus's own repository, not the project's, and
+    // removing the project leaves that repository behind under a directory
+    // named after an id nothing references any more. Say so while the export
+    // button is still reachable, and say how much is at stake.
+    const comparison = await window.nexusAPI.getHarnessWorkspaceComparison(id)
+    const unexported = comparison.ok && comparison.value.ahead > 0 ? comparison.value.ahead : 0
     const confirmed = confirm(
       'Remove this project from Nexus?\n\n' +
-        'Your project files are not deleted. Any agent session workspaces Nexus created are unregistered from the repository, but the branches holding their commits stay in your repo.'
+        'Your project files are not deleted, and nothing in your own repository changes.\n\n' +
+        (unexported > 0
+          ? `WARNING: ${unexported} commit${unexported === 1 ? '' : 's'} of agent work still ${unexported === 1 ? 'exists' : 'exist'} only inside Nexus's private repository. Removing the project leaves that repository on disk with nothing pointing at it.\n\nCancel, open the harness dialog, and use "Copy into my checkout" first.`
+          : 'Nexus holds no agent work your checkout does not already have.')
     )
     if (!confirmed) return
 
@@ -160,7 +169,9 @@ export function SettingsView() {
     }
     if (result.value.retainedBranches.length > 0) {
       setConfigNotice(
-        `Project removed. Agent work remains in your repository on: ${result.value.retainedBranches.join(', ')}. Delete these with "git branch -D" once you no longer need them.`
+        // These branches live in Nexus's private repository, never the
+        // project's, so `git branch -D` in the project folder finds nothing.
+        `Project removed. Its agent session branches (${result.value.retainedBranches.join(', ')}) stay in Nexus's private repository, which the app no longer points at. Nothing in your own repository changed.`
       )
     }
     loadData()
