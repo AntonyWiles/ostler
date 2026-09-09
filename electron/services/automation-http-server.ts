@@ -356,6 +356,14 @@ export class AutomationHttpServer {
         respondJson(res, 500, { ok: false, error: 'Internal server error' })
       )
     )
+    // An in-use port must disable the automation API, not crash Nexus.
+    this.server.on('error', (error) => {
+      console.error(
+        `[AutomationHttpServer] Could not listen on 127.0.0.1:${port}: ${error.message}. ` +
+          'The automation API is unavailable until this is resolved.'
+      )
+      this.server = null
+    })
     this.server.listen(port, '127.0.0.1')
   }
   stop(): void {

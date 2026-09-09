@@ -52,23 +52,43 @@ export function startMonitoring(
     )
   }
   const report = publishReport(ctx, project, options)
-  const monitor: MonitorState = { interval: null, lastState: null, options, lastReport: report }
+  const monitor: MonitorState = {
+    interval: null,
+    lastState: null,
+    options,
+    lastReport: report,
+    lastArchivedAt: Date.now()
+  }
   ctx.projects.set(project.id, monitor)
   const state = getState(ctx, project)
   monitor.lastState = state
   monitor.interval = setInterval(
     () => {
-      const current = getState(ctx, project)
-      const reportDue =
-        Date.now() - Date.parse(monitor.lastReport.generatedAt) >= options.reportIntervalMs
-      const nextReport = reportDue ? publishReport(ctx, project, options) : monitor.lastReport
-      const stateChanged =
-        monitor.lastState === null || JSON.stringify(current) !== JSON.stringify(monitor.lastState)
-      const reportChanged = nextReport.healthStatus !== monitor.lastReport.healthStatus
-      if (stateChanged || reportChanged || reportDue) {
-        monitor.lastState = current
-        monitor.lastReport = nextReport
-        onStateChange(project.id, current)
+      // A throw out of a timer callback takes down the main process, and this
+      // one reads state from disk on every tick. A single unreadable read is
+      // worth skipping a tick over, never the whole app.
+      try {
+        const current = getState(ctx, project)
+        const reportDue = Date.now() - monitor.lastArchivedAt >= options.reportIntervalMs
+        let nextReport = monitor.lastReport
+        if (reportDue) {
+          nextReport = publishReport(ctx, project, options)
+          monitor.lastArchivedAt = Date.now()
+        }
+        const stateChanged =
+          monitor.lastState === null ||
+          JSON.stringify(current) !== JSON.stringify(monitor.lastState)
+        const reportChanged = nextReport.healthStatus !== monitor.lastReport.healthStatus
+        if (stateChanged || reportChanged || reportDue) {
+          monitor.lastState = current
+          monitor.lastReport = nextReport
+          onStateChange(project.id, current)
+        }
+      } catch (error) {
+        console.error(
+          `[HarnessService] Monitor tick failed for project ${project.id}:`,
+          error instanceof Error ? error.message : String(error)
+        )
       }
     },
     Math.max(250, pollIntervalMs)
@@ -150,15 +170,23 @@ function orderTaskQueue(
   return decorated.map((task) => (task.status === 'pending' ? reordered[next++] : task))
 }
 
-/** Returns the latest automated report, generating one if this project has no report yet. */
+/**
+ * Returns the latest automated report, generating one if this project has no
+ * report yet.
+ *
+ * Deliberately does not archive: this runs on every authenticated harness API
+ * call and every management action, so keeping a history entry here meant a
+ * polling agent wrote a report file per request and re-scanned the whole
+ * directory each time. Archiving belongs to the monitor's report interval.
+ */
 export function getReport(ctx: HarnessContext, project: WatchedProject): HarnessReport {
   const monitor = ctx.projects.get(project.id)
   if (monitor) {
-    monitor.lastReport = publishReport(ctx, project, monitor.options)
+    monitor.lastReport = publishReport(ctx, project, monitor.options, { archive: false })
     monitor.lastState = getState(ctx, project)
     return monitor.lastReport
   }
-  return publishReport(ctx, project, DEFAULT_AUTOMATION_OPTIONS)
+  return publishReport(ctx, project, DEFAULT_AUTOMATION_OPTIONS, { archive: false })
 }
 
 /** Rebuilds the report after an explicit management action. */
@@ -169,19 +197,27 @@ export function refreshReport(ctx: HarnessContext, project: WatchedProject): Har
 export function publishReport(
   ctx: HarnessContext,
   project: WatchedProject,
-  options: HarnessAutomationOptions
+  options: HarnessAutomationOptions,
+  { archive = true }: { archive?: boolean } = {}
 ): HarnessReport {
   const report = createReport(ctx, project, options)
   const reportDir = ctx.reportDir(project.id)
   fs.mkdirSync(reportDir, { recursive: true })
   const latestPath = path.join(reportDir, 'latest.json')
   const tempPath = `${latestPath}.${randomUUID()}.tmp`
-  fs.writeFileSync(tempPath, JSON.stringify(report, null, 2), 'utf8')
-  fs.renameSync(tempPath, latestPath)
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(report, null, 2), 'utf8')
+    fs.renameSync(tempPath, latestPath)
+  } catch (error) {
+    fs.rmSync(tempPath, { force: true })
+    throw error
+  }
 
-  const historyPath = path.join(reportDir, `report-${Date.now()}-${randomUUID()}.json`)
-  fs.writeFileSync(historyPath, JSON.stringify(report, null, 2), 'utf8')
-  pruneReports(reportDir, options.reportRetentionDays)
+  if (archive) {
+    const historyPath = path.join(reportDir, `report-${Date.now()}-${randomUUID()}.json`)
+    fs.writeFileSync(historyPath, JSON.stringify(report, null, 2), 'utf8')
+    pruneReports(reportDir, options.reportRetentionDays)
+  }
   return report
 }
 

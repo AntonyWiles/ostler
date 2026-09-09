@@ -98,6 +98,18 @@ export class HarnessService {
     this.ctx.setDispatchableResolver(resolver)
   }
 
+  /**
+   * Teaches every claim path about open blockers. Auto-dispatch already
+   * refused blocked work; without this, the same work was still claimable
+   * over the agent HTTP API, which is the opposite of what reporting a
+   * blocker is documented to do.
+   */
+  setPlanningBlockerResolver(
+    resolver: ((projectId: string, planningWorkItemId: string) => boolean) | null
+  ): void {
+    this.ctx.setBlockedResolver(resolver)
+  }
+
   startMonitoring(
     project: WatchedProject,
     pollIntervalMs: number,

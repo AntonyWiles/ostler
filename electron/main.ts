@@ -499,6 +499,21 @@ app.whenReady().then(async () => {
   harnessService.setPlanningDispatchResolver((projectId, planningWorkItemId, sessionId) =>
     planningService.unmetDependencyCount(projectId, planningWorkItemId, sessionId)
   )
+  // A reported blocker is documented as making work ineligible for dispatch.
+  // The auto-dispatcher honoured that; the HTTP claim route did not, so an
+  // external agent could pick up work a human was still meant to unblock.
+  harnessService.setPlanningBlockerResolver((projectId, planningWorkItemId) => {
+    try {
+      const item = planningService.getWorkItem(planningWorkItemId)
+      if (item.projectId !== projectId) return false
+      return planningService
+        .listBlockersForWorkItem(planningWorkItemId)
+        .some((blocker) => blocker.status === 'open')
+    } catch {
+      // Unknown planning work never holds the queue up.
+      return false
+    }
+  })
   projectRemovalService = new ProjectRemovalService(
     databasePath,
     dataDir,

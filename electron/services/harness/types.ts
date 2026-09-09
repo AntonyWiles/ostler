@@ -86,6 +86,12 @@ export interface MonitorState {
   lastState: import('@shared/nexus-api').HarnessProjectState | null
   options: HarnessAutomationOptions
   lastReport: HarnessReport
+  /**
+   * When a report was last written to the retained history, as opposed to
+   * merely recomputed. Reads refresh `lastReport` constantly, so the archive
+   * cadence has to be tracked separately or it would never come due.
+   */
+  lastArchivedAt: number
 }
 
 export type HarnessFilePresenceAction = 'checkout' | 'lock' | 'clear'

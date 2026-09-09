@@ -157,13 +157,24 @@ export class GitReaderService {
         const currentIsRepo = await git.checkIsRepo()
         if (!currentIsRepo) return
 
-        let options: Record<string, string | number> = { maxCount: 20, ...STAT_LOG_OPTION }
         const state = this.projects.get(project.id)
-        if (state && state.lastKnownHash) {
-          options = { from: state.lastKnownHash, to: 'HEAD', ...STAT_LOG_OPTION }
+        if (state && !state.lastKnownHash) {
+          // No baseline yet: either the repository had no commits when
+          // monitoring started, or that first read failed. Adopt the current
+          // tip silently. Reporting the existing history as "new commits"
+          // here fired large-changeset notifications for work that predates
+          // the watch entirely.
+          const initial = await git.log({ maxCount: 1 })
+          state.lastKnownHash = initial.latest ? initial.latest.hash : null
+          if (state.lastKnownHash) return
         }
+        if (!state?.lastKnownHash) return
 
-        const log = await git.log(options)
+        const log = await git.log({
+          from: state.lastKnownHash,
+          to: 'HEAD',
+          ...STAT_LOG_OPTION
+        })
 
         if (log.all.length > 0) {
           const newCommitsRaw = log.all.filter((c) => c.hash !== state?.lastKnownHash)

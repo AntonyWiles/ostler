@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import {
   HarnessControlExport,
@@ -61,10 +61,19 @@ export function WorkspaceBoundarySection({
   const [reconciliation, setReconciliation] = useState<HumanControlReconciliation | null>(null)
   const [reconciliationBusy, setReconciliationBusy] = useState(false)
 
+  // An active reconciliation makes this call run Git in the main process. At a
+  // two-second tick, a call slower than the interval used to have the next one
+  // stacked on top of it, and the results could land out of order.
+  const reconciliationInFlight = useRef(false)
   const refreshReconciliation = async () => {
-    if (!harnessState.projectId) return
-    const result = await window.nexusAPI.getHumanControlReconciliation(harnessState.projectId)
-    if (result.ok) setReconciliation(result.value)
+    if (!harnessState.projectId || reconciliationInFlight.current) return
+    reconciliationInFlight.current = true
+    try {
+      const result = await window.nexusAPI.getHumanControlReconciliation(harnessState.projectId)
+      if (result.ok) setReconciliation(result.value)
+    } finally {
+      reconciliationInFlight.current = false
+    }
   }
   useEffect(() => {
     void refreshReconciliation()

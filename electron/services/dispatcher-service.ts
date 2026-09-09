@@ -20,9 +20,20 @@ import type { PlanningService } from './planning-service'
  * 3. Planning dependency completion and Ready status are strictly gated via PlanningService.
  * 4. Held tasks (task.hold === true) are never automatically dispatched.
  * 5. Evaluations per project are serialized to prevent concurrent dispatch race conditions.
+ * 6. A task that repeatedly fails to launch backs off instead of retrying forever.
  */
 export class DispatcherService {
+  /**
+   * Every failed launch still consumes a workspace slot, and slots are only
+   * returned by a human merging or discarding. Retrying a task that cannot
+   * start -- on every state change, and every state change includes the ones
+   * this retry causes -- exhausts the project's slots and blocks all work.
+   */
+  private static readonly DISPATCH_BACKOFF_MS = 5 * 60_000
+  private static readonly MAX_DISPATCH_BACKOFF_STEPS = 6
+
   private readonly projectQueues = new Map<string, Promise<unknown>>()
+  private readonly dispatchFailures = new Map<string, { count: number; retryAfter: number }>()
 
   constructor(
     private readonly harnessService: HarnessService,
@@ -89,24 +100,34 @@ export class DispatcherService {
 
         launchedSessions.push(session)
 
-        void this.openCodeRunnerService.start(project, session, refreshedTask).catch((error) => {
-          console.error(`Auto-dispatched embedded session ${session.id} failed to start:`, error)
-          try {
-            this.harnessService.failSession(
-              project,
-              session.id,
-              `Embedded opencode session failed to start: ${
-                error instanceof Error ? error.message : String(error)
-              }`
+        void this.openCodeRunnerService
+          .start(project, session, refreshedTask)
+          // Reserving the session is not the part that fails; clear the
+          // backoff only once the runner itself is actually up.
+          .then(() => this.dispatchFailures.delete(task.id))
+          .catch((error) => {
+            console.error(
+              `Auto-dispatched embedded session ${session.id} failed to start:`,
+              error
             )
-          } catch {
-            // Best-effort session update; project or session may have already closed
-          } finally {
-            this.notifyState(project)
-          }
-        })
+            this.recordDispatchFailure(task.id)
+            try {
+              this.harnessService.failSession(
+                project,
+                session.id,
+                `Embedded opencode session failed to start: ${
+                  error instanceof Error ? error.message : String(error)
+                }`
+              )
+            } catch {
+              // Best-effort session update; project or session may have already closed
+            } finally {
+              this.notifyState(project)
+            }
+          })
       } catch (error) {
         console.error(`Failed to dispatch task ${task.id} for project ${projectId}:`, error)
+        this.recordDispatchFailure(task.id)
       }
     }
 
@@ -130,6 +151,7 @@ export class DispatcherService {
       if (task.status !== 'pending') continue
       if (task.reservedBy !== null || task.claimedBy !== null) continue
       if (task.hold === true) continue
+      if (this.isBackingOff(task.id)) continue
 
       if (task.planningWorkItemId) {
         const isEligible = this.planningService.isWorkItemEligibleForDispatch(
@@ -143,6 +165,29 @@ export class DispatcherService {
     }
 
     return eligible
+  }
+
+  /**
+   * Counts a failed launch and holds the task back, backing off further each
+   * time up to a ceiling. It still retries eventually: whatever stopped the
+   * launch (a missing binary, a provider outage) is usually fixed without
+   * anyone thinking to nudge this particular task.
+   */
+  private recordDispatchFailure(taskId: string): void {
+    const count = (this.dispatchFailures.get(taskId)?.count ?? 0) + 1
+    const steps = Math.min(count, DispatcherService.MAX_DISPATCH_BACKOFF_STEPS)
+    this.dispatchFailures.set(taskId, {
+      count,
+      retryAfter: Date.now() + steps * DispatcherService.DISPATCH_BACKOFF_MS
+    })
+  }
+
+  /** True while a previously failed task is still inside its backoff window. */
+  private isBackingOff(taskId: string): boolean {
+    const failure = this.dispatchFailures.get(taskId)
+    // The count is deliberately kept past the window so repeated failures keep
+    // lengthening the wait rather than restarting at the shortest one.
+    return failure !== undefined && Date.now() < failure.retryAfter
   }
 
   private notifyState(project: WatchedProject): void {

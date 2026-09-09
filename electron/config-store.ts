@@ -96,13 +96,30 @@ export class ConfigStore {
       return this.config
     }
 
+    let parsed: Partial<NexusConfig>
     try {
-      const data = fs.readFileSync(this.configPath, 'utf-8')
-      const parsed = JSON.parse(data) as Partial<NexusConfig>
+      parsed = JSON.parse(fs.readFileSync(this.configPath, 'utf-8')) as Partial<NexusConfig>
+    } catch (error) {
+      // The config holds every watched project. Never let an unreadable file
+      // turn into a silent reset that the next save writes over the top of --
+      // keep the original bytes aside so they can be recovered by hand.
+      this.quarantineUnreadableConfig(error)
+      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      this.save()
+      return this.config
+    }
 
-      // Decrypt API keys if present
+    try {
+      // A key that cannot be decrypted (secure storage unavailable on this
+      // machine, or a key encrypted by a different OS user) costs the user
+      // their API key, not their project list. Drop only the key.
       if (parsed.ai?.apiKey) {
-        parsed.ai.apiKey = decryptApiKey(parsed.ai.apiKey)
+        try {
+          parsed.ai.apiKey = decryptApiKey(parsed.ai.apiKey)
+        } catch (error) {
+          console.error('Stored API key could not be decrypted; continuing without it:', error)
+          parsed.ai.apiKey = ''
+        }
       }
 
       // Merge with defaults to ensure all fields exist
@@ -134,8 +151,36 @@ export class ConfigStore {
 
       return merged
     } catch (error) {
-      console.error('Failed to load config, falling back to default:', error)
-      return deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      // Structurally wrong contents (e.g. `projects` is not an array). Same
+      // rule as unparseable JSON: keep the original file before replacing it.
+      this.quarantineUnreadableConfig(error)
+      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      this.save()
+      return this.config
+    }
+  }
+
+  /**
+   * Moves a config file Nexus could not read to a timestamped sibling before
+   * defaults are written over it, and reports where it went. Losing the
+   * watched-project list to a transient read error is not recoverable
+   * otherwise; the copy is.
+   */
+  private quarantineUnreadableConfig(error: unknown): void {
+    const backupPath = `${this.configPath}.corrupt-${Date.now()}`
+    try {
+      fs.renameSync(this.configPath, backupPath)
+      console.error(
+        `Failed to load config (${error instanceof Error ? error.message : String(error)}). ` +
+          `The previous file was kept at ${backupPath}; starting from defaults.`
+      )
+    } catch (renameError) {
+      console.error(
+        `Failed to load config (${error instanceof Error ? error.message : String(error)}) ` +
+          `and could not preserve it: ${
+            renameError instanceof Error ? renameError.message : String(renameError)
+          }`
+      )
     }
   }
 
@@ -151,15 +196,22 @@ export class ConfigStore {
         configToSave.ai.apiKey = encryptApiKey(configToSave.ai.apiKey)
       }
 
-      const tempPath = `${this.configPath}.tmp`
+      const tempPath = `${this.configPath}.${randomBytes(6).toString('hex')}.tmp`
       const dir = path.dirname(this.configPath)
 
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true })
       }
 
-      fs.writeFileSync(tempPath, JSON.stringify(configToSave, null, 2), 'utf-8')
-      fs.renameSync(tempPath, this.configPath)
+      try {
+        fs.writeFileSync(tempPath, JSON.stringify(configToSave, null, 2), 'utf-8')
+        fs.renameSync(tempPath, this.configPath)
+      } catch (error) {
+        // A half-written temp file is never the config, but leaving one
+        // behind on every failed save slowly fills the data directory.
+        fs.rmSync(tempPath, { force: true })
+        throw error
+      }
     } catch (error) {
       console.error('Failed to save config:', error)
       throw error

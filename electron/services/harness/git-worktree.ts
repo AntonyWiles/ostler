@@ -161,8 +161,26 @@ export async function ensureControlRepository(
 ): Promise<string> {
   const controlPath = ctx.controlDir(project.id)
   try {
-    if (fs.existsSync(controlPath) && (await simpleGit(controlPath).checkIsRepo()))
-      return controlPath
+    if (fs.existsSync(controlPath)) {
+      // The `.git` check has to come first. `checkIsRepo()` asks whether the
+      // path is *inside* a work tree, which walks up to parent directories --
+      // so if the Nexus data directory ever sits inside a Git repository, a
+      // leftover empty folder here would be accepted as the control
+      // repository, and every control operation after it (branch -M, worktree
+      // add, merge, reset --hard) would run against that enclosing repository
+      // instead of one Nexus owns.
+      if (
+        fs.existsSync(path.join(controlPath, '.git')) &&
+        (await simpleGit(controlPath).checkIsRepo())
+      ) {
+        return controlPath
+      }
+      // The directory exists but holds no repository -- an interrupted clone.
+      // `git clone` refuses a non-empty destination, so leaving this in place
+      // makes every later session start fail with no way out but deleting it
+      // by hand. It is wholly inside Nexus data, so removing it is safe.
+      fs.rmSync(controlPath, { recursive: true, force: true })
+    }
   } catch {
     // A partial clone is never safe to reuse. It is wholly inside Nexus data.
     fs.rmSync(controlPath, { recursive: true, force: true })

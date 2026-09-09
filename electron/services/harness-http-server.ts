@@ -15,6 +15,13 @@ interface RouteContext {
   segments: string[]
   body: Record<string, unknown>
   token: string
+  /**
+   * The session this bearer token belongs to, or null when the caller used
+   * the project's shared bootstrap token. A session-scoped token may only act
+   * on its own session; the bootstrap token is how a not-yet-existing session
+   * registers itself, so it is not restricted this way.
+   */
+  authSessionId: string | null
 }
 
 /**
@@ -45,6 +52,16 @@ export class HarnessHttpServer {
           error: error instanceof Error ? error.message : String(error)
         })
       })
+    })
+    // Without this, a port already in use (a second Nexus instance, or a
+    // leftover process) emits an unhandled 'error' on the server and takes
+    // the whole main process down at startup.
+    this.server.on('error', (error) => {
+      console.error(
+        `[HarnessHttpServer] Could not listen on 127.0.0.1:${port}: ${error.message}. ` +
+          'The agent harness API is unavailable until this is resolved.'
+      )
+      this.server = null
     })
     this.server.listen(port, '127.0.0.1')
   }
@@ -115,7 +132,13 @@ export class HarnessHttpServer {
       })
       return
     }
-    const context: RouteContext = { project, segments: parts.slice(2), body, token }
+    const context: RouteContext = {
+      project,
+      segments: parts.slice(2),
+      body,
+      token,
+      authSessionId: auth.sessionId
+    }
 
     try {
       const value = await this.route(req.method ?? 'GET', context)
@@ -168,8 +191,23 @@ export class HarnessHttpServer {
   }
 
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
-    const { project, segments, body, token } = ctx
+    const { project, segments, body, token, authSessionId } = ctx
     const service = this.harnessService
+
+    /**
+     * Every session-addressing route runs its target through this. Without it
+     * any live session's token could end, question, or re-assign the work of
+     * any other session in the same project, because authentication is only
+     * checked per project.
+     */
+    const ownSession = (sessionId: string): string => {
+      if (authSessionId && sessionId && sessionId !== authSessionId) {
+        throw new Error(
+          `This token belongs to session ${authSessionId} and cannot act on session ${sessionId}`
+        )
+      }
+      return sessionId
+    }
 
     // GET /harness/:projectId/help
     if (method === 'GET' && segments.length === 1 && segments[0] === 'help') {
@@ -212,7 +250,7 @@ export class HarnessHttpServer {
       segments[2] !== 'blocker'
     ) {
       const [, taskId, action] = segments
-      const sessionId = str(body.sessionId)
+      const sessionId = ownSession(str(body.sessionId))
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
         throw new Error('Task updates require an active harness session')
       }
@@ -261,7 +299,7 @@ export class HarnessHttpServer {
     ) {
       if (!this.planningService) throw new Error('Planning API unavailable')
       const [, taskId] = segments
-      const sessionId = str(body.sessionId)
+      const sessionId = ownSession(str(body.sessionId))
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
         throw new Error('Reporting a blocker requires an active harness session')
       }
@@ -301,7 +339,7 @@ export class HarnessHttpServer {
 
     // GET /harness/:projectId/session/:sessionId
     if (method === 'GET' && segments.length === 2 && segments[0] === 'session') {
-      const sessionId = segments[1]
+      const sessionId = ownSession(segments[1])
       service.touchSessionConnection(project, sessionId)
       const state = service.getState(project)
       const session = state.activeSessions.find((s) => s.id === sessionId)
@@ -317,7 +355,7 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[2] === 'update'
     ) {
-      service.touchSessionConnection(project, segments[1])
+      service.touchSessionConnection(project, ownSession(segments[1]))
       if (body.done === true) {
         const completed = service.completeSessionWithAutoContinuation(
           project,
@@ -355,7 +393,7 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[2] === 'ask'
     ) {
-      service.touchSessionConnection(project, segments[1])
+      service.touchSessionConnection(project, ownSession(segments[1]))
       const result = service.askQuestion(project, segments[1], str(body.question))
       this.onMutation(project)
       return result
@@ -368,7 +406,7 @@ export class HarnessHttpServer {
       segments[0] === 'session' &&
       segments[2] === 'transcript'
     ) {
-      service.touchSessionConnection(project, segments[1])
+      service.touchSessionConnection(project, ownSession(segments[1]))
       const entries = Array.isArray(body.entries) ? body.entries : []
       const result = service.recordSessionTranscript(
         project,
@@ -381,7 +419,7 @@ export class HarnessHttpServer {
 
     // POST /harness/:projectId/files/:action
     if (method === 'POST' && segments.length === 2 && segments[0] === 'files') {
-      service.touchSessionConnection(project, str(body.sessionId))
+      service.touchSessionConnection(project, ownSession(str(body.sessionId)))
       service.setFilePresence(
         project,
         str(body.path),
@@ -538,6 +576,7 @@ const HELP_ROUTES: HelpRoute[] = [
 function buildHelp(projectId: string): unknown {
   const lines = [
     `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
+    'If your token is a session token (the usual case - Nexus handed it to you with a session id), it only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.',
     '',
     ...HELP_ROUTES.map(
       (route) =>

@@ -1273,6 +1273,8 @@ export class OpenCodeRunnerService {
         completionReport
       )
       this.harnessService.refreshReport(running.project)
+    } catch (error) {
+      this.log(`${running.sessionId}: failed to record rate-limit stop: ${String(error)}`)
     } finally {
       respond?.()
       await this.deps.killProcess(running.pid)
@@ -1383,7 +1385,11 @@ export class OpenCodeRunnerService {
   ): void {
     if (running.stopped) return
     running.pollTimer = setTimeout(() => {
-      void this.poll(running, stableCount, pollCount)
+      void this.poll(running, stableCount, pollCount).catch((error) => {
+        // Nothing awaits this chain, so an unhandled rejection here would
+        // terminate the main process rather than one session's polling.
+        this.log(`${running.sessionId}: completion poll failed: ${String(error)}`)
+      })
     }, this.deps.pollIntervalMs)
   }
 
@@ -1425,14 +1431,23 @@ export class OpenCodeRunnerService {
     })
 
     try {
-      this.harnessService.completeSessionWithAutoContinuation(
+      // Deliberately not auto-continuation: this method exists because the
+      // opencode process is finished, and it is killed below. Handing this
+      // session the next queued task would claim that task for a session with
+      // nothing left to run it, stranding the work as permanently "claimed".
+      // The next task is dispatched as its own embedded session instead.
+      this.harnessService.updateSession(
         running.project,
         running.sessionId,
         `Embedded opencode session ${reason}.`,
-        running.taskId,
+        true,
         completionReport
       )
       this.harnessService.refreshReport(running.project)
+    } catch (error) {
+      // Recording the outcome must not leave the process alive, and must not
+      // reject out of the poll timer that usually calls this.
+      this.log(`${running.sessionId}: failed to record completion: ${String(error)}`)
     } finally {
       await this.deps.killProcess(running.pid)
     }

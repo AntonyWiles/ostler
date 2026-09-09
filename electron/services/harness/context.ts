@@ -55,6 +55,14 @@ export interface HarnessContext {
     sessionId?: string
   ): number
 
+  /**
+   * Whether a human still has to resolve a reported blocker on this task's
+   * planning work. Kept separate from the dependency count so the queue can
+   * keep saying "waiting on N dependencies" truthfully while still refusing
+   * to hand the work out.
+   */
+  isTaskBlocked(projectId: string, planningWorkItemId: string | null): boolean
+
   projectDir(projectId: string): string
   snapshotPath(projectId: string, snapshotId: string): string
   workspaceDir(projectId: string, sessionId: string): string
@@ -104,6 +112,7 @@ export class HarnessContextImpl implements HarnessContext {
   private unmetFn:
     | ((projectId: string, planningWorkItemId: string, sessionId?: string) => number)
     | null = null
+  private blockedFn: ((projectId: string, planningWorkItemId: string) => boolean) | null = null
 
   setDispatchableResolver(
     resolver:
@@ -111,6 +120,22 @@ export class HarnessContextImpl implements HarnessContext {
       | null
   ): void {
     this.unmetFn = resolver
+  }
+
+  setBlockedResolver(
+    resolver: ((projectId: string, planningWorkItemId: string) => boolean) | null
+  ): void {
+    this.blockedFn = resolver
+  }
+
+  isTaskBlocked(projectId: string, planningWorkItemId: string | null): boolean {
+    if (!planningWorkItemId || !this.blockedFn) return false
+    try {
+      return this.blockedFn(projectId, planningWorkItemId)
+    } catch {
+      // A planning lookup that fails must not strand the queue.
+      return false
+    }
   }
 
   unmetDependencyCount(
@@ -132,7 +157,10 @@ export class HarnessContextImpl implements HarnessContext {
     planningWorkItemId: string | null,
     sessionId?: string
   ): boolean {
-    return this.unmetDependencyCount(projectId, planningWorkItemId, sessionId) === 0
+    return (
+      this.unmetDependencyCount(projectId, planningWorkItemId, sessionId) === 0 &&
+      !this.isTaskBlocked(projectId, planningWorkItemId)
+    )
   }
 
   getState(project: WatchedProject): HarnessProjectState {
@@ -300,12 +328,40 @@ export class HarnessContextImpl implements HarnessContext {
     this.saveState(project.id, state)
   }
 
+  /**
+   * Parsed state per project, validated against the file's stat before reuse.
+   *
+   * This file is read far more often than it is written: projecting the queue
+   * asks planning about each task's dependencies, and answering each of those
+   * came back here for another full read and parse -- so a single status call
+   * could re-read the same file dozens of times. `saveState` refreshes this
+   * directly, and the stat check still catches a change made outside this
+   * process (project removal deletes the directory wholesale).
+   */
+  private readonly stateCache = new Map<
+    string,
+    { mtimeMs: number; size: number; state: StoredHarnessState }
+  >()
+
   loadState(projectId: string): StoredHarnessState | null {
     const statePath = path.join(this.projectDir(projectId), 'state.json')
-    if (!fs.existsSync(statePath)) return null
+    let stats: fs.Stats
+    try {
+      stats = fs.statSync(statePath)
+    } catch {
+      this.stateCache.delete(projectId)
+      return null
+    }
+    const cached = this.stateCache.get(projectId)
+    if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
+      // Callers mutate what they get back (that is what `mutate` does), so
+      // every reader needs its own copy or an abandoned mutation would leak
+      // into the next read.
+      return structuredClone(cached.state)
+    }
     try {
       const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Partial<StoredHarnessState>
-      return {
+      const state: StoredHarnessState = {
         ...emptyState(),
         ...parsed,
         sessions: (parsed.sessions ?? []).map((session) => ({
@@ -332,7 +388,10 @@ export class HarnessContextImpl implements HarnessContext {
         recoveryRecords: parsed.recoveryRecords ?? [],
         workspaceSlots: parsed.workspaceSlots ?? []
       }
+      this.stateCache.set(projectId, { mtimeMs: stats.mtimeMs, size: stats.size, state })
+      return structuredClone(state)
     } catch {
+      this.stateCache.delete(projectId)
       throw new Error(`Harness state is corrupt for project ${projectId}`)
     }
   }
@@ -342,8 +401,26 @@ export class HarnessContextImpl implements HarnessContext {
     fs.mkdirSync(projectDir, { recursive: true })
     const statePath = path.join(projectDir, 'state.json')
     const tempPath = `${statePath}.${randomUUID()}.tmp`
-    fs.writeFileSync(tempPath, JSON.stringify(state, null, 2), 'utf8')
-    fs.renameSync(tempPath, statePath)
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(state, null, 2), 'utf8')
+      fs.renameSync(tempPath, statePath)
+    } catch (error) {
+      // Otherwise a failing write leaves a temp file behind on every attempt.
+      fs.rmSync(tempPath, { force: true })
+      this.stateCache.delete(projectId)
+      throw error
+    }
+    try {
+      const stats = fs.statSync(statePath)
+      this.stateCache.set(projectId, {
+        mtimeMs: stats.mtimeMs,
+        size: stats.size,
+        state: structuredClone(state)
+      })
+    } catch {
+      // Without a stat to validate against, the next read goes to disk.
+      this.stateCache.delete(projectId)
+    }
   }
 
   recordEvent(
