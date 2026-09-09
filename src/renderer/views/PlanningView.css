@@ -251,6 +251,58 @@
   border-left-color: var(--color-success);
 }
 
+.nexus-review-workspaces {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.nexus-review-workspaces header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.nexus-review-workspaces h3 {
+  margin: 0;
+  font-size: var(--font-md);
+}
+
+.nexus-review-workspaces header span {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-review-workspaces ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nexus-review-workspaces li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.nexus-review-workspaces strong {
+  display: block;
+  font-size: var(--font-sm);
+}
+
+.nexus-review-workspaces small {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
 .nexus-planning-milestone-advisory {
   display: flex;
   flex-direction: column;

@@ -240,6 +240,43 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
             </p>
           )}
 
+          {/* The "N to review" badge counts these, and they used to be
+              reachable only through a task row: once every task completed,
+              the rows disappeared and the workspaces they pointed at became
+              invisible while the badge still asked for a decision. */}
+          {reviewSessions.length > 0 && (
+            <section className="nexus-review-workspaces" aria-label="Workspaces awaiting review">
+              <header>
+                <h3>Awaiting your review</h3>
+                <span>
+                  {reviewSessions.length} finished workspace
+                  {reviewSessions.length === 1 ? '' : 's'}
+                </span>
+              </header>
+              <ul>
+                {reviewSessions.map((session) => (
+                  <li key={session.id}>
+                    <div>
+                      <strong>{session.title}</strong>
+                      <small>
+                        {session.statusNote || 'Finished — awaiting merge or discard'}
+                        {session.workspace ? ` · ${session.workspace.branchName}` : ''}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={busy}
+                      onClick={() => setReviewSessionId(session.id)}
+                    >
+                      Review…
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {harnessState ? (
             <ExecutionQueueSection
               id={projectId}
