@@ -478,17 +478,21 @@ describe('AIPlanningService', () => {
       )
     )
     const service = createService()
-    const draft = await service.draftTaskSplit(
+    const phase = await service.draftPhaseSplit(
       'project-one',
       'Project One',
       goal.id,
       'master-plan-draft-id',
       'Ship the guided workflow.',
       ['Never touch production data.'],
-      [{ code: 'A', name: 'Foundation', objective: 'Lay the schema groundwork.' }]
+      { code: 'A', name: 'Foundation', objective: 'Lay the schema groundwork.' },
+      [],
+      8
     )
 
+    const draft = service.finishTaskSplit('project-one', goal.id, 'master-plan-draft-id', [phase])
     expect(draft.phases).toHaveLength(1)
+    expect(service.getTaskSplitDraft('project-one', draft.draftId)).toEqual(draft)
     const [top] = draft.phases[0].tasks
     expect(top.code).toBe('A1')
     expect(top.depth).toBe(1)

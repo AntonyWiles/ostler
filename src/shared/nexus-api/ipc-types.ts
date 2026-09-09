@@ -43,6 +43,7 @@ import type {
   AIProjectBrief,
   AITaskSplitApproval,
   AITaskSplitDraft,
+  TaskSplitJob,
   AIWorkItemImprovement,
   CreatePlanningDecisionInput,
   CreatePlanningBoardPresetInput,
@@ -225,7 +226,11 @@ export const IPC_CHANNELS = {
   // Agent Plan & Split workflow
   GENERATE_AI_MASTER_PLAN: 'nexus:generate-ai-master-plan',
   APPROVE_AI_MASTER_PLAN: 'nexus:approve-ai-master-plan',
-  GENERATE_AI_TASK_SPLIT: 'nexus:generate-ai-task-split',
+  START_AI_TASK_SPLIT: 'nexus:start-ai-task-split',
+  GET_AI_TASK_SPLIT_JOB: 'nexus:get-ai-task-split-job',
+  RETRY_AI_TASK_SPLIT_PHASE: 'nexus:retry-ai-task-split-phase',
+  CANCEL_AI_TASK_SPLIT: 'nexus:cancel-ai-task-split',
+  GET_AI_TASK_SPLIT_DRAFT: 'nexus:get-ai-task-split-draft',
   CREATE_AGENT_PLAN_TASKS: 'nexus:create-agent-plan-tasks',
   LIST_OPEN_BLOCKERS: 'nexus:list-open-blockers',
   REPORT_BLOCKER: 'nexus:report-blocker',
@@ -264,6 +269,7 @@ export const IPC_CHANNELS = {
   ON_AI_STREAM_CHUNK: 'nexus:on-ai-stream-chunk',
   ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
   ON_NOTIFICATION: 'nexus:on-notification',
+  ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
   ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output'
 } as const
 
@@ -599,11 +605,17 @@ export interface NexusAPI {
     draftId: string,
     approval: AIMasterPlanApproval
   ): Promise<Result<AIMasterPlanDraft>>
-  generateAITaskSplit(
+  /** Starts the split in the background and returns immediately with the initial job. */
+  startAITaskSplit(
     projectId: string,
     goalId: string,
     masterPlanDraftId: string
-  ): Promise<Result<AITaskSplitDraft>>
+  ): Promise<Result<TaskSplitJob>>
+  /** The split job for a goal, if one has run this session. Null when there is none. */
+  getAITaskSplitJob(projectId: string, goalId: string): Promise<Result<TaskSplitJob | null>>
+  retryAITaskSplitPhase(jobId: string, phaseCode: string): Promise<Result<TaskSplitJob>>
+  cancelAITaskSplit(jobId: string): Promise<Result<TaskSplitJob>>
+  getAITaskSplitDraft(projectId: string, draftId: string): Promise<Result<AITaskSplitDraft>>
   createAgentPlanTasks(
     projectId: string,
     goalId: string,
@@ -687,5 +699,6 @@ export interface NexusAPI {
   onAIStreamChunk(callback: (chunk: AIStreamChunk) => void): () => void
   onProjectStateChange(callback: (state: ProjectStateUpdate) => void): () => void
   onNotification(callback: (notification: NexusNotification) => void): () => void
+  onTaskSplitProgress(callback: (job: TaskSplitJob) => void): () => void
   onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
 }

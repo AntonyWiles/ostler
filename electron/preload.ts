@@ -6,7 +6,8 @@ import {
   AIStreamChunk,
   ProjectStateUpdate,
   NexusNotification,
-  CodeCommandOutputEvent
+  CodeCommandOutputEvent,
+  TaskSplitJob
 } from '@shared/nexus-api'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -292,8 +293,15 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_MASTER_PLAN, projectId, goalId),
   approveAIMasterPlan: (projectId, goalId, draftId, approval) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_MASTER_PLAN, projectId, goalId, draftId, approval),
-  generateAITaskSplit: (projectId, goalId, masterPlanDraftId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_TASK_SPLIT, projectId, goalId, masterPlanDraftId),
+  startAITaskSplit: (projectId, goalId, masterPlanDraftId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_AI_TASK_SPLIT, projectId, goalId, masterPlanDraftId),
+  getAITaskSplitJob: (projectId, goalId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_AI_TASK_SPLIT_JOB, projectId, goalId),
+  retryAITaskSplitPhase: (jobId, phaseCode) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RETRY_AI_TASK_SPLIT_PHASE, jobId, phaseCode),
+  cancelAITaskSplit: (jobId) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_AI_TASK_SPLIT, jobId),
+  getAITaskSplitDraft: (projectId, draftId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_AI_TASK_SPLIT_DRAFT, projectId, draftId),
   createAgentPlanTasks: (projectId, goalId, taskSplitDraftId, milestoneId, approval) =>
     ipcRenderer.invoke(
       IPC_CHANNELS.CREATE_AGENT_PLAN_TASKS,
@@ -349,7 +357,9 @@ const api: NexusAPI = {
   onNotification: (callback) =>
     subscribe<NexusNotification>(IPC_CHANNELS.ON_NOTIFICATION, callback),
   onCodeCommandOutput: (callback) =>
-    subscribe<CodeCommandOutputEvent>(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, callback)
+    subscribe<CodeCommandOutputEvent>(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, callback),
+  onTaskSplitProgress: (callback) =>
+    subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback)
 }
 
 contextBridge.exposeInMainWorld('nexusAPI', api)

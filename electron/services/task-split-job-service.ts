@@ -1,0 +1,241 @@
+import { randomUUID } from 'node:crypto'
+import type { AIPlanTaskNode, AITaskSplitDraft, TaskSplitJob } from '@shared/nexus-api'
+import type { AIPlanningService } from './ai-planning-service'
+
+interface PhasePlan {
+  code: string
+  name: string
+  objective: string
+}
+
+interface JobContext {
+  job: TaskSplitJob
+  projectName: string
+  summary: string
+  rules: string[]
+  phasePlans: PhasePlan[]
+  results: Map<string, { code: string; name: string; tasks: AIPlanTaskNode[] }>
+  cancelled: boolean
+  running: boolean
+}
+
+export interface TaskSplitJobDependencies {
+  aiPlanningService: AIPlanningService
+  /** Pushes the job to the renderer on every state change. */
+  emitProgress(job: TaskSplitJob): void
+  /** Raises a desktop/in-app notification for a phase or job milestone. */
+  notify(title: string, body: string, projectId: string): void
+}
+
+/** Flattens a phase's task tree into the codes and titles later phases are shown. */
+function digestOf(nodes: AIPlanTaskNode[]): { code: string; title: string }[] {
+  return nodes.flatMap((node) => [
+    { code: node.code, title: node.title },
+    ...digestOf(node.subtasks)
+  ])
+}
+
+function countNodes(nodes: AIPlanTaskNode[]): number {
+  return nodes.reduce((total, node) => total + 1 + countNodes(node.subtasks), 0)
+}
+
+/**
+ * Runs a task split as a background job: one model call per approved phase, in
+ * order, each seeded with the codes and titles already planned.
+ *
+ * Sequential rather than parallel on purpose. Phases planned concurrently cannot
+ * see each other, so they duplicate scope and cannot express a cross-phase
+ * dependency; the split exists to brief agents precisely, and that coherence is
+ * worth more than wall-clock time we no longer make the user watch.
+ */
+export class TaskSplitJobService {
+  private readonly jobs = new Map<string, JobContext>()
+  private readonly jobIdByGoal = new Map<string, string>()
+
+  constructor(private readonly deps: TaskSplitJobDependencies) {}
+
+  private goalKey(projectId: string, goalId: string): string {
+    return `${projectId}:${goalId}`
+  }
+
+  getJob(projectId: string, goalId: string): TaskSplitJob | null {
+    const jobId = this.jobIdByGoal.get(this.goalKey(projectId, goalId))
+    if (!jobId) return null
+    return this.jobs.get(jobId)?.job ?? null
+  }
+
+  /** Starts a split and returns the initial job; the work continues after this resolves. */
+  start(input: {
+    projectId: string
+    projectName: string
+    goalId: string
+    masterPlanDraftId: string
+    summary: string
+    rules: string[]
+    phases: PhasePlan[]
+  }): TaskSplitJob {
+    if (input.phases.length === 0) throw new Error('Approve at least one phase before splitting')
+    const existing = this.getJob(input.projectId, input.goalId)
+    if (existing && existing.status === 'running') {
+      throw new Error('A task split is already running for this goal')
+    }
+    const now = new Date().toISOString()
+    const job: TaskSplitJob = {
+      jobId: randomUUID(),
+      projectId: input.projectId,
+      goalId: input.goalId,
+      masterPlanDraftId: input.masterPlanDraftId,
+      draftId: null,
+      status: 'running',
+      phases: input.phases.map((phase) => ({
+        code: phase.code,
+        name: phase.name,
+        status: 'pending' as const,
+        taskCount: 0,
+        error: null
+      })),
+      startedAt: now,
+      updatedAt: now,
+      error: null
+    }
+    const context: JobContext = {
+      job,
+      projectName: input.projectName,
+      summary: input.summary,
+      rules: input.rules,
+      phasePlans: input.phases,
+      results: new Map(),
+      cancelled: false,
+      running: false
+    }
+    this.jobs.set(job.jobId, context)
+    this.jobIdByGoal.set(this.goalKey(input.projectId, input.goalId), job.jobId)
+    void this.run(context)
+    return job
+  }
+
+  cancel(jobId: string): TaskSplitJob {
+    const context = this.requireJob(jobId)
+    context.cancelled = true
+    // The in-flight phase is not abortable mid-stream; it finishes and is discarded.
+    if (context.job.status === 'running') {
+      this.update(context, { status: 'cancelled' })
+    }
+    return context.job
+  }
+
+  /** Re-runs one failed phase without redoing the phases that already succeeded. */
+  retryPhase(jobId: string, phaseCode: string): TaskSplitJob {
+    const context = this.requireJob(jobId)
+    if (context.running) throw new Error('The split is still running; wait for it to stop')
+    const phase = context.job.phases.find((entry) => entry.code === phaseCode)
+    if (!phase) throw new Error('That phase is not part of this split')
+    context.cancelled = false
+    phase.status = 'pending'
+    phase.error = null
+    this.update(context, { status: 'running', error: null })
+    void this.run(context)
+    return context.job
+  }
+
+  private requireJob(jobId: string): JobContext {
+    const context = this.jobs.get(jobId)
+    if (!context) throw new Error('That task split job was not found; start the split again')
+    return context
+  }
+
+  private update(context: JobContext, patch: Partial<TaskSplitJob>): void {
+    Object.assign(context.job, patch, { updatedAt: new Date().toISOString() })
+    this.deps.emitProgress(context.job)
+  }
+
+  private async run(context: JobContext): Promise<void> {
+    if (context.running) return
+    context.running = true
+    try {
+      for (const plan of context.phasePlans) {
+        if (context.cancelled) return
+        const progress = context.job.phases.find((entry) => entry.code === plan.code)
+        if (!progress || progress.status === 'done') continue
+        progress.status = 'running'
+        progress.error = null
+        this.update(context, {})
+        try {
+          const alreadyPlanned = context.phasePlans
+            .filter((earlier) => earlier.code !== plan.code)
+            .flatMap((earlier) => {
+              const result = context.results.get(earlier.code)
+              return result ? digestOf(result.tasks) : []
+            })
+          const result = await this.deps.aiPlanningService.draftPhaseSplit(
+            context.job.projectId,
+            context.projectName,
+            context.job.goalId,
+            context.job.masterPlanDraftId,
+            context.summary,
+            context.rules,
+            plan,
+            alreadyPlanned,
+            this.nodeBudget(context)
+          )
+          if (context.cancelled) return
+          context.results.set(plan.code, result)
+          progress.status = 'done'
+          progress.taskCount = countNodes(result.tasks)
+          this.update(context, {})
+          this.deps.notify(
+            `Phase ${plan.code} planned`,
+            `${plan.name} — ${progress.taskCount} task${progress.taskCount === 1 ? '' : 's'} ready to review.`,
+            context.job.projectId
+          )
+        } catch (error) {
+          progress.status = 'failed'
+          progress.error = error instanceof Error ? error.message : 'Failed to split this phase'
+          this.update(context, { status: 'failed', error: progress.error })
+          this.deps.notify(
+            `Phase ${plan.code} failed`,
+            `${plan.name} — ${progress.error} Other phases are kept; retry just this one.`,
+            context.job.projectId
+          )
+          return
+        }
+      }
+      if (context.cancelled) return
+      const phases = context.phasePlans
+        .map((plan) => context.results.get(plan.code))
+        .filter((result): result is { code: string; name: string; tasks: AIPlanTaskNode[] } =>
+          Boolean(result)
+        )
+      const draft = this.deps.aiPlanningService.finishTaskSplit(
+        context.job.projectId,
+        context.job.goalId,
+        context.job.masterPlanDraftId,
+        phases
+      )
+      this.update(context, { status: 'done', draftId: draft.draftId, error: null })
+      this.deps.notify(
+        'Task split ready',
+        `${countNodes(phases.flatMap((phase) => phase.tasks))} tasks across ${phases.length} phase${phases.length === 1 ? '' : 's'} are ready to review.`,
+        context.job.projectId
+      )
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The task split failed'
+      this.update(context, { status: 'failed', error: message })
+    } finally {
+      context.running = false
+    }
+  }
+
+  /**
+   * Per-phase node ceiling. The plan-wide cap is 60; dividing it means a phase
+   * cannot spend the whole budget and leave later phases nothing.
+   */
+  private nodeBudget(context: JobContext): number {
+    return Math.max(4, Math.floor(48 / context.phasePlans.length))
+  }
+
+  /** The stored draft a finished job produced. */
+  getDraft(projectId: string, draftId: string): AITaskSplitDraft {
+    return this.deps.aiPlanningService.getTaskSplitDraft(projectId, draftId)
+  }
+}

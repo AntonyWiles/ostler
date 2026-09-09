@@ -9,11 +9,13 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { AIPlanningService } from '../services/ai-planning-service'
+import type { TaskSplitJobService } from '../services/task-split-job-service'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
 import { assertDestinationProjectOutput } from '../services/ai-project-boundary'
 export interface PlanningWorkflowHandlerDependencies {
   aiPlanningService: AIPlanningService
+  taskSplitJobService: TaskSplitJobService
   harnessService: HarnessService
   planningService: PlanningService
   getProject(projectId: string): WatchedProject
@@ -23,6 +25,7 @@ export interface PlanningWorkflowHandlerDependencies {
 /** Registers multi-step plan generation, blocker, and verification workflows. */
 export function registerPlanningWorkflowHandlers({
   aiPlanningService,
+  taskSplitJobService,
   harnessService,
   planningService,
   getProject,
@@ -61,31 +64,59 @@ export function registerPlanningWorkflowHandlers({
         summary: approval.summary,
         phases: includedPhases
       })
-      return {
+      // Persist the approval: the split re-reads the stored draft, so without this
+      // the human's edits and unchecked phases were silently ignored and the plan
+      // was split from the AI's original, unapproved phase list.
+      const approved = {
         ...draft,
         summary: approval.summary,
         auditFindings: approval.auditFindings,
         nonNegotiableRules: approval.nonNegotiableRules,
         phases: includedPhases.map(({ code, name, objective }) => ({ code, name, objective }))
       }
+      aiPlanningService.saveMasterPlanDraft(approved)
+      return approved
     }
   )
   handleIpc(
-    IPC_CHANNELS.GENERATE_AI_TASK_SPLIT,
+    IPC_CHANNELS.START_AI_TASK_SPLIT,
     async (_event, projectId: string, goalId: string, masterPlanDraftId: string) => {
       const project = getProject(projectId)
       const masterPlan = aiPlanningService.getMasterPlanDraft(projectId, masterPlanDraftId)
       if (masterPlan.goalId !== goalId)
         throw new Error('AI master plan draft belongs to another goal')
-      return await aiPlanningService.draftTaskSplit(
+      // Returns as soon as the job is registered; the phases run in the background.
+      return taskSplitJobService.start({
         projectId,
-        project.name,
+        projectName: project.name,
         goalId,
         masterPlanDraftId,
-        masterPlan.summary,
-        masterPlan.nonNegotiableRules,
-        masterPlan.phases
-      )
+        summary: masterPlan.summary,
+        rules: masterPlan.nonNegotiableRules,
+        phases: masterPlan.phases
+      })
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.GET_AI_TASK_SPLIT_JOB,
+    async (_event, projectId: string, goalId: string) => {
+      getProject(projectId)
+      return taskSplitJobService.getJob(projectId, goalId)
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.RETRY_AI_TASK_SPLIT_PHASE,
+    async (_event, jobId: string, phaseCode: string) =>
+      taskSplitJobService.retryPhase(jobId, phaseCode)
+  )
+  handleIpc(IPC_CHANNELS.CANCEL_AI_TASK_SPLIT, async (_event, jobId: string) =>
+    taskSplitJobService.cancel(jobId)
+  )
+  handleIpc(
+    IPC_CHANNELS.GET_AI_TASK_SPLIT_DRAFT,
+    async (_event, projectId: string, draftId: string) => {
+      getProject(projectId)
+      return aiPlanningService.getTaskSplitDraft(projectId, draftId)
     }
   )
   handleIpc(

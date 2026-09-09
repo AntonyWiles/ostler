@@ -64,10 +64,40 @@ export function milestoneEvidenceFingerprint(evidence: unknown): string {
   return createHash('sha256').update(JSON.stringify(evidence)).digest('hex').slice(0, 32)
 }
 
+/**
+ * A response that stops mid-object is a truncated answer, not a malformed one —
+ * almost always the model hitting its output-token ceiling. Say so, because the
+ * fix (raise Max tokens in AI settings) is nothing like the fix for bad JSON.
+ */
+function looksTruncated(json: string): boolean {
+  if (!json.startsWith('{')) return false
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (const char of json) {
+    if (inString) {
+      if (escaped) escaped = false
+      else if (char === '\\') escaped = true
+      else if (char === '"') inString = false
+      continue
+    }
+    if (char === '"') inString = true
+    else if (char === '{' || char === '[') depth += 1
+    else if (char === '}' || char === ']') depth -= 1
+  }
+  return inString || depth > 0
+}
+
 function parseDraft(response: string, kind: string): Record<string, unknown> {
+  const json = extractJsonObject(response)
   try {
-    return JSON.parse(extractJsonObject(response)) as Record<string, unknown>
+    return JSON.parse(json) as Record<string, unknown>
   } catch {
+    if (looksTruncated(json)) {
+      throw new Error(
+        `The AI's ${kind} was cut off before it finished. Raise "Max tokens" in AI settings and try again.`
+      )
+    }
     throw new Error(`AI returned an invalid ${kind}`)
   }
 }
@@ -308,7 +338,7 @@ export class AIPlanningService {
       ],
       {
         model,
-        maxTokens: config.ai.maxTokens || 8192,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 8192),
         temperature: 0.2,
         stream: true
       }
@@ -682,6 +712,11 @@ export class AIPlanningService {
     return draft
   }
 
+  /** Store a human-approved revision of a master plan draft over the AI's original. */
+  saveMasterPlanDraft(draft: AIMasterPlanDraft): void {
+    this.storage.writeMasterPlanDraft(draft)
+  }
+
   getMasterPlanDraft(projectId: string, draftId: string): AIMasterPlanDraft {
     const draft = this.storage.readMasterPlanDraft(projectId, draftId)
     if (!draft || draft.projectId !== projectId || draft.draftId !== draftId) {
@@ -690,48 +725,89 @@ export class AIPlanningService {
     return draft
   }
 
-  /** Step 2 of the guided Agent Plan & Split workflow: seeded with the *approved* master plan, not the raw goal. */
-  async draftTaskSplit(
+  /**
+   * Step 2 of the guided Agent Plan & Split workflow, one approved phase at a time.
+   *
+   * A whole-plan split is the largest structured output Nexus asks for, and it
+   * reliably overran the model's output ceiling and came back as truncated JSON.
+   * Splitting per phase keeps each response small; `alreadyPlanned` carries the
+   * codes and titles from earlier phases forward so a phase is not planned blind
+   * -- it can avoid repeating earlier scope and can depend on it by code.
+   */
+  async draftPhaseSplit(
     projectId: string,
     projectName: string,
     goalId: string,
     masterPlanDraftId: string,
     approvedSummary: string,
     approvedRules: string[],
-    approvedPhases: { code: string; name: string; objective: string }[]
-  ): Promise<AITaskSplitDraft> {
+    phase: { code: string; name: string; objective: string },
+    alreadyPlanned: { code: string; title: string }[],
+    nodeBudget: number
+  ): Promise<{ code: string; name: string; tasks: AIPlanTaskNode[] }> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
     if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    if (approvedPhases.length === 0) throw new Error('Approve at least one phase before splitting')
     const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const evidence = {
       projectName,
       summary: approvedSummary,
       nonNegotiableRules: approvedRules,
-      phases: approvedPhases
+      phases: [phase],
+      alreadyPlanned
     }
     let response = ''
     for await (const chunk of provider.chat(
       [
         { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
-        { role: 'user', content: buildTaskSplitUserPrompt(evidence) }
+        { role: 'user', content: buildTaskSplitUserPrompt(evidence, nodeBudget) }
       ],
-      { model, maxTokens: config.ai.maxTokens || 8192, temperature: 0.2, stream: true }
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 8192),
+        temperature: 0.2,
+        stream: true
+      }
     )) {
       response += chunk
     }
-    const draft = this.parseTaskSplit(
+    const parsed = this.parseTaskSplit(
       randomUUID(),
       projectId,
       goalId,
       masterPlanDraftId,
-      approvedPhases,
+      [phase],
       config.ai.provider,
       model,
-      response
+      [response]
     )
+    const result = parsed.phases[0]
+    assertDestinationProjectOutput({ phases: [{ code: result.code, name: result.name }] })
+    return result
+  }
+
+  /** Assembles the completed per-phase results into one stored draft. */
+  finishTaskSplit(
+    projectId: string,
+    goalId: string,
+    masterPlanDraftId: string,
+    phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[]
+  ): AITaskSplitDraft {
+    if (phases.length === 0) throw new Error('No phases were split')
+    const config = this.getConfig()
+    const draft: AITaskSplitDraft = {
+      schemaVersion: 1,
+      promptVersion: 1,
+      draftId: randomUUID(),
+      projectId,
+      goalId,
+      masterPlanDraftId,
+      generatedAt: new Date().toISOString(),
+      provider: config.ai.provider,
+      model: (config.ai.model || 'gpt-4o').slice(0, 200),
+      phases
+    }
     assertDestinationProjectOutput({
       phases: draft.phases.map((phase) => ({ code: phase.code, name: phase.name }))
     })
@@ -1108,13 +1184,19 @@ export class AIPlanningService {
     approvedPhases: { code: string; name: string; objective: string }[],
     provider: NexusConfig['ai']['provider'],
     model: string,
-    response: string
+    responses: string[]
   ): AITaskSplitDraft {
-    const parsed = parseDraft(response, 'task split') as { phases?: unknown }
-    if (!Array.isArray(parsed.phases)) {
-      throw new Error('AI returned an incomplete task split')
-    }
+    // One response per approved phase; they are merged back into a single draft,
+    // sharing the 60-node ceiling so a many-phase plan stays the same size overall.
+    const parsedPhases = responses.flatMap((response) => {
+      const parsed = parseDraft(response, 'task split') as { phases?: unknown }
+      if (!Array.isArray(parsed.phases)) {
+        throw new Error('AI returned an incomplete task split')
+      }
+      return parsed.phases
+    })
     const approvedByCode = new Map(approvedPhases.map((phase) => [phase.code, phase]))
+    const usedCodes = new Set<string>()
     let totalNodes = 0
     const parseNode = (value: unknown, prefix: string, depth: 1 | 2 | 3): AIPlanTaskNode[] => {
       if (!value || typeof value !== 'object') return []
@@ -1150,16 +1232,27 @@ export class AIPlanningService {
         }
       ]
     }
-    const phases = parsed.phases
-      .flatMap((value) => {
+    const phases = parsedPhases
+      .flatMap((value, index) => {
         if (!value || typeof value !== 'object') return []
         const phase = value as Record<string, unknown>
-        if (typeof phase.code !== 'string' || !approvedByCode.has(phase.code)) return []
-        const approved = approvedByCode.get(phase.code)!
+        // Each response covers exactly one requested phase, so a missing or
+        // mangled code is recoverable from position: dropping the phase would
+        // silently lose a whole phase of the plan the human already approved.
+        const matched =
+          typeof phase.code === 'string' && !usedCodes.has(phase.code)
+            ? approvedByCode.get(phase.code)
+            : undefined
+        const approved =
+          matched ??
+          (parsedPhases.length === approvedPhases.length ? approvedPhases[index] : undefined)
+        // A code already claimed by an earlier response would collide node codes.
+        if (!approved || usedCodes.has(approved.code)) return []
+        usedCodes.add(approved.code)
         const tasksRaw = Array.isArray(phase.tasks) ? phase.tasks : []
         const tasks = tasksRaw
           .slice(0, 12)
-          .flatMap((task, index) => parseNode(task, `${phase.code}${index + 1}`, 1))
+          .flatMap((task, taskIndex) => parseNode(task, `${approved.code}${taskIndex + 1}`, 1))
         return [{ code: approved.code, name: approved.name, tasks }]
       })
       .filter((phase) => phase.tasks.length > 0)

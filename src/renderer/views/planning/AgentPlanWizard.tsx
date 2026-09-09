@@ -1,5 +1,10 @@
-import { useState } from 'react'
-import type { AIMasterPlanDraft, AITaskSplitDraft, PlanningWorkItem } from '@shared/nexus-api'
+import { useCallback, useEffect, useState } from 'react'
+import type {
+  AIMasterPlanDraft,
+  AITaskSplitDraft,
+  PlanningWorkItem,
+  TaskSplitJob
+} from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { assertResult } from '../../utils/unwrap-result'
 import {
@@ -11,7 +16,7 @@ import {
 } from './PlanTaskTree'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 
-type WizardStep = 'master-plan' | 'task-split' | 'done'
+type WizardStep = 'master-plan' | 'splitting' | 'task-split' | 'done'
 
 export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   const goal = ws.agentPlanGoal
@@ -25,15 +30,67 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   const [nonNegotiableRules, setNonNegotiableRules] = useState<string[]>([])
   const [phaseIncluded, setPhaseIncluded] = useState<Map<string, boolean>>(new Map())
 
+  const [job, setJob] = useState<TaskSplitJob | null>(null)
   const [taskSplit, setTaskSplit] = useState<AITaskSplitDraft | null>(null)
   const [edits, setEdits] = useState<PlanTaskTreeEdits>(new Map())
   const [createdItems, setCreatedItems] = useState<PlanningWorkItem[] | null>(null)
+
+  // Loads the finished draft a completed job produced and moves on to review.
+  const adoptFinishedJob = useCallback(
+    async (finished: TaskSplitJob) => {
+      if (!finished.draftId) return
+      try {
+        const result = await window.nexusAPI.getAITaskSplitDraft(
+          finished.projectId,
+          finished.draftId
+        )
+        assertResult(result)
+        setTaskSplit(result.value)
+        setEdits(initialPlanTaskTreeEdits(result.value.phases.flatMap((phase) => phase.tasks)))
+        setStep('task-split')
+      } catch (draftError) {
+        setError(
+          draftError instanceof Error ? draftError.message : 'Failed to load the finished split'
+        )
+      }
+    },
+    [setEdits, setError, setStep, setTaskSplit]
+  )
+
+  // The split runs in the background, so the wizard may be reopened mid-run or
+  // after it finished. Pick the job back up rather than starting a second one.
+  useEffect(() => {
+    if (!goal) return
+    let active = true
+    void (async () => {
+      const result = await window.nexusAPI.getAITaskSplitJob(goal.projectId, goal.id)
+      if (!active || !result.ok || !result.value) return
+      const existing = result.value
+      setJob(existing)
+      if (existing.status === 'running' || existing.status === 'failed') setStep('splitting')
+      else if (existing.status === 'done') await adoptFinishedJob(existing)
+    })()
+    return () => {
+      active = false
+    }
+  }, [goal, adoptFinishedJob])
+
+  useEffect(() => {
+    if (!goal) return undefined
+    return window.nexusAPI.onTaskSplitProgress((incoming) => {
+      if (incoming.projectId !== goal.projectId || incoming.goalId !== goal.id) return
+      setJob(incoming)
+      if (incoming.status === 'failed') setError(incoming.error)
+      if (incoming.status === 'done') void adoptFinishedJob(incoming)
+    })
+  }, [goal, adoptFinishedJob])
 
   if (!goal) return null
 
   const reset = () => {
     setStep('master-plan')
     setMasterPlan(null)
+    setJob(null)
     setTaskSplit(null)
     setEdits(new Map())
     setCreatedItems(null)
@@ -79,19 +136,43 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         { summary, auditFindings, nonNegotiableRules, phases }
       )
       assertResult(approveResult)
-      const splitResult = await window.nexusAPI.generateAITaskSplit(
+      // Returns as soon as the job starts; phases arrive over the progress channel.
+      const startResult = await window.nexusAPI.startAITaskSplit(
         goal.projectId,
         goal.id,
         masterPlan.draftId
       )
-      assertResult(splitResult)
-      setTaskSplit(splitResult.value)
-      setEdits(initialPlanTaskTreeEdits(splitResult.value.phases.flatMap((phase) => phase.tasks)))
-      setStep('task-split')
+      assertResult(startResult)
+      setJob(startResult.value)
+      setStep('splitting')
     } catch (splitError) {
       setError(splitError instanceof Error ? splitError.message : 'Failed to split into tasks')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const retryPhase = async (phaseCode: string) => {
+    if (!job) return
+    setError(null)
+    try {
+      const result = await window.nexusAPI.retryAITaskSplitPhase(job.jobId, phaseCode)
+      assertResult(result)
+      setJob(result.value)
+    } catch (retryError) {
+      setError(retryError instanceof Error ? retryError.message : 'Failed to retry that phase')
+    }
+  }
+
+  const cancelSplit = async () => {
+    if (!job) return
+    try {
+      const result = await window.nexusAPI.cancelAITaskSplit(job.jobId)
+      assertResult(result)
+      setJob(result.value)
+      setStep('master-plan')
+    } catch (cancelError) {
+      setError(cancelError instanceof Error ? cancelError.message : 'Failed to cancel the split')
     }
   }
 
@@ -114,6 +195,8 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   }
 
   const includedCount = [...edits.values()].filter((edit) => edit.included).length
+  // The split runs one AI call per included phase, so the wait scales with them.
+  const includedPhaseCount = [...phaseIncluded.values()].filter(Boolean).length
 
   const createTasks = async () => {
     if (!taskSplit) return
@@ -262,6 +345,36 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             </div>
           )}
 
+          {step === 'splitting' && job && (
+            <div className="nexus-agent-plan-wizard-progress">
+              <p>
+                Splitting one phase at a time, each seeded with what the earlier phases already
+                planned. This runs in the background — you can close this window and you'll be
+                notified as each phase lands.
+              </p>
+              <ol className="nexus-agent-plan-progress-list">
+                {job.phases.map((phase) => (
+                  <li key={phase.code} data-status={phase.status}>
+                    <span className="nexus-plan-task-tree-code">{phase.code}</span>
+                    <strong>{phase.name}</strong>
+                    <span className="nexus-agent-plan-progress-status">
+                      {phase.status === 'pending' && 'Waiting'}
+                      {phase.status === 'running' && 'Planning…'}
+                      {phase.status === 'done' &&
+                        `${phase.taskCount} task${phase.taskCount === 1 ? '' : 's'}`}
+                      {phase.status === 'failed' && (phase.error ?? 'Failed')}
+                    </span>
+                    {phase.status === 'failed' && (
+                      <button className="btn btn-secondary" onClick={() => void retryPhase(phase.code)}>
+                        Retry this phase
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           {step === 'task-split' && taskSplit && (
             <div className="nexus-agent-plan-wizard-review">
               <p>
@@ -308,7 +421,19 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 onClick={() => void approveMasterPlanAndSplit()}
                 disabled={busy || [...phaseIncluded.values()].every((included) => !included)}
               >
-                {busy ? 'Splitting…' : 'Approve & split into tasks'}
+                {busy
+                  ? 'Starting…'
+                  : `Approve & split ${includedPhaseCount} phase${includedPhaseCount === 1 ? '' : 's'}`}
+              </button>
+            </>
+          )}
+          {step === 'splitting' && job && (
+            <>
+              <button className="btn btn-secondary" onClick={() => void cancelSplit()}>
+                {job.status === 'running' ? 'Stop splitting' : 'Back'}
+              </button>
+              <button className="btn btn-primary" onClick={close}>
+                Close — keep it running
               </button>
             </>
           )}
@@ -341,6 +466,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
 
 function stepNumber(step: WizardStep): number {
   if (step === 'master-plan') return 1
+  if (step === 'splitting') return 2
   if (step === 'task-split') return 3
   return 4
 }

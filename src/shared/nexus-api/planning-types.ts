@@ -501,6 +501,37 @@ export interface AITaskSplitApproval {
   nodes: AITaskSplitNodeApproval[]
 }
 
+export type TaskSplitPhaseStatus = 'pending' | 'running' | 'done' | 'failed'
+
+export interface TaskSplitPhaseProgress {
+  code: string
+  name: string
+  status: TaskSplitPhaseStatus
+  /** Nodes produced for this phase, counting subtasks. Zero until it completes. */
+  taskCount: number
+  error: string | null
+}
+
+/**
+ * A task split running in the background, one phase per model call. The split is
+ * the longest AI operation in Nexus (minutes, not seconds), so it runs detached
+ * from the wizard: the window can be closed and reopened without losing progress,
+ * and a phase that fails can be retried on its own instead of redoing the rest.
+ */
+export interface TaskSplitJob {
+  jobId: string
+  projectId: string
+  goalId: string
+  masterPlanDraftId: string
+  /** Id the assembled draft will be stored under; null until every phase is done. */
+  draftId: string | null
+  status: 'running' | 'done' | 'failed' | 'cancelled'
+  phases: TaskSplitPhaseProgress[]
+  startedAt: string
+  updatedAt: string
+  error: string | null
+}
+
 export interface TaskStatusReviewItem {
   workItemId: string
   claimedStatus: string

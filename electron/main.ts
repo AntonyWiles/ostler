@@ -20,6 +20,7 @@ import { DispatcherService } from './services/dispatcher-service'
 import { AutomationHttpServer } from './services/automation-http-server'
 import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
+import { TaskSplitJobService } from './services/task-split-job-service'
 import { buildReadinessReport } from '../src/shared/planning-readiness'
 import { assertDestinationProjectOutput } from './services/ai-project-boundary'
 import { isWatchedProject, isWithinRoot } from './paths'
@@ -66,6 +67,7 @@ let dispatcherService!: DispatcherService
 let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
+let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('./services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
 
@@ -218,6 +220,7 @@ function registerHandlers(): void {
 
   registerPlanningWorkflowHandlers({
     aiPlanningService,
+    taskSplitJobService,
     harnessService,
     planningService,
     getProject,
@@ -465,6 +468,15 @@ app.whenReady().then(async () => {
     configStore.getProjects().map((project) => project.id)
   )
   aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
+  taskSplitJobService = new TaskSplitJobService({
+    aiPlanningService,
+    emitProgress: (job) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, job)
+    },
+    // The split runs for minutes with the wizard closed, so each finished phase
+    // is worth surfacing outside the window it was started from.
+    notify: (title, body, projectId) => notificationService?.notify('info', title, body, projectId)
+  })
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
