@@ -3,6 +3,7 @@ import path from 'node:path'
 import type {
   AIDecisionDraft,
   AIMasterPlanDraft,
+  AIMilestoneAdvisory,
   AINextTasksDraft,
   AIPlanningDraft,
   AIProjectBrief,
@@ -100,6 +101,36 @@ export class AIStorageService {
       throw new Error('AI storage file must not be a symbolic link')
     }
     return JSON.parse(fs.readFileSync(draftPath, 'utf8')) as AINextTasksDraft
+  }
+
+  writeMilestoneAdvisory(advisory: AIMilestoneAdvisory): string {
+    this.validateProjectId(advisory.projectId)
+    // Milestone ids are Nexus-generated and share the draft id shape, so the
+    // same validator keeps model-adjacent input from selecting a path.
+    this.validateDraftId(advisory.milestoneId)
+    const advisoryDir = this.ensureDirectory('ai', 'milestone-advisories', advisory.projectId)
+    const advisoryPath = this.resolveWithinRoot(advisoryDir, `${advisory.milestoneId}.json`)
+    const tempPath = this.resolveWithinRoot(advisoryDir, `${advisory.milestoneId}.json.tmp`)
+    for (const candidate of [advisoryPath, tempPath]) {
+      if (fs.existsSync(candidate) && fs.lstatSync(candidate).isSymbolicLink()) {
+        throw new Error('AI storage file must not be a symbolic link')
+      }
+    }
+    fs.writeFileSync(tempPath, JSON.stringify(advisory, null, 2), 'utf8')
+    fs.renameSync(tempPath, advisoryPath)
+    return advisoryPath
+  }
+
+  readMilestoneAdvisory(projectId: string, milestoneId: string): AIMilestoneAdvisory | null {
+    this.validateProjectId(projectId)
+    this.validateDraftId(milestoneId)
+    const advisoryDir = this.ensureDirectory('ai', 'milestone-advisories', projectId)
+    const advisoryPath = this.resolveWithinRoot(advisoryDir, `${milestoneId}.json`)
+    if (!fs.existsSync(advisoryPath)) return null
+    if (fs.lstatSync(advisoryPath).isSymbolicLink()) {
+      throw new Error('AI storage file must not be a symbolic link')
+    }
+    return JSON.parse(fs.readFileSync(advisoryPath, 'utf8')) as AIMilestoneAdvisory
   }
 
   writeProjectBrief(brief: AIProjectBrief): void {

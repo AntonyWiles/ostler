@@ -568,3 +568,39 @@ export interface TaskReview {
   /** Set once the proposal is accepted and a new work item is created from it. */
   createdWorkItemId?: string | null
 }
+
+/**
+ * A read-only AI assessment of one milestone. Deterministic rules already say
+ * what the next mechanical step is; this covers the judgement they cannot
+ * reach - overlapping scope, missing decisions, a plan the evidence no longer
+ * supports. Persisted per milestone so the card can show the last verdict
+ * without spending a call on every render.
+ */
+export interface AIMilestoneAdvisory {
+  schemaVersion: 1
+  promptVersion: 1
+  projectId: string
+  milestoneId: string
+  generatedAt: string
+  provider: AIProvider
+  model: string
+  health: 'on-track' | 'at-risk' | 'blocked'
+  headline: string
+  summary: string
+  recommendations: AIMilestoneRecommendation[]
+  risks: string[]
+  assumptions: string[]
+  warnings: string[]
+  /**
+   * Hash of the evidence the advisory was built from. When the milestone's
+   * current evidence hashes differently the card marks the advisory stale
+   * rather than quietly presenting it as current.
+   */
+  evidenceFingerprint: string
+}
+
+export interface AIMilestoneRecommendation {
+  title: string
+  rationale: string
+  evidence: string[]
+}

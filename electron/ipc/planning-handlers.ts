@@ -350,6 +350,62 @@ export function registerPlanningHandlers({
       )
     }
   )
+  handleIpc(
+    IPC_CHANNELS.REVIEW_AI_MILESTONE,
+    async (_event, projectId: string, milestoneId: string) => {
+      const project = getProject(projectId)
+      const milestone = planningService
+        .listMilestones(projectId)
+        .find((candidate) => candidate.id === milestoneId)
+      if (!milestone) throw new Error('Milestone was not found')
+      const linkedItems = planningService
+        .listWorkItems(projectId)
+        .filter((item) => item.milestoneId === milestoneId)
+        .slice(0, 100)
+      const goal = milestone.goalId
+        ? planningService.listGoals(projectId).find((entry) => entry.id === milestone.goalId)
+        : undefined
+      // Bounded, milestone-scoped evidence only: the advisory is about this
+      // milestone, and a wider dump would invite comment on the whole project.
+      const evidence = {
+        milestone: {
+          name: milestone.name,
+          outcome: milestone.outcome.slice(0, 1200),
+          status: milestone.status,
+          targetDate: milestone.targetDate,
+          successCriteria: milestone.successCriteria.slice(0, 10)
+        },
+        goal: goal ? { title: goal.title, outcome: goal.outcome.slice(0, 1200) } : null,
+        today: new Date().toISOString().slice(0, 10),
+        linkedWorkItems: linkedItems.map(
+          ({ id, title, description, status, priority, acceptanceCriteria, labels, updatedAt }) => ({
+            id,
+            title,
+            description: description.slice(0, 1200),
+            status,
+            priority,
+            acceptanceCriteria: acceptanceCriteria.slice(0, 10),
+            labels: labels.slice(0, 10),
+            updatedAt
+          })
+        )
+      }
+      return await aiPlanningService.reviewMilestone(
+        projectId,
+        project.name,
+        milestoneId,
+        milestone.name,
+        evidence
+      )
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY,
+    async (_event, projectId: string, milestoneId: string) => {
+      getProject(projectId)
+      return aiPlanningService.getMilestoneAdvisory(projectId, milestoneId)
+    }
+  )
   handleIpc(IPC_CHANNELS.GENERATE_AI_NEXT_TASKS, async (_event, projectId: string) => {
     const project = getProject(projectId)
     const windowDays = 14

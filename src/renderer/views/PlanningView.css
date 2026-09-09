@@ -251,6 +251,58 @@
   border-left-color: var(--color-success);
 }
 
+.nexus-planning-milestone-advisory {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.nexus-planning-milestone-advisory header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.nexus-planning-milestone-advisory-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nexus-planning-milestone-advisory p,
+.nexus-planning-milestone-advisory-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-planning-milestone-advisory-item {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-accent);
+}
+
+.nexus-planning-milestone-advisory-risks {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-planning-milestone-advisory footer {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-planning-milestone-advisory-error {
+  margin: 0 0 var(--space-2);
+  color: var(--color-error);
+  font-size: var(--font-xs);
+}
+
 .nexus-planning-milestones-archived-note {
   margin: 0 0 var(--space-2);
   color: var(--color-text-muted);

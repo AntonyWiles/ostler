@@ -1,7 +1,9 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type {
   AIDecisionDraft,
   AIMasterPlanDraft,
+  AIMilestoneAdvisory,
+  AIMilestoneRecommendation,
   AINextTasksDraft,
   AINextTasksEvidenceSummary,
   AIPlanningDraft,
@@ -24,6 +26,7 @@ import {
   buildGoalBreakdownUserPrompt,
   buildKnowledgeRewriteUserPrompt,
   buildMasterPlanUserPrompt,
+  buildMilestoneAdvisoryUserPrompt,
   buildNextTasksUserPrompt,
   buildProjectBriefUserPrompt,
   buildRecommendationRevisionUserPrompt,
@@ -51,6 +54,14 @@ function extractJsonObject(response: string): string {
   const end = stripped.lastIndexOf('}')
   if (start === -1 || end === -1 || end < start) return stripped
   return stripped.slice(start, end + 1)
+}
+
+/**
+ * Stable hash of the evidence an advisory was built from, so a card can tell
+ * "reviewed and nothing has changed" from "reviewed, but the work has moved on".
+ */
+export function milestoneEvidenceFingerprint(evidence: unknown): string {
+  return createHash('sha256').update(JSON.stringify(evidence)).digest('hex').slice(0, 32)
 }
 
 function parseDraft(response: string, kind: string): Record<string, unknown> {
@@ -174,6 +185,59 @@ export class AIPlanningService {
     assertDestinationProjectOutput(draft.suggestions)
     this.storage.writeNextTasksDraft(draft)
     return draft
+  }
+
+  /**
+   * Read-only assessment of one milestone. Reviewing is not creating: this
+   * never writes planning records, and the advisory it stores is advice for a
+   * human, not a queued action.
+   */
+  async reviewMilestone(
+    projectId: string,
+    projectName: string,
+    milestoneId: string,
+    milestoneName: string,
+    evidence: Record<string, unknown>
+  ): Promise<AIMilestoneAdvisory> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const prompt = buildMilestoneAdvisoryUserPrompt(projectName, milestoneName, evidence)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT },
+        { role: 'user', content: prompt }
+      ],
+      {
+        model,
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const advisory = this.parseMilestoneAdvisory(
+      projectId,
+      milestoneId,
+      config.ai.provider,
+      model,
+      response,
+      milestoneEvidenceFingerprint(evidence)
+    )
+    this.storage.writeMilestoneAdvisory(advisory)
+    return advisory
+  }
+
+  getMilestoneAdvisory(projectId: string, milestoneId: string): AIMilestoneAdvisory | null {
+    const advisory = this.storage.readMilestoneAdvisory(projectId, milestoneId)
+    if (!advisory || advisory.projectId !== projectId || advisory.milestoneId !== milestoneId) {
+      return null
+    }
+    return advisory
   }
 
   getNextTasksDraft(projectId: string, draftId: string): AINextTasksDraft {
@@ -799,6 +863,60 @@ export class AIPlanningService {
       assumptions: this.stringList(parsed.assumptions, 10),
       warnings: this.stringList(parsed.warnings, 10),
       suggestions
+    }
+  }
+
+  private parseMilestoneAdvisory(
+    projectId: string,
+    milestoneId: string,
+    provider: NexusConfig['ai']['provider'],
+    model: string,
+    response: string,
+    evidenceFingerprint: string
+  ): AIMilestoneAdvisory {
+    const parsed = parseDraft(response, 'milestone advisory') as {
+      health?: unknown
+      headline?: unknown
+      summary?: unknown
+      recommendations?: unknown
+      risks?: unknown
+      assumptions?: unknown
+      warnings?: unknown
+    }
+    if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
+      throw new Error('AI returned an incomplete milestone advisory')
+    }
+    const health =
+      parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
+    // An empty list is a legitimate verdict here, unlike the next-task draft
+    // which must always return five. Nothing is padded to fill the card.
+    const recommendations: AIMilestoneRecommendation[] = Array.isArray(parsed.recommendations)
+      ? parsed.recommendations.slice(0, 3).flatMap((value) => {
+          if (!value || typeof value !== 'object') return []
+          const item = value as Record<string, unknown>
+          if (typeof item.title !== 'string' || typeof item.rationale !== 'string') return []
+          const title = item.title.trim().slice(0, 200)
+          const rationale = item.rationale.trim().slice(0, 2000)
+          if (!title || !rationale) return []
+          return [{ title, rationale, evidence: this.stringList(item.evidence, 10) }]
+        })
+      : []
+    return {
+      schemaVersion: 1,
+      promptVersion: 1,
+      projectId,
+      milestoneId,
+      generatedAt: new Date().toISOString(),
+      provider,
+      model: model.slice(0, 200),
+      health,
+      headline: parsed.headline.trim().slice(0, 300),
+      summary: parsed.summary.trim().slice(0, 4000),
+      recommendations,
+      risks: this.stringList(parsed.risks, 5),
+      assumptions: this.stringList(parsed.assumptions, 10),
+      warnings: this.stringList(parsed.warnings, 10),
+      evidenceFingerprint
     }
   }
 

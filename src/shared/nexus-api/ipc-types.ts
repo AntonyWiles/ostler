@@ -34,6 +34,7 @@ import type {
   AIDecisionDraft,
   AIMasterPlanApproval,
   AIMasterPlanDraft,
+  AIMilestoneAdvisory,
   AINextTaskApproval,
   AINextTasksDraft,
   AIPlanningDraft,
@@ -199,6 +200,8 @@ export const IPC_CHANNELS = {
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
   GENERATE_AI_NEXT_TASKS: 'nexus:generate-ai-next-tasks',
+  REVIEW_AI_MILESTONE: 'nexus:review-ai-milestone',
+  GET_AI_MILESTONE_ADVISORY: 'nexus:get-ai-milestone-advisory',
   APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
   GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
@@ -529,6 +532,11 @@ export interface NexusAPI {
     suggestions: AIPlanningSuggestionApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
   generateAINextTasks(projectId: string): Promise<Result<AINextTasksDraft>>
+  reviewAIMilestone(projectId: string, milestoneId: string): Promise<Result<AIMilestoneAdvisory>>
+  getAIMilestoneAdvisory(
+    projectId: string,
+    milestoneId: string
+  ): Promise<Result<AIMilestoneAdvisory | null>>
   approveAINextTasks(
     projectId: string,
     draftId: string,

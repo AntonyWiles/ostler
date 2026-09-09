@@ -1,4 +1,10 @@
-import type { PlanningMilestone, PlanningMilestoneStatus, PlanningWorkItem } from '@shared/nexus-api'
+import { useEffect, useState } from 'react'
+import type {
+  AIMilestoneAdvisory,
+  PlanningMilestone,
+  PlanningMilestoneStatus,
+  PlanningWorkItem
+} from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { buildReadinessReport } from '@shared/planning-readiness'
 
@@ -121,6 +127,44 @@ function nextStepFor(
 }
 
 export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
+  // Cached advisories, keyed by milestone. Reviewing costs a model call, so
+  // the last verdict is read back from disk and only refreshed on request.
+  const [advisories, setAdvisories] = useState<Record<string, AIMilestoneAdvisory | null>>({})
+  const [reviewingId, setReviewingId] = useState<string | null>(null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+
+  const milestoneIds = ws.milestones.map((milestone) => milestone.id).join(',')
+  useEffect(() => {
+    if (!ws.projectId) return
+    let cancelled = false
+    void (async () => {
+      const loaded: Record<string, AIMilestoneAdvisory | null> = {}
+      for (const milestone of ws.milestones) {
+        const result = await window.nexusAPI.getAIMilestoneAdvisory(ws.projectId, milestone.id)
+        loaded[milestone.id] = result.ok ? result.value : null
+      }
+      if (!cancelled) setAdvisories(loaded)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [ws.projectId, milestoneIds])
+
+  const reviewMilestone = async (milestone: PlanningMilestone) => {
+    if (!ws.projectId) return
+    setReviewingId(milestone.id)
+    setReviewError(null)
+    try {
+      const result = await window.nexusAPI.reviewAIMilestone(ws.projectId, milestone.id)
+      if (!result.ok) throw new Error(result.error)
+      setAdvisories((current) => ({ ...current, [milestone.id]: result.value }))
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Milestone review failed')
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
   // Archived milestones belong in Today's Archived drawer, not in the middle
   // of the portfolio where they read as live work.
   const archivedCount = ws.milestones.filter(
@@ -160,6 +204,11 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
           + New milestone
         </button>
       </header>
+      {reviewError && (
+        <p className="nexus-planning-milestone-advisory-error" role="alert">
+          {reviewError}
+        </p>
+      )}
       {archivedCount > 0 && (
         <p className="nexus-planning-milestones-archived-note">
           {archivedCount} archived milestone{archivedCount === 1 ? ' is' : 's are'} hidden here.
@@ -199,6 +248,14 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
             gitDirty: false,
             gitConflicted: 0
           })
+          const advisory = advisories[milestone.id] ?? null
+          // Evidence moved on if anything linked changed after the review, so
+          // an old verdict is labelled rather than shown as current.
+          const advisoryStale =
+            advisory !== null &&
+            [milestone.updatedAt, ...linkedItems.map((item) => item.updatedAt)].some(
+              (updatedAt) => updatedAt > Date.parse(advisory.generatedAt)
+            )
           const nextStep = nextStepFor(
             milestone,
             {
@@ -281,6 +338,62 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
                   >
                     {nextStep.action.label}
                   </button>
+                )}
+              </div>
+              <div className="nexus-planning-milestone-advisory" aria-label="AI review">
+                <header>
+                  <span className="nexus-planning-milestone-next-kicker">AI REVIEW</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm btn-ai"
+                    disabled={reviewingId !== null}
+                    onClick={() => void reviewMilestone(milestone)}
+                  >
+                    {reviewingId === milestone.id
+                      ? 'Reviewing…'
+                      : advisory
+                        ? 'Review again'
+                        : 'Ask AI to review…'}
+                  </button>
+                </header>
+                {!advisory && (
+                  <p className="nexus-planning-milestone-advisory-empty">
+                    Not reviewed yet. The AI reads only this milestone and its linked items, and
+                    suggests nothing it cannot point at.
+                  </p>
+                )}
+                {advisory && (
+                  <>
+                    <div className="nexus-planning-milestone-advisory-head">
+                      <span
+                        className={`nexus-planning-milestone-risk nexus-planning-milestone-risk--${advisory.health === 'on-track' ? 'healthy' : 'risk'}`}
+                      >
+                        {advisory.health}
+                      </span>
+                      <strong>{advisory.headline}</strong>
+                    </div>
+                    <p>{advisory.summary}</p>
+                    {advisory.recommendations.map((recommendation) => (
+                      <div
+                        className="nexus-planning-milestone-advisory-item"
+                        key={recommendation.title}
+                      >
+                        <strong>{recommendation.title}</strong>
+                        <p>{recommendation.rationale}</p>
+                      </div>
+                    ))}
+                    {advisory.risks.length > 0 && (
+                      <ul className="nexus-planning-milestone-advisory-risks">
+                        {advisory.risks.map((risk) => (
+                          <li key={risk}>{risk}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <footer>
+                      {advisoryStale ? 'Work has changed since this review · ' : ''}
+                      Reviewed {new Date(advisory.generatedAt).toLocaleString()} · {advisory.model}
+                    </footer>
+                  </>
                 )}
               </div>
               <div className="nexus-planning-milestone-readiness" aria-label="Release readiness">

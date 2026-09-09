@@ -62,6 +62,23 @@ export function buildNextTasksUserPrompt(projectName: string, evidence: unknown)
   ].join('\n\n')
 }
 
+export function buildMilestoneAdvisoryUserPrompt(
+  projectName: string,
+  milestoneName: string,
+  evidence: unknown
+): string {
+  return [
+    `Assess the milestone "${milestoneName}" in ${projectName} and say what its owner should weigh next.`,
+    'Nexus already computes the mechanical next step (start an item, unblock work, mark complete). Do not repeat that. Cover only judgement the rules cannot reach: overlapping or duplicated scope, work that cannot finish without a decision nobody has made, a target date the remaining work no longer supports, and gaps the linked items do not cover.',
+    'Use only the supplied bounded records. Nexus is the reporting tool and is never the subject of the work; never propose changes to Nexus itself.',
+    'You are assessing, not instructing: never claim work has been queued, started, or completed.',
+    'Return JSON only with this exact shape:',
+    '{"health":"on-track|at-risk|blocked","headline":"string","summary":"string","recommendations":[{"title":"string","rationale":"string","evidence":["specific Nexus record reference"]}],"risks":["string"],"assumptions":["string"],"warnings":["string"]}',
+    'Return at most three recommendations and five risks. Return an empty recommendations array when the evidence genuinely shows nothing worth raising; do not invent concerns to fill it.',
+    `Nexus milestone evidence:\n${JSON.stringify(evidence)}`
+  ].join('\n\n')
+}
+
 export function buildKnowledgeRewriteUserPrompt(content: string, instruction: string): string {
   return `Instruction:\n${instruction.slice(0, 4000)}\n\nCurrent knowledge:\n${content.slice(0, 120000)}`
 }
