@@ -676,3 +676,21 @@ input:checked + .nexus-settings-slider:before {
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
 }
+
+/* Open sessions blocking (or merely predating) removal, listed so they can be
+   ended from here rather than hunted for on a board that does not show them. */
+.nexus-removal-sessions {
+  width: 100%;
+  padding: var(--space-2);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-surface-hover);
+  font-size: var(--font-xs);
+}
+
+.nexus-removal-sessions li {
+  align-items: center;
+}
+
+.nexus-removal-sessions small {
+  color: var(--color-text-muted);
+}

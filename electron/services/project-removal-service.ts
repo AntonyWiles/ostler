@@ -25,12 +25,51 @@ import type { PlanningService } from './planning-service'
  * stop between them, and nothing here deletes anything until `purge` is
  * called explicitly.
  */
+/**
+ * Recursive delete that survives Git's read-only object files.
+ *
+ * Git marks every loose object read-only, and on Windows deleting a read-only
+ * file fails with EPERM no matter what `fs.rmSync`'s `force` flag says - a
+ * control repository can hold thousands of them, so the whole purge aborted
+ * on the first one. Clearing the attribute and retrying is the only way to
+ * remove a Git directory on Windows.
+ */
+function removeDirectoryForcefully(target: string): void {
+  const unlink = (file: string): void => {
+    try {
+      fs.unlinkSync(file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+      fs.chmodSync(file, 0o666)
+      fs.unlinkSync(file)
+    }
+  }
+  const walk = (current: string): void => {
+    const entries = fs.readdirSync(current, { withFileTypes: true })
+    for (const entry of entries) {
+      const child = path.join(current, entry.name)
+      if (entry.isDirectory() && !entry.isSymbolicLink()) walk(child)
+      else unlink(child)
+    }
+    fs.rmdirSync(current)
+  }
+  if (!fs.existsSync(target)) return
+  walk(target)
+}
+
 export class ProjectRemovalService {
   constructor(
     private readonly databasePath: string,
     private readonly dataDir: string,
     private readonly planningService: PlanningService,
-    private readonly harnessService: HarnessService
+    private readonly harnessService: HarnessService,
+    /**
+     * Whether an embedded agent process is alive for this session right now.
+     * Session status alone cannot answer that: a session open when Nexus quit
+     * stays "active" in state forever, and counting it as running blocks
+     * removal over an agent that stopped existing days ago.
+     */
+    private readonly isSessionRunning: (sessionId: string) => boolean = () => false
   ) {}
 
   /** Directory an archive is written into, inside the project's own folder. */
@@ -99,6 +138,12 @@ export class ProjectRemovalService {
       .filter((directory) => fs.existsSync(directory))
 
     const harnessState = this.harnessService.getState(project)
+    const openSessions = harnessState.activeSessions.map((session) => ({
+      id: session.id,
+      title: session.title,
+      lastSeenAt: session.lastSeenAt ?? null,
+      running: this.isSessionRunning(session.id)
+    }))
     let unexportedCommits = 0
     let controlPath: string | null = null
     let sessionBranches: string[] = []
@@ -126,7 +171,9 @@ export class ProjectRemovalService {
       controlPath,
       unexportedCommits,
       sessionBranches,
-      runningSessions: harnessState.activeSessions.length,
+      openSessions,
+      runningSessions: openSessions.filter((session) => session.running).length,
+      staleSessions: openSessions.filter((session) => !session.running).length,
       reviewSessions: harnessState.reviewSessions.length,
       archiveRoot: this.archiveRoot(project)
     }
@@ -227,6 +274,7 @@ export class ProjectRemovalService {
     }
 
     const removedPaths: string[] = []
+    const failedPaths: { path: string; reason: string }[] = []
     const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
     for (const directory of [
       harnessDir,
@@ -248,10 +296,20 @@ export class ProjectRemovalService {
       // path claims: these are the only two roots Nexus ever writes to.
       const resolved = path.resolve(directory)
       if (!resolved.startsWith(path.resolve(this.dataDir) + path.sep)) continue
-      fs.rmSync(resolved, { recursive: true, force: true })
-      removedPaths.push(resolved)
+      try {
+        removeDirectoryForcefully(resolved)
+        removedPaths.push(resolved)
+      } catch (error) {
+        // A directory Nexus cannot delete is a leftover folder, not a reason
+        // to strand the project half-removed with its rows already gone.
+        // Report it so the person can delete it, and finish the removal.
+        failedPaths.push({
+          path: resolved,
+          reason: error instanceof Error ? error.message : String(error)
+        })
+      }
     }
 
-    return { deletedRows, removedPaths, retainedBranches }
+    return { deletedRows, removedPaths, failedPaths, retainedBranches }
   }
 }

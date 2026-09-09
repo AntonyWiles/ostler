@@ -52,15 +52,46 @@ export function ProjectRemovalWizard({
   const [purge, setPurge] = useState<ProjectRemovalPurge | null>(null)
   const [confirmText, setConfirmText] = useState('')
 
+  const loadInventory = async () => {
+    const result = await window.nexusAPI.getProjectRemovalInventory(project.id)
+    if (result.ok) setInventory(result.value)
+    else setError(result.error)
+  }
+
   useEffect(() => {
     void (async () => {
       setBusy(true)
-      const result = await window.nexusAPI.getProjectRemovalInventory(project.id)
-      if (result.ok) setInventory(result.value)
-      else setError(result.error)
+      await loadInventory()
       setBusy(false)
     })()
   }, [project.id])
+
+  /**
+   * Ends one open session from here. A session left open when Nexus last
+   * closed has no process behind it but still blocks removal, and until now
+   * the only cure was finding it on a board that does not list it.
+   */
+  const endSession = async (sessionId: string, running: boolean) => {
+    setBusy(true)
+    setError(null)
+    try {
+      if (running) {
+        const stop = await window.nexusAPI.stopEmbeddedHarnessSession(project.id, sessionId)
+        if (!stop.ok) {
+          setError(stop.error)
+          return
+        }
+      }
+      const result = await window.nexusAPI.forceEndHarnessSession(project.id, sessionId)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      await loadInventory()
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const run = async <T,>(action: () => Promise<{ ok: boolean; value?: T; error?: string }>) => {
     setBusy(true)
@@ -204,13 +235,37 @@ export function ProjectRemovalWizard({
                     </ul>
                   </details>
                 )}
-                {inventory.runningSessions > 0 && (
-                  <p className="nexus-removal-warning">
-                    {inventory.runningSessions} agent session
-                    {inventory.runningSessions === 1 ? ' is' : 's are'} still running. Stop
-                    {inventory.runningSessions === 1 ? ' it' : ' them'} before removing this
-                    project.
-                  </p>
+                {inventory.openSessions.length > 0 && (
+                  <div className="nexus-removal-sessions">
+                    <p>
+                      {inventory.runningSessions > 0
+                        ? `${inventory.runningSessions} agent session${inventory.runningSessions === 1 ? ' is' : 's are'} still running and must be stopped before removal.`
+                        : `${inventory.staleSessions} session${inventory.staleSessions === 1 ? '' : 's'} ${inventory.staleSessions === 1 ? 'is' : 'are'} still open in Nexus's records, but no agent is running. Nexus was closed while ${inventory.staleSessions === 1 ? 'it was' : 'they were'} open. Ending ${inventory.staleSessions === 1 ? 'it' : 'them'} here changes nothing else.`}
+                    </p>
+                    <ul className="nexus-removal-rows">
+                      {inventory.openSessions.map((session) => (
+                        <li key={session.id}>
+                          <span>
+                            {session.title}
+                            {session.lastSeenAt && (
+                              <small>
+                                {' '}
+                                · last seen {new Date(session.lastSeenAt).toLocaleString()}
+                              </small>
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={busy}
+                            onClick={() => void endSession(session.id, session.running)}
+                          >
+                            {session.running ? 'Stop agent' : 'End session'}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {inventory.reviewSessions > 0 && (
                   <p className="nexus-removal-warning">
@@ -373,6 +428,22 @@ export function ProjectRemovalWizard({
               <p>
                 Agent work is on <code>{controlExport.branchName}</code> in your checkout.
               </p>
+            )}
+            {purge.failedPaths.length > 0 && (
+              <div className="nexus-removal-warning">
+                <p>
+                  Nexus could not delete {purge.failedPaths.length} of its own folder
+                  {purge.failedPaths.length === 1 ? '' : 's'}. The project is removed and its
+                  records are gone; these are leftover files you can delete yourself:
+                </p>
+                <ul className="nexus-removal-rows">
+                  {purge.failedPaths.map((entry) => (
+                    <li key={entry.path}>
+                      <code>{entry.path}</code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <p>Your project files were not touched.</p>
           </div>

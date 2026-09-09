@@ -472,7 +472,8 @@ app.whenReady().then(async () => {
     databasePath,
     dataDir,
     planningService,
-    harnessService
+    harnessService,
+    (sessionId) => openCodeRunnerService?.isRunning(sessionId) ?? false
   )
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,

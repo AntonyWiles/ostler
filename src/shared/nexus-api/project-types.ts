@@ -257,7 +257,15 @@ export interface ProjectRemovalInventory {
   /** Commits Nexus holds that the project checkout does not. */
   unexportedCommits: number
   sessionBranches: string[]
+  /**
+   * Sessions Nexus still has open. `running` distinguishes an agent whose
+   * process is alive right now from a record left behind by an app that
+   * closed while the session was open - the second is a stale row, not work
+   * in progress, and only the first is a reason to refuse removal.
+   */
+  openSessions: { id: string; title: string; lastSeenAt: string | null; running: boolean }[]
   runningSessions: number
+  staleSessions: number
   reviewSessions: number
   /** Where an archive would be written, inside the project's own folder. */
   archiveRoot: string
@@ -273,5 +281,7 @@ export interface ProjectRemovalArchive {
 export interface ProjectRemovalPurge {
   deletedRows: { table: string; rows: number }[]
   removedPaths: string[]
+  /** Directories Nexus could not delete; the removal completed regardless. */
+  failedPaths: { path: string; reason: string }[]
   retainedBranches: string[]
 }
