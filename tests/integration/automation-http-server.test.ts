@@ -380,8 +380,11 @@ describe('automation-http-server.ts task queue routes', () => {
   let planning: PlanningService
   let server: AutomationHttpServer
   const embeddedStarts: string[] = []
+  const stoppedSessions: { sessionId: string; note?: string }[] = []
 
   beforeEach(async () => {
+    embeddedStarts.length = 0
+    stoppedSessions.length = 0
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-queue-http-'))
     project = {
       id: 'automation-queue-project',
@@ -412,10 +415,92 @@ describe('automation-http-server.ts task queue routes', () => {
       async (_project, taskId) => {
         embeddedStarts.push(taskId)
         return { id: 'embedded-session', taskId, provenance: 'embedded' }
+      },
+      async (_project, sessionId) => [
+        {
+          role: 'assistant',
+          content: `live transcript for ${sessionId}`,
+          timestamp: new Date().toISOString()
+        }
+      ],
+      async (answerProject, questionId, answer) =>
+        harness.answerQuestion(answerProject, questionId, answer),
+      async (_project, sessionId, note) => {
+        stoppedSessions.push({ sessionId, note })
       }
     )
     server.start(queuePort)
     await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  it('lists sessions and reads a running session transcript', async () => {
+    const session = await harness.startSession(project, 'Embedded agent', '')
+
+    const listed = await call('GET', `/automation/${project.id}/sessions`)
+    expect(listed.status).toBe(200)
+    const value = (await json<{ value: { active: { id: string }[]; review: unknown[] } }>(listed))
+      .value
+    expect(value.active.map((entry) => entry.id)).toContain(session.id)
+
+    const transcript = await call(
+      'GET',
+      `/automation/${project.id}/sessions/${session.id}/transcript`
+    )
+    expect(transcript.status).toBe(200)
+    expect((await json<{ value: { content: string }[] }>(transcript)).value[0].content).toContain(
+      session.id
+    )
+  })
+
+  it('lists pending agent questions and answers one, unblocking the agent', async () => {
+    const session = await harness.startSession(project, 'Asking agent', '')
+    const asked = harness.askQuestion(project, session.id, 'Which migration should I use?')
+
+    const pending = await call('GET', `/automation/${project.id}/questions?status=pending`)
+    expect(pending.status).toBe(200)
+    expect((await json<{ value: { id: string }[] }>(pending)).value.map((q) => q.id)).toEqual([
+      asked.id
+    ])
+
+    const answered = await call('POST', `/automation/${project.id}/questions/${asked.id}/answer`, {
+      answer: 'Use the existing migration.'
+    })
+    expect(answered.status).toBe(200)
+    const question = (await json<{ value: { status: string; answer: string } }>(answered)).value
+    expect(question.status).toBe('answered')
+    expect(question.answer).toBe('Use the existing migration.')
+    expect(
+      (
+        await json<{ value: unknown[] }>(
+          await call('GET', `/automation/${project.id}/questions?status=pending`)
+        )
+      ).value
+    ).toEqual([])
+  })
+
+  it('rejects an empty answer instead of unblocking the agent with nothing', async () => {
+    const session = await harness.startSession(project, 'Asking agent', '')
+    const asked = harness.askQuestion(project, session.id, 'Proceed?')
+
+    const response = await call('POST', `/automation/${project.id}/questions/${asked.id}/answer`, {
+      answer: '   '
+    })
+
+    expect(response.status).toBe(500)
+    expect(harness.getState(project).questions[0].status).toBe('pending')
+  })
+
+  it('stops a running embedded session through the runner callback', async () => {
+    const response = await call(
+      'POST',
+      `/automation/${project.id}/sessions/embedded-session/stop`,
+      { note: 'Superseded by a newer task.' }
+    )
+
+    expect(response.status).toBe(200)
+    expect(stoppedSessions).toEqual([
+      { sessionId: 'embedded-session', note: 'Superseded by a newer task.' }
+    ])
   })
 
   it('starts a queued task through the embedded runner callback', async () => {
@@ -424,10 +509,7 @@ describe('automation-http-server.ts task queue routes', () => {
     })
     const task = (await json<{ value: { id: string } }>(added)).value
 
-    const started = await call(
-      'POST',
-      `/automation/${project.id}/tasks/${task.id}/start-embedded`
-    )
+    const started = await call('POST', `/automation/${project.id}/tasks/${task.id}/start-embedded`)
 
     expect(started.status).toBe(200)
     expect((await json<{ value: { provenance: string } }>(started)).value.provenance).toBe(

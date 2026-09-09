@@ -209,14 +209,15 @@ describe('opencode-runner-service.ts', () => {
       'opencode-home'
     )
     const pluginPath = path.join(runtimeHome, 'plugins', 'nexus-plugin.js')
-    const toolPath = path.join(runtimeHome, 'tools', 'nexus_ask_question.ts')
-    const completionToolPath = path.join(runtimeHome, 'tools', 'nexus_complete_task.ts')
-    const configPath = path.join(
+    const toolPath = path.join(runtimeHome, 'config', 'opencode', 'tool', 'nexus_ask_question.ts')
+    const completionToolPath = path.join(
       runtimeHome,
       'config',
       'opencode',
-      'opencode.json'
+      'tool',
+      'nexus_complete_task.ts'
     )
+    const configPath = path.join(runtimeHome, 'config', 'opencode', 'opencode.json')
 
     expect(fs.existsSync(pluginPath)).toBe(true)
     expect(fs.existsSync(toolPath)).toBe(true)
@@ -224,6 +225,10 @@ describe('opencode-runner-service.ts', () => {
     expect(fs.existsSync(configPath)).toBe(true)
     expect(fs.existsSync(path.join(slotPath, '.nexus-opencode-home'))).toBe(false)
     expect(fs.existsSync(path.join(slotPath, '.opencode'))).toBe(false)
+    // Legacy plural `tools` directories are not scanned by opencode: writing
+    // there is what silently stripped the agent of nexus_complete_task.
+    expect(fs.existsSync(path.join(runtimeHome, 'tools'))).toBe(false)
+    expect(fs.existsSync(path.join(slotPath, '.opencode', 'tools'))).toBe(false)
 
     const pluginContent = fs.readFileSync(pluginPath, 'utf8')
     expect(pluginContent).toContain('tool.execute.before')
@@ -313,19 +318,26 @@ describe('opencode-runner-service.ts', () => {
     const task = harnessService.addTask(project, 'Task', 'details')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
     const launch = vi.fn().mockResolvedValue({ pid: 5052 })
-    const runner = new OpenCodeRunnerService(harnessService, () => config, path.join(tempDir, 'data'), {
-      launch,
-      fetchImpl: fakeFetch([1]),
-      resolveBinary: () => 'C:\\fake\\opencode.exe',
-      killProcess: vi.fn().mockResolvedValue(undefined),
-      choosePort: async () => 42013,
-      pollIntervalMs: 100000,
-      idleStablePolls: 100,
-      maxPolls: 50,
-      healthCheckTimeoutMs: 1000
-    })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        choosePort: async () => 42013,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
     harnessService.touchSessionConnection(project, session.id)
-    const claimedTask = harnessService.getState(project).taskQueue.find((item) => item.id === task.id)!
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
     await runner.start(project, session, claimedTask)
     const env = launch.mock.calls[0][3].environment
     const headers = {
@@ -357,7 +369,9 @@ describe('opencode-runner-service.ts', () => {
       })
     })
 
-    const completedTask = harnessService.getState(project).taskQueue.find((item) => item.id === task.id)
+    const completedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)
     expect(completedTask?.report).toMatchObject({
       filesChanged: ['docs/audit.md'],
       missing: false

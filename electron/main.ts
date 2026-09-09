@@ -557,6 +557,27 @@ app.whenReady().then(async () => {
         }
       })
       return session
+    },
+    async (project, sessionId) => {
+      const live = await openCodeRunnerService?.getLiveTranscript(sessionId)
+      if (live && live.length > 0) return live
+      return harnessService.getSessionTranscript(project, sessionId)
+    },
+    async (project, questionId, answer) => {
+      const question = harnessService.answerQuestion(project, questionId, answer)
+      openCodeRunnerService.onQuestionAnswered(question)
+      notifyHarnessState(project)
+      return question
+    },
+    async (project, sessionId, note) => {
+      if (!openCodeRunnerService.isRunning(sessionId)) {
+        throw new Error(`Session ${sessionId} is not a running embedded session`)
+      }
+      await openCodeRunnerService.stop(
+        sessionId,
+        note ?? 'Stopped through the automation control API.'
+      )
+      notifyHarnessState(project)
     }
   )
 

@@ -11,6 +11,9 @@ import type {
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
+  HarnessQuestion,
+  HarnessSession,
+  SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
@@ -125,6 +128,45 @@ const HELP_ROUTES: HelpRoute[] = [
     description: 'Start a pending task immediately as a Nexus-managed embedded session.',
     request: 'No body.',
     response: '{ ok: true, value: HarnessSession }'
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/stop',
+    description:
+      'Stop a running embedded session. The task is marked done with the note and its workspace is left for review.',
+    request: 'Optional JSON body: { note?: string }.',
+    response: '{ ok: true, value: { sessionId, stopped: true } }',
+    exampleBody: { note: 'Stopped by automation: superseded.' }
+  },
+  {
+    method: 'GET',
+    path: '/sessions',
+    description:
+      'List active and review-pending harness sessions. Completion reports live on the task, not the session: read them from GET /tasks (task.report, with report.missing set when the embedded agent never filed one).',
+    response: '{ ok: true, value: { active: HarnessSession[], review: HarnessSession[] } }'
+  },
+  {
+    method: 'GET',
+    path: '/sessions/:sessionId/transcript',
+    description:
+      'Return the session transcript, live from a running embedded agent when available and the stored copy otherwise. This is what to read when a task report comes back with missing: true.',
+    response: '{ ok: true, value: SessionTranscriptEntry[] }'
+  },
+  {
+    method: 'GET',
+    path: '/questions',
+    description:
+      'List questions asked by embedded agents through nexus_ask_question. Pass ?status=pending to see only the ones blocking an agent right now.',
+    response: '{ ok: true, value: HarnessQuestion[] }'
+  },
+  {
+    method: 'POST',
+    path: '/questions/:questionId/answer',
+    description:
+      'Answer a pending agent question. The blocked embedded agent receives the answer and resumes immediately.',
+    request: 'JSON body: { answer: string }.',
+    response: '{ ok: true, value: HarnessQuestion }',
+    exampleBody: { answer: 'Use the existing migration; do not add a new one.' }
   },
   {
     method: 'GET',
@@ -290,7 +332,21 @@ export class AutomationHttpServer {
     private readonly startEmbeddedTask?: (
       project: WatchedProject,
       taskId: string
-    ) => Promise<unknown>
+    ) => Promise<unknown>,
+    private readonly getSessionTranscript?: (
+      project: WatchedProject,
+      sessionId: string
+    ) => Promise<SessionTranscriptEntry[]>,
+    private readonly answerQuestion?: (
+      project: WatchedProject,
+      questionId: string,
+      answer: string
+    ) => Promise<HarnessQuestion>,
+    private readonly stopEmbeddedSession?: (
+      project: WatchedProject,
+      sessionId: string,
+      note?: string
+    ) => Promise<void>
   ) {}
 
   start(port: number): void {
@@ -418,6 +474,61 @@ export class AutomationHttpServer {
             project,
             `/${parts.slice(2).join('/')}`,
             `automation-api task ${(req.method ?? '').toLowerCase()}`
+          )
+          this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value })
+        }
+      }
+      if (resource === 'sessions') {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        if (req.method === 'GET' && !id && !action) {
+          const state = this.harness.getState(project)
+          const value: { active: HarnessSession[]; review: HarnessSession[] } = {
+            active: state.activeSessions,
+            review: state.reviewSessions
+          }
+          return respondJson(res, 200, { ok: true, value })
+        }
+        if (req.method === 'GET' && id && action === 'transcript') {
+          if (!this.getSessionTranscript) throw new Error('Session transcripts unavailable')
+          return respondJson(res, 200, {
+            ok: true,
+            value: await this.getSessionTranscript(project, id)
+          })
+        }
+        if (req.method === 'POST' && id && action === 'stop') {
+          if (!this.stopEmbeddedSession) throw new Error('Embedded runner unavailable')
+          const note = typeof body?.note === 'string' ? body.note.trim() : ''
+          await this.stopEmbeddedSession(project, id, note || undefined)
+          this.recordMutation(
+            project,
+            `/${parts.slice(2).join('/')}`,
+            'automation-api session stop'
+          )
+          this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value: { sessionId: id, stopped: true } })
+        }
+      }
+      if (resource === 'questions') {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        if (req.method === 'GET' && !id && !action) {
+          const status = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('status')
+          const all = this.harness.getState(project).questions
+          const value =
+            status === 'pending' || status === 'answered'
+              ? all.filter((question) => question.status === status)
+              : all
+          return respondJson(res, 200, { ok: true, value })
+        }
+        if (req.method === 'POST' && id && action === 'answer') {
+          if (!this.answerQuestion) throw new Error('Embedded runner unavailable')
+          const answer = typeof body?.answer === 'string' ? body.answer.trim() : ''
+          if (!answer) throw new Error('answer is required')
+          const value = await this.answerQuestion(project, id, answer)
+          this.recordMutation(
+            project,
+            `/${parts.slice(2).join('/')}`,
+            'automation-api question answer'
           )
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value })

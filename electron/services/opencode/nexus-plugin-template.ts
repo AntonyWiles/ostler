@@ -129,7 +129,7 @@ export default NexusPlugin;
 
 /**
  * Vendored template code for the custom question tool.
- * Placed in `.opencode/tools/nexus_ask_question.ts` in the session slot.
+ * Written into the slot's opencode config dir at `config/opencode/tool/nexus_ask_question.ts`.
  */
 export function generateNexusAskQuestionToolTs(
   bridgePort: number,

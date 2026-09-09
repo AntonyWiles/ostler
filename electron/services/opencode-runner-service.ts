@@ -16,7 +16,8 @@ import {
   writeFileSync,
   existsSync,
   statSync,
-  openSync
+  openSync,
+  rmSync
 } from 'fs'
 import type {
   HarnessQuestion,
@@ -393,6 +394,28 @@ function slotRuntimeHome(slotPath: string): string {
   )
 }
 
+/**
+ * Removes tool directories written by earlier Nexus builds. They used a plural
+ * `tools` name that opencode never scans, so the files were dead weight that
+ * made a broken injection look like a working one on disk.
+ */
+function removeLegacyToolDirs(slotPath: string): string[] {
+  const removed: string[] = []
+  for (const dir of [
+    path.join(slotRuntimeHome(slotPath), 'tools'),
+    path.join(slotPath, '.opencode', 'tools')
+  ]) {
+    if (!existsSync(dir)) continue
+    try {
+      rmSync(dir, { recursive: true, force: true })
+      removed.push(dir)
+    } catch {
+      // A stale directory is inert; never fail a launch over cleanup.
+    }
+  }
+  return removed
+}
+
 /** Builds the slot-local XDG/HOME redirection the H0 spike found mandatory under Low IL. */
 function buildSlotEnvironment(slotPath: string, password: string): Record<string, string> {
   const home = slotRuntimeHome(slotPath)
@@ -751,7 +774,9 @@ export class OpenCodeRunnerService {
       const blockers = typeof body.blockers === 'string' ? body.blockers.trim() : ''
       if (!summary || !verification || !blockers) {
         res.writeHead(400, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ ok: false, error: 'summary, verification, and blockers are required' }))
+        res.end(
+          JSON.stringify({ ok: false, error: 'summary, verification, and blockers are required' })
+        )
         return
       }
       running.completionReport = { summary, filesChanged, verification, blockers }
@@ -919,8 +944,15 @@ export class OpenCodeRunnerService {
     try {
       const runtimeHome = slotRuntimeHome(slotPath)
       const pluginsDir = path.join(runtimeHome, 'plugins')
-      const toolsDir = path.join(runtimeHome, 'tools')
       const configDir = path.join(runtimeHome, 'config', 'opencode')
+      // opencode only discovers custom tools in `<config>/opencode/tool` (singular);
+      // anywhere else and the agent silently never sees nexus_ask_question or
+      // nexus_complete_task, so completion reports come back missing.
+      const toolsDir = path.join(configDir, 'tool')
+
+      for (const stale of removeLegacyToolDirs(slotPath)) {
+        this.log(`${session.id}: removed legacy tool directory ${stale}`)
+      }
 
       mkdirSync(pluginsDir, { recursive: true })
       mkdirSync(toolsDir, { recursive: true })
@@ -1344,14 +1376,13 @@ export class OpenCodeRunnerService {
     return {
       filesChanged: structured?.filesChanged.length ? structured.filesChanged : filesChanged,
       toolsRun,
-      summary:
-        structured
-          ? `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
-              0,
-              2000
-            )
-          : finalResponse?.slice(0, 2000) ??
-            'Required completion report was not captured from the embedded agent. Review the session transcript before accepting this workspace.',
+      summary: structured
+        ? `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
+            0,
+            2000
+          )
+        : (finalResponse?.slice(0, 2000) ??
+          'Required completion report was not captured from the embedded agent. Review the session transcript before accepting this workspace.'),
       submittedAt: new Date().toISOString(),
       missing: !structured && !finalResponse
     }
