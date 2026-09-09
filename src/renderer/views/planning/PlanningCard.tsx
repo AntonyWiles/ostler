@@ -19,6 +19,7 @@ export function PlanningCard({
 }) {
   const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
   const queuePosition = ws.queuePositionOf(item)
+  const agentSession = ws.sessionForWorkItem(item)
   const aged = isAgedInColumn(changedAt, Date.now())
   const unmet = ws.unmetDependencies(item)
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
@@ -188,6 +189,26 @@ export function PlanningCard({
         </div>
       )}
       <div className="nexus-planning-card-actions">
+        {/* Once an agent claims the task the card had nothing left to say: the
+            queue position disappears and the Start button is gone, so the one
+            moment the reader most wants to look inside was the one moment the
+            board offered no way in. */}
+        {agentSession && (
+          <button
+            type="button"
+            className={`nexus-planning-watch-button${agentSession.blocked ? ' is-blocked' : ''}`}
+            title={
+              agentSession.blocked
+                ? 'This agent asked a question and is waiting. Open its transcript to see what it needs.'
+                : 'Watch this agent live: every message, tool call and command it runs.'
+            }
+            onClick={() => ws.setTranscriptSessionId(agentSession.id)}
+          >
+            <span className="status-dot status-dot-active" />
+            {agentSession.blocked ? 'Agent waiting on you' : 'Agent working'}
+            <span className="nexus-planning-watch-button-cue">Watch</span>
+          </button>
+        )}
         {item.status === 'ready' && !item.linkedHarnessTaskId && (
           <button
             type="button"

@@ -7,12 +7,22 @@ export interface LiveTranscriptModalProps {
   projectId: string
   session: HarnessSession
   onClose: () => void
+  /**
+   * Every session the reader could switch to. Supplied when the transcript is
+   * opened from a surface that watches all running agents (the Planning
+   * toolbar), so following a second agent does not mean closing and hunting
+   * for it again.
+   */
+  sessions?: HarnessSession[]
+  onSelectSession?: (sessionId: string) => void
 }
 
 export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
   projectId,
   session,
-  onClose
+  onClose,
+  sessions,
+  onSelectSession
 }) => {
   const [entries, setEntries] = useState<SessionTranscriptEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -42,6 +52,10 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
   }
 
   useEffect(() => {
+    setEntries([])
+    setLoading(true)
+    setError(null)
+    setLiveStreaming(session.status !== 'done')
     void fetchTranscript()
   }, [projectId, session.id])
 
@@ -114,6 +128,25 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
               >
                 <span className="status-dot status-dot-active" />
                 Live
+              </span>
+            )}
+            {sessions && sessions.length > 1 && onSelectSession ? (
+              <select
+                aria-label="Agent session"
+                value={session.id}
+                onChange={(event) => onSelectSession(event.target.value)}
+                style={{ fontSize: '0.78rem', maxWidth: '260px' }}
+              >
+                {sessions.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.title}
+                    {candidate.blocked ? ' (waiting on you)' : ''}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #a0a0a0)' }}>
+                {session.title}
               </span>
             )}
           </div>

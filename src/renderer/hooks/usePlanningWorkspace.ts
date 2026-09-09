@@ -65,6 +65,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const [error, setError] = useState<string | null>(null)
   const [createMode, setCreateMode] = useState<CreateMode>(null)
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
+  // Which session's transcript is open. Held here rather than in PlanningView
+  // so a board card, the toolbar and the harness dialog can all raise the same
+  // window without threading a callback through the board.
+  const [transcriptSessionId, setTranscriptSessionId] = useState<string | null>(null)
   const [workspaceView, setWorkspaceView] = useState<
     'today' | 'board' | 'milestones' | 'decisions' | 'portfolio'
   >('today')
@@ -461,8 +465,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     ])
   )
 
-  const dependenciesComplete = (item: PlanningWorkItem) =>
-    unmetDependencies(item).length === 0
+  const dependenciesComplete = (item: PlanningWorkItem) => unmetDependencies(item).length === 0
 
   /**
    * The dependencies still standing between this item and being startable.
@@ -1395,13 +1398,21 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         message
       )
       assertResult(result)
-      const diffResult = await window.nexusAPI.getHarnessSessionDiff(projectId, selectedHarnessSession.id)
+      const diffResult = await window.nexusAPI.getHarnessSessionDiff(
+        projectId,
+        selectedHarnessSession.id
+      )
       if (diffResult.ok) setSessionDiff(diffResult.value)
-      else setError(diffResult.error || 'Changes were committed, but the workspace review could not refresh')
+      else
+        setError(
+          diffResult.error || 'Changes were committed, but the workspace review could not refresh'
+        )
       return true
     } catch (commitError) {
       setError(
-        commitError instanceof Error ? commitError.message : 'Failed to commit session workspace changes'
+        commitError instanceof Error
+          ? commitError.message
+          : 'Failed to commit session workspace changes'
       )
       return false
     } finally {
@@ -1495,6 +1506,30 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const harnessTaskFor = (item: PlanningWorkItem) =>
     harnessState?.taskQueue.find((task) => task.id === item.linkedHarnessTaskId) ?? null
+
+  /**
+   * Every open session, newest first. Embedded ones carry the full picture --
+   * Nexus runs the process and records each tool call -- while an external
+   * agent's transcript holds whatever it posted over the harness API. Both are
+   * worth opening; excluding external sessions left the toolbar saying
+   * "1 running" with nothing to look at.
+   */
+  const watchableSessions = (harnessState?.activeSessions ?? [])
+    .slice()
+    .sort((left, right) => right.lastUpdate.localeCompare(left.lastUpdate))
+
+  /**
+   * The session working this item right now, whether it has already claimed the
+   * task or is still connecting. Board cards use it to offer the transcript for
+   * work that is genuinely underway.
+   */
+  const sessionForWorkItem = (item: PlanningWorkItem): HarnessSession | null => {
+    const task = harnessTaskFor(item)
+    if (!task) return null
+    const owner = task.claimedBy ?? task.reservedBy
+    if (!owner) return null
+    return (harnessState?.activeSessions ?? []).find((session) => session.id === owner) ?? null
+  }
 
   /** 0 when this item is next to run, -1 when it is not waiting in the queue. */
   const queuePositionOf = (item: PlanningWorkItem) =>
@@ -1729,6 +1764,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     activeNow,
     openAgentAttention,
     queueSummary,
+    watchableSessions,
+    sessionForWorkItem,
+    transcriptSessionId,
+    setTranscriptSessionId,
     runnableHarnessTasks,
     workspaceSlotsFull,
     harnessTaskFor,

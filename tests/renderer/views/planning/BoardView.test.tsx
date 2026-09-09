@@ -59,6 +59,8 @@ describe('BoardView WIP limits', () => {
       goals: [],
       goalIdForItem: () => null,
       queuePositionOf: () => -1,
+      sessionForWorkItem: () => null,
+      setTranscriptSessionId: vi.fn(),
       canStartAgent: () => false,
       unmetDependencies: () => [],
       openBlockersByWorkItem: new Map(),

@@ -3142,6 +3142,70 @@
   align-items: stretch;
 }
 
+/* The card's live-agent affordance. Deliberately the loudest control on a
+   card in flight: it is the only route from the board into what the agent is
+   actually doing. */
+.nexus-planning-watch-button {
+  align-items: center;
+  background: rgb(16 185 129 / 14%);
+  border: 1px solid rgb(16 185 129 / 45%);
+  border-radius: var(--radius-sm);
+  color: var(--color-success);
+  cursor: pointer;
+  display: flex;
+  font-size: var(--font-md);
+  font-weight: 600;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+}
+
+.nexus-planning-watch-button:hover {
+  background: rgb(16 185 129 / 24%);
+}
+
+.nexus-planning-watch-button.is-blocked {
+  border-color: rgb(245 158 11 / 55%);
+  background: rgb(245 158 11 / 16%);
+  color: #fcd34d;
+}
+
+.nexus-planning-watch-button.is-blocked:hover {
+  background: rgb(245 158 11 / 26%);
+}
+
+.nexus-planning-watch-button-cue {
+  margin-left: auto;
+  opacity: 0.75;
+  text-decoration: underline;
+}
+
+/* Sits beside the queue-status chip in the toolbar, and reads as an action
+   next to that chip's count. */
+.nexus-planning-watch-agents {
+  align-items: center;
+  background: rgb(16 185 129 / 14%);
+  border: 1px solid rgb(16 185 129 / 45%);
+  color: var(--color-success);
+  display: inline-flex;
+  font-weight: 600;
+  gap: var(--space-2);
+}
+
+.nexus-planning-watch-agents:hover {
+  background: rgb(16 185 129 / 24%);
+}
+
+.nexus-planning-watch-agents.is-blocked {
+  border-color: rgb(245 158 11 / 55%);
+  background: rgb(245 158 11 / 16%);
+  color: #fcd34d;
+}
+
+.nexus-planning-watch-agents.is-blocked:hover {
+  background: rgb(245 158 11 / 26%);
+}
+
 .nexus-planning-execution-actions > .nexus-planning-queue-position {
   flex: 1;
 }

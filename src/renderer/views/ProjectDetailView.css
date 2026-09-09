@@ -1376,6 +1376,27 @@
   text-decoration: underline;
 }
 
+/* A link among links is not findable while an agent is mid-run, so the
+   transcript entry point carries its own weight in the row. */
+.nexus-execution-task-context button.nexus-execution-watch-button {
+  align-items: center;
+  background: rgb(16 185 129 / 14%);
+  border: 1px solid rgb(16 185 129 / 45%);
+  border-radius: 4px;
+  color: #6ee7b7;
+  display: inline-flex;
+  font-weight: 600;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px 10px;
+}
+
+.nexus-execution-task-context button.nexus-execution-watch-button:hover {
+  background: rgb(16 185 129 / 24%);
+  color: #a7f3d0;
+  text-decoration: none;
+}
+
 .nexus-execution-queue-toolbar button:disabled {
   cursor: not-allowed;
   opacity: 0.45;

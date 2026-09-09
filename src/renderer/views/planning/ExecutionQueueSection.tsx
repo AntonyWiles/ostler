@@ -45,6 +45,7 @@ interface ExecutionQueueSectionProps {
   runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
   persistHarnessQueueOrder: (orderedTaskIds: string[]) => Promise<boolean>
   openSessionReview?: (sessionId: string) => void
+  openSessionTranscript?: (sessionId: string) => void
 }
 
 export function ExecutionQueueSection({
@@ -68,7 +69,8 @@ export function ExecutionQueueSection({
   resumeSessionPrompt,
   runHarnessAction,
   persistHarnessQueueOrder,
-  openSessionReview
+  openSessionReview,
+  openSessionTranscript
 }: ExecutionQueueSectionProps) {
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
@@ -461,6 +463,24 @@ Execution records stay in history and linked project work returns to Ready, so e
                   )}
                   {stage === 'claimed' && (
                     <span>{session?.title || 'Agent session'} owns this task</span>
+                  )}
+                  {/* Reviewing a finished run was the only way in; the reader
+                      needs it most while the agent is still working. */}
+                  {session && openSessionTranscript && stage !== 'cancelled' && (
+                    <button
+                      type="button"
+                      className="nexus-execution-watch-button"
+                      title="Open the live transcript: every message, tool call and command from this agent."
+                      onClick={() => openSessionTranscript(session.id)}
+                    >
+                      {stage === 'claimed' || stage === 'starting' ? (
+                        <>
+                          <span className="status-dot status-dot-active" /> Watch live
+                        </>
+                      ) : (
+                        'View transcript'
+                      )}
+                    </button>
                   )}
                   {stage === 'complete' && task.claimedBy && (
                     <span>Completed by {session?.title || 'agent session'}</span>

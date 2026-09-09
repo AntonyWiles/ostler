@@ -906,6 +906,86 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   ).toBeVisible()
 })
 
+test('opens a working agent transcript straight from the planning board', async () => {
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-watch-project-'))
+  const project: WatchedProject = {
+    id: 'e2e-watch-project',
+    name: 'Watch project',
+    path: projectDir,
+    color: '#10b981',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'e2e-watch-token'
+  }
+  await launchApp(project)
+
+  // Seed through the API: this test is about the route into the transcript,
+  // not about re-proving the create/queue flow the planning test covers.
+  const queued = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const created = await api.createPlanningWorkItem('e2e-watch-project', {
+      title: 'Rework the export pipeline',
+      description: 'Long-running agent work',
+      status: 'ready',
+      priority: 'high'
+    } as never)
+    if (!created.ok) return null
+    const handoff = await api.queuePlanningWorkItem('e2e-watch-project', created.value.id)
+    return handoff.ok ? handoff.value.workItem.linkedHarnessTaskId : null
+  })
+  expect(queued).toBeTruthy()
+
+  const port = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const configResult = await api.getConfig()
+    return configResult.ok ? configResult.value.harness.port : null
+  })
+  const authorized = {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer e2e-watch-token'
+  }
+
+  const startRes = await fetch(`http://127.0.0.1:${port}/harness/${project.id}/session/start`, {
+    method: 'POST',
+    headers: authorized,
+    body: JSON.stringify({ title: 'Export pipeline agent', overview: 'Reworking the exporter' })
+  })
+  const started = (await startRes.json()) as { value: { id: string } }
+
+  const claimRes = await fetch(
+    `http://127.0.0.1:${port}/harness/${project.id}/tasks/${queued}/claim`,
+    {
+      method: 'POST',
+      headers: authorized,
+      body: JSON.stringify({ sessionId: started.value.id })
+    }
+  )
+  expect(claimRes.ok).toBe(true)
+
+  // The toolbar counts the run; before this it could say "1 running" and still
+  // offer no way to see what that run was doing.
+  await expect(window.getByRole('button', { name: '1 running' })).toBeVisible()
+  await expect(window.getByRole('button', { name: /Watch agent/ })).toBeVisible()
+
+  await window.getByRole('tab', { name: 'Board' }).click()
+
+  // A claimed task leaves the queue, so before this the card in flight was the
+  // one card on the board with no way into what the agent was doing.
+  const card = window.locator('.nexus-planning-card', { hasText: 'Rework the export pipeline' })
+  const watch = card.getByRole('button', { name: /Agent working/ })
+  await expect(watch).toBeVisible()
+
+  await watch.click()
+
+  const transcript = window.locator('.nexus-project-detail-modal', { hasText: 'Transcript' })
+  await expect(transcript).toBeVisible()
+  await expect(transcript.getByText('Export pipeline agent')).toBeVisible()
+})
+
 test('adds a selected project to the shared dashboard state', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-selected-project-'))
   await launchApp()

@@ -13,6 +13,7 @@ import { DecisionsPanel } from './planning/DecisionsPanel'
 import { GoalsMilestonesPanel } from './planning/GoalsMilestonesPanel'
 import { MilestonesPortfolio } from './planning/MilestonesPortfolio'
 import { TodayView } from './planning/TodayView'
+import { LiveTranscriptModal } from './planning/LiveTranscriptModal'
 import { TaskQueueDialog } from './planning/TaskQueueDialog'
 import { PortfolioView } from './planning/PortfolioView'
 import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
@@ -153,6 +154,35 @@ export function PlanningView() {
                   </span>
                 )}
               </button>
+              {ws.watchableSessions.length > 0 && (
+                <button
+                  className={`btn nexus-planning-watch-agents${
+                    ws.watchableSessions.some((session) => session.blocked) ? ' is-blocked' : ''
+                  }`}
+                  onClick={() =>
+                    ws.setTranscriptSessionId(
+                      ws.watchableSessions.find((session) => session.blocked)?.id ??
+                        ws.watchableSessions[0].id
+                    )
+                  }
+                  title={
+                    'Open the live transcript: every message, tool call and command, as it happens.\n' +
+                    ws.watchableSessions
+                      .map(
+                        (session) => `${session.title}${session.blocked ? ' (waiting on you)' : ''}`
+                      )
+                      .join('\n')
+                  }
+                >
+                  <span className="status-dot status-dot-active" />
+                  Watch agent
+                  {ws.watchableSessions.length > 1 && (
+                    <span className="nexus-planning-queue-count">
+                      {ws.watchableSessions.length}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 className="btn btn-secondary btn-ai"
                 disabled={nextTasks.nextTasksBusy}
@@ -287,6 +317,35 @@ export function PlanningView() {
       {taskQueueOpen && (
         <TaskQueueDialog projectId={projectId} ws={ws} onClose={() => setTaskQueueOpen(false)} />
       )}
+      {ws.transcriptSessionId &&
+        (() => {
+          // Sessions the toolbar can offer, plus the ones only a card or the
+          // harness dialog knows about (already finished, or awaiting review).
+          const known = [
+            ...(ws.harnessState?.activeSessions ?? []),
+            ...(ws.harnessState?.reviewSessions ?? [])
+          ]
+          const session = known.find((candidate) => candidate.id === ws.transcriptSessionId)
+          // The session ended and dropped out of state while its transcript was
+          // open; closing beats holding an empty window open.
+          if (!session) return null
+          return (
+            <LiveTranscriptModal
+              projectId={projectId}
+              session={session}
+              // Only offer the switcher when this session is one of its own
+              // options: a card can open an external or already-reviewed
+              // session, which the toolbar list does not contain.
+              sessions={
+                ws.watchableSessions.some((candidate) => candidate.id === session.id)
+                  ? ws.watchableSessions
+                  : undefined
+              }
+              onSelectSession={ws.setTranscriptSessionId}
+              onClose={() => ws.setTranscriptSessionId(null)}
+            />
+          )
+        })()}
     </div>
   )
 }

@@ -265,6 +265,7 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
               runHarnessAction={runHarnessAction}
               persistHarnessQueueOrder={persistQueueOrder}
               openSessionReview={setReviewSessionId}
+              openSessionTranscript={ws.setTranscriptSessionId}
             />
           ) : (
             <p className="nexus-execution-queue-empty">

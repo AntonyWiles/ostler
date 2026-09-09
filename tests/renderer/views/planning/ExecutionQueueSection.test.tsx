@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
-import type { HarnessProjectState, HarnessTask } from '@shared/nexus-api'
+import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/nexus-api'
 
 function task(id: string, title: string, status: HarnessTask['status']): HarnessTask {
   return {
@@ -18,11 +18,27 @@ function task(id: string, title: string, status: HarnessTask['status']): Harness
   } as unknown as HarnessTask
 }
 
-function harnessState(tasks: HarnessTask[]): HarnessProjectState {
+function session(id: string, title: string): HarnessSession {
+  return {
+    id,
+    title,
+    status: 'active',
+    blocked: false,
+    provenance: 'embedded',
+    startedAt: new Date().toISOString(),
+    lastUpdate: new Date().toISOString(),
+    statusNote: '',
+    workspace: null,
+    token: 'tok',
+    lastSeenAt: null
+  } as unknown as HarnessSession
+}
+
+function harnessState(tasks: HarnessTask[], sessions: HarnessSession[] = []): HarnessProjectState {
   return {
     projectId: 'p1',
     hasHarness: true,
-    activeSessions: [],
+    activeSessions: sessions,
     reviewSessions: [],
     workspaceCapacity: { used: 0, maximum: 4 },
     taskQueue: tasks,
@@ -34,14 +50,21 @@ function harnessState(tasks: HarnessTask[]): HarnessProjectState {
   } as unknown as HarnessProjectState
 }
 
-function renderQueue(tasks: HarnessTask[]) {
+function renderQueue(
+  tasks: HarnessTask[],
+  extra: {
+    sessions?: HarnessSession[]
+    openSessionTranscript?: (sessionId: string) => void
+  } = {}
+) {
   ;(globalThis as unknown as { nexusAPI: unknown }).nexusAPI = {
     getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
   }
   return render(
     <ExecutionQueueSection
       id="p1"
-      harnessState={harnessState(tasks)}
+      openSessionTranscript={extra.openSessionTranscript}
+      harnessState={harnessState(tasks, extra.sessions)}
       reviewSessions={[]}
       runnableHarnessTasks={tasks.filter((t) => t.status === 'pending')}
       workspaceSlotsFull={false}
@@ -112,5 +135,32 @@ describe('ExecutionQueueSection completed tasks', () => {
   it('leaves cancelled tasks visible', () => {
     renderQueue([task('t4', 'Abandoned work', 'cancelled')])
     expect(screen.getByText('Abandoned work')).toBeTruthy()
+  })
+})
+
+describe('ExecutionQueueSection transcript access', () => {
+  const running = (() => {
+    const claimed = task('t9', 'Work underway', 'claimed')
+    return { ...claimed, claimedBy: 'sess-1' } as HarnessTask
+  })()
+
+  it('offers the live transcript while the agent is still working', () => {
+    const openSessionTranscript = vi.fn()
+    renderQueue([running], {
+      sessions: [session('sess-1', 'Agent one')],
+      openSessionTranscript
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Watch live/ }))
+
+    expect(openSessionTranscript).toHaveBeenCalledWith('sess-1')
+  })
+
+  it('says nothing about a transcript for a task no session owns', () => {
+    renderQueue([task('t1', 'Still queued work', 'pending')], {
+      openSessionTranscript: vi.fn()
+    })
+
+    expect(screen.queryByRole('button', { name: /Watch live/ })).toBeNull()
   })
 })

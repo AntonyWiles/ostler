@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { HarnessSession, PlanningWorkItem } from '@shared/nexus-api'
 
 function workItem(overrides: Partial<PlanningWorkItem> = {}): PlanningWorkItem {
   return {
@@ -33,6 +33,8 @@ function workspace(overrides: Partial<PlanningWorkspace> = {}): PlanningWorkspac
     draggingWorkItemId: null,
     busy: false,
     queuePositionOf: () => -1,
+    sessionForWorkItem: () => null,
+    setTranscriptSessionId: vi.fn(),
     projectedStatus: (item: PlanningWorkItem) => item.status,
     executionLabel: () => null,
     goalIdForItem: () => null,
@@ -118,5 +120,49 @@ describe('PlanningCard signals', () => {
     const twoDaysAgo = Date.now() - 2 * 86_400_000
     render(<PlanningCard item={workItem({ createdAt: twoDaysAgo })} ws={workspace()} />)
     expect(screen.getByText('2d')).toBeTruthy()
+  })
+})
+
+describe('PlanningCard live agent', () => {
+  const agent = (overrides: Partial<HarnessSession> = {}) =>
+    ({
+      id: 'sess-1',
+      title: 'Agent one',
+      status: 'active',
+      blocked: false,
+      provenance: 'embedded',
+      lastUpdate: new Date().toISOString(),
+      ...overrides
+    }) as unknown as HarnessSession
+
+  it('opens the transcript for the agent working this card', () => {
+    const setTranscriptSessionId = vi.fn()
+    render(
+      <PlanningCard
+        item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
+        ws={workspace({ sessionForWorkItem: () => agent(), setTranscriptSessionId })}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Agent working/ }))
+
+    expect(setTranscriptSessionId).toHaveBeenCalledWith('sess-1')
+  })
+
+  it('says the agent is waiting when it has asked a question', () => {
+    render(
+      <PlanningCard
+        item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
+        ws={workspace({ sessionForWorkItem: () => agent({ blocked: true }) })}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: /Agent waiting on you/ })).toBeTruthy()
+  })
+
+  it('shows no watch control when no agent is on the item', () => {
+    render(<PlanningCard item={workItem()} ws={workspace()} />)
+
+    expect(screen.queryByRole('button', { name: /Agent working/ })).toBeNull()
   })
 })
