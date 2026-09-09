@@ -35,6 +35,7 @@ import type {
   HarnessFilePresenceAction,
   HarnessTaskAction
 } from './harness/types'
+import { reviewSessionsAwaitingDecision } from './harness/types'
 
 export type {
   HarnessFilePresenceAction,
@@ -66,6 +67,33 @@ export class HarnessService {
       (project) => this.getState(project),
       (project) => this.getReport(project)
     )
+  }
+
+  /**
+   * Teaches the harness which queued work its planning dependencies still
+   * block. Wired in main.ts; without it every task is dispatchable, which is
+   * the right answer for a harness running without planning.
+   */
+  /**
+   * Whether a linked task's work is finished and no longer awaiting a merge
+   * decision. Reads stored state directly rather than the projected queue:
+   * planning asks this while the harness is projecting its queue, and going
+   * through getState() would send the two services round in circles.
+   */
+  isTaskWorkComplete(project: WatchedProject, taskId: string): boolean {
+    const stored = this.ctx.loadState(project.id)
+    if (!stored) return false
+    const task = stored.tasks.find((candidate) => candidate.id === taskId)
+    if (task?.status !== 'complete') return false
+    return !reviewSessionsAwaitingDecision(stored).some(
+      (session) => session.id === task.claimedBy
+    )
+  }
+
+  setPlanningDispatchResolver(
+    resolver: ((projectId: string, planningWorkItemId: string) => number) | null
+  ): void {
+    this.ctx.setDispatchableResolver(resolver)
   }
 
   startMonitoring(

@@ -131,7 +131,8 @@ export function PlanningView() {
                 onClick={() => setTaskQueueOpen(true)}
                 title={
                   `${ws.queueSummary.running} in progress · ${ws.queueSummary.starting} starting · ` +
-                  `${ws.queueSummary.queued} queued · ${ws.queueSummary.review} awaiting review · ` +
+                  `${ws.queueSummary.queued} queued · ${ws.queueSummary.waiting} waiting on dependencies · ` +
+                  `${ws.queueSummary.review} awaiting review · ` +
                   `${ws.queueSummary.sessions} open session` +
                   `${ws.queueSummary.sessions === 1 ? '' : 's'} · ` +
                   `workspaces ${ws.queueSummary.capacity.used}/${ws.queueSummary.capacity.maximum}`

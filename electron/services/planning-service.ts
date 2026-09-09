@@ -423,12 +423,21 @@ export class PlanningService {
     this.workflows.setHarnessCompletionResolver(resolver)
   }
 
-  /** The dispatchable subset of a selection, ordered dependencies-first. */
-  dispatchableWorkItems(projectId: string, workItemIds: string[]): PlanningWorkItem[] {
-    return this.workflows.dispatchableWorkItems(projectId, workItemIds)
+  /** The queueable subset of a selection, ordered dependencies-first. */
+  orderWorkItemsForQueue(projectId: string, workItemIds: string[]): PlanningWorkItem[] {
+    return this.workflows.orderWorkItemsForQueue(projectId, workItemIds)
   }
-  prepareHarnessHandoff(projectId: string, workItemId: string): PlanningWorkItem {
-    return this.workflows.prepareHarnessHandoff(projectId, workItemId)
+  prepareHarnessHandoff(
+    projectId: string,
+    workItemId: string,
+    options: { allowUnmetDependencies?: boolean } = {}
+  ): PlanningWorkItem {
+    return this.workflows.prepareHarnessHandoff(projectId, workItemId, options)
+  }
+
+  /** How many of this item's dependencies are still in the way. */
+  unmetDependencyCount(projectId: string, workItemId: string): number {
+    return this.workflows.unmetDependencyCount(projectId, workItemId)
   }
 
   clearHarnessHandoff(

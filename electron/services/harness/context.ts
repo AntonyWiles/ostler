@@ -35,6 +35,18 @@ export interface HarnessContext {
     details: string
   ): void
 
+  /**
+   * Whether a queued task's linked planning work is dispatchable right now.
+   * Every path that hands a task to an agent asks this, so a task can be queued
+   * long before its dependencies are met and simply waits its turn -- the same
+   * answer for the embedded runner, an external agent claiming over HTTP, and
+   * auto-continuation. Always true for a task with no planning work behind it.
+   */
+  isTaskDispatchable(projectId: string, planningWorkItemId: string | null): boolean
+
+  /** How many planning dependencies still stand between a queued task and an agent. */
+  unmetDependencyCount(projectId: string, planningWorkItemId: string | null): number
+
   projectDir(projectId: string): string
   snapshotPath(projectId: string, snapshotId: string): string
   workspaceDir(projectId: string, sessionId: string): string
@@ -79,6 +91,28 @@ export class HarnessContextImpl implements HarnessContext {
   ) {
     this.root = path.join(dataDir, 'harness')
     fs.mkdirSync(this.root, { recursive: true })
+  }
+
+  private unmetFn: ((projectId: string, planningWorkItemId: string) => number) | null = null
+
+  setDispatchableResolver(
+    resolver: ((projectId: string, planningWorkItemId: string) => number) | null
+  ): void {
+    this.unmetFn = resolver
+  }
+
+  unmetDependencyCount(projectId: string, planningWorkItemId: string | null): number {
+    if (!planningWorkItemId || !this.unmetFn) return 0
+    try {
+      return this.unmetFn(projectId, planningWorkItemId)
+    } catch {
+      // A planning lookup that fails must not strand the queue.
+      return 0
+    }
+  }
+
+  isTaskDispatchable(projectId: string, planningWorkItemId: string | null): boolean {
+    return this.unmetDependencyCount(projectId, planningWorkItemId) === 0
   }
 
   getState(project: WatchedProject): HarnessProjectState {

@@ -118,6 +118,11 @@ export function updateTask(
       if (updated.claimedBy && updated.claimedBy !== sessionId) {
         throw new Error(`Task is already claimed by ${updated.claimedBy}`)
       }
+      // An external agent claiming over HTTP is held to the same rule as the
+      // embedded runner: queued is not the same as runnable.
+      if (updated.claimedBy !== sessionId && !ctx.isTaskDispatchable(project.id, updated.planningWorkItemId)) {
+        throw new Error('This task is still waiting on its dependencies')
+      }
       updated.status = 'claimed'
       updated.claimedBy = sessionId
       updated.reservedBy = null

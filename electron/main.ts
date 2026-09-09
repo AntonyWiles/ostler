@@ -369,7 +369,8 @@ function notifyHarnessState(project: WatchedProject): void {
 /** Reserves a harness handoff for a planning work item and adds/reprioritizes its queue entry. */
 function queueWorkItemForHarness(
   project: WatchedProject,
-  workItemId: string
+  workItemId: string,
+  options: { allowUnmetDependencies?: boolean } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   const sourceItem = planningService.getWorkItem(workItemId)
   if (sourceItem.origin === 'ai-approved') {
@@ -379,7 +380,7 @@ function queueWorkItemForHarness(
       acceptanceCriteria: sourceItem.acceptanceCriteria
     })
   }
-  const workItem = planningService.prepareHarnessHandoff(project.id, workItemId)
+  const workItem = planningService.prepareHarnessHandoff(project.id, workItemId, options)
   const taskId = workItem.linkedHarnessTaskId
   if (!taskId) throw new Error('Planning work item handoff reservation failed')
   const existing = harnessService.getState(project).taskQueue.find((task) => task.id === taskId)
@@ -486,15 +487,18 @@ app.whenReady().then(async () => {
   // process then rejected for "incomplete" dependencies.
   planningService.setHarnessCompletionResolver((projectId, harnessTaskId) => {
     try {
-      const project = getProject(projectId)
-      const state = harnessService.getState(project)
-      const task = state.taskQueue.find((candidate) => candidate.id === harnessTaskId)
-      if (task?.status !== 'complete') return false
-      return !state.reviewSessions.some((session) => session.id === task.claimedBy)
+      return harnessService.isTaskWorkComplete(getProject(projectId), harnessTaskId)
     } catch {
       return false
     }
   })
+  // The queue's own watcher: every claim path asks planning how many
+  // dependencies a queued task is still waiting on, so work can be queued long
+  // before it can run and is released the moment the work ahead of it lands --
+  // the same rule for the embedded runner and for an external agent.
+  harnessService.setPlanningDispatchResolver((projectId, planningWorkItemId) =>
+    planningService.unmetDependencyCount(projectId, planningWorkItemId)
+  )
   projectRemovalService = new ProjectRemovalService(
     databasePath,
     dataDir,

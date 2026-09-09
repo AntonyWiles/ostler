@@ -297,9 +297,17 @@ export function completeSessionWithAutoContinuation(
     updated.statusNote = note.trim()
     updated.lastUpdate = new Date().toISOString()
     completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete', report))
+    // Auto-continuation used to take the first pending auto-continue task
+    // whatever its dependencies said, which is exactly the case this queue is
+    // meant to handle: the task ahead has only just completed.
     nextTask = completedTaskId
       ? state.tasks.find(
-          (task) => task.status === 'pending' && !task.reservedBy && task.autoContinue
+          (task) =>
+            task.status === 'pending' &&
+            !task.reservedBy &&
+            !task.hold &&
+            task.autoContinue &&
+            ctx.isTaskDispatchable(project.id, task.planningWorkItemId)
         )
       : undefined
     if (nextTask) {

@@ -293,6 +293,12 @@ export interface HarnessTask {
   autoContinue: boolean
   /** Human-enabled: paused/held task skipped by the automatic dispatcher. */
   hold?: boolean
+  /**
+   * Planning dependencies still standing between this queued task and an agent.
+   * Above zero the task waits in the queue and every claim path refuses it;
+   * it needs no human action and clears itself as the work ahead finishes.
+   */
+  waitingOnDependencies?: number
   /** Set when the completing agent submitted a completion report. Never present for a still-pending or claimed task. */
   report?: HarnessTaskReport | null
 }

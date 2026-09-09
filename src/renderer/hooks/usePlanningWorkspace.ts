@@ -1609,7 +1609,22 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    * dialog so the board and the dialog agree on what is next.
    */
   const runnableHarnessTasks =
-    harnessState?.taskQueue.filter((task) => task.status === 'pending' && !task.reservedBy) ?? []
+    harnessState?.taskQueue.filter(
+      (task) =>
+        task.status === 'pending' &&
+        !task.reservedBy &&
+        !task.hold &&
+        !task.waitingOnDependencies
+    ) ?? []
+  /**
+   * Queued but not yet runnable: waiting on dependencies rather than on a
+   * person. These need no action, so they are counted apart from the queue
+   * proper and never offered a Start button.
+   */
+  const waitingHarnessTasks =
+    harnessState?.taskQueue.filter(
+      (task) => task.status === 'pending' && (task.waitingOnDependencies ?? 0) > 0
+    ) ?? []
   const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
   const workspaceSlotsFull = workspaceCapacity.used >= workspaceCapacity.maximum
 
@@ -1627,6 +1642,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       harnessState?.taskQueue.filter((task) => task.status === 'pending' && task.reservedBy)
         .length ?? 0,
     queued: runnableHarnessTasks.length,
+    waiting: waitingHarnessTasks.length,
     review: harnessState?.reviewSessions.length ?? 0,
     sessions: harnessState?.activeSessions.length ?? 0,
     capacity: workspaceCapacity
@@ -1664,6 +1680,15 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     item.linkedHarnessTaskId
       ? runnableHarnessTasks.findIndex((task) => task.id === item.linkedHarnessTaskId)
       : -1
+
+  /**
+   * Dependencies still holding a queued task back. The card says so instead of
+   * showing a queue position, because there is nothing for the reader to do:
+   * the queue releases it once the work ahead lands.
+   */
+  const queueWaitOf = (item: PlanningWorkItem): number =>
+    (waitingHarnessTasks.find((task) => task.id === item.linkedHarnessTaskId)
+      ?.waitingOnDependencies ?? 0)
 
   /**
    * The harness only starts the task at the front of the queue, and only when a
@@ -1906,6 +1931,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     workspaceSlotsFull,
     harnessTaskFor,
     queuePositionOf,
+    queueWaitOf,
     canStartAgent,
     startWorkItemAgent,
     openSessionWorkItem,

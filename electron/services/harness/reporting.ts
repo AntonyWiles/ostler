@@ -107,7 +107,7 @@ export function getState(ctx: HarnessContext, project: WatchedProject): HarnessP
       used: stored.workspaceSlots.filter((slot) => slot.sessionId !== null).length,
       maximum: DEFAULT_MAX_WORKSPACE_SLOTS
     },
-    taskQueue: stored.tasks,
+    taskQueue: orderTaskQueue(ctx, project.id, stored.tasks),
     filePresence: stored.filePresence,
     questions: stored.questions,
     watcherRunning: stored.watcherRunning,
@@ -115,6 +115,39 @@ export function getState(ctx: HarnessContext, project: WatchedProject): HarnessP
     recoveryRecords: stored.recoveryRecords,
     automation: getAutomationStatus(project.id, monitor, latestReport)
   }
+}
+
+/**
+ * The queue as it will actually run. Pending work whose planning dependencies
+ * are still open sinks below work that can start now, so the order on screen is
+ * the release order and nobody has to reorder it by hand as tasks finish.
+ * Relative order is otherwise preserved, and claimed/finished tasks stay put.
+ */
+function orderTaskQueue(
+  ctx: HarnessContext,
+  projectId: string,
+  tasks: StoredTask[]
+): HarnessTask[] {
+  const decorated = tasks.map((task) => ({
+    ...task,
+    waitingOnDependencies:
+      task.status === 'pending'
+        ? ctx.unmetDependencyCount(projectId, task.planningWorkItemId)
+        : 0
+  }))
+  const pending = decorated.filter((task) => task.status === 'pending')
+  // Runnable work first, then work still waiting, fewest open dependencies
+  // first -- which is the order a chain unblocks in. Both halves keep their
+  // existing relative order, so a human's own ordering still counts.
+  const reordered = [
+    ...pending.filter((task) => task.waitingOnDependencies === 0),
+    ...pending
+      .filter((task) => task.waitingOnDependencies > 0)
+      .sort((left, right) => left.waitingOnDependencies - right.waitingOnDependencies)
+  ]
+  // Non-pending tasks keep their exact slot; only the pending ones move.
+  let next = 0
+  return decorated.map((task) => (task.status === 'pending' ? reordered[next++] : task))
 }
 
 /** Returns the latest automated report, generating one if this project has no report yet. */

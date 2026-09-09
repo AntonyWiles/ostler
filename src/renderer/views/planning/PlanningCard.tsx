@@ -19,6 +19,7 @@ export function PlanningCard({
 }) {
   const changedAt = ws.statusTransitions.get(item.id)?.at(-1)?.at ?? item.createdAt
   const queuePosition = ws.queuePositionOf(item)
+  const queueWait = ws.queueWaitOf(item)
   const agentSession = ws.sessionForWorkItem(item)
   const aged = isAgedInColumn(changedAt, Date.now())
   const unmet = ws.unmetDependencies(item)
@@ -213,16 +214,26 @@ export function PlanningCard({
           <button
             type="button"
             className="nexus-planning-queue-button"
-            disabled={ws.busy || !ws.isQueueable(item)}
+            disabled={ws.busy}
             title={
               ws.dependenciesComplete(item)
                 ? 'Create one linked harness task'
-                : 'Complete dependencies before queuing'
+                : 'Queue it now: it waits in the queue and starts on its own once its dependencies are done'
             }
             onClick={() => void ws.queueWorkItem(item)}
           >
             Queue for agent
           </button>
+        )}
+        {queueWait > 0 && (
+          <div className="nexus-planning-execution-actions">
+            <span
+              className="nexus-planning-queue-position"
+              title="Queued. It starts on its own once the work it depends on is finished — no action needed."
+            >
+              Waiting on {queueWait} {queueWait === 1 ? 'dependency' : 'dependencies'}
+            </span>
+          </div>
         )}
         {queuePosition >= 0 && (
           <div className="nexus-planning-execution-actions">

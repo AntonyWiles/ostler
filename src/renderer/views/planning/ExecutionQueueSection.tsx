@@ -426,6 +426,18 @@ Execution records stay in history and linked project work returns to Ready, so e
                         ⏸ On hold
                       </span>
                     )}
+                    {/* Distinct from a hold: nobody paused this and nobody has
+                        to release it. It queues itself forward as the work it
+                        depends on finishes. */}
+                    {(task.waitingOnDependencies ?? 0) > 0 && (
+                      <span
+                        className="nexus-auto-queue-badge"
+                        title="Queued. It starts on its own once the work it depends on is finished — no action needed."
+                      >
+                        ⏳ Waiting on {task.waitingOnDependencies}{' '}
+                        {task.waitingOnDependencies === 1 ? 'dependency' : 'dependencies'}
+                      </span>
+                    )}
                     <p>{task.details || 'No execution details were provided.'}</p>
                   </div>
                 </div>

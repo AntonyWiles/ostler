@@ -40,7 +40,8 @@ export interface PlanningHandlerDependencies {
   getProject(projectId: string): WatchedProject
   queueWorkItemForHarness(
     project: WatchedProject,
-    workItemId: string
+    workItemId: string,
+    options?: { allowUnmetDependencies?: boolean }
   ): {
     workItem: PlanningWorkItem
     task: HarnessTask
@@ -266,7 +267,11 @@ export function registerPlanningHandlers({
     IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
     async (_event, projectId: string, workItemId: string) => {
       const project = getProject(projectId)
-      const result = queueWorkItemForHarness(project, workItemId)
+      // Queuing is not starting: work joins the queue now and every claim path
+      // re-checks its dependencies before an agent is given it.
+      const result = queueWorkItemForHarness(project, workItemId, {
+        allowUnmetDependencies: true
+      })
       notifyHarnessState(project)
       return result
     }
@@ -276,15 +281,19 @@ export function registerPlanningHandlers({
     async (_event, projectId: string, workItemIds: string[]) => {
       const project = getProject(projectId)
       const requested = Array.isArray(workItemIds) ? [...new Set(workItemIds)] : []
-      // Dependencies first, so queue order matches the order the work can
-      // actually run in rather than the order the cards happened to be clicked.
-      const ordered = planningService.dispatchableWorkItems(projectId, requested)
+      // Everything Ready is queued now, including work whose dependencies are
+      // still open: the queue is the waiting room. Ordering it dependencies
+      // first means the release order is already correct, and every claim path
+      // re-checks eligibility, so nothing starts early.
+      const ordered = planningService.orderWorkItemsForQueue(projectId, requested)
       const orderedIds = new Set(ordered.map((item) => item.id))
       const queued: PlanningHarnessHandoff[] = []
       const skipped: { workItemId: string; title: string; reason: string }[] = []
       for (const item of ordered) {
         try {
-          queued.push(queueWorkItemForHarness(project, item.id))
+          queued.push(
+            queueWorkItemForHarness(project, item.id, { allowUnmetDependencies: true })
+          )
         } catch (error) {
           skipped.push({
             workItemId: item.id,
@@ -302,10 +311,7 @@ export function registerPlanningHandlers({
           skipped.push({
             workItemId,
             title: item.title,
-            reason:
-              item.status !== 'ready'
-                ? 'Only Ready work can be queued for an agent'
-                : 'Waiting on dependencies, an open blocker, or its own subtasks'
+            reason: 'Only Ready work can be queued for an agent'
           })
         } catch {
           // A work item that vanished between selection and queueing is not

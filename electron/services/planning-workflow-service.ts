@@ -53,17 +53,31 @@ export class PlanningWorkflowService {
     })
   }
 
-  /** Ready work whose dependencies are all satisfied, in dependency-first order. */
-  dispatchableWorkItems(projectId: string, workItemIds: string[]): PlanningWorkItem[] {
+  /**
+   * The queueable subset of a selection, sorted so a dependency always sits
+   * ahead of the work relying on it. Dependencies need not be met yet -- the
+   * queue holds that work until every claim path agrees it can run -- so this
+   * only excludes what can never be queued: work that is not Ready, work
+   * already linked to a task, and container nodes with subtasks of their own.
+   */
+  orderWorkItemsForQueue(projectId: string, workItemIds: string[]): PlanningWorkItem[] {
     const requested = new Set(workItemIds)
-    const items = this.planning.listWorkItems(projectId).filter((item) => requested.has(item.id))
-    const byId = new Map(items.map((item) => [item.id, item]))
-    const eligible = items.filter(
-      (item) =>
-        !item.linkedHarnessTaskId && this.isWorkItemEligibleForDispatch(projectId, item.id)
+    const all = this.planning.listWorkItems(projectId)
+    const hasChildren = new Set(
+      all.map((item) => item.parentWorkItemId).filter((id): id is string => Boolean(id))
     )
-    // Depth-first over the selection's own edges so a dependency is always
-    // queued ahead of the work that relies on it.
+    const items = all.filter((item) => requested.has(item.id))
+    const byId = new Map(items.map((item) => [item.id, item]))
+    const queueable = new Set(
+      items
+        .filter(
+          (item) =>
+            item.status === 'ready' && !item.linkedHarnessTaskId && !hasChildren.has(item.id)
+        )
+        .map((item) => item.id)
+    )
+    // Depth-first over the selection's own edges. A dependency outside the
+    // selection is simply not an ordering constraint we can honour here.
     const ordered: PlanningWorkItem[] = []
     const seen = new Set<string>()
     const visit = (item: PlanningWorkItem, path: Set<string>): void => {
@@ -76,9 +90,9 @@ export class PlanningWorkflowService {
       path.delete(item.id)
       if (seen.has(item.id)) return
       seen.add(item.id)
-      if (eligible.includes(item)) ordered.push(item)
+      if (queueable.has(item.id)) ordered.push(item)
     }
-    for (const item of eligible) visit(item, new Set())
+    for (const item of items) visit(item, new Set())
     return ordered
   }
 
@@ -104,17 +118,39 @@ export class PlanningWorkflowService {
     }
   }
 
-  prepareHarnessHandoff(projectId: string, workItemId: string): PlanningWorkItem {
+  /**
+   * Reserves the one harness task for this work item.
+   *
+   * `allowUnmetDependencies` is what lets a whole Ready column be queued in one
+   * go: the task joins the queue immediately and every claim path re-checks its
+   * dependencies before an agent is given it, so waiting happens in the queue
+   * rather than in front of the board.
+   */
+  prepareHarnessHandoff(
+    projectId: string,
+    workItemId: string,
+    options: { allowUnmetDependencies?: boolean } = {}
+  ): PlanningWorkItem {
     const item = this.planning.getWorkItem(workItemId)
     if (item.projectId !== projectId)
       throw new Error('Planning work item belongs to another project')
     if (item.linkedHarnessTaskId) return item
     if (item.status !== 'ready') throw new Error('Only Ready work can be queued for an agent')
-    const unsatisfied = this.unsatisfiedDependencyIds(projectId, item)
-    if (unsatisfied.length > 0) {
+    if (!options.allowUnmetDependencies && this.unsatisfiedDependencyIds(projectId, item).length > 0) {
       throw new Error('Complete all dependencies before queuing this work for an agent')
     }
     return this.planning.compareAndSetHarnessTaskId(item.id, null, uuidv4())
+  }
+
+  /** How many of this item's dependencies are still in the way. */
+  unmetDependencyCount(projectId: string, workItemId: string): number {
+    try {
+      const item = this.planning.getWorkItem(workItemId)
+      if (item.projectId !== projectId) return 0
+      return this.unsatisfiedDependencyIds(projectId, item).length
+    } catch {
+      return 0
+    }
   }
 
   clearHarnessHandoff(

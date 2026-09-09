@@ -94,9 +94,12 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
         : current.filter((candidate) => !ids.has(candidate))
     )
   }
+  // Everything Ready counts, not just what could start this second: queued
+  // work whose dependencies are still open waits in the queue and releases
+  // itself, which is the whole point of queuing a column at once.
   const queueableSelectionCount = selectedIds.filter((id) => {
     const item = ws.workItems.find((candidate) => candidate.id === id)
-    return item ? ws.isQueueable(item) : false
+    return item ? item.status === 'ready' && !item.linkedHarnessTaskId : false
   }).length
   const queueSelection = async () => {
     const result = await ws.queueWorkItems(selectedIds)
@@ -286,7 +289,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                 type="button"
                 className="btn btn-primary btn-sm"
                 disabled={ws.busy}
-                title="Queue every selected Ready item whose dependencies are met, dependencies first"
+                title="Queue every selected Ready item, dependencies first. Work that is not runnable yet waits in the queue and starts on its own."
                 onClick={() => void queueSelection()}
               >
                 Queue {queueableSelectionCount} for agents
