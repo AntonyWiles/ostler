@@ -382,6 +382,57 @@ function buildTaskPrompt(task: HarnessTask): string {
     .join('\n')
 }
 
+/**
+ * The argument that says what a call actually did, per tool. "Executed tool:
+ * bash" was true of every shell command the agent ever ran and told the reader
+ * nothing; the command itself is the thing worth showing.
+ */
+const TOOL_HEADLINE_ARGS = [
+  'command',
+  'filePath',
+  'path',
+  'file',
+  'pattern',
+  'query',
+  'url',
+  'description'
+]
+
+/** Renders one tool call as `bash · npm test`, falling back to the tool name. */
+function describeToolCall(tool: string, args: Record<string, unknown> | undefined): string {
+  if (!args || typeof args !== 'object') return tool
+  const headline = TOOL_HEADLINE_ARGS.map((key) => args[key]).find(
+    (value) => typeof value === 'string' && value.trim()
+  )
+  const rest = Object.entries(args)
+    .filter(([, value]) => value !== headline && typeof value === 'string' && value.trim())
+    .map(([key, value]) => `${key}: ${String(value)}`)
+  const parts = [headline ? `${tool} · ${String(headline).trim()}` : tool, ...rest]
+  return parts.join('\n').slice(0, 4000)
+}
+
+interface OpenCodeMessage {
+  role?: string
+  /** Milliseconds, or `{ created }` in the versions that nest message metadata. */
+  time?: number | { created?: number; start?: number }
+  info?: OpenCodeMessage
+  parts?: { type?: string; text?: string }[]
+}
+
+/** The message's own clock, in whichever shape this opencode build reports it. */
+function openCodeMessageTime(message: OpenCodeMessage): string {
+  const raw = message.time
+  const millis =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw?.created === 'number'
+        ? raw.created
+        : typeof raw?.start === 'number'
+          ? raw.start
+          : null
+  return new Date(millis ?? Date.now()).toISOString()
+}
+
 function slotRuntimeHome(slotPath: string): string {
   // Runtime state must never live inside the Git worktree: it can contain
   // caches, provider configuration, and generated files that are not agent
@@ -498,7 +549,10 @@ export class OpenCodeRunnerService {
   private readonly deps: OpenCodeRunnerDeps
   private readonly running = new Map<string, RunningEmbeddedSession>()
   private readonly pendingQuestions = new Map<string, PendingQuestion>()
+  /** What Nexus itself recorded: tool calls and results, the task prompt, questions, answers, security blocks. */
   private readonly liveTranscripts = new Map<string, SessionTranscriptEntry[]>()
+  /** Last view of the agent's own messages, read from opencode. Kept apart from the map above so a poll can never rewrite or drop what Nexus recorded. */
+  private readonly openCodeTranscripts = new Map<string, SessionTranscriptEntry[]>()
   private bridgeServer: HttpServer | null = null
   private bridgePort: number | null = null
 
@@ -532,71 +586,77 @@ export class OpenCodeRunnerService {
   private recordTranscript(sessionId: string, entry: SessionTranscriptEntry): void {
     const list = this.liveTranscripts.get(sessionId) ?? []
     list.push(entry)
-    if (list.length > 200) {
-      list.splice(0, list.length - 200)
+    if (list.length > 400) {
+      list.splice(0, list.length - 400)
     }
     this.liveTranscripts.set(sessionId, list)
   }
 
-  async getLiveTranscript(sessionId: string): Promise<SessionTranscriptEntry[] | null> {
-    const inMemory = this.liveTranscripts.get(sessionId)
-    const running = this.running.get(sessionId)
-    if (!running) return inMemory ?? null
+  /** Everything known about a session, in the order it happened. */
+  private mergedTranscript(sessionId: string): SessionTranscriptEntry[] {
+    return [
+      ...(this.openCodeTranscripts.get(sessionId) ?? []),
+      ...(this.liveTranscripts.get(sessionId) ?? [])
+    ].sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp))
+  }
 
-    try {
-      const baseUrl = `http://127.0.0.1:${running.port}`
-      const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
-      const response = await this.deps.fetchImpl(
-        `${baseUrl}/session/${running.openCodeSessionId}/message`,
-        {
-          headers: { Authorization: authHeader },
-          signal: AbortSignal.timeout(Math.min(2000, this.deps.requestTimeoutMs))
-        }
-      )
-      if (response.ok) {
-        const messages = (await response.json()) as {
-          role?: string
-          time?: number
-          parts?: { type?: string; text?: string }[]
-        }[]
-        if (Array.isArray(messages) && messages.length > 0) {
-          const opencodeEntries: SessionTranscriptEntry[] = []
-          for (const msg of messages) {
-            const role =
-              msg.role === 'user' ? 'user' : msg.role === 'assistant' ? 'assistant' : 'system'
-            const parts = Array.isArray(msg.parts) ? msg.parts : []
-            const textParts = parts
-              .filter((p) => p && typeof p.text === 'string' && p.text.trim())
-              .map((p) => p.text)
-              .join('\n\n')
-            const time =
-              typeof msg.time === 'number'
-                ? new Date(msg.time).toISOString()
-                : new Date().toISOString()
-            if (textParts.trim()) {
-              opencodeEntries.push({
-                role,
-                content: textParts,
-                timestamp: time
+  async getLiveTranscript(sessionId: string): Promise<SessionTranscriptEntry[] | null> {
+    const running = this.running.get(sessionId)
+    if (running) {
+      try {
+        const baseUrl = `http://127.0.0.1:${running.port}`
+        const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+        const response = await this.deps.fetchImpl(
+          `${baseUrl}/session/${running.openCodeSessionId}/message`,
+          {
+            headers: { Authorization: authHeader },
+            signal: AbortSignal.timeout(Math.min(2000, this.deps.requestTimeoutMs))
+          }
+        )
+        if (response.ok) {
+          const messages = (await response.json()) as OpenCodeMessage[]
+          if (Array.isArray(messages) && messages.length > 0) {
+            const previous = this.openCodeTranscripts.get(sessionId) ?? []
+            const entries: SessionTranscriptEntry[] = []
+            for (const message of messages) {
+              // opencode nests the message under `info` in some versions and
+              // returns it flat in others; read either shape.
+              const info = (message?.info ?? message) as OpenCodeMessage
+              const parts = Array.isArray(message?.parts)
+                ? message.parts
+                : Array.isArray(info.parts)
+                  ? info.parts
+                  : []
+              const text = parts
+                .filter((part) => part && typeof part.text === 'string' && part.text.trim())
+                .map((part) => part.text)
+                .join('\n\n')
+              if (!text.trim()) continue
+              entries.push({
+                role:
+                  info.role === 'user'
+                    ? 'user'
+                    : info.role === 'assistant'
+                      ? 'assistant'
+                      : 'system',
+                content: text,
+                // Reuse the timestamp this message already had. Re-dating every
+                // message to "now" on each 1.5s poll pushed the conversation
+                // below every tool line, and with auto-scroll pinned to the
+                // bottom that is why tool calls looked like they were missing.
+                timestamp: previous[entries.length]?.timestamp ?? openCodeMessageTime(info)
               })
             }
-          }
-          if (opencodeEntries.length > 0) {
-            const specialEntries = (inMemory ?? []).filter(
-              (e) => e.role === 'tool' || e.content.startsWith('[')
-            )
-            const combined = [...opencodeEntries, ...specialEntries].sort(
-              (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)
-            )
-            this.liveTranscripts.set(sessionId, combined)
-            return combined
+            if (entries.length > 0) this.openCodeTranscripts.set(sessionId, entries)
           }
         }
+      } catch {
+        // Best-effort live fetch; the last known view still stands.
       }
-    } catch {
-      // Best-effort live fetch fallback
     }
-    return inMemory ?? null
+
+    const merged = this.mergedTranscript(sessionId)
+    return merged.length > 0 ? merged : null
   }
 
   /**
@@ -677,13 +737,14 @@ export class OpenCodeRunnerService {
       }
       const callsInWindow = running.toolCallTimestamps.length
       const tool = String(body.tool ?? 'unknown')
+      const args = (body.args ?? undefined) as Record<string, unknown> | undefined
       this.log(
         `${sessionId}: tool call #${running.toolCallCount} (${tool}) intercepted (${callsInWindow}/${running.maxToolCallsPerMinute} in the last minute)`
       )
 
       this.recordTranscript(sessionId, {
         role: 'tool',
-        content: `Executed tool: ${tool}`,
+        content: describeToolCall(tool, args),
         timestamp: new Date().toISOString()
       })
 
@@ -712,6 +773,24 @@ export class OpenCodeRunnerService {
         return
       }
 
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
+    if (url.pathname === '/tool-result') {
+      const tool = String(body.tool ?? 'unknown')
+      const title = typeof body.title === 'string' ? body.title.trim() : ''
+      const output = typeof body.output === 'string' ? body.output.trim() : ''
+      // A call with no output to speak of would only pad the feed between the
+      // command and whatever the agent did next.
+      if (title || output) {
+        this.recordTranscript(sessionId, {
+          role: 'tool',
+          content: [`${tool} →`, title, output].filter(Boolean).join('\n').slice(0, 4000),
+          timestamp: new Date().toISOString()
+        })
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ ok: true }))
       return
@@ -1149,10 +1228,17 @@ export class OpenCodeRunnerService {
   }
 
   private persistLiveTranscript(running: RunningEmbeddedSession): void {
-    const entries = this.liveTranscripts.get(running.sessionId)
+    const entries = this.mergedTranscript(running.sessionId)
     if (entries && entries.length > 0) {
       try {
-        this.harnessService.recordSessionTranscript(running.project, running.sessionId, entries)
+        // Nexus recorded these itself; the external-submission bound does not
+        // apply, and truncating would keep only the start of a long session.
+        this.harnessService.recordSessionTranscript(
+          running.project,
+          running.sessionId,
+          entries,
+          1000
+        )
       } catch {
         // Best-effort transcript persistence
       }

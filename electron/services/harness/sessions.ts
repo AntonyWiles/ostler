@@ -393,11 +393,20 @@ export function forceEndSession(
   return toSession(updated)
 }
 
+/**
+ * Entries kept per transcript. The default bounds what an untrusted external
+ * agent can push into the database over HTTP; Nexus's own recording of a
+ * session it runs raises it, because truncating there would keep only the
+ * opening minutes of a long run.
+ */
+const EXTERNAL_TRANSCRIPT_LIMIT = 100
+
 export function recordSessionTranscript(
   ctx: HarnessContext,
   project: WatchedProject,
   sessionId: string,
-  entries: SessionTranscriptEntry[]
+  entries: SessionTranscriptEntry[],
+  limit: number = EXTERNAL_TRANSCRIPT_LIMIT
 ): { accepted: number } {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = state.sessions.find((item) => item.id === sessionId && item.status !== 'done')
@@ -410,7 +419,7 @@ export function recordSessionTranscript(
       timestamp: typeof entry.timestamp === 'string' ? entry.timestamp : new Date().toISOString()
     }))
     .filter((entry) => entry.content.trim())
-    .slice(0, 100)
+    .slice(0, Math.max(1, limit))
   if (!normalized.length) throw new Error('Transcript needs at least one non-empty entry')
   ctx.database.insertSessionTranscript({
     projectId: project.id,

@@ -7,7 +7,10 @@
  * 1. `event`: Dispatches session.created/status/idle/error/updated and file.edited
  *    events to the Nexus runner bridge on loopback HTTP.
  * 2. `tool.execute.before`: Defense-in-depth path validation ensuring tool target
- *    arguments stay strictly within the designated workspace slot directory.
+ *    arguments stay strictly within the designated workspace slot directory,
+ *    and reports the call -- with its arguments -- to the runner bridge.
+ * 3. `tool.execute.after`: Reports what the call returned, so the transcript
+ *    shows the command and its output rather than just a tool name.
  */
 export function generateNexusPluginJs(
   slotPath: string,
@@ -42,6 +45,31 @@ export const NexusPlugin = async (ctx) => {
   const bridgeSecret = process.env.NEXUS_BRIDGE_SECRET || ${JSON.stringify(bridgeSecret)};
   const sessionId = process.env.NEXUS_SESSION_ID || ${JSON.stringify(sessionId)};
   const projectId = process.env.NEXUS_PROJECT_ID || ${JSON.stringify(projectId)};
+
+  function summarizeValue(value, limit) {
+    if (value === null || value === undefined) return '';
+    let text;
+    if (typeof value === 'string') text = value;
+    else {
+      try {
+        text = JSON.stringify(value);
+      } catch (e) {
+        text = String(value);
+      }
+    }
+    if (typeof text !== 'string') return '';
+    return text.length > limit ? text.slice(0, limit) + '… (truncated)' : text;
+  }
+
+  function summarizeArgs(args) {
+    if (!args || typeof args !== 'object') return {};
+    const summary = {};
+    for (const key of Object.keys(args)) {
+      const value = summarizeValue(args[key], 600);
+      if (value) summary[key] = value;
+    }
+    return summary;
+  }
 
   async function postBridge(endpoint, body) {
     if (!bridgePort) return;
@@ -104,7 +132,8 @@ export const NexusPlugin = async (ctx) => {
             body: JSON.stringify({
               sessionId,
               projectId,
-              tool: input?.tool
+              tool: input?.tool,
+              args: summarizeArgs(args)
             })
           });
           if (res.ok) {
@@ -119,6 +148,15 @@ export const NexusPlugin = async (ctx) => {
           }
         }
       }
+    },
+    'tool.execute.after': async (input, output) => {
+      await postBridge('/tool-result', {
+        sessionId,
+        projectId,
+        tool: input?.tool,
+        title: summarizeValue(output?.title, 300),
+        output: summarizeValue(output?.output ?? output?.result ?? output?.metadata, 2000)
+      });
     }
   };
 };

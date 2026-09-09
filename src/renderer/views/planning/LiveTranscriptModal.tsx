@@ -341,7 +341,11 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
               if (isTool) {
                 roleBg = 'rgba(34, 197, 94, 0.16)'
                 roleColor = '#86efac'
-                roleLabel = 'Tool'
+                // A call and what it returned are recorded separately, so the
+                // feed reads as command then output rather than two Tool rows.
+                roleLabel = entry.content.split('\n')[0].endsWith(' →')
+                  ? 'Tool result'
+                  : 'Tool call'
               } else if (isUser) {
                 roleBg = isAnswer ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)'
                 roleColor = isAnswer ? '#fde68a' : '#93c5fd'

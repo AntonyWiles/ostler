@@ -486,9 +486,10 @@ export class HarnessService {
   recordSessionTranscript(
     project: WatchedProject,
     sessionId: string,
-    entries: SessionTranscriptEntry[]
+    entries: SessionTranscriptEntry[],
+    limit?: number
   ): { accepted: number } {
-    return sessions.recordSessionTranscript(this.ctx, project, sessionId, entries)
+    return sessions.recordSessionTranscript(this.ctx, project, sessionId, entries, limit)
   }
 
   getSessionTranscript(project: WatchedProject, sessionId: string): SessionTranscriptEntry[] {
