@@ -694,15 +694,21 @@ export class OpenCodeRunnerService {
         this.log(
           `[RATE LIMIT EXCEEDED] Session ${sessionId} made ${callsInWindow} tool calls in the last minute (limit ${running.maxToolCallsPerMinute}). Stopping for human review.`
         )
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            ok: false,
-            blocked: true,
-            error: `Session exceeded the configured tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
-          })
-        )
-        await this.stopForRateLimit(running)
+        // The agent still gets its "blocked" answer, but only once the session
+        // has actually been torn down and marked for review -- and just before
+        // its process is killed. Answering first left a window where the
+        // caller had been told it was blocked while the session still counted
+        // as running.
+        await this.stopForRateLimit(running, () => {
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(
+            JSON.stringify({
+              ok: false,
+              blocked: true,
+              error: `Session exceeded the configured tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
+            })
+          )
+        })
         return
       }
 
@@ -1153,7 +1159,10 @@ export class OpenCodeRunnerService {
     }
   }
 
-  private async stopForRateLimit(running: RunningEmbeddedSession): Promise<void> {
+  private async stopForRateLimit(
+    running: RunningEmbeddedSession,
+    respond?: () => void
+  ): Promise<void> {
     if (running.stopped) return
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
@@ -1179,6 +1188,7 @@ export class OpenCodeRunnerService {
       )
       this.harnessService.refreshReport(running.project)
     } finally {
+      respond?.()
       await this.deps.killProcess(running.pid)
     }
   }

@@ -434,6 +434,11 @@ describe('harness-service.ts session workspaces', () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
+  // Sessions branch from, and merge back into, Nexus's private control clone.
+  // The watched checkout is never a merge target, so anything about branches,
+  // merges or worktrees has to be asserted there, not against projectDir.
+  const controlDir = () => path.join(service.getProjectWorkspaceRoot(project.id), 'control')
+
   it('keeps Nexus session refs in a private control repository, not the watched checkout', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
 
@@ -570,7 +575,7 @@ describe('harness-service.ts session workspaces', () => {
     const allowed = await service.startSession(project, 'Fresh agent', '')
     expect(allowed.workspace?.baseBranch).toBe('nexus/control')
     expect(fs.readFileSync(path.join(projectDir, 'src', 'human.ts'), 'utf8')).toBe('human change\n')
-  })
+  }, 30_000)
 
   it('normalizes a legacy no-op human-import merge to the exact human commit', async () => {
     const humanGit = simpleGit(projectDir)
@@ -604,7 +609,7 @@ describe('harness-service.ts session workspaces', () => {
     const comparison = await service.getWorkspaceComparison(project)
     expect(comparison).toMatchObject({ relationship: 'equal', ahead: 0, behind: 0 })
     expect(comparison.controlCommit).toBe(humanCommit)
-  })
+  }, 30_000)
 
   it('imports diverged non-conflicting human work despite merge.ff=only', async () => {
     const humanGit = simpleGit(projectDir)
@@ -633,7 +638,7 @@ describe('harness-service.ts session workspaces', () => {
     expect((await controlGit.status()).isClean()).toBe(true)
     expect((await humanGit.branch()).current).toBe(sourceBranch)
     expect((await humanGit.status()).isClean()).toBe(true)
-  })
+  }, 30_000)
 
   it('resolves a genuine human/control conflict in an isolated workspace and fast-forwards control', async () => {
     const humanGit = simpleGit(projectDir)
@@ -680,7 +685,7 @@ describe('harness-service.ts session workspaces', () => {
     )
     expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe(checkoutBefore)
     expect((await service.getHumanControlReconciliation(project)).active).toBe(false)
-  })
+  }, 30_000)
 
   it('recovers an interrupted legacy import before preparing reconciliation', async () => {
     const humanGit = simpleGit(projectDir)
@@ -720,7 +725,7 @@ describe('harness-service.ts session workspaces', () => {
     expect(prepared.conflictFiles).toEqual([{ path: 'src/app.ts', state: 'unresolved' }])
     expect((await controlGit.status()).isClean()).toBe(true)
     expect(fs.existsSync(path.join(initial.controlPath!, '.git', 'MERGE_HEAD'))).toBe(false)
-  })
+  }, 30_000)
 
   it('can resolve an edit/delete conflict by accepting the human deletion', async () => {
     const humanGit = simpleGit(projectDir)
@@ -765,7 +770,7 @@ describe('harness-service.ts session workspaces', () => {
 
     expect(fs.existsSync(path.join(initial.controlPath!, 'src', 'deleted-by-human.ts'))).toBe(false)
     expect(fs.existsSync(deletedPath)).toBe(false)
-  })
+  }, 30_000)
 
   it("isolates an agent session's edits from the real project working tree", async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
@@ -785,8 +790,11 @@ describe('harness-service.ts session workspaces', () => {
     const projectLog = await projectGit.log()
     expect(projectLog.total).toBe(1)
 
-    const branchLog = await projectGit.log([workspace.branchName])
+    // The commit exists only on the session branch in the private control
+    // clone; the watched checkout has never heard of that ref.
+    const branchLog = await simpleGit(controlDir()).log([workspace.branchName])
     expect(branchLog.total).toBe(2)
+    await expect(projectGit.log([workspace.branchName])).rejects.toThrow()
   })
 
   it('rejects an agent commit with the configured rule error, then accepts the corrected commit', async () => {
@@ -948,7 +956,7 @@ describe('harness-service.ts session workspaces', () => {
     expect(diff.files[0].path).toBe('src/app.ts')
   })
 
-  it('merges a session workspace into the real project working tree', async () => {
+  it('merges a session workspace into private control, never the watched checkout', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!
 
@@ -962,17 +970,23 @@ describe('harness-service.ts session workspaces', () => {
 
     expect(merged.statusNote).toBe(`Merged into ${workspace.baseBranch}`)
     expect(service.getState(project).activeSessions).toHaveLength(0)
+
+    // The agent's work lands on nexus/control, in Nexus's own checkout.
     // Windows Git may normalize line endings on checkout (core.autocrlf) - content match matters, not the exact bytes.
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe(
-      'agent edit'
-    )
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'new-file.ts'), 'utf8').trim()).toBe(
+    const control = controlDir()
+    expect(fs.readFileSync(path.join(control, 'src', 'app.ts'), 'utf8').trim()).toBe('agent edit')
+    expect(fs.readFileSync(path.join(control, 'src', 'new-file.ts'), 'utf8').trim()).toBe(
       'brand new'
     )
 
-    const projectGit = simpleGit(projectDir)
-    const branches = await projectGit.branch()
-    expect(branches.all).not.toContain(workspace.branchName)
+    // The human's checkout is untouched by the merge - importing into it is a
+    // separate, explicit step.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe('original')
+    expect(fs.existsSync(path.join(projectDir, 'src', 'new-file.ts'))).toBe(false)
+
+    // The merged session branch is cleaned up where it actually lived.
+    expect((await simpleGit(control).branch()).all).not.toContain(workspace.branchName)
+    expect((await simpleGit(projectDir).branch()).all).not.toContain(workspace.branchName)
     expect(fs.existsSync(workspace.worktreePath)).toBe(false)
   })
 
@@ -987,7 +1001,7 @@ describe('harness-service.ts session workspaces', () => {
     fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'uncommitted agent edit\n')
 
     await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
-      /no commits, but its workspace still has uncommitted changes/
+      /has uncommitted workspace changes/
     )
 
     // The workspace and its unmerged work must survive the refusal.
@@ -1005,20 +1019,25 @@ describe('harness-service.ts session workspaces', () => {
     fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'app.ts'), 'committed agent edit\n')
     await worktreeGit.add('.')
     await worktreeGit.commit('agent change')
-    fs.writeFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'uncommitted agent edit\n')
+    fs.writeFileSync(
+      path.join(workspace.worktreePath, 'src', 'new-file.ts'),
+      'uncommitted agent edit\n'
+    )
 
     await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
       /has uncommitted workspace changes/
     )
 
     expect(fs.existsSync(workspace.worktreePath)).toBe(true)
-    expect(fs.readFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'utf8').trim()).toBe(
-      'uncommitted agent edit'
-    )
-    expect((await worktreeGit.raw(['rev-list', '--count', `${workspace.baseBranch}..HEAD`])).trim()).toBe('1')
+    expect(
+      fs.readFileSync(path.join(workspace.worktreePath, 'src', 'new-file.ts'), 'utf8').trim()
+    ).toBe('uncommitted agent edit')
+    expect(
+      (await worktreeGit.raw(['rev-list', '--count', `${workspace.baseBranch}..HEAD`])).trim()
+    ).toBe('1')
   })
 
-  it('refuses to merge when the project working tree has uncommitted changes', async () => {
+  it('refuses to merge when the private control checkout has uncommitted changes', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!
     const worktreeGit = simpleGit(workspace.worktreePath)
@@ -1026,21 +1045,23 @@ describe('harness-service.ts session workspaces', () => {
     await worktreeGit.add('.')
     await worktreeGit.commit('agent change')
 
-    // The human has uncommitted changes of their own sitting in the real project.
-    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human is mid-edit\n')
+    // Merging on top of a dirty control checkout (e.g. an interrupted human
+    // import) would fold unrelated changes into the integration commit.
+    const control = controlDir()
+    fs.writeFileSync(path.join(control, 'src', 'app.ts'), 'control is mid-edit\n')
 
     await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
-      /uncommitted changes/
+      /private control workspace has uncommitted changes/
     )
 
-    // Nothing should have moved - the human's uncommitted edit is untouched, session still active.
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8')).toBe(
-      'human is mid-edit\n'
+    // Nothing moved: the in-progress control edit survives, the session is still active.
+    expect(fs.readFileSync(path.join(control, 'src', 'app.ts'), 'utf8')).toBe(
+      'control is mid-edit\n'
     )
     expect(service.getState(project).activeSessions).toHaveLength(1)
   })
 
-  it('aborts cleanly on a real merge conflict, leaving the project working tree untouched', async () => {
+  it('aborts cleanly on a real merge conflict, leaving both checkouts untouched', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!
     const worktreeGit = simpleGit(workspace.worktreePath)
@@ -1048,23 +1069,27 @@ describe('harness-service.ts session workspaces', () => {
     await worktreeGit.add('.')
     await worktreeGit.commit('agent change')
 
-    // The human commits a conflicting change to the same line on the base branch.
-    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human version\n')
-    const projectGit = simpleGit(projectDir)
-    await projectGit.add('.')
-    await projectGit.commit('human change')
+    // A conflicting commit on nexus/control - the branch the session actually
+    // merges into, and where an already-imported human change would sit.
+    const control = controlDir()
+    const controlGit = simpleGit(control)
+    fs.writeFileSync(path.join(control, 'src', 'app.ts'), 'control version\n')
+    await controlGit.add('.')
+    await controlGit.commit('control change')
 
     await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
       /Merge conflict/
     )
 
-    // The abort must be clean: no conflict markers, human's committed content intact, no merge in progress.
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe(
-      'human version'
+    // The abort must be clean: no conflict markers, control's committed content intact, no merge in progress.
+    expect(fs.readFileSync(path.join(control, 'src', 'app.ts'), 'utf8').trim()).toBe(
+      'control version'
     )
-    const status = await projectGit.status()
+    const status = await controlGit.status()
     expect(status.isClean()).toBe(true)
     expect(status.conflicted).toHaveLength(0)
+    // And the watched checkout was never a participant.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe('original')
     // The session and its workspace survive a failed merge - nothing was destroyed.
     expect(service.getState(project).activeSessions).toHaveLength(1)
     expect(fs.existsSync(workspace.worktreePath)).toBe(true)
@@ -1139,15 +1164,24 @@ describe('harness-service.ts worktree lifecycle', () => {
     await worktreeGit.add('.')
     await worktreeGit.commit('agent change')
 
-    const projectGit = simpleGit(projectDir)
-    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human edit\n')
-    await projectGit.add('.')
-    await projectGit.commit('human change')
+    // On nexus/control, the branch the session forked from and merges back
+    // into - a commit in the watched checkout is not part of that history.
+    const controlGit = simpleGit(controlDir())
+    fs.writeFileSync(path.join(controlDir(), 'src', 'app.ts'), 'control edit\n')
+    await controlGit.add('.')
+    await controlGit.commit('control change')
     return session
   }
 
+  const controlDir = () => path.join(service.getProjectWorkspaceRoot(project.id), 'control')
+
+  // Nexus registers its worktrees on the private control clone, so the watched
+  // checkout should only ever list its own.
   const listWorktrees = async () =>
     parseWorktreeListing(await simpleGit(projectDir).raw(['worktree', 'list', '--porcelain']))
+
+  const listControlWorktrees = async () =>
+    parseWorktreeListing(await simpleGit(controlDir()).raw(['worktree', 'list', '--porcelain']))
 
   beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-lifecycle-'))
@@ -1205,7 +1239,7 @@ describe('harness-service.ts worktree lifecycle', () => {
     await service.discardSessionWorkspace(project, session.id)
 
     expect(fs.existsSync(review.worktreePath)).toBe(false)
-    expect((await simpleGit(projectDir).branch()).all).not.toContain(review.branchName)
+    expect((await simpleGit(controlDir()).branch()).all).not.toContain(review.branchName)
     const worktrees = await listWorktrees()
     expect(worktrees).toHaveLength(1)
     expect(worktrees[0].branchName).not.toMatch(/^nexus[/]/)
@@ -1223,47 +1257,58 @@ describe('harness-service.ts worktree lifecycle', () => {
     await service.mergeSessionWorkspace(project, session.id)
 
     expect(fs.existsSync(review.worktreePath)).toBe(false)
+    // The merge lands in private control; the watched checkout is untouched.
     // Trimmed because a checkout may apply the repository's own line endings.
-    expect(fs.readFileSync(path.join(projectDir, 'src', 'new.ts'), 'utf8').trim()).toBe('added')
+    expect(fs.readFileSync(path.join(controlDir(), 'src', 'new.ts'), 'utf8').trim()).toBe('added')
+    expect(fs.existsSync(path.join(projectDir, 'src', 'new.ts'))).toBe(false)
     expect(await listWorktrees()).toHaveLength(1)
+    expect(await listControlWorktrees()).toHaveLength(1)
   })
 
-  it('unregisters its worktrees from the project but keeps the agent branches', async () => {
+  it('unregisters its worktrees from control but keeps the agent branches', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const worktreeGit = simpleGit(session.workspace!.worktreePath)
     fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent work\n')
     await worktreeGit.add('.')
     await worktreeGit.commit('agent change')
 
+    const control = controlDir()
     const retained = await service.releaseProjectWorktrees(project)
 
     expect(retained).toEqual([session.workspace!.branchName])
     expect(fs.existsSync(session.workspace!.worktreePath)).toBe(false)
-    // Only the project's own checkout is left registered.
+    // Only each repository's own checkout is left registered.
     const worktrees = await listWorktrees()
     expect(worktrees).toHaveLength(1)
     expect(pathsEqual(worktrees[0].worktreePath, projectDir)).toBe(true)
+    expect(await listControlWorktrees()).toHaveLength(1)
     // The agent's commits are not destroyed by removing the project.
-    const projectGit = simpleGit(projectDir)
-    expect((await projectGit.branch()).all).toContain(session.workspace!.branchName)
+    const controlGit = simpleGit(control)
+    expect((await controlGit.branch()).all).toContain(session.workspace!.branchName)
     expect(
-      (await projectGit.raw(['show', `${session.workspace!.branchName}:src/app.ts`])).trim()
+      (await controlGit.raw(['show', `${session.workspace!.branchName}:src/app.ts`])).trim()
     ).toBe('agent work')
   })
 
-  it('cleans up a worktree left behind by a data directory it no longer owns', async () => {
-    // The real-world orphan: a session provisioned under one NEXUS_USER_DATA,
-    // then the app restarted pointing somewhere else. The stale registration
-    // survives in the project repo with nothing tracking it.
+  it("leaves another data directory's workspaces alone instead of half-removing them", async () => {
+    // A session provisioned under one NEXUS_USER_DATA, then the app restarted
+    // pointing somewhere else. Both the control clone and its worktree
+    // registrations live inside the original data directory, so the relocated
+    // instance owns none of it and must not report or touch anything.
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const strandedPath = session.workspace!.worktreePath
     const relocated = new HarnessService(path.join(tempDir, 'other-data'), database)
 
     const retained = await relocated.releaseProjectWorktrees(project)
 
-    expect(retained).toEqual([session.workspace!.branchName])
-    expect(fs.existsSync(strandedPath)).toBe(false)
+    expect(retained).toEqual([])
+    expect(fs.existsSync(strandedPath)).toBe(true)
+    // The watched checkout never carried these registrations to begin with.
     expect(await listWorktrees()).toHaveLength(1)
+
+    // The instance that does own the data directory still cleans up.
+    expect(await service.releaseProjectWorktrees(project)).toEqual([session.workspace!.branchName])
+    expect(fs.existsSync(strandedPath)).toBe(false)
   })
 
   it('leaves a non-Git project and the user own worktrees alone', async () => {

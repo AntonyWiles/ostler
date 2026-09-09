@@ -187,7 +187,7 @@ describe('opencode-runner-service.ts', () => {
     const prompt = JSON.parse(String(messageRequest?.[1]?.body)) as {
       parts: Array<{ text: string }>
     }
-    expect(prompt.parts[0].text).toContain('concise completion report')
+    expect(prompt.parts[0].text).toContain('nexus_complete_task')
 
     // The turn-long POST must carry a dispatcher with the header/body timeouts
     // disabled. undici's 300s headersTimeout default otherwise overrides
@@ -195,10 +195,11 @@ describe('opencode-runner-service.ts', () => {
     // observed live, mid-edit, before the agent could commit.
     const messageInit = messageRequest?.[1] as (RequestInit & { dispatcher?: unknown }) | undefined
     expect(messageInit?.dispatcher).toBeDefined()
-    expect(prompt.parts[0].text).toContain('tools or commands you actually ran')
-    expect(prompt.parts[0].text).toContain('files/code changed')
-    expect(prompt.parts[0].text).toContain('No code changes')
-    expect(prompt.parts[0].text).toContain('verification run')
+    // The report is structured now: it arrives through the nexus_complete_task
+    // tool, so the prompt names the tool and its required fields rather than
+    // asking for prose sections in the final message.
+    expect(prompt.parts[0].text).toContain('changed files, verification, and blockers')
+    expect(prompt.parts[0].text).toContain('nexus_ask_question')
 
     // Verify injected plugin and tool files in slot
     const slotPath = session.workspace!.worktreePath

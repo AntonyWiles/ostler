@@ -486,7 +486,9 @@ describe('automation-http-server.ts task queue routes', () => {
       answer: '   '
     })
 
-    expect(response.status).toBe(500)
+    // A blank answer is a bad request, not a server fault: the route catch
+    // maps every thrown validation error to 400.
+    expect(response.status).toBe(400)
     expect(harness.getState(project).questions[0].status).toBe('pending')
   })
 
