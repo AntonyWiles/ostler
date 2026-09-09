@@ -13,11 +13,12 @@ export class PlanningWorkflowService {
    * this the two disagreed and the Queue button offered work the main process
    * then refused. Wired in main.ts; absent in tests and headless callers.
    */
-  private harnessWorkComplete: ((projectId: string, harnessTaskId: string) => boolean) | null =
-    null
+  private harnessWorkComplete:
+    | ((projectId: string, harnessTaskId: string, sessionId?: string) => boolean)
+    | null = null
 
   setHarnessCompletionResolver(
-    resolver: ((projectId: string, harnessTaskId: string) => boolean) | null
+    resolver: ((projectId: string, harnessTaskId: string, sessionId?: string) => boolean) | null
   ): void {
     this.harnessWorkComplete = resolver
   }
@@ -31,7 +32,11 @@ export class PlanningWorkflowService {
    * a deleted or cross-project id used to block its dependents forever with an
    * error naming dependencies the board could not even show.
    */
-  private unsatisfiedDependencyIds(projectId: string, item: PlanningWorkItem): string[] {
+  private unsatisfiedDependencyIds(
+    projectId: string,
+    item: PlanningWorkItem,
+    sessionId?: string
+  ): string[] {
     if (item.dependencyIds.length === 0) return []
     const items = new Map(
       this.planning.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
@@ -45,7 +50,7 @@ export class PlanningWorkflowService {
       if (dependency.status === 'done') return false
       if (
         dependency.linkedHarnessTaskId &&
-        this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId)
+        this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId, sessionId)
       ) {
         return false
       }
@@ -142,12 +147,20 @@ export class PlanningWorkflowService {
     return this.planning.compareAndSetHarnessTaskId(item.id, null, uuidv4())
   }
 
-  /** How many of this item's dependencies are still in the way. */
-  unmetDependencyCount(projectId: string, workItemId: string): number {
+  /**
+   * How many of this item's dependencies are still in the way.
+   *
+   * A dependency is cleared once its work is merged, because a fresh session's
+   * worktree is cut from nexus/control and cannot see a sibling's unmerged
+   * branch. `sessionId` is the exception that makes chaining fast: work this
+   * same session finished is already in its workspace, merged or not, so
+   * auto-continuation never waits on itself.
+   */
+  unmetDependencyCount(projectId: string, workItemId: string, sessionId?: string): number {
     try {
       const item = this.planning.getWorkItem(workItemId)
       if (item.projectId !== projectId) return 0
-      return this.unsatisfiedDependencyIds(projectId, item).length
+      return this.unsatisfiedDependencyIds(projectId, item, sessionId).length
     } catch {
       return 0
     }

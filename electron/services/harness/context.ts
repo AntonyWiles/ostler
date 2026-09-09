@@ -42,10 +42,18 @@ export interface HarnessContext {
    * answer for the embedded runner, an external agent claiming over HTTP, and
    * auto-continuation. Always true for a task with no planning work behind it.
    */
-  isTaskDispatchable(projectId: string, planningWorkItemId: string | null): boolean
+  isTaskDispatchable(
+    projectId: string,
+    planningWorkItemId: string | null,
+    sessionId?: string
+  ): boolean
 
   /** How many planning dependencies still stand between a queued task and an agent. */
-  unmetDependencyCount(projectId: string, planningWorkItemId: string | null): number
+  unmetDependencyCount(
+    projectId: string,
+    planningWorkItemId: string | null,
+    sessionId?: string
+  ): number
 
   projectDir(projectId: string): string
   snapshotPath(projectId: string, snapshotId: string): string
@@ -93,26 +101,38 @@ export class HarnessContextImpl implements HarnessContext {
     fs.mkdirSync(this.root, { recursive: true })
   }
 
-  private unmetFn: ((projectId: string, planningWorkItemId: string) => number) | null = null
+  private unmetFn:
+    | ((projectId: string, planningWorkItemId: string, sessionId?: string) => number)
+    | null = null
 
   setDispatchableResolver(
-    resolver: ((projectId: string, planningWorkItemId: string) => number) | null
+    resolver:
+      | ((projectId: string, planningWorkItemId: string, sessionId?: string) => number)
+      | null
   ): void {
     this.unmetFn = resolver
   }
 
-  unmetDependencyCount(projectId: string, planningWorkItemId: string | null): number {
+  unmetDependencyCount(
+    projectId: string,
+    planningWorkItemId: string | null,
+    sessionId?: string
+  ): number {
     if (!planningWorkItemId || !this.unmetFn) return 0
     try {
-      return this.unmetFn(projectId, planningWorkItemId)
+      return this.unmetFn(projectId, planningWorkItemId, sessionId)
     } catch {
       // A planning lookup that fails must not strand the queue.
       return 0
     }
   }
 
-  isTaskDispatchable(projectId: string, planningWorkItemId: string | null): boolean {
-    return this.unmetDependencyCount(projectId, planningWorkItemId) === 0
+  isTaskDispatchable(
+    projectId: string,
+    planningWorkItemId: string | null,
+    sessionId?: string
+  ): boolean {
+    return this.unmetDependencyCount(projectId, planningWorkItemId, sessionId) === 0
   }
 
   getState(project: WatchedProject): HarnessProjectState {

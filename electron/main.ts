@@ -485,9 +485,9 @@ app.whenReady().then(async () => {
   // planning row only reaches 'done' when a human moves it. Teaching planning
   // the same rule stops the Queue button from offering work that the main
   // process then rejected for "incomplete" dependencies.
-  planningService.setHarnessCompletionResolver((projectId, harnessTaskId) => {
+  planningService.setHarnessCompletionResolver((projectId, harnessTaskId, sessionId) => {
     try {
-      return harnessService.isTaskWorkComplete(getProject(projectId), harnessTaskId)
+      return harnessService.isTaskWorkComplete(getProject(projectId), harnessTaskId, sessionId)
     } catch {
       return false
     }
@@ -496,8 +496,8 @@ app.whenReady().then(async () => {
   // dependencies a queued task is still waiting on, so work can be queued long
   // before it can run and is released the moment the work ahead of it lands --
   // the same rule for the embedded runner and for an external agent.
-  harnessService.setPlanningDispatchResolver((projectId, planningWorkItemId) =>
-    planningService.unmetDependencyCount(projectId, planningWorkItemId)
+  harnessService.setPlanningDispatchResolver((projectId, planningWorkItemId, sessionId) =>
+    planningService.unmetDependencyCount(projectId, planningWorkItemId, sessionId)
   )
   projectRemovalService = new ProjectRemovalService(
     databasePath,

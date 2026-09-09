@@ -307,7 +307,9 @@ export function completeSessionWithAutoContinuation(
             !task.reservedBy &&
             !task.hold &&
             task.autoContinue &&
-            ctx.isTaskDispatchable(project.id, task.planningWorkItemId)
+            // Same session, same workspace: work it just finished counts as
+            // available to the next task even before that branch is merged.
+            ctx.isTaskDispatchable(project.id, task.planningWorkItemId, sessionId)
         )
       : undefined
     if (nextTask) {

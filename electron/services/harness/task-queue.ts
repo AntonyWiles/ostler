@@ -120,7 +120,10 @@ export function updateTask(
       }
       // An external agent claiming over HTTP is held to the same rule as the
       // embedded runner: queued is not the same as runnable.
-      if (updated.claimedBy !== sessionId && !ctx.isTaskDispatchable(project.id, updated.planningWorkItemId)) {
+      if (
+        updated.claimedBy !== sessionId &&
+        !ctx.isTaskDispatchable(project.id, updated.planningWorkItemId, sessionId)
+      ) {
         throw new Error('This task is still waiting on its dependencies')
       }
       updated.status = 'claimed'

@@ -418,7 +418,7 @@ export class PlanningService {
 
   /** Lets the main process teach planning when an agent has finished a task. */
   setHarnessCompletionResolver(
-    resolver: ((projectId: string, harnessTaskId: string) => boolean) | null
+    resolver: ((projectId: string, harnessTaskId: string, sessionId?: string) => boolean) | null
   ): void {
     this.workflows.setHarnessCompletionResolver(resolver)
   }
@@ -436,8 +436,8 @@ export class PlanningService {
   }
 
   /** How many of this item's dependencies are still in the way. */
-  unmetDependencyCount(projectId: string, workItemId: string): number {
-    return this.workflows.unmetDependencyCount(projectId, workItemId)
+  unmetDependencyCount(projectId: string, workItemId: string, sessionId?: string): number {
+    return this.workflows.unmetDependencyCount(projectId, workItemId, sessionId)
   }
 
   clearHarnessHandoff(
