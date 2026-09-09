@@ -213,7 +213,7 @@ export function PlanningCard({
           <button
             type="button"
             className="nexus-planning-queue-button"
-            disabled={ws.busy || !ws.dependenciesComplete(item)}
+            disabled={ws.busy || !ws.isQueueable(item)}
             title={
               ws.dependenciesComplete(item)
                 ? 'Create one linked harness task'

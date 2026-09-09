@@ -467,6 +467,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const dependenciesComplete = (item: PlanningWorkItem) => unmetDependencies(item).length === 0
 
+  /** The one rule behind both the card's Queue button and the bulk queue action. */
+  const isQueueable = (item: PlanningWorkItem): boolean =>
+    projectedStatus(item) === 'ready' && !item.linkedHarnessTaskId && dependenciesComplete(item)
+
   /**
    * The dependencies still standing between this item and being startable.
    * Board cards report the count and name them on hover, rather than the old
@@ -920,6 +924,43 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       if (harnessResult.ok) setHarnessState(harnessResult.value)
     } catch (queueError) {
       setError(queueError instanceof Error ? queueError.message : 'Failed to queue work item')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /**
+   * Queues a whole selection in one call. The main process orders the work
+   * dependencies-first and reports what it skipped, so a partial result is
+   * stated rather than looking like nothing happened.
+   */
+  const queueWorkItems = async (workItemIds: string[]) => {
+    if (workItemIds.length === 0 || !projectId) return null
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await window.nexusAPI.queuePlanningWorkItems(projectId, workItemIds)
+      assertResult(result)
+      const queuedById = new Map(
+        result.value.queued.map((handoff) => [handoff.workItem.id, handoff.workItem])
+      )
+      setWorkItems((current) =>
+        current.map((candidate) => queuedById.get(candidate.id) ?? candidate)
+      )
+      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
+      if (result.value.skipped.length > 0) {
+        const [first] = result.value.skipped
+        setError(
+          result.value.skipped.length === 1
+            ? `Skipped "${first.title}": ${first.reason}`
+            : `Queued ${result.value.queued.length}. Skipped ${result.value.skipped.length}, starting with "${first.title}": ${first.reason}`
+        )
+      }
+      return result.value
+    } catch (queueError) {
+      setError(queueError instanceof Error ? queueError.message : 'Failed to queue work items')
+      return null
     } finally {
       setBusy(false)
     }
@@ -1557,10 +1598,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setTimeout(() => setHandoffCopied(false), 2000)
   }
 
-  const readyNow = workItems.filter(
-    (item) =>
-      projectedStatus(item) === 'ready' && !item.linkedHarnessTaskId && dependenciesComplete(item)
-  )
+  const readyNow = workItems.filter((item) => isQueueable(item))
   const blockedNow = workItems.filter((item) => projectedStatus(item) === 'blocked')
   const pendingQuestions =
     harnessState?.questions.filter((question) => question.status === 'pending') ?? []
@@ -1828,6 +1866,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     bulkUpdateWorkItems,
     saveWorkItem,
     queueWorkItem,
+    queueWorkItems,
+    isQueueable,
     deleteWorkItem,
     assignWorkItemMilestone,
     setGoalStatus,

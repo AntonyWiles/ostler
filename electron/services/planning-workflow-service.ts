@@ -6,6 +6,79 @@ import type { PlanningService } from './planning-service'
 export class PlanningWorkflowService {
   constructor(private readonly planning: PlanningService) {}
 
+  /**
+   * Resolves whether a linked harness task has already finished its work. The
+   * board treats such an item as done the moment its task completes, but the
+   * planning row only reaches 'done' when someone moves it there -- so without
+   * this the two disagreed and the Queue button offered work the main process
+   * then refused. Wired in main.ts; absent in tests and headless callers.
+   */
+  private harnessWorkComplete: ((projectId: string, harnessTaskId: string) => boolean) | null =
+    null
+
+  setHarnessCompletionResolver(
+    resolver: ((projectId: string, harnessTaskId: string) => boolean) | null
+  ): void {
+    this.harnessWorkComplete = resolver
+  }
+
+  /**
+   * The single answer to "is this dependency still in the way?", shared by the
+   * dispatch check and the handoff so they can never disagree again.
+   *
+   * A dependency counts as satisfied when its planning row is done, when its
+   * agent has finished the work, or when the dependency no longer exists --
+   * a deleted or cross-project id used to block its dependents forever with an
+   * error naming dependencies the board could not even show.
+   */
+  private unsatisfiedDependencyIds(projectId: string, item: PlanningWorkItem): string[] {
+    if (item.dependencyIds.length === 0) return []
+    const items = new Map(
+      this.planning.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
+    )
+    return item.dependencyIds.filter((dependencyId) => {
+      const dependency = items.get(dependencyId)
+      if (!dependency) return false
+      if (dependency.status === 'done') return false
+      if (
+        dependency.linkedHarnessTaskId &&
+        this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId)
+      ) {
+        return false
+      }
+      return true
+    })
+  }
+
+  /** Ready work whose dependencies are all satisfied, in dependency-first order. */
+  dispatchableWorkItems(projectId: string, workItemIds: string[]): PlanningWorkItem[] {
+    const requested = new Set(workItemIds)
+    const items = this.planning.listWorkItems(projectId).filter((item) => requested.has(item.id))
+    const byId = new Map(items.map((item) => [item.id, item]))
+    const eligible = items.filter(
+      (item) =>
+        !item.linkedHarnessTaskId && this.isWorkItemEligibleForDispatch(projectId, item.id)
+    )
+    // Depth-first over the selection's own edges so a dependency is always
+    // queued ahead of the work that relies on it.
+    const ordered: PlanningWorkItem[] = []
+    const seen = new Set<string>()
+    const visit = (item: PlanningWorkItem, path: Set<string>): void => {
+      if (seen.has(item.id) || path.has(item.id)) return
+      path.add(item.id)
+      for (const dependencyId of item.dependencyIds) {
+        const dependency = byId.get(dependencyId)
+        if (dependency) visit(dependency, path)
+      }
+      path.delete(item.id)
+      if (seen.has(item.id)) return
+      seen.add(item.id)
+      if (eligible.includes(item)) ordered.push(item)
+    }
+    for (const item of eligible) visit(item, new Set())
+    return ordered
+  }
+
   isWorkItemEligibleForDispatch(projectId: string, workItemId: string): boolean {
     try {
       const item = this.planning.getWorkItem(workItemId)
@@ -14,9 +87,7 @@ export class PlanningWorkflowService {
       const items = new Map(
         this.planning.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
       )
-      if (item.dependencyIds.some((dependencyId) => items.get(dependencyId)?.status !== 'done')) {
-        return false
-      }
+      if (this.unsatisfiedDependencyIds(projectId, item).length > 0) return false
       if (
         this.planning
           .listBlockersForWorkItem(workItemId)
@@ -36,10 +107,8 @@ export class PlanningWorkflowService {
       throw new Error('Planning work item belongs to another project')
     if (item.linkedHarnessTaskId) return item
     if (item.status !== 'ready') throw new Error('Only Ready work can be queued for an agent')
-    const items = new Map(
-      this.planning.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
-    )
-    if (item.dependencyIds.some((dependencyId) => items.get(dependencyId)?.status !== 'done')) {
+    const unsatisfied = this.unsatisfiedDependencyIds(projectId, item)
+    if (unsatisfied.length > 0) {
       throw new Error('Complete all dependencies before queuing this work for an agent')
     }
     return this.planning.compareAndSetHarnessTaskId(item.id, null, uuidv4())

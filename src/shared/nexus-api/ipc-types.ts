@@ -53,6 +53,7 @@ import type {
   HarnessTaskPlanningUpdate,
   PlanningBlocker,
   PlanningBlockerWithWorkItem,
+  PlanningBulkQueueResult,
   PlanningDecision,
   PlanningAggregateMetrics,
   PlanningStatusTransition,
@@ -206,6 +207,7 @@ export const IPC_CHANNELS = {
   UPDATE_PLANNING_BOARD_PRESET: 'nexus:update-planning-board-preset',
   DELETE_PLANNING_BOARD_PRESET: 'nexus:delete-planning-board-preset',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
+  QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
   GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
@@ -545,6 +547,14 @@ export interface NexusAPI {
     projectId: string,
     workItemId: string
   ): Promise<Result<PlanningHarnessHandoff>>
+  /**
+   * Queues a whole selection in dependency order, skipping what is not yet
+   * dispatchable, and reports both halves so the board can say what it did.
+   */
+  queuePlanningWorkItems(
+    projectId: string,
+    workItemIds: string[]
+  ): Promise<Result<PlanningBulkQueueResult>>
   getPlanningAgentHandoff(projectId: string, workItemId: string): Promise<Result<string>>
   breakDownPlanningGoal(projectId: string, goalId: string): Promise<Result<AIPlanningDraft>>
   approveAIPlanningDraft(

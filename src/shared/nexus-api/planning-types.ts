@@ -298,6 +298,16 @@ export interface PlanningHarnessHandoff {
   task: HarnessTask
 }
 
+/**
+ * Result of queuing a selection at once. `skipped` is the honest half: work the
+ * board offered but that was not dispatchable, each with the reason, so a
+ * partial success never looks like a silent failure.
+ */
+export interface PlanningBulkQueueResult {
+  queued: PlanningHarnessHandoff[]
+  skipped: { workItemId: string; title: string; reason: string }[]
+}
+
 /** Result of a human queue-management action that may also update linked planning work. */
 export interface HarnessTaskPlanningUpdate {
   task: HarnessTask

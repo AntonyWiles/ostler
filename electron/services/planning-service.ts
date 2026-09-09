@@ -408,12 +408,24 @@ export class PlanningService {
    * Checks whether a planning work item is eligible for automatic agent dispatch:
    * 1. Work item belongs to the requested project
    * 2. Status is 'ready' or 'active' (not 'blocked', 'backlog', or 'done')
-   * 3. All dependencies are in 'done' status
+   * 3. Every dependency is satisfied: done, finished by its agent, or gone
    * 4. No open `planning_blockers` row is attached to it
    * 5. It has no child work items — container/parent plan nodes are never directly dispatched
    */
   isWorkItemEligibleForDispatch(projectId: string, workItemId: string): boolean {
     return this.workflows.isWorkItemEligibleForDispatch(projectId, workItemId)
+  }
+
+  /** Lets the main process teach planning when an agent has finished a task. */
+  setHarnessCompletionResolver(
+    resolver: ((projectId: string, harnessTaskId: string) => boolean) | null
+  ): void {
+    this.workflows.setHarnessCompletionResolver(resolver)
+  }
+
+  /** The dispatchable subset of a selection, ordered dependencies-first. */
+  dispatchableWorkItems(projectId: string, workItemIds: string[]): PlanningWorkItem[] {
+    return this.workflows.dispatchableWorkItems(projectId, workItemIds)
   }
   prepareHarnessHandoff(projectId: string, workItemId: string): PlanningWorkItem {
     return this.workflows.prepareHarnessHandoff(projectId, workItemId)

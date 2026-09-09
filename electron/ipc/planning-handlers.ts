@@ -9,6 +9,7 @@ import type {
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   HarnessTask,
+  PlanningHarnessHandoff,
   PlanningWorkItem,
   PlanningWorkItemStatus,
   UpdatePlanningBoardPresetInput,
@@ -268,6 +269,51 @@ export function registerPlanningHandlers({
       const result = queueWorkItemForHarness(project, workItemId)
       notifyHarnessState(project)
       return result
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS,
+    async (_event, projectId: string, workItemIds: string[]) => {
+      const project = getProject(projectId)
+      const requested = Array.isArray(workItemIds) ? [...new Set(workItemIds)] : []
+      // Dependencies first, so queue order matches the order the work can
+      // actually run in rather than the order the cards happened to be clicked.
+      const ordered = planningService.dispatchableWorkItems(projectId, requested)
+      const orderedIds = new Set(ordered.map((item) => item.id))
+      const queued: PlanningHarnessHandoff[] = []
+      const skipped: { workItemId: string; title: string; reason: string }[] = []
+      for (const item of ordered) {
+        try {
+          queued.push(queueWorkItemForHarness(project, item.id))
+        } catch (error) {
+          skipped.push({
+            workItemId: item.id,
+            title: item.title,
+            reason: error instanceof Error ? error.message : 'Could not be queued'
+          })
+        }
+      }
+      for (const workItemId of requested) {
+        if (orderedIds.has(workItemId)) continue
+        try {
+          const item = planningService.getWorkItem(workItemId)
+          if (item.projectId !== projectId) continue
+          if (item.linkedHarnessTaskId) continue
+          skipped.push({
+            workItemId,
+            title: item.title,
+            reason:
+              item.status !== 'ready'
+                ? 'Only Ready work can be queued for an agent'
+                : 'Waiting on dependencies, an open blocker, or its own subtasks'
+          })
+        } catch {
+          // A work item that vanished between selection and queueing is not
+          // worth reporting as a failure.
+        }
+      }
+      notifyHarnessState(project)
+      return { queued, skipped }
     }
   )
   handleIpc(

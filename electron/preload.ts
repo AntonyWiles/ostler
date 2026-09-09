@@ -239,6 +239,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_BOARD_PRESET, presetId),
   queuePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
+  queuePlanningWorkItems: (projectId, workItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, projectId, workItemIds),
   getPlanningAgentHandoff: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF, projectId, workItemId),
   breakDownPlanningGoal: (projectId, goalId) =>

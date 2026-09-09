@@ -80,8 +80,28 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
   const [bulkValue, setBulkValue] = useState('')
   const toggleSelected = (id: string, checked: boolean) =>
     setSelectedIds((current) =>
-      checked ? [...current, id] : current.filter((candidate) => candidate !== id)
+      checked ? [...new Set([...current, id])] : current.filter((candidate) => candidate !== id)
     )
+  /**
+   * One control per column rather than a checkbox per card: selecting the whole
+   * of Ready was the common intent and it used to mean eighteen clicks.
+   */
+  const toggleColumnSelected = (columnItems: PlanningWorkItem[], select: boolean) => {
+    const ids = new Set(columnItems.map((item) => item.id))
+    setSelectedIds((current) =>
+      select
+        ? [...new Set([...current, ...ids])]
+        : current.filter((candidate) => !ids.has(candidate))
+    )
+  }
+  const queueableSelectionCount = selectedIds.filter((id) => {
+    const item = ws.workItems.find((candidate) => candidate.id === id)
+    return item ? ws.isQueueable(item) : false
+  }).length
+  const queueSelection = async () => {
+    const result = await ws.queueWorkItems(selectedIds)
+    if (result) setSelectedIds([])
+  }
   const applyBulk = async () => {
     if (!bulkAction || !bulkValue) return
     const updates =
@@ -261,6 +281,17 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             >
               Apply
             </button>
+            {queueableSelectionCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={ws.busy}
+                title="Queue every selected Ready item whose dependencies are met, dependencies first"
+                onClick={() => void queueSelection()}
+              >
+                Queue {queueableSelectionCount} for agents
+              </button>
+            )}
           </div>
         )}
         <label className="nexus-planning-board-search">
@@ -450,6 +481,29 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
                     <h2>{column.label}</h2>
                     <div className="nexus-planning-column-controls">
                       <ColumnWipControl status={column.status} count={items.length} ws={ws} />
+                      {items.length > 0 && (
+                        <button
+                          type="button"
+                          aria-label={
+                            items.every((item) => selectedIds.includes(item.id))
+                              ? `Deselect all in ${column.label}`
+                              : `Select all in ${column.label}`
+                          }
+                          title={
+                            items.every((item) => selectedIds.includes(item.id))
+                              ? `Deselect all ${items.length} in ${column.label}`
+                              : `Select all ${items.length} in ${column.label}`
+                          }
+                          onClick={() =>
+                            toggleColumnSelected(
+                              items,
+                              !items.every((item) => selectedIds.includes(item.id))
+                            )
+                          }
+                        >
+                          {items.every((item) => selectedIds.includes(item.id)) ? '☑' : '☐'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={`Add work to ${column.label}`}

@@ -480,6 +480,21 @@ app.whenReady().then(async () => {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  // The board calls a dependency done as soon as its agent finishes, while the
+  // planning row only reaches 'done' when a human moves it. Teaching planning
+  // the same rule stops the Queue button from offering work that the main
+  // process then rejected for "incomplete" dependencies.
+  planningService.setHarnessCompletionResolver((projectId, harnessTaskId) => {
+    try {
+      const project = getProject(projectId)
+      const state = harnessService.getState(project)
+      const task = state.taskQueue.find((candidate) => candidate.id === harnessTaskId)
+      if (task?.status !== 'complete') return false
+      return !state.reviewSessions.some((session) => session.id === task.claimedBy)
+    } catch {
+      return false
+    }
+  })
   projectRemovalService = new ProjectRemovalService(
     databasePath,
     dataDir,
