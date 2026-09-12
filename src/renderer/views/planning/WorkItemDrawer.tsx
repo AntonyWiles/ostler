@@ -393,7 +393,9 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     className="btn btn-primary"
                     onClick={() => void ws.copyAgentHandoff(selectedWorkItem)}
                   >
-                    {ws.handoffCopied ? 'Copied' : 'Copy prompt + token'}
+                    {ws.handoffCopiedId === selectedWorkItem.id
+                      ? 'Copied'
+                      : 'Copy prompt + token'}
                   </button>
                 </div>
               )}

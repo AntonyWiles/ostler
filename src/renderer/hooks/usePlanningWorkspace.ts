@@ -107,8 +107,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setSessionDiff,
     sessionDiffLoading,
     setSessionDiffLoading,
-    handoffCopied,
-    setHandoffCopied,
+    handoffCopiedId,
+    setHandoffCopiedId,
     openBlockers,
     setOpenBlockers
   } = harness
@@ -236,37 +236,58 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   } = mutations
 
   /**
+   * Which record the running mutation is acting on, when it acts on one.
+   * `busy` is workspace-wide, and the board and the goal list render the same
+   * control once per record, so reading `busy` alone made every card say
+   * "Starting..." because one of them was.
+   */
+  const [busySubject, setBusySubject] = useState<string | null>(null)
+
+  /**
    * The shape every mutating action on this workspace shares: raise a busy
    * flag, clear the last error, run the call, and turn any failure into text
    * the board can show -- `fallback` when the failure carries no message of
    * its own. `onFailure` runs before that message is shown, for the actions
-   * that update the board optimistically and have to roll it back.
+   * that update the board optimistically and have to roll it back; `subject`
+   * names the record being acted on, for controls rendered once per record.
    *
    * Returns the action's value, or undefined when it threw, so a caller that
    * reports success to its own caller can end with `?? false` / `?? null`.
    */
   const runWith =
-    (setFlag: (value: boolean) => void) =>
+    (setFlag: (value: boolean) => void, tracksSubject = false) =>
     async <T>(
       fallback: string,
       action: () => Promise<T>,
-      onFailure?: () => void
+      options: { onFailure?: () => void; subject?: string } = {}
     ): Promise<T | undefined> => {
       setFlag(true)
+      if (tracksSubject) setBusySubject(options.subject ?? null)
       setError(null)
       try {
         return await action()
       } catch (actionError) {
-        onFailure?.()
+        options.onFailure?.()
         setError(actionError instanceof Error ? actionError.message : fallback)
         return undefined
       } finally {
         setFlag(false)
+        // Only the runner that owns `busy` owns the subject, so a long-running
+        // improve call finishing cannot clear the label off a card that a
+        // different action is still working on.
+        if (tracksSubject) setBusySubject(null)
       }
     }
-  const runBusy = runWith(setBusy)
+  const runBusy = runWith(setBusy, true)
   /** The AI "improve" calls run long, so they spin a flag of their own. */
   const runImproving = runWith(setAiImproveBusy)
+
+  /**
+   * True only for the record this mutation was started from. Controls rendered
+   * once per card or per goal ask this instead of `busy`, so the one the user
+   * actually clicked is the one that reports progress.
+   */
+  const isBusyOn = (id: string): boolean => busy && busySubject === id
 
   const openAgentPlanWizard = (goal: PlanningGoal) => setAgentPlanGoal(goal)
   const closeAgentPlanWizard = () => setAgentPlanGoal(null)
@@ -746,12 +767,15 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
         )
       },
-      () =>
-        setWorkItems((current) =>
-          current.map((candidate) =>
-            candidate.id === item.id ? { ...candidate, status: previous } : candidate
+      {
+        subject: item.id,
+        onFailure: () =>
+          setWorkItems((current) =>
+            current.map((candidate) =>
+              candidate.id === item.id ? { ...candidate, status: previous } : candidate
+            )
           )
-        )
+      }
     )
   }
 
@@ -807,14 +831,17 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
         )
       },
-      () =>
-        setWorkItems((current) =>
-          current.map((candidate) =>
-            candidate.id === item.id
-              ? { ...candidate, milestoneId: previousMilestoneId, status: previousStatus }
-              : candidate
+      {
+        subject: item.id,
+        onFailure: () =>
+          setWorkItems((current) =>
+            current.map((candidate) =>
+              candidate.id === item.id
+                ? { ...candidate, milestoneId: previousMilestoneId, status: previousStatus }
+                : candidate
+            )
           )
-        )
+      }
     )
   }
 
@@ -928,17 +955,21 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     // This button is already an explicit human queue action. Using a native
     // confirm dialog made it appear unresponsive when that popup failed to
     // surface on Windows.
-    await runBusy('Failed to queue work item', async () => {
-      const result = await window.nexusAPI.queuePlanningWorkItem(item.projectId, item.id)
-      assertResult(result)
-      setWorkItems((current) =>
-        current.map((candidate) =>
-          candidate.id === result.value.workItem.id ? result.value.workItem : candidate
+    await runBusy(
+      'Failed to queue work item',
+      async () => {
+        const result = await window.nexusAPI.queuePlanningWorkItem(item.projectId, item.id)
+        assertResult(result)
+        setWorkItems((current) =>
+          current.map((candidate) =>
+            candidate.id === result.value.workItem.id ? result.value.workItem : candidate
+          )
         )
-      )
-      const harnessResult = await window.nexusAPI.getHarnessState(item.projectId)
-      if (harnessResult.ok) setHarnessState(harnessResult.value)
-    })
+        const harnessResult = await window.nexusAPI.getHarnessState(item.projectId)
+        if (harnessResult.ok) setHarnessState(harnessResult.value)
+      },
+      { subject: item.id }
+    )
   }
 
   /**
@@ -1040,13 +1071,17 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     })) ?? false
 
   const breakDownGoal = async (goal: PlanningGoal) => {
-    await runBusy('Failed to break down goal', async () => {
-      const result = await window.nexusAPI.breakDownPlanningGoal(goal.projectId, goal.id)
-      assertResult(result)
-      setAiGoalTitle(goal.title)
-      setAiDraft(result.value)
-      setSelectedSuggestions(result.value.suggestions.map((_, index) => index))
-    })
+    await runBusy(
+      'Failed to break down goal',
+      async () => {
+        const result = await window.nexusAPI.breakDownPlanningGoal(goal.projectId, goal.id)
+        assertResult(result)
+        setAiGoalTitle(goal.title)
+        setAiDraft(result.value)
+        setSelectedSuggestions(result.value.suggestions.map((_, index) => index))
+      },
+      { subject: goal.id }
+    )
   }
 
   const closeAiDraft = () => {
@@ -1432,6 +1467,12 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     })
   }
 
+  /**
+   * One pending reset at a time. Two copies in quick succession used to leave
+   * the first item's timer running, so it cleared the second item's tick early.
+   */
+  const handoffCopyTimer = useRef<number | null>(null)
+
   const copyAgentHandoff = async (item: PlanningWorkItem) => {
     setError(null)
     const result = await window.nexusAPI.getPlanningAgentHandoff(item.projectId, item.id)
@@ -1444,8 +1485,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setError(copied.error)
       return
     }
-    setHandoffCopied(true)
-    setTimeout(() => setHandoffCopied(false), 2000)
+    setHandoffCopiedId(item.id)
+    if (handoffCopyTimer.current !== null) window.clearTimeout(handoffCopyTimer.current)
+    handoffCopyTimer.current = window.setTimeout(() => setHandoffCopiedId(null), 2000)
   }
 
   const readyNow = workItems.filter((item) => isQueueable(item))
@@ -1551,11 +1593,15 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const startWorkItemAgent = async (item: PlanningWorkItem) => {
     const task = harnessTaskFor(item)
     if (!task || !canStartAgent(item)) return
-    await runBusy('Failed to start the agent', async () => {
-      const result = await window.nexusAPI.startHarnessEmbeddedSession(projectId, task.id)
-      if (!result.ok) setError(result.error)
-      else await loadPlanning()
-    })
+    await runBusy(
+      'Failed to start the agent',
+      async () => {
+        const result = await window.nexusAPI.startHarnessEmbeddedSession(projectId, task.id)
+        if (!result.ok) setError(result.error)
+        else await loadPlanning()
+      },
+      { subject: item.id }
+    )
   }
 
   const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)
@@ -1645,7 +1691,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     aiWorkItemDraft,
     setAiWorkItemDraft,
     aiImproveBusy,
-    handoffCopied,
+    handoffCopiedId,
+    isBusyOn,
     workItemMenu,
     setWorkItemMenu,
 

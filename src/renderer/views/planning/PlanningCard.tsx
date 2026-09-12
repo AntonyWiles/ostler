@@ -24,6 +24,9 @@ export function PlanningCard({
   const aged = isAgedInColumn(changedAt, Date.now())
   const unmet = ws.unmetDependencies(item)
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
+  // This card's own copy confirmation. Every card renders the handoff glyph,
+  // so a workspace-wide "something was copied" flag ticked all of them.
+  const handoffCopied = ws.handoffCopiedId === item.id
   const overdue =
     item.targetDate !== null &&
     ws.projectedStatus(item) !== 'done' &&
@@ -222,7 +225,7 @@ export function PlanningCard({
             }
             onClick={() => void ws.queueWorkItem(item)}
           >
-            Queue for agent
+            {ws.isBusyOn(item.id) ? 'Queueing…' : 'Queue for agent'}
           </button>
         )}
         {queueWait > 0 && (
@@ -249,7 +252,7 @@ export function PlanningCard({
                 }
                 onClick={() => void ws.startWorkItemAgent(item)}
               >
-                {ws.busy ? 'Starting…' : '▶ Start embedded'}
+                {ws.isBusyOn(item.id) ? 'Starting…' : '▶ Start embedded'}
               </button>
             ) : (
               <span className="nexus-planning-queue-position">{queuePosition} ahead in queue</span>
@@ -257,11 +260,19 @@ export function PlanningCard({
             <button
               type="button"
               className="nexus-planning-handoff-glyph"
-              aria-label={`Copy external agent prompt for ${item.title}`}
-              title="Copy the prompt, harness URL and token for an external agent you run yourself"
+              aria-label={
+                handoffCopied
+                  ? `Copied external agent prompt for ${item.title}`
+                  : `Copy external agent prompt for ${item.title}`
+              }
+              title={
+                handoffCopied
+                  ? 'Copied to the clipboard'
+                  : 'Copy the prompt, harness URL and token for an external agent you run yourself'
+              }
               onClick={() => void ws.copyAgentHandoff(item)}
             >
-              {ws.handoffCopied ? '✓' : '⧉'}
+              {handoffCopied ? '✓' : '⧉'}
             </button>
           </div>
         )}

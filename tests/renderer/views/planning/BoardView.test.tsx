@@ -72,6 +72,8 @@ describe('BoardView WIP limits', () => {
       lastStatusChangeAt: new Map(),
       loading: false,
       busy: false,
+      isBusyOn: () => false,
+      handoffCopiedId: null,
       boardQuery: '',
       setBoardQuery: vi.fn(),
       boardPriority: 'all',

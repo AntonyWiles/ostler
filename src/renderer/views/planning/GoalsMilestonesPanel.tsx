@@ -157,7 +157,7 @@ It leaves the Today panel and moves to Archived, where you can restore or delete
                       disabled={ws.busy}
                       onClick={() => void ws.breakDownGoal(goal)}
                     >
-                      {ws.busy ? 'Working…' : 'Break down with AI…'}
+                      {ws.isBusyOn(goal.id) ? 'Working…' : 'Break down with AI…'}
                     </button>
                     <button
                       type="button"

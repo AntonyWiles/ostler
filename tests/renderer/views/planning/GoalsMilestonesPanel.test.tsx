@@ -11,6 +11,7 @@ describe('GoalsMilestonesPanel', () => {
       goals: [] as PlanningGoal[],
       milestones: [] as PlanningMilestone[],
       busy: false,
+      isBusyOn: () => false,
       setCreateMode: vi.fn(),
       breakDownGoal: vi.fn(),
       setGoalStatus: vi.fn(),

@@ -10,7 +10,12 @@ export function useHarnessWorkspaceActions() {
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [sessionDiff, setSessionDiff] = useState<HarnessSessionDiff | null>(null)
   const [sessionDiffLoading, setSessionDiffLoading] = useState(false)
-  const [handoffCopied, setHandoffCopied] = useState(false)
+  /**
+   * The work item whose agent handoff was just copied, not merely "something
+   * was copied": every board card renders this same control, so a single
+   * boolean ticked the confirmation on all of them at once.
+   */
+  const [handoffCopiedId, setHandoffCopiedId] = useState<string | null>(null)
   /** Open agent-reported blockers for the project, so a board card can say it. */
   const [openBlockers, setOpenBlockers] = useState<PlanningBlockerWithWorkItem[]>([])
 
@@ -21,8 +26,8 @@ export function useHarnessWorkspaceActions() {
     setSessionDiff,
     sessionDiffLoading,
     setSessionDiffLoading,
-    handoffCopied,
-    setHandoffCopied,
+    handoffCopiedId,
+    setHandoffCopiedId,
     openBlockers,
     setOpenBlockers
   }
