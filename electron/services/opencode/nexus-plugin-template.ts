@@ -235,6 +235,16 @@ export default tool({
 }
 
 /** Vendored template for the agent's required structured completion report. */
+/**
+ * Anything quoted inside a generated file goes through JSON.stringify rather
+ * than being hand-quoted in the template literal. `\"` inside a template
+ * literal is consumed by the template literal itself, so the escape never
+ * reaches the file: the emitted tool had bare double quotes inside a
+ * double-quoted string, which is a syntax error. opencode then failed to load
+ * the session's tools and answered every first message with HTTP 500 --
+ * "UnknownError", no detail -- so every embedded agent died before it could do
+ * anything.
+ */
 export function generateNexusCompleteTaskToolTs(
   bridgePort: number,
   bridgeSecret: string,
@@ -249,8 +259,12 @@ export default tool({
   args: {
     summary: { type: "string", description: "Concise summary of the completed work." },
     filesChanged: { type: "array", items: { type: "string" }, description: "Relative project files changed; use an empty list for no code changes." },
-    verification: { type: "string", description: "What you did to check the work (tests, build, manual reasoning), or \"Not run\" with the reason. Do not claim verification you did not perform." },
-    blockers: { type: "string", description: "Remaining blocker, unfinished work, or assumption a human should revisit. Use exactly \"None\" only if there is genuinely nothing outstanding." }
+    verification: { type: "string", description: ${JSON.stringify(
+      'What you did to check the work (tests, build, manual reasoning), or "Not run" with the reason. Do not claim verification you did not perform.'
+    )} },
+    blockers: { type: "string", description: ${JSON.stringify(
+      'Remaining blocker, unfinished work, or assumption a human should revisit. Use exactly "None" only if there is genuinely nothing outstanding.'
+    )} }
   },
   async execute(args) {
     const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};

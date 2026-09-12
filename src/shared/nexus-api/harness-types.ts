@@ -216,6 +216,8 @@ export interface HarnessEmbeddedRuntime {
     | 'idle'
     | 'unreported'
     | 'abandoned'
+    /** The model never answered: no assistant output, no tool calls, nothing ran. */
+    | 'no-response'
     | 'tool_call_rate_exceeded'
     | 'error'
     | 'manual'
@@ -223,6 +225,12 @@ export interface HarnessEmbeddedRuntime {
     | string
   /** How many continuation nudges Nexus sent after the agent went idle without finishing. */
   nudgeCount?: number
+  /**
+   * Whether the model ever produced anything in this session -- assistant text
+   * or a tool call. False means Nexus started opencode and opencode answered,
+   * but the AI behind it never did: a broken connection, not a finished task.
+   */
+  modelResponded?: boolean
   /** Best-effort token usage reported by provider/opencode. */
   usage?: {
     inputTokens?: number
@@ -320,7 +328,22 @@ export interface HarnessTaskReport {
    * - `unreported` - committed work exists, but the agent never reported. Needs a human read.
    * - `abandoned` - went quiet with no commits and no report. Treat the task as not done.
    */
-  outcome?: 'reported' | 'unreported' | 'abandoned'
+  outcome?: 'reported' | 'unreported' | 'abandoned' | 'no-response'
+}
+
+/** Why a human sent an agent's finished work back, and what they asked for next. */
+export interface HarnessTaskRejection {
+  reason: string
+  rejectedAt: string
+  /**
+   * 'retry' puts the task back in the queue for another agent, carrying the
+   * reason; 'rework' cancels the queue entry so a human can revise the work
+   * item first; 'hold' keeps the task queued but held, which reads as Blocked
+   * on the board.
+   */
+  disposition: 'retry' | 'rework' | 'hold'
+  /** The session whose work was rejected. */
+  sessionId: string
 }
 
 export interface HarnessTask {
@@ -338,6 +361,12 @@ export interface HarnessTask {
   autoContinue: boolean
   /** Human-enabled: paused/held task skipped by the automatic dispatcher. */
   hold?: boolean
+  /**
+   * Every time a human rejected an attempt at this task, newest last. Kept on
+   * the task rather than the session so the reason survives the workspace it
+   * came from and reaches whoever picks the work up next.
+   */
+  rejections?: HarnessTaskRejection[]
   /**
    * Planning dependencies still standing between this queued task and an agent.
    * Above zero the task waits in the queue and every claim path refuses it;

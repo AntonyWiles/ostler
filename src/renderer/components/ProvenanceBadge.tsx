@@ -45,7 +45,30 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
     }
   }
 
-  const badgeClass = `badge ${isEmbedded ? 'badge-embedded' : 'badge-external'} ${className}`.trim()
+  // Whether the AI behind this session ever answered is the first thing worth
+  // knowing about an embedded session, and it is not visible anywhere else:
+  // Nexus starting opencode successfully says nothing about the model.
+  const noResponse =
+    isEmbedded &&
+    embeddedRuntime !== undefined &&
+    embeddedRuntime.modelResponded === false &&
+    (embeddedRuntime.stopReason === 'no-response' || embeddedRuntime.stopReason === 'error')
+
+  const badgeClass =
+    `badge ${isEmbedded ? 'badge-embedded' : 'badge-external'} ${noResponse ? 'badge-no-response' : ''} ${className}`.trim()
+
+  if (noResponse) {
+    return (
+      <span
+        className={badgeClass}
+        title={`${tooltip} · The AI never responded: no assistant output and no tool calls. Nothing ran.`}
+        data-provenance={provenance}
+        aria-label="Provenance: Embedded, AI never responded"
+      >
+        AI never responded
+      </span>
+    )
+  }
 
   return (
     <span

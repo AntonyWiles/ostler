@@ -272,6 +272,24 @@ export interface OpenCodeRunnerDeps {
 
 const TOOL_CALL_RATE_WINDOW_MS = 60_000
 
+/**
+ * The parent environment minus everything that would reach into another
+ * repository.
+ *
+ * An agent's process runs inside an isolated worktree, and it runs git there
+ * constantly -- opencode snapshots the workspace between turns. Handing it the
+ * whole of `process.env` handed it Nexus's own `GIT_DIR`/`GIT_WORK_TREE` too,
+ * which point at a different repository entirely, so git inside the slot
+ * answered every call with errors like `fatal: '$GIT_DIR' too big` and the
+ * agent's snapshots silently failed. Git's own environment is per-repository
+ * state, not inheritable configuration; a fresh worktree must discover its own.
+ */
+function inheritableEnvironment(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
+  )
+}
+
 /** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
 async function defaultLaunch(
   command: string,
@@ -282,7 +300,7 @@ async function defaultLaunch(
   const output = options.outputPath ? openSync(options.outputPath, 'a') : 'ignore'
   const child = spawn(command, args, {
     cwd,
-    env: { ...process.env, ...options.environment },
+    env: { ...inheritableEnvironment(), ...options.environment },
     stdio: ['ignore', output, output],
     windowsHide: true
   })
@@ -397,6 +415,15 @@ interface RunningEmbeddedSession {
   nudgePending: boolean
   /** Continuation nudges sent so far, capped by `maxContinuationNudges`. */
   nudgeCount: number
+  /**
+   * True once the model has actually produced something in this session --
+   * assistant text or a tool call. Until then nothing has run, whatever else
+   * the session looks like: opencode accepting a request, going idle, and
+   * ending is indistinguishable from an agent that worked unless this is
+   * checked, which is how a session where the AI never answered came to be
+   * recorded as a completed task.
+   */
+  modelResponded: boolean
   usage?: {
     inputTokens?: number
     outputTokens?: number
@@ -632,6 +659,25 @@ export class OpenCodeRunnerService {
     this.deps = { ...DEFAULT_OPENCODE_RUNNER_DEPS, ...deps }
   }
 
+  /** Where one session's opencode process writes its own stdout/stderr. */
+  private openCodeServerLogPath(sessionId: string): string {
+    return path.join(this.dataDir, 'logs', 'opencode', `${sessionId}.log`)
+  }
+
+  /**
+   * The tail of that log, which is where opencode puts the detail behind an
+   * `UnknownError` its HTTP response only refers to by id.
+   */
+  private readOpenCodeServerLog(sessionId: string, maxChars = 4000): string | null {
+    try {
+      const contents = readFileSync(this.openCodeServerLogPath(sessionId), 'utf8').trim()
+      if (!contents) return null
+      return contents.length > maxChars ? `…${contents.slice(-maxChars)}` : contents
+    } catch {
+      return null
+    }
+  }
+
   private log(message: string): void {
     try {
       const logDirectory = path.join(this.dataDir, 'logs')
@@ -715,6 +761,13 @@ export class OpenCodeRunnerService {
               })
             }
             if (entries.length > 0) this.openCodeTranscripts.set(sessionId, entries)
+            // Same proof, read from opencode's own message list rather than the
+            // plugin bridge, so a session still counts as connected if the
+            // bridge events are missed.
+            const live = this.running.get(sessionId)
+            if (live && entries.some((entry) => entry.role === 'assistant')) {
+              live.modelResponded = true
+            }
           }
         }
       } catch {
@@ -796,6 +849,7 @@ export class OpenCodeRunnerService {
 
     if (url.pathname === '/tool-call') {
       running.toolCallCount += 1
+      running.modelResponded = true
       const now = Date.now()
       running.toolCallTimestamps.push(now)
       const windowStart = now - TOOL_CALL_RATE_WINDOW_MS
@@ -1007,6 +1061,33 @@ export class OpenCodeRunnerService {
         )
         return
       }
+      // An agent can call this as its very first action with a summary it
+      // invented, which recorded the task complete before it had touched
+      // anything. The branch is the check: if it claims changed files and the
+      // workspace shows neither commits nor edits, the claim is refused and the
+      // agent is told to do the work. A genuinely change-free task reports an
+      // empty filesChanged and is still accepted.
+      if (filesChanged.length > 0) {
+        const work = await this.inspectWork(running)
+        if (work && !work.hasCommits && work.uncommittedFiles.length === 0) {
+          this.log(`${sessionId}: completion report refused -- no work on the branch`)
+          this.recordTranscript(sessionId, {
+            role: 'system',
+            content:
+              '[Nexus] Completion refused: the report claims changed files, but this workspace has no commits and no edits.',
+            timestamp: new Date().toISOString()
+          })
+          res.writeHead(409, { 'Content-Type': 'application/json' })
+          res.end(
+            JSON.stringify({
+              ok: false,
+              error:
+                'Your workspace has no commits and no uncommitted edits, so the files you listed do not exist. Do the task in this workspace, commit the result, then call nexus_complete_task again. If the task genuinely needs no code change, call it with an empty filesChanged and explain why in `summary`.'
+            })
+          )
+          return
+        }
+      }
       running.completionReport = { summary, filesChanged, verification, blockers }
       this.log(`${sessionId}: structured completion report received`)
       this.recordTranscript(sessionId, {
@@ -1051,6 +1132,21 @@ export class OpenCodeRunnerService {
     if (event.type === 'message.created' || event.type === 'message.updated') {
       running.turnCount += 1
       this.syncSessionRuntimeStats(running)
+    }
+
+    // Assistant output -- text or a part of it -- is the one unambiguous sign
+    // that the model answered at all. Session lifecycle events (updated,
+    // status, idle) all fire even when the request failed upstream, so they
+    // prove nothing.
+    const eventRole = (event.properties as { info?: { role?: string }; role?: string } | undefined)
+      ?.info?.role
+    if (
+      eventRole === 'assistant' &&
+      (event.type === 'message.part.updated' ||
+        event.type === 'message.updated' ||
+        event.type === 'message.created')
+    ) {
+      running.modelResponded = true
     }
 
     // Extract best-effort token usage if provided by opencode/provider
@@ -1270,13 +1366,24 @@ export class OpenCodeRunnerService {
       `${session.id}: provider=${target.provider} providerID=${target.providerID} envVar=${providerEnvVar ?? (target.providerID === CUSTOM_PROVIDER_ID ? CUSTOM_PROVIDER_API_KEY_ENV : '(none)')} apiKeyPresent=${Boolean(apiKey)} projectOverride=${Boolean(project.autoDispatch?.aiOverrideEnabled)}`
     )
 
+    // opencode's own stdout/stderr was thrown away, so when it answered a
+    // request with `UnknownError ... Check server logs for details`, those
+    // logs did not exist anywhere. Every embedded session that failed to send
+    // its first message was therefore undiagnosable: HTTP 500 and nothing else.
+    const serverLogPath = this.openCodeServerLogPath(session.id)
+    try {
+      mkdirSync(path.dirname(serverLogPath), { recursive: true })
+    } catch {
+      // Diagnostics only; never let a log directory fail a launch.
+    }
+
     const { pid } = await this.deps.launch(
       binaryPath,
       ['serve', '--port', String(port), '--hostname', '127.0.0.1'],
       slotPath,
-      { environment }
+      { environment, outputPath: serverLogPath }
     )
-    this.log(`${session.id}: launched opencode pid=${pid}`)
+    this.log(`${session.id}: launched opencode pid=${pid} (server log ${serverLogPath})`)
 
     const baseUrl = `http://127.0.0.1:${port}`
     const authHeader = `Basic ${Buffer.from(`nexus:${password}`).toString('base64')}`
@@ -1323,6 +1430,7 @@ export class OpenCodeRunnerService {
         turnCount: 0,
         nudgePending: false,
         nudgeCount: 0,
+        modelResponded: false,
         maxToolCallsPerMinute,
         initialMessagePending: true,
         deferredFinishReason: null
@@ -1363,11 +1471,24 @@ export class OpenCodeRunnerService {
         )
         return
       }
+      const serverLog = this.readOpenCodeServerLog(session.id)
       this.log(
         `${session.id}: failed before completion, killing pid=${pid}: ${
           error instanceof Error ? (error.stack ?? error.message) : String(error)
-        }`
+        }${serverLog ? `
+--- opencode server log (tail) ---
+${serverLog}` : ''}`
       )
+      if (serverLog) {
+        // The provider's real complaint, in front of the human rather than in a
+        // file they would have to know to look for.
+        this.recordTranscript(session.id, {
+          role: 'system',
+          content: `[opencode server log]
+${serverLog}`,
+          timestamp: new Date().toISOString()
+        })
+      }
       // A deferred idle/error event turned out to be premature: the send
       // that supposedly finished never actually completed successfully.
       // Nothing was done -- don't let a stray deferred reason linger.
@@ -1394,6 +1515,7 @@ export class OpenCodeRunnerService {
         openCodeSessionId: running.openCodeSessionId,
         toolCallCount: running.toolCallCount,
         turnCount: running.turnCount,
+        modelResponded: running.modelResponded,
         // Read from `running` like every other counter here, not passed in as a
         // one-off override: this method rebuilds the whole record each call, so
         // anything missing from this object is erased by the next sync -- which
@@ -1440,10 +1562,8 @@ export class OpenCodeRunnerService {
     // A session cut off mid-loop is the likeliest of all to have uncommitted
     // edits, so rescue them here too rather than only on the clean-idle path.
     const rescueNote = await this.rescueUncommittedWork(running)
-    const completionReport = await this.buildCompletionReport(
-      running,
-      await this.assessOutcome(running)
-    )
+    const outcome = await this.assessOutcome(running)
+    const completionReport = await this.buildCompletionReport(running, outcome)
     this.running.delete(running.sessionId)
     this.persistLiveTranscript(running)
 
@@ -1458,14 +1578,10 @@ export class OpenCodeRunnerService {
     }.${rescueNote ? ` ${rescueNote}.` : ''}`
     this.log(`${running.sessionId}: ${note}`)
     try {
-      this.harnessService.updateSession(
-        running.project,
-        running.sessionId,
-        note,
-        true,
-        completionReport
-      )
-      this.harnessService.refreshReport(running.project)
+      // Hitting the tool-call cap is not evidence the task was done: a session
+      // that burned its budget without committing anything must not settle its
+      // task complete.
+      this.recordSessionOutcome(running, note, outcome, completionReport)
     } catch (error) {
       this.log(`${running.sessionId}: failed to record rate-limit stop: ${String(error)}`)
     } finally {
@@ -1488,18 +1604,18 @@ export class OpenCodeRunnerService {
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(sessionId)
     const rescueNote = await this.rescueUncommittedWork(running)
-    const completionReport = await this.buildCompletionReport(
-      running,
-      await this.assessOutcome(running)
-    )
+    const outcome = await this.assessOutcome(running)
+    const completionReport = await this.buildCompletionReport(running, outcome)
     this.running.delete(sessionId)
     this.persistLiveTranscript(running)
     this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
     const fullNote = `${note}${rescueNote ? ` ${rescueNote}.` : ''}`
     this.log(`${sessionId}: ${fullNote}`)
     try {
-      this.harnessService.updateSession(running.project, sessionId, fullNote, true, completionReport)
-      this.harnessService.refreshReport(running.project)
+      // Stopping an agent is not the same as it finishing: a session stopped
+      // with nothing reported and nothing committed returns its task to the
+      // queue rather than completing it.
+      this.recordSessionOutcome(running, fullNote, outcome, completionReport)
     } catch (error) {
       this.log(`${sessionId}: failed to record stop: ${String(error)}`)
     }
@@ -1664,15 +1780,22 @@ export class OpenCodeRunnerService {
    */
   private async assessOutcome(
     running: RunningEmbeddedSession
-  ): Promise<'reported' | 'unreported' | 'abandoned'> {
+  ): Promise<'reported' | 'unreported' | 'abandoned' | 'no-response'> {
+    // Nothing the model never answered can be a completion of any kind. This
+    // is checked first deliberately: a session whose provider call failed
+    // produces the same "accepted, idle, ended" shape as one that worked.
+    if (!running.modelResponded) return 'no-response'
     if (running.completionReport) return 'reported'
     try {
       const diff = await this.harnessService.getSessionDiff(running.project, running.sessionId)
       return diff.mergeReadiness === 'no_changes' ? 'abandoned' : 'unreported'
     } catch {
-      // Without a diff we cannot prove the session did nothing, and calling it
-      // abandoned would be the more damaging guess of the two.
-      return 'unreported'
+      // An unreadable diff is not evidence of work. This used to return
+      // 'unreported', which completes the task -- so a session that died before
+      // it could do anything (no workspace, provider error, process gone) was
+      // recorded as having finished its task. With no evidence either way, the
+      // task goes back to the queue; the session is still there to inspect.
+      return 'abandoned'
     }
   }
 
@@ -1803,6 +1926,52 @@ export class OpenCodeRunnerService {
     }
   }
 
+  /**
+   * Records how a session ended, and -- the part that matters -- whether its
+   * task may be called complete.
+   *
+   * Ending a session always used to settle its claimed task complete, whatever
+   * the evidence said. That is how a task no agent had touched came to sit in
+   * Review: the report read INCOMPLETE while the task status said complete, and
+   * the queue moved on. A session with no completion report and no commits
+   * releases its task back to the queue instead, and holds it, so the
+   * dispatcher cannot immediately hand the same no-op to another agent and
+   * loop. A held task reads as Blocked on the board, where a human can release
+   * it once they know why it stalled.
+   *
+   * Deliberately never auto-continuation: the opencode process is finished by
+   * the time this runs, so handing this session the next queued task would
+   * claim that task for a session with nothing left to run it.
+   */
+  private recordSessionOutcome(
+    running: RunningEmbeddedSession,
+    note: string,
+    outcome: 'reported' | 'unreported' | 'abandoned' | 'no-response',
+    completionReport: HarnessTaskReport
+  ): void {
+    if (outcome === 'abandoned' || outcome === 'no-response') {
+      this.harnessService.failSession(running.project, running.sessionId, note)
+      if (running.taskId) {
+        try {
+          this.harnessService.setTaskHold(running.project, running.taskId, true)
+        } catch (error) {
+          this.log(
+            `${running.sessionId}: could not hold abandoned task ${running.taskId}: ${String(error)}`
+          )
+        }
+      }
+    } else {
+      this.harnessService.updateSession(
+        running.project,
+        running.sessionId,
+        note,
+        true,
+        completionReport
+      )
+    }
+    this.harnessService.refreshReport(running.project)
+  }
+
   private async finish(
     running: RunningEmbeddedSession,
     reason: string,
@@ -1867,28 +2036,24 @@ export class OpenCodeRunnerService {
     })
 
     const outcomeNote =
-      outcome === 'reported'
-        ? ''
-        : outcome === 'abandoned'
-          ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
-          : ' The agent committed work but never submitted its required completion report -- review the branch before accepting.'
+      outcome === 'no-response'
+        ? ' The AI never responded in this session: no assistant output and no tool calls were received, so nothing ran. This is a broken connection to the model, not a finished task — check Settings → AI and the session transcript.'
+        : outcome === 'reported'
+          ? ''
+          : outcome === 'abandoned'
+            ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
+            : ' The agent committed work but never submitted its required completion report -- review the branch before accepting.'
+
+    const note = [
+      `Embedded opencode session ${reason}.`,
+      outcomeNote,
+      rescueNote ? ` ${rescueNote}.` : ''
+    ]
+      .filter(Boolean)
+      .join('')
 
     try {
-      // Deliberately not auto-continuation: this method exists because the
-      // opencode process is finished, and it is killed below. Handing this
-      // session the next queued task would claim that task for a session with
-      // nothing left to run it, stranding the work as permanently "claimed".
-      // The next task is dispatched as its own embedded session instead.
-      this.harnessService.updateSession(
-        running.project,
-        running.sessionId,
-        [`Embedded opencode session ${reason}.`, outcomeNote, rescueNote ? ` ${rescueNote}.` : '']
-          .filter(Boolean)
-          .join(''),
-        true,
-        completionReport
-      )
-      this.harnessService.refreshReport(running.project)
+      this.recordSessionOutcome(running, note, outcome, completionReport)
     } catch (error) {
       // Recording the outcome must not leave the process alive, and must not
       // reject out of the poll timer that usually calls this.
@@ -1906,7 +2071,7 @@ export class OpenCodeRunnerService {
    */
   private async buildCompletionReport(
     running: RunningEmbeddedSession,
-    outcome: 'reported' | 'unreported' | 'abandoned' = 'reported'
+    outcome: 'reported' | 'unreported' | 'abandoned' | 'no-response' = 'reported'
   ): Promise<HarnessTaskReport> {
     const entries = (await this.getLiveTranscript(running.sessionId)) ?? []
     const finalResponse = [...entries]
@@ -1953,7 +2118,9 @@ export class OpenCodeRunnerService {
     // that quit early came to look finished. Lead with the verdict and keep the
     // final message only as labelled context beneath it.
     const verdict =
-      outcome === 'abandoned'
+      outcome === 'no-response'
+        ? 'NOT RUN - the AI never responded in this session. No assistant output and no tool calls were received, so no work was attempted. This is a model/connection failure, not a completed task.'
+        : outcome === 'abandoned'
         ? 'INCOMPLETE - the agent stopped without calling nexus_complete_task and committed nothing. There is no evidence this task was done; do not accept it as complete without reading the transcript.'
         : 'UNREPORTED - the agent committed work but never called nexus_complete_task, so this summary is not its own account of being done. Review the branch before accepting.'
     return {
@@ -2051,7 +2218,17 @@ export class OpenCodeRunnerService {
         durationMs: Date.now() - started
       })
       if (!response.ok) {
-        throw new Error(`Failed to send the initial task message: HTTP ${response.status}`)
+        // The status alone said nothing a human could act on. opencode answers
+        // with a JSON body naming what went wrong (or at least an error id to
+        // find in its own log), so carry it into the error that becomes the
+        // session's visible failure note.
+        const detail =
+          typeof responseBody === 'string' && responseBody.trim()
+            ? ` — ${responseBody.trim().slice(0, 500)}`
+            : ''
+        throw new Error(
+          `Failed to send the initial task message: HTTP ${response.status}${detail}`
+        )
       }
     } catch (error) {
       if (!(
