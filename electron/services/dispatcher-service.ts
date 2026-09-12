@@ -27,6 +27,11 @@ import type { PlanningService } from './planning-service'
  *    stalled by a human step that has no decision in it. Neither ever merges
  *    code or touches the human's checkout.
  */
+/** The harness's "all slots in use" refusal, which is a wait, not a failure. */
+function isWorkspaceCapacityError(error: unknown): boolean {
+  return /workspace slots/i.test(error instanceof Error ? error.message : String(error))
+}
+
 export class DispatcherService {
   /**
    * Every failed launch still consumes a workspace slot, and slots are only
@@ -98,7 +103,22 @@ export class DispatcherService {
       return []
     }
 
-    const eligibleTasks = this.getEligibleTasks(project, state, spareCapacity)
+    // Every session -- running or finished and awaiting a review decision --
+    // holds one of the project's workspace slots, so slots can be exhausted
+    // while embedded concurrency is free. Starting a session then throws, and
+    // treating that as a launch failure parked the task in a five-minute
+    // backoff: accepting a review freed the slot and still nothing started.
+    // Waiting for a slot is a waiting condition, not a failure.
+    const freeWorkspaceSlots = state.workspaceCapacity.maximum - state.workspaceCapacity.used
+    if (freeWorkspaceSlots <= 0) {
+      return []
+    }
+
+    const eligibleTasks = this.getEligibleTasks(
+      project,
+      state,
+      Math.min(spareCapacity, freeWorkspaceSlots)
+    )
     if (eligibleTasks.length === 0) {
       return []
     }
@@ -145,6 +165,10 @@ export class DispatcherService {
           })
       } catch (error) {
         console.error(`Failed to dispatch task ${task.id} for project ${projectId}:`, error)
+        // Running out of workspace slots mid-loop is the same waiting
+        // condition as above: back off on it and the task stays parked long
+        // after a human frees a slot.
+        if (isWorkspaceCapacityError(error)) break
         this.recordDispatchFailure(task.id)
       }
     }

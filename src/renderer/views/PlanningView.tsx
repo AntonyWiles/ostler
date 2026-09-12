@@ -157,14 +157,26 @@ export function PlanningView() {
                 aria-pressed={Boolean(ws.autoDispatch?.enabled)}
                 title={
                   ws.autoDispatch?.enabled
-                    ? `Auto-dispatch is on: queued work starts on its own, up to ${ws.autoDispatch.maxConcurrentEmbeddedSessions} embedded session${
-                        ws.autoDispatch.maxConcurrentEmbeddedSessions === 1 ? '' : 's'
-                      } at a time. Click to turn it off.`
+                    ? ws.workspaceSlotsFull
+                      ? `Auto-dispatch is on but every workspace slot is in use (${ws.queueSummary.capacity.used}/${ws.queueSummary.capacity.maximum}). Accept or discard a finished session to free one and the queue moves on its own.`
+                      : `Auto-dispatch is on: queued work starts on its own, up to ${ws.autoDispatch.maxConcurrentEmbeddedSessions} embedded session${
+                          ws.autoDispatch.maxConcurrentEmbeddedSessions === 1 ? '' : 's'
+                        } at a time. Click to turn it off.`
                     : 'Auto-dispatch is off: queued work waits for you to press Start. Click to let Nexus start it automatically.'
                 }
                 onClick={() => void ws.setAutoDispatchEnabled(!ws.autoDispatch?.enabled)}
               >
                 {ws.autoDispatch?.enabled ? '▶▶ Auto-dispatch on' : '⏸ Auto-dispatch off'}
+                {/* Auto-dispatch on and nothing starting is almost always a
+                    workspace slot held by a finished session nobody has
+                    accepted. Say so here rather than leaving it looking
+                    broken. */}
+                {ws.autoDispatch?.enabled && ws.workspaceSlotsFull && (
+                  <span className="nexus-planning-queue-count is-review">
+                    waiting — workspaces {ws.queueSummary.capacity.used}/
+                    {ws.queueSummary.capacity.maximum}
+                  </span>
+                )}
               </button>
               {ws.autoDispatch?.enabled && (
                 <button

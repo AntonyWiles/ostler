@@ -215,9 +215,18 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
   return (
     <>
       <div className="nexus-planning-board-toolbar" aria-label="Board filters">
-        {selectedIds.length > 0 && (
-          <div className="nexus-planning-bulk-bar" aria-label="Bulk actions">
-            <strong>{selectedIds.length} selected</strong>
+        {/* Always rendered so the row it occupies is reserved: appearing and
+            disappearing shifted the search box and every filter under the
+            pointer mid-selection. */}
+        <div
+          className="nexus-planning-bulk-bar"
+          aria-label="Bulk actions"
+          aria-hidden={selectedIds.length === 0}
+          data-empty={selectedIds.length === 0}
+        >
+          {selectedIds.length > 0 && (
+            <>
+              <strong>{selectedIds.length} selected</strong>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -294,9 +303,10 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
               >
                 Queue {queueableSelectionCount} for agents
               </button>
-            )}
-          </div>
-        )}
+              )}
+            </>
+          )}
+        </div>
         <label className="nexus-planning-board-search">
           <span>Search work</span>
           <input
