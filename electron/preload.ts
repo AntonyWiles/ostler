@@ -146,6 +146,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE, projectId, sessionId, message),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, projectId, sessionId),
+  rejectHarnessSessionWorkspace: (projectId, sessionId, reason, disposition) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
+      projectId,
+      sessionId,
+      reason,
+      disposition
+    ),
   prepareHarnessMergeReview: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, projectId, sessionId),
   forceClearHarnessFile: (projectId, relativePath) =>

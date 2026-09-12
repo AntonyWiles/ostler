@@ -9,6 +9,7 @@ import { COLUMNS, diffLineClass, type PlanningWorkspace } from '../../hooks/useP
 import { assertResult } from '../../utils/unwrap-result'
 import { TaskReviewPanel } from './TaskReviewPanel'
 import { AgentReportModal } from './AgentReportModal'
+import { RejectWorkForm } from './RejectWorkForm'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
@@ -328,6 +329,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   // native confirm() is not used anywhere in this flow: on Windows it does not
   // always surface, which made these buttons look like they did nothing.
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState(false)
   if (!ws.selectedWorkItem) return null
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
@@ -539,7 +541,27 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   >
                     {confirmingDiscard ? 'Click again to discard' : 'Discard workspace'}
                   </button>
+                  {selectedHarnessSession.status === 'done' && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={ws.busy}
+                      title="Send this work back with a reason, and say what should happen to the task next."
+                      onClick={() => setRejectOpen((open) => !open)}
+                    >
+                      {rejectOpen ? 'Cancel reject' : 'Reject…'}
+                    </button>
+                  )}
                 </div>
+                {rejectOpen && (
+                  <RejectWorkForm
+                    busy={ws.busy}
+                    onReject={(reason, disposition) => {
+                      setRejectOpen(false)
+                      void ws.rejectSelectedSession(reason, disposition)
+                    }}
+                  />
+                )}
               </section>
             )}
             {ws.aiWorkItemDraft && (

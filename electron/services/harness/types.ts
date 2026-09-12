@@ -7,6 +7,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessSession,
   HarnessSnapshot,
+  HarnessTaskRejection,
   HarnessTaskReport,
   PlanningPriority,
   WatchedProject
@@ -36,6 +37,7 @@ export interface StoredTask {
   autoContinue: boolean
   hold: boolean
   report?: HarnessTaskReport | null
+  rejections?: HarnessTaskRejection[]
 }
 
 /**

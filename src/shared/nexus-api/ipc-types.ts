@@ -22,6 +22,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessReport,
   HarnessSession,
+  HarnessTaskRejection,
   HarnessSessionBranchComparison,
   HarnessSessionDiff,
   HarnessSnapshot,
@@ -163,6 +164,7 @@ export const IPC_CHANNELS = {
   HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
   HARNESS_COMMIT_SESSION_WORKSPACE: 'nexus:harness-commit-session-workspace',
   HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
+  HARNESS_REJECT_SESSION_WORKSPACE: 'nexus:harness-reject-session-workspace',
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
   GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
   UPDATE_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:update-project-auto-dispatch-config',
@@ -462,6 +464,19 @@ export interface NexusAPI {
     updates: Partial<ProjectAutoDispatchConfig>
   ): Promise<Result<ProjectAutoDispatchConfig>>
   setHarnessTaskHold(projectId: string, taskId: string, hold: boolean): Promise<Result<HarnessTask>>
+  /**
+   * Reject an agent's finished work: discards its workspace, records the reason
+   * on the task, and routes the task by `disposition` — 'retry' (back in the
+   * queue carrying the reason), 'rework' (queue entry cancelled, work item
+   * returns to Ready for a human to revise), or 'hold' (queued but held, which
+   * reads as Blocked on the board).
+   */
+  rejectHarnessSessionWorkspace(
+    projectId: string,
+    sessionId: string,
+    reason: string,
+    disposition: HarnessTaskRejection['disposition']
+  ): Promise<Result<HarnessSession>>
   getHarnessSessionTranscript(
     projectId: string,
     sessionId: string

@@ -207,6 +207,21 @@ export function PlanningCard({
           ))}
         </div>
       )}
+      {/* A rejection is only worth recording if whoever sees this card next is
+          told about it. */}
+      {(ws.harnessTaskFor(item)?.rejections?.length ?? 0) > 0 &&
+        (() => {
+          const rejections = ws.harnessTaskFor(item)!.rejections!
+          const latest = rejections[rejections.length - 1]
+          return (
+            <div className="nexus-planning-card-review">
+              <span className="nexus-planning-card-review-note" title={latest.reason}>
+                Rejected {rejections.length === 1 ? 'once' : `${rejections.length} times`} — “
+                {latest.reason.length > 90 ? `${latest.reason.slice(0, 90)}…` : latest.reason}”
+              </span>
+            </div>
+          )
+        })()}
       {ws.projectedStatus(item) === 'blocked' && item.linkedHarnessTaskId && (
         <div className="nexus-planning-card-review">
           <span className="nexus-planning-card-review-note">

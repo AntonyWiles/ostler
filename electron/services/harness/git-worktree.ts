@@ -9,6 +9,7 @@ import type {
   HarnessSession,
   HarnessSessionBranchComparison,
   HarnessSessionDiff,
+  HarnessTaskRejection,
   HarnessWorkspace,
   NexusWorkspaceComparison,
   WatchedProject
@@ -1398,6 +1399,83 @@ export async function discardSessionWorkspace(
   })
   if (!updated) throw new Error('Session update failed')
   ctx.recordEvent(project, 'session_end', updated, `Discarded session "${updated.title}"`)
+  return toSession(updated)
+}
+
+/**
+ * Human-confirmed: rejects an agent's finished work and says what happens to
+ * the task next.
+ *
+ * Review had two exits and neither carried a verdict: accept took the work, and
+ * discard threw the branch away silently, leaving the task back in the queue
+ * with no record of why the last attempt was no good -- so the next agent
+ * repeated it. Rejection is discard plus that record, plus the one decision
+ * only a human can make: try again, hand it back to planning, or stop.
+ *
+ * Nothing here is automatic. Nexus does not re-plan the queue on its own.
+ */
+export async function rejectSessionWorkspace(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  reason: string,
+  disposition: HarnessTaskRejection['disposition']
+): Promise<HarnessSession> {
+  const trimmedReason = reason.trim()
+  if (!trimmedReason) throw new Error('A reason is required to reject an agent’s work.')
+
+  const before = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(before, sessionId)
+  // Captured before the discard, which clears the claim.
+  const taskId = before.tasks.find(
+    (task) => task.claimedBy === sessionId || task.reservedBy === sessionId
+  )?.id
+
+  // Discard does the destructive half: worktree and branch gone, slot freed,
+  // task released back to pending.
+  await discardSessionWorkspace(ctx, project, sessionId)
+
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (next) => {
+    updated = requireSession(next, sessionId)
+    updated.statusNote = `Rejected: ${trimmedReason}`
+    updated.lastUpdate = new Date().toISOString()
+    const task = taskId ? next.tasks.find((candidate) => candidate.id === taskId) : undefined
+    if (!task) return
+    task.rejections = [
+      ...(task.rejections ?? []),
+      {
+        reason: trimmedReason,
+        rejectedAt: new Date().toISOString(),
+        disposition,
+        sessionId
+      }
+    ]
+    // The reason has to reach whoever works this next, and for an agent that
+    // means the task details it is handed -- not a note in a UI it never sees.
+    task.details =
+      `${task.details}
+
+[Rejected attempt ${task.rejections.length}] ${trimmedReason}`.slice(
+        0,
+        8000
+      )
+    if (disposition === 'hold') task.hold = true
+    if (disposition === 'rework') {
+      // Back to planning: the queue entry goes away and the work item returns
+      // to Ready, where a human can revise it before queuing it again.
+      task.status = 'cancelled'
+      task.claimedBy = null
+      task.reservedBy = null
+    }
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(
+    project,
+    'session_end',
+    updated,
+    `Rejected session "${updated.title}" (${disposition}): ${trimmedReason}`
+  )
   return toSession(updated)
 }
 

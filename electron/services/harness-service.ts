@@ -13,6 +13,7 @@ import type {
   HarnessSessionDiff,
   HarnessSnapshot,
   HarnessTask,
+  HarnessTaskRejection,
   HarnessTaskReport,
   NexusWorkspaceComparison,
   PlanningPriority,
@@ -360,6 +361,19 @@ export class HarnessService {
    * Human-confirmed: discards a session's branch and worktree without
    * merging anything. Nothing the agent did ever reaches the watched project.
    */
+  /**
+   * Human-confirmed: sends an agent's finished work back with a reason, and
+   * routes the task according to what the human decided should happen next.
+   */
+  async rejectSessionWorkspace(
+    project: WatchedProject,
+    sessionId: string,
+    reason: string,
+    disposition: HarnessTaskRejection['disposition']
+  ): Promise<HarnessSession> {
+    return gitWorktree.rejectSessionWorkspace(this.ctx, project, sessionId, reason, disposition)
+  }
+
   async discardSessionWorkspace(
     project: WatchedProject,
     sessionId: string

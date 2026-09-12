@@ -2547,3 +2547,69 @@
 .nexus-execution-queue-cancel-all:hover:not(:disabled) {
   border-color: var(--color-error);
 }
+
+/* Rejecting is a verdict, not a button press: it asks for the reason the next
+   agent will be handed, and for what should happen to the task. Laid out under
+   the action row so the diff it refers to is still on screen above it. */
+.nexus-harness-reject-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  margin-top: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  border: 1px solid rgb(239 68 68 / 45%);
+  border-radius: var(--radius-md, 8px);
+  background: rgb(239 68 68 / 8%);
+}
+
+.nexus-harness-reject-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+  font-size: var(--font-xs, 12px);
+  font-weight: 700;
+}
+
+.nexus-harness-reject-form textarea {
+  width: 100%;
+  padding: var(--space-2, 8px);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.nexus-harness-reject-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.nexus-harness-reject-form legend {
+  padding: 0 0 var(--space-1, 4px);
+  font-size: var(--font-xs, 12px);
+  font-weight: 700;
+}
+
+.nexus-harness-reject-form fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
+  cursor: pointer;
+}
+
+.nexus-harness-reject-form fieldset label span {
+  display: flex;
+  flex-direction: column;
+}
+
+.nexus-harness-reject-form fieldset small {
+  color: var(--color-text-muted, #a0a0a0);
+}
+
+.nexus-harness-reject-actions {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -4,6 +4,7 @@ import * as fs from 'node:fs'
 import {
   IPC_CHANNELS,
   type PlanningPriority,
+  type HarnessTaskRejection,
   type ProjectAutoDispatchConfig,
   type WatchedProject
 } from '@shared/nexus-api'
@@ -311,6 +312,15 @@ export function registerHarnessHandlers({
   )
   mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, (project, sessionId: string) =>
     harnessService.discardSessionWorkspace(project, sessionId)
+  )
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
+    (
+      project,
+      sessionId: string,
+      reason: string,
+      disposition: HarnessTaskRejection['disposition']
+    ) => harnessService.rejectSessionWorkspace(project, sessionId, reason, disposition)
   )
   projectIpc(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, (project, sessionId: string) =>
     harnessService.prepareMergeReview(project, sessionId)

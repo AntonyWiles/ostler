@@ -9,6 +9,7 @@ import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { RejectWorkForm } from './RejectWorkForm'
 
 interface SessionReviewModalProps {
   id: string
@@ -46,6 +47,7 @@ export function SessionReviewModal({
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState(false)
   const [confirmingStop, setConfirmingStop] = useState(false)
   const [confirmingForceEnd, setConfirmingForceEnd] = useState(false)
 
@@ -286,6 +288,17 @@ export function SessionReviewModal({
               Resolve conflict safely
             </button>
           )}
+          {s.workspace && s.status === 'done' && (
+            <button
+              type="button"
+              disabled={harnessBusy}
+              className="nexus-harness-small-button"
+              title="Send this work back with a reason, and say what should happen to the task next."
+              onClick={() => setRejectOpen((open) => !open)}
+            >
+              {rejectOpen ? 'Cancel reject' : 'Reject…'}
+            </button>
+          )}
           {s.workspace && (
             <button
               type="button"
@@ -362,6 +375,17 @@ export function SessionReviewModal({
             </button>
           )}
         </div>
+
+        {rejectOpen && (
+          <RejectWorkForm
+            busy={harnessBusy}
+            onReject={(reason, disposition) =>
+              void runAndClose(() =>
+                window.nexusAPI.rejectHarnessSessionWorkspace(id, s.id, reason, disposition)
+              )
+            }
+          />
+        )}
 
         {diffPanelOpen && diff && (
           <div className="nexus-project-detail-session-diff">

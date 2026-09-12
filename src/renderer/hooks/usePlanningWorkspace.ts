@@ -11,6 +11,7 @@ import type {
   AIProjectBrief,
   HarnessProjectState,
   HarnessSession,
+  HarnessTaskRejection,
   PlanningDecision,
   PlanningGoal,
   PlanningGoalStatus,
@@ -1591,6 +1592,29 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   }
 
   /**
+   * Sends an agent's finished work back with a reason and a decision about the
+   * task. Unlike discard, the reason is recorded on the task, so whoever picks
+   * the work up next -- agent or human -- is told what was wrong with the last
+   * attempt instead of repeating it.
+   */
+  const rejectSelectedSession = async (
+    reason: string,
+    disposition: HarnessTaskRejection['disposition']
+  ) => {
+    if (!selectedHarnessSession?.workspace || !projectId) return
+    await runBusy('Failed to reject session workspace', async () => {
+      const result = await window.nexusAPI.rejectHarnessSessionWorkspace(
+        projectId,
+        selectedHarnessSession.id,
+        reason,
+        disposition
+      )
+      assertResult(result)
+      await loadPlanning()
+    })
+  }
+
+  /**
    * Destructive, so the caller confirms it in the UI (a two-step button)
    * rather than through a native `confirm()` -- the popup that does not always
    * surface on Windows, leaving the click looking inert.
@@ -1979,6 +2003,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     selectedHarnessTask,
     selectedHarnessSession,
     mergeSelectedSession,
+    rejectSelectedSession,
     commitSelectedSession,
     discardSelectedSession,
     copyAgentHandoff,
