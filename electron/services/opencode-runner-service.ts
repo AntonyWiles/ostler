@@ -40,7 +40,8 @@ import { logAiCall } from './ai-call-logger'
 import {
   generateNexusPluginJs,
   generateNexusAskQuestionToolTs,
-  generateNexusCompleteTaskToolTs
+  generateNexusCompleteTaskToolTs,
+  generateNexusAgentInstructionsMd
 } from './opencode/nexus-plugin-template'
 
 /**
@@ -223,6 +224,40 @@ export interface OpenCodeRunnerDeps {
   /** Maximum tool calls allowed within any rolling 60-second window before stopping session for human review. */
   maxToolCallsPerMinute?: number
   /**
+   * Lifetime tool-call ceiling for one embedded session, independent of the
+   * per-minute rate. A weak model can grind well under the rate limit forever
+   * and never trip it; this bounds the total spend of a session that is simply
+   * not converging.
+   */
+  maxToolCallsPerSession: number
+  /**
+   * How many times the same tool may be called with identical arguments before
+   * Nexus refuses that one call and tells the agent it is repeating itself.
+   *
+   * This is the cheap intervention that was missing between "fine" and "torn
+   * down for review": re-reading the same file or retrying the same failing
+   * edit is the most common weak-model loop, and it costs a workspace slot if
+   * the only available response is killing the session.
+   */
+  repeatedToolCallLimit: number
+  /**
+   * How many times Nexus will nudge an agent that went idle without finishing
+   * before giving up and recording the session as unfinished.
+   *
+   * A weak model's characteristic failure is stopping early -- reading a few
+   * files, narrating a plan, and going quiet -- and one message is all it takes
+   * to get it moving again. Bounded, because a model that ignores two nudges is
+   * not going to be argued into competence by a third.
+   */
+  maxContinuationNudges: number
+  /**
+   * How long a `nexus_ask_question` call waits for a human before the tool
+   * returns unanswered. Must stay well under `sendMessageTimeoutMs`: a question
+   * that outlives the turn kills the whole session with its work uncommitted,
+   * and the human's eventual answer arrives to a dead process.
+   */
+  questionTimeoutMs: number
+  /**
    * Dispatcher for the one request that stays open for a whole agent turn.
    *
    * opencode holds the response to POST /session/:id/message until the turn
@@ -323,7 +358,13 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   requestTimeoutMs: 15000,
   createSessionTimeoutMs: 60000,
   sendMessageTimeoutMs: 15 * 60 * 1000,
-  maxToolCallsPerMinute: 50
+  maxToolCallsPerMinute: 50,
+  maxToolCallsPerSession: 600,
+  repeatedToolCallLimit: 3,
+  maxContinuationNudges: 2,
+  // Ten minutes: long enough for a human to notice the question in the UI,
+  // comfortably inside the 15-minute turn budget so the session survives it.
+  questionTimeoutMs: 10 * 60 * 1000
 }
 
 interface RunningEmbeddedSession {
@@ -342,12 +383,20 @@ interface RunningEmbeddedSession {
   toolCallCount: number
   /** Timestamps (ms) of tool calls within the current rolling rate-limit window, oldest first. */
   toolCallTimestamps: number[]
+  /** The previous call's tool+arguments fingerprint, for consecutive-repeat detection. */
+  lastToolCallFingerprint: string | null
+  /** How many times in a row that same fingerprint has been called. */
+  consecutiveToolCallRepeats: number
   turnCount: number
   maxToolCallsPerMinute: number
   /** True while the initial sendMessage() HTTP call is still in flight. A `session.status: idle` event can arrive over the plugin bridge before that call's own HTTP response comes back (they race over the same underlying request), so an idle event received while this is true does not yet mean the turn genuinely succeeded -- see deferredFinishReason. */
   initialMessagePending: boolean
   /** Set instead of calling finish() when an idle/error event arrives while initialMessagePending is still true. Resolved once sendMessage() settles: applied if it succeeded, discarded (in favor of the real failure) if it didn't. */
   deferredFinishReason: string | null
+  /** True while a continuation nudge's own sendMessage() is in flight; defers finishing for exactly the same reason initialMessagePending does. */
+  nudgePending: boolean
+  /** Continuation nudges sent so far, capped by `maxContinuationNudges`. */
+  nudgeCount: number
   usage?: {
     inputTokens?: number
     outputTokens?: number
@@ -366,17 +415,35 @@ interface PendingQuestion {
   sessionId: string
   resolve: (answer: string) => void
   reject: (err: Error) => void
+  /** Fires when the human has not answered in time; cleared on answer or session stop. */
+  timer: NodeJS.Timeout
 }
 
-function buildTaskPrompt(task: HarnessTask): string {
+/**
+ * The opening message for an embedded session: this task's scope, and the
+ * workspace it happens in.
+ *
+ * Deliberately narrow. The durable behavioral contract -- commit discipline,
+ * what "done" means, what to do when blocked, the workspace boundary rules --
+ * lives in NEXUS_AGENT_INSTRUCTIONS.md, which opencode loads on every turn.
+ * Restating it here too would only be a second copy to drift out of sync, and
+ * AGENTS.md is explicit that durable behavior belongs in the harness rather
+ * than in the prompt.
+ */
+function buildTaskPrompt(
+  task: HarnessTask,
+  workspace: { baseBranch: string; baseCommit: string } | null
+): string {
   return [
     `Task: ${task.title}`,
     task.details ? `Details:\n${task.details}` : '',
     '',
-    'This is a Nexus-embedded agent session. Work the task to completion inside this workspace, committing your changes as you go.',
-    'If you encounter an ambiguity or require a human decision, use the `nexus_ask_question` tool to ask the user and receive their answer before proceeding.',
-    'After committing your work, call nexus_complete_task as your final action with a concise summary, changed files, verification, and blockers. Do not finish without calling it.',
-    'Once you have sent that report and committed your changes, stop making further tool calls.'
+    'This is a Nexus-embedded agent session. Your operating instructions are loaded as context (NEXUS_AGENT_INSTRUCTIONS.md) -- follow them.',
+    workspace
+      ? `You are already in your isolated workspace, on your own branch forked from ${workspace.baseBranch} at ${workspace.baseCommit}. Do all work here.`
+      : '',
+    '',
+    'Start now. Work this task to completion, commit your changes, then call nexus_complete_task as your final action.'
   ]
     .filter(Boolean)
     .join('\n')
@@ -751,6 +818,56 @@ export class OpenCodeRunnerService {
       this.harnessService.touchSessionConnection(running.project, running.sessionId)
       this.syncSessionRuntimeStats(running, { toolCallsInLastMinute: callsInWindow })
 
+      // Soft tier, checked before the hard caps: refuse just this one call and
+      // tell the agent it is looping. Cheap, recoverable, and costs no slot.
+      //
+      // Consecutive repeats only. A loop is the same call back-to-back; the same
+      // `git status` run three times across a long session is just ordinary
+      // work, and counting those would refuse calls that were never a problem.
+      const fingerprint = `${tool}::${JSON.stringify(args ?? {})}`
+      const repeats =
+        running.lastToolCallFingerprint === fingerprint ? running.consecutiveToolCallRepeats + 1 : 1
+      running.lastToolCallFingerprint = fingerprint
+      running.consecutiveToolCallRepeats = repeats
+      if (repeats >= this.deps.repeatedToolCallLimit) {
+        // Reset so the next run of identical calls has to earn its own warning,
+        // rather than every subsequent call being refused forever.
+        running.consecutiveToolCallRepeats = 0
+        this.log(
+          `${sessionId}: refused a repeated identical ${tool} call (${repeats} times) and warned the agent`
+        )
+        this.recordTranscript(sessionId, {
+          role: 'system',
+          content: `[Nexus] Refused a repeated identical call to ${tool} (${repeats} times in a row) and told the agent to change approach.`,
+          timestamp: new Date().toISOString()
+        })
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            ok: false,
+            warn: `You have now called ${tool} with identical arguments ${repeats} times in a row. Repeating it will not produce a different result, so Nexus refused this call. Change approach: use what you already learned, try a different tool or different arguments, or -- if you are genuinely stuck on something only a human can resolve -- call nexus_ask_question. If the task cannot be completed, call nexus_complete_task and say so in \`blockers\`.`
+          })
+        )
+        return
+      }
+
+      if (running.toolCallCount > this.deps.maxToolCallsPerSession) {
+        this.log(
+          `[SESSION CAP EXCEEDED] Session ${sessionId} made ${running.toolCallCount} tool calls (lifetime limit ${this.deps.maxToolCallsPerSession}). Stopping for human review.`
+        )
+        await this.stopForRateLimit(running, () => {
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(
+            JSON.stringify({
+              ok: false,
+              blocked: true,
+              error: `Session exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls.`
+            })
+          )
+        }, `exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls`)
+        return
+      }
+
       if (callsInWindow >= running.maxToolCallsPerMinute) {
         this.log(
           `[RATE LIMIT EXCEEDED] Session ${sessionId} made ${callsInWindow} tool calls in the last minute (limit ${running.maxToolCallsPerMinute}). Stopping for human review.`
@@ -827,12 +944,38 @@ export class OpenCodeRunnerService {
       )
 
       try {
+        // Bounded on purpose. This HTTP response is held open for the whole
+        // wait, and it is held open *inside* the agent's turn -- so an
+        // unanswered question used to burn the entire sendMessageTimeoutMs
+        // budget, abort the turn, and kill the session with its work
+        // uncommitted, at which point the human's answer arrived to a dead
+        // process. Timing the question out instead keeps the session alive and
+        // lets the agent proceed on its own judgment.
         const answer = await new Promise<string>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            this.pendingQuestions.delete(question.id)
+            this.log(`${sessionId}: question ${question.id} went unanswered; releasing the agent`)
+            this.recordTranscript(sessionId, {
+              role: 'system',
+              content: `[Nexus] No human answer within ${Math.round(
+                this.deps.questionTimeoutMs / 60_000
+              )} minutes. The agent was told to proceed on its own judgment and record the assumption.`,
+              timestamp: new Date().toISOString()
+            })
+            resolve(
+              [
+                'NO ANSWER YET: nobody answered within the time limit, and waiting longer would end this session with your work unfinished.',
+                'Proceed on your best judgment now. State the assumption you made in your commit message, and repeat it in the `blockers` field of nexus_complete_task so a human can revisit it.',
+                'Do not ask this question again.'
+              ].join('\n')
+            )
+          }, this.deps.questionTimeoutMs)
           this.pendingQuestions.set(question.id, {
             questionId: question.id,
             sessionId,
             resolve,
-            reject
+            reject,
+            timer
           })
         })
 
@@ -967,6 +1110,7 @@ export class OpenCodeRunnerService {
   onQuestionAnswered(question: HarnessQuestion): void {
     const pending = this.pendingQuestions.get(question.id)
     if (pending) {
+      clearTimeout(pending.timer)
       this.pendingQuestions.delete(question.id)
       this.recordTranscript(question.sessionId, {
         role: 'user',
@@ -997,7 +1141,7 @@ export class OpenCodeRunnerService {
       throw new Error(`Session ${session.id} already has a running embedded runner`)
     }
 
-    const taskPrompt = buildTaskPrompt(task)
+    const taskPrompt = buildTaskPrompt(task, session.workspace)
     this.recordTranscript(session.id, {
       role: 'user',
       content: taskPrompt,
@@ -1068,8 +1212,36 @@ export class OpenCodeRunnerService {
         'utf8'
       )
 
+      // The standing operating contract, injected into the session's system
+      // prompt rather than stated once in the opening message. A weak model
+      // holds onto the commit/report/boundary rules far better when they sit in
+      // the system prompt than when they scroll away behind a long transcript.
+      //
+      // `instructions` is a documented top-level opencode.json field (verified
+      // against the vendored 1.18.23 binary, whose Instruction.systemPaths
+      // explicitly branches on path.isAbsolute, so an absolute path like this
+      // one resolves). Two consequences worth knowing:
+      //  - Unknown top-level keys in opencode.json are rejected outright with
+      //    ConfigInvalidError, so misspelling this key would take the whole
+      //    config down with it -- including `plugin`, and with it the entire
+      //    Nexus bridge. It fails loudly rather than silently, but it fails big.
+      //  - It does not replace the project's own AGENTS.md/CLAUDE.md: opencode
+      //    findUp's those from the worktree separately and merges both into the
+      //    same set, so a watched project's agent instructions still apply.
+      const instructionsFile = path.join(configDir, 'NEXUS_AGENT_INSTRUCTIONS.md')
+      writeFileSync(
+        instructionsFile,
+        generateNexusAgentInstructionsMd(
+          slotPath,
+          session.workspace.baseBranch,
+          session.workspace.baseCommit
+        ),
+        'utf8'
+      )
+
       const opencodeConfig: Record<string, unknown> = {
-        plugin: [pluginFile.replace(/\\/g, '/')]
+        plugin: [pluginFile.replace(/\\/g, '/')],
+        instructions: [instructionsFile.replace(/\\/g, '/')]
       }
       if (target.providerID === CUSTOM_PROVIDER_ID && config.ai.baseUrl) {
         opencodeConfig.provider = buildCustomProviderConfig(config.ai.baseUrl, target.modelID)
@@ -1146,7 +1318,11 @@ export class OpenCodeRunnerService {
         bridgeSecret,
         toolCallCount: 0,
         toolCallTimestamps: [],
+        lastToolCallFingerprint: null,
+        consecutiveToolCallRepeats: 0,
         turnCount: 0,
+        nudgePending: false,
+        nudgeCount: 0,
         maxToolCallsPerMinute,
         initialMessagePending: true,
         deferredFinishReason: null
@@ -1159,7 +1335,7 @@ export class OpenCodeRunnerService {
       this.log(
         `${session.id}: sending initial task message (providerID=${target.providerID}, modelID=${target.modelID})`
       )
-      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, buildTaskPrompt(task), target)
+      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, taskPrompt, target)
       this.log(`${session.id}: initial task message accepted`)
       running.initialMessagePending = false
 
@@ -1247,13 +1423,21 @@ export class OpenCodeRunnerService {
 
   private async stopForRateLimit(
     running: RunningEmbeddedSession,
-    respond?: () => void
+    respond?: () => void,
+    /** Overrides the note for a cap that is not the per-minute rate (e.g. the lifetime budget). */
+    capDescription?: string
   ): Promise<void> {
     if (running.stopped) return
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(running.sessionId)
-    const completionReport = await this.buildCompletionReport(running)
+    // A session cut off mid-loop is the likeliest of all to have uncommitted
+    // edits, so rescue them here too rather than only on the clean-idle path.
+    const rescueNote = await this.rescueUncommittedWork(running)
+    const completionReport = await this.buildCompletionReport(
+      running,
+      await this.assessOutcome(running)
+    )
     this.running.delete(running.sessionId)
     this.persistLiveTranscript(running)
 
@@ -1262,7 +1446,10 @@ export class OpenCodeRunnerService {
       stopReason: 'tool_call_rate_exceeded'
     })
 
-    const note = `Stopped for human review: exceeded the tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
+    const note = `Stopped for human review: ${
+      capDescription ??
+      `exceeded the tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute`
+    }.${rescueNote ? ` ${rescueNote}.` : ''}`
     this.log(`${running.sessionId}: ${note}`)
     try {
       this.harnessService.updateSession(
@@ -1294,13 +1481,18 @@ export class OpenCodeRunnerService {
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(sessionId)
-    const completionReport = await this.buildCompletionReport(running)
+    const rescueNote = await this.rescueUncommittedWork(running)
+    const completionReport = await this.buildCompletionReport(
+      running,
+      await this.assessOutcome(running)
+    )
     this.running.delete(sessionId)
     this.persistLiveTranscript(running)
     this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
-    this.log(`${sessionId}: ${note}`)
+    const fullNote = `${note}${rescueNote ? ` ${rescueNote}.` : ''}`
+    this.log(`${sessionId}: ${fullNote}`)
     try {
-      this.harnessService.updateSession(running.project, sessionId, note, true, completionReport)
+      this.harnessService.updateSession(running.project, sessionId, fullNote, true, completionReport)
       this.harnessService.refreshReport(running.project)
     } catch (error) {
       this.log(`${sessionId}: failed to record stop: ${String(error)}`)
@@ -1333,6 +1525,7 @@ export class OpenCodeRunnerService {
   private cleanupPendingQuestions(sessionId: string): void {
     for (const [qid, p] of this.pendingQuestions.entries()) {
       if (p.sessionId === sessionId) {
+        clearTimeout(p.timer)
         this.pendingQuestions.delete(qid)
         p.reject(new Error(`Session ${sessionId} was stopped`))
       }
@@ -1405,30 +1598,274 @@ export class OpenCodeRunnerService {
    * resolve it once we know whether the call really succeeded.
    */
   private async finishOrDefer(running: RunningEmbeddedSession, reason: string): Promise<void> {
-    if (running.initialMessagePending) {
+    if (running.initialMessagePending || running.nudgePending) {
       running.deferredFinishReason = reason
       return
     }
     await this.finish(running, reason)
   }
 
-  private async finish(running: RunningEmbeddedSession, reason: string): Promise<void> {
+  /**
+   * Sweep any uncommitted leftovers onto the session branch before the process
+   * is killed, and describe what happened for the session note. An agent that
+   * edited files and went quiet without committing would otherwise leave a
+   * dirty worktree that `mergeSessionWorkspace` refuses outright, stranding
+   * both the work and the workspace slot it holds.
+   */
+  private async rescueUncommittedWork(running: RunningEmbeddedSession): Promise<string | null> {
+    try {
+      const result = await this.harnessService.commitSessionLeftovers(
+        running.project,
+        running.sessionId,
+        `Nexus: uncommitted work swept from embedded session ${running.sessionId}\n\nThe agent stopped without committing these changes. Nexus committed them so they could be reviewed rather than stranded in the workspace slot.`
+      )
+      if (result.committed) {
+        this.log(
+          `${running.sessionId}: swept ${result.files.length} uncommitted file(s) into a rescue commit`
+        )
+        this.recordTranscript(running.sessionId, {
+          role: 'system',
+          content: `[Nexus] The agent stopped without committing. Nexus committed ${result.files.length} leftover file(s) to the session branch so the work is reviewable: ${result.files.slice(0, 20).join(', ')}`,
+          timestamp: new Date().toISOString()
+        })
+        return `${result.files.length} uncommitted file(s) were swept into a Nexus rescue commit`
+      }
+      if (result.error) {
+        this.log(`${running.sessionId}: could not sweep uncommitted work: ${result.error}`)
+        this.recordTranscript(running.sessionId, {
+          role: 'system',
+          content: `[Nexus] The agent left ${result.files.length} file(s) uncommitted and Nexus could not commit them (the project commit policy rejected it): ${result.error}`,
+          timestamp: new Date().toISOString()
+        })
+        return `${result.files.length} file(s) are still uncommitted -- the commit policy rejected the rescue commit`
+      }
+      return null
+    } catch (error) {
+      this.log(`${running.sessionId}: rescue commit failed: ${String(error)}`)
+      return null
+    }
+  }
+
+  /**
+   * Nexus's own verdict on a finished session, which is not the same question
+   * as "did opencode go idle".
+   *
+   * Going idle is how *every* embedded turn ends -- including the turn where a
+   * weak model reads three files, writes a paragraph, and stops. Accepting idle
+   * as completion is what let those sessions be recorded as done, so the
+   * verdict is drawn from evidence instead: a submitted structured report, or
+   * failing that, whether any commits actually exist on the session branch.
+   */
+  private async assessOutcome(
+    running: RunningEmbeddedSession
+  ): Promise<'reported' | 'unreported' | 'abandoned'> {
+    if (running.completionReport) return 'reported'
+    try {
+      const diff = await this.harnessService.getSessionDiff(running.project, running.sessionId)
+      return diff.mergeReadiness === 'no_changes' ? 'abandoned' : 'unreported'
+    } catch {
+      // Without a diff we cannot prove the session did nothing, and calling it
+      // abandoned would be the more damaging guess of the two.
+      return 'unreported'
+    }
+  }
+
+  /**
+   * What the session branch actually shows, which is the only trustworthy
+   * answer to "is this agent done". Null when it cannot be read at all.
+   */
+  private async inspectWork(
+    running: RunningEmbeddedSession
+  ): Promise<{ hasCommits: boolean; uncommittedFiles: string[] } | null> {
+    try {
+      const diff = await this.harnessService.getSessionDiff(running.project, running.sessionId)
+      return {
+        hasCommits: diff.committedFilesChanged > 0,
+        uncommittedFiles: diff.hasUncommittedChanges ? diff.uncommittedFiles : []
+      }
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * The message Nexus sends an agent that went quiet without finishing, or null
+   * if there is nothing to complain about.
+   *
+   * Each branch names the specific thing that is missing and the exact next
+   * action. A weak model handles "commit your changes, then call
+   * nexus_complete_task" far better than it handles being told it is not done.
+   */
+  private buildNudge(
+    running: RunningEmbeddedSession,
+    work: { hasCommits: boolean; uncommittedFiles: string[] } | null
+  ): string | null {
+    const reported = Boolean(running.completionReport)
+    const uncommitted = work?.uncommittedFiles ?? []
+    const tail =
+      'Do not reply with only an explanation: take the next action now. If the task genuinely cannot be completed, call nexus_complete_task anyway and put the reason in `blockers`.'
+
+    if (uncommitted.length > 0) {
+      return [
+        `You stopped, but ${uncommitted.length} file(s) in this workspace are still uncommitted:`,
+        uncommitted.slice(0, 30).join('\n'),
+        '',
+        'Uncommitted changes are never merged, so this work would be thrown away. Commit it to your session branch now (`git add -A && git commit`), then',
+        reported
+          ? 'confirm you are finished.'
+          : 'call nexus_complete_task with your summary, changed files, verification, and blockers.',
+        tail
+      ].join('\n')
+    }
+
+    if (!reported && work?.hasCommits) {
+      return [
+        'Your changes are committed, but you never submitted the required completion report, so Nexus cannot record this task as done.',
+        'Call nexus_complete_task now with summary, filesChanged, verification, and blockers.',
+        tail
+      ].join('\n')
+    }
+
+    if (!reported) {
+      return [
+        'You stopped without changing anything and without submitting a completion report, so no work has been recorded for this task.',
+        'Continue working the assigned task in this workspace now: make the edits it requires, commit them, then call nexus_complete_task.',
+        'If the task truly requires no code change, call nexus_complete_task with an empty filesChanged and explain why in `summary`.',
+        'If you are blocked on a decision only a human can make, call nexus_ask_question.',
+        tail
+      ].join('\n')
+    }
+
+    return null
+  }
+
+  /**
+   * Sends one continuation nudge into the still-running opencode session.
+   *
+   * This is the only place Nexus speaks to an embedded agent after its opening
+   * task message. It goes in as a user message on the same session, so the
+   * agent sees it exactly as it would see the human typing "you're not done
+   * yet" -- which is what makes it work without any model-side cooperation.
+   */
+  private async sendContinuationNudge(
+    running: RunningEmbeddedSession,
+    text: string
+  ): Promise<void> {
+    running.nudgeCount += 1
+    running.nudgePending = true
+    // The model should know this came from the harness rather than a human, so
+    // it does not mistake it for a new instruction or a change of task.
+    const label = `[Automated message from Nexus — continuation ${running.nudgeCount} of ${this.deps.maxContinuationNudges}. Your task has not changed.]`
+    const message = `${label}\n${text}`
+    this.log(`${running.sessionId}: nudging idle-but-unfinished session (${running.nudgeCount})`)
+    this.recordTranscript(running.sessionId, {
+      role: 'user',
+      content: message,
+      timestamp: new Date().toISOString()
+    })
+    this.syncSessionRuntimeStats(running, { nudgeCount: running.nudgeCount })
+
+    const baseUrl = `http://127.0.0.1:${running.port}`
+    const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+    const target = resolveOpenCodeTarget(this.getConfig(), running.project)
+
+    try {
+      await this.sendMessage(baseUrl, authHeader, running.openCodeSessionId, message, target)
+      running.nudgePending = false
+      if (running.deferredFinishReason) {
+        // The nudged turn already went idle while its send was in flight; judge
+        // it the same way as any other idle, nudge budget permitting.
+        const deferred = running.deferredFinishReason
+        running.deferredFinishReason = null
+        await this.finish(running, deferred)
+        return
+      }
+      this.schedulePollWithCounters(running, 0, 0)
+    } catch (error) {
+      running.nudgePending = false
+      running.deferredFinishReason = null
+      if (running.stopped) return
+      // The nudge itself failed, so there is no further turn coming: judge the
+      // session on what it had already produced rather than nudging again.
+      await this.finish(
+        running,
+        `went idle unfinished and the continuation nudge failed (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+        false
+      )
+    }
+  }
+
+  private async finish(
+    running: RunningEmbeddedSession,
+    reason: string,
+    allowNudge = true
+  ): Promise<void> {
     if (running.stopped) return
+    if (running.nudgePending) {
+      // A nudge's own send is still in flight; the same race as the initial
+      // message. Let sendContinuationNudge() resolve this once it settles.
+      running.deferredFinishReason = reason
+      return
+    }
+
+    // The completion gate. Going idle is how every turn ends, including the one
+    // where a weak model quits early, so idle alone is not allowed to mean done:
+    // if the evidence says unfinished and the nudge budget is intact, put the
+    // agent back to work instead of recording a session that did nothing as a
+    // success.
+    const nudgeable =
+      allowNudge &&
+      !reason.includes('error') &&
+      !reason.includes('timed out') &&
+      running.nudgeCount < this.deps.maxContinuationNudges
+    if (nudgeable) {
+      // Claim the session synchronously before the first await: `stopped` is
+      // still false here, so a second idle event arriving mid-inspection would
+      // otherwise enter this same branch and nudge twice for one turn.
+      running.nudgePending = true
+      if (running.pollTimer) clearTimeout(running.pollTimer)
+      const work = await this.inspectWork(running)
+      const nudge = this.buildNudge(running, work)
+      if (nudge) {
+        await this.sendContinuationNudge(running, nudge)
+        return
+      }
+      // Nothing to nudge about: this session really is finished. Any reason
+      // deferred while we were inspecting is the same idle we are handling.
+      running.nudgePending = false
+      running.deferredFinishReason = null
+    }
+
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
     this.cleanupPendingQuestions(running.sessionId)
-    const completionReport = await this.buildCompletionReport(running)
+    // Before assessing anything: a rescue commit turns "edited but uncommitted"
+    // into commits on the branch, which is what assessOutcome() then reads.
+    const rescueNote = await this.rescueUncommittedWork(running)
+    const outcome = await this.assessOutcome(running)
+    const completionReport = await this.buildCompletionReport(running, outcome)
     this.running.delete(running.sessionId)
     this.persistLiveTranscript(running)
-    this.log(`${running.sessionId}: finishing session: ${reason}`)
+    this.log(`${running.sessionId}: finishing session: ${reason} (outcome=${outcome})`)
 
     this.syncSessionRuntimeStats(running, {
       stopReason: reason.includes('error')
         ? 'error'
         : reason.includes('timed out')
           ? 'timeout'
-          : 'idle'
+          : outcome === 'reported'
+            ? 'idle'
+            : outcome
     })
+
+    const outcomeNote =
+      outcome === 'reported'
+        ? ''
+        : outcome === 'abandoned'
+          ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
+          : ' The agent committed work but never submitted its required completion report -- review the branch before accepting.'
 
     try {
       // Deliberately not auto-continuation: this method exists because the
@@ -1439,7 +1876,9 @@ export class OpenCodeRunnerService {
       this.harnessService.updateSession(
         running.project,
         running.sessionId,
-        `Embedded opencode session ${reason}.`,
+        [`Embedded opencode session ${reason}.`, outcomeNote, rescueNote ? ` ${rescueNote}.` : '']
+          .filter(Boolean)
+          .join(''),
         true,
         completionReport
       )
@@ -1459,7 +1898,10 @@ export class OpenCodeRunnerService {
    * same visible task report used elsewhere in Nexus, and add independently
    * observed tool/file evidence alongside it.
    */
-  private async buildCompletionReport(running: RunningEmbeddedSession): Promise<HarnessTaskReport> {
+  private async buildCompletionReport(
+    running: RunningEmbeddedSession,
+    outcome: 'reported' | 'unreported' | 'abandoned' = 'reported'
+  ): Promise<HarnessTaskReport> {
     const entries = (await this.getLiveTranscript(running.sessionId)) ?? []
     const finalResponse = [...entries]
       .reverse()
@@ -1484,18 +1926,41 @@ export class OpenCodeRunnerService {
       )
     ]
     const structured = running.completionReport
+    if (structured) {
+      return {
+        filesChanged: structured.filesChanged.length ? structured.filesChanged : filesChanged,
+        toolsRun,
+        summary: `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
+          0,
+          2000
+        ),
+        submittedAt: new Date().toISOString(),
+        missing: false,
+        structured: true,
+        blockers: structured.blockers.slice(0, 2000),
+        outcome: 'reported'
+      }
+    }
+
+    // No structured report. The agent's last message is *not* a completion
+    // report and must not be presented as one -- that is exactly how a session
+    // that quit early came to look finished. Lead with the verdict and keep the
+    // final message only as labelled context beneath it.
+    const verdict =
+      outcome === 'abandoned'
+        ? 'INCOMPLETE - the agent stopped without calling nexus_complete_task and committed nothing. There is no evidence this task was done; do not accept it as complete without reading the transcript.'
+        : 'UNREPORTED - the agent committed work but never called nexus_complete_task, so this summary is not its own account of being done. Review the branch before accepting.'
     return {
-      filesChanged: structured?.filesChanged.length ? structured.filesChanged : filesChanged,
+      filesChanged,
       toolsRun,
-      summary: structured
-        ? `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
-            0,
-            2000
-          )
-        : (finalResponse?.slice(0, 2000) ??
-          'Required completion report was not captured from the embedded agent. Review the session transcript before accepting this workspace.'),
+      summary: [verdict, finalResponse ? `\nAgent's last message:\n${finalResponse}` : '']
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 2000),
       submittedAt: new Date().toISOString(),
-      missing: !structured && !finalResponse
+      missing: true,
+      structured: false,
+      outcome
     }
   }
 

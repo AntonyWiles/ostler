@@ -8,7 +8,8 @@ import { HarnessService } from '../../electron/services/harness-service'
 import {
   DEFAULT_OPENCODE_RUNNER_DEPS,
   OpenCodeRunnerService,
-  resolveOpenCodeTarget
+  resolveOpenCodeTarget,
+  type OpenCodeRunnerDeps
 } from '../../electron/services/opencode-runner-service'
 import {
   isPathWithinSlot,
@@ -197,11 +198,13 @@ describe('opencode-runner-service.ts', () => {
     // observed live, mid-edit, before the agent could commit.
     const messageInit = messageRequest?.[1] as (RequestInit & { dispatcher?: unknown }) | undefined
     expect(messageInit?.dispatcher).toBeDefined()
-    // The report is structured now: it arrives through the nexus_complete_task
-    // tool, so the prompt names the tool and its required fields rather than
-    // asking for prose sections in the final message.
-    expect(prompt.parts[0].text).toContain('changed files, verification, and blockers')
-    expect(prompt.parts[0].text).toContain('nexus_ask_question')
+    // The opening message carries this task's scope and its workspace baseline,
+    // and points at the instructions file for everything durable. The standing
+    // rules themselves are asserted against that file below, not here: keeping
+    // a second copy in the prompt is what they are deliberately not.
+    expect(prompt.parts[0].text).toContain('Fix the bug')
+    expect(prompt.parts[0].text).toContain(session.workspace!.baseBranch)
+    expect(prompt.parts[0].text).toContain('NEXUS_AGENT_INSTRUCTIONS.md')
 
     // Verify injected plugin and tool files in slot
     const slotPath = session.workspace!.worktreePath
@@ -221,11 +224,35 @@ describe('opencode-runner-service.ts', () => {
       'nexus_complete_task.ts'
     )
     const configPath = path.join(runtimeHome, 'config', 'opencode', 'opencode.json')
+    const instructionsPath = path.join(
+      runtimeHome,
+      'config',
+      'opencode',
+      'NEXUS_AGENT_INSTRUCTIONS.md'
+    )
 
     expect(fs.existsSync(pluginPath)).toBe(true)
     expect(fs.existsSync(toolPath)).toBe(true)
     expect(fs.existsSync(completionToolPath)).toBe(true)
     expect(fs.existsSync(configPath)).toBe(true)
+    expect(fs.existsSync(instructionsPath)).toBe(true)
+
+    // The durable operating contract lives here and is loaded on every turn,
+    // rather than being stated once in the opening message and scrolling away
+    // behind a long tool transcript.
+    const instructions = fs.readFileSync(instructionsPath, 'utf8')
+    expect(instructions).toContain('nexus_complete_task')
+    expect(instructions).toContain('nexus_ask_question')
+    expect(instructions).toContain('Uncommitted changes are never merged')
+    expect(instructions).toContain(session.workspace!.baseBranch)
+    expect(instructions).toContain(session.workspace!.baseCommit)
+
+    // opencode only loads it if the slot config points at it; writing the file
+    // without referencing it would silently drop every rule in it.
+    const slotConfig = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+      instructions?: string[]
+    }
+    expect(slotConfig.instructions).toEqual([instructionsPath.replace(/\\/g, '/')])
     expect(fs.existsSync(path.join(slotPath, '.nexus-opencode-home'))).toBe(false)
     expect(fs.existsSync(path.join(slotPath, '.opencode'))).toBe(false)
     // Legacy plural `tools` directories are not scanned by opencode: writing
@@ -245,7 +272,7 @@ describe('opencode-runner-service.ts', () => {
     await runner.stop(session.id)
   })
 
-  it('completes session via event bridge on session.idle / session.status: idle without waiting for polling', async () => {
+  it('ends the session via the event bridge on session.idle without waiting for polling, and records it as abandoned rather than complete', async () => {
     const task = harnessService.addTask(project, 'Task', 'details')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
 
@@ -264,7 +291,10 @@ describe('opencode-runner-service.ts', () => {
         pollIntervalMs: 100000, // polling will NOT fire in this test
         idleStablePolls: 100,
         maxPolls: 50,
-        healthCheckTimeoutMs: 1000
+        healthCheckTimeoutMs: 1000,
+        // Nudging is covered by its own test below. Disabled here so this one
+        // stays about the event bridge ending the session without polling.
+        maxContinuationNudges: 0
       }
     )
 
@@ -308,13 +338,21 @@ describe('opencode-runner-service.ts', () => {
       (item) => item.id === session.id
     )
     expect(finished?.status).toBe('done')
+
+    // Going idle is how every turn ends, including the turn where a weak model
+    // reads a few files and quits. With no report and no commits, the session is
+    // recorded as abandoned -- the report must not read like a completed one.
     const completedTask = state.taskQueue.find((item) => item.id === task.id)
     expect(completedTask?.report).toMatchObject({
       filesChanged: [],
       toolsRun: [],
-      missing: true
+      missing: true,
+      structured: false,
+      outcome: 'abandoned'
     })
-    expect(completedTask?.report?.summary).toContain('Required completion report was not captured')
+    expect(completedTask?.report?.summary).toContain('INCOMPLETE')
+    expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
+    expect(finished?.statusNote).toContain('treat this task as NOT done')
   })
 
   it('uses a structured completion report submitted through the authenticated bridge', async () => {
@@ -1045,5 +1083,296 @@ describe('opencode-runner-service.ts', () => {
       expect(stopped?.status).toBe('done')
       expect(stopped?.statusNote).toContain('Nexus Dashboard was closed')
     }
+  })
+
+  /**
+   * Starts a runner and drives it to the point where its plugin bridge is
+   * reachable, returning the bridge coordinates. Every test below needs the same
+   * dozen lines to get there.
+   */
+  async function startWithBridge(
+    sessionId: string,
+    taskId: string,
+    pid: number,
+    port: number,
+    depsOverride: Partial<OpenCodeRunnerDeps> = {}
+  ) {
+    const launch = vi.fn().mockResolvedValue({ pid })
+    const killProcess = vi.fn().mockResolvedValue(undefined)
+    const fetchImpl = fakeFetch([1])
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl,
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess,
+        choosePort: async () => port,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000,
+        ...depsOverride
+      }
+    )
+    harnessService.touchSessionConnection(project, sessionId)
+    const session = harnessService
+      .getState(project)
+      .activeSessions.find((item) => item.id === sessionId)!
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === taskId)!
+    await runner.start(project, session, claimedTask)
+    const env = launch.mock.calls[0][3].environment
+    return {
+      runner,
+      killProcess,
+      fetchImpl,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+      },
+      bridgeUrl: `http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`
+    }
+  }
+
+  /** The text of every message actually sent into the opencode session, in order. */
+  function sentMessages(fetchImpl: typeof fetch): string[] {
+    return vi
+      .mocked(fetchImpl)
+      .mock.calls.filter(
+        ([input, init]) =>
+          init?.method === 'POST' && String(input).endsWith('/session/oc-session-1/message')
+      )
+      .map(([, init]) => {
+        const parsed = JSON.parse(String(init?.body)) as { parts: Array<{ text: string }> }
+        return parsed.parts[0].text
+      })
+  }
+
+  it('nudges an agent that goes idle without finishing, rather than recording the session as done', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const { runner, fetchImpl, killProcess, headers, bridgeUrl } = await startWithBridge(
+      session.id,
+      task.id,
+      5060,
+      42031,
+      { maxContinuationNudges: 1 }
+    )
+
+    const idle = (id: string) =>
+      fetch(`${bridgeUrl}/event`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sessionId: session.id,
+          projectId: project.id,
+          event: { id, type: 'session.idle', properties: {} }
+        })
+      })
+
+    // Nothing done, nothing reported. The session must stay alive and be told to
+    // continue -- a weak model quitting early is the case the gate exists for.
+    await idle('evt_idle_1')
+    expect(runner.isRunning(session.id)).toBe(true)
+    expect(killProcess).not.toHaveBeenCalled()
+
+    const messages = sentMessages(fetchImpl)
+    expect(messages).toHaveLength(2)
+    expect(messages[1]).toContain('Automated message from Nexus')
+    expect(messages[1]).toContain('Your task has not changed')
+    expect(messages[1]).toContain('nexus_complete_task')
+    expect(
+      harnessService.getState(project).activeSessions.find((s) => s.id === session.id)
+        ?.embeddedRuntime?.nudgeCount
+    ).toBe(1)
+
+    // Budget spent: Nexus gives up rather than arguing with the model forever.
+    await idle('evt_idle_2')
+    expect(runner.isRunning(session.id)).toBe(false)
+    expect(killProcess).toHaveBeenCalledWith(5060)
+    expect(sentMessages(fetchImpl)).toHaveLength(2)
+
+    const finished = harnessService
+      .getState(project)
+      .reviewSessions.find((s) => s.id === session.id)
+    expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
+    expect(finished?.embeddedRuntime?.nudgeCount).toBe(1)
+  })
+
+  it('nudges an agent that edited files but never committed them, naming the uncommitted files', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const { runner, fetchImpl, headers, bridgeUrl } = await startWithBridge(
+      session.id,
+      task.id,
+      5061,
+      42032,
+      { maxContinuationNudges: 1 }
+    )
+
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'app.ts'), 'edited by agent\n')
+
+    await fetch(`${bridgeUrl}/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        event: { id: 'evt_idle', type: 'session.idle', properties: {} }
+      })
+    })
+
+    expect(runner.isRunning(session.id)).toBe(true)
+    const nudge = sentMessages(fetchImpl)[1]
+    expect(nudge).toContain('still uncommitted')
+    expect(nudge).toContain('app.ts')
+
+    await runner.stop(session.id)
+  })
+
+  it('sweeps uncommitted work into a rescue commit so it is reviewable rather than stranded in the slot', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const worktree = session.workspace!.worktreePath
+    // The harness never sets a committer identity -- agent commits rely on the
+    // machine's global one -- so pin one here instead of depending on whatever
+    // the machine running these tests happens to have configured.
+    await simpleGit(worktree).addConfig('user.email', 'agent@example.com')
+    await simpleGit(worktree).addConfig('user.name', 'Agent')
+
+    const { runner, headers, bridgeUrl } = await startWithBridge(session.id, task.id, 5062, 42033, {
+      maxContinuationNudges: 0
+    })
+
+    fs.writeFileSync(path.join(worktree, 'app.ts'), 'agent work never committed\n')
+
+    await fetch(`${bridgeUrl}/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        event: { id: 'evt_idle', type: 'session.idle', properties: {} }
+      })
+    })
+
+    expect(runner.isRunning(session.id)).toBe(false)
+
+    // A dirty worktree is refused by the merge path, so leaving it uncommitted
+    // would have stranded both the work and the slot holding it.
+    const status = await simpleGit(worktree).status()
+    expect(status.isClean()).toBe(true)
+    const log = await simpleGit(worktree).log({ maxCount: 1 })
+    expect(log.latest?.message).toContain('uncommitted work swept from embedded session')
+
+    const finished = harnessService
+      .getState(project)
+      .reviewSessions.find((s) => s.id === session.id)
+    expect(finished?.statusNote).toContain('swept into a Nexus rescue commit')
+    // Committed work with no report is "unreported", not "abandoned": there is
+    // something real to review, it just has no account attached to it.
+    expect(finished?.embeddedRuntime?.stopReason).toBe('unreported')
+    const reviewed = harnessService.getState(project).taskQueue.find((t) => t.id === task.id)
+    expect(reviewed?.report?.outcome).toBe('unreported')
+    expect(reviewed?.report?.summary).toContain('UNREPORTED')
+  })
+
+  it('refuses a tool call repeated identically back-to-back and tells the agent to change approach', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const { runner, headers, bridgeUrl } = await startWithBridge(session.id, task.id, 5063, 42034, {
+      repeatedToolCallLimit: 3,
+      maxToolCallsPerMinute: 50
+    })
+
+    const call = (tool: string, args: Record<string, unknown>) =>
+      fetch(`${bridgeUrl}/tool-call`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ sessionId: session.id, projectId: project.id, tool, args })
+      }).then((res) => res.json())
+
+    expect(await call('read_file', { path: 'app.ts' })).toEqual({ ok: true })
+    expect(await call('read_file', { path: 'app.ts' })).toEqual({ ok: true })
+
+    const third = await call('read_file', { path: 'app.ts' })
+    expect(third.warn).toContain('identical arguments 3 times in a row')
+    expect(third.blocked).toBeUndefined()
+    // A refused call is not a dead session: this is the cheap intervention that
+    // costs no workspace slot.
+    expect(runner.isRunning(session.id)).toBe(true)
+
+    // Only consecutive repeats count. The same call after a different one is
+    // ordinary work, not a loop, and must not be refused.
+    expect(await call('bash', { command: 'git status' })).toEqual({ ok: true })
+    expect(await call('read_file', { path: 'app.ts' })).toEqual({ ok: true })
+
+    await runner.stop(session.id)
+  })
+
+  it('stops a session that exceeds its lifetime tool-call budget even while under the per-minute rate', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const { runner, headers, bridgeUrl } = await startWithBridge(session.id, task.id, 5064, 42035, {
+      maxToolCallsPerSession: 2,
+      maxToolCallsPerMinute: 1000,
+      repeatedToolCallLimit: 1000
+    })
+
+    const call = (command: string) =>
+      fetch(`${bridgeUrl}/tool-call`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sessionId: session.id,
+          projectId: project.id,
+          tool: 'bash',
+          args: { command }
+        })
+      }).then((res) => res.json())
+
+    expect(await call('one')).toEqual({ ok: true })
+    expect(await call('two')).toEqual({ ok: true })
+    const third = await call('three')
+    expect(third.blocked).toBe(true)
+    expect(third.error).toContain('lifetime tool-call budget of 2 calls')
+    expect(runner.isRunning(session.id)).toBe(false)
+
+    const stopped = harnessService
+      .getState(project)
+      .reviewSessions.find((s) => s.id === session.id)
+    expect(stopped?.statusNote).toContain('lifetime tool-call budget of 2 calls')
+  })
+
+  it('releases an agent whose question nobody answers, instead of letting it kill the session', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const { runner, headers, bridgeUrl } = await startWithBridge(session.id, task.id, 5065, 42036, {
+      questionTimeoutMs: 50
+    })
+
+    const res = await fetch(`${bridgeUrl}/ask`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        question: 'Which database should I use?'
+      })
+    })
+    const body = (await res.json()) as { ok: boolean; answer: string }
+
+    expect(body.ok).toBe(true)
+    expect(body.answer).toContain('NO ANSWER YET')
+    expect(body.answer).toContain('blockers')
+    // The session survives the unanswered question. Previously the held-open
+    // response burned the whole turn budget and killed the session mid-work.
+    expect(runner.isRunning(session.id)).toBe(true)
+
+    await runner.stop(session.id)
   })
 })

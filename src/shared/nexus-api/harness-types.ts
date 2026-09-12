@@ -207,8 +207,22 @@ export interface HarnessEmbeddedRuntime {
   toolCallsInLastMinute?: number
   /** True if the session was stopped by Nexus for human review due to exceeding the rate limit. */
   stoppedForReview?: boolean
-  /** Reason why the embedded session concluded. */
-  stopReason?: 'idle' | 'tool_call_rate_exceeded' | 'error' | 'manual' | string
+  /**
+   * Reason why the embedded session concluded. `idle` means the agent finished
+   * and submitted its required report; `unreported` and `abandoned` are the two
+   * ways going idle is *not* a completion -- see `HarnessTaskReport.outcome`.
+   */
+  stopReason?:
+    | 'idle'
+    | 'unreported'
+    | 'abandoned'
+    | 'tool_call_rate_exceeded'
+    | 'error'
+    | 'manual'
+    | 'timeout'
+    | string
+  /** How many continuation nudges Nexus sent after the agent went idle without finishing. */
+  nudgeCount?: number
   /** Best-effort token usage reported by provider/opencode. */
   usage?: {
     inputTokens?: number
@@ -291,6 +305,22 @@ export interface HarnessTaskReport {
   toolsRun?: string[]
   /** Nexus could not capture the agent's required final report. Review is needed. */
   missing?: boolean
+  /**
+   * The agent actually submitted the required structured report (embedded:
+   * `nexus_complete_task`). False/absent means Nexus assembled this report from
+   * observed evidence instead, and nothing here is the agent's own account of
+   * being done. Anything that auto-accepts a session must require this.
+   */
+  structured?: boolean
+  /** Verbatim `blockers` from a structured report, so callers need not parse it back out of `summary`. */
+  blockers?: string
+  /**
+   * Nexus's own verdict on how the session ended, independent of what the agent said:
+   * - `reported`  - structured report submitted.
+   * - `unreported` - committed work exists, but the agent never reported. Needs a human read.
+   * - `abandoned` - went quiet with no commits and no report. Treat the task as not done.
+   */
+  outcome?: 'reported' | 'unreported' | 'abandoned'
 }
 
 export interface HarnessTask {

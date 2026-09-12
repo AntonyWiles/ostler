@@ -188,9 +188,21 @@ export class DispatcherService {
    * is left alone for a human to review.
    */
   private async acceptNoChangeSessions(project: WatchedProject): Promise<void> {
-    for (const session of this.harnessService.getState(project).reviewSessions) {
+    const state = this.harnessService.getState(project)
+    for (const session of state.reviewSessions) {
       if (!session.workspace) continue
       try {
+        // An empty branch alone proves nothing. "Correctly found nothing to do"
+        // and "quit after one turn without doing anything" produce the identical
+        // empty diff, and auto-accepting the second silently marks real work
+        // done. Require the agent's own structured report saying so, with no
+        // blockers left -- anything less is a human's call.
+        const report = state.taskQueue.find((task) => task.claimedBy === session.id)?.report
+        if (!report?.structured) continue
+        if (report.filesChanged.length > 0) continue
+        const blockers = (report.blockers ?? '').trim().toLowerCase()
+        if (blockers && blockers !== 'none' && blockers !== 'n/a') continue
+
         const diff = await this.harnessService.getSessionDiff(project, session.id)
         if (diff.mergeReadiness !== 'no_changes') continue
         await this.harnessService.mergeSessionWorkspace(project, session.id)

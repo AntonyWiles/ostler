@@ -268,4 +268,90 @@ describe('dispatcher-service.ts', () => {
     expect(state.activeSessions).toHaveLength(1)
     expect(state.taskQueue.find((t) => t.id === task.id)?.claimedBy).toBe(session.id)
   })
+
+  describe('autoAcceptNoChangeSessions', () => {
+    /**
+     * Finishes a session the way the runner does, with whatever report the test
+     * wants to hand it, and returns the task it was working.
+     */
+    function finishWith(
+      sessionId: string,
+      taskId: string,
+      report: Parameters<typeof harnessService.updateSession>[4]
+    ) {
+      harnessService.updateSession(project, sessionId, 'Embedded session finished.', true, report)
+      return harnessService.getState(project).taskQueue.find((t) => t.id === taskId)
+    }
+
+    async function dispatchOne(title: string) {
+      configStore.updateProjectAutoDispatchConfig(project.id, {
+        enabled: true,
+        maxConcurrentEmbeddedSessions: 1,
+        autoAcceptNoChangeSessions: true
+      })
+      const task = harnessService.addTask(project, title, 'Details')
+      const [session] = await dispatcherService.evaluate(project.id)
+      return { task, session }
+    }
+
+    it('accepts a session whose agent reported, in its own structured report, that nothing needed changing', async () => {
+      const { task, session } = await dispatchOne('Nothing to do')
+      finishWith(session.id, task.id, {
+        filesChanged: [],
+        summary: 'Already implemented upstream; no change required.',
+        submittedAt: new Date().toISOString(),
+        missing: false,
+        structured: true,
+        blockers: 'None',
+        outcome: 'reported'
+      })
+
+      await dispatcherService.evaluate(project.id)
+
+      // The slot is released and the task settled, with no merge of any commits.
+      expect(
+        harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
+      ).toBeUndefined()
+    })
+
+    it('leaves a session for a human when the agent never submitted a report, even though its branch is empty', async () => {
+      // The regression this guards: an agent that quit after one turn and an
+      // agent that correctly found nothing to do produce the identical empty
+      // diff. Auto-accepting the first silently marks real work done.
+      const { task, session } = await dispatchOne('Quit early')
+      finishWith(session.id, task.id, {
+        filesChanged: [],
+        summary: 'INCOMPLETE - the agent stopped without calling nexus_complete_task.',
+        submittedAt: new Date().toISOString(),
+        missing: true,
+        structured: false,
+        outcome: 'abandoned'
+      })
+
+      await dispatcherService.evaluate(project.id)
+
+      expect(
+        harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
+      ).toBeDefined()
+    })
+
+    it('leaves a reported no-change session for a human when it still has blockers outstanding', async () => {
+      const { task, session } = await dispatchOne('Blocked')
+      finishWith(session.id, task.id, {
+        filesChanged: [],
+        summary: 'Could not proceed.',
+        submittedAt: new Date().toISOString(),
+        missing: false,
+        structured: true,
+        blockers: 'Needs a decision on which auth provider to use.',
+        outcome: 'reported'
+      })
+
+      await dispatcherService.evaluate(project.id)
+
+      expect(
+        harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
+      ).toBeDefined()
+    })
+  })
 })

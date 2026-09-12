@@ -806,6 +806,72 @@ export async function getSessionDiff(
   }
 }
 
+export interface SessionLeftoverCommit {
+  committed: boolean
+  /** Paths swept into the commit, or the paths still uncommitted if the commit failed. */
+  files: string[]
+  /** Why nothing was committed, when `committed` is false and `files` is non-empty. */
+  error?: string
+}
+
+/**
+ * Commit whatever an agent left uncommitted on its own session branch.
+ *
+ * An embedded agent that edits files and then goes quiet without committing
+ * leaves the work unreachable: `mergeSessionWorkspace` refuses a dirty tree, so
+ * the only way out is a human discarding the slot -- and slots are the scarce
+ * resource the dispatcher blocks on. Sweeping the leftovers into a commit makes
+ * the work reviewable instead of stranded.
+ *
+ * This writes only to the session's own `nexus/session/<id>` branch inside the
+ * Nexus data directory. It never touches the human's checkout, and it is not a
+ * merge: a human still decides whether these commits land.
+ */
+export async function commitSessionLeftovers(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  message: string
+): Promise<SessionLeftoverCommit> {
+  const state = ctx.loadState(project.id) ?? emptyState()
+  const session = requireSession(state, sessionId)
+  if (!session.workspace) return { committed: false, files: [] }
+
+  const git = simpleGit(session.workspace.worktreePath)
+  const status = await git.status()
+  if (status.isClean()) return { committed: false, files: [] }
+
+  const files = status.files.map((file) => file.path)
+  try {
+    await git.raw(['add', '-A'])
+    // -A can still stage nothing if everything dirty is covered by
+    // .git/info/exclude (the Nexus runtime files), and `git commit` with no
+    // staged change fails rather than making an empty commit.
+    const staged = (await git.raw(['diff', '--cached', '--name-only'])).trim()
+    if (!staged) return { committed: false, files: [] }
+    // Deliberately NOT --no-verify: the project's commit policy still applies.
+    // Bypassing it here would be a standing hole -- make a policy-violating
+    // edit, go idle, and Nexus commits it for you. A rejection leaves the work
+    // uncommitted and says so, which is a reviewable state, not a silent one.
+    await git.raw(['commit', '-m', message])
+    return { committed: true, files }
+  } catch (error) {
+    try {
+      // Leave the index as we found it. A rejected rescue that still left
+      // everything staged would make the workspace's state misleading to the
+      // human who has to deal with it.
+      await git.raw(['reset'])
+    } catch {
+      // Nothing more to do; the failure below is the one worth reporting.
+    }
+    return {
+      committed: false,
+      files,
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+}
+
 /**
  * Human-confirmed recovery: reproduce a merge conflict in a separate Nexus
  * worktree. The watched project's branch is never checked out, merged, or

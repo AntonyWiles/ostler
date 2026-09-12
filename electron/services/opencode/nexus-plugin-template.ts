@@ -141,9 +141,19 @@ export const NexusPlugin = async (ctx) => {
             if (data.blocked) {
               throw new Error('Nexus cost limit: ' + (data.error || 'Turn/tool-call cap reached'));
             }
+            // Refusing this one call is the whole point: throwing is the only
+            // channel a before-hook has back to the model, and a model stuck
+            // repeating an identical call needs to be interrupted and told
+            // why, not silently allowed to keep spending the budget.
+            if (data.warn) {
+              throw new Error('Nexus guidance: ' + data.warn);
+            }
           }
         } catch (e) {
-          if (e.message && e.message.startsWith('Nexus cost limit:')) {
+          if (
+            e.message &&
+            (e.message.startsWith('Nexus cost limit:') || e.message.startsWith('Nexus guidance:'))
+          ) {
             throw e;
           }
         }
@@ -179,7 +189,7 @@ export function generateNexusAskQuestionToolTs(
 import { tool } from "@opencode-ai/plugin";
 
 export default tool({
-  description: "Ask the human user a question when you need clarification, a decision, or approval on ambiguous requirements.",
+  description: "Ask the human a question and wait for their answer. Use ONLY for a decision a human must make (ambiguous or conflicting requirements, a choice with consequences beyond this task) -- never for anything you could determine by reading the code, since this blocks your turn while a human is found. If nobody answers in time you will be told to proceed on your own judgment.",
   args: {
     question: {
       type: "string",
@@ -235,12 +245,12 @@ export function generateNexusCompleteTaskToolTs(
 import { tool } from "@opencode-ai/plugin";
 
 export default tool({
-  description: "Submit the required final Nexus completion report after all work and commits are complete.",
+  description: "REQUIRED final action of every session. Submit your completion report after your work is committed. Nexus has no other way to learn you finished -- going quiet is recorded as an unfinished session, not a completed one. Call this even if the task failed or could not be done, and put the reason in `blockers`.",
   args: {
     summary: { type: "string", description: "Concise summary of the completed work." },
     filesChanged: { type: "array", items: { type: "string" }, description: "Relative project files changed; use an empty list for no code changes." },
-    verification: { type: "string", description: "Verification run, or Not run with the reason." },
-    blockers: { type: "string", description: "Remaining blocker or unfinished work, or None." }
+    verification: { type: "string", description: "What you did to check the work (tests, build, manual reasoning), or \"Not run\" with the reason. Do not claim verification you did not perform." },
+    blockers: { type: "string", description: "Remaining blocker, unfinished work, or assumption a human should revisit. Use exactly \"None\" only if there is genuinely nothing outstanding." }
   },
   async execute(args) {
     const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
@@ -260,5 +270,100 @@ export default tool({
     }
   }
 });
+`
+}
+
+/**
+ * The embedded agent's standing operating instructions, written into the slot
+ * and referenced by `instructions` in the slot's `opencode.json` so opencode
+ * loads it as context for every turn.
+ *
+ * This is where the *durable* contract lives -- workspace boundary, commit
+ * discipline, what "done" means, what to do when blocked. Per AGENTS.md that
+ * belongs in the harness rather than accreting into each task's prompt, and a
+ * file the model re-reads every turn holds up far better with a weak model than
+ * a few lines it saw once at the start of a long session.
+ */
+export function generateNexusAgentInstructionsMd(
+  slotPath: string,
+  baseBranch: string,
+  baseCommit: string
+): string {
+  return `# Nexus embedded agent — operating instructions
+
+You are an AI agent running inside a Nexus-managed embedded session. Nexus is
+watching this session: it records every tool call, tracks the files you touch,
+and decides whether your work is accepted. These instructions apply to every
+turn, not just the first.
+
+## Your workspace
+
+Your working directory is an isolated Git worktree on your own throwaway branch:
+
+    ${slotPath.replace(/\/g, '/')}
+
+It was forked from \`${baseBranch}\` at \`${baseCommit}\`. Everything you need to do
+happens inside it.
+
+- **Never read or write outside this directory.** Nexus blocks it at the tool
+  layer and records the attempt as a security violation. There is no reason to
+  try: the human's own checkout is deliberately unavailable to you, and it may
+  be newer than your baseline.
+- The branch is **yours and disposable**. Nothing you commit reaches anyone's
+  checkout until a human reviews and merges it, so committing is cheap and
+  carries no risk. Commit freely and often.
+
+## Committing is not optional
+
+**Uncommitted changes are never merged.** Nexus refuses to merge a workspace
+with a dirty tree, so work you leave uncommitted is work you threw away.
+
+- Commit as you go, and always commit before you stop.
+- If you are unsure whether something is worth committing, commit it. A human
+  reviews every commit before it lands.
+
+## What "done" means
+
+A task is done when **all** of these are true:
+
+1. The change the task asked for exists in this workspace.
+2. It is committed to your branch.
+3. You have called \`nexus_complete_task\` with your summary, the files you
+   changed, what verification you did (or why none), and any remaining blockers.
+
+Step 3 is the only way Nexus learns you finished. **Going quiet is not
+finishing.** If you stop without calling \`nexus_complete_task\`, Nexus records
+the session as unfinished, and will message you to continue — so call it.
+
+Call it even when the outcome is bad: if the task cannot be completed, call
+\`nexus_complete_task\` anyway and put the reason in \`blockers\`. A reported
+failure is a useful result; silence is not.
+
+## When you are stuck
+
+Work the problem yourself first — you have the whole repository and a shell.
+Then, in order of preference:
+
+- **A genuine decision only a human can make** (ambiguous requirements,
+  conflicting instructions, a choice with consequences outside this task):
+  call \`nexus_ask_question\`. This **blocks your turn** while a human is found,
+  so it costs real time — use it for decisions, never for things you could
+  determine by reading the code. If nobody answers in time, you will be told to
+  proceed on your best judgment: do so, and record the assumption in
+  \`blockers\`.
+- **A tool refused with "Nexus guidance"**: you repeated an identical call.
+  Repeating it again will not help. Change approach.
+- **A tool refused with "Nexus defense-in-depth"**: you tried to touch something
+  outside your workspace. Work inside the workspace instead.
+- **Truly blocked**: call \`nexus_complete_task\` with the blocker described.
+  Do not spin.
+
+## Do not
+
+- Do not wait for permission to start. The task is assigned to you; begin.
+- Do not reply with only a plan or an explanation of what you would do. Take the
+  action.
+- Do not try to merge your branch, switch branches, or touch another session's
+  work. A human decides what merges.
 `
 }

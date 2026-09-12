@@ -281,6 +281,20 @@ export class HarnessService {
   }
 
   /**
+   * Sweep an agent's uncommitted leftovers into a commit on its own session
+   * branch, so work the agent failed to commit is reviewable rather than
+   * stranded in a slot. Writes only inside the Nexus data directory, subject to
+   * the project's commit policy, and never merges anything.
+   */
+  async commitSessionLeftovers(
+    project: WatchedProject,
+    sessionId: string,
+    message: string
+  ): Promise<gitWorktree.SessionLeftoverCommit> {
+    return gitWorktree.commitSessionLeftovers(this.ctx, project, sessionId, message)
+  }
+
+  /**
    * Read-only: ahead/behind counts for a finished session's branch against
    * the project's default branch, plus copyable-only diff/PR command text.
    * Reuses `getWorkspaceComparison`'s existing origin fetch; never pushes,
