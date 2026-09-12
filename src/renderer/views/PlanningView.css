@@ -1022,6 +1022,22 @@
   visibility: hidden;
 }
 
+/* Parallel-agent count, kept beside the switch it qualifies. */
+.nexus-planning-autodispatch-concurrency {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nexus-planning-autodispatch-concurrency select {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-sm);
+}
+
 /* A card parked in Review, and the decision that releases whatever is queued
    behind it. Full width so it reads as the card's next step, not a chip. */
 .nexus-planning-card-review {

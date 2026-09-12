@@ -179,6 +179,28 @@ export function PlanningView() {
                 )}
               </button>
               {ws.autoDispatch?.enabled && (
+                <label
+                  className="nexus-planning-autodispatch-concurrency"
+                  title={`How many embedded agents may run at once (max 4, the number of workspace slots a project has). ${ws.queueSummary.running} running now, ${ws.queueSummary.capacity.used}/${ws.queueSummary.capacity.maximum} workspaces in use.`}
+                >
+                  <span>Agents</span>
+                  <select
+                    aria-label="Maximum embedded agents running in parallel"
+                    value={ws.autoDispatch.maxConcurrentEmbeddedSessions}
+                    disabled={ws.busy}
+                    onChange={(event) =>
+                      void ws.setAutoDispatchConcurrency(Number(event.target.value))
+                    }
+                  >
+                    {[1, 2, 3, 4].map((count) => (
+                      <option key={count} value={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {ws.autoDispatch?.enabled && (
                 <button
                   className={`btn btn-secondary nexus-planning-autodispatch${
                     ws.autoDispatch.autoQueueReadyWork ? ' is-on' : ''

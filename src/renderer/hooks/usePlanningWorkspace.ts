@@ -1444,6 +1444,25 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     })
   }
 
+  /**
+   * How many embedded agents this project may run at once. Capped at the four
+   * workspace slots a project has: allowing more only produces sessions that
+   * cannot get a workspace.
+   */
+  const setAutoDispatchConcurrency = async (maxConcurrentEmbeddedSessions: number) => {
+    if (!projectId) return
+    const capped = Math.max(1, Math.min(4, Math.floor(maxConcurrentEmbeddedSessions)))
+    await runBusy('Failed to update agent concurrency', async () => {
+      const result = await window.nexusAPI.updateProjectAutoDispatchConfig(projectId, {
+        maxConcurrentEmbeddedSessions: capped
+      })
+      assertResult(result)
+      setAutoDispatchConfig(result.value)
+      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
+    })
+  }
+
   /** Queue Ready work automatically, so nothing waits on a human pressing Queue. */
   const setAutoQueueReadyWork = async (enabled: boolean) => {
     if (!projectId) return
@@ -1902,6 +1921,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setReviewSessionId,
     autoDispatch,
     setAutoDispatchEnabled,
+    setAutoDispatchConcurrency,
     setAutoQueueReadyWork,
     reviewSessionForItem,
     dependentsWaitingOn,
