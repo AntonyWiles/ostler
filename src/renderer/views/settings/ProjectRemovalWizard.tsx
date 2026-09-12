@@ -7,6 +7,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { formatBytes } from '../../utils/format'
 
 /**
  * Guided removal. Removing a project destroys more than the config entry -
@@ -27,12 +28,6 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'archive', label: 'Records' },
   { id: 'confirm', label: 'Remove' }
 ]
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 export function ProjectRemovalWizard({
   project,

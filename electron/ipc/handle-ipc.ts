@@ -1,5 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import type { Result } from '@shared/nexus-api'
+import type { Result, WatchedProject } from '@shared/nexus-api'
 
 type IpcHandler<TArgs extends unknown[], TValue> = (
   event: IpcMainInvokeEvent,
@@ -21,4 +21,52 @@ export function handleIpc<TArgs extends unknown[], TValue>(
       return { ok: false, error: String(error) }
     }
   })
+}
+
+type ProjectHandler<TArgs extends unknown[], TValue> = (
+  project: WatchedProject,
+  ...args: TArgs
+) => TValue | Promise<TValue>
+
+/**
+ * The two wrappers every project-scoped IPC surface needs.
+ *
+ * Nearly all of these channels take a project id first and immediately resolve
+ * it, because resolution is also the access check — a handler that skipped it
+ * would read or write state for a project that is no longer registered. The
+ * mutating ones then have to push the new harness state to the renderer, which
+ * was a line each handler had to remember and any new one could silently omit.
+ *
+ * `projectIpc` does the resolution; `mutatingIpc` also notifies once the
+ * handler returns. A handler that has to notify part-way through (because it
+ * kicks off background work of its own) uses `projectIpc` and calls
+ * `notifyHarnessState` itself.
+ */
+export function projectIpcHandlers(
+  getProject: (projectId: string) => WatchedProject,
+  notifyHarnessState: (project: WatchedProject) => void
+) {
+  const register = <TArgs extends unknown[], TValue>(
+    channel: string,
+    handler: ProjectHandler<TArgs, TValue>,
+    notify: boolean
+  ): void => {
+    handleIpc(channel, async (_event, projectId: string, ...args: TArgs) => {
+      const project = getProject(projectId)
+      const value = await handler(project, ...args)
+      if (notify) notifyHarnessState(project)
+      return value
+    })
+  }
+
+  return {
+    projectIpc: <TArgs extends unknown[], TValue>(
+      channel: string,
+      handler: ProjectHandler<TArgs, TValue>
+    ): void => register(channel, handler, false),
+    mutatingIpc: <TArgs extends unknown[], TValue>(
+      channel: string,
+      handler: ProjectHandler<TArgs, TValue>
+    ): void => register(channel, handler, true)
+  }
 }

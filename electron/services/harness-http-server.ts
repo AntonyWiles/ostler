@@ -209,28 +209,39 @@ export class HarnessHttpServer {
       return sessionId
     }
 
+    /**
+     * Matches one route against the path below `/harness/:projectId`, with
+     * `'*'` standing in for an id segment. Spelled out as method/length/index
+     * boolean chains, the route table read as forty lines of comparisons with
+     * the actual endpoint hidden in a comment above each one.
+     */
+    const at = (wanted: string, ...pattern: string[]): boolean =>
+      method === wanted &&
+      segments.length === pattern.length &&
+      pattern.every((part, index) => part === '*' || part === segments[index])
+
     // GET /harness/:projectId/help
-    if (method === 'GET' && segments.length === 1 && segments[0] === 'help') {
+    if (at('GET', 'help')) {
       return buildHelp(project.id)
     }
 
     // GET /harness/:projectId/status
-    if (method === 'GET' && segments.length === 1 && segments[0] === 'status') {
+    if (at('GET', 'status')) {
       return { state: service.getState(project), report: service.getReport(project) }
     }
 
     // GET /harness/:projectId/commit-rules
-    if (method === 'GET' && segments.length === 1 && segments[0] === 'commit-rules') {
+    if (at('GET', 'commit-rules')) {
       return project.harnessCommitRules ?? []
     }
 
     // GET /harness/:projectId/tasks
-    if (method === 'GET' && segments.length === 1 && segments[0] === 'tasks') {
+    if (at('GET', 'tasks')) {
       return service.getState(project).taskQueue
     }
 
     // POST /harness/:projectId/tasks
-    if (method === 'POST' && segments.length === 1 && segments[0] === 'tasks') {
+    if (at('POST', 'tasks')) {
       const result = service.addTask(
         project,
         str(body.title),
@@ -243,12 +254,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/tasks/:taskId/:action
-    if (
-      method === 'POST' &&
-      segments.length === 3 &&
-      segments[0] === 'tasks' &&
-      segments[2] !== 'blocker'
-    ) {
+    if (at('POST', 'tasks', '*', '*') && segments[2] !== 'blocker') {
       const [, taskId, action] = segments
       const sessionId = ownSession(str(body.sessionId))
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
@@ -291,12 +297,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/tasks/:taskId/blocker
-    if (
-      method === 'POST' &&
-      segments.length === 3 &&
-      segments[0] === 'tasks' &&
-      segments[2] === 'blocker'
-    ) {
+    if (at('POST', 'tasks', '*', 'blocker')) {
       if (!this.planningService) throw new Error('Planning API unavailable')
       const [, taskId] = segments
       const sessionId = ownSession(str(body.sessionId))
@@ -322,12 +323,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/session/start
-    if (
-      method === 'POST' &&
-      segments.length === 2 &&
-      segments[0] === 'session' &&
-      segments[1] === 'start'
-    ) {
+    if (at('POST', 'session', 'start')) {
       const result = await service.startSession(project, str(body.title), str(body.overview))
       // A bootstrap-token caller has just proved it is the external agent for
       // this new session. Record that connection just as we do for calls made
@@ -338,7 +334,7 @@ export class HarnessHttpServer {
     }
 
     // GET /harness/:projectId/session/:sessionId
-    if (method === 'GET' && segments.length === 2 && segments[0] === 'session') {
+    if (at('GET', 'session', '*')) {
       const sessionId = ownSession(segments[1])
       service.touchSessionConnection(project, sessionId)
       const state = service.getState(project)
@@ -349,12 +345,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/session/:sessionId/update
-    if (
-      method === 'POST' &&
-      segments.length === 3 &&
-      segments[0] === 'session' &&
-      segments[2] === 'update'
-    ) {
+    if (at('POST', 'session', '*', 'update')) {
       service.touchSessionConnection(project, ownSession(segments[1]))
       if (body.done === true) {
         const completed = service.completeSessionWithAutoContinuation(
@@ -387,12 +378,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/session/:sessionId/ask
-    if (
-      method === 'POST' &&
-      segments.length === 3 &&
-      segments[0] === 'session' &&
-      segments[2] === 'ask'
-    ) {
+    if (at('POST', 'session', '*', 'ask')) {
       service.touchSessionConnection(project, ownSession(segments[1]))
       const result = service.askQuestion(project, segments[1], str(body.question))
       this.onMutation(project)
@@ -400,12 +386,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/session/:sessionId/transcript
-    if (
-      method === 'POST' &&
-      segments.length === 3 &&
-      segments[0] === 'session' &&
-      segments[2] === 'transcript'
-    ) {
+    if (at('POST', 'session', '*', 'transcript')) {
       service.touchSessionConnection(project, ownSession(segments[1]))
       const entries = Array.isArray(body.entries) ? body.entries : []
       const result = service.recordSessionTranscript(
@@ -418,7 +399,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/files/:action
-    if (method === 'POST' && segments.length === 2 && segments[0] === 'files') {
+    if (at('POST', 'files', '*')) {
       service.touchSessionConnection(project, ownSession(str(body.sessionId)))
       service.setFilePresence(
         project,
@@ -431,7 +412,7 @@ export class HarnessHttpServer {
     }
 
     // POST /harness/:projectId/snapshot
-    if (method === 'POST' && segments.length === 1 && segments[0] === 'snapshot') {
+    if (at('POST', 'snapshot')) {
       const result = service.createSnapshot(project, str(body.path))
       this.onMutation(project)
       return result

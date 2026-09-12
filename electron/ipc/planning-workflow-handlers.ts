@@ -1,4 +1,4 @@
-import { handleIpc } from './handle-ipc'
+import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AIMasterPlanApproval,
@@ -32,31 +32,22 @@ export function registerPlanningWorkflowHandlers({
   formatPlanningTaskDetails,
   notifyHarnessState
 }: PlanningWorkflowHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.GENERATE_AI_MASTER_PLAN,
-    async (_event, projectId: string, goalId: string) => {
-      const project = getProject(projectId)
-      const goal = planningService.getGoal(goalId)
-      if (goal.projectId !== projectId) throw new Error('Planning goal belongs to another project')
-      return await aiPlanningService.draftMasterPlan(
-        projectId,
-        project.name,
-        goal,
-        planningService.listWorkItems(projectId)
-      )
-    }
-  )
-  handleIpc(
+  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
+
+  projectIpc(IPC_CHANNELS.GENERATE_AI_MASTER_PLAN, (project, goalId: string) => {
+    const goal = planningService.getGoal(goalId)
+    if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
+    return aiPlanningService.draftMasterPlan(
+      project.id,
+      project.name,
+      goal,
+      planningService.listWorkItems(project.id)
+    )
+  })
+  projectIpc(
     IPC_CHANNELS.APPROVE_AI_MASTER_PLAN,
-    async (
-      _event,
-      projectId: string,
-      goalId: string,
-      draftId: string,
-      approval: AIMasterPlanApproval
-    ) => {
-      getProject(projectId)
-      const draft = aiPlanningService.getMasterPlanDraft(projectId, draftId)
+    (project, goalId: string, draftId: string, approval: AIMasterPlanApproval) => {
+      const draft = aiPlanningService.getMasterPlanDraft(project.id, draftId)
       if (draft.goalId !== goalId) throw new Error('AI master plan draft belongs to another goal')
       const includedPhases = approval.phases.filter((phase) => phase.included)
       if (includedPhases.length === 0) throw new Error('Approve at least one phase')
@@ -78,16 +69,15 @@ export function registerPlanningWorkflowHandlers({
       return approved
     }
   )
-  handleIpc(
+  projectIpc(
     IPC_CHANNELS.START_AI_TASK_SPLIT,
-    async (_event, projectId: string, goalId: string, masterPlanDraftId: string) => {
-      const project = getProject(projectId)
-      const masterPlan = aiPlanningService.getMasterPlanDraft(projectId, masterPlanDraftId)
+    (project, goalId: string, masterPlanDraftId: string) => {
+      const masterPlan = aiPlanningService.getMasterPlanDraft(project.id, masterPlanDraftId)
       if (masterPlan.goalId !== goalId)
         throw new Error('AI master plan draft belongs to another goal')
       // Returns as soon as the job is registered; the phases run in the background.
       return taskSplitJobService.start({
-        projectId,
+        projectId: project.id,
         projectName: project.name,
         goalId,
         masterPlanDraftId,
@@ -97,12 +87,8 @@ export function registerPlanningWorkflowHandlers({
       })
     }
   )
-  handleIpc(
-    IPC_CHANNELS.GET_AI_TASK_SPLIT_JOB,
-    async (_event, projectId: string, goalId: string) => {
-      getProject(projectId)
-      return taskSplitJobService.getJob(projectId, goalId)
-    }
+  projectIpc(IPC_CHANNELS.GET_AI_TASK_SPLIT_JOB, (project, goalId: string) =>
+    taskSplitJobService.getJob(project.id, goalId)
   )
   handleIpc(
     IPC_CHANNELS.RETRY_AI_TASK_SPLIT_PHASE,
@@ -112,24 +98,19 @@ export function registerPlanningWorkflowHandlers({
   handleIpc(IPC_CHANNELS.CANCEL_AI_TASK_SPLIT, async (_event, jobId: string) =>
     taskSplitJobService.cancel(jobId)
   )
-  handleIpc(
-    IPC_CHANNELS.GET_AI_TASK_SPLIT_DRAFT,
-    async (_event, projectId: string, draftId: string) => {
-      getProject(projectId)
-      return aiPlanningService.getTaskSplitDraft(projectId, draftId)
-    }
+  projectIpc(IPC_CHANNELS.GET_AI_TASK_SPLIT_DRAFT, (project, draftId: string) =>
+    aiPlanningService.getTaskSplitDraft(project.id, draftId)
   )
-  handleIpc(
+  mutatingIpc(
     IPC_CHANNELS.CREATE_AGENT_PLAN_TASKS,
-    async (
-      _event,
-      projectId: string,
+    (
+      project,
       goalId: string,
       taskSplitDraftId: string,
       milestoneId: string | null,
       approval: AITaskSplitApproval
     ) => {
-      const project = getProject(projectId)
+      const projectId = project.id
       const draft = aiPlanningService.getTaskSplitDraft(projectId, taskSplitDraftId)
       if (draft.goalId !== goalId) throw new Error('AI task split draft belongs to another goal')
       assertDestinationProjectOutput({
@@ -196,14 +177,12 @@ export function registerPlanningWorkflowHandlers({
           console.error(`Failed to auto-queue agent plan task ${item.id}:`, error)
         }
       }
-      notifyHarnessState(project)
       return created.map((item) => planningService.getWorkItem(item.id))
     }
   )
-  handleIpc(IPC_CHANNELS.LIST_OPEN_BLOCKERS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.listOpenBlockers(projectId)
-  })
+  projectIpc(IPC_CHANNELS.LIST_OPEN_BLOCKERS, (project) =>
+    planningService.listOpenBlockers(project.id)
+  )
   handleIpc(
     IPC_CHANNELS.REPORT_BLOCKER,
     async (_event, workItemId: string, description: string, resolutionOptions: string[]) => {

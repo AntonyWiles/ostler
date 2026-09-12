@@ -18,22 +18,12 @@ import { TaskQueueDialog } from './planning/TaskQueueDialog'
 import { PortfolioView } from './planning/PortfolioView'
 import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
 import { WorkItemDrawer } from './planning/WorkItemDrawer'
+import { isTypingTarget } from '../utils/dom'
 import './PlanningView.css'
 
 /** Left-to-right, matching the view switcher; the 1-5 shortcuts index into it. */
 const PLANNING_VIEWS = ['portfolio', 'today', 'board', 'milestones', 'decisions'] as const
 type PlanningWorkspaceView = (typeof PLANNING_VIEWS)[number]
-
-/** True when a keystroke belongs to whatever the user is typing into. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  )
-}
 
 export function PlanningView() {
   const { projects } = useNexus()

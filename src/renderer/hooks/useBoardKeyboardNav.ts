@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { isTypingTarget } from '../utils/dom'
 
 export interface BoardColumn {
   status: PlanningWorkItemStatus
@@ -12,17 +13,6 @@ interface BoardKeyboardNavOptions {
   enabled: boolean
   onOpen: (item: PlanningWorkItem) => void
   onMove: (item: PlanningWorkItem, status: PlanningWorkItemStatus) => void
-}
-
-/** True when a keystroke belongs to whatever the user is typing into. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  )
 }
 
 /**

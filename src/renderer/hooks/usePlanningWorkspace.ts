@@ -234,6 +234,40 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     editSubtaskPhaseName,
     setEditSubtaskPhaseName
   } = mutations
+
+  /**
+   * The shape every mutating action on this workspace shares: raise a busy
+   * flag, clear the last error, run the call, and turn any failure into text
+   * the board can show -- `fallback` when the failure carries no message of
+   * its own. `onFailure` runs before that message is shown, for the actions
+   * that update the board optimistically and have to roll it back.
+   *
+   * Returns the action's value, or undefined when it threw, so a caller that
+   * reports success to its own caller can end with `?? false` / `?? null`.
+   */
+  const runWith =
+    (setFlag: (value: boolean) => void) =>
+    async <T>(
+      fallback: string,
+      action: () => Promise<T>,
+      onFailure?: () => void
+    ): Promise<T | undefined> => {
+      setFlag(true)
+      setError(null)
+      try {
+        return await action()
+      } catch (actionError) {
+        onFailure?.()
+        setError(actionError instanceof Error ? actionError.message : fallback)
+        return undefined
+      } finally {
+        setFlag(false)
+      }
+    }
+  const runBusy = runWith(setBusy)
+  /** The AI "improve" calls run long, so they spin a flag of their own. */
+  const runImproving = runWith(setAiImproveBusy)
+
   const openAgentPlanWizard = (goal: PlanningGoal) => setAgentPlanGoal(goal)
   const closeAgentPlanWizard = () => setAgentPlanGoal(null)
 
@@ -594,41 +628,23 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const improveWorkItem = async () => {
     if (!selectedWorkItem) return
-    setAiImproveBusy(true)
-    setError(null)
-    try {
+    await runImproving('Failed to improve work item', async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(
         selectedWorkItem.projectId,
         selectedWorkItem.id
       )
       assertResult(result)
       setAiWorkItemDraft(result.value)
-    } catch (improvementError) {
-      setError(
-        improvementError instanceof Error ? improvementError.message : 'Failed to improve work item'
-      )
-    } finally {
-      setAiImproveBusy(false)
-    }
+    })
   }
 
   const improveSpecificWorkItem = async (item: PlanningWorkItem) => {
     openWorkItem(item)
-    setAiImproveBusy(true)
-    setError(null)
-    try {
+    await runImproving('Failed to improve the work item', async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
       assertResult(result)
       setAiWorkItemDraft(result.value)
-    } catch (improvementError) {
-      setError(
-        improvementError instanceof Error
-          ? improvementError.message
-          : 'Failed to improve the work item'
-      )
-    } finally {
-      setAiImproveBusy(false)
-    }
+    })
   }
 
   const applyWorkItemImprovement = () => {
@@ -643,9 +659,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const createPlanningRecord = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!projectId || !createMode) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to create planning record', async () => {
       if (createMode === 'goal') {
         const result = await window.nexusAPI.createPlanningGoal(projectId, {
           title: goalTitle,
@@ -712,39 +726,33 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       }
       closeCreate()
       await loadPlanning()
-    } catch (createError) {
-      setError(
-        createError instanceof Error ? createError.message : 'Failed to create planning record'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const moveWorkItem = async (item: PlanningWorkItem, status: PlanningWorkItemStatus) => {
     if (item.status === status) return
-    setBusy(true)
-    setError(null)
     const previous = item.status
-    setWorkItems((current) =>
-      current.map((candidate) => (candidate.id === item.id ? { ...candidate, status } : candidate))
-    )
-    try {
-      const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
-      assertResult(result)
-      setWorkItems((current) =>
-        current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
-      )
-    } catch (moveError) {
-      setWorkItems((current) =>
-        current.map((candidate) =>
-          candidate.id === item.id ? { ...candidate, status: previous } : candidate
+    await runBusy(
+      'Failed to move work item',
+      async () => {
+        setWorkItems((current) =>
+          current.map((candidate) =>
+            candidate.id === item.id ? { ...candidate, status } : candidate
+          )
         )
-      )
-      setError(moveError instanceof Error ? moveError.message : 'Failed to move work item')
-    } finally {
-      setBusy(false)
-    }
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
+        assertResult(result)
+        setWorkItems((current) =>
+          current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
+        )
+      },
+      () =>
+        setWorkItems((current) =>
+          current.map((candidate) =>
+            candidate.id === item.id ? { ...candidate, status: previous } : candidate
+          )
+        )
+    )
   }
 
   const dropWorkItem = (
@@ -777,39 +785,37 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const confirmMilestoneMove = async () => {
     if (!pendingMilestoneMove) return
     const { item, targetMilestoneId, targetStatus } = pendingMilestoneMove
-    setBusy(true)
-    setError(null)
     const previousStatus = item.status
     const previousMilestoneId = item.milestoneId
-    setWorkItems((current) =>
-      current.map((candidate) =>
-        candidate.id === item.id
-          ? { ...candidate, milestoneId: targetMilestoneId, status: targetStatus }
-          : candidate
-      )
-    )
-    setPendingMilestoneMove(null)
-    try {
-      const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
-        milestoneId: targetMilestoneId,
-        status: targetStatus
-      })
-      assertResult(result)
-      setWorkItems((current) =>
-        current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
-      )
-    } catch (moveError) {
-      setWorkItems((current) =>
-        current.map((candidate) =>
-          candidate.id === item.id
-            ? { ...candidate, milestoneId: previousMilestoneId, status: previousStatus }
-            : candidate
+    await runBusy(
+      'Failed to move work item',
+      async () => {
+        setWorkItems((current) =>
+          current.map((candidate) =>
+            candidate.id === item.id
+              ? { ...candidate, milestoneId: targetMilestoneId, status: targetStatus }
+              : candidate
+          )
         )
-      )
-      setError(moveError instanceof Error ? moveError.message : 'Failed to move work item')
-    } finally {
-      setBusy(false)
-    }
+        setPendingMilestoneMove(null)
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+          milestoneId: targetMilestoneId,
+          status: targetStatus
+        })
+        assertResult(result)
+        setWorkItems((current) =>
+          current.map((candidate) => (candidate.id === item.id ? result.value : candidate))
+        )
+      },
+      () =>
+        setWorkItems((current) =>
+          current.map((candidate) =>
+            candidate.id === item.id
+              ? { ...candidate, milestoneId: previousMilestoneId, status: previousStatus }
+              : candidate
+          )
+        )
+    )
   }
 
   const cancelMilestoneMove = () => {
@@ -827,43 +833,40 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         })
   ) => {
     if (itemIds.length === 0) return
-    setBusy(true)
-    setError(null)
-    const succeeded: string[] = []
-    const failed: string[] = []
-    for (const itemId of itemIds) {
-      const item = workItems.find((candidate) => candidate.id === itemId)
-      if (!item) {
-        failed.push(itemId)
-        continue
-      }
-      const result = await window.nexusAPI.updatePlanningWorkItem(
-        itemId,
-        typeof updates === 'function' ? updates(item) : updates
-      )
-      if (result.ok) {
-        succeeded.push(item.title)
-        setWorkItems((current) =>
-          current.map((candidate) => (candidate.id === itemId ? result.value : candidate))
+    await runBusy('Failed to update the selected work items', async () => {
+      const succeeded: string[] = []
+      const failed: string[] = []
+      for (const itemId of itemIds) {
+        const item = workItems.find((candidate) => candidate.id === itemId)
+        if (!item) {
+          failed.push(itemId)
+          continue
+        }
+        const result = await window.nexusAPI.updatePlanningWorkItem(
+          itemId,
+          typeof updates === 'function' ? updates(item) : updates
         )
-      } else {
-        failed.push(`${item.title}: ${result.error}`)
+        if (result.ok) {
+          succeeded.push(item.title)
+          setWorkItems((current) =>
+            current.map((candidate) => (candidate.id === itemId ? result.value : candidate))
+          )
+        } else {
+          failed.push(`${item.title}: ${result.error}`)
+        }
       }
-    }
-    if (failed.length > 0) {
-      setError(
-        `Bulk update: ${succeeded.length} succeeded; ${failed.length} failed — ${failed.join('; ')}`
-      )
-    }
-    setBusy(false)
+      if (failed.length > 0) {
+        setError(
+          `Bulk update: ${succeeded.length} succeeded; ${failed.length} failed — ${failed.join('; ')}`
+        )
+      }
+    })
   }
 
   const saveWorkItem = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selectedWorkItemId) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to save work item', async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(selectedWorkItemId, {
         title: editTitle,
         description: editDescription,
@@ -895,11 +898,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
         current.map((item) => (item.id === result.value.id ? result.value : item))
       )
       setSelectedWorkItemId(null)
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Failed to save work item')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   /**
@@ -912,10 +911,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     title: string,
     subtaskPhaseNumber: number,
     subtaskPhaseName: string
-  ): Promise<PlanningWorkItem | null> => {
-    setBusy(true)
-    setError(null)
-    try {
+  ): Promise<PlanningWorkItem | null> =>
+    (await runBusy('Failed to add subtask', async () => {
       const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
         title,
         parentWorkItemId: parent.id,
@@ -925,21 +922,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       assertResult(result)
       setWorkItems((current) => [result.value, ...current])
       return result.value
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Failed to add subtask')
-      return null
-    } finally {
-      setBusy(false)
-    }
-  }
+    })) ?? null
 
   const queueWorkItem = async (item: PlanningWorkItem) => {
     // This button is already an explicit human queue action. Using a native
     // confirm dialog made it appear unresponsive when that popup failed to
     // surface on Windows.
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to queue work item', async () => {
       const result = await window.nexusAPI.queuePlanningWorkItem(item.projectId, item.id)
       assertResult(result)
       setWorkItems((current) =>
@@ -949,11 +938,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       )
       const harnessResult = await window.nexusAPI.getHarnessState(item.projectId)
       if (harnessResult.ok) setHarnessState(harnessResult.value)
-    } catch (queueError) {
-      setError(queueError instanceof Error ? queueError.message : 'Failed to queue work item')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   /**
@@ -963,34 +948,29 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    */
   const queueWorkItems = async (workItemIds: string[]) => {
     if (workItemIds.length === 0 || !projectId) return null
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await window.nexusAPI.queuePlanningWorkItems(projectId, workItemIds)
-      assertResult(result)
-      const queuedById = new Map(
-        result.value.queued.map((handoff) => [handoff.workItem.id, handoff.workItem])
-      )
-      setWorkItems((current) =>
-        current.map((candidate) => queuedById.get(candidate.id) ?? candidate)
-      )
-      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
-      if (harnessResult.ok) setHarnessState(harnessResult.value)
-      if (result.value.skipped.length > 0) {
-        const [first] = result.value.skipped
-        setError(
-          result.value.skipped.length === 1
-            ? `Skipped "${first.title}": ${first.reason}`
-            : `Queued ${result.value.queued.length}. Skipped ${result.value.skipped.length}, starting with "${first.title}": ${first.reason}`
+    return (
+      (await runBusy('Failed to queue work items', async () => {
+        const result = await window.nexusAPI.queuePlanningWorkItems(projectId, workItemIds)
+        assertResult(result)
+        const queuedById = new Map(
+          result.value.queued.map((handoff) => [handoff.workItem.id, handoff.workItem])
         )
-      }
-      return result.value
-    } catch (queueError) {
-      setError(queueError instanceof Error ? queueError.message : 'Failed to queue work items')
-      return null
-    } finally {
-      setBusy(false)
-    }
+        setWorkItems((current) =>
+          current.map((candidate) => queuedById.get(candidate.id) ?? candidate)
+        )
+        const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+        if (harnessResult.ok) setHarnessState(harnessResult.value)
+        if (result.value.skipped.length > 0) {
+          const [first] = result.value.skipped
+          setError(
+            result.value.skipped.length === 1
+              ? `Skipped "${first.title}": ${first.reason}`
+              : `Queued ${result.value.queued.length}. Skipped ${result.value.skipped.length}, starting with "${first.title}": ${first.reason}`
+          )
+        }
+        return result.value
+      })) ?? null
+    )
   }
 
   const deleteWorkItem = async (item: PlanningWorkItem) => {
@@ -999,50 +979,32 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       return
     }
     if (!confirm(`Delete "${item.title}"?\n\nThis removes the planning record permanently.`)) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to delete work item', async () => {
       const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
       assertResult(result)
       setWorkItems((current) => current.filter((candidate) => candidate.id !== item.id))
       if (selectedWorkItemId === item.id) closeWorkItem()
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete work item')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to assign milestone', async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
       assertResult(result)
       setWorkItems((current) =>
         current.map((candidate) => (candidate.id === result.value.id ? result.value : candidate))
       )
-    } catch (assignError) {
-      setError(assignError instanceof Error ? assignError.message : 'Failed to assign milestone')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const setGoalStatus = async (goal: PlanningGoal, status: PlanningGoalStatus) => {
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to update goal', async () => {
       const result = await window.nexusAPI.updatePlanningGoal(goal.id, { status })
       assertResult(result)
       setGoals((current) =>
         current.map((candidate) => (candidate.id === goal.id ? result.value : candidate))
       )
-    } catch (statusError) {
-      setError(statusError instanceof Error ? statusError.message : 'Failed to update goal')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const editGoalDetails = async (
@@ -1054,58 +1016,37 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setError('A goal needs a title.')
       return false
     }
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await window.nexusAPI.updatePlanningGoal(goal.id, {
-        title,
-        outcome: updates.outcome.trim()
-      })
-      assertResult(result)
-      setGoals((current) =>
-        current.map((candidate) => (candidate.id === goal.id ? result.value : candidate))
-      )
-      return true
-    } catch (editError) {
-      setError(editError instanceof Error ? editError.message : 'Failed to update goal')
-      return false
-    } finally {
-      setBusy(false)
-    }
+    return (
+      (await runBusy('Failed to update goal', async () => {
+        const result = await window.nexusAPI.updatePlanningGoal(goal.id, {
+          title,
+          outcome: updates.outcome.trim()
+        })
+        assertResult(result)
+        setGoals((current) =>
+          current.map((candidate) => (candidate.id === goal.id ? result.value : candidate))
+        )
+        return true
+      })) ?? false
+    )
   }
 
-  const deleteGoal = async (goal: PlanningGoal) => {
-    setBusy(true)
-    setError(null)
-    try {
+  const deleteGoal = async (goal: PlanningGoal) =>
+    (await runBusy('Failed to delete goal', async () => {
       const result = await window.nexusAPI.deletePlanningGoal(goal.id)
       assertResult(result)
       setGoals((current) => current.filter((candidate) => candidate.id !== goal.id))
       return true
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete goal')
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
+    })) ?? false
 
   const breakDownGoal = async (goal: PlanningGoal) => {
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to break down goal', async () => {
       const result = await window.nexusAPI.breakDownPlanningGoal(goal.projectId, goal.id)
       assertResult(result)
       setAiGoalTitle(goal.title)
       setAiDraft(result.value)
       setSelectedSuggestions(result.value.suggestions.map((_, index) => index))
-    } catch (breakdownError) {
-      setError(
-        breakdownError instanceof Error ? breakdownError.message : 'Failed to break down goal'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const closeAiDraft = () => {
@@ -1117,9 +1058,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const addAiSuggestions = async () => {
     if (!aiDraft || selectedSuggestions.length === 0) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to add AI suggestions', async () => {
       const result = await window.nexusAPI.approveAIPlanningDraft(
         aiDraft.projectId,
         aiDraft.goalId,
@@ -1138,13 +1077,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setAiDraft(null)
       setSelectedSuggestions([])
       await loadPlanning()
-    } catch (approvalError) {
-      setError(
-        approvalError instanceof Error ? approvalError.message : 'Failed to add AI suggestions'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const updateAiSuggestion = (
@@ -1165,9 +1098,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const generateProjectBrief = async () => {
     if (!projectId) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to generate project brief', async () => {
       const result = await window.nexusAPI.generateAIProjectBrief(projectId)
       assertResult(result)
       setProjectBrief(result.value)
@@ -1177,13 +1108,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           result.value.nextActions.map((action) => [action.id, action.reviewNotes])
         )
       )
-    } catch (briefError) {
-      setError(
-        briefError instanceof Error ? briefError.message : 'Failed to generate project brief'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const reviewBriefAction = async (
@@ -1191,9 +1116,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     reviewStatus: 'approved' | 'rejected'
   ) => {
     if (!projectId) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to save recommendation review', async () => {
       const result = await window.nexusAPI.reviewAIProjectBriefAction(
         projectId,
         action.id,
@@ -1202,20 +1125,12 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       )
       assertResult(result)
       setProjectBrief(result.value)
-    } catch (reviewError) {
-      setError(
-        reviewError instanceof Error ? reviewError.message : 'Failed to save recommendation review'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const regenerateBriefAction = async (action: AIProjectBrief['nextActions'][number]) => {
     if (!projectId) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to regenerate recommendation', async () => {
       const result = await window.nexusAPI.regenerateAIProjectBriefAction(
         projectId,
         action.id,
@@ -1223,15 +1138,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       )
       assertResult(result)
       setProjectBrief(result.value)
-    } catch (regenerateError) {
-      setError(
-        regenerateError instanceof Error
-          ? regenerateError.message
-          : 'Failed to regenerate recommendation'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const createFromBriefAction = async (
@@ -1253,9 +1160,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setCreateMode('milestone')
       return
     }
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to create agent task', async () => {
       const createResult = await window.nexusAPI.createPlanningWorkItem(projectId, {
         title: action.title,
         description: action.rationale,
@@ -1287,29 +1192,19 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       ])
       openWorkItem(queueResult.value.workItem)
       setWorkspaceView('board')
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Failed to create agent task')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const undoBriefActionCreation = async (action: AIProjectBrief['nextActions'][number]) => {
     if (!projectId || !action.creation) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to undo created item', async () => {
       const result = await window.nexusAPI.undoAIProjectBriefActionCreation(projectId, action.id)
       assertResult(result)
       setProjectBrief(result.value)
       await loadPlanning()
       const harnessResult = await window.nexusAPI.getHarnessState(projectId)
       if (harnessResult.ok) setHarnessState(harnessResult.value)
-    } catch (undoError) {
-      setError(undoError instanceof Error ? undoError.message : 'Failed to undo created item')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const editMilestoneDetails = async (
@@ -1321,59 +1216,40 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setError('A milestone needs a name.')
       return false
     }
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
-        name,
-        outcome: updates.outcome.trim()
-      })
-      assertResult(result)
-      setMilestones((current) =>
-        current.map((candidate) => (candidate.id === milestone.id ? result.value : candidate))
-      )
-      return true
-    } catch (editError) {
-      setError(editError instanceof Error ? editError.message : 'Failed to update milestone')
-      return false
-    } finally {
-      setBusy(false)
-    }
+    return (
+      (await runBusy('Failed to update milestone', async () => {
+        const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+          name,
+          outcome: updates.outcome.trim()
+        })
+        assertResult(result)
+        setMilestones((current) =>
+          current.map((candidate) => (candidate.id === milestone.id ? result.value : candidate))
+        )
+        return true
+      })) ?? false
+    )
   }
 
-  const deleteMilestone = async (milestone: PlanningMilestone) => {
-    setBusy(true)
-    setError(null)
-    try {
+  const deleteMilestone = async (milestone: PlanningMilestone) =>
+    (await runBusy('Failed to delete milestone', async () => {
       const result = await window.nexusAPI.deletePlanningMilestone(milestone.id)
       assertResult(result)
       setMilestones((current) => current.filter((candidate) => candidate.id !== milestone.id))
       return true
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete milestone')
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
+    })) ?? false
 
   const setMilestoneStatus = async (
     milestone: PlanningMilestone,
     status: PlanningMilestoneStatus
   ) => {
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to update milestone', async () => {
       const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, { status })
       assertResult(result)
       setMilestones((current) =>
         current.map((candidate) => (candidate.id === milestone.id ? result.value : candidate))
       )
-    } catch (statusError) {
-      setError(statusError instanceof Error ? statusError.message : 'Failed to update milestone')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const openDecisionEdit = (decision: PlanningDecision) => {
@@ -1397,9 +1273,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const saveDecisionEdit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!editingDecision) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to save decision', async () => {
       const result = await window.nexusAPI.updatePlanningDecision(editingDecision.id, {
         title: editDecisionTitle,
         context: editDecisionContext,
@@ -1412,53 +1286,33 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       assertResult(result)
       setDecisions((current) => current.map((d) => (d.id === result.value.id ? result.value : d)))
       setEditingDecision(null)
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Failed to save decision')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const deleteDecisionRecord = async (decision: PlanningDecision) => {
     if (!confirm(`Delete decision "${decision.title}"?\n\nThis removes the record permanently.`)) {
       return
     }
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to delete decision', async () => {
       const result = await window.nexusAPI.deletePlanningDecision(decision.id)
       assertResult(result)
       setDecisions((current) => current.filter((d) => d.id !== decision.id))
       if (editingDecision?.id === decision.id) setEditingDecision(null)
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Failed to delete decision')
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const draftAIDecision = async (workItemId?: string) => {
     if (!projectId) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to draft decision with AI', async () => {
       const result = await window.nexusAPI.draftAIDecision(projectId, workItemId)
       assertResult(result)
       setAiDecisionDraft(result.value)
-    } catch (draftError) {
-      setError(
-        draftError instanceof Error ? draftError.message : 'Failed to draft decision with AI'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const approveAIDecision = async (approval: AIDecisionApproval) => {
     if (!projectId || !aiDecisionDraft) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to approve AI decision draft', async () => {
       const result = await window.nexusAPI.approveAIDecision(
         projectId,
         aiDecisionDraft.draftId,
@@ -1467,13 +1321,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       assertResult(result)
       setDecisions((current) => [result.value, ...current.filter((d) => d.id !== result.value.id)])
       setAiDecisionDraft(null)
-    } catch (approveError) {
-      setError(
-        approveError instanceof Error ? approveError.message : 'Failed to approve AI decision draft'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const closeAiDecisionDraft = () => {
@@ -1527,55 +1375,38 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       )
     )
       return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to merge session workspace', async () => {
       const result = await window.nexusAPI.mergeHarnessSessionWorkspace(
         projectId,
         selectedHarnessSession.id
       )
       assertResult(result)
       await loadPlanning()
-    } catch (mergeError) {
-      setError(
-        mergeError instanceof Error ? mergeError.message : 'Failed to merge session workspace'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const commitSelectedSession = async (message: string) => {
     if (!selectedHarnessSession?.workspace || !projectId) return false
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await window.nexusAPI.commitHarnessSessionWorkspace(
-        projectId,
-        selectedHarnessSession.id,
-        message
-      )
-      assertResult(result)
-      const diffResult = await window.nexusAPI.getHarnessSessionDiff(
-        projectId,
-        selectedHarnessSession.id
-      )
-      if (diffResult.ok) setSessionDiff(diffResult.value)
-      else
-        setError(
-          diffResult.error || 'Changes were committed, but the workspace review could not refresh'
+    return (
+      (await runBusy('Failed to commit session workspace changes', async () => {
+        const result = await window.nexusAPI.commitHarnessSessionWorkspace(
+          projectId,
+          selectedHarnessSession.id,
+          message
         )
-      return true
-    } catch (commitError) {
-      setError(
-        commitError instanceof Error
-          ? commitError.message
-          : 'Failed to commit session workspace changes'
-      )
-      return false
-    } finally {
-      setBusy(false)
-    }
+        assertResult(result)
+        const diffResult = await window.nexusAPI.getHarnessSessionDiff(
+          projectId,
+          selectedHarnessSession.id
+        )
+        if (diffResult.ok) setSessionDiff(diffResult.value)
+        else
+          setError(
+            diffResult.error || 'Changes were committed, but the workspace review could not refresh'
+          )
+        return true
+      })) ?? false
+    )
   }
 
   const discardSelectedSession = async () => {
@@ -1591,22 +1422,14 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       )
     )
       return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to discard session workspace', async () => {
       const result = await window.nexusAPI.discardHarnessSessionWorkspace(
         projectId,
         selectedHarnessSession.id
       )
       assertResult(result)
       await loadPlanning()
-    } catch (discardError) {
-      setError(
-        discardError instanceof Error ? discardError.message : 'Failed to discard session workspace'
-      )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const copyAgentHandoff = async (item: PlanningWorkItem) => {
@@ -1728,15 +1551,11 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const startWorkItemAgent = async (item: PlanningWorkItem) => {
     const task = harnessTaskFor(item)
     if (!task || !canStartAgent(item)) return
-    setBusy(true)
-    setError(null)
-    try {
+    await runBusy('Failed to start the agent', async () => {
       const result = await window.nexusAPI.startHarnessEmbeddedSession(projectId, task.id)
       if (!result.ok) setError(result.error)
       else await loadPlanning()
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)

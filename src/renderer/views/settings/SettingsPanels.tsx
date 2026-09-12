@@ -1,4 +1,5 @@
 import type { DatabaseStats, NexusConfig, NexusConfigUpdate } from '@shared/nexus-api'
+import { formatBytes } from '../../utils/format'
 
 type SaveConfig = (updates: NexusConfigUpdate) => Promise<void>
 
@@ -273,13 +274,6 @@ export function GitSettingsPanel({ config, saveConfig }: ConfigPanelProps) {
 interface DatabaseSettingsPanelProps {
   stats: DatabaseStats | null
   onReload(): void
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 Bytes'
-  const units = ['Bytes', 'KB', 'MB', 'GB']
-  const unitIndex = Math.floor(Math.log(bytes) / Math.log(1024))
-  return `${parseFloat((bytes / Math.pow(1024, unitIndex)).toFixed(2))} ${units[unitIndex]}`
 }
 
 export function DatabaseSettingsPanel({ stats, onReload }: DatabaseSettingsPanelProps) {

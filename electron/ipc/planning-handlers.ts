@@ -1,4 +1,4 @@
-import { handleIpc } from './handle-ipc'
+import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AINextTaskApproval,
@@ -67,16 +67,13 @@ export function registerPlanningHandlers({
   formatPlanningAgentHandoff,
   notifyHarnessState
 }: PlanningHandlerDependencies): void {
-  handleIpc(IPC_CHANNELS.GET_PLANNING_GOALS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.listGoals(projectId)
-  })
-  handleIpc(
-    IPC_CHANNELS.CREATE_PLANNING_GOAL,
-    async (_event, projectId: string, input: CreatePlanningGoalInput) => {
-      getProject(projectId)
-      return planningService.createGoal(projectId, input)
-    }
+  // Resolving the project is the access check on every one of these channels,
+  // so it is done by the wrapper rather than left to each handler to remember.
+  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
+
+  projectIpc(IPC_CHANNELS.GET_PLANNING_GOALS, (project) => planningService.listGoals(project.id))
+  projectIpc(IPC_CHANNELS.CREATE_PLANNING_GOAL, (project, input: CreatePlanningGoalInput) =>
+    planningService.createGoal(project.id, input)
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_GOAL,
@@ -89,16 +86,13 @@ export function registerPlanningHandlers({
     planningService.deleteGoal(goalId)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_MILESTONES, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.listMilestones(projectId)
-  })
-  handleIpc(
+  projectIpc(IPC_CHANNELS.GET_PLANNING_MILESTONES, (project) =>
+    planningService.listMilestones(project.id)
+  )
+  projectIpc(
     IPC_CHANNELS.CREATE_PLANNING_MILESTONE,
-    async (_event, projectId: string, input: CreatePlanningMilestoneInput) => {
-      getProject(projectId)
-      return planningService.createMilestone(projectId, input)
-    }
+    (project, input: CreatePlanningMilestoneInput) =>
+      planningService.createMilestone(project.id, input)
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_MILESTONE,
@@ -112,22 +106,17 @@ export function registerPlanningHandlers({
     planningService.deleteMilestone(milestoneId)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.listWorkItems(projectId)
-  })
+  projectIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, (project) =>
+    planningService.listWorkItems(project.id)
+  )
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, async (_event, workItemId: string) => {
     return planningService.getWorkItemMetrics(workItemId)
   })
   handleIpc(IPC_CHANNELS.GET_PLANNING_STATUS_TRANSITIONS, async (_event, workItemId: string) => {
     return planningService.listStatusTransitions(workItemId)
   })
-  handleIpc(
-    IPC_CHANNELS.GET_PLANNING_LATEST_STATUS_CHANGES,
-    async (_event, projectId: string) => {
-      getProject(projectId)
-      return planningService.latestStatusChanges(projectId)
-    }
+  projectIpc(IPC_CHANNELS.GET_PLANNING_LATEST_STATUS_CHANGES, (project) =>
+    planningService.latestStatusChanges(project.id)
   )
   handleIpc(IPC_CHANNELS.GET_PLANNING_MILESTONE_METRICS, async (_event, milestoneId: string) => {
     return planningService.getMilestoneMetrics(milestoneId)
@@ -164,16 +153,11 @@ export function registerPlanningHandlers({
       gitConflicted: git.workingTreeStatus.conflicted
     })
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.getProjectMetrics(projectId)
-  })
-  handleIpc(
-    IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
-    async (_event, projectId: string, input: CreatePlanningWorkItemInput) => {
-      getProject(projectId)
-      return planningService.createWorkItem(projectId, input)
-    }
+  projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>
+    planningService.getProjectMetrics(project.id)
+  )
+  projectIpc(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM, (project, input: CreatePlanningWorkItemInput) =>
+    planningService.createWorkItem(project.id, input)
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
@@ -217,16 +201,11 @@ export function registerPlanningHandlers({
     planningService.deleteWorkItem(workItemId)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.listDecisions(projectId)
-  })
-  handleIpc(
-    IPC_CHANNELS.CREATE_PLANNING_DECISION,
-    async (_event, projectId: string, input: CreatePlanningDecisionInput) => {
-      getProject(projectId)
-      return planningService.createDecision(projectId, input)
-    }
+  projectIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, (project) =>
+    planningService.listDecisions(project.id)
+  )
+  projectIpc(IPC_CHANNELS.CREATE_PLANNING_DECISION, (project, input: CreatePlanningDecisionInput) =>
+    planningService.createDecision(project.id, input)
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_DECISION,
@@ -238,27 +217,21 @@ export function registerPlanningHandlers({
     planningService.deleteDecision(decisionId)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.getWipLimits(projectId)
-  })
-  handleIpc(
-    IPC_CHANNELS.SET_PLANNING_WIP_LIMIT,
-    async (_event, projectId: string, status: PlanningWorkItemStatus, limit: number | null) => {
-      getProject(projectId)
-      return planningService.setWipLimit(projectId, status, limit)
-    }
+  projectIpc(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, (project) =>
+    planningService.getWipLimits(project.id)
   )
-  handleIpc(IPC_CHANNELS.GET_PLANNING_BOARD_PRESETS, async (_event, projectId: string) => {
-    getProject(projectId)
-    return planningService.listBoardPresets(projectId)
-  })
-  handleIpc(
+  projectIpc(
+    IPC_CHANNELS.SET_PLANNING_WIP_LIMIT,
+    (project, status: PlanningWorkItemStatus, limit: number | null) =>
+      planningService.setWipLimit(project.id, status, limit)
+  )
+  projectIpc(IPC_CHANNELS.GET_PLANNING_BOARD_PRESETS, (project) =>
+    planningService.listBoardPresets(project.id)
+  )
+  projectIpc(
     IPC_CHANNELS.CREATE_PLANNING_BOARD_PRESET,
-    async (_event, projectId: string, input: CreatePlanningBoardPresetInput) => {
-      getProject(projectId)
-      return planningService.createBoardPreset(projectId, input)
-    }
+    (project, input: CreatePlanningBoardPresetInput) =>
+      planningService.createBoardPreset(project.id, input)
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_BOARD_PRESET,
@@ -270,23 +243,15 @@ export function registerPlanningHandlers({
     planningService.deleteBoardPreset(presetId)
     return undefined
   })
-  handleIpc(
-    IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
-    async (_event, projectId: string, workItemId: string) => {
-      const project = getProject(projectId)
-      // Queuing is not starting: work joins the queue now and every claim path
-      // re-checks its dependencies before an agent is given it.
-      const result = queueWorkItemForHarness(project, workItemId, {
-        allowUnmetDependencies: true
-      })
-      notifyHarnessState(project)
-      return result
-    }
+  mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, (project, workItemId: string) =>
+    // Queuing is not starting: work joins the queue now and every claim path
+    // re-checks its dependencies before an agent is given it.
+    queueWorkItemForHarness(project, workItemId, { allowUnmetDependencies: true })
   )
-  handleIpc(
+  mutatingIpc(
     IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS,
-    async (_event, projectId: string, workItemIds: string[]) => {
-      const project = getProject(projectId)
+    (project, workItemIds: string[]) => {
+      const projectId = project.id
       const requested = Array.isArray(workItemIds) ? [...new Set(workItemIds)] : []
       // Everything Ready is queued now, including work whose dependencies are
       // still open: the queue is the waiting room. Ordering it dependencies
@@ -325,7 +290,6 @@ export function registerPlanningHandlers({
           // worth reporting as a failure.
         }
       }
-      notifyHarnessState(project)
       return { queued, skipped }
     }
   )
@@ -355,20 +319,16 @@ export function registerPlanningHandlers({
       return formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port)
     }
   )
-  handleIpc(
-    IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL,
-    async (_event, projectId: string, goalId: string) => {
-      const project = getProject(projectId)
-      const goal = planningService.getGoal(goalId)
-      if (goal.projectId !== projectId) throw new Error('Planning goal belongs to another project')
-      return await aiPlanningService.breakDownGoal(
-        projectId,
-        project.name,
-        goal,
-        planningService.listWorkItems(projectId)
-      )
-    }
-  )
+  projectIpc(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, (project, goalId: string) => {
+    const goal = planningService.getGoal(goalId)
+    if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
+    return aiPlanningService.breakDownGoal(
+      project.id,
+      project.name,
+      goal,
+      planningService.listWorkItems(project.id)
+    )
+  })
   handleIpc(
     IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT,
     async (
@@ -458,12 +418,8 @@ export function registerPlanningHandlers({
       )
     }
   )
-  handleIpc(
-    IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY,
-    async (_event, projectId: string, milestoneId: string) => {
-      getProject(projectId)
-      return aiPlanningService.getMilestoneAdvisory(projectId, milestoneId)
-    }
+  projectIpc(IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY, (project, milestoneId: string) =>
+    aiPlanningService.getMilestoneAdvisory(project.id, milestoneId)
   )
   handleIpc(IPC_CHANNELS.GENERATE_AI_NEXT_TASKS, async (_event, projectId: string) => {
     const project = getProject(projectId)
@@ -656,41 +612,36 @@ export function registerPlanningHandlers({
       }
     })
   })
-  handleIpc(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, async (_event, projectId: string) => {
-    getProject(projectId)
-    return aiPlanningService.getProjectBrief(projectId)
-  })
-  handleIpc(
+  projectIpc(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, (project) =>
+    aiPlanningService.getProjectBrief(project.id)
+  )
+  projectIpc(
     IPC_CHANNELS.REVIEW_AI_PROJECT_BRIEF_ACTION,
-    async (
-      _event,
-      projectId: string,
+    (
+      project,
       actionId: string,
       reviewStatus: 'approved' | 'rejected',
       reviewNotes: string
     ) => {
-      getProject(projectId)
       if (reviewStatus !== 'approved' && reviewStatus !== 'rejected')
         throw new Error('Invalid review status')
       return aiPlanningService.updateProjectBriefActionReview(
-        projectId,
+        project.id,
         actionId,
         reviewStatus,
         reviewNotes
       )
     }
   )
-  handleIpc(
+  projectIpc(
     IPC_CHANNELS.REGENERATE_AI_PROJECT_BRIEF_ACTION,
-    async (_event, projectId: string, actionId: string, reviewNotes: string) => {
-      const project = getProject(projectId)
-      return await aiPlanningService.regenerateProjectBriefAction(
-        projectId,
+    (project, actionId: string, reviewNotes: string) =>
+      aiPlanningService.regenerateProjectBriefAction(
+        project.id,
         project.name,
         actionId,
         reviewNotes
       )
-    }
   )
   handleIpc(
     IPC_CHANNELS.RECORD_AI_PROJECT_BRIEF_ACTION_CREATION,
