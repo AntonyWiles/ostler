@@ -1,7 +1,7 @@
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
-import type { PlanningPriority, WatchedProject } from '@shared/nexus-api'
+import type { HarnessTaskReport, PlanningPriority, WatchedProject } from '@shared/nexus-api'
 import type {
   HarnessFilePresenceAction,
   HarnessTaskAction,
@@ -190,6 +190,43 @@ export class HarnessHttpServer {
     }
   }
 
+  /**
+   * The branch is the evidence, not the agent's word.
+   *
+   * Both completion routes took an agent's claim at face value, so a session
+   * could mark its task complete as its first action, having touched nothing.
+   * The session's own workspace settles it: with no commits and nothing even
+   * edited, a claim of changed files is provably false and is refused, with
+   * instructions for what to do instead. A task that genuinely needs no code
+   * change is still completable -- report it explicitly with an empty
+   * `filesChanged`, which is a claim a human can then see and check.
+   */
+  private async requireWorkEvidence(
+    project: WatchedProject,
+    sessionId: string,
+    report: HarnessTaskReport | null
+  ): Promise<void> {
+    const session = this.harnessService
+      .getState(project)
+      .activeSessions.find((candidate) => candidate.id === sessionId)
+    // No workspace means no branch to read (the project is not a Git repo);
+    // there is nothing to contradict, so nothing to refuse.
+    if (!session?.workspace) return
+    let diff
+    try {
+      diff = await this.harnessService.getSessionDiff(project, sessionId)
+    } catch {
+      // Unreadable diff is not proof of idleness, and refusing on it would
+      // strand honest work. Let it through.
+      return
+    }
+    if (diff.committedFilesChanged > 0 || diff.hasUncommittedChanges) return
+    if (report && report.filesChanged.length === 0) return
+    throw new Error(
+      'Your session workspace has no commits and no uncommitted edits, so this task shows no work at all. Do the work in your workspace and commit it, then complete the task. If it genuinely needs no code change, complete it with a report whose `filesChanged` is empty and say why in the summary.'
+    )
+  }
+
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
     const { project, segments, body, token, authSessionId } = ctx
     const service = this.harnessService
@@ -265,6 +302,7 @@ export class HarnessHttpServer {
       // discard. Finish both atomically so completed work always enters the
       // review flow (unless the same session explicitly auto-continues).
       if (action === 'complete') {
+        await this.requireWorkEvidence(project, sessionId, parseTaskReport(body.report))
         const completed = service.completeSessionWithAutoContinuation(
           project,
           sessionId,
@@ -348,6 +386,7 @@ export class HarnessHttpServer {
     if (at('POST', 'session', '*', 'update')) {
       service.touchSessionConnection(project, ownSession(segments[1]))
       if (body.done === true) {
+        await this.requireWorkEvidence(project, segments[1], parseTaskReport(body.report))
         const completed = service.completeSessionWithAutoContinuation(
           project,
           segments[1],
@@ -462,10 +501,10 @@ const HELP_ROUTES: HelpRoute[] = [
       done: 'boolean',
       completedTaskId: 'string (required for auto-continuation)',
       report:
-        '{ filesChanged: string[] (relative paths), summary: string (1-2 sentences) } — required alongside done: true'
+        '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences) } — required alongside done: true'
     },
     description:
-      'Report progress. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
+      'Report progress. Completion is checked against your workspace branch: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
   },
   {
     method: 'POST',
@@ -505,9 +544,13 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'POST',
     path: '/tasks/:taskId/complete',
-    body: { sessionId: 'string' },
+    body: {
+      sessionId: 'string',
+      report:
+        '{ filesChanged: string[], summary: string } — send it, and send it with an empty filesChanged if the task genuinely needed no code change'
+    },
     description:
-      'Complete the task and its owning session together. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled.'
+      'Complete the task and its owning session together. Refused while your workspace branch shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled.'
   },
   {
     method: 'POST',
@@ -647,7 +690,11 @@ function parseTaskReport(value: unknown): import('@shared/nexus-api').HarnessTas
         .slice(0, MAX_REPORT_FILES)
     : []
   const summary = str(candidate.summary).trim().slice(0, MAX_REPORT_SUMMARY_LENGTH)
-  if (filesChanged.length === 0 || !summary) return null
+  // An empty `filesChanged` used to void the whole report. That threw away the
+  // one report a human most needs to read -- "this task needed no code change,
+  // because ..." -- and left the agent no way to say so at all. A summary is
+  // what makes a report a report.
+  if (!summary) return null
   return { filesChanged, summary, submittedAt: new Date().toISOString() }
 }
 
