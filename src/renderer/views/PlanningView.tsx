@@ -15,6 +15,7 @@ import { MilestonesPortfolio } from './planning/MilestonesPortfolio'
 import { TodayView } from './planning/TodayView'
 import { LiveTranscriptModal } from './planning/LiveTranscriptModal'
 import { TaskQueueDialog } from './planning/TaskQueueDialog'
+import { SessionReviewModal } from './planning/SessionReviewModal'
 import { PortfolioView } from './planning/PortfolioView'
 import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
 import { WorkItemDrawer } from './planning/WorkItemDrawer'
@@ -145,6 +146,45 @@ export function PlanningView() {
                   </span>
                 )}
               </button>
+              {/* The one switch that decides whether queued work starts by
+                  itself, next to the queue it governs and visible from every
+                  planning view -- not buried in project settings. */}
+              <button
+                className={`btn btn-secondary nexus-planning-autodispatch${
+                  ws.autoDispatch?.enabled ? ' is-on' : ''
+                }`}
+                disabled={ws.busy || !ws.autoDispatch}
+                aria-pressed={Boolean(ws.autoDispatch?.enabled)}
+                title={
+                  ws.autoDispatch?.enabled
+                    ? `Auto-dispatch is on: queued work starts on its own, up to ${ws.autoDispatch.maxConcurrentEmbeddedSessions} embedded session${
+                        ws.autoDispatch.maxConcurrentEmbeddedSessions === 1 ? '' : 's'
+                      } at a time. Click to turn it off.`
+                    : 'Auto-dispatch is off: queued work waits for you to press Start. Click to let Nexus start it automatically.'
+                }
+                onClick={() => void ws.setAutoDispatchEnabled(!ws.autoDispatch?.enabled)}
+              >
+                {ws.autoDispatch?.enabled ? '▶▶ Auto-dispatch on' : '⏸ Auto-dispatch off'}
+              </button>
+              {ws.autoDispatch?.enabled && (
+                <button
+                  className={`btn btn-secondary nexus-planning-autodispatch${
+                    ws.autoDispatch.autoQueueReadyWork ? ' is-on' : ''
+                  }`}
+                  disabled={ws.busy}
+                  aria-pressed={ws.autoDispatch.autoQueueReadyWork}
+                  title={
+                    ws.autoDispatch.autoQueueReadyWork
+                      ? 'Ready work is queued for you as soon as it is ready. Click to queue by hand instead.'
+                      : 'Queue Ready work automatically, including work whose dependencies are still open — it waits in the queue and starts on its own.'
+                  }
+                  onClick={() =>
+                    void ws.setAutoQueueReadyWork(!ws.autoDispatch?.autoQueueReadyWork)
+                  }
+                >
+                  {ws.autoDispatch.autoQueueReadyWork ? '↻ Auto-queue on' : '↻ Auto-queue off'}
+                </button>
+              )}
               {ws.watchableSessions.length > 0 && (
                 <button
                   className={`btn nexus-planning-watch-agents${
@@ -306,6 +346,43 @@ export function PlanningView() {
       {taskQueueOpen && (
         <TaskQueueDialog projectId={projectId} ws={ws} onClose={() => setTaskQueueOpen(false)} />
       )}
+      {/* Opened from a board card parked in Review, so the accept/discard
+          decision is reachable from the board itself rather than only from
+          inside the harness dialog. */}
+      {ws.reviewSessionId &&
+        (() => {
+          const session = [
+            ...(ws.harnessState?.reviewSessions ?? []),
+            ...(ws.harnessState?.activeSessions ?? [])
+          ].find((candidate) => candidate.id === ws.reviewSessionId)
+          if (!session) return null
+          return (
+            <SessionReviewModal
+              id={projectId}
+              session={session}
+              harnessBusy={ws.busy}
+              setHarnessError={ws.setError}
+              openCodeWorkspace={(root) => {
+                const params = new URLSearchParams({
+                  tab: 'code',
+                  rootLabel: root.label,
+                  rootPath: root.path
+                })
+                navigate(`/project/${projectId}?${params.toString()}`)
+              }}
+              runHarnessAction={async (action) => {
+                const result = await action()
+                if (!result.ok) {
+                  ws.setError(result.error || 'Harness action failed')
+                  return false
+                }
+                await ws.loadPlanning()
+                return true
+              }}
+              onClose={() => ws.setReviewSessionId(null)}
+            />
+          )
+        })()}
       {ws.transcriptSessionId &&
         (() => {
           // Sessions the toolbar can offer, plus the ones only a card or the

@@ -42,7 +42,9 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       maxConcurrentEmbeddedSessions: 1,
       aiOverrideEnabled: false,
       defaultProvider: 'openai',
-      defaultModel: 'gpt-4o'
+      defaultModel: 'gpt-4o',
+      autoQueueReadyWork: false,
+      autoAcceptNoChangeSessions: false
     }
   })
 
@@ -54,7 +56,9 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       maxConcurrentEmbeddedSessions: 2,
       aiOverrideEnabled: true,
       defaultProvider: 'anthropic',
-      defaultModel: 'claude-3-5-sonnet-20240620'
+      defaultModel: 'claude-3-5-sonnet-20240620',
+      autoQueueReadyWork: false,
+      autoAcceptNoChangeSessions: false
     }
   })
 
@@ -139,7 +143,9 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
         maxConcurrentEmbeddedSessions: 2,
         aiOverrideEnabled: true,
         defaultProvider: 'anthropic',
-        defaultModel: 'claude-3-5-sonnet-20240620'
+        defaultModel: 'claude-3-5-sonnet-20240620',
+        autoQueueReadyWork: false,
+        autoAcceptNoChangeSessions: false
       })
       expect(screen.getByText('Settings saved')).toBeInTheDocument()
     })

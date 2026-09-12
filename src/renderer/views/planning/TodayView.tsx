@@ -67,16 +67,26 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
             <strong>{ws.readyNow.length}</strong>
           </header>
           <div className="nexus-planning-focus-list">
-            {ws.readyNow.map((item) => (
-              <button key={item.id} onClick={() => ws.openWorkItem(item)}>
-                <span className="nexus-planning-focus-signal nexus-planning-focus-signal--ready" />
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.priority} priority · dependencies clear</small>
-                </span>
-              </button>
-            ))}
-            {ws.readyNow.length === 0 && <p>No unblocked work is ready to queue.</p>}
+            {ws.readyNow.map((item) => {
+              const waiting = ws.unmetDependencies(item).length
+              return (
+                <button key={item.id} onClick={() => ws.openWorkItem(item)}>
+                  <span className="nexus-planning-focus-signal nexus-planning-focus-signal--ready" />
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>
+                      {item.priority} priority ·{' '}
+                      {waiting === 0
+                        ? 'dependencies clear'
+                        : `queue it now — starts on its own after ${waiting} ${
+                            waiting === 1 ? 'dependency' : 'dependencies'
+                          }`}
+                    </small>
+                  </span>
+                </button>
+              )
+            })}
+            {ws.readyNow.length === 0 && <p>Nothing is ready to queue.</p>}
           </div>
         </article>
 

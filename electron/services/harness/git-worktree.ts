@@ -802,7 +802,7 @@ export async function getSessionDiff(
       ? 'Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.'
       : aheadCount > 0
         ? 'The session branch has committed changes ready to merge.'
-        : 'The session branch has no committed changes to merge.'
+        : 'The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.'
   }
 }
 
@@ -1218,26 +1218,32 @@ export async function mergeSessionWorkspace(
   }
 
   // A session branch with no commits makes `git merge --no-ff` a no-op that
-  // still exits 0 ("Already up to date"). Continuing from there would remove
-  // the worktree with --force and report a successful merge, destroying any
-  // work the agent left uncommitted. Refuse instead, and say which case it is.
+  // still exits 0 ("Already up to date"). That is a real outcome, not an
+  // error: an agent can finish a task legitimately without changing code
+  // (an investigation, a question answered, work that was already done).
+  // The dirty-worktree check above already rejected the dangerous case, so
+  // reaching here with no commits means there is nothing to lose -- accept
+  // the session as reviewed-with-no-changes and let its task settle
+  // complete. Refusing instead used to deadlock the queue: merge was
+  // impossible and discard releases the task back to pending, so anything
+  // depending on it could never be approved.
   const aheadCount = Number(
     (await git.raw(['rev-list', '--count', `${baseBranch}..${branchName}`])).trim()
   )
-  if (aheadCount === 0)
-    throw new Error(`Nothing to merge: "${branchName}" has no commits beyond ${baseBranch}.`)
 
-  try {
-    await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
-  } catch (error) {
+  if (aheadCount > 0) {
     try {
-      await git.raw(['merge', '--abort'])
-    } catch {
-      // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
+      await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
+    } catch (error) {
+      try {
+        await git.raw(['merge', '--abort'])
+      } catch {
+        // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
+      }
+      throw new Error(
+        `Merge conflict bringing "${branchName}" into private "${baseBranch}" - aborted automatically; your project checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
+      )
     }
-    throw new Error(
-      `Merge conflict bringing "${branchName}" into private "${baseBranch}" - aborted automatically; your project checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
-    )
   }
 
   // Before the session's own worktree, so a review copy still holding the
@@ -1250,7 +1256,8 @@ export async function mergeSessionWorkspace(
   ctx.mutate(project, (next) => {
     updated = requireSession(next, sessionId)
     updated.status = 'done'
-    updated.statusNote = `Merged into ${baseBranch}`
+    updated.statusNote =
+      aheadCount > 0 ? `Merged into ${baseBranch}` : 'Accepted with no code changes'
     updated.lastUpdate = new Date().toISOString()
     settleSessionTasks(next, sessionId, 'complete')
   })
@@ -1259,7 +1266,9 @@ export async function mergeSessionWorkspace(
     project,
     'session_end',
     updated,
-    `Merged session "${updated.title}" into ${baseBranch}`
+    aheadCount > 0
+      ? `Merged session "${updated.title}" into ${baseBranch}`
+      : `Accepted session "${updated.title}" with no code changes`
   )
   return toSession(updated)
 }

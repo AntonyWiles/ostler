@@ -324,6 +324,10 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [commitMessage, setCommitMessage] = useState<string | null>(null)
+  // Discard is destructive and irreversible, so it takes two clicks here. A
+  // native confirm() is not used anywhere in this flow: on Windows it does not
+  // always surface, which made these buttons look like they did nothing.
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   if (!ws.selectedWorkItem) return null
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
@@ -490,10 +494,15 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={ws.busy || ws.sessionDiff?.mergeReadiness === 'no_changes'}
+                    // "No changes to merge" used to be a disabled dead end:
+                    // merge was impossible and discard releases the task back
+                    // to pending, so anything depending on this item could
+                    // never be approved. Accepting an empty workspace is the
+                    // way out -- nothing is merged, the task stays complete.
+                    disabled={ws.busy}
                     title={
                       ws.sessionDiff?.mergeReadiness === 'no_changes'
-                        ? 'There are no changes to accept.'
+                        ? 'Close this session as finished with no code changes. Nothing is merged; its task stays complete so dependent work is released.'
                         : 'Review and accept this agent workspace into Nexus.'
                     }
                     onClick={() => {
@@ -505,16 +514,30 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     }}
                   >
                     {ws.sessionDiff?.mergeReadiness === 'no_changes'
-                        ? 'No changes to merge'
+                        ? 'Accept with no changes'
                         : 'Review & accept changes'}
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary nexus-planning-discard-button"
                     disabled={ws.busy}
-                    onClick={() => void ws.discardSelectedSession()}
+                    title={
+                      ws.sessionDiff && ws.sessionDiff.filesChanged > 0
+                        ? `${ws.sessionDiff.filesChanged} changed file${
+                            ws.sessionDiff.filesChanged === 1 ? '' : 's'
+                          } will be permanently discarded and the task returns to the queue.`
+                        : 'Throws this workspace away and returns its task to the queue.'
+                    }
+                    onClick={() => {
+                      if (!confirmingDiscard) {
+                        setConfirmingDiscard(true)
+                        return
+                      }
+                      setConfirmingDiscard(false)
+                      void ws.discardSelectedSession()
+                    }}
                   >
-                    Discard workspace
+                    {confirmingDiscard ? 'Click again to discard' : 'Discard workspace'}
                   </button>
                 </div>
               </section>

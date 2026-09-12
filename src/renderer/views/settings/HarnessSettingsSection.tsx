@@ -45,6 +45,8 @@ export function HarnessSettingsSection({
   const [autoDispatchEnabled, setAutoDispatchEnabled] = useState(false)
   const [autoDispatchConcurrency, setAutoDispatchConcurrency] = useState(1)
   const [autoDispatchAiOverrideEnabled, setAutoDispatchAiOverrideEnabled] = useState(false)
+  const [autoQueueReadyWork, setAutoQueueReadyWork] = useState(false)
+  const [autoAcceptNoChangeSessions, setAutoAcceptNoChangeSessions] = useState(false)
   const [autoDispatchProvider, setAutoDispatchProvider] = useState('openai')
   const [autoDispatchModel, setAutoDispatchModel] = useState('gpt-4o')
   const [autoDispatchSaving, setAutoDispatchSaving] = useState(false)
@@ -63,6 +65,8 @@ export function HarnessSettingsSection({
         setAutoDispatchEnabled(res.value.enabled)
         setAutoDispatchConcurrency(Math.max(1, res.value.maxConcurrentEmbeddedSessions || 1))
         setAutoDispatchAiOverrideEnabled(res.value.aiOverrideEnabled)
+        setAutoQueueReadyWork(res.value.autoQueueReadyWork)
+        setAutoAcceptNoChangeSessions(res.value.autoAcceptNoChangeSessions)
         setAutoDispatchProvider(res.value.defaultProvider || 'openai')
         setAutoDispatchModel(res.value.defaultModel || 'gpt-4o')
       }
@@ -154,6 +158,52 @@ export function HarnessSettingsSection({
           <label
             style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
           >
+            <span>Queue Ready work automatically</span>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              <input
+                type="checkbox"
+                aria-label="Automatically queue Ready work items"
+                checked={autoQueueReadyWork}
+                disabled={harnessBusy || autoDispatchSaving || !autoDispatchEnabled}
+                onChange={(e) => setAutoQueueReadyWork(e.target.checked)}
+              />
+              <span>{autoQueueReadyWork ? 'Queued for you' : 'Queue by hand'}</span>
+            </label>
+          </label>
+
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Close sessions with no changes</span>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              <input
+                type="checkbox"
+                aria-label="Automatically accept finished sessions that committed nothing"
+                checked={autoAcceptNoChangeSessions}
+                disabled={harnessBusy || autoDispatchSaving || !autoDispatchEnabled}
+                onChange={(e) => setAutoAcceptNoChangeSessions(e.target.checked)}
+              />
+              <span>{autoAcceptNoChangeSessions ? 'Closed for you' : 'Review by hand'}</span>
+            </label>
+          </label>
+
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
             <span>Project AI Override</span>
             <label
               style={{
@@ -216,6 +266,16 @@ export function HarnessSettingsSection({
         </div>
 
         <p className="nexus-project-detail-harness-help" style={{ margin: '0 0 12px' }}>
+          <strong>Queue Ready work automatically</strong> hands every Ready item to the queue as
+          soon as it is ready, including work whose dependencies are still open — that work waits
+          in the queue and starts on its own, so nobody has to come back to the board.{' '}
+          <strong>Close sessions with no changes</strong> clears a finished session that committed
+          nothing: no code is merged and your checkout is untouched, but the workspace slot is
+          freed and the task settles complete so dependent work can move. Sessions with real
+          commits always wait for you.
+        </p>
+
+        <p className="nexus-project-detail-harness-help" style={{ margin: '0 0 12px' }}>
           Provider and model normally inherit from <strong>Settings → AI</strong>. Enable the
           project override only when this project needs a different provider or model; credentials
           and endpoint configuration still come from Settings → AI.
@@ -234,6 +294,8 @@ export function HarnessSettingsSection({
                   enabled: autoDispatchEnabled,
                   maxConcurrentEmbeddedSessions: autoDispatchEnabled ? autoDispatchConcurrency : 0,
                   aiOverrideEnabled: autoDispatchAiOverrideEnabled,
+                  autoQueueReadyWork: autoDispatchEnabled && autoQueueReadyWork,
+                  autoAcceptNoChangeSessions: autoDispatchEnabled && autoAcceptNoChangeSessions,
                   defaultProvider: autoDispatchProvider,
                   defaultModel: autoDispatchModel.trim()
                 })

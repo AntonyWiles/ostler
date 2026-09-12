@@ -531,7 +531,12 @@ app.whenReady().then(async () => {
     openCodeRunnerService,
     planningService,
     configStore,
-    (project) => notifyHarnessState(project)
+    (project) => notifyHarnessState(project),
+    (project, workItemId) => {
+      // Same path as the board's Queue button, including its unmet-dependency
+      // allowance: the queue is where work waits, not the board.
+      queueWorkItemForHarness(project, workItemId, { allowUnmetDependencies: true })
+    }
   )
   const { TaskReviewService } = await import('./services/task-review-service')
   taskReviewService = new TaskReviewService(

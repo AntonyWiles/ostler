@@ -2,6 +2,7 @@ import type {
   HarnessProjectState,
   HarnessSession,
   HarnessTask,
+  PlanningWorkItem,
   WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
@@ -21,6 +22,10 @@ import type { PlanningService } from './planning-service'
  * 4. Held tasks (task.hold === true) are never automatically dispatched.
  * 5. Evaluations per project are serialized to prevent concurrent dispatch race conditions.
  * 6. A task that repeatedly fails to launch backs off instead of retrying forever.
+ * 7. Optional, off by default: queue Ready work itself, and close finished
+ *    sessions that committed nothing. Both exist so an unattended run is not
+ *    stalled by a human step that has no decision in it. Neither ever merges
+ *    code or touches the human's checkout.
  */
 export class DispatcherService {
   /**
@@ -40,7 +45,13 @@ export class DispatcherService {
     private readonly openCodeRunnerService: OpenCodeRunnerService,
     private readonly planningService: PlanningService,
     private readonly configStore: ConfigStore,
-    private readonly notifyHarnessState?: (project: WatchedProject) => void
+    private readonly notifyHarnessState?: (project: WatchedProject) => void,
+    /**
+     * Queues one planning work item exactly the way the board's Queue button
+     * does. Supplied by main.ts, which owns that flow; without it auto-queue
+     * is simply inert.
+     */
+    private readonly queueWorkItem?: (project: WatchedProject, workItemId: string) => void
   ) {}
 
   /**
@@ -68,6 +79,13 @@ export class DispatcherService {
     const config = this.configStore.getProjectAutoDispatchConfig(projectId)
     if (!config.enabled || config.maxConcurrentEmbeddedSessions <= 0) {
       return []
+    }
+
+    if (config.autoAcceptNoChangeSessions) {
+      await this.acceptNoChangeSessions(project)
+    }
+    if (config.autoQueueReadyWork) {
+      this.queueReadyWork(project)
     }
 
     const state = this.harnessService.getState(project)
@@ -136,6 +154,65 @@ export class DispatcherService {
     }
 
     return launchedSessions
+  }
+
+  /**
+   * Frees workspace slots held by finished sessions with nothing to merge.
+   * Merging an empty branch imports no commits, so this only removes the
+   * worktree and settles the task complete -- the merge path itself still
+   * refuses anything with uncommitted work, and a session with real commits
+   * is left alone for a human to review.
+   */
+  private async acceptNoChangeSessions(project: WatchedProject): Promise<void> {
+    for (const session of this.harnessService.getState(project).reviewSessions) {
+      if (!session.workspace) continue
+      try {
+        const diff = await this.harnessService.getSessionDiff(project, session.id)
+        if (diff.mergeReadiness !== 'no_changes') continue
+        await this.harnessService.mergeSessionWorkspace(project, session.id)
+        this.notifyState(project)
+      } catch (error) {
+        console.error(
+          `Auto-accept of no-change session ${session.id} failed:`,
+          error
+        )
+      }
+    }
+  }
+
+  /**
+   * Queues Ready work nobody has queued yet. Dependencies need not be met:
+   * the queue is the waiting room and every claim path re-checks them, so
+   * queuing early is what stops an unattended run from waiting on a person.
+   * Blocked work and container items are excluded, matching the board.
+   */
+  private queueReadyWork(project: WatchedProject): void {
+    if (!this.queueWorkItem) return
+    let items: PlanningWorkItem[]
+    try {
+      items = this.planningService.listWorkItems(project.id)
+    } catch {
+      return
+    }
+    const hasChildren = new Set(
+      items.map((item) => item.parentWorkItemId).filter((id): id is string => Boolean(id))
+    )
+    for (const item of items) {
+      if (item.status !== 'ready' || item.linkedHarnessTaskId) continue
+      if (hasChildren.has(item.id)) continue
+      try {
+        if (
+          this.planningService
+            .listBlockersForWorkItem(item.id)
+            .some((blocker) => blocker.status === 'open')
+        ) {
+          continue
+        }
+        this.queueWorkItem(project, item.id)
+      } catch (error) {
+        console.error(`Auto-queue of work item ${item.id} failed:`, error)
+      }
+    }
   }
 
   private getEligibleTasks(

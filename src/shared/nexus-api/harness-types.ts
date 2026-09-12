@@ -260,6 +260,21 @@ export interface ProjectAutoDispatchConfig {
   aiOverrideEnabled: boolean
   defaultProvider: string
   defaultModel: string
+  /**
+   * Queue Ready work automatically instead of waiting for someone to press
+   * Queue on each card. Work whose dependencies are still open joins the queue
+   * and releases itself when they finish, so an unattended run does not stall
+   * on a human returning to the board. Blocked work and container items are
+   * never queued.
+   */
+  autoQueueReadyWork: boolean
+  /**
+   * Close a finished session that committed nothing, without asking. Nothing
+   * is merged and no branch of the human's is touched -- the empty workspace
+   * is removed and its task settles complete -- so dependent work is not held
+   * behind a review that has nothing to review.
+   */
+  autoAcceptNoChangeSessions: boolean
 }
 
 /**

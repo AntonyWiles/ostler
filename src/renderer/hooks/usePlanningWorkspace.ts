@@ -17,6 +17,7 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningPriority,
+  ProjectAutoDispatchConfig,
   PlanningWorkItem,
   PlanningWorkItemStatus
 } from '@shared/nexus-api'
@@ -69,6 +70,15 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   // so a board card, the toolbar and the harness dialog can all raise the same
   // window without threading a callback through the board.
   const [transcriptSessionId, setTranscriptSessionId] = useState<string | null>(null)
+  /** Session whose workspace review the board has opened, if any. */
+  const [reviewSessionId, setReviewSessionId] = useState<string | null>(null)
+  /**
+   * This project's auto-dispatch settings, surfaced in the planning toolbar.
+   * Buried in project settings, the single control that decides whether queued
+   * work starts by itself was invisible from the board where the queue lives --
+   * so an accepted review just sat there and the next task never started.
+   */
+  const [autoDispatch, setAutoDispatchConfig] = useState<ProjectAutoDispatchConfig | null>(null)
   const [workspaceView, setWorkspaceView] = useState<
     'today' | 'board' | 'milestones' | 'decisions' | 'portfolio'
   >('today')
@@ -1401,15 +1411,57 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }, [projectId, selectedHarnessSession?.id])
 
+  useEffect(() => {
+    if (!projectId) {
+      setAutoDispatchConfig(null)
+      return
+    }
+    void window.nexusAPI.getProjectAutoDispatchConfig(projectId).then((result) => {
+      if (result.ok) setAutoDispatchConfig(result.value)
+    })
+  }, [projectId])
+
+  /**
+   * Turns the automatic dispatcher on or off for this project. Enabling it also
+   * gives it a concurrency of at least one -- a dispatcher allowed zero
+   * sessions is "enabled" and still starts nothing, which reads as broken.
+   */
+  const setAutoDispatchEnabled = async (enabled: boolean) => {
+    if (!projectId) return
+    await runBusy('Failed to update auto-dispatch', async () => {
+      const result = await window.nexusAPI.updateProjectAutoDispatchConfig(projectId, {
+        enabled,
+        maxConcurrentEmbeddedSessions: enabled
+          ? Math.max(1, autoDispatch?.maxConcurrentEmbeddedSessions ?? 1)
+          : 0
+      })
+      assertResult(result)
+      setAutoDispatchConfig(result.value)
+      // Re-reading harness state gives the dispatcher its cue immediately
+      // rather than at the next poll tick.
+      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+      if (harnessResult.ok) setHarnessState(harnessResult.value)
+    })
+  }
+
+  /** Queue Ready work automatically, so nothing waits on a human pressing Queue. */
+  const setAutoQueueReadyWork = async (enabled: boolean) => {
+    if (!projectId) return
+    await runBusy('Failed to update auto-queue', async () => {
+      const result = await window.nexusAPI.updateProjectAutoDispatchConfig(projectId, {
+        autoQueueReadyWork: enabled
+      })
+      assertResult(result)
+      setAutoDispatchConfig(result.value)
+    })
+  }
+
   const mergeSelectedSession = async () => {
     if (!selectedHarnessSession?.workspace || !projectId) return
-    const { branchName, baseBranch } = selectedHarnessSession.workspace
-    if (
-      !confirm(
-        `Merge "${branchName}" into "${baseBranch}"? This brings the agent's committed work into the real project.`
-      )
-    )
-      return
+    // No native confirm: this button sits directly under the full diff, so the
+    // click is already the informed decision -- and a `confirm()` that fails to
+    // surface on Windows made Accept look like it did nothing at all, which is
+    // exactly how work got stranded in Review.
     await runBusy('Failed to merge session workspace', async () => {
       const result = await window.nexusAPI.mergeHarnessSessionWorkspace(
         projectId,
@@ -1444,19 +1496,13 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     )
   }
 
+  /**
+   * Destructive, so the caller confirms it in the UI (a two-step button)
+   * rather than through a native `confirm()` -- the popup that does not always
+   * surface on Windows, leaving the click looking inert.
+   */
   const discardSelectedSession = async () => {
     if (!selectedHarnessSession?.workspace || !projectId) return
-    const changes = sessionDiff
-      ? sessionDiff.filesChanged === 0
-        ? `No changes relative to ${sessionDiff.baseBranch} will be lost.`
-        : `${sessionDiff.filesChanged} changed ${sessionDiff.filesChanged === 1 ? 'file' : 'files'} will be permanently discarded.`
-      : 'Review the code preview before discarding if you need to keep any session changes.'
-    if (
-      !confirm(
-        `Discard completed workspace for "${selectedHarnessSession.title}"?\n\n${changes}\n\nThis removes only this isolated branch and workspace.`
-      )
-    )
-      return
     await runBusy('Failed to discard session workspace', async () => {
       const result = await window.nexusAPI.discardHarnessSessionWorkspace(
         projectId,
@@ -1490,7 +1536,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     handoffCopyTimer.current = window.setTimeout(() => setHandoffCopiedId(null), 2000)
   }
 
-  const readyNow = workItems.filter((item) => isQueueable(item))
+  /**
+   * Everything a human could hand to an agent right now. Unmet dependencies no
+   * longer hide work here: the queue is the waiting room, so queued work with
+   * open dependencies releases itself when they finish. Filtering it out meant
+   * coming back to the board later to start work by hand -- the one thing the
+   * queue exists to avoid. Each row says what it is still waiting on instead.
+   */
+  const readyNow = workItems.filter(
+    (item) => projectedStatus(item) === 'ready' && !item.linkedHarnessTaskId
+  )
   const blockedNow = workItems.filter((item) => projectedStatus(item) === 'blocked')
   const pendingQuestions =
     harnessState?.questions.filter((question) => question.status === 'pending') ?? []
@@ -1559,6 +1614,30 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    * task or is still connecting. Board cards use it to offer the transcript for
    * work that is genuinely underway.
    */
+  /**
+   * The finished session holding this item in Review. The board needs it to
+   * offer the merge/accept decision on the card itself: a card parked in
+   * Review with no visible action is indistinguishable from a stuck one, and
+   * everything depending on it stays blocked until someone decides.
+   */
+  const reviewSessionForItem = (item: PlanningWorkItem): HarnessSession | null => {
+    const task = harnessTaskFor(item)
+    if (!task?.claimedBy) return null
+    return (
+      (harnessState?.reviewSessions ?? []).find((session) => session.id === task.claimedBy) ?? null
+    )
+  }
+
+  /** Work that cannot move until this item is finished and accepted. */
+  const dependentsWaitingOn = (item: PlanningWorkItem): PlanningWorkItem[] =>
+    workItems.filter((candidate) =>
+      unmetDependencies(candidate).some((dependency) => dependency.id === item.id)
+    )
+
+  /** The unmet dependencies of this item that are themselves sitting in Review. */
+  const unmetDependenciesInReview = (item: PlanningWorkItem): PlanningWorkItem[] =>
+    unmetDependencies(item).filter((dependency) => projectedStatus(dependency) === 'review')
+
   const sessionForWorkItem = (item: PlanningWorkItem): HarnessSession | null => {
     const task = harnessTaskFor(item)
     if (!task) return null
@@ -1819,6 +1898,14 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     watchableSessions,
     sessionForWorkItem,
     transcriptSessionId,
+    reviewSessionId,
+    setReviewSessionId,
+    autoDispatch,
+    setAutoDispatchEnabled,
+    setAutoQueueReadyWork,
+    reviewSessionForItem,
+    dependentsWaitingOn,
+    unmetDependenciesInReview,
     setTranscriptSessionId,
     runnableHarnessTasks,
     workspaceSlotsFull,

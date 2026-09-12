@@ -23,6 +23,12 @@ export function PlanningCard({
   const agentSession = ws.sessionForWorkItem(item)
   const aged = isAgedInColumn(changedAt, Date.now())
   const unmet = ws.unmetDependencies(item)
+  // A card in Review is a decision waiting on a person, and anything depending
+  // on it cannot move until that decision is made. Both halves of that have to
+  // be visible here: on the board, not behind the harness dialog.
+  const reviewSession = ws.reviewSessionForItem(item)
+  const blockedDependents = reviewSession ? ws.dependentsWaitingOn(item) : []
+  const dependenciesInReview = ws.unmetDependenciesInReview(item)
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
   // This card's own copy confirmation. Every card renders the handoff glyph,
   // so a workspace-wide "something was copied" flag ticked all of them.
@@ -189,6 +195,55 @@ export function PlanningCard({
         <div className="nexus-planning-labels">
           {item.labels.map((label) => (
             <span key={label}>{label}</span>
+          ))}
+        </div>
+      )}
+      {reviewSession && (
+        <div className="nexus-planning-card-review">
+          <span className="nexus-planning-card-review-note">
+            {blockedDependents.length > 0
+              ? `Finished — your decision releases ${blockedDependents.length} blocked item${
+                  blockedDependents.length === 1 ? '' : 's'
+                }`
+              : 'Finished — waiting on your accept or discard'}
+          </span>
+          <button
+            type="button"
+            className="nexus-planning-start-button"
+            title={
+              blockedDependents.length > 0
+                ? `Accept or discard this workspace. Waiting on it: ${blockedDependents
+                    .map((dependent) => dependent.title)
+                    .join(', ')}`
+                : 'Accept or discard this finished agent workspace. A session that changed no code can be accepted as-is.'
+            }
+            onClick={() => ws.setReviewSessionId(reviewSession.id)}
+          >
+            Review &amp; accept…
+          </button>
+        </div>
+      )}
+      {dependenciesInReview.length > 0 && (
+        <div className="nexus-planning-card-review">
+          {/* The exact deadlock this board kept hiding: the thing in the way is
+              finished and merely un-accepted, which no card used to say. */}
+          <span className="nexus-planning-card-review-note">
+            Blocked by finished work awaiting review
+          </span>
+          {dependenciesInReview.map((dependency) => (
+            <button
+              key={dependency.id}
+              type="button"
+              className="nexus-planning-start-button"
+              title={`"${dependency.title}" is finished and waiting on an accept or discard. Deciding it releases this item.`}
+              onClick={() => {
+                const session = ws.reviewSessionForItem(dependency)
+                if (session) ws.setReviewSessionId(session.id)
+                else ws.openWorkItem(dependency)
+              }}
+            >
+              Accept “{dependency.title}” to unblock
+            </button>
           ))}
         </div>
       )}

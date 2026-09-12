@@ -121,7 +121,9 @@ describe('opencode-runner-service.ts', () => {
       maxConcurrentEmbeddedSessions: 2,
       aiOverrideEnabled: false,
       defaultProvider: 'anthropic',
-      defaultModel: 'claude-project'
+      defaultModel: 'claude-project',
+      autoQueueReadyWork: false,
+      autoAcceptNoChangeSessions: false
     }
 
     expect(resolveOpenCodeTarget(config, project)).toMatchObject({

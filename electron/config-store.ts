@@ -377,7 +377,9 @@ export class ConfigStore {
       maxConcurrentEmbeddedSessions: project.autoDispatch?.maxConcurrentEmbeddedSessions ?? 0,
       aiOverrideEnabled: project.autoDispatch?.aiOverrideEnabled ?? false,
       defaultProvider: project.autoDispatch?.defaultProvider ?? '',
-      defaultModel: project.autoDispatch?.defaultModel ?? ''
+      defaultModel: project.autoDispatch?.defaultModel ?? '',
+      autoQueueReadyWork: project.autoDispatch?.autoQueueReadyWork ?? false,
+      autoAcceptNoChangeSessions: project.autoDispatch?.autoAcceptNoChangeSessions ?? false
     }
   }
 
@@ -408,7 +410,15 @@ export class ConfigStore {
       defaultModel:
         updates.defaultModel !== undefined
           ? String(updates.defaultModel).trim()
-          : current.defaultModel
+          : current.defaultModel,
+      autoQueueReadyWork:
+        updates.autoQueueReadyWork !== undefined
+          ? Boolean(updates.autoQueueReadyWork)
+          : current.autoQueueReadyWork,
+      autoAcceptNoChangeSessions:
+        updates.autoAcceptNoChangeSessions !== undefined
+          ? Boolean(updates.autoAcceptNoChangeSessions)
+          : current.autoAcceptNoChangeSessions
     }
     project.autoDispatch = next
     this.save()

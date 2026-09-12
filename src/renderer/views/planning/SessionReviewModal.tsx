@@ -45,6 +45,9 @@ export function SessionReviewModal({
   const [branchComparisonLoading, setBranchComparisonLoading] = useState(false)
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const [confirmingStop, setConfirmingStop] = useState(false)
+  const [confirmingForceEnd, setConfirmingForceEnd] = useState(false)
 
   const fetchDiff = async () => {
     setDiffLoading(true)
@@ -107,16 +110,16 @@ export function SessionReviewModal({
     }
   }
 
-  const confirmDiscardWorkspace = (): boolean => {
-    const changes = diff
-      ? diff.filesChanged === 0
-        ? `No changes relative to ${diff.baseBranch} will be lost.`
-        : `${diff.filesChanged} changed ${diff.filesChanged === 1 ? 'file' : 'files'} will be permanently discarded.`
-      : 'Review the diff before discarding if you need to keep any session changes.'
-    return confirm(
-      `Discard completed workspace for "${s.title}"?\n\n${changes}\n\nThis removes only this finished session's isolated branch and workspace, freeing ${s.workspace?.slotId ?? 'a'} slot. It does not start, remove, or change any queued task.`
-    )
-  }
+  /**
+   * Discard is confirmed by clicking twice on the button itself. A native
+   * `confirm()` does not always surface on Windows, which made these buttons
+   * look inert -- the same reason Accept appeared to do nothing.
+   */
+  const discardSummary = diff
+    ? diff.filesChanged === 0
+      ? `No changes relative to ${diff.baseBranch} will be lost.`
+      : `${diff.filesChanged} changed ${diff.filesChanged === 1 ? 'file' : 'files'} will be permanently discarded.`
+    : 'Review the diff before discarding if you need to keep any session changes.'
 
   const runAndClose = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
     const succeeded = await runHarnessAction(action)
@@ -228,27 +231,31 @@ export function SessionReviewModal({
           {s.workspace && (
             <button
               type="button"
-              disabled={harnessBusy || diff?.mergeReadiness !== 'ready'}
+              // A session that finished without changing code (an
+              // investigation, a question answered, work already done) is a
+              // real outcome, not a stuck one: accepting it closes the
+              // workspace and completes its task, so dependent work can move.
+              disabled={
+                harnessBusy ||
+                (diff?.mergeReadiness !== 'ready' && diff?.mergeReadiness !== 'no_changes')
+              }
               className="nexus-harness-small-button"
               title={
                 diff?.mergeReadiness === 'ready'
                   ? `git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`
                   : diff?.mergeReadinessReason || 'Load the workspace review before merging.'
               }
-              onClick={() => {
-                if (
-                  !confirm(
-                    `Merge "${s.workspace!.branchName}" into Nexus's private "${s.workspace!.baseBranch}" integration branch? Your checked-out project is not changed.`
-                  )
-                )
-                  return
+              // No native confirm: the diff is on screen directly above, and a
+              // popup that fails to surface on Windows made this button look
+              // inert -- which is how sessions got stranded in review.
+              onClick={() =>
                 void runAndClose(() => window.nexusAPI.mergeHarnessSessionWorkspace(id, s.id))
-              }}
+              }
             >
               {diff?.mergeReadiness === 'needs_commit'
                 ? 'Commit changes first'
                 : diff?.mergeReadiness === 'no_changes'
-                  ? 'No changes to merge'
+                  ? 'Accept with no changes'
                   : 'Accept into Nexus'}
             </button>
           )}
@@ -284,12 +291,21 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
+              title={
+                confirmingDiscard
+                  ? `${discardSummary} Click again to discard for good.`
+                  : `Throw this workspace away. ${discardSummary}`
+              }
               onClick={() => {
-                if (!confirmDiscardWorkspace()) return
+                if (!confirmingDiscard) {
+                  setConfirmingDiscard(true)
+                  return
+                }
+                setConfirmingDiscard(false)
                 void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
               }}
             >
-              Discard &amp; free slot
+              {confirmingDiscard ? 'Click again to discard' : 'Discard & free slot'}
             </button>
           )}
           {s.workspace && s.status === 'done' && (
@@ -312,21 +328,19 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
+              title="It stops where it stands. The workspace and anything it already committed are kept, so you can still review, accept, or discard them."
               onClick={() => {
-                if (
-                  !confirm(
-                    `Stop the agent working on "${s.title}"?
-
-It stops where it stands. The workspace and anything it already committed are kept, so you can still review, merge, or discard them.`
-                  )
-                )
+                if (!confirmingStop) {
+                  setConfirmingStop(true)
                   return
+                }
+                setConfirmingStop(false)
                 // Deliberately not runAndClose: the modal stays open so the
                 // transcript is still there to read once the agent halts.
                 void runHarnessAction(() => window.nexusAPI.stopEmbeddedHarnessSession(id, s.id))
               }}
             >
-              Stop agent
+              {confirmingStop ? 'Click again to stop' : 'Stop agent'}
             </button>
           )}
           {s.status !== 'done' && (
@@ -334,12 +348,17 @@ It stops where it stands. The workspace and anything it already committed are ke
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
+              title="Use this only if the session is stuck."
               onClick={() => {
-                if (!confirm(`Force-end session "${s.title}"? Use this only if it's stuck.`)) return
+                if (!confirmingForceEnd) {
+                  setConfirmingForceEnd(true)
+                  return
+                }
+                setConfirmingForceEnd(false)
                 void runAndClose(() => window.nexusAPI.forceEndHarnessSession(id, s.id))
               }}
             >
-              Force end
+              {confirmingForceEnd ? 'Click again to force end' : 'Force end'}
             </button>
           )}
         </div>

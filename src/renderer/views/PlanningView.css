@@ -999,6 +999,49 @@
   backdrop-filter: blur(8px);
 }
 
+/* Selection actions float over the board instead of joining the toolbar's
+   flex flow. As a flex child it wrapped onto its own line, pushing the search
+   box and every filter button down the moment a card was selected -- the view
+   moved under the pointer mid-selection. Anchored here, nothing else shifts. */
+.nexus-planning-bulk-bar {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: rgb(25 29 38 / 98%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 45%);
+}
+
+/* A card parked in Review, and the decision that releases whatever is queued
+   behind it. Full width so it reads as the card's next step, not a chip. */
+.nexus-planning-card-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.nexus-planning-card-review-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+/* Toolbar automation switches read as state, not as another action button. */
+.nexus-planning-autodispatch.is-on {
+  border-color: rgb(16 185 129 / 55%);
+  color: var(--color-success);
+}
+
 .nexus-planning-milestones-view {
   padding-bottom: var(--space-4);
 }
