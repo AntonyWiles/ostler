@@ -481,7 +481,7 @@ describe('PlanningService', () => {
     ).toThrow('Subtasks may only nest three levels deep')
   })
 
-  it('restricts a subtask dependency picker to its own phase and its parent', () => {
+  it('restricts a subtask dependency picker to same-phase siblings, excluding its own parent', () => {
     const parent = service.createWorkItem('project-one', { title: 'Parent' })
     const sibling1 = service.createWorkItem('project-one', {
       title: 'Sibling 1',
@@ -500,11 +500,16 @@ describe('PlanningService', () => {
     })
     const unrelated = service.createWorkItem('project-one', { title: 'Unrelated top-level task' })
 
-    // Depending on a same-phase sibling or the parent is fine.
-    const updated = service.updateWorkItem(sibling1.id, {
-      dependencyIds: [sibling2.id, parent.id]
-    })
-    expect(updated.dependencyIds.sort()).toEqual([parent.id, sibling2.id].sort())
+    // Depending on a same-phase sibling is fine.
+    const updated = service.updateWorkItem(sibling1.id, { dependencyIds: [sibling2.id] })
+    expect(updated.dependencyIds).toEqual([sibling2.id])
+
+    // Depending on its own parent is not: a parent with children is never
+    // dispatched directly, so it can never reach done and the subtask would wait
+    // on it forever.
+    expect(() =>
+      service.updateWorkItem(sibling1.id, { dependencyIds: [parent.id] })
+    ).toThrow('cannot depend on its own parent')
 
     // Depending on a different phase's task or an unrelated top-level task is rejected.
     expect(() =>

@@ -1400,11 +1400,11 @@ export class PlanningService {
   }
 
   /**
-   * A subtask (parentWorkItemId set) may only depend on its direct parent or
-   * on siblings in the same (parentWorkItemId, subtaskPhaseNumber) phase —
-   * never on its own parent, and never on an arbitrary project-wide task. This keeps the dependency picker
-   * a short, locally-scoped list instead of a project-wide matrix. Top-level
-   * items are unrestricted, matching prior behavior.
+   * A subtask (parentWorkItemId set) may only depend on siblings in its own
+   * (parentWorkItemId, subtaskPhaseNumber) phase — never on its own parent, and
+   * never on an arbitrary project-wide task. This keeps the dependency picker a
+   * short, locally-scoped list instead of a project-wide matrix. Top-level items
+   * are unrestricted, matching prior behavior.
    */
   private validateDependencies(
     itemId: string,
