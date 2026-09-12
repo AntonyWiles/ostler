@@ -49,7 +49,16 @@ export function PlanningCard({
     <article
       ref={cardRef}
       className={`nexus-planning-card${ws.draggingWorkItemId === item.id ? ' nexus-planning-card--dragging' : ''}${aged ? ' nexus-planning-card--aged' : ''}${focused ? ' nexus-planning-card--focused' : ''}`}
-      draggable={!ws.busy && !item.linkedHarnessTaskId}
+      // A queued-but-unclaimed card can still be dragged: dropping it on
+      // Blocked holds its queue entry and dragging it back releases it. Once an
+      // agent has it, or it is finished, the move is no longer the board's to
+      // make.
+      draggable={
+        !ws.busy &&
+        (!item.linkedHarnessTaskId ||
+          ws.projectedStatus(item) === 'ready' ||
+          ws.projectedStatus(item) === 'blocked')
+      }
       onContextMenu={(event) => {
         event.preventDefault()
         ws.setWorkItemMenu({
@@ -196,6 +205,13 @@ export function PlanningCard({
           {item.labels.map((label) => (
             <span key={label}>{label}</span>
           ))}
+        </div>
+      )}
+      {ws.projectedStatus(item) === 'blocked' && item.linkedHarnessTaskId && (
+        <div className="nexus-planning-card-review">
+          <span className="nexus-planning-card-review-note">
+            Held in the queue — no agent will take it. Drag it back to Ready to release it.
+          </span>
         </div>
       )}
       {reviewSession && (

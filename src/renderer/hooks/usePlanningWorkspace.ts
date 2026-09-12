@@ -479,7 +479,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     )
     if (!task) return 'Preparing queue'
     if (task.status === 'cancelled') return 'Cancelled — Ready to requeue'
-    if (task.status === 'pending') return task.reservedBy ? 'Agent starting' : 'Queued'
+    if (task.status === 'pending')
+      return task.hold ? 'Held — no agent will take it' : task.reservedBy ? 'Agent starting' : 'Queued'
     if (task.status === 'claimed') return 'Agent active'
     const awaitingReview = harnessState?.reviewSessions.some(
       (session) => session.id === task.claimedBy
@@ -492,6 +493,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     const task = harnessState?.taskQueue.find(
       (candidate) => candidate.id === item.linkedHarnessTaskId
     )
+    // A held queue entry is the harness's own "nobody may take this", so the
+    // board shows it where a reader looks for stopped work rather than leaving
+    // it sitting in Ready looking startable.
+    if (task?.status === 'pending' && task.hold) return 'blocked'
     if (!task || task.status === 'pending' || task.status === 'cancelled') return 'ready'
     if (task.status === 'claimed') return 'active'
     const awaitingReview = harnessState?.reviewSessions.some(
@@ -760,7 +765,72 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     })
   }
 
+  /**
+   * Moving a card that already has a queue entry. The board must never claim a
+   * state the harness contradicts, so these moves change the harness rather
+   * than the stored status: Blocked holds the queue entry, moving back out
+   * releases it. Anything with an agent actually running says what to do first
+   * instead of quietly lying about it.
+   *
+   * Returns true when it handled the move.
+   */
+  const moveLinkedWorkItem = async (
+    item: PlanningWorkItem,
+    status: PlanningWorkItemStatus
+  ): Promise<boolean> => {
+    const task = harnessTaskFor(item)
+    if (!item.linkedHarnessTaskId || !projectId) return false
+    if (!task) return true
+    const current = projectedStatus(item)
+    if (current === status) return true
+
+    if (task.status === 'claimed') {
+      setError(
+        status === 'blocked'
+          ? `An agent is working on "${item.title}". Stop the agent from its session first, then block it.`
+          : `An agent is working on "${item.title}". Stop or finish the session before moving it.`
+      )
+      return true
+    }
+    if (task.status === 'complete') {
+      setError(
+        current === 'review'
+          ? `"${item.title}" is finished and waiting on your accept or discard. Decide that first — discarding returns it to the queue.`
+          : `"${item.title}" is already done. Move it back to Ready or Backlog to pick it up again.`
+      )
+      return true
+    }
+
+    // Pending: hold and release are exactly Blocked and un-Blocked.
+    if (status === 'blocked' || (current === 'blocked' && status !== 'blocked')) {
+      await runBusy(
+        status === 'blocked' ? 'Failed to hold this queued task' : 'Failed to release this task',
+        async () => {
+          const result = await window.nexusAPI.setHarnessTaskHold(
+            projectId,
+            task.id,
+            status === 'blocked'
+          )
+          assertResult(result)
+          const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+          if (harnessResult.ok) setHarnessState(harnessResult.value)
+        },
+        { subject: item.id }
+      )
+      return true
+    }
+
+    setError(
+      `"${item.title}" is queued for an agent. Block it to hold it, or cancel it from the queue to move it freely.`
+    )
+    return true
+  }
+
   const moveWorkItem = async (item: PlanningWorkItem, status: PlanningWorkItemStatus) => {
+    if (item.linkedHarnessTaskId) {
+      await moveLinkedWorkItem(item, status)
+      return
+    }
     if (item.status === status) return
     const previous = item.status
     await runBusy(
@@ -799,7 +869,12 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setDraggingWorkItemId(null)
     setDragOverStatus(null)
     setDragOverLaneId(null)
-    if (!item || item.linkedHarnessTaskId) return
+    if (!item) return
+    // A linked item's move is a harness action, not a milestone edit.
+    if (item.linkedHarnessTaskId) {
+      void moveLinkedWorkItem(item, status)
+      return
+    }
 
     if (boardGroupBy === 'milestone' && targetMilestoneId !== undefined) {
       const sourceMilestoneId = item.milestoneId ?? null
