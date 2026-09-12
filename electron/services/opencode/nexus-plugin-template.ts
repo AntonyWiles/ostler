@@ -245,7 +245,7 @@ export function generateNexusCompleteTaskToolTs(
 import { tool } from "@opencode-ai/plugin";
 
 export default tool({
-  description: "REQUIRED final action of every session. Submit your completion report after your work is committed. Nexus has no other way to learn you finished -- going quiet is recorded as an unfinished session, not a completed one. Call this even if the task failed or could not be done, and put the reason in `blockers`.",
+  description: "REQUIRED final action of every session. Submit your completion report after your work is committed. Nexus has no other way to learn you finished -- going quiet is recorded as an unfinished session, not a completed one. Call this even if the task failed or could not be done, and put the reason in the blockers field.",
   args: {
     summary: { type: "string", description: "Concise summary of the completed work." },
     filesChanged: { type: "array", items: { type: "string" }, description: "Relative project files changed; use an empty list for no code changes." },
@@ -276,7 +276,7 @@ export default tool({
 /**
  * The embedded agent's standing operating instructions, written into the slot
  * and referenced by `instructions` in the slot's `opencode.json` so opencode
- * loads it as context for every turn.
+ * loads it into the session's system prompt.
  *
  * This is where the *durable* contract lives -- workspace boundary, commit
  * discipline, what "done" means, what to do when blocked. Per AGENTS.md that
@@ -289,6 +289,9 @@ export function generateNexusAgentInstructionsMd(
   baseBranch: string,
   baseCommit: string
 ): string {
+  // Normalized outside the template: a replace() whose pattern contains a
+  // backslash is the one thing that cannot survive being written inline here.
+  const normalizedSlot = slotPath.replace(/\\/g, '/')
   return `# Nexus embedded agent — operating instructions
 
 You are an AI agent running inside a Nexus-managed embedded session. Nexus is
@@ -300,7 +303,7 @@ turn, not just the first.
 
 Your working directory is an isolated Git worktree on your own throwaway branch:
 
-    ${slotPath.replace(/\/g, '/')}
+    ${normalizedSlot}
 
 It was forked from \`${baseBranch}\` at \`${baseCommit}\`. Everything you need to do
 happens inside it.

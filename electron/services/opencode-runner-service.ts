@@ -1394,6 +1394,12 @@ export class OpenCodeRunnerService {
         openCodeSessionId: running.openCodeSessionId,
         toolCallCount: running.toolCallCount,
         turnCount: running.turnCount,
+        // Read from `running` like every other counter here, not passed in as a
+        // one-off override: this method rebuilds the whole record each call, so
+        // anything missing from this object is erased by the next sync -- which
+        // is exactly how the nudge count vanished by the time a human saw the
+        // finished session.
+        nudgeCount: running.nudgeCount,
         maxToolCallsPerMinute: running.maxToolCallsPerMinute,
         usage: running.usage,
         ...overrides
@@ -1763,7 +1769,7 @@ export class OpenCodeRunnerService {
       content: message,
       timestamp: new Date().toISOString()
     })
-    this.syncSessionRuntimeStats(running, { nudgeCount: running.nudgeCount })
+    this.syncSessionRuntimeStats(running)
 
     const baseUrl = `http://127.0.0.1:${running.port}`
     const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
