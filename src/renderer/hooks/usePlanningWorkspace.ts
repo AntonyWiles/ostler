@@ -1818,7 +1818,15 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     )
   }
 
-  const openAgentAttention = () => navigate(`/project/${projectId}?tab=agents`)
+  /**
+   * Where to send someone who needs to act on an agent workspace but has no
+   * work item to open. This pointed at `?tab=agents`, a tab that does not
+   * exist -- the URL fell through to Code, which shows a file tree and no
+   * session controls at all. Overview is the real destination: its drift
+   * table lists every workspace Nexus manages, with each one's branch and
+   * whether it has uncommitted changes.
+   */
+  const openAgentAttention = () => navigate(`/project/${projectId}?tab=overview`)
 
   /**
    * Opens the drawer for the work item a review session belongs to, so a
