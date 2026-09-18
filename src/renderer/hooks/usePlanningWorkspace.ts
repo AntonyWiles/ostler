@@ -11,6 +11,7 @@ import type {
   AIProjectBrief,
   HarnessProjectState,
   HarnessSession,
+  HarnessTask,
   HarnessTaskRejection,
   PlanningDecision,
   PlanningGoal,
@@ -41,6 +42,22 @@ export function diffLineClass(line: string): string {
   if (line.startsWith('@@')) return 'hunk'
   if (line.startsWith('diff --git') || line.startsWith('index ')) return 'meta'
   return 'context'
+}
+
+/**
+ * Whether this session is the one that was started for this task.
+ *
+ * `session.taskId` is the durable answer and must be tried first: when a run
+ * fails, the task goes back to pending and `claimedBy` is cleared, but the
+ * session stays in review still holding a workspace slot. Matching on
+ * `claimedBy` alone made every such session unreachable -- no merge, no
+ * discard, and the slot gone until the state file was edited by hand.
+ * `claimedBy`/`reservedBy` remain as the fallback for sessions persisted
+ * before `taskId` existed.
+ */
+export function sessionOwnsTask(session: HarnessSession, task: HarnessTask): boolean {
+  if (session.taskId) return session.taskId === task.id
+  return task.claimedBy === session.id || task.reservedBy === session.id
 }
 
 export function usePlanningWorkspace(projectId: string, navigate: (path: string) => void) {
@@ -483,8 +500,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     if (task.status === 'pending')
       return task.hold ? 'Held — no agent will take it' : task.reservedBy ? 'Agent starting' : 'Queued'
     if (task.status === 'claimed') return 'Agent active'
-    const awaitingReview = harnessState?.reviewSessions.some(
-      (session) => session.id === task.claimedBy
+    const awaitingReview = harnessState?.reviewSessions.some((session) =>
+      sessionOwnsTask(session, task)
     )
     return awaitingReview ? 'Awaiting merge' : 'Completed'
   }
@@ -500,8 +517,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     if (task?.status === 'pending' && task.hold) return 'blocked'
     if (!task || task.status === 'pending' || task.status === 'cancelled') return 'ready'
     if (task.status === 'claimed') return 'active'
-    const awaitingReview = harnessState?.reviewSessions.some(
-      (session) => session.id === task.claimedBy
+    const awaitingReview = harnessState?.reviewSessions.some((session) =>
+      sessionOwnsTask(session, task)
     )
     return awaitingReview ? 'review' : 'done'
   }
@@ -1453,9 +1470,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     ? (harnessState?.taskQueue.find((task) => task.id === selectedWorkItem.linkedHarnessTaskId) ??
       null)
     : null
-  const selectedHarnessSession: HarnessSession | null = selectedHarnessTask?.claimedBy
+  const selectedHarnessSession: HarnessSession | null = selectedHarnessTask
     ? ([...(harnessState?.reviewSessions ?? []), ...(harnessState?.activeSessions ?? [])].find(
-        (session) => session.id === selectedHarnessTask.claimedBy
+        (session) => sessionOwnsTask(session, selectedHarnessTask)
       ) ?? null)
     : null
 
@@ -1740,9 +1757,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    */
   const reviewSessionForItem = (item: PlanningWorkItem): HarnessSession | null => {
     const task = harnessTaskFor(item)
-    if (!task?.claimedBy) return null
+    if (!task) return null
     return (
-      (harnessState?.reviewSessions ?? []).find((session) => session.id === task.claimedBy) ?? null
+      (harnessState?.reviewSessions ?? []).find((session) => sessionOwnsTask(session, task)) ?? null
     )
   }
 
@@ -1759,9 +1776,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const sessionForWorkItem = (item: PlanningWorkItem): HarnessSession | null => {
     const task = harnessTaskFor(item)
     if (!task) return null
-    const owner = task.claimedBy ?? task.reservedBy
-    if (!owner) return null
-    return (harnessState?.activeSessions ?? []).find((session) => session.id === owner) ?? null
+    return (
+      (harnessState?.activeSessions ?? []).find((session) => sessionOwnsTask(session, task)) ?? null
+    )
   }
 
   /** 0 when this item is next to run, -1 when it is not waiting in the queue. */
@@ -1809,7 +1826,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    * to the project view only when no work item claims the session.
    */
   const openSessionWorkItem = (session: HarnessSession) => {
-    const task = harnessState?.taskQueue.find((candidate) => candidate.claimedBy === session.id)
+    const task = harnessState?.taskQueue.find((candidate) => sessionOwnsTask(session, candidate))
     const item = task
       ? workItems.find((candidate) => candidate.linkedHarnessTaskId === task.id)
       : undefined

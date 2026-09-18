@@ -33,6 +33,17 @@ export function OverviewPanel({
   const [diffError, setDiffError] = useState<string | null>(null)
   const [showBranchGraph, setShowBranchGraph] = useState(false)
 
+  /**
+   * An AI brief is a snapshot, not a live read. A day-old one had been sitting
+   * at the top of this page stating the project had no goals, milestones or
+   * work items while the board showed thirty of them and every agent slot was
+   * busy — stated as current fact, with only a quiet "generated N ago" to
+   * betray it. Say so loudly instead.
+   */
+  const briefStale = projectBrief
+    ? Date.now() - new Date(projectBrief.generatedAt).getTime() > 24 * 60 * 60 * 1000
+    : false
+
   async function openFileDiff(commitHash: string, filePath: string) {
     setDiffTarget({ commitHash, filePath })
     setDiffContent(null)
@@ -52,7 +63,10 @@ export function OverviewPanel({
       <div className="nexus-project-detail-card nexus-project-summary">
         <div className="nexus-knowledge-toolbar">
           <div>
-            <span className="nexus-project-task-kicker">LATEST AI SUMMARY</span>
+            <span className="nexus-project-task-kicker">
+              LATEST AI SUMMARY
+              {briefStale && <span className="nexus-brief-stale-badge">OUT OF DATE</span>}
+            </span>
             <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
           </div>
           <button
@@ -85,8 +99,15 @@ export function OverviewPanel({
           <>
             <p>{projectBrief.summary}</p>
             <small>
-              Generated {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago ·{' '}
-              {projectBrief.model}
+              {briefStale ? (
+                <strong>
+                  Written {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago — describes
+                  the project as it was then, not as it is now. Refresh before trusting it.
+                </strong>
+              ) : (
+                <>Generated {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago</>
+              )}{' '}
+              · {projectBrief.model}
             </small>
           </>
         ) : (

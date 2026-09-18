@@ -29,9 +29,11 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
             <span className="nexus-project-task-kicker">
               {report.missing
                 ? 'EMBEDDED COMPLETION REPORT MISSING — REVIEW REQUIRED'
-                : task.report?.toolsRun
-                  ? 'EMBEDDED AGENT COMPLETION REPORT'
-                  : "AGENT'S OWN REPORT — NOT WRITTEN BY NEXUS"}
+                : report.inconsistent
+                  ? "AGENT'S REPORT CONTRADICTS ITS WORKSPACE — REVIEW REQUIRED"
+                  : task.report?.toolsRun
+                    ? 'EMBEDDED AGENT COMPLETION REPORT'
+                    : "AGENT'S OWN REPORT — NOT WRITTEN BY NEXUS"}
             </span>
             <h2 id="agent-report-title" className="overlay-ellipsis">
               {task.title}
@@ -44,15 +46,29 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
           completed this task.
         </p>
 
+        {report.inconsistent && (
+          <p className="nexus-project-tasks-error" role="alert">
+            {report.inconsistentReason ??
+              'This report does not match what Nexus observed in the workspace.'}
+          </p>
+        )}
+
         <p
           className={
-            report.missing
+            report.missing || report.inconsistent
               ? 'nexus-project-tasks-error nexus-harness-report-summary'
               : 'nexus-harness-report-summary'
           }
         >
           {report.summary}
         </p>
+
+        {report.filesChangedSource === 'nexus' && (
+          <p className="nexus-project-detail-empty">
+            The agent named no files. This list was reconstructed by Nexus from the workspace diff,
+            so it is evidence of what changed — not the agent&apos;s account of what it did.
+          </p>
+        )}
 
         {report.toolsRun && (
           <>

@@ -5,6 +5,7 @@ import type {
   GitCommit,
   PlanningReadinessReport,
   PlanningWorkItem,
+  PlanningWorkItemStatus,
   HarnessTask,
   WatchedProject
 } from '@shared/nexus-api'
@@ -15,7 +16,11 @@ import { GitReaderService } from './services/git-reader'
 import { HarnessService, normalizeRelativePath } from './services/harness-service'
 import { ProjectRemovalService } from './services/project-removal-service'
 import { HarnessHttpServer } from './services/harness-http-server'
-import { OpenCodeRunnerService } from './services/opencode-runner-service'
+import {
+  OpenCodeRunnerService,
+  embeddedFailureNote,
+  embeddedRunPhase
+} from './services/opencode-runner-service'
 import { DispatcherService } from './services/dispatcher-service'
 import { AutomationHttpServer } from './services/automation-http-server'
 import { PlanningService } from './services/planning-service'
@@ -70,6 +75,31 @@ let aiPlanningService!: AIPlanningService
 let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('./services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
+
+/**
+ * Keeps a planning work item in step with the agent task it was handed off to.
+ *
+ * The harness queue always tracked execution; the work item's own `status`
+ * never moved, so items that had run and shipped still read `ready` and every
+ * planning metric derived from that field stayed at zero.
+ */
+function syncAgentWorkItemStatus(
+  projectId: string,
+  taskId: string,
+  status: PlanningWorkItemStatus
+): void {
+  try {
+    const linked = planningService
+      .listWorkItems(projectId)
+      .find((item) => item.linkedHarnessTaskId === taskId)
+    if (linked && linked.status !== status) {
+      planningService.updateWorkItem(linked.id, { status })
+    }
+  } catch (error) {
+    // Status bookkeeping must never take down a start or a merge.
+    console.error('Failed to sync planning work item status:', error)
+  }
+}
 
 // ─── Window ─────────────────────────────────────────────────────────────────
 
@@ -605,14 +635,12 @@ app.whenReady().then(async () => {
         .getState(project)
         .taskQueue.find((item) => item.claimedBy === session.id)
       if (!task) throw new Error('Reserved task could not be located after session start')
+      syncAgentWorkItemStatus(project.id, task.id, 'active')
       void openCodeRunnerService.start(project, session, task).catch((error) => {
-        console.error(`Embedded session ${session.id} failed to start:`, error)
+        console.error(`Embedded session ${session.id} failed (${embeddedRunPhase(error)}):`, error)
         try {
-          harnessService.failSession(
-            project,
-            session.id,
-            `Embedded opencode session failed to start: ${error instanceof Error ? error.message : String(error)}`
-          )
+          harnessService.failSession(project, session.id, embeddedFailureNote(error))
+          syncAgentWorkItemStatus(project.id, task.id, 'ready')
         } finally {
           notifyHarnessState(project)
         }

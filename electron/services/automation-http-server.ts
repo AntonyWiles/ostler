@@ -720,6 +720,23 @@ function split(
         return { index, ok: true, value }
       }
       if (definition.type === 'work-item') {
+        // A work item reaches its goal only through a milestone, so splitting a
+        // goal straight into work items used to produce items with no link back
+        // to the goal that created them -- invisible in that goal's rollup.
+        // Default to the goal's sole milestone when the caller named none and
+        // exactly one exists; otherwise say what is needed rather than silently
+        // orphaning the item.
+        if (definition.milestoneId === undefined) {
+          const goalMilestones = service
+            .listMilestones(projectId)
+            .filter((milestone) => milestone.goalId === goalId)
+          if (goalMilestones.length === 1) definition.milestoneId = goalMilestones[0].id
+          else if (goalMilestones.length > 1) {
+            throw new Error(
+              `This goal has ${goalMilestones.length} milestones; set milestoneId so the work item is linked to one of them`
+            )
+          }
+        }
         const value = service.createWorkItem(
           projectId,
           definition as unknown as CreatePlanningWorkItemInput,

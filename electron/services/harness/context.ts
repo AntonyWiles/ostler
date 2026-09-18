@@ -369,6 +369,14 @@ export class HarnessContextImpl implements HarnessContext {
           token: session.token ?? generateSessionToken(),
           lastSeenAt: session.lastSeenAt ?? null,
           assignedTaskId: session.assignedTaskId ?? null,
+          // Sessions persisted before `taskId` existed fall back to whatever
+          // assignment survived, then to the task still claiming them. Without
+          // this, already-orphaned workspaces stay unreachable after upgrade.
+          taskId:
+            session.taskId ??
+            session.assignedTaskId ??
+            (parsed.tasks ?? []).find((task) => task.claimedBy === session.id)?.id ??
+            null,
           // Sessions persisted before provenance existed are, by definition,
           // external - embedded sessions did not exist yet when they started.
           provenance: session.provenance ?? 'external',

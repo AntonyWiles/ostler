@@ -15,6 +15,7 @@ import {
   HARNESS_TASK_FILTERS,
   HarnessTaskStage
 } from '../project-detail/types'
+import { sessionOwnsTask } from '../../hooks/usePlanningWorkspace'
 
 interface ExecutionQueueSectionProps {
   id: string
@@ -346,7 +347,7 @@ Execution records stay in history and linked project work returns to Ready, so e
               ? planningMilestones.find((milestone) => milestone.id === linkedWork.milestoneId)
               : null
             const session = [...harnessState.activeSessions, ...reviewSessions].find(
-              (candidate) => candidate.id === task.claimedBy || candidate.id === task.reservedBy
+              (candidate) => sessionOwnsTask(candidate, task)
             )
             const queuePosition = runnableHarnessTasks.findIndex(
               (candidate) => candidate.id === task.id

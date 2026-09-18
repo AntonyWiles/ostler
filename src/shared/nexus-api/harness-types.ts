@@ -257,6 +257,19 @@ export interface HarnessSession {
   token: string
   /** Set whenever the agent identifies this session in an authenticated harness request. Null until the agent connects. */
   lastSeenAt: string | null
+  /**
+   * The task this session was started for, kept for the session's whole life.
+   *
+   * Deliberately distinct from `HarnessTask.claimedBy`: a failed run releases
+   * its task back to pending and clears `claimedBy`, but the session stays in
+   * review still holding a workspace slot. Resolving the pair through
+   * `claimedBy` alone therefore lost every such session, leaving its workspace
+   * unreachable from the UI and its slot leaked for good. Null for a session
+   * started with no task (the bare "New agent session" flow), and absent only
+   * on sessions persisted before this field existed -- callers fall back to
+   * `HarnessTask.claimedBy` for those.
+   */
+  taskId?: string | null
   /** Who/what is actually running this session. Defaults to 'external' for every session started the existing way. */
   provenance: HarnessSessionProvenance
   /** Present only when `provenance === 'embedded'`. */
@@ -322,6 +335,26 @@ export interface HarnessTaskReport {
   structured?: boolean
   /** Verbatim `blockers` from a structured report, so callers need not parse it back out of `summary`. */
   blockers?: string
+  /**
+   * Where `filesChanged` came from. `agent` is the list the agent itself
+   * reported; `nexus` means the agent named no files and Nexus filled the list
+   * in from the workspace diff.
+   *
+   * Worth recording because a `nexus` list inside an otherwise structured
+   * report is a red flag: an agent that changed files but reported none was not
+   * describing the work in front of it. One such report summarised an unrelated
+   * Python task while Nexus's own list showed five TypeScript files.
+   */
+  filesChangedSource?: 'agent' | 'nexus'
+  /**
+   * The agent's own account does not line up with what Nexus observed, so the
+   * report should not be trusted or auto-accepted without a human reading the
+   * transcript. Set alongside `structured: true` -- the report was submitted,
+   * it just does not match the evidence.
+   */
+  inconsistent?: boolean
+  /** Why `inconsistent` was set, in one human-readable line. */
+  inconsistentReason?: string
   /**
    * Nexus's own verdict on how the session ended, independent of what the agent said:
    * - `reported`  - structured report submitted.

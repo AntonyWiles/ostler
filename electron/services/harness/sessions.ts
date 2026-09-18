@@ -127,6 +127,9 @@ export async function createSession(
     statusNote: '',
     status: 'active',
     assignedTaskId,
+    // Durable: `assignedTaskId` is cleared the moment the agent connects and
+    // claims, so it cannot answer "which task is this workspace for?" later.
+    taskId: assignedTaskId,
     workspace,
     token: generateSessionToken(),
     lastSeenAt: null,
@@ -204,6 +207,7 @@ export function touchSessionConnection(
       task.claimedBy = sessionId
       task.reservedBy = null
       claimedTask = task
+      session.taskId = task.id
     }
     session.assignedTaskId = null
   })
@@ -319,6 +323,7 @@ export function completeSessionWithAutoContinuation(
       updated.status = 'active'
       updated.statusNote = `Auto-continued to: ${nextTask.title}`
       updated.assignedTaskId = null
+      updated.taskId = nextTask.id
     } else {
       updated.status = 'done'
     }

@@ -1648,7 +1648,13 @@ export class PlanningService {
     maximumLength: number
   ): string[] {
     if (value === undefined) return []
-    if (!Array.isArray(value) || value.length > maximumItems) {
+    // Reported separately: a string here used to be counted as an array of
+    // characters, so passing "Ships by Friday" complained that it held more
+    // than `maximumItems` items rather than that it was not a list at all.
+    if (!Array.isArray(value)) {
+      throw new Error(`${label} must be an array of strings, not ${typeof value}`)
+    }
+    if (value.length > maximumItems) {
       throw new Error(`${label} must contain at most ${maximumItems} items`)
     }
     const result = value.map((item) => this.requiredText(item, label, maximumLength))
@@ -1657,7 +1663,10 @@ export class PlanningService {
 
   private uniqueIds(value: unknown): string[] {
     if (value === undefined) return []
-    if (!Array.isArray(value) || value.length > 50) {
+    if (!Array.isArray(value)) {
+      throw new Error(`Dependencies must be an array of ids, not ${typeof value}`)
+    }
+    if (value.length > 50) {
       throw new Error('Dependencies must contain at most 50 items')
     }
     if (value.some((item) => typeof item !== 'string' || !item)) {

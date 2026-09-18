@@ -4,6 +4,7 @@ import * as fs from 'node:fs'
 import {
   IPC_CHANNELS,
   type PlanningPriority,
+  type PlanningWorkItemStatus,
   type HarnessTaskRejection,
   type ProjectAutoDispatchConfig,
   type WatchedProject
@@ -11,6 +12,7 @@ import {
 import type { ConfigStore } from '../config-store'
 import { formatHarnessReportMarkdown, type HarnessService } from '../services/harness-service'
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
+import { embeddedFailureNote, embeddedRunPhase } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
@@ -40,13 +42,45 @@ export function registerHarnessHandlers({
     planningService.listWorkItems(projectId).find((item) => item.linkedHarnessTaskId === taskId) ??
     null
 
+  /** The task a session was started for, durable across a failed run's release. */
+  const sessionTaskId = (project: WatchedProject, sessionId: string): string | null => {
+    const state = harnessService.getState(project)
+    const session = [...state.activeSessions, ...state.reviewSessions].find(
+      (item) => item.id === sessionId
+    )
+    if (session?.taskId) return session.taskId
+    return state.taskQueue.find((task) => task.claimedBy === sessionId)?.id ?? null
+  }
+
+  /**
+   * Moves the planning work item in step with its agent task.
+   *
+   * Nothing did this before: the harness queue tracked execution correctly
+   * while the work item's own `status` sat on whatever a human last set, so a
+   * merged, shipped item still read `ready`. Everything derived from that
+   * field -- completedCount, lead time, cycle time, throughput -- was
+   * therefore permanently empty.
+   */
+  const syncLinkedWorkItem = (
+    projectId: string,
+    taskId: string | null,
+    status: PlanningWorkItemStatus
+  ): void => {
+    if (!taskId) return
+    const linked = linkedWorkItem(projectId, taskId)
+    if (!linked || linked.status === status) return
+    planningService.updateWorkItem(linked.id, { status })
+  }
+
   projectIpc(IPC_CHANNELS.GET_HARNESS_STATE, (project) => harnessService.getState(project))
   mutatingIpc(IPC_CHANNELS.HARNESS_START_SESSION, (project, title: string, overview: string) =>
     harnessService.startSession(project, title, overview)
   )
-  mutatingIpc(IPC_CHANNELS.HARNESS_START_TASK_SESSION, (project, taskId: string) =>
-    harnessService.startSessionForTask(project, taskId)
-  )
+  mutatingIpc(IPC_CHANNELS.HARNESS_START_TASK_SESSION, async (project, taskId: string) => {
+    const session = await harnessService.startSessionForTask(project, taskId)
+    syncLinkedWorkItem(project.id, taskId, 'active')
+    return session
+  })
   // Manual trigger only (H1) - never called automatically. Provisions a slot
   // exactly like HARNESS_START_TASK_SESSION, then hands it to
   // OpenCodeRunnerService instead of waiting for an external agent.
@@ -65,15 +99,18 @@ export function registerHarnessHandlers({
       .getState(project)
       .taskQueue.find((item) => item.claimedBy === session.id)
     if (!task) throw new Error('Reserved task could not be located after session start')
+    syncLinkedWorkItem(project.id, task.id, 'active')
     void openCodeRunnerService.start(project, session, task).catch((error) => {
-      console.error(`Embedded session ${session.id} failed to start:`, error)
+      console.error(`Embedded session ${session.id} failed (${embeddedRunPhase(error)}):`, error)
       try {
-        harnessService.updateSession(
-          project,
-          session.id,
-          `Embedded opencode session failed to start: ${error instanceof Error ? error.message : String(error)}`,
-          true
-        )
+        // failSession, not updateSession(done): `done` settles the task as
+        // *complete*, so a run that crashed used to leave its task marked
+        // finished and its work item looking delivered. Releasing it back to
+        // pending is what the other two start paths already do.
+        harnessService.failSession(project, session.id, embeddedFailureNote(error))
+        // The run is over and the task is back in the queue; leaving the item
+        // in `active` would show phantom work in flight on the board.
+        syncLinkedWorkItem(project.id, task.id, 'ready')
       } finally {
         notifyHarnessState(project)
       }
@@ -302,17 +339,25 @@ export function registerHarnessHandlers({
       await harnessService.discardHumanControlReconciliation(project)
     }
   )
-  mutatingIpc(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, (project, sessionId: string) =>
-    harnessService.mergeSessionWorkspace(project, sessionId)
-  )
+  mutatingIpc(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, async (project, sessionId: string) => {
+    const taskId = sessionTaskId(project, sessionId)
+    const session = await harnessService.mergeSessionWorkspace(project, sessionId)
+    syncLinkedWorkItem(project.id, taskId, 'done')
+    return session
+  })
   mutatingIpc(
     IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE,
     (project, sessionId: string, message: string) =>
       harnessService.commitSessionWorkspace(project, sessionId, message)
   )
-  mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, (project, sessionId: string) =>
-    harnessService.discardSessionWorkspace(project, sessionId)
-  )
+  mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, async (project, sessionId: string) => {
+    const taskId = sessionTaskId(project, sessionId)
+    const session = await harnessService.discardSessionWorkspace(project, sessionId)
+    // Discarding throws the branch away and releases the task, so the item is
+    // genuinely back to un-started -- not left sitting in `active`.
+    syncLinkedWorkItem(project.id, taskId, 'ready')
+    return session
+  })
   mutatingIpc(
     IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
     (

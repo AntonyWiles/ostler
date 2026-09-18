@@ -2613,3 +2613,20 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* See .nexus-brief-stale-badge in PlanningView.css — same warning, same reason. */
+.nexus-project-summary .nexus-brief-stale-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--warning, #d29922);
+  border-radius: 4px;
+  color: var(--warning, #d29922);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.nexus-project-summary small strong {
+  color: var(--warning, #d29922);
+}

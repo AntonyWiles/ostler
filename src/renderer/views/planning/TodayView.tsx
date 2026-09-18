@@ -2,7 +2,17 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { BlockersPanel } from './BlockersPanel'
 import { AgentQuestionsPanel } from './AgentQuestionsPanel'
 
+/** A brief older than this describes a project state the board has likely left behind. */
+const BRIEF_STALE_AFTER_MS = 24 * 60 * 60 * 1000
+
 export function TodayView({ ws }: { ws: PlanningWorkspace }) {
+  // A brief is a snapshot, but it reads as a live statement of fact. One left
+  // for a day claimed the project had no goals or work items, and that every
+  // agent slot was idle, while the same screen showed otherwise.
+  const briefStale = ws.projectBrief
+    ? Date.now() - new Date(ws.projectBrief.generatedAt).getTime() > BRIEF_STALE_AFTER_MS
+    : false
+
   return (
     <section className="nexus-planning-today" aria-label="Today coordinator view">
       <div className="nexus-planning-today-grid">
@@ -116,7 +126,10 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
       <article className="nexus-planning-brief">
         <header>
           <div>
-            <span className="nexus-planning-eyebrow">NEXUS AI</span>
+            <span className="nexus-planning-eyebrow">
+              NEXUS AI
+              {briefStale && <span className="nexus-brief-stale-badge">OUT OF DATE</span>}
+            </span>
             <h2>Project brief</h2>
             <p>Planning and harness evidence distilled into risks and next actions.</p>
           </div>
@@ -337,6 +350,13 @@ export function TodayView({ ws }: { ws: PlanningWorkspace }) {
               </div>
             )}
             <footer>
+              {briefStale && (
+                <strong>
+                  This brief is a snapshot from{' '}
+                  {new Date(ws.projectBrief.generatedAt).toLocaleString()} and may not match the
+                  board above. Refresh before acting on it.{' '}
+                </strong>
+              )}
               {ws.projectBrief.provider} · {ws.projectBrief.model} ·{' '}
               {new Date(ws.projectBrief.generatedAt).toLocaleString()}
             </footer>

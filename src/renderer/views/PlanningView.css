@@ -3616,3 +3616,24 @@
   font-size: var(--font-sm);
   text-align: center;
 }
+
+/*
+ * An AI brief states its conclusions as fact. When the snapshot is old enough
+ * that the board has moved on, the reader needs to see that before they read
+ * the claim, not in a timestamp underneath it.
+ */
+.nexus-brief-stale-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--warning, #d29922);
+  border-radius: 4px;
+  color: var(--warning, #d29922);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.nexus-planning-brief footer strong {
+  color: var(--warning, #d29922);
+}

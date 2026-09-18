@@ -163,6 +163,7 @@ export function toSession(session: StoredSession): HarnessSession {
     workspace: session.workspace,
     token: session.token,
     lastSeenAt: session.lastSeenAt,
+    taskId: session.taskId ?? session.assignedTaskId ?? null,
     provenance: session.provenance ?? 'external',
     embeddedRuntime: session.embeddedRuntime
   }

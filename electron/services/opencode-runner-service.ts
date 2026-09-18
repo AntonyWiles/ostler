@@ -85,6 +85,38 @@ const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> =
 export const CUSTOM_PROVIDER_ID = 'nexus-custom'
 export const CUSTOM_PROVIDER_API_KEY_ENV = 'NEXUS_CUSTOM_PROVIDER_API_KEY'
 
+/**
+ * How far a failed embedded run got. `start()` only settles when the whole run
+ * is over, so without this every failure -- including a turn that blew the
+ * 15-minute `sendMessageTimeoutMs` after an hour of real work -- was reported
+ * to the human as "failed to start".
+ */
+export type EmbeddedRunPhase = 'start' | 'run'
+
+const RUN_PHASE_KEY = '__nexusRunPhase'
+
+export function markEmbeddedRunPhase(error: unknown, phase: EmbeddedRunPhase): void {
+  if (error && typeof error === 'object') {
+    ;(error as Record<string, unknown>)[RUN_PHASE_KEY] = phase
+  }
+}
+
+export function embeddedRunPhase(error: unknown): EmbeddedRunPhase {
+  const phase =
+    error && typeof error === 'object'
+      ? (error as Record<string, unknown>)[RUN_PHASE_KEY]
+      : undefined
+  return phase === 'run' ? 'run' : 'start'
+}
+
+/** The note a human sees when an embedded run fails, honest about which phase failed. */
+export function embeddedFailureNote(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  return embeddedRunPhase(error) === 'run'
+    ? `Embedded opencode session stopped before it finished: ${message}. Work already done is left in the workspace for review.`
+    : `Embedded opencode session failed to start: ${message}`
+}
+
 export function resolveOpenCodeTarget(
   config: NexusConfig,
   project: WatchedProject
@@ -1495,6 +1527,11 @@ ${serverLog}`,
       // (running may not exist yet if the failure happened before it was
       // constructed, e.g. during waitForHealthy.)
       const maybeRunning = this.running.get(session.id)
+      // A run that got this far had a live process driving it. Reporting that
+      // as "failed to start" hid the real cause (a turn exceeding
+      // `sendMessageTimeoutMs`) and sent reviewers looking at startup config
+      // instead of at the work the agent had already done.
+      markEmbeddedRunPhase(error, maybeRunning ? 'run' : 'start')
       if (maybeRunning) maybeRunning.deferredFinishReason = null
       this.cleanupPendingQuestions(session.id)
       this.running.delete(session.id)
@@ -2098,8 +2135,17 @@ ${serverLog}`,
     ]
     const structured = running.completionReport
     if (structured) {
+      // Substituting Nexus's observed file list for an empty one used to be
+      // silent, which let a report that described entirely different work still
+      // arrive stamped `structured: true` with a plausible list of files
+      // attached. Keep the substitution -- the list is useful -- but say where
+      // it came from and mark the mismatch, so nothing downstream (least of all
+      // auto-accept) reads this as the agent's own verified account.
+      const agentNamedFiles = structured.filesChanged.length > 0
+      const inconsistent = !agentNamedFiles && filesChanged.length > 0
       return {
-        filesChanged: structured.filesChanged.length ? structured.filesChanged : filesChanged,
+        filesChanged: agentNamedFiles ? structured.filesChanged : filesChanged,
+        filesChangedSource: agentNamedFiles ? 'agent' : 'nexus',
         toolsRun,
         summary: `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
           0,
@@ -2108,6 +2154,14 @@ ${serverLog}`,
         submittedAt: new Date().toISOString(),
         missing: false,
         structured: true,
+        ...(inconsistent
+          ? {
+              inconsistent: true,
+              inconsistentReason: `The agent reported no files changed, but its workspace shows ${filesChanged.length} changed file${
+                filesChanged.length === 1 ? '' : 's'
+              }. Read the transcript before accepting this report.`
+            }
+          : {}),
         blockers: structured.blockers.slice(0, 2000),
         outcome: 'reported'
       }
