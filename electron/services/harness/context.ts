@@ -16,8 +16,26 @@ import {
   type MonitorState,
   type NexusRepositoryMetadata,
   type StoredHarnessState,
+  type StoredSession,
+  type StoredTask,
   type StoredWorkspaceSlot
 } from './types'
+
+/**
+ * Last-resort task link for a session stored before `taskId` existed whose
+ * task had already been released.
+ *
+ * When a run fails, `claimedBy` is cleared, so for those sessions nothing
+ * connects session to task any more -- which is exactly how their workspaces
+ * became unreachable and their slots leaked. A session is created with its
+ * task's exact title, and that is the only durable trace left. Only an
+ * unambiguous match is accepted: a title shared by several tasks leaves the
+ * session unlinked rather than offering the wrong workspace for merge.
+ */
+function recoverLegacyTaskId(session: StoredSession, tasks: StoredTask[]): string | null {
+  const matches = tasks.filter((task) => task.title === session.title)
+  return matches.length === 1 ? matches[0].id : null
+}
 
 export interface HarnessContext {
   readonly root: string
@@ -376,7 +394,7 @@ export class HarnessContextImpl implements HarnessContext {
             session.taskId ??
             session.assignedTaskId ??
             (parsed.tasks ?? []).find((task) => task.claimedBy === session.id)?.id ??
-            null,
+            recoverLegacyTaskId(session, parsed.tasks ?? []),
           // Sessions persisted before provenance existed are, by definition,
           // external - embedded sessions did not exist yet when they started.
           provenance: session.provenance ?? 'external',
