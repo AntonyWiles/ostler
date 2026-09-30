@@ -5,14 +5,17 @@ import type {
   AIConversation,
   NexusConfig,
   AIStreamChunk,
-  AIConnectionTest
+  AIConnectionTest,
+  AIModelInfo
 } from '@shared/nexus-api'
 import {
   appendSessionTranscriptEvidence,
-  NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT
+  buildProjectChatAddendum,
+  NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT,
+  type ProjectChatPlanningSnapshot
 } from '@shared/nexus-api'
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import { createProvider } from './ai-provider'
+import { createProvider, listProviderModels } from './ai-provider'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
 import { getRuntimeApiKey } from './runtime-credentials'
@@ -29,7 +32,8 @@ export class AIService {
   constructor(
     private getConfig: () => NexusConfig,
     private database: EventDatabase,
-    private mainWindow: BrowserWindow | null
+    private mainWindow: BrowserWindow | null,
+    private getPlanningSnapshot?: (projectId: string) => ProjectChatPlanningSnapshot
   ) {
     this.contextBuilder = new AIContextBuilder()
   }
@@ -110,13 +114,23 @@ export class AIService {
         new Map(),
         commitHistory
       )
-      const systemPrompt = appendSessionTranscriptEvidence(
+      let systemPrompt = appendSessionTranscriptEvidence(
         this.contextBuilder.buildSystemPrompt(
           context,
           config.ai.systemPrompt || NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT
         ),
         transcriptEvidence
       )
+
+      // Only the project notes chat knows it is in Nexus and may propose
+      // planning records. It goes last so it outranks a user-edited base prompt.
+      const notesProject = projectScope && conv.projectId === projectScope ? filteredProjects[0] : null
+      if (notesProject && this.getPlanningSnapshot) {
+        systemPrompt += `\n\n${buildProjectChatAddendum({
+          projectName: notesProject.name,
+          planning: this.getPlanningSnapshot(notesProject.id)
+        })}`
+      }
 
       const messagesForAI = [
         { role: 'system', content: systemPrompt },
@@ -202,6 +216,15 @@ export class AIService {
       model
     )
     return provider.testConnection(model)
+  }
+
+  async listModels(): Promise<AIModelInfo[]> {
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!apiKey) {
+      throw new Error('API Key is missing')
+    }
+    return listProviderModels(config.ai.provider || 'openai', config.ai.baseUrl || '', apiKey)
   }
 
   async createConversation(

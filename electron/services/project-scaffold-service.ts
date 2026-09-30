@@ -1,0 +1,288 @@
+import * as fs from 'fs'
+import * as path from 'path'
+import simpleGit from 'simple-git'
+import type {
+  NewProjectDefaults,
+  NewProjectGitignoreTemplate,
+  NewProjectLocationCheck,
+  NewProjectRequest,
+  NewProjectResult
+} from '@shared/nexus-api'
+import type { ConfigStore } from '../config-store'
+import { normalizeAndResolve, sanitizePath } from '../paths'
+
+const MAX_NAME_LENGTH = 80
+const MAX_FOLDER_NAME_LENGTH = 100
+const MAX_TAGS = 12
+const MAX_TAG_LENGTH = 32
+
+// Names Windows refuses for a file or folder regardless of extension.
+const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+const INVALID_FOLDER_CHARS = /[<>:"/\\|?*\u0000-\u001f]/
+
+const GITIGNORE_TEMPLATES: Record<Exclude<NewProjectGitignoreTemplate, 'none'>, string> = {
+  general: ['.DS_Store', 'Thumbs.db', '*.log', '.env', '.env.*', '!.env.example', ''].join('\n'),
+  node: [
+    'node_modules/',
+    'dist/',
+    'out/',
+    'coverage/',
+    '*.log',
+    '.env',
+    '.env.*',
+    '!.env.example',
+    '.DS_Store',
+    'Thumbs.db',
+    ''
+  ].join('\n'),
+  python: [
+    '__pycache__/',
+    '*.py[cod]',
+    '.venv/',
+    'venv/',
+    '.pytest_cache/',
+    '*.egg-info/',
+    'build/',
+    'dist/',
+    '.env',
+    '.DS_Store',
+    'Thumbs.db',
+    ''
+  ].join('\n')
+}
+
+/**
+ * Validates a folder name the way the filesystem would, so the wizard can say
+ * what is wrong instead of surfacing a raw ENOENT/EINVAL after the fact.
+ */
+export function folderNameProblem(folderName: string): string | null {
+  if (!folderName) return 'Enter a folder name.'
+  if (folderName.length > MAX_FOLDER_NAME_LENGTH) {
+    return `Folder names are limited to ${MAX_FOLDER_NAME_LENGTH} characters.`
+  }
+  if (folderName === '.' || folderName === '..') return 'That is not a usable folder name.'
+  if (INVALID_FOLDER_CHARS.test(folderName)) {
+    return 'Folder names cannot contain < > : " / \\ | ? * or control characters.'
+  }
+  if (/[. ]$/.test(folderName)) return 'Folder names cannot end with a dot or a space.'
+  if (WINDOWS_RESERVED_NAMES.test(folderName.split('.')[0])) {
+    return `"${folderName}" is reserved by Windows.`
+  }
+  return null
+}
+
+function normalizeTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return []
+  const seen = new Set<string>()
+  for (const tag of tags) {
+    if (typeof tag !== 'string') continue
+    const cleaned = tag.trim().slice(0, MAX_TAG_LENGTH)
+    if (cleaned) seen.add(cleaned)
+    if (seen.size >= MAX_TAGS) break
+  }
+  return [...seen]
+}
+
+/**
+ * Creates a brand-new project folder on the human's explicit request.
+ *
+ * This is a deliberate, narrow exception to "project Git is read-only": it only
+ * ever runs `git init` (and one optional commit) inside a folder Nexus itself
+ * just created, or an empty one the human picked. It never touches an existing
+ * repository, and it never runs automatically or on an agent's behalf.
+ */
+export class ProjectScaffoldService {
+  constructor(
+    private readonly configStore: ConfigStore,
+    private readonly getDocumentsPath: () => string
+  ) {}
+
+  async getDefaults(): Promise<NewProjectDefaults> {
+    const git = simpleGit()
+    let gitAvailable = false
+    try {
+      gitAvailable = (await git.version()).installed !== false
+    } catch {
+      gitAvailable = false
+    }
+
+    let gitIdentityConfigured = false
+    if (gitAvailable) {
+      try {
+        const [name, email] = await Promise.all([
+          git.raw(['config', 'user.name']),
+          git.raw(['config', 'user.email'])
+        ])
+        gitIdentityConfigured = name.trim().length > 0 && email.trim().length > 0
+      } catch {
+        // `git config <key>` exits non-zero when the key is unset.
+        gitIdentityConfigured = false
+      }
+    }
+
+    return {
+      parentPath: this.suggestParentPath(),
+      gitAvailable,
+      gitIdentityConfigured,
+      colors: this.configStore.getProjectColors()
+    }
+  }
+
+  /** Keeps new projects next to the last one, which is where the human keeps them. */
+  private suggestParentPath(): string {
+    const projects = this.configStore.getProjects()
+    for (let index = projects.length - 1; index >= 0; index--) {
+      const parent = path.dirname(projects[index].path)
+      try {
+        if (fs.statSync(parent).isDirectory()) return parent
+      } catch {
+        // The parent is gone; try the next most recent project.
+      }
+    }
+    return this.getDocumentsPath()
+  }
+
+  checkLocation(parentPath: string, folderName: string): NewProjectLocationCheck {
+    const trimmedParent = (parentPath ?? '').trim()
+    const trimmedName = (folderName ?? '').trim()
+    const nameProblem = folderNameProblem(trimmedName)
+
+    if (!trimmedParent) {
+      return { projectPath: '', problem: 'Choose where the project folder should be created.' }
+    }
+    const resolvedParent = normalizeAndResolve(sanitizePath(trimmedParent))
+    const projectPath = nameProblem ? resolvedParent : path.join(resolvedParent, trimmedName)
+
+    if (!path.isAbsolute(trimmedParent)) {
+      return { projectPath, problem: 'The location must be an absolute path.' }
+    }
+    try {
+      if (!fs.statSync(resolvedParent).isDirectory()) {
+        return { projectPath, problem: `${resolvedParent} is not a folder.` }
+      }
+    } catch {
+      return { projectPath, problem: `${resolvedParent} does not exist.` }
+    }
+    if (nameProblem) return { projectPath, problem: nameProblem }
+
+    if (fs.existsSync(projectPath)) {
+      const stat = fs.statSync(projectPath)
+      if (!stat.isDirectory()) {
+        return { projectPath, problem: `${projectPath} already exists and is a file.` }
+      }
+      if (fs.readdirSync(projectPath).length > 0) {
+        return {
+          projectPath,
+          problem: `${projectPath} already exists and is not empty. To watch an existing folder, use Add Project in Settings.`
+        }
+      }
+    }
+
+    try {
+      this.configStore.assertNoWatchedOverlap(projectPath)
+    } catch (error) {
+      return { projectPath, problem: error instanceof Error ? error.message : String(error) }
+    }
+    return { projectPath, problem: null }
+  }
+
+  async create(request: NewProjectRequest): Promise<NewProjectResult> {
+    const name = (request.name ?? '').trim()
+    if (!name) throw new Error('A project name is required.')
+    if (name.length > MAX_NAME_LENGTH) {
+      throw new Error(`Project names are limited to ${MAX_NAME_LENGTH} characters.`)
+    }
+
+    const folderName = (request.folderName ?? '').trim()
+    const check = this.checkLocation(request.parentPath, folderName)
+    if (check.problem) throw new Error(check.problem)
+    const projectPath = check.projectPath
+
+    const description = (request.description ?? '').trim()
+    const warnings: string[] = []
+    const createdFiles: string[] = []
+
+    const existedBefore = fs.existsSync(projectPath)
+    if (!existedBefore) fs.mkdirSync(projectPath)
+
+    let gitInitialized = false
+    let committed = false
+    try {
+      const writeFile = (relativePath: string, content: string) => {
+        fs.writeFileSync(path.join(projectPath, relativePath), content, { flag: 'wx' })
+        createdFiles.push(relativePath)
+      }
+      if (request.addReadme) {
+        writeFile('README.md', description ? `# ${name}\n\n${description}\n` : `# ${name}\n`)
+      }
+      const template = request.gitignore
+      if (template && template !== 'none' && GITIGNORE_TEMPLATES[template]) {
+        writeFile('.gitignore', GITIGNORE_TEMPLATES[template])
+      }
+
+      // Git runs before the project is registered so the watcher's first view
+      // of the folder is its settled state, not a burst of init/commit events.
+      if (request.initGit) {
+        const git = simpleGit(projectPath)
+        try {
+          try {
+            await git.raw(['init', '-b', 'main'])
+          } catch {
+            // `-b` needs Git 2.28; older installs take the default branch name.
+            await git.init()
+          }
+          gitInitialized = true
+        } catch (error) {
+          warnings.push(
+            `Git could not initialize the folder: ${error instanceof Error ? error.message : String(error)}`
+          )
+        }
+
+        if (gitInitialized && request.initialCommit) {
+          try {
+            await git.add('.')
+            // --allow-empty: agent sessions fork from HEAD, so a repository
+            // with no scaffolded files still needs a first commit.
+            await git.raw(['commit', '--allow-empty', '-m', 'Initial commit'])
+            committed = true
+          } catch (error) {
+            warnings.push(
+              `The repository was created but the initial commit failed, so agent sessions cannot start until it has one. ${
+                error instanceof Error ? error.message : String(error)
+              }`
+            )
+          }
+        }
+      }
+
+      const project = this.configStore.addProject(projectPath, name, {
+        color: /^#[0-9a-f]{6}$/i.test(request.color ?? '') ? request.color : undefined,
+        notes: description,
+        tags: normalizeTags(request.tags)
+      })
+      return { project, createdFiles, gitInitialized, committed, warnings }
+    } catch (error) {
+      this.rollback(projectPath, existedBefore, createdFiles, gitInitialized)
+      throw error
+    }
+  }
+
+  /** Undoes only what `create` itself put on disk. */
+  private rollback(
+    projectPath: string,
+    existedBefore: boolean,
+    createdFiles: string[],
+    gitInitialized: boolean
+  ): void {
+    try {
+      if (!existedBefore) {
+        fs.rmSync(projectPath, { recursive: true, force: true })
+        return
+      }
+      for (const file of createdFiles) fs.rmSync(path.join(projectPath, file), { force: true })
+      if (gitInitialized) fs.rmSync(path.join(projectPath, '.git'), { recursive: true, force: true })
+    } catch {
+      // Best effort: the original error is the one worth reporting.
+    }
+  }
+}

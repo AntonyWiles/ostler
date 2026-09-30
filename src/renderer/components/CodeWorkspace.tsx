@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
 import type { CodeDirEntry } from '@shared/nexus-api'
+import { useStickToBottom } from '../hooks/useStickToBottom'
 import { HumanControlReconciliationWorkspace } from './HumanControlReconciliationWorkspace'
 import './CodeWorkspace.css'
 
@@ -82,7 +83,11 @@ export function CodeWorkspace({
   const [commandOutput, setCommandOutput] = useState('')
   const [running, setRunning] = useState(false)
   const runIdRef = useRef<string | null>(null)
-  const outputRef = useRef<HTMLPreElement>(null)
+  const {
+    ref: outputRef,
+    onScroll: onOutputScroll,
+    scrollToBottom: followOutput
+  } = useStickToBottom<HTMLPreElement>(commandOutput)
 
   const rootPath = selectedRoot?.path
 
@@ -149,9 +154,6 @@ export function CodeWorkspace({
     []
   )
 
-  useEffect(() => {
-    outputRef.current?.scrollTo(0, outputRef.current.scrollHeight)
-  }, [commandOutput])
 
   const openFile = async (relativePath: string) => {
     if (!rootPath) return
@@ -202,6 +204,7 @@ export function CodeWorkspace({
     const runId = crypto.randomUUID()
     runIdRef.current = runId
     setRunning(true)
+    followOutput()
     setCommandOutput((prev) => (prev ? prev + `\n$ ${command}\n` : `$ ${command}\n`))
     const result = await window.nexusAPI.runCodeCommand(projectId, rootPath, runId, command)
     if (!result.ok) {
@@ -401,7 +404,7 @@ export function CodeWorkspace({
                     Clear
                   </button>
                 </form>
-                <pre ref={outputRef} className="nexus-code-output">
+                <pre ref={outputRef} onScroll={onOutputScroll} className="nexus-code-output">
                   {commandOutput || 'Output streams here — not an interactive shell.'}
                 </pre>
               </div>

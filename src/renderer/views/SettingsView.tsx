@@ -14,7 +14,9 @@ import { ProjectRemovalWizard } from './settings/ProjectRemovalWizard'
 import {
   CUSTOM_MODEL_VALUE,
   getModelOptions,
-  normalizeModelForPreset
+  normalizeModelForPreset,
+  readRefreshedModelOptions,
+  writeRefreshedModelOptions
 } from './settings/model-options'
 import {
   AboutSettingsPanel,
@@ -59,6 +61,13 @@ export function SettingsView() {
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
   const [pendingProjectName, setPendingProjectName] = useState('')
   const [isAddingProject, setIsAddingProject] = useState(false)
+  const [isRefreshingModels, setIsRefreshingModels] = useState(false)
+  const [modelRefreshStatus, setModelRefreshStatus] = useState<{
+    message: string
+    isError: boolean
+  } | null>(null)
+  // Bumped after the stored list changes so the picker re-reads it.
+  const [, setModelListVersion] = useState(0)
   const configSaveQueue = useRef(Promise.resolve())
   const settingsProjects = config?.projects ?? projects
 
@@ -206,10 +215,45 @@ export function SettingsView() {
 
   if (!config) return <div className="nexus-settings-loading">Loading settings...</div>
 
-  const modelOptions = getModelOptions(config.ai.provider, config.ai.baseUrl)
+  const refreshedModelOptions = readRefreshedModelOptions(config.ai.provider, config.ai.baseUrl)
+  const modelOptions =
+    refreshedModelOptions ?? getModelOptions(config.ai.provider, config.ai.baseUrl)
   const normalizedModel = normalizeModelForPreset(config.ai.model, config.ai.baseUrl)
   const hasModelPreset = modelOptions.some((option) => option.value === normalizedModel)
   const selectedModel = hasModelPreset ? normalizedModel : CUSTOM_MODEL_VALUE
+
+  const handleRefreshModels = async () => {
+    const { provider, baseUrl } = config.ai
+    setIsRefreshingModels(true)
+    setModelRefreshStatus(null)
+    try {
+      const res = await window.nexusAPI.listAIModels()
+      if (res.ok) {
+        writeRefreshedModelOptions(
+          provider,
+          baseUrl,
+          res.value.map((model) => ({ value: model.id, label: model.label }))
+        )
+        setModelListVersion((version) => version + 1)
+        setModelRefreshStatus({ message: `Loaded ${res.value.length} models.`, isError: false })
+      } else {
+        setModelRefreshStatus({ message: res.error, isError: true })
+      }
+    } catch (error) {
+      setModelRefreshStatus({
+        message: error instanceof Error ? error.message : String(error),
+        isError: true
+      })
+    } finally {
+      setIsRefreshingModels(false)
+    }
+  }
+
+  const handleResetModelList = () => {
+    writeRefreshedModelOptions(config.ai.provider, config.ai.baseUrl, null)
+    setModelListVersion((version) => version + 1)
+    setModelRefreshStatus(null)
+  }
 
   const handleModelPresetChange = (model: string) => {
     if (model === CUSTOM_MODEL_VALUE) {
@@ -402,18 +446,51 @@ export function SettingsView() {
 
             <div className="nexus-settings-form-group">
               <label htmlFor="ai-model-select">Model</label>
-              <select
-                id="ai-model-select"
-                value={selectedModel}
-                onChange={(e) => handleModelPresetChange(e.target.value)}
-              >
-                {modelOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-                <option value={CUSTOM_MODEL_VALUE}>Custom model ID…</option>
-              </select>
+              <div className="nexus-settings-model-row">
+                <select
+                  id="ai-model-select"
+                  value={selectedModel}
+                  onChange={(e) => handleModelPresetChange(e.target.value)}
+                >
+                  {modelOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_MODEL_VALUE}>Custom model ID…</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={isRefreshingModels}
+                  onClick={() => void handleRefreshModels()}
+                  title="Ask the provider which models your API key can use"
+                >
+                  {isRefreshingModels ? 'Refreshing…' : 'Refresh list'}
+                </button>
+                {refreshedModelOptions && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleResetModelList}
+                    title="Go back to the built-in model list"
+                  >
+                    Use built-in list
+                  </button>
+                )}
+              </div>
+              {modelRefreshStatus && (
+                <p
+                  className={
+                    modelRefreshStatus.isError
+                      ? 'nexus-settings-config-error'
+                      : 'nexus-settings-help-text'
+                  }
+                  role={modelRefreshStatus.isError ? 'alert' : 'status'}
+                >
+                  {modelRefreshStatus.message}
+                </p>
+              )}
               {selectedModel === CUSTOM_MODEL_VALUE && (
                 <input
                   id="ai-custom-model"

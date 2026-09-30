@@ -27,6 +27,19 @@ export interface AIConnectionTest {
   responseMs: number
 }
 
+/** Whether automatic AI activity is held off after an emergency stop. */
+export interface AIHaltState {
+  halted: boolean
+  /** Embedded agent sessions the stop ended; only set by the stop itself. */
+  stoppedSessions?: number
+}
+
+/** One model the configured provider reports as available to the current key. */
+export interface AIModelInfo {
+  id: string
+  label: string
+}
+
 /** A bounded transcript entry voluntarily supplied by an external harness agent. */
 export interface SessionTranscriptEntry {
   role: 'user' | 'assistant' | 'tool' | 'system'

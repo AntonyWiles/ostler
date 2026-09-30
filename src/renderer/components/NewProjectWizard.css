@@ -1,0 +1,194 @@
+.nexus-newproject-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(620px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.nexus-newproject-wizard header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.nexus-newproject-wizard h2 {
+  margin: 0;
+}
+
+.nexus-newproject-steps {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nexus-newproject-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-hover);
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-newproject-steps li span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-border);
+  font-size: var(--font-xs);
+}
+
+.nexus-newproject-steps li.is-current {
+  color: var(--color-text);
+  outline: 1px solid var(--color-accent);
+}
+
+.nexus-newproject-steps li.is-current span,
+.nexus-newproject-steps li.is-done span {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.nexus-newproject-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.nexus-newproject-body p {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+
+.nexus-newproject-body label small {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.nexus-newproject-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.nexus-newproject-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nexus-newproject-path {
+  min-height: 1.2em;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The shared modal styles lay labels out as a grid; a checkbox row needs to
+   sit its box beside the text instead. */
+.nexus-project-detail-modal .nexus-newproject-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.nexus-project-detail-modal .nexus-newproject-check input {
+  width: auto;
+  margin-top: 3px;
+}
+
+.nexus-newproject-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nexus-newproject-colors {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+}
+
+.nexus-newproject-colors span {
+  margin-right: var(--space-1);
+}
+
+.nexus-newproject-colors button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.nexus-newproject-colors button.is-selected {
+  border-color: var(--color-text);
+}
+
+.nexus-newproject-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-sm);
+}
+
+.nexus-newproject-table th {
+  width: 25%;
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.nexus-newproject-table td {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.nexus-newproject-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+}
+
+.nexus-newproject-list {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-sm);
+}
+
+.nexus-newproject-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.nexus-newproject-warning {
+  padding: var(--space-2);
+  border-left: 3px solid var(--color-error);
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  font-size: var(--font-xs);
+}
+
+.nexus-newproject-wizard p.nexus-newproject-error {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid rgb(239 68 68 / 35%);
+  border-radius: var(--radius-md);
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}

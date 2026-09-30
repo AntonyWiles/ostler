@@ -11,6 +11,27 @@ export interface AIProviderInterface {
   testConnection(model: string): Promise<{ model: string; responseMs: number }>
 }
 
+/**
+ * The emergency-stop switch for every model request Nexus makes. Every
+ * provider call goes through `aiFetch`, which listens to the current
+ * controller, so aborting it cancels requests that are waiting for a response
+ * and streams that are mid-reply alike. It is replaced straight after firing so
+ * requests made afterwards are unaffected.
+ */
+let emergencyStop = new AbortController()
+
+/** Cancels every in-flight AI request, with a reason the caller's error will carry. */
+export function abortAllAiRequests(): void {
+  const current = emergencyStop
+  emergencyStop = new AbortController()
+  current.abort(new Error('Stopped by the emergency stop.'))
+}
+
+function aiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const signals = init.signal ? [emergencyStop.signal, init.signal] : [emergencyStop.signal]
+  return fetch(input, { ...init, signal: AbortSignal.any(signals) })
+}
+
 function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, '')
 }
@@ -145,16 +166,32 @@ function normalizeOpenCodeModelId(baseUrl: string, model: string): string {
   return normalizedModel.replace(/^opencode(?:-go)?\//i, '')
 }
 
+/**
+ * Model families that only ever speak the Responses protocol. Matching the
+ * family rather than each id keeps a new release (muse-spark-1.3-contributor)
+ * from falling through to chat/completions, which rejects it with
+ * "Model does not support this protocol" -- the exact-id sets above only know
+ * models that existed when they were written, and the Settings model refresh
+ * now surfaces ones they do not.
+ */
+const OPEN_CODE_RESPONSES_FAMILIES = /^muse-spark-/
+
 function usesOpenCodeResponses(baseUrl: string, model: string): boolean {
   const normalizedBaseUrl = normalizeProviderBaseUrl(baseUrl).toLowerCase()
   const normalizedModel = normalizeOpenCodeModelId(baseUrl, model)
 
   if (normalizedBaseUrl === 'https://opencode.ai/zen/go/v1') {
-    return OPEN_CODE_GO_RESPONSES_MODELS.has(normalizedModel)
+    return (
+      OPEN_CODE_GO_RESPONSES_MODELS.has(normalizedModel) ||
+      OPEN_CODE_RESPONSES_FAMILIES.test(normalizedModel)
+    )
   }
 
   if (normalizedBaseUrl === 'https://opencode.ai/zen/v1') {
-    return OPEN_CODE_ZEN_RESPONSES_MODELS.has(normalizedModel)
+    return (
+      OPEN_CODE_ZEN_RESPONSES_MODELS.has(normalizedModel) ||
+      OPEN_CODE_RESPONSES_FAMILIES.test(normalizedModel)
+    )
   }
 
   return false
@@ -347,7 +384,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
     let statusForLog: number | undefined
     const watchdog = startStreamWatchdog()
     try {
-      const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
+      const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -462,7 +499,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
       stream: false
     }
     try {
-      const res = await fetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
+      const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -582,7 +619,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     requestModel: string,
     watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
-    const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
+    const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'responses'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -687,7 +724,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       stream: false
     }
     try {
-      const res = await fetch(providerEndpointUrl(this.baseUrl, 'responses'), {
+      const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'responses'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -798,7 +835,7 @@ export class AnthropicProvider implements AIProviderInterface {
     const systemMessage = messages.find((m) => m.role === 'system')?.content || ''
     const nonSystemMessages = messages.filter((m) => m.role !== 'system')
 
-    const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
+    const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -862,7 +899,7 @@ export class AnthropicProvider implements AIProviderInterface {
       stream: false
     }
     try {
-      const res = await fetch(providerEndpointUrl(this.baseUrl, 'messages'), {
+      const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -973,7 +1010,7 @@ export class GoogleProvider implements AIProviderInterface {
     watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
     const endpoint = `${this.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
-    const res = await fetch(endpoint, {
+    const res = await aiFetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1024,7 +1061,7 @@ export class GoogleProvider implements AIProviderInterface {
       contents: [{ role: 'user', parts: [{ text: 'hello' }] }]
     }
     try {
-      const res = await fetch(
+      const res = await aiFetch(
         `${this.baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: 'POST',
@@ -1106,4 +1143,68 @@ export function createProvider(
     default:
       throw new Error(`Unsupported provider: ${provider}`)
   }
+}
+
+// Non-chat models an OpenAI `/models` listing includes; none can answer a chat
+// request, so offering them in a chat-model picker would only set up a failure.
+const OPENAI_NON_CHAT_MODEL = /embedding|whisper|tts|dall-e|moderation|davinci|babbage|transcribe|realtime|image|audio/i
+
+/**
+ * Asks the provider which models this key can use. Used only to refresh the
+ * Settings model picker; chat traffic never depends on it.
+ */
+export async function listProviderModels(
+  provider: AIProvider,
+  baseUrl: string,
+  apiKey: string
+): Promise<{ id: string; label: string }[]> {
+  const signal = AbortSignal.timeout(REQUEST_START_TIMEOUT_MS)
+  let models: { id: string; label: string }[]
+
+  if (provider === 'google') {
+    const base = normalizeBaseUrl(baseUrl || 'https://generativelanguage.googleapis.com/v1beta')
+    const res = await aiFetch(`${base}/models?pageSize=1000`, {
+      headers: { 'x-goog-api-key': apiKey },
+      signal
+    })
+    if (!res.ok) await throwProviderError(res, 'Google')
+    const body = (await res.json()) as {
+      models?: { name?: string; displayName?: string; supportedGenerationMethods?: string[] }[]
+    }
+    models = (body.models ?? [])
+      .filter((entry) => entry.supportedGenerationMethods?.includes('generateContent'))
+      .flatMap((entry) => {
+        const id = entry.name?.replace(/^models\//, '')
+        return id ? [{ id, label: entry.displayName || id }] : []
+      })
+  } else if (provider === 'anthropic') {
+    const base = normalizeProviderBaseUrl(baseUrl || 'https://api.anthropic.com/v1')
+    const res = await aiFetch(`${base}/models?limit=1000`, {
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      signal
+    })
+    if (!res.ok) await throwProviderError(res, 'Anthropic')
+    const body = (await res.json()) as { data?: { id?: string; display_name?: string }[] }
+    models = (body.data ?? []).flatMap((entry) =>
+      entry.id ? [{ id: entry.id, label: entry.display_name || entry.id }] : []
+    )
+  } else {
+    const resolved = provider === 'openai' ? baseUrl || 'https://api.openai.com/v1' : baseUrl
+    if (!resolved.trim()) throw new Error('Enter a base URL before refreshing the model list.')
+    const base = normalizeProviderBaseUrl(resolved)
+    const res = await aiFetch(`${base}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal
+    })
+    if (!res.ok) await throwProviderError(res, provider === 'openai' ? 'OpenAI' : 'Custom provider')
+    const body = (await res.json()) as { data?: { id?: string }[] }
+    models = (body.data ?? []).flatMap((entry) =>
+      entry.id && (provider !== 'openai' || !OPENAI_NON_CHAT_MODEL.test(entry.id))
+        ? [{ id: entry.id, label: entry.id }]
+        : []
+    )
+  }
+
+  if (models.length === 0) throw new Error('The provider returned no models.')
+  return models.sort((a, b) => a.id.localeCompare(b.id))
 }

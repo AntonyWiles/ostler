@@ -138,6 +138,22 @@
   font-size: 0.95rem;
 }
 
+.nexus-settings-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nexus-settings-model-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nexus-settings-model-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .nexus-settings-form-group input[type='text']:focus,
 .nexus-settings-form-group input[type='password']:focus,
 .nexus-settings-form-group input[type='number']:focus,

@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
+import { extractProposals, stripProposalBlocks } from '@shared/nexus-api'
 import type { AIConversation, AIMessage } from '@shared/nexus-api'
 import { useConfig } from '../hooks/useConfig'
+import { useStickToBottom } from '../hooks/useStickToBottom'
 import { isChatSendShortcut } from '../utils/chatSendKey'
+import {
+  EMPTY_TRACKED_PLANNING,
+  ProposalCards,
+  type TrackedPlanning
+} from './ProjectChatProposals'
 import './ProjectNotesChat.css'
 
 interface ProjectNotesChatProps {
@@ -23,7 +30,37 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedPath, setSavedPath] = useState<string | null>(null)
-  const messagesPaneRef = useRef<HTMLDivElement>(null)
+  const [tracked, setTracked] = useState<TrackedPlanning>(EMPTY_TRACKED_PLANNING)
+  const {
+    ref: messagesPaneRef,
+    onScroll: onMessagesScroll,
+    scrollToBottom: followMessages
+  } = useStickToBottom<HTMLDivElement>(useMemo(() => ({ messages, streaming }), [messages, streaming]))
+
+  // What Planning already holds, so a suggestion that is already there says so
+  // instead of offering a duplicate Add.
+  const loadTracked = useCallback(async () => {
+    const [goals, milestones, workItems] = await Promise.all([
+      window.nexusAPI.getPlanningGoals(projectId),
+      window.nexusAPI.getPlanningMilestones(projectId),
+      window.nexusAPI.getPlanningWorkItems(projectId)
+    ])
+    setTracked({
+      goals: new Set(goals.ok ? goals.value.map((goal) => goal.title.toLowerCase()) : []),
+      milestones: new Map(
+        milestones.ok
+          ? milestones.value.map((milestone) => [milestone.name.toLowerCase(), milestone.id])
+          : []
+      ),
+      workItems: new Set(
+        workItems.ok ? workItems.value.map((item) => item.title.toLowerCase()) : []
+      )
+    })
+  }, [projectId])
+
+  useEffect(() => {
+    void loadTracked()
+  }, [loadTracked])
 
   const loadConversations = useCallback(async () => {
     const result = await window.nexusAPI.getConversations()
@@ -51,10 +88,6 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     }
   }, [loadConversations])
 
-  useEffect(() => {
-    const messagesPane = messagesPaneRef.current
-    if (messagesPane) messagesPane.scrollTop = messagesPane.scrollHeight
-  }, [messages, streaming])
 
   useEffect(() => {
     const unsubscribe = window.nexusAPI.onAIStreamChunk((chunk) => {
@@ -119,6 +152,9 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     setError(null)
     setSavedPath(null)
     setStreaming(true)
+    // Sending is an explicit "I am back": follow the reply even if the reader
+    // had scrolled up to re-read something.
+    followMessages()
     setMessages((previous) => [...previous, { role: 'user', content: text, timestamp: Date.now() }])
     const result = await window.nexusAPI.sendMessage(conversation.id, text, projectId)
     if (!result.ok) {
@@ -131,7 +167,10 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     const latest = [...messages].reverse().find((message) => message.role === 'assistant')
     if (!latest) return
     setError(null)
-    const result = await window.nexusAPI.saveProjectStatusNote(projectId, latest.content)
+    const result = await window.nexusAPI.saveProjectStatusNote(
+      projectId,
+      stripProposalBlocks(latest.content)
+    )
     if (result.ok) {
       setSavedPath(result.value)
       onStatusSaved()
@@ -192,27 +231,50 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
             Save latest as status
           </button>
         </div>
-        <div ref={messagesPaneRef} className="nexus-project-notes-chat-messages">
+        <div
+          ref={messagesPaneRef}
+          onScroll={onMessagesScroll}
+          className="nexus-project-notes-chat-messages"
+        >
           {!conversation && <p className="nexus-project-detail-empty">Create a chat to begin.</p>}
           {conversation && messages.length === 0 && (
             <p className="nexus-project-detail-empty">
-              Start with a note, question, or status update.
+              Start with a note, question, or status update. Nexus can also suggest goals,
+              milestones and tasks for you to add.
             </p>
           )}
-          {messages.map((message, index) => (
-            <div
-              key={`${message.timestamp}-${index}`}
-              className={`nexus-project-notes-chat-message ${message.role}`}
-            >
-              <div className="nexus-project-notes-chat-bubble">
-                {message.role === 'assistant' ? (
-                  <Markdown rehypePlugins={[rehypeSanitize]}>{message.content}</Markdown>
-                ) : (
-                  message.content
-                )}
+          {messages.map((message, index) => {
+            const isAssistant = message.role === 'assistant'
+            // Cards wait for the reply to finish so they do not shuffle in mid-stream.
+            const proposals =
+              isAssistant && !(streaming && index === messages.length - 1)
+                ? extractProposals(message.content)
+                : []
+            return (
+              <div
+                key={`${message.timestamp}-${index}`}
+                className={`nexus-project-notes-chat-message ${message.role}`}
+              >
+                <div className="nexus-project-notes-chat-bubble">
+                  {isAssistant ? (
+                    <Markdown rehypePlugins={[rehypeSanitize]}>
+                      {stripProposalBlocks(message.content)}
+                    </Markdown>
+                  ) : (
+                    message.content
+                  )}
+                  {proposals.length > 0 && (
+                    <ProposalCards
+                      projectId={projectId}
+                      proposals={proposals}
+                      tracked={tracked}
+                      onAdded={() => void loadTracked()}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
           {streaming && <p className="nexus-project-notes-chat-thinking">Nexus is writing…</p>}
         </div>
         {error && <p className="nexus-project-notes-chat-error">{error}</p>}

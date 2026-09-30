@@ -10,6 +10,7 @@ import type { HarnessService } from './harness-service'
 import type { OpenCodeRunnerService } from './opencode-runner-service'
 import { embeddedFailureNote } from './opencode-runner-service'
 import type { PlanningService } from './planning-service'
+import { isAiHalted } from './ai-halt'
 
 /**
  * Phase 4 (H4) Automatic Dispatcher:
@@ -86,6 +87,9 @@ export class DispatcherService {
     if (!config.enabled || config.maxConcurrentEmbeddedSessions <= 0) {
       return []
     }
+    // The human pressed the emergency stop: nothing starts on its own until
+    // they resume. This also skips the auto-accept and auto-queue steps below.
+    if (isAiHalted()) return []
 
     if (config.autoAcceptNoChangeSessions) {
       await this.acceptNoChangeSessions(project)

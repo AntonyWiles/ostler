@@ -46,6 +46,52 @@ export function StatusBar() {
     }
   }, [])
 
+  // Latched until the human resumes, so it is read once and then only changed
+  // by the two buttons below rather than polled.
+  const [halted, setHalted] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const [stopNotice, setStopNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    void window.nexusAPI.getAIHaltState().then((result) => {
+      if (result.ok) setHalted(result.value.halted)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!stopNotice) return
+    const timer = setTimeout(() => setStopNotice(null), 8_000)
+    return () => clearTimeout(timer)
+  }, [stopNotice])
+
+  const emergencyStop = async () => {
+    setStopping(true)
+    try {
+      const result = await window.nexusAPI.emergencyStopAI()
+      if (result.ok) {
+        setHalted(true)
+        const sessions = result.value.stoppedSessions ?? 0
+        setStopNotice(
+          `Stopped all AI requests and ${sessions} agent session${sessions === 1 ? '' : 's'}.`
+        )
+      } else {
+        setStopNotice(`Emergency stop failed: ${result.error}`)
+      }
+    } finally {
+      setStopping(false)
+    }
+  }
+
+  const resumeAi = async () => {
+    const result = await window.nexusAPI.resumeAI()
+    if (result.ok) {
+      setHalted(result.value.halted)
+      setStopNotice(null)
+    } else {
+      setStopNotice(`Could not resume: ${result.error}`)
+    }
+  }
+
   const isWatching = watcherStatus?.running ?? false
   const watchedCount = watcherStatus?.projects.filter((entry) => entry.watching).length ?? 0
   const watcherErrors = watcherStatus?.projects.filter((entry) => entry.error) ?? []
@@ -71,6 +117,36 @@ export function StatusBar() {
         <span className="statusbar-hint">Ctrl+K commands</span>
       </div>
       <div className="statusbar-right">
+        {stopNotice && (
+          <span className="statusbar-stop-notice" role="status">
+            {stopNotice}
+          </span>
+        )}
+        {halted ? (
+          <button
+            type="button"
+            className="statusbar-stop statusbar-stop--halted"
+            onClick={() => void resumeAi()}
+            title="AI is halted: no agent sessions will start automatically. Click to resume."
+          >
+            <span className="statusbar-stop-sign" aria-hidden="true" />
+            AI HALTED · Resume
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="statusbar-stop"
+            disabled={stopping}
+            onClick={() => void emergencyStop()}
+            title="Emergency stop: cancel every AI request, end all running agent sessions, and hold automatic dispatch until you resume"
+            aria-label="Emergency stop all AI activity"
+          >
+            <span className="statusbar-stop-sign" aria-hidden="true">
+              <span>STOP</span>
+            </span>
+            {stopping ? 'Stopping…' : 'Stop AI'}
+          </button>
+        )}
         <span title={`${eventCount.toLocaleString()} events seen this session`}>
           {isWatching ? '● watching' : '○ paused'}
         </span>

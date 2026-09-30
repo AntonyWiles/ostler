@@ -26,17 +26,47 @@ import './PlanningView.css'
 const PLANNING_VIEWS = ['portfolio', 'today', 'board', 'milestones', 'decisions'] as const
 type PlanningWorkspaceView = (typeof PLANNING_VIEWS)[number]
 
+const LAST_PROJECT_KEY = 'nexus.planning.lastProject'
+
+function readLastProjectId(): string {
+  try {
+    return localStorage.getItem(LAST_PROJECT_KEY) ?? ''
+  } catch {
+    return '' // localStorage unavailable -- remembering is a convenience only
+  }
+}
+
+function writeLastProjectId(id: string): void {
+  try {
+    localStorage.setItem(LAST_PROJECT_KEY, id)
+  } catch {
+    // ignore -- see readLastProjectId
+  }
+}
+
 export function PlanningView() {
   const { projects } = useNexus()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [projectId, setProjectId] = useState(() => searchParams.get('project') ?? '')
+  // An explicit ?project= wins; otherwise reopen the project last selected here,
+  // since this view unmounts whenever the user visits another page.
+  const [projectId, setProjectId] = useState(
+    () => searchParams.get('project') ?? readLastProjectId()
+  )
   const [taskQueueOpen, setTaskQueueOpen] = useState(false)
 
   useEffect(() => {
-    if (!projectId && projects.length > 0) setProjectId(projects[0].id)
-    if (projectId && !projects.some((project) => project.id === projectId)) {
-      setProjectId(projects[0]?.id ?? '')
+    // Projects arrive asynchronously; with none loaded yet, a remembered id
+    // is not stale, just not verifiable, so leave it alone.
+    if (projects.length === 0) return
+    if (!projectId || !projects.some((project) => project.id === projectId)) {
+      setProjectId(projects[0].id)
+    }
+  }, [projectId, projects])
+
+  useEffect(() => {
+    if (projectId && projects.some((project) => project.id === projectId)) {
+      writeLastProjectId(projectId)
     }
   }, [projectId, projects])
 

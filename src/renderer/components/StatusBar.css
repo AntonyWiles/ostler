@@ -20,3 +20,73 @@
 .statusbar-hint {
   opacity: 0.75;
 }
+
+/* Emergency stop. The sign is an octagon, drawn with clip-path so it keeps its
+   shape at any size; the white rim is a second, slightly larger octagon
+   behind it. */
+.statusbar-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.statusbar-stop:hover:not(:disabled) {
+  background: rgb(0 0 0 / 22%);
+}
+
+.statusbar-stop:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.statusbar-stop-sign {
+  --octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  clip-path: var(--octagon);
+  color: #fff;
+  font-size: 6px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.statusbar-stop-sign::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: #d32f2f;
+  clip-path: var(--octagon);
+}
+
+.statusbar-stop-sign {
+  z-index: 0;
+}
+
+.statusbar-stop-sign > * {
+  position: relative;
+}
+
+.statusbar-stop--halted {
+  background: #d32f2f;
+}
+
+.statusbar-stop--halted:hover:not(:disabled) {
+  background: #b71c1c;
+}
+
+.statusbar-stop-notice {
+  opacity: 0.9;
+}

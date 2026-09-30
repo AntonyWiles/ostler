@@ -1667,18 +1667,18 @@ ${serverLog}`,
    * after Nexus quits -- invisible, unmanaged, and still spending API
    * budget -- until something kills it by hand.
    */
-  async stopAll(): Promise<void> {
+  async stopAll(
+    note = 'Stopped: Nexus Dashboard was closed while this session was running.'
+  ): Promise<number> {
     const sessionIds = [...this.running.keys()]
     await Promise.all(
       sessionIds.map((sessionId) =>
-        this.stop(
-          sessionId,
-          'Stopped: Nexus Dashboard was closed while this session was running.'
-        ).catch((error) =>
-          this.log(`${sessionId}: error stopping during shutdown: ${String(error)}`)
+        this.stop(sessionId, note).catch((error) =>
+          this.log(`${sessionId}: error stopping all sessions: ${String(error)}`)
         )
       )
     )
+    return sessionIds.length
   }
 
   private cleanupPendingQuestions(sessionId: string): void {

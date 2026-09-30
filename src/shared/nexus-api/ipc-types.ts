@@ -1,5 +1,7 @@
 import type {
   AIConnectionTest,
+  AIModelInfo,
+  AIHaltState,
   AIConversation,
   AIStreamChunk,
   SessionTranscriptEntry
@@ -83,6 +85,10 @@ import type {
   GitBranchGraph,
   GitCommit,
   GitProjectState,
+  NewProjectDefaults,
+  NewProjectLocationCheck,
+  NewProjectRequest,
+  NewProjectResult,
   ProjectRemoval,
   ProjectRemovalArchive,
   ProjectRemovalInventory,
@@ -98,6 +104,9 @@ export const IPC_CHANNELS = {
   // Projects
   GET_PROJECTS: 'nexus:get-projects',
   ADD_PROJECT: 'nexus:add-project',
+  GET_NEW_PROJECT_DEFAULTS: 'nexus:get-new-project-defaults',
+  CHECK_NEW_PROJECT_LOCATION: 'nexus:check-new-project-location',
+  CREATE_PROJECT: 'nexus:create-project',
   REMOVE_PROJECT: 'nexus:remove-project',
   GET_PROJECT_REMOVAL_INVENTORY: 'nexus:get-project-removal-inventory',
   ARCHIVE_PROJECT_DATA: 'nexus:archive-project-data',
@@ -179,6 +188,10 @@ export const IPC_CHANNELS = {
   DELETE_CONVERSATION: 'nexus:delete-conversation',
   SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
+  LIST_AI_MODELS: 'nexus:list-ai-models',
+  EMERGENCY_STOP_AI: 'nexus:emergency-stop-ai',
+  RESUME_AI: 'nexus:resume-ai',
+  GET_AI_HALT_STATE: 'nexus:get-ai-halt-state',
 
   // Planning
   GET_PLANNING_GOALS: 'nexus:get-planning-goals',
@@ -288,13 +301,20 @@ export interface NexusAPI {
   // --- Projects ---
   getProjects(): Promise<Result<WatchedProject[]>>
   addProject(path: string, name: string): Promise<Result<WatchedProject>>
+  getNewProjectDefaults(): Promise<Result<NewProjectDefaults>>
+  checkNewProjectLocation(
+    parentPath: string,
+    folderName: string
+  ): Promise<Result<NewProjectLocationCheck>>
+  /** Creates the folder, optionally scaffolds and `git init`s it, then registers it. */
+  createProject(request: NewProjectRequest): Promise<Result<NewProjectResult>>
   removeProject(id: string): Promise<Result<ProjectRemoval>>
   getProjectRemovalInventory(id: string): Promise<Result<ProjectRemovalInventory>>
   archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive>>
   /** Irreversible: deletes every Nexus-held record and directory, then forgets the project. */
   purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
   updateProject(id: string, updates: Partial<WatchedProject>): Promise<Result<WatchedProject>>
-  browseForFolder(): Promise<Result<string | null>>
+  browseForFolder(title?: string): Promise<Result<string | null>>
 
   // --- Watcher ---
   getWatcherStatus(): Promise<Result<WatcherStatus>>
@@ -495,6 +515,15 @@ export interface NexusAPI {
   /** Saves an AI-authored project status note outside the watched project directory. */
   saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
   testAIConnection(): Promise<Result<AIConnectionTest>>
+  /** Asks the configured provider which models the current key can use. */
+  listAIModels(): Promise<Result<AIModelInfo[]>>
+  /**
+   * Cancels every in-flight AI request, ends every running embedded agent
+   * session, and holds automatic dispatch off until `resumeAI`.
+   */
+  emergencyStopAI(): Promise<Result<AIHaltState>>
+  resumeAI(): Promise<Result<AIHaltState>>
+  getAIHaltState(): Promise<Result<AIHaltState>>
 
   // --- Planning ---
   getPlanningGoals(projectId: string): Promise<Result<PlanningGoal[]>>

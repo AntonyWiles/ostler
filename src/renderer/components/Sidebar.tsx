@@ -1,12 +1,15 @@
 import React, { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useNexus } from '../context/NexusContext'
+import { NewProjectWizard } from './NewProjectWizard'
 import './Sidebar.css'
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
+  const [creatingProject, setCreatingProject] = useState(false)
   const location = useLocation()
-  const { projects, watcherStatus } = useNexus()
+  const navigate = useNavigate()
+  const { projects, watcherStatus, refreshProjects } = useNexus()
 
   const isRunning = watcherStatus?.running ?? false
 
@@ -45,6 +48,15 @@ export function Sidebar() {
             </li>
           ))}
         </ul>
+        <button
+          type="button"
+          className="nexus-sidebar-link nexus-sidebar-new-project"
+          onClick={() => setCreatingProject(true)}
+          title="New project"
+          aria-label="New project"
+        >
+          <span className="icon">＋</span> {!collapsed && 'New project'}
+        </button>
       </div>
 
       <div className="nexus-sidebar-divider" />
@@ -64,6 +76,17 @@ export function Sidebar() {
           {!collapsed && <span>{isRunning ? 'Watching' : 'Paused'}</span>}
         </div>
       </div>
+
+      {creatingProject && (
+        <NewProjectWizard
+          onClose={() => setCreatingProject(false)}
+          onCreated={() => refreshProjects()}
+          onOpen={(project) => {
+            setCreatingProject(false)
+            navigate(`/project/${project.id}`)
+          }}
+        />
+      )}
     </aside>
   )
 }

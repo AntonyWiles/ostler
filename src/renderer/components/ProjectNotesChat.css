@@ -183,3 +183,71 @@
     border-bottom: 1px solid var(--border-color, #333);
   }
 }
+
+.nexus-chat-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nexus-chat-proposal {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color, #444);
+  border-left: 3px solid var(--accent-color, #3b82f6);
+  border-radius: 5px;
+  background: var(--bg-primary, #1e1e1e);
+}
+.nexus-chat-proposal-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.nexus-chat-proposal-main p {
+  margin: 0;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+}
+.nexus-chat-proposal-main small {
+  color: var(--text-secondary, #a0a0a0);
+}
+.nexus-chat-proposal-kind {
+  color: var(--accent-color, #3b82f6);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nexus-chat-proposal-error {
+  color: var(--color-error, #ef4444);
+  font-size: 0.8rem;
+}
+.nexus-chat-proposal-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+.nexus-chat-proposal-actions button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent-color, #3b82f6);
+  color: #fff;
+  cursor: pointer;
+}
+.nexus-chat-proposal-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.nexus-chat-proposal-actions .nexus-chat-proposal-dismiss {
+  background: transparent;
+  color: var(--text-secondary, #a0a0a0);
+}
+.nexus-chat-proposal-done {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+}

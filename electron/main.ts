@@ -15,6 +15,7 @@ import { FileWatcherService } from './services/file-watcher'
 import { GitReaderService } from './services/git-reader'
 import { HarnessService, normalizeRelativePath } from './services/harness-service'
 import { ProjectRemovalService } from './services/project-removal-service'
+import { ProjectScaffoldService } from './services/project-scaffold-service'
 import { HarnessHttpServer } from './services/harness-http-server'
 import {
   OpenCodeRunnerService,
@@ -66,6 +67,7 @@ let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let projectRemovalService!: ProjectRemovalService
+let projectScaffoldService!: ProjectScaffoldService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
@@ -206,6 +208,7 @@ function registerHandlers(): void {
     harnessService,
     harnessHttpServer,
     projectRemovalService,
+    projectScaffoldService,
     runtimeController: projectRuntimeController,
     getMainWindow: () => mainWindow,
     getProject,
@@ -229,6 +232,7 @@ function registerHandlers(): void {
     database,
     planningService,
     taskReviewService,
+    openCodeRunnerService,
     getMainWindow: () => mainWindow,
     getProject,
     queueWorkItemForHarness,
@@ -550,6 +554,9 @@ app.whenReady().then(async () => {
     planningService,
     harnessService,
     (sessionId) => openCodeRunnerService?.isRunning(sessionId) ?? false
+  )
+  projectScaffoldService = new ProjectScaffoldService(configStore, () =>
+    app.getPath('documents')
   )
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,

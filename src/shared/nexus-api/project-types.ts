@@ -112,6 +112,53 @@ export interface ProjectRemoval {
   retainedBranches: string[]
 }
 
+// ─── New Project Types ──────────────────────────────────────────────────────
+
+export type NewProjectGitignoreTemplate = 'none' | 'general' | 'node' | 'python'
+
+/** What the guided "New project" wizard asks for. */
+export interface NewProjectRequest {
+  /** Display name shown in Nexus. */
+  name: string
+  /** Existing directory the project folder is created inside. */
+  parentPath: string
+  /** Name of the new folder inside `parentPath`. */
+  folderName: string
+  description: string
+  tags: string[]
+  color: string
+  /** Run `git init` in the new folder. Agent sessions need a Git repository. */
+  initGit: boolean
+  addReadme: boolean
+  gitignore: NewProjectGitignoreTemplate
+  /** Commit the scaffolded files. Only meaningful with `initGit`. */
+  initialCommit: boolean
+}
+
+/** Environment facts the wizard needs before it asks anything. */
+export interface NewProjectDefaults {
+  parentPath: string
+  gitAvailable: boolean
+  /** True when `user.name` and `user.email` resolve, so an initial commit can succeed. */
+  gitIdentityConfigured: boolean
+  colors: string[]
+}
+
+/** Verdict on a prospective `parentPath` + `folderName`; `problem` is user-facing. */
+export interface NewProjectLocationCheck {
+  projectPath: string
+  problem: string | null
+}
+
+export interface NewProjectResult {
+  project: WatchedProject
+  createdFiles: string[]
+  gitInitialized: boolean
+  committed: boolean
+  /** The project exists, but one optional step did not complete. */
+  warnings: string[]
+}
+
 // ─── Watcher Types ──────────────────────────────────────────────────────────
 
 export type FileChangeType = 'add' | 'change' | 'unlink' | 'addDir' | 'unlinkDir'

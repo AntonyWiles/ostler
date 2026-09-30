@@ -18,10 +18,11 @@ import type {
 } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
 import type { HarnessService } from './harness-service'
+import { deleteWorkItem } from './planning-deletion'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 
 interface HelpRoute {
-  method: 'GET' | 'POST' | 'PATCH'
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   path: string
   description: string
   request?: string
@@ -196,6 +197,13 @@ const HELP_ROUTES: HelpRoute[] = [
     exampleBody: { status: 'achieved' }
   },
   {
+    method: 'DELETE',
+    path: '/goals/:goalId',
+    description:
+      'Permanently delete a goal. Refused while any milestone still belongs to it; delete or reassign those first. To keep the record, PATCH status to "archived" instead.',
+    response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
     method: 'POST',
     path: '/goals/:goalId/split',
     description:
@@ -254,6 +262,13 @@ const HELP_ROUTES: HelpRoute[] = [
     exampleBody: { status: 'complete' }
   },
   {
+    method: 'DELETE',
+    path: '/milestones/:milestoneId',
+    description:
+      'Permanently delete a milestone. Refused while any work item still belongs to it; delete or reassign those first. To keep the record, PATCH status to "archived" instead.',
+    response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
     method: 'GET',
     path: '/work-items',
     description: 'List work items for the project.',
@@ -284,6 +299,13 @@ const HELP_ROUTES: HelpRoute[] = [
     request: 'JSON body with any fields accepted by POST /work-items.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId',
+    description:
+      'Permanently delete a work item. Refused while agent work linked to it is active or queued (cancel that task first); a cancelled task\'s link is cleared and the item is deleted. Same rule as the desktop app.',
+    response: '{ ok: true, value: { id, deleted: true } }'
   },
   {
     method: 'GET',
@@ -585,6 +607,26 @@ export class AutomationHttpServer {
         if (current.projectId !== project.id)
           throw new Error('Planning work item belongs to another project')
         value = this.planning.updateWorkItem(id, body as UpdatePlanningWorkItemInput)
+      } else if (req.method === 'DELETE' && resource === 'goals' && id && !action) {
+        const current = this.planning.getGoal(id)
+        if (current.projectId !== project.id)
+          throw new Error('Planning goal belongs to another project')
+        // Refuses while milestones still point at it.
+        this.planning.deleteGoal(id)
+        value = { id, deleted: true }
+      } else if (req.method === 'DELETE' && resource === 'milestones' && id && !action) {
+        const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
+        if (!current) throw new Error('Planning milestone not found')
+        // Refuses while work items still point at it.
+        this.planning.deleteMilestone(id)
+        value = { id, deleted: true }
+      } else if (req.method === 'DELETE' && resource === 'work-items' && id && !action) {
+        // The same rule the desktop UI uses (see planning-deletion.ts): agent
+        // work that is active or queued blocks the delete; a cancelled task's
+        // link is cleared first.
+        const { clearedHandoff } = deleteWorkItem(this.planning, this.harness, project, id)
+        if (clearedHandoff) this.onHarnessStateChange?.(project)
+        value = { id, deleted: true }
       } else if (req.method === 'POST' && resource === 'blockers' && !id) {
         const workItemId = body.workItemId as string
         const current = this.planning.getWorkItem(workItemId)
@@ -608,7 +650,7 @@ export class AutomationHttpServer {
         )
         this.onHarnessStateChange?.(project)
       } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      if (req.method === 'POST' || req.method === 'PATCH') {
+      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'DELETE') {
         this.recordMutation(
           project,
           `/${parts.slice(2).join('/')}`,

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useStickToBottom } from '../../hooks/useStickToBottom'
 
 export interface LiveTranscriptModalProps {
   projectId: string
@@ -30,10 +31,17 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
   const [filterRole, setFilterRole] = useState<'all' | 'user' | 'assistant' | 'tool' | 'system'>(
     'all'
   )
-  const [autoScroll, setAutoScroll] = useState(true)
   const [liveStreaming, setLiveStreaming] = useState(session.status !== 'done')
 
-  const feedRef = useRef<HTMLDivElement>(null)
+  // The checkbox mirrors whether the feed is following: scrolling up unticks
+  // it, scrolling back to the bottom re-ticks it, and ticking it jumps there.
+  const {
+    ref: feedRef,
+    onScroll: onFeedScroll,
+    stuck: autoScroll,
+    setStuck: setAutoScroll,
+    scrollToBottom: followFeed
+  } = useStickToBottom<HTMLDivElement>(entries)
   // This refetches the whole transcript every 1.5s while an agent is running.
   // Without these, a fetch slower than the interval had the next one stacked on
   // it, and a reply for a session the reader had already switched away from
@@ -68,6 +76,8 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
     setEntries([])
     setLoading(true)
     setError(null)
+    // A different session is a fresh feed; follow it from the start.
+    setAutoScroll(true)
     setLiveStreaming(session.status !== 'done')
     void fetchTranscript()
   }, [projectId, session.id])
@@ -80,11 +90,6 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
     return () => clearInterval(interval)
   }, [projectId, session.id, liveStreaming, session.status])
 
-  useEffect(() => {
-    if (autoScroll && feedRef.current) {
-      feedRef.current.scrollTop = feedRef.current.scrollHeight
-    }
-  }, [entries, autoScroll])
 
   const filteredEntries = entries.filter((entry) => {
     if (filterRole === 'all') return true
@@ -257,7 +262,7 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
               <input
                 type="checkbox"
                 checked={autoScroll}
-                onChange={(e) => setAutoScroll(e.target.checked)}
+                onChange={(e) => (e.target.checked ? followFeed() : setAutoScroll(false))}
               />
               Auto-scroll
             </label>
@@ -306,6 +311,7 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
 
         <div
           ref={feedRef}
+          onScroll={onFeedScroll}
           style={{
             flex: 1,
             overflowY: 'auto',

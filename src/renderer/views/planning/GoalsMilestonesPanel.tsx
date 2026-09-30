@@ -148,7 +148,7 @@ It leaves the Today panel and moves to Archived, where you can restore or delete
                 <>
                   <div>
                     <strong>{goal.title}</strong>
-                    {goal.outcome && <p>{goal.outcome}</p>}
+                    {goal.outcome && <p title={goal.outcome}>{goal.outcome}</p>}
                   </div>
                   <div className="nexus-planning-goal-actions">
                     <button
@@ -234,6 +234,7 @@ It leaves the Today panel and moves to Archived, where you can restore or delete
                 <>
                   <div>
                     <strong>{milestone.name}</strong>
+                    {milestone.outcome && <p title={milestone.outcome}>{milestone.outcome}</p>}
                     <p>
                       {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
                       {milestone.goalId
@@ -366,6 +367,7 @@ It leaves the Today panel and moves to Archived, where you can restore or delete
                 <article key={milestone.id}>
                   <div>
                     <strong>{milestone.name}</strong>
+                    {milestone.outcome && <p title={milestone.outcome}>{milestone.outcome}</p>}
                     <p>
                       {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
                     </p>

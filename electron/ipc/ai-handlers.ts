@@ -2,12 +2,17 @@ import type { BrowserWindow } from 'electron'
 import { handleIpc } from './handle-ipc'
 import {
   IPC_CHANNELS,
+  stripProposalBlocks,
+  type AIHaltState,
   type HarnessTask,
   type PlanningWorkItem,
   type WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
+import { isAiHalted, setAiHalted } from '../services/ai-halt'
+import { abortAllAiRequests } from '../services/ai-provider'
 import type { EventDatabase } from '../services/event-database'
+import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
 import type { TaskReviewService } from '../services/task-review-service'
 export interface AiHandlerDependencies {
@@ -16,6 +21,7 @@ export interface AiHandlerDependencies {
   database: EventDatabase
   planningService: PlanningService
   taskReviewService: TaskReviewService
+  openCodeRunnerService: OpenCodeRunnerService
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
   queueWorkItemForHarness(
@@ -34,22 +40,40 @@ export function registerAiHandlers({
   database,
   planningService,
   taskReviewService,
+  openCodeRunnerService,
   getMainWindow,
   getProject,
   queueWorkItemForHarness,
   notifyHarnessState
 }: AiHandlerDependencies): void {
-  let aiService: import('../services/ai-service').AIService | null = null
+  let aiServiceInstance: import('../services/ai-service').AIService | null = null
+  const getAiService = async () => {
+    if (!aiServiceInstance) {
+      const { AIService } = await import('../services/ai-service')
+      aiServiceInstance = new AIService(
+        () => configStore.get(),
+        database,
+        getMainWindow()!,
+        // Read-only titles and statuses, so the project chat can avoid proposing
+        // what is already tracked. It never receives a way to write.
+        (projectId) => ({
+          goals: planningService.listGoals(projectId).map((goal) => goal.title),
+          milestones: planningService.listMilestones(projectId).map((milestone) => milestone.name),
+          workItems: planningService
+            .listWorkItems(projectId)
+            .map((item) => ({ title: item.title, status: item.status }))
+        })
+      )
+    }
+    return aiServiceInstance
+  }
   let projectNotesService: import('../services/project-notes-service').ProjectNotesService | null =
     null // --- AI Chat ---
   handleIpc(
     IPC_CHANNELS.SEND_MESSAGE,
     async (_event, conversationId: string, message: string, projectScope: string | null) => {
       if (projectScope) getProject(projectScope)
-      if (!aiService) {
-        const { AIService } = await import('../services/ai-service')
-        aiService = new AIService(() => configStore.get(), database, getMainWindow()!)
-      }
+      const aiService = await getAiService()
       await aiService.sendMessage(conversationId, message, projectScope)
       return undefined
     }
@@ -64,10 +88,7 @@ export function registerAiHandlers({
     IPC_CHANNELS.CREATE_CONVERSATION,
     async (_event, title?: string, projectId: string | null = null) => {
       if (projectId) getProject(projectId)
-      if (!aiService) {
-        const { AIService } = await import('../services/ai-service')
-        aiService = new AIService(() => configStore.get(), database, getMainWindow()!)
-      }
+      const aiService = await getAiService()
       const conv = await aiService.createConversation(title, projectId)
       return conv
     }
@@ -80,10 +101,13 @@ export function registerAiHandlers({
         const { ProjectNotesService } = await import('../services/project-notes-service')
         projectNotesService = new ProjectNotesService(dataDir)
       }
-      const path = projectNotesService.saveStatusNote(project, content)
+      // Proposal blocks are machine-readable UI directives, not status text.
+      const note = stripProposalBlocks(content)
+      if (!note.trim()) throw new Error('There is no status text to save.')
+      const path = projectNotesService.saveStatusNote(project, note)
       // The latest approved response is also the project's visible current
       // status. The complete dated history remains in status.md.
-      configStore.updateProject(projectId, { notes: content.trim() })
+      configStore.updateProject(projectId, { notes: note.trim() })
       return path
     }
   )
@@ -92,12 +116,31 @@ export function registerAiHandlers({
     return undefined
   })
   handleIpc(IPC_CHANNELS.TEST_AI_CONNECTION, async () => {
-    if (!aiService) {
-      const { AIService } = await import('../services/ai-service')
-      aiService = new AIService(() => configStore.get(), database, getMainWindow()!)
-    }
+    const aiService = await getAiService()
     const result = await aiService.testConnection()
     return result
+  })
+  // --- Emergency stop ---
+  handleIpc(IPC_CHANNELS.EMERGENCY_STOP_AI, async (): Promise<AIHaltState> => {
+    // Halt first, so nothing restarts while the rest is being torn down.
+    setAiHalted(true)
+    abortAllAiRequests()
+    const stoppedSessions = await openCodeRunnerService.stopAll(
+      'Stopped: the emergency stop was pressed.'
+    )
+    for (const project of configStore.getProjects()) notifyHarnessState(project)
+    return { halted: true, stoppedSessions }
+  })
+  handleIpc(IPC_CHANNELS.RESUME_AI, async (): Promise<AIHaltState> => {
+    setAiHalted(false)
+    return { halted: false }
+  })
+  handleIpc(IPC_CHANNELS.GET_AI_HALT_STATE, async (): Promise<AIHaltState> => ({
+    halted: isAiHalted()
+  }))
+  handleIpc(IPC_CHANNELS.LIST_AI_MODELS, async () => {
+    const aiService = await getAiService()
+    return aiService.listModels()
   })
   // --- AI Task Review ---
   handleIpc(IPC_CHANNELS.TASK_REVIEW_GET, async (_event, workItemId: string) => {

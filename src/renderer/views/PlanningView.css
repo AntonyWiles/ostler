@@ -174,12 +174,15 @@
 .nexus-planning-structure-list {
   display: flex;
   flex-direction: column;
-  max-height: 170px;
+  max-height: 260px;
   overflow: auto;
 }
 
+/* Wrapping lets a crowded row drop its buttons underneath instead of squeezing
+   the description into a narrow column. */
 .nexus-planning-structure-list article {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -192,6 +195,7 @@
 }
 
 .nexus-planning-structure-list article > div:first-child {
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -461,11 +465,21 @@
   white-space: nowrap;
 }
 
+/* Descriptions wrap to at most three lines; the full text is in the title
+   tooltip. A single-line ellipsis made most of them unreadable. */
 .nexus-planning-structure-list p {
+  display: -webkit-box;
   overflow: hidden;
   font-size: var(--font-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.nexus-planning-structure-list p + p {
+  margin-top: 2px;
 }
 
 .nexus-planning-structure-list select {

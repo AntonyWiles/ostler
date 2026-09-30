@@ -132,3 +132,53 @@ function normalizeModelBaseUrl(baseUrl: string): string {
     .replace(/\/(?:chat\/completions|responses|messages)$/i, '')
     .toLowerCase()
 }
+
+// A refreshed list is remembered per provider + endpoint, so switching provider
+// and back does not show one provider's models under another's name. It is a
+// per-install convenience: losing it just brings back the built-in presets.
+const REFRESHED_MODELS_KEY = 'nexus.ai.refreshedModels'
+
+type RefreshedModelStore = Record<string, ModelOption[]>
+
+function refreshedModelsKey(provider: AIProvider, baseUrl: string): string {
+  return `${provider}|${normalizeModelBaseUrl(baseUrl)}`
+}
+
+function readRefreshedModelStore(): RefreshedModelStore {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(REFRESHED_MODELS_KEY) ?? '{}')
+    return typeof parsed === 'object' && parsed !== null ? (parsed as RefreshedModelStore) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeRefreshedModelStore(store: RefreshedModelStore): void {
+  try {
+    localStorage.setItem(REFRESHED_MODELS_KEY, JSON.stringify(store))
+  } catch {
+    // ignore -- the list still applies for this session
+  }
+}
+
+/** The list last fetched from the provider, or null to fall back to presets. */
+export function readRefreshedModelOptions(
+  provider: AIProvider,
+  baseUrl: string
+): ModelOption[] | null {
+  const options = readRefreshedModelStore()[refreshedModelsKey(provider, baseUrl)]
+  return Array.isArray(options) && options.length > 0 ? options : null
+}
+
+/** Pass null to forget the fetched list and return to the built-in presets. */
+export function writeRefreshedModelOptions(
+  provider: AIProvider,
+  baseUrl: string,
+  options: ModelOption[] | null
+): void {
+  const store = readRefreshedModelStore()
+  const key = refreshedModelsKey(provider, baseUrl)
+  if (options) store[key] = options
+  else delete store[key]
+  writeRefreshedModelStore(store)
+}

@@ -25,6 +25,7 @@ import type { EventDatabase } from '../services/event-database'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
+import { deleteWorkItem } from '../services/planning-deletion'
 import {
   assertDestinationProjectOutput,
   containsNexusSelfManagement
@@ -187,18 +188,9 @@ export function registerPlanningHandlers({
     }
   )
   handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
-    const item = planningService.getWorkItem(workItemId)
-    if (item.linkedHarnessTaskId) {
-      const project = getProject(item.projectId)
-      const linkedTask = harnessService
-        .getState(project)
-        .taskQueue.find((task) => task.id === item.linkedHarnessTaskId)
-      if (linkedTask && linkedTask.status !== 'cancelled') {
-        throw new Error('Active or queued agent work cannot be deleted; cancel it first')
-      }
-      planningService.clearHarnessHandoff(item.projectId, item.id, item.linkedHarnessTaskId)
-    }
-    planningService.deleteWorkItem(workItemId)
+    const project = getProject(planningService.getWorkItem(workItemId).projectId)
+    const { clearedHandoff } = deleteWorkItem(planningService, harnessService, project, workItemId)
+    if (clearedHandoff) notifyHarnessState(project)
     return undefined
   })
   projectIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, (project) =>
@@ -683,19 +675,18 @@ export function registerPlanningHandlers({
         if (!milestone) throw new Error('Created milestone was not found')
         planningService.deleteMilestone(recordId)
       } else {
-        const item = planningService.getWorkItem(recordId)
-        if (item.projectId !== projectId) throw new Error('Created task was not found')
-        if (item.linkedHarnessTaskId) {
-          const linkedTask = harnessService
-            .getState(project)
-            .taskQueue.find((task) => task.id === item.linkedHarnessTaskId)
-          if (linkedTask && linkedTask.status !== 'cancelled') {
-            harnessService.cancelTask(project, linkedTask.id, item.id)
-            notifyHarnessState(project)
-          }
-          planningService.clearHarnessHandoff(projectId, item.id, item.linkedHarnessTaskId)
-        }
-        planningService.deleteWorkItem(recordId)
+        if (planningService.getWorkItem(recordId).projectId !== projectId)
+          throw new Error('Created task was not found')
+        // Undoing a creation, so any agent work it already spawned is cancelled
+        // rather than left blocking the delete.
+        const { clearedHandoff } = deleteWorkItem(
+          planningService,
+          harnessService,
+          project,
+          recordId,
+          { cancelActiveWork: true }
+        )
+        if (clearedHandoff) notifyHarnessState(project)
       }
       return aiPlanningService.clearProjectBriefActionCreation(projectId, actionId)
     }

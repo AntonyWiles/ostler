@@ -4,6 +4,7 @@ import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   EventQuery,
   ExportOptions,
+  NewProjectRequest,
   NexusConfigUpdate,
   WatchedProject
 } from '@shared/nexus-api'
@@ -14,6 +15,7 @@ import type { GitReaderService } from '../services/git-reader'
 import type { HarnessHttpServer } from '../services/harness-http-server'
 import type { HarnessService } from '../services/harness-service'
 import type { ProjectRemovalService } from '../services/project-removal-service'
+import type { ProjectScaffoldService } from '../services/project-scaffold-service'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { handleIpc } from './handle-ipc'
 
@@ -25,6 +27,7 @@ export interface ProjectHandlerDependencies {
   harnessService: HarnessService
   harnessHttpServer: HarnessHttpServer
   projectRemovalService: ProjectRemovalService
+  projectScaffoldService: ProjectScaffoldService
   runtimeController: ProjectRuntimeController
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
@@ -41,6 +44,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     harnessService,
     harnessHttpServer,
     projectRemovalService,
+    projectScaffoldService,
     runtimeController,
     getMainWindow,
     getProject,
@@ -53,6 +57,18 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const project = configStore.addProject(projectPath, name)
     runtimeController.start(project)
     return project
+  })
+
+  handleIpc(IPC_CHANNELS.GET_NEW_PROJECT_DEFAULTS, () => projectScaffoldService.getDefaults())
+  handleIpc(
+    IPC_CHANNELS.CHECK_NEW_PROJECT_LOCATION,
+    (_event, parentPath: string, folderName: string) =>
+      projectScaffoldService.checkLocation(parentPath, folderName)
+  )
+  handleIpc(IPC_CHANNELS.CREATE_PROJECT, async (_event, request: NewProjectRequest) => {
+    const result = await projectScaffoldService.create(request)
+    runtimeController.start(result.project)
+    return result
   })
 
   handleIpc(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, async (_event, id: string) => {
@@ -88,12 +104,12 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     return project
   })
 
-  handleIpc(IPC_CHANNELS.BROWSE_FOR_FOLDER, async () => {
+  handleIpc(IPC_CHANNELS.BROWSE_FOR_FOLDER, async (_event, title?: string) => {
     const mainWindow = getMainWindow()
     if (!mainWindow) throw new Error('Main window is not available')
     const result = await dialog.showOpenDialog(mainWindow, {
-      properties: ['openDirectory'],
-      title: 'Select Project Folder'
+      properties: ['openDirectory', 'createDirectory'],
+      title: typeof title === 'string' && title.trim() ? title.trim() : 'Select Project Folder'
     })
     return result.canceled ? null : result.filePaths[0]
   })

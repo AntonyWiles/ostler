@@ -20,6 +20,10 @@ const api: NexusAPI = {
   // --- Projects ---
   getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
   addProject: (path, name) => ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT, path, name),
+  getNewProjectDefaults: () => ipcRenderer.invoke(IPC_CHANNELS.GET_NEW_PROJECT_DEFAULTS),
+  checkNewProjectLocation: (parentPath, folderName) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHECK_NEW_PROJECT_LOCATION, parentPath, folderName),
+  createProject: (request) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PROJECT, request),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
   getProjectRemovalInventory: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, id),
@@ -28,7 +32,7 @@ const api: NexusAPI = {
   updateProject(id, updates) {
     return ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates)
   },
-  browseForFolder: () => ipcRenderer.invoke(IPC_CHANNELS.BROWSE_FOR_FOLDER),
+  browseForFolder: (title) => ipcRenderer.invoke(IPC_CHANNELS.BROWSE_FOR_FOLDER, title),
 
   // --- Watcher ---
   getWatcherStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WATCHER_STATUS),
@@ -178,6 +182,10 @@ const api: NexusAPI = {
   saveProjectStatusNote: (projectId, content) =>
     ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE, projectId, content),
   testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
+  listAIModels: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_AI_MODELS),
+  emergencyStopAI: () => ipcRenderer.invoke(IPC_CHANNELS.EMERGENCY_STOP_AI),
+  resumeAI: () => ipcRenderer.invoke(IPC_CHANNELS.RESUME_AI),
+  getAIHaltState: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AI_HALT_STATE),
 
   // --- AI Task Review ---
   getTaskReviews: (workItemId) => ipcRenderer.invoke(IPC_CHANNELS.TASK_REVIEW_GET, workItemId),

@@ -252,7 +252,11 @@ export class ConfigStore {
    * @param name The name of the project.
    * @returns The created WatchedProject.
    */
-  public addProject(projectPath: string, name: string): WatchedProject {
+  public addProject(
+    projectPath: string,
+    name: string,
+    extras: Partial<Pick<WatchedProject, 'color' | 'notes' | 'tags'>> = {}
+  ): WatchedProject {
     const resolvedPath = normalizeAndResolve(sanitizePath(projectPath))
 
     if (!fs.existsSync(resolvedPath)) {
@@ -261,7 +265,40 @@ export class ConfigStore {
     if (!fs.statSync(resolvedPath).isDirectory()) {
       throw new Error(`Project path is not a directory: ${resolvedPath}`)
     }
+    this.assertNoWatchedOverlap(resolvedPath)
 
+    const color = extras.color || PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
+
+    const newProject: WatchedProject = {
+      id: uuidv4(),
+      name,
+      path: resolvedPath,
+      color,
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: extras.notes ?? '',
+      tags: extras.tags ?? [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: randomBytes(24).toString('hex'),
+      harnessCommitRules: []
+    }
+
+    this.config.projects.push(newProject)
+    this.save()
+    return newProject
+  }
+
+  /** The palette new projects draw their color from. */
+  public getProjectColors(): string[] {
+    return [...PROJECT_COLORS]
+  }
+
+  /**
+   * Throws when `resolvedPath` is, contains, or sits inside a watched project.
+   * Exposed so a folder can be vetted before anything is created on disk.
+   */
+  public assertNoWatchedOverlap(resolvedPath: string): void {
     // Overlapping roots would give one directory two project IDs, two
     // watchers, and two independent harness state directories, with nothing
     // in the UI to tell the copies apart.
@@ -281,27 +318,6 @@ export class ConfigStore {
         )
       }
     }
-
-    const color = PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
-
-    const newProject: WatchedProject = {
-      id: uuidv4(),
-      name,
-      path: resolvedPath,
-      color,
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null,
-      harnessToken: randomBytes(24).toString('hex'),
-      harnessCommitRules: []
-    }
-
-    this.config.projects.push(newProject)
-    this.save()
-    return newProject
   }
 
   /** Issues a fresh harness bearer token for a project, invalidating the previous one. */

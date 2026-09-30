@@ -108,6 +108,25 @@
   font-size: var(--font-md);
 }
 
+.nexus-sidebar-new-project {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-4);
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  background: none;
+  font-family: inherit;
+  font-size: var(--font-md);
+  color: var(--text-muted, #999);
+  cursor: pointer;
+  text-align: left;
+}
+
+.nexus-sidebar-new-project:hover {
+  color: var(--text-primary, #e0e0e0);
+}
+
 .project-color {
   display: inline-block;
   width: 7px;
