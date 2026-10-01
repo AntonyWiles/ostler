@@ -1,6 +1,7 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  AIDraftSource,
   AINextTaskApproval,
   AIPlanningSuggestionApproval,
   CreatePlanningBoardPresetInput,
@@ -26,6 +27,7 @@ import type { EventDatabase } from '../services/event-database'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
+import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
 import {
   archiveWorkItem,
   deleteWorkItem,
@@ -59,6 +61,17 @@ export interface PlanningHandlerDependencies {
     port: number
   ): string
   notifyHarnessState(project: WatchedProject): void
+  /** Links created work items to the library items their draft was written from. */
+  recordWorkItemSources(
+    projectId: string,
+    workItemIds: string[],
+    sources: AIDraftSource[] | undefined
+  ): void
+  /** Attaches the library items an approved draft proposed for each task's agent, as `nexus-ai`. */
+  recordWorkItemAttachments(
+    projectId: string,
+    entries: { workItemId: string; itemIds: string[] | undefined }[]
+  ): void
 }
 /** Registers planning CRUD, planning AI, readiness, and agent-handoff IPC. */
 export function registerPlanningHandlers({
@@ -71,7 +84,9 @@ export function registerPlanningHandlers({
   getProject,
   queueWorkItemForHarness,
   formatPlanningAgentHandoff,
-  notifyHarnessState
+  notifyHarnessState,
+  recordWorkItemSources,
+  recordWorkItemAttachments
 }: PlanningHandlerDependencies): void {
   // Resolving the project is the access check on every one of these channels,
   // so it is done by the wrapper rather than left to each handler to remember.
@@ -343,16 +358,39 @@ export function registerPlanningHandlers({
       return formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port)
     }
   )
-  projectIpc(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, (project, goalId: string) => {
-    const goal = planningService.getGoal(goalId)
-    if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
-    return aiPlanningService.breakDownGoal(
-      project.id,
-      project.name,
-      goal,
-      planningService.listWorkItems(project.id)
-    )
-  })
+  projectIpc(
+    IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL,
+    (project, goalId: string, selectedItemIds?: string[]) => {
+      const goal = planningService.getGoal(goalId)
+      if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
+      return aiPlanningService.breakDownGoal(
+        project.id,
+        project.name,
+        goal,
+        planningService.listWorkItems(project.id),
+        libraryItemIds(selectedItemIds)
+      )
+    }
+  )
+  // The work item drawer's AI re-draft. Its handler went missing with the
+  // AI Review removal; the drawer and preload still call it.
+  handleIpc(
+    IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM,
+    async (_event, projectId: string, workItemId: string, selectedItemIds?: string[]) => {
+      const project = getProject(projectId)
+      const item = planningService.getWorkItem(workItemId)
+      if (item.projectId !== projectId) {
+        throw new Error('Planning work item belongs to another project')
+      }
+      return await aiPlanningService.improveWorkItem(
+        projectId,
+        project.name,
+        item,
+        planningService.listWorkItems(projectId),
+        libraryItemIds(selectedItemIds)
+      )
+    }
+  )
   handleIpc(
     IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT,
     async (
@@ -379,7 +417,7 @@ export function registerPlanningHandlers({
       ) {
         throw new Error('Invalid AI planning suggestion selection')
       }
-      return planningService.createAIApprovedWorkItems(
+      const created = planningService.createAIApprovedWorkItems(
         projectId,
         suggestions.map((suggestion) => {
           return {
@@ -391,11 +429,27 @@ export function registerPlanningHandlers({
           }
         })
       )
+      recordWorkItemSources(
+        projectId,
+        created.map((item) => item.id),
+        draft.sources
+      )
+      recordWorkItemAttachments(
+        projectId,
+        created.map((item, index) => ({
+          workItemId: item.id,
+          itemIds: approvedAttachmentIds(
+            draft.suggestions[suggestions[index].suggestionIndex].attachments,
+            suggestions[index].attachments
+          )
+        }))
+      )
+      return created
     }
   )
   handleIpc(
     IPC_CHANNELS.REVIEW_AI_MILESTONE,
-    async (_event, projectId: string, milestoneId: string) => {
+    async (_event, projectId: string, milestoneId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
       const milestone = planningService
         .listMilestones(projectId)
@@ -438,14 +492,17 @@ export function registerPlanningHandlers({
         project.name,
         milestoneId,
         milestone.name,
-        evidence
+        evidence,
+        libraryItemIds(selectedItemIds)
       )
     }
   )
   projectIpc(IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY, (project, milestoneId: string) =>
     aiPlanningService.getMilestoneAdvisory(project.id, milestoneId)
   )
-  handleIpc(IPC_CHANNELS.GENERATE_AI_NEXT_TASKS, async (_event, projectId: string) => {
+  handleIpc(
+    IPC_CHANNELS.GENERATE_AI_NEXT_TASKS,
+    async (_event, projectId: string, selectedItemIds?: string[]) => {
     const project = getProject(projectId)
     const windowDays = 14
     const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
@@ -556,9 +613,11 @@ export function registerPlanningHandlers({
         gitCommits: gitCommits.length,
         harnessEvents: harnessEvents.length,
         windowDays
-      }
+      },
+      libraryItemIds(selectedItemIds)
     )
-  })
+    }
+  )
   handleIpc(
     IPC_CHANNELS.APPROVE_AI_NEXT_TASKS,
     async (_event, projectId: string, draftId: string, suggestions: AINextTaskApproval[]) => {
@@ -588,7 +647,7 @@ export function registerPlanningHandlers({
       if (existingApproval.length > 0) {
         return existingApproval
       }
-      return planningService.createAIApprovedWorkItems(
+      const created = planningService.createAIApprovedWorkItems(
         projectId,
         suggestions.map((suggestion) => ({
           title: suggestion.title,
@@ -600,9 +659,27 @@ export function registerPlanningHandlers({
           labels: ['ai-next-five', approvalLabel]
         }))
       )
+      recordWorkItemSources(
+        projectId,
+        created.map((item) => item.id),
+        draft.sources
+      )
+      recordWorkItemAttachments(
+        projectId,
+        created.map((item, index) => ({
+          workItemId: item.id,
+          itemIds: approvedAttachmentIds(
+            draft.suggestions[suggestions[index].suggestionIndex].attachments,
+            suggestions[index].attachments
+          )
+        }))
+      )
+      return created
     }
   )
-  handleIpc(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, async (_event, projectId: string) => {
+  handleIpc(
+    IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF,
+    async (_event, projectId: string, selectedItemIds?: string[]) => {
     const project = getProject(projectId)
     const goals = planningService.listGoals(projectId)
     const milestones = planningService.listMilestones(projectId)
@@ -634,8 +711,9 @@ export function registerPlanningHandlers({
           .length,
         workspaceCapacity: harness.workspaceCapacity
       }
-    })
-  })
+    }, libraryItemIds(selectedItemIds))
+    }
+  )
   projectIpc(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, (project) =>
     aiPlanningService.getProjectBrief(project.id)
   )

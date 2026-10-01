@@ -1,11 +1,148 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AIProvider } from '@shared/nexus-api'
+import { IMAGES_AS_DESCRIPTIONS_WARNING, type AIProvider } from '@shared/nexus-api'
 import { logAiCall } from './ai-call-logger'
+
+/**
+ * One part of a multimodal message. Image parts stay in the main process:
+ * they are built from library vision copies and never cross IPC.
+ * `description` (title, summary and caption) is what replaces the image when
+ * the model cannot read it.
+ */
+export type AIContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mimeType: string; base64: string; description?: string }
+
+export interface AIChatMessage {
+  role: string
+  content: string | AIContentPart[]
+}
+
+/** A message's text parts joined; image parts contribute nothing. */
+export function messageText(content: AIChatMessage['content']): string {
+  if (typeof content === 'string') return content
+  return content
+    .filter((part): part is Extract<AIContentPart, { type: 'text' }> => part.type === 'text')
+    .map((part) => part.text)
+    .join('\n\n')
+}
+
+export function hasImageParts(messages: AIChatMessage[]): boolean {
+  return messages.some(
+    (message) =>
+      typeof message.content !== 'string' && message.content.some((part) => part.type === 'image')
+  )
+}
+
+/** The text line an image becomes when the model cannot read it. */
+function imageAsText(part: Extract<AIContentPart, { type: 'image' }>): string {
+  return `[Image sent as a description] ${part.description?.trim() || `(${part.mimeType} image)`}`
+}
+
+/**
+ * Every image part replaced by its text line. A message left with only text
+ * becomes a plain string again, so the request is exactly what a text-only
+ * call would send.
+ */
+export function imagesAsDescriptions(messages: AIChatMessage[]): AIChatMessage[] {
+  return messages.map((message) => {
+    if (typeof message.content === 'string') return message
+    return {
+      role: message.role,
+      content: messageText(
+        message.content.map((part) =>
+          part.type === 'image' ? { type: 'text' as const, text: imageAsText(part) } : part
+        )
+      )
+    }
+  })
+}
+
+function dataUrl(part: Extract<AIContentPart, { type: 'image' }>): string {
+  return `data:${part.mimeType};base64,${part.base64}`
+}
+
+function toOpenAIChatMessage(message: AIChatMessage): { role: string; content: unknown } {
+  if (typeof message.content === 'string') return { role: message.role, content: message.content }
+  return {
+    role: message.role,
+    content: message.content.map((part) =>
+      part.type === 'text'
+        ? { type: 'text', text: part.text }
+        : { type: 'image_url', image_url: { url: dataUrl(part) } }
+    )
+  }
+}
+
+function toAnthropicMessage(message: AIChatMessage): { role: string; content: unknown } {
+  if (typeof message.content === 'string') return { role: message.role, content: message.content }
+  return {
+    role: message.role,
+    content: message.content.map((part) =>
+      part.type === 'text'
+        ? { type: 'text', text: part.text }
+        : {
+            type: 'image',
+            source: { type: 'base64', media_type: part.mimeType, data: part.base64 }
+          }
+    )
+  }
+}
+
+function toGoogleParts(content: AIChatMessage['content']): unknown[] {
+  if (typeof content === 'string') return [{ text: content }]
+  return content.map((part) =>
+    part.type === 'text'
+      ? { text: part.text }
+      : { inlineData: { mimeType: part.mimeType, data: part.base64 } }
+  )
+}
+
+/** A provider error that reads as "this request's images were refused". */
+const IMAGE_REJECTION =
+  /image|vision|multimodal|multi-modal|image_url|input_image|inline_?data|media[_ ]type|unsupported content/i
+
+/**
+ * Sends a chat that may carry images, honouring the vision setting. When
+ * vision is off, or the provider rejects the request because of an image
+ * before any text arrived, every image part becomes a text line and the
+ * request is retried once; `onWarning` then receives the UI note.
+ */
+export async function* chatWithImageFallback(
+  provider: AIProviderInterface,
+  messages: AIChatMessage[],
+  options: { model: string; maxTokens: number; temperature: number; stream: boolean },
+  { vision, onWarning }: { vision: boolean; onWarning?: (warning: string) => void }
+): AsyncGenerator<string, void, unknown> {
+  if (!hasImageParts(messages)) {
+    yield* provider.chat(messages, options)
+    return
+  }
+  if (!vision) {
+    onWarning?.(IMAGES_AS_DESCRIPTIONS_WARNING)
+    yield* provider.chat(imagesAsDescriptions(messages), options)
+    return
+  }
+  let yielded = false
+  try {
+    for await (const chunk of provider.chat(messages, options)) {
+      yielded = true
+      yield chunk
+    }
+    return
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (yielded || !/API error: 4\d\d/.test(message) || !IMAGE_REJECTION.test(message)) {
+      throw error
+    }
+  }
+  onWarning?.(IMAGES_AS_DESCRIPTIONS_WARNING)
+  yield* provider.chat(imagesAsDescriptions(messages), options)
+}
 
 export interface AIProviderInterface {
   chat(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown>
   testConnection(model: string): Promise<{ model: string; responseMs: number }>
@@ -368,12 +505,12 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
   ) {}
 
   async *chat(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
     const requestBody = {
-      messages,
+      messages: messages.map(toOpenAIChatMessage),
       model: requestModel,
       max_tokens: options.maxTokens,
       temperature: options.temperature,
@@ -552,20 +689,23 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     private sessionId?: string
   ) {}
 
-  private inputFromMessages(messages: { role: string; content: string }[]) {
+  private inputFromMessages(messages: AIChatMessage[]) {
+    const textType = (role: string) => (role === 'assistant' ? 'output_text' : 'input_text')
     return messages.map((message) => ({
       role: message.role,
-      content: [
-        {
-          type: message.role === 'assistant' ? 'output_text' : 'input_text',
-          text: message.content
-        }
-      ]
+      content:
+        typeof message.content === 'string'
+          ? [{ type: textType(message.role), text: message.content }]
+          : message.content.map((part) =>
+              part.type === 'text'
+                ? { type: textType(message.role), text: part.text }
+                : { type: 'input_image', image_url: dataUrl(part) }
+            )
     }))
   }
 
   async *chat(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
@@ -614,7 +754,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
   }
 
   private async *chatInner(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean },
     requestModel: string,
     watchdog: StreamWatchdog
@@ -777,13 +917,13 @@ export class AnthropicProvider implements AIProviderInterface {
   ) {}
 
   async *chat(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
     const requestBody = {
-      messages: messages.filter((m) => m.role !== 'system'),
-      system: messages.find((m) => m.role === 'system')?.content || '',
+      messages: messages.filter((m) => m.role !== 'system').map(toAnthropicMessage),
+      system: messageText(messages.find((m) => m.role === 'system')?.content ?? ''),
       model: requestModel,
       max_tokens: options.maxTokens,
       temperature: options.temperature,
@@ -827,13 +967,13 @@ export class AnthropicProvider implements AIProviderInterface {
   }
 
   private async *chatInner(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean },
     requestModel: string,
     watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
-    const systemMessage = messages.find((m) => m.role === 'system')?.content || ''
-    const nonSystemMessages = messages.filter((m) => m.role !== 'system')
+    const systemMessage = messageText(messages.find((m) => m.role === 'system')?.content ?? '')
+    const nonSystemMessages = messages.filter((m) => m.role !== 'system').map(toAnthropicMessage)
 
     const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
       method: 'POST',
@@ -946,12 +1086,12 @@ export class GoogleProvider implements AIProviderInterface {
   ) {}
 
   async *chat(
-    messages: { role: string; content: string }[],
+    messages: AIChatMessage[],
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const contents = messages.map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
+      parts: toGoogleParts(m.content)
     }))
     const requestBody = {
       contents,

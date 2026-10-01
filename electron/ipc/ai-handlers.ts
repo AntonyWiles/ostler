@@ -12,6 +12,7 @@ import type { ConfigStore } from '../config-store'
 import { isAiHalted, setAiHalted } from '../services/ai-halt'
 import { abortAllAiRequests } from '../services/ai-provider'
 import type { EventDatabase } from '../services/event-database'
+import { libraryItemIds, type LibraryAiReader } from '../services/library-ai-parts'
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
 import type { TaskReviewService } from '../services/task-review-service'
@@ -20,6 +21,8 @@ export interface AiHandlerDependencies {
   configStore: ConfigStore
   database: EventDatabase
   planningService: PlanningService
+  /** The notes chat reads the library through its one gate and builder. */
+  libraryService: LibraryAiReader
   taskReviewService: TaskReviewService
   openCodeRunnerService: OpenCodeRunnerService
   getMainWindow(): BrowserWindow | null
@@ -39,6 +42,7 @@ export function registerAiHandlers({
   configStore,
   database,
   planningService,
+  libraryService,
   taskReviewService,
   openCodeRunnerService,
   getMainWindow,
@@ -62,7 +66,8 @@ export function registerAiHandlers({
           workItems: planningService
             .listWorkItems(projectId)
             .map((item) => ({ title: item.title, status: item.status }))
-        })
+        }),
+        () => libraryService
       )
     }
     return aiServiceInstance
@@ -71,10 +76,21 @@ export function registerAiHandlers({
     null // --- AI Chat ---
   handleIpc(
     IPC_CHANNELS.SEND_MESSAGE,
-    async (_event, conversationId: string, message: string, projectScope: string | null) => {
+    async (
+      _event,
+      conversationId: string,
+      message: string,
+      projectScope: string | null,
+      selectedItemIds?: string[]
+    ) => {
       if (projectScope) getProject(projectScope)
       const aiService = await getAiService()
-      await aiService.sendMessage(conversationId, message, projectScope)
+      await aiService.sendMessage(
+        conversationId,
+        message,
+        projectScope,
+        libraryItemIds(selectedItemIds)
+      )
       return undefined
     }
   )

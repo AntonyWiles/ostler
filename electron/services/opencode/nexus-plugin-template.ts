@@ -8,7 +8,10 @@
  *    events to the Nexus runner bridge on loopback HTTP.
  * 2. `tool.execute.before`: Defense-in-depth path validation ensuring tool target
  *    arguments stay strictly within the designated workspace slot directory,
- *    and reports the call -- with its arguments -- to the runner bridge.
+ *    and reports the call -- with its arguments -- to the runner bridge. The
+ *    one exception is the task's attachments folder (`attachmentsPath`, in
+ *    the slot's runtime home): opencode's read-only tools may open it, and
+ *    nothing else may touch it.
  * 3. `tool.execute.after`: Reports what the call returned, so the transcript
  *    shows the command and its output rather than just a tool name.
  */
@@ -17,10 +20,12 @@ export function generateNexusPluginJs(
   bridgePort: number,
   bridgeSecret: string,
   sessionId: string,
-  projectId: string
+  projectId: string,
+  attachmentsPath: string | null = null
 ): string {
   // Normalize slot path forward slashes
   const normalizedSlot = slotPath.replace(/\\/g, '/')
+  const normalizedAttachments = attachmentsPath ? attachmentsPath.replace(/\\/g, '/') : ''
   return `
 import * as path from 'path';
 
@@ -39,8 +44,13 @@ function isWithinSlot(slotPath, targetPath) {
   return lowerTarget.startsWith(prefix);
 }
 
+// opencode's read-only tools: the only ones allowed into the attachments folder.
+const READ_ONLY_TOOLS = new Set(['read', 'list', 'glob', 'grep']);
+
 export const NexusPlugin = async (ctx) => {
   const slotPath = process.env.NEXUS_SLOT_PATH || ${JSON.stringify(normalizedSlot)};
+  // Baked in, never read from the environment: the agent cannot widen it.
+  const attachmentsPath = ${JSON.stringify(normalizedAttachments)};
   const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
   const bridgeSecret = process.env.NEXUS_BRIDGE_SECRET || ${JSON.stringify(bridgeSecret)};
   const sessionId = process.env.NEXUS_SESSION_ID || ${JSON.stringify(sessionId)};
@@ -107,7 +117,15 @@ export const NexusPlugin = async (ctx) => {
         args.source
       ].filter((p) => typeof p === 'string' && p.trim().length > 0);
 
+      const readOnlyTool = READ_ONLY_TOOLS.has(input?.tool);
       for (const target of candidates) {
+        if (
+          readOnlyTool &&
+          attachmentsPath &&
+          isWithinSlot(attachmentsPath, path.resolve(slotPath, target))
+        ) {
+          continue;
+        }
         if (!isWithinSlot(slotPath, target)) {
           await postBridge('/security-violation', {
             sessionId,

@@ -1,0 +1,640 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  ImportLibraryResult,
+  LibraryAiAccess,
+  LibraryAiContextSummary,
+  LibraryItem,
+  UpdateLibraryItemInput
+} from '@shared/nexus-api'
+import { useNavigate } from 'react-router-dom'
+import { useDismissable } from '../../../hooks/useDismissable'
+import { isTypingTarget } from '../../../utils/dom'
+import { LibraryRail } from './LibraryRail'
+import { LibraryItemList } from './LibraryItemList'
+import { LibraryDetail } from './LibraryDetail'
+import { LibraryEditor, type WrittenKind } from './LibraryEditor'
+import { LibraryLinkModal } from './LibraryLinkModal'
+import { LibraryPlanWorkModal } from './LibraryPlanWorkModal'
+import { useLibrarySelection } from './useLibrarySelection'
+import { bareHttpUrl, filesToImportInput, isWrittenKind, type LibrarySection } from './libraryUi'
+import './LibraryPanel.css'
+
+const SEARCH_DEBOUNCE_MS = 250
+
+interface LibraryPanelProps {
+  projectId: string
+  /** From `?item=<id>`: open with this item selected. */
+  initialItemId: string | null
+  /** From `?new=brief|guide|note`: open the editor on a new item (with its template). */
+  initialNewKind?: WrittenKind | null
+}
+
+type EditorState = { kind: WrittenKind; item: LibraryItem | null } | null
+type LinkModalState = { item: LibraryItem | null; initialUrl?: string } | null
+
+/**
+ * The Library tab: where a person captures and curates a project's briefs,
+ * guides, references, documents, links and notes. Everything goes through the
+ * library IPC calls; Nexus's own AI reads what is stored here, coding agents
+ * do not.
+ */
+export function LibraryPanel({ projectId, initialItemId, initialNewKind }: LibraryPanelProps) {
+  const navigate = useNavigate()
+  const [allItems, setAllItems] = useState<LibraryItem[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [context, setContext] = useState<LibraryAiContextSummary | null>(null)
+  const [search, setSearch] = useState('')
+  const [searchIds, setSearchIds] = useState<string[] | null>(null)
+  const [section, setSection] = useState<LibrarySection>('all')
+  const [access, setAccess] = useState<LibraryAiAccess | null>(null)
+  const [tag, setTag] = useState<string | null>(null)
+  const [archived, setArchived] = useState(false)
+  const [activeId, setActiveId] = useState<string | null>(initialItemId)
+  const [focusedId, setFocusedId] = useState<string | null>(initialItemId)
+  const [editor, setEditor] = useState<EditorState>(
+    initialNewKind ? { kind: initialNewKind, item: null } : null
+  )
+  const [planOpen, setPlanOpen] = useState(false)
+  const [linkModal, setLinkModal] = useState<LinkModalState>(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+  const [focusSummaryFor, setFocusSummaryFor] = useState<string | null>(null)
+
+  const selection = useLibrarySelection()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const summaryRef = useRef<HTMLTextAreaElement>(null)
+  const addMenuRef = useRef<HTMLDivElement>(null)
+
+  // ─── Data ─────────────────────────────────────────────────────────────────
+
+  const reload = useCallback(async () => {
+    const [items, summary] = await Promise.all([
+      window.nexusAPI.listLibraryItems(projectId, { includeArchived: true }),
+      window.nexusAPI.getLibraryAiContextSummary(projectId)
+    ])
+    if (items.ok) setAllItems(items.value)
+    else setNotice({ text: items.error, error: true })
+    if (summary.ok) setContext(summary.value)
+    setLoaded(true)
+  }, [projectId])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  useEffect(
+    () =>
+      window.nexusAPI.onProjectStateChange((update) => {
+        if (update.projectId === projectId && update.field === 'library') void reload()
+      }),
+    [projectId, reload]
+  )
+
+  // Search runs server-side (FTS), debounced; the result order is its ranking.
+  const [searchVersion, setSearchVersion] = useState(0)
+  useEffect(() => {
+    const query = search.trim()
+    if (!query) {
+      setSearchIds(null)
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void window.nexusAPI
+        .listLibraryItems(projectId, { search: query, includeArchived: true })
+        .then((result) => {
+          if (cancelled) return
+          if (result.ok) setSearchIds(result.value.map((item) => item.id))
+          else setNotice({ text: result.error, error: true })
+        })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [projectId, search, searchVersion])
+
+  // A live update can change what the search matches.
+  useEffect(() => {
+    if (search.trim()) setSearchVersion((version) => version + 1)
+    selection.retain(allItems.map((item) => item.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allItems])
+
+  // ?new=<kind> arriving while the tab is already open (the command palette).
+  useEffect(() => {
+    if (initialNewKind) setEditor({ kind: initialNewKind, item: null })
+  }, [initialNewKind])
+
+  // ?item=<id> arriving while the tab is already open.
+  useEffect(() => {
+    if (!initialItemId) return
+    setActiveId(initialItemId)
+    setFocusedId(initialItemId)
+  }, [initialItemId])
+
+  const byId = useMemo(() => new Map(allItems.map((item) => [item.id, item])), [allItems])
+  const activeItem = activeId ? (byId.get(activeId) ?? null) : null
+
+  // Deep-linking to an archived item shows the archive it lives in.
+  useEffect(() => {
+    if (activeItem?.archivedAt && activeId === initialItemId) setArchived(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeItem?.id])
+
+  const visible = useMemo(() => {
+    const source = searchIds
+      ? searchIds.map((id) => byId.get(id)).filter((item): item is LibraryItem => Boolean(item))
+      : allItems
+    return source.filter(
+      (item) =>
+        (archived ? Boolean(item.archivedAt) : !item.archivedAt) &&
+        (archived || section === 'all' || item.kind === section) &&
+        (!access || item.aiAccess === access) &&
+        (!tag || item.tags.includes(tag))
+    )
+  }, [allItems, byId, searchIds, archived, section, access, tag])
+
+  const primary = visible.find((item) => item.isPrimaryBrief) ?? null
+  const references = visible.filter((item) => item.kind === 'image')
+  const rows = visible.filter((item) => item.kind !== 'image' && item !== primary)
+  // Display order: banner, reference grid, rows. Arrow keys and Shift-click follow it.
+  const orderedIds = [...(primary ? [primary] : []), ...references, ...rows].map((item) => item.id)
+
+  // After an import, focus the new item's summary once its detail pane exists.
+  useEffect(() => {
+    if (focusSummaryFor && activeItem?.id === focusSummaryFor) {
+      summaryRef.current?.focus()
+      setFocusSummaryFor(null)
+    }
+  }, [focusSummaryFor, activeItem?.id])
+
+  // ─── Actions ──────────────────────────────────────────────────────────────
+
+  const report = (result: { ok: boolean; error?: string }): boolean => {
+    if (!result.ok) setNotice({ text: result.error ?? 'Something went wrong', error: true })
+    return result.ok
+  }
+
+  const select = (id: string) => {
+    setActiveId(id)
+    setFocusedId(id)
+  }
+
+  const open = (item: LibraryItem) => {
+    if (isWrittenKind(item.kind)) setEditor({ kind: item.kind, item })
+    else if (item.kind === 'link') setLinkModal({ item })
+    else void window.nexusAPI.openLibraryItemExternally(projectId, item.id).then(report)
+  }
+
+  const handleImported = (results: ImportLibraryResult[]) => {
+    if (results.length === 0) return
+    const fresh = results.filter((result) => !result.duplicateOf)
+    const duplicates = results.filter((result) => result.duplicateOf)
+    if (duplicates.length > 0) {
+      const names = duplicates.map((result) => `“${result.item.title}”`).join(', ')
+      setNotice({
+        text:
+          duplicates.length === 1
+            ? `Already in the library: ${names}.`
+            : `${duplicates.length} files were already in the library: ${names}.`
+      })
+    } else {
+      setNotice(null)
+    }
+    const first = fresh[0] ?? duplicates[0]
+    setArchived(Boolean(first.item.archivedAt))
+    select(first.item.id)
+    if (fresh.length > 0) setFocusSummaryFor(first.item.id)
+    void reload()
+  }
+
+  const importFiles = async (files: File[]) => {
+    if (files.length === 0) return
+    setNotice({ text: `Importing ${files.length} file${files.length === 1 ? '' : 's'}…` })
+    try {
+      const input = await filesToImportInput(files)
+      const result = await window.nexusAPI.importLibraryFiles(projectId, input)
+      if (report(result) && result.ok) handleImported(result.value)
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : String(error), error: true })
+    }
+  }
+
+  const pickFiles = async () => {
+    const result = await window.nexusAPI.pickLibraryFiles(projectId)
+    if (report(result) && result.ok) handleImported(result.value)
+  }
+
+  const updateActive = async (updates: UpdateLibraryItemInput) => {
+    if (!activeItem) return
+    if (report(await window.nexusAPI.updateLibraryItem(projectId, activeItem.id, updates))) {
+      await reload()
+    }
+  }
+
+  const setPrimary = async (makePrimary: boolean) => {
+    if (!activeItem) return
+    const result = await window.nexusAPI.setPrimaryBrief(
+      projectId,
+      makePrimary ? activeItem.id : null
+    )
+    if (report(result)) await reload()
+  }
+
+  const archiveActive = async () => {
+    if (!activeItem) return
+    const result = activeItem.archivedAt
+      ? await window.nexusAPI.unarchiveLibraryItem(projectId, activeItem.id)
+      : await window.nexusAPI.archiveLibraryItem(projectId, activeItem.id)
+    if (report(result)) await reload()
+  }
+
+  const deleteActive = async () => {
+    if (!activeItem) return
+    if (report(await window.nexusAPI.deleteLibraryItem(projectId, activeItem.id))) {
+      setActiveId(null)
+      await reload()
+    }
+  }
+
+  const activate = (item: LibraryItem, event: React.MouseEvent) => {
+    if (event.shiftKey) {
+      selection.extendTo(item.id, orderedIds)
+    } else if (event.ctrlKey || event.metaKey) {
+      selection.toggle(item.id)
+    }
+    select(item.id)
+  }
+
+  // ─── Keyboard, paste, drop ────────────────────────────────────────────────
+
+  const overlayOpen = editor !== null || linkModal !== null || planOpen
+
+  useDismissable(selection.clear, {
+    enabled: selection.ids.length > 0 && !overlayOpen
+  })
+
+  useEffect(() => {
+    if (!addOpen) return
+    const close = (event: MouseEvent) => {
+      if (!addMenuRef.current?.contains(event.target as Node)) setAddOpen(false)
+    }
+    window.addEventListener('mousedown', close)
+    return () => window.removeEventListener('mousedown', close)
+  }, [addOpen])
+
+  // Read through a ref so the window listeners register once.
+  const keyState = useRef({ orderedIds, focusedId, byId, overlayOpen, open, selection })
+  keyState.current = { orderedIds, focusedId, byId, overlayOpen, open, selection }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const state = keyState.current
+      if (state.overlayOpen || event.defaultPrevented || isTypingTarget(event.target)) return
+      // Only while focus is in this tab or nowhere in particular.
+      const target = event.target as Node | null
+      if (target && target !== document.body && !rootRef.current?.contains(target)) return
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
+        return
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+
+      const ids = state.orderedIds
+      if (ids.length === 0) return
+      const index = state.focusedId ? ids.indexOf(state.focusedId) : -1
+      const move = (next: number) => {
+        event.preventDefault()
+        const id = ids[Math.max(0, Math.min(ids.length - 1, next))]
+        setFocusedId(id)
+        setActiveId(id)
+        rootRef.current
+          ?.querySelector(`[data-library-item="${CSS.escape(id)}"]`)
+          ?.scrollIntoView({ block: 'nearest' })
+      }
+      switch (event.key) {
+        case 'ArrowDown':
+        case 'ArrowRight':
+          move(index + 1)
+          break
+        case 'ArrowUp':
+        case 'ArrowLeft':
+          move(index < 0 ? 0 : index - 1)
+          break
+        case ' ':
+          if (state.focusedId) {
+            event.preventDefault()
+            state.selection.toggle(state.focusedId)
+          }
+          break
+        case 'Enter': {
+          const item = state.focusedId ? state.byId.get(state.focusedId) : undefined
+          if (item) {
+            event.preventDefault()
+            state.open(item)
+          }
+          break
+        }
+      }
+    }
+
+    const onPaste = (event: ClipboardEvent) => {
+      if (keyState.current.overlayOpen || isTypingTarget(event.target)) return
+      const data = event.clipboardData
+      if (!data) return
+      const images = [...data.files].filter((file) => file.type.startsWith('image/'))
+      if (images.length > 0) {
+        event.preventDefault()
+        void importFiles(images)
+        return
+      }
+      const url = bareHttpUrl(data.getData('text/plain'))
+      if (url) {
+        event.preventDefault()
+        setLinkModal({ item: null, initialUrl: url })
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('paste', onPaste)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId])
+
+  const hasFiles = (event: React.DragEvent) => event.dataTransfer.types.includes('Files')
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+
+  const selectedNames = selection.ids
+    .map((id) => byId.get(id)?.title)
+    .filter((title): title is string => Boolean(title))
+
+  const startNew = (kind: WrittenKind) => {
+    setAddOpen(false)
+    setEditor({ kind, item: null })
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className="nexus-library"
+      onDragEnter={(event) => {
+        if (hasFiles(event)) setDragging(true)
+      }}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+        setDragging(true)
+      }}
+      onDragLeave={(event) => {
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return
+        event.preventDefault()
+        setDragging(false)
+        void importFiles([...event.dataTransfer.files])
+      }}
+    >
+      <LibraryRail
+        items={allItems}
+        section={section}
+        onSection={setSection}
+        access={access}
+        onAccess={setAccess}
+        tag={tag}
+        onTag={setTag}
+        archived={archived}
+        onArchived={setArchived}
+        context={context}
+      />
+
+      {editor ? (
+        <LibraryEditor
+          key={editor.item?.id ?? `new-${editor.kind}`}
+          projectId={projectId}
+          item={editor.item}
+          kind={editor.kind}
+          onClose={() => setEditor(null)}
+          onSaved={(item) => {
+            setEditor({ kind: editor.kind, item })
+            select(item.id)
+            void reload()
+          }}
+        />
+      ) : (
+        <>
+          <section className="nexus-library-centre" aria-label="Library items">
+            <div className="nexus-knowledge-toolbar nexus-library-toolbar">
+              <input
+                ref={searchRef}
+                type="search"
+                className="nexus-library-search"
+                placeholder="Search the library (Ctrl+F)"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && search) {
+                    event.stopPropagation()
+                    setSearch('')
+                  }
+                }}
+              />
+              <div className="nexus-library-add" ref={addMenuRef}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  aria-haspopup="menu"
+                  aria-expanded={addOpen}
+                  onClick={() => setAddOpen((value) => !value)}
+                >
+                  + Add
+                </button>
+                {addOpen && (
+                  <div className="nexus-library-add-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => startNew('brief')}>
+                      New design brief
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => startNew('guide')}>
+                      New guide
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => startNew('note')}>
+                      New note
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAddOpen(false)
+                        setLinkModal({ item: null })
+                      }}
+                    >
+                      Add link
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAddOpen(false)
+                        void pickFiles()
+                      }}
+                    >
+                      Import files…
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {notice && (
+              <div className={`nexus-library-notice${notice.error ? ' error' : ''}`} role="status">
+                <span>{notice.text}</span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNotice(null)}>
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {selection.ids.length > 0 && (
+              <div className="nexus-library-selection" role="status">
+                <strong>{selection.ids.length} selected</strong>
+                <span className="nexus-library-selection-names" title={selectedNames.join(', ')}>
+                  {selectedNames.join(', ')}
+                </span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={selection.clear}>
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm btn-ai"
+                  onClick={() => setPlanOpen(true)}
+                >
+                  Plan work from these…
+                </button>
+              </div>
+            )}
+
+            <div className="nexus-library-scroll">
+              {primary && (
+                <button
+                  type="button"
+                  data-library-item={primary.id}
+                  className={`nexus-library-banner${primary.id === activeId ? ' active' : ''}${primary.id === focusedId ? ' focused' : ''}${selection.has(primary.id) ? ' selected' : ''}`}
+                  onClick={(event) => activate(primary, event)}
+                  onDoubleClick={() => open(primary)}
+                >
+                  <span className="nexus-project-task-kicker">PRIMARY BRIEF</span>
+                  <span className="nexus-library-banner-title">{primary.title}</span>
+                  {primary.summary && (
+                    <span className="nexus-library-banner-summary">{primary.summary}</span>
+                  )}
+                </button>
+              )}
+
+              {loaded && visible.length === 0 ? (
+                allItems.length === 0 ? (
+                  <div className="nexus-planning-empty nexus-library-empty">
+                    <div className="nexus-planning-empty-mark">◈</div>
+                    <h3>The library is empty</h3>
+                    <p>
+                      Drop files anywhere here, paste a screenshot or a link, or use + Add to write
+                      a brief, guide or note.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="nexus-library-muted nexus-library-nomatch">
+                    Nothing matches these filters.
+                  </div>
+                )
+              ) : (
+                <LibraryItemList
+                  references={references}
+                  rows={rows}
+                  activeId={activeId}
+                  focusedId={focusedId}
+                  selection={selection}
+                  onActivate={activate}
+                  onOpen={open}
+                />
+              )}
+            </div>
+          </section>
+
+          {activeItem ? (
+            <LibraryDetail
+              key={activeItem.id}
+              item={activeItem}
+              summaryRef={summaryRef}
+              onUpdate={updateActive}
+              onSetPrimary={setPrimary}
+              onEdit={() => open(activeItem)}
+              onOpen={() =>
+                void window.nexusAPI.openLibraryItemExternally(projectId, activeItem.id).then(report)
+              }
+              onArchive={archiveActive}
+              onDelete={deleteActive}
+              onOpenWorkItem={(workItemId) =>
+                navigate(
+                  `/?project=${encodeURIComponent(projectId)}&item=${encodeURIComponent(workItemId)}`
+                )
+              }
+            />
+          ) : (
+            <aside className="nexus-library-detail nexus-library-detail--empty">
+              <span className="nexus-library-muted">Select an item to see its details.</span>
+            </aside>
+          )}
+        </>
+      )}
+
+      {linkModal && (
+        <LibraryLinkModal
+          projectId={projectId}
+          item={linkModal.item}
+          initialUrl={linkModal.initialUrl}
+          onClose={() => setLinkModal(null)}
+          onSaved={(item) => {
+            setLinkModal(null)
+            select(item.id)
+            void reload()
+          }}
+        />
+      )}
+
+      {planOpen && (
+        <LibraryPlanWorkModal
+          projectId={projectId}
+          items={selection.ids
+            .map((id) => byId.get(id))
+            .filter((item): item is LibraryItem => Boolean(item))}
+          onClose={() => setPlanOpen(false)}
+          onReady={(goal, sourceIds) => {
+            setPlanOpen(false)
+            const params = new URLSearchParams({
+              project: projectId,
+              agentPlan: goal.id,
+              sources: sourceIds.join(',')
+            })
+            navigate(`/?${params.toString()}`)
+          }}
+        />
+      )}
+
+      {dragging && (
+        <div className="nexus-library-drop" aria-hidden="true">
+          <span>Drop to add to the library</span>
+        </div>
+      )}
+    </div>
+  )
+}

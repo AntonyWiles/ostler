@@ -969,9 +969,16 @@ export class PlanningService {
     projectId: string,
     milestoneId: string | null,
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
-    idempotencyKey: string
+    idempotencyKey: string,
+    planRules: string[] = []
   ): PlanningWorkItem[] {
-    return this.workflows.createAgentPlanTasks(projectId, milestoneId, phases, idempotencyKey)
+    return this.workflows.createAgentPlanTasks(
+      projectId,
+      milestoneId,
+      phases,
+      idempotencyKey,
+      planRules
+    )
   }
   listDecisions(projectId: string): PlanningDecision[] {
     this.requireProject(projectId)

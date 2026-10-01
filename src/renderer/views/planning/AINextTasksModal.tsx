@@ -3,6 +3,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
 import { NextTaskReviewItem } from '../project-detail/types'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { ProposedAttachments } from '../../components/ProposedAttachments'
 
 interface AINextTasksModalProps {
   nextTasksDraft: AINextTasksDraft
@@ -254,6 +255,15 @@ export function AINextTasksModal({
                       />
                     </label>
                   </div>
+                  <ProposedAttachments
+                    projectId={nextTasksDraft.projectId}
+                    proposed={source.attachments}
+                    selected={review.attachments}
+                    disabled={nextTasksBusy || !review.included}
+                    onChange={(ids) =>
+                      updateNextTaskReview(review.suggestionIndex, { attachments: ids })
+                    }
+                  />
                   {source.evidence.length > 0 && (
                     <details className="nexus-ai-next-task-evidence">
                       <summary>Why Nexus suggested this</summary>

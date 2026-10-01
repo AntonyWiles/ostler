@@ -45,7 +45,8 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
           priority: suggestion.priority,
           acceptanceCriteria: suggestion.acceptanceCriteria.join('\n'),
           milestoneId: '',
-          status: 'backlog'
+          status: 'backlog',
+          attachments: suggestion.attachments ?? []
         }))
       )
     } catch (error) {
@@ -80,7 +81,8 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
             .map((criterion) => criterion.trim())
             .filter(Boolean),
           milestoneId: item.milestoneId || null,
-          status: item.status
+          status: item.status,
+          attachments: item.attachments
         }))
       )
       assertResult(result)

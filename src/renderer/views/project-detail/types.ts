@@ -29,6 +29,8 @@ export interface NextTaskReviewItem {
   acceptanceCriteria: string
   milestoneId: string
   status: 'backlog' | 'ready'
+  /** Proposed attachments the human left ticked; starts as the draft's proposal. */
+  attachments: string[]
 }
 
 export function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
@@ -38,7 +40,7 @@ export function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
   return task.reservedBy ? 'starting' : 'queued'
 }
 
-export type ProjectDetailTab = 'overview' | 'code'
+export type ProjectDetailTab = 'overview' | 'code' | 'library'
 
 export interface CodeWorkspaceRoot {
   label: string

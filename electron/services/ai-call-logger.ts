@@ -43,11 +43,46 @@ function ensureDir(): void {
   dirEnsured = true
 }
 
+const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+);base64,([\s\S]*)$/
+
+function imagePlaceholder(mimeType: string, base64: string): string {
+  const padding = base64.match(/=+$/)?.[0].length ?? 0
+  const bytes = Math.max(0, Math.floor((base64.length * 3) / 4) - padding)
+  return `[image: ${mimeType}, ${bytes} bytes]`
+}
+
+/**
+ * Replaces image data with "[image: <mime>, <bytes> bytes]" so the log never
+ * holds image content. Covers every shape Nexus sends: data URLs (OpenAI chat
+ * and Responses), Anthropic base64 sources, Google inlineData, and Nexus's
+ * own `{ type: 'image', mimeType, base64 }` parts.
+ */
+export function redactImageData(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const match = DATA_URL.exec(value)
+    return match ? imagePlaceholder(match[1], match[2]) : value
+  }
+  if (Array.isArray(value)) return value.map(redactImageData)
+  if (!value || typeof value !== 'object') return value
+  const record = value as Record<string, unknown>
+  if (typeof record.base64 === 'string' && typeof record.mimeType === 'string') {
+    return { ...record, base64: imagePlaceholder(record.mimeType, record.base64) }
+  }
+  const mime = record.media_type ?? record.mimeType
+  if (typeof record.data === 'string' && typeof mime === 'string') {
+    return { ...record, data: imagePlaceholder(mime, record.data) }
+  }
+  return Object.fromEntries(
+    Object.entries(record).map(([key, entry]) => [key, redactImageData(entry)])
+  )
+}
+
 export function logAiCall(entry: AiCallLogEntry): void {
   if (!isDev) return
   try {
     ensureDir()
-    appendFileSync(LOG_FILE, `${JSON.stringify({ timestamp: new Date().toISOString(), ...entry })}\n`)
+    const safe = { ...entry, request: redactImageData(entry.request) }
+    appendFileSync(LOG_FILE, `${JSON.stringify({ timestamp: new Date().toISOString(), ...safe })}\n`)
   } catch {
     // Best-effort: a logging failure must never affect the real AI call.
   }

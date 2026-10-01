@@ -13,6 +13,8 @@ interface JobContext {
   projectName: string
   summary: string
   rules: string[]
+  /** Library items the owner selected for this plan; Phase 4 passes them. */
+  selectedItemIds: string[]
   phasePlans: PhasePlan[]
   results: Map<string, { code: string; name: string; tasks: AIPlanTaskNode[] }>
   cancelled: boolean
@@ -73,6 +75,7 @@ export class TaskSplitJobService {
     summary: string
     rules: string[]
     phases: PhasePlan[]
+    selectedItemIds?: string[]
   }): TaskSplitJob {
     if (input.phases.length === 0) throw new Error('Approve at least one phase before splitting')
     const existing = this.getJob(input.projectId, input.goalId)
@@ -103,6 +106,7 @@ export class TaskSplitJobService {
       projectName: input.projectName,
       summary: input.summary,
       rules: input.rules,
+      selectedItemIds: input.selectedItemIds ?? [],
       phasePlans: input.phases,
       results: new Map(),
       cancelled: false,
@@ -193,7 +197,8 @@ export class TaskSplitJobService {
             context.rules,
             plan,
             alreadyPlanned,
-            this.nodeBudget(context)
+            this.nodeBudget(context),
+            context.selectedItemIds
           )
           if (context.cancelled) return
           context.results.set(plan.code, result)

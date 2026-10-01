@@ -10,6 +10,7 @@ import type {
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
+import { AI_STORAGE_DIRECTORIES } from './ai-storage-service'
 
 /**
  * Removing a project used to mean forgetting it: the config entry went, the
@@ -57,6 +58,24 @@ function removeDirectoryForcefully(target: string): void {
   walk(target)
 }
 
+/** Number and total size of the regular files under a directory. */
+function countFiles(directory: string): { count: number; bytes: number } {
+  let count = 0
+  let bytes = 0
+  const walk = (current: string): void => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const child = path.join(current, entry.name)
+      if (entry.isDirectory()) walk(child)
+      else if (entry.isFile()) {
+        count += 1
+        bytes += fs.statSync(child).size
+      }
+    }
+  }
+  walk(directory)
+  return { count, bytes }
+}
+
 export class ProjectRemovalService {
   constructor(
     private readonly databasePath: string,
@@ -75,6 +94,16 @@ export class ProjectRemovalService {
   /** Directory an archive is written into, inside the project's own folder. */
   private archiveRoot(project: WatchedProject): string {
     return path.join(project.path, '.nexus-archive')
+  }
+
+  /** Every AI storage directory this project can have; one list, shared with AIStorageService. */
+  private aiDirectoryPaths(project: WatchedProject): string[] {
+    return AI_STORAGE_DIRECTORIES.map((name) => path.join(this.dataDir, 'ai', name, project.id))
+  }
+
+  /** The project's Library files: `<dataDir>/library/<projectId>`. */
+  private libraryDirectory(project: WatchedProject): string {
+    return path.join(this.dataDir, 'library', project.id)
   }
 
   private openDatabase(): Database.Database {
@@ -122,20 +151,11 @@ export class ProjectRemovalService {
     }
 
     const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
-    const aiDirectories = [
-      'next-task-drafts',
-      'project-briefs',
-      'planning-drafts',
-      'milestone-advisories',
-      'task-reviews',
-      'decision-drafts',
-      'master-plan-drafts',
-      'task-split-drafts',
-      'work-item-improvements',
-      'task-status-reviews'
-    ]
-      .map((name) => path.join(this.dataDir, 'ai', name, project.id))
-      .filter((directory) => fs.existsSync(directory))
+    const aiDirectories = this.aiDirectoryPaths(project).filter((directory) =>
+      fs.existsSync(directory)
+    )
+    const libraryDir = this.libraryDirectory(project)
+    const libraryFiles = fs.existsSync(libraryDir) ? countFiles(libraryDir) : null
 
     const harnessState = this.harnessService.getState(project)
     const openSessions = harnessState.activeSessions.map((session) => ({
@@ -168,6 +188,9 @@ export class ProjectRemovalService {
       totalRows: rowCounts.reduce((sum, entry) => sum + entry.rows, 0),
       harnessDir: fs.existsSync(harnessDir) ? harnessDir : null,
       aiDirectories,
+      libraryDir: libraryFiles ? libraryDir : null,
+      libraryFileCount: libraryFiles?.count ?? 0,
+      libraryBytes: libraryFiles?.bytes ?? 0,
       controlPath,
       unexportedCommits,
       sessionBranches,
@@ -207,6 +230,18 @@ export class ProjectRemovalService {
       db.close()
     }
 
+    // Library files are not rows: copy them beside the table dumps, so the
+    // imported references and documents survive the removal too.
+    const libraryDir = this.libraryDirectory(project)
+    let libraryFileCount = 0
+    if (fs.existsSync(libraryDir) && !fs.lstatSync(libraryDir).isSymbolicLink()) {
+      fs.cpSync(libraryDir, path.join(archivePath, 'library'), {
+        recursive: true,
+        filter: (source) => !fs.lstatSync(source).isSymbolicLink()
+      })
+      libraryFileCount = countFiles(path.join(archivePath, 'library')).count
+    }
+
     const readme = [
       `# Nexus archive - ${project.name}`,
       '',
@@ -221,6 +256,13 @@ export class ProjectRemovalService {
       '## Files',
       '',
       ...files.map((file) => `- \`${file.name}\` - ${file.rows} row(s)`),
+      ...(libraryFileCount > 0
+        ? [
+            `- \`library/\` - ${libraryFileCount} Library file(s): one folder per item, holding`,
+            '  the imported original plus any thumbnail, vision copy and extracted text.',
+            '  `library_items.json` says which item each folder is.'
+          ]
+        : []),
       '',
       '## Agent commits',
       '',
@@ -239,7 +281,7 @@ export class ProjectRemovalService {
       bytes: Buffer.byteLength(readme, 'utf8')
     })
 
-    return { archivePath, files }
+    return { archivePath, files, libraryFileCount }
   }
 
   /**
@@ -278,18 +320,8 @@ export class ProjectRemovalService {
     const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
     for (const directory of [
       harnessDir,
-      ...[
-        'next-task-drafts',
-        'project-briefs',
-        'planning-drafts',
-        'milestone-advisories',
-        'task-reviews',
-        'decision-drafts',
-        'master-plan-drafts',
-        'task-split-drafts',
-        'work-item-improvements',
-        'task-status-reviews'
-      ].map((name) => path.join(this.dataDir, 'ai', name, project.id))
+      ...this.aiDirectoryPaths(project),
+      this.libraryDirectory(project)
     ]) {
       if (!fs.existsSync(directory)) continue
       // Never delete outside Nexus's own data directory, whatever a stored
@@ -310,6 +342,13 @@ export class ProjectRemovalService {
       }
     }
 
-    return { deletedRows, removedPaths, failedPaths, retainedBranches }
+    const libraryDir = path.resolve(this.libraryDirectory(project))
+    return {
+      deletedRows,
+      removedPaths,
+      failedPaths,
+      retainedBranches,
+      libraryDirRemoved: removedPaths.includes(libraryDir)
+    }
   }
 }

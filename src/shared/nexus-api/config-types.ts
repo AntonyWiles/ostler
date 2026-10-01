@@ -1,4 +1,4 @@
-import type { AIProvider } from './ai-types'
+import type { AIProvider, AIVisionSetting } from './ai-types'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { WatchedProject } from './project-types'
 
@@ -14,6 +14,11 @@ export interface NexusConfig {
     maxTokens: number
     temperature: number
     systemPrompt: string
+    /**
+     * Whether the model can read images. 'auto' decides from the model id
+     * (`modelSupportsVision`); off sends images as text descriptions.
+     */
+    vision: AIVisionSetting
     /** Scheduled, read-only improvement reviews sourced only from Nexus user data. */
     improvementReviewEnabled: boolean
     improvementReviewIntervalMs: number
@@ -95,6 +100,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     model: 'gpt-4o',
     maxTokens: 4096,
     temperature: 0.7,
+    vision: 'auto',
     // Off by default: this is the only scheduler that sends anything to an
     // AI provider without the user asking for it, so it is opt-in.
     improvementReviewEnabled: false,

@@ -98,6 +98,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const {
     agentPlanGoal,
     setAgentPlanGoal,
+    agentPlanSourceIds,
+    setAgentPlanSourceIds,
     aiDraft,
     setAiDraft,
     aiGoalTitle,
@@ -300,6 +302,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const runBusy = runWith(setBusy, true)
   /** The AI "improve" calls run long, so they spin a flag of their own. */
   const runImproving = runWith(setAiImproveBusy)
+  const [redraftSourceIds, setRedraftSourceIds] = useState<string[] | null>(null)
 
   /**
    * True only for the record this mutation was started from. Controls rendered
@@ -308,8 +311,15 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    */
   const isBusyOn = (id: string): boolean => busy && busySubject === id
 
-  const openAgentPlanWizard = (goal: PlanningGoal) => setAgentPlanGoal(goal)
-  const closeAgentPlanWizard = () => setAgentPlanGoal(null)
+  /** `sourceIds` are library items chosen up front; Always items are added by the wizard. */
+  const openAgentPlanWizard = (goal: PlanningGoal, sourceIds: string[] = []) => {
+    setAgentPlanSourceIds(sourceIds)
+    setAgentPlanGoal(goal)
+  }
+  const closeAgentPlanWizard = () => {
+    setAgentPlanGoal(null)
+    setAgentPlanSourceIds([])
+  }
 
   /**
    * Which project the newest load was started for, and whether one is already
@@ -601,6 +611,34 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
           dependency !== undefined && projectedStatus(dependency) !== 'done'
       )
 
+  // The board's changed-source marker: one query per project, refreshed on
+  // every library change (an edit, or a re-draft re-linking its sources).
+  const [changedSourceWorkItemIds, setChangedSourceWorkItemIds] = useState<Set<string>>(
+    () => new Set()
+  )
+  // Beside it, the "N attached" chip: agent attachment counts, same refresh.
+  const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
+  useEffect(() => {
+    if (!projectId) return
+    let active = true
+    const load = () => {
+      void window.nexusAPI.listWorkItemsWithChangedSources(projectId).then((result) => {
+        if (active && result.ok) setChangedSourceWorkItemIds(new Set(result.value))
+      })
+      void window.nexusAPI.countWorkItemAttachments(projectId).then((result) => {
+        if (active && result.ok) setAttachmentCounts(result.value)
+      })
+    }
+    load()
+    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+      if (update.projectId === projectId && update.field === 'library') load()
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [projectId])
+
   const openBlockersByWorkItem = new Map<string, number>()
   for (const blocker of openBlockers) {
     openBlockersByWorkItem.set(
@@ -682,14 +720,21 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
 
-  const improveWorkItem = async () => {
+  /**
+   * `sourceIds` is the drawer's "Re-draft with AI": the work item's library
+   * sources are read at their current revisions, and applying the draft
+   * re-links them at those revisions.
+   */
+  const improveWorkItem = async (sourceIds?: string[]) => {
     if (!selectedWorkItem) return
     await runImproving('Failed to improve work item', async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(
         selectedWorkItem.projectId,
-        selectedWorkItem.id
+        selectedWorkItem.id,
+        sourceIds
       )
       assertResult(result)
+      setRedraftSourceIds(sourceIds && sourceIds.length > 0 ? sourceIds : null)
       setAiWorkItemDraft(result.value)
     })
   }
@@ -699,6 +744,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     await runImproving('Failed to improve the work item', async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
       assertResult(result)
+      setRedraftSourceIds(null)
       setAiWorkItemDraft(result.value)
     })
   }
@@ -709,6 +755,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setEditDescription(aiWorkItemDraft.description)
     setEditPriority(aiWorkItemDraft.priority)
     setEditCriteria(aiWorkItemDraft.acceptanceCriteria.join('\n'))
+    // A re-draft from changed sources was written from their current
+    // revisions, so accepting it brings the links up to those revisions.
+    if (redraftSourceIds) {
+      const { projectId: draftProjectId, workItemId } = aiWorkItemDraft
+      const read = new Set((aiWorkItemDraft.sources ?? []).map((source) => source.libraryItemId))
+      for (const itemId of redraftSourceIds) {
+        if (read.has(itemId)) void window.nexusAPI.addWorkItemSource(draftProjectId, workItemId, itemId)
+      }
+    }
+    setRedraftSourceIds(null)
     setAiWorkItemDraft(null)
   }
 
@@ -1213,7 +1269,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
   }
 
-  const addAiSuggestions = async () => {
+  /** `attachments`: per suggestion index, the proposed attachments the human left ticked. */
+  const addAiSuggestions = async (attachments: Record<number, string[]> = {}) => {
     if (!aiDraft || selectedSuggestions.length === 0) return
     await runBusy('Failed to add AI suggestions', async () => {
       const result = await window.nexusAPI.approveAIPlanningDraft(
@@ -1226,7 +1283,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
             title: suggestion.title,
             description: suggestion.description,
             priority: suggestion.priority,
-            acceptanceCriteria: suggestion.acceptanceCriteria
+            acceptanceCriteria: suggestion.acceptanceCriteria,
+            attachments: attachments[suggestionIndex] ?? suggestion.attachments ?? []
           }
         })
       )
@@ -1932,6 +1990,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     aiWorkItemDraft,
     setAiWorkItemDraft,
     aiImproveBusy,
+    changedSourceWorkItemIds,
+    attachmentCounts,
     handoffCopiedId,
     isBusyOn,
     workItemMenu,
@@ -2123,6 +2183,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     approveAIDecision,
     closeAiDecisionDraft,
     agentPlanGoal,
+    agentPlanSourceIds,
     openAgentPlanWizard,
     closeAgentPlanWizard,
     loadPlanning

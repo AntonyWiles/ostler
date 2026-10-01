@@ -8,6 +8,7 @@ import {
   WatchedProject,
   ProjectAutoDispatchConfig,
   DEFAULT_CONFIG,
+  AI_VISION_SETTINGS,
   normalizeHarnessCommitRules
 } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
@@ -124,6 +125,9 @@ export class ConfigStore {
 
       // Merge with defaults to ensure all fields exist
       const merged = deepMerge<NexusConfig>(DEFAULT_CONFIG, parsed)
+      // Configs saved before the vision setting, or holding an unknown value,
+      // fall back to 'auto'.
+      if (!AI_VISION_SETTINGS.includes(merged.ai.vision)) merged.ai.vision = 'auto'
 
       // Backfill harness tokens for projects saved before the harness HTTP API existed
       let needsSave = false
@@ -233,6 +237,7 @@ export class ConfigStore {
    */
   public update(updates: NexusConfigUpdate): NexusConfig {
     const nextConfig = deepMerge<NexusConfig>(this.config, updates)
+    if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     this.save(nextConfig)
     this.config = nextConfig
     return nextConfig

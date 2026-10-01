@@ -172,8 +172,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_TRANSCRIPT, projectId, sessionId),
 
   // --- AI Chat ---
-  sendMessage: (conversationId, message, projectScope) =>
-    ipcRenderer.invoke(IPC_CHANNELS.SEND_MESSAGE, conversationId, message, projectScope),
+  sendMessage: (conversationId, message, projectScope, selectedItemIds) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.SEND_MESSAGE,
+      conversationId,
+      message,
+      projectScope,
+      selectedItemIds
+    ),
   getConversations: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATIONS),
   getConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.GET_CONVERSATION, id),
   createConversation: (title, projectId) =>
@@ -270,20 +276,20 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, projectId, workItemIds),
   getPlanningAgentHandoff: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF, projectId, workItemId),
-  breakDownPlanningGoal: (projectId, goalId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, projectId, goalId),
+  breakDownPlanningGoal: (projectId, goalId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, projectId, goalId, selectedItemIds),
   approveAIPlanningDraft: (projectId, goalId, suggestions) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT, projectId, goalId, suggestions),
-  generateAINextTasks: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_NEXT_TASKS, projectId),
-  reviewAIMilestone: (projectId, milestoneId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.REVIEW_AI_MILESTONE, projectId, milestoneId),
+  generateAINextTasks: (projectId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_NEXT_TASKS, projectId, selectedItemIds),
+  reviewAIMilestone: (projectId, milestoneId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REVIEW_AI_MILESTONE, projectId, milestoneId, selectedItemIds),
   getAIMilestoneAdvisory: (projectId, milestoneId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY, projectId, milestoneId),
   approveAINextTasks: (projectId, draftId, suggestions) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_NEXT_TASKS, projectId, draftId, suggestions),
-  generateAIProjectBrief: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId),
+  generateAIProjectBrief: (projectId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId, selectedItemIds),
   getAIProjectBrief: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, projectId),
   reviewAIProjectBriefAction: (projectId, actionId, reviewStatus, reviewNotes) =>
@@ -311,19 +317,32 @@ const api: NexusAPI = {
     ),
   undoAIProjectBriefActionCreation: (projectId, actionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.UNDO_AI_PROJECT_BRIEF_ACTION_CREATION, projectId, actionId),
-  improvePlanningWorkItem: (projectId, workItemId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM, projectId, workItemId),
+  improvePlanningWorkItem: (projectId, workItemId, selectedItemIds) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM,
+      projectId,
+      workItemId,
+      selectedItemIds
+    ),
   draftAIDecision: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DRAFT_AI_DECISION, projectId, workItemId),
   approveAIDecision: (projectId, draftId, approval) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_DECISION, projectId, draftId, approval),
 
-  generateAIMasterPlan: (projectId, goalId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_MASTER_PLAN, projectId, goalId),
+  proposeAIGoalFromLibrary: (projectId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROPOSE_AI_GOAL_FROM_LIBRARY, projectId, selectedItemIds),
+  generateAIMasterPlan: (projectId, goalId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_MASTER_PLAN, projectId, goalId, selectedItemIds),
   approveAIMasterPlan: (projectId, goalId, draftId, approval) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_MASTER_PLAN, projectId, goalId, draftId, approval),
-  startAITaskSplit: (projectId, goalId, masterPlanDraftId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.START_AI_TASK_SPLIT, projectId, goalId, masterPlanDraftId),
+  startAITaskSplit: (projectId, goalId, masterPlanDraftId, selectedItemIds) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.START_AI_TASK_SPLIT,
+      projectId,
+      goalId,
+      masterPlanDraftId,
+      selectedItemIds
+    ),
   getAITaskSplitJob: (projectId, goalId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_AI_TASK_SPLIT_JOB, projectId, goalId),
   retryAITaskSplitPhase: (jobId, phaseCode) =>
@@ -376,6 +395,68 @@ const api: NexusAPI = {
   runCodeCommand: (projectId, rootPath, runId, command) =>
     ipcRenderer.invoke(IPC_CHANNELS.CODE_RUN_COMMAND, projectId, rootPath, runId, command),
   cancelCodeCommand: (runId) => ipcRenderer.invoke(IPC_CHANNELS.CODE_CANCEL_COMMAND, runId),
+
+  // --- Project Library ---
+  listLibraryItems: (projectId, query) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_ITEMS, projectId, query),
+  getLibraryItem: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_GET_ITEM, projectId, itemId),
+  getLibraryItemText: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_GET_ITEM_TEXT, projectId, itemId),
+  createLibraryItem: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_CREATE_ITEM, projectId, input),
+  updateLibraryItem: (projectId, itemId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_UPDATE_ITEM, projectId, itemId, updates),
+  setPrimaryBrief: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_SET_PRIMARY_BRIEF, projectId, itemId),
+  archiveLibraryItem: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_ARCHIVE_ITEM, projectId, itemId),
+  unarchiveLibraryItem: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_UNARCHIVE_ITEM, projectId, itemId),
+  deleteLibraryItem: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_DELETE_ITEM, projectId, itemId),
+  listLibraryRevisions: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_REVISIONS, projectId, itemId),
+  restoreLibraryRevision: (projectId, itemId, revision) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_RESTORE_REVISION, projectId, itemId, revision),
+  importLibraryFiles: (projectId, files) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_IMPORT_FILES, projectId, files),
+  pickLibraryFiles: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_PICK_FILES, projectId),
+  openLibraryItemExternally: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_OPEN_EXTERNALLY, projectId, itemId),
+  addWorkItemSource: (projectId, workItemId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_ADD_WORK_ITEM_SOURCE, projectId, workItemId, itemId),
+  removeWorkItemSource: (projectId, workItemId, itemId) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.LIBRARY_REMOVE_WORK_ITEM_SOURCE,
+      projectId,
+      workItemId,
+      itemId
+    ),
+  listWorkItemSources: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_WORK_ITEM_SOURCES, projectId, workItemId),
+  listItemWorkItems: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_ITEM_WORK_ITEMS, projectId, itemId),
+  listWorkItemsWithChangedSources: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_CHANGED_SOURCE_WORK_ITEMS, projectId),
+  countWorkItemAttachments: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_COUNT_WORK_ITEM_ATTACHMENTS, projectId),
+  attachToWorkItem: (projectId, workItemId, itemId, attachedBy) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.LIBRARY_ATTACH_TO_WORK_ITEM,
+      projectId,
+      workItemId,
+      itemId,
+      attachedBy
+    ),
+  detachFromWorkItem: (projectId, workItemId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_DETACH_FROM_WORK_ITEM, projectId, workItemId, itemId),
+  listWorkItemAttachments: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_WORK_ITEM_ATTACHMENTS, projectId, workItemId),
+  listItemAttachments: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_ITEM_ATTACHMENTS, projectId, itemId),
+  getLibraryAiContextSummary: (projectId, selectedItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY, projectId, selectedItemIds),
 
   // --- Subscriptions ---
   onWatchEvent: (callback) => subscribe<WatchEvent>(IPC_CHANNELS.ON_WATCH_EVENT, callback),

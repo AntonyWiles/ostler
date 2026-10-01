@@ -10,6 +10,8 @@ import type {
 /** Owns transient AI drafts, project-brief review state, and wizard selection. */
 export function usePlanningAi() {
   const [agentPlanGoal, setAgentPlanGoal] = useState<PlanningGoal | null>(null)
+  /** Library items the wizard was opened with ("Plan work from these"). */
+  const [agentPlanSourceIds, setAgentPlanSourceIds] = useState<string[]>([])
   const [aiDraft, setAiDraft] = useState<AIPlanningDraft | null>(null)
   const [aiGoalTitle, setAiGoalTitle] = useState('')
   const [selectedSuggestions, setSelectedSuggestions] = useState<number[]>([])
@@ -27,6 +29,8 @@ export function usePlanningAi() {
   return {
     agentPlanGoal,
     setAgentPlanGoal,
+    agentPlanSourceIds,
+    setAgentPlanSourceIds,
     aiDraft,
     setAiDraft,
     aiGoalTitle,

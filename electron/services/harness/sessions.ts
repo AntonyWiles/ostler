@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import type {
   HarnessEmbeddedRuntime,
+  HarnessAttachmentGiven,
   HarnessSession,
   HarnessTask,
   HarnessTaskReport,
@@ -237,6 +238,37 @@ export function setEmbeddedRuntime(
     updated.lastUpdate = new Date().toISOString()
   })
   if (!updated) throw new Error('Session update failed')
+  return toSession(updated)
+}
+
+/**
+ * Records which library attachments, at which revisions, an embedded session
+ * was given at start: on the session for review, and as a harness event.
+ */
+export function recordAttachmentsGiven(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  attachments: HarnessAttachmentGiven[]
+): HarnessSession {
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    if (updated.provenance !== 'embedded') {
+      throw new Error(`Session ${sessionId} is not an embedded session`)
+    }
+    updated.attachmentsGiven = attachments
+    updated.lastUpdate = new Date().toISOString()
+  })
+  if (!updated) throw new Error('Session update failed')
+  ctx.recordEvent(
+    project,
+    'session_start',
+    updated,
+    `Attachments given: ${attachments
+      .map((entry) => `${entry.libraryItemId} r${entry.revision} (${entry.attachedBy})`)
+      .join(', ')}`
+  )
   return toSession(updated)
 }
 

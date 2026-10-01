@@ -251,3 +251,145 @@
   color: var(--text-secondary, #a0a0a0);
   font-size: 0.85rem;
 }
+
+/* ─── Library attachments ─────────────────────────────────────────────── */
+.nexus-project-notes-chat-attach {
+  position: relative;
+  display: flex;
+}
+.nexus-project-notes-chat-input .nexus-project-notes-chat-attach > button {
+  background: transparent;
+  color: var(--text-primary, #e0e0e0);
+  border: 1px solid var(--border-color, #555);
+  white-space: nowrap;
+}
+.nexus-project-notes-chat-warning {
+  color: #f59e0b;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+.nexus-chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nexus-chat-attachments.pending {
+  margin: 0 0 8px;
+}
+.nexus-chat-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 5px;
+  background: var(--bg-primary, #1e1e1e);
+  font-size: 0.8rem;
+}
+.nexus-chat-attachment-chip img {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.nexus-chat-attachment-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 4px;
+}
+.nexus-chat-attachment-chip button {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary, #a0a0a0);
+  cursor: pointer;
+  padding: 0 2px;
+}
+.nexus-project-notes-chat-message-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.nexus-project-notes-chat-message-actions button {
+  border: 1px solid var(--border-color, #444);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.nexus-library-attach-picker {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 6px;
+  background: var(--bg-secondary, #252526);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.nexus-library-attach-picker input[type='search'] {
+  margin: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color, #555);
+  border-radius: 4px;
+  background: var(--bg-primary, #1e1e1e);
+  color: var(--text-primary, #e0e0e0);
+  font: inherit;
+}
+.nexus-library-attach-picker ul {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.nexus-library-attach-picker li label {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 5px 2px;
+  cursor: pointer;
+}
+.nexus-library-attach-kind {
+  font-size: 0.7rem;
+  color: var(--text-secondary, #a0a0a0);
+  text-transform: uppercase;
+}
+.nexus-library-attach-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexus-library-attach-summary {
+  grid-column: 2 / -1;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #a0a0a0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nexus-library-attach-empty {
+  padding: 8px 2px;
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.85rem;
+}
+.nexus-library-attach-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+}
+.nexus-project-notes-chat-input .nexus-library-attach-footer button {
+  align-self: auto;
+}

@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import type { AIPlanTaskNode, PlanningPriority } from '@shared/nexus-api'
+import { ProposedAttachments } from '../../components/ProposedAttachments'
 
 export interface PlanTaskTreeEdit {
   included: boolean
   title: string
   task: string
   priority: PlanningPriority
+  /** Proposed attachments the human left ticked; starts as the node's proposal. */
+  attachments: string[]
 }
 
 export type PlanTaskTreeEdits = Map<string, PlanTaskTreeEdit>
@@ -21,7 +24,8 @@ export function initialPlanTaskTreeEdits(nodes: AIPlanTaskNode[]): PlanTaskTreeE
       included: true,
       title: node.title,
       task: node.task,
-      priority: node.priority
+      priority: node.priority,
+      attachments: node.attachments ?? []
     })
   }
   return edits
@@ -34,12 +38,15 @@ export function initialPlanTaskTreeEdits(nodes: AIPlanTaskNode[]): PlanTaskTreeE
  * plan-derived work items are already shown.
  */
 export function PlanTaskTree({
+  projectId,
   phases,
   edits,
   onToggle,
   onEdit,
   disabled
 }: {
+  /** For naming proposed attachments; without it none are shown. */
+  projectId?: string
   phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[]
   edits: PlanTaskTreeEdits
   onToggle: (code: string, included: boolean) => void
@@ -58,6 +65,7 @@ export function PlanTaskTree({
             {phase.tasks.map((node) => (
               <PlanTaskTreeNode
                 key={node.code}
+                projectId={projectId}
                 node={node}
                 edits={edits}
                 onToggle={onToggle}
@@ -73,12 +81,14 @@ export function PlanTaskTree({
 }
 
 function PlanTaskTreeNode({
+  projectId,
   node,
   edits,
   onToggle,
   onEdit,
   disabled
 }: {
+  projectId?: string
   node: AIPlanTaskNode
   edits: PlanTaskTreeEdits
   onToggle: (code: string, included: boolean) => void
@@ -151,11 +161,21 @@ function PlanTaskTreeNode({
         onChange={(event) => onEdit(node.code, { task: event.target.value })}
         aria-label={`${node.code} task detail`}
       />
+      {projectId && (
+        <ProposedAttachments
+          projectId={projectId}
+          proposed={node.attachments}
+          selected={edit.attachments}
+          disabled={disabled || !edit.included}
+          onChange={(ids) => onEdit(node.code, { attachments: ids })}
+        />
+      )}
       {expanded && hasChildren && (
         <div className="nexus-plan-task-tree-children">
           {node.subtasks.map((child) => (
             <PlanTaskTreeNode
               key={child.code}
+              projectId={projectId}
               node={child}
               edits={edits}
               onToggle={onToggle}

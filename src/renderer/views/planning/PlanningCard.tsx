@@ -30,6 +30,8 @@ export function PlanningCard({
   const blockedDependents = reviewSession ? ws.dependentsWaitingOn(item) : []
   const dependenciesInReview = ws.unmetDependenciesInReview(item)
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
+  const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
+  const attachedCount = ws.attachmentCounts[item.id] ?? 0
   // This card's own copy confirmation. Every card renders the handoff glyph,
   // so a workspace-wide "something was copied" flag ticked all of them.
   const handoffCopied = ws.handoffCopiedId === item.id
@@ -167,7 +169,11 @@ export function PlanningCard({
       )}
       {item.autoQueue && <div className="nexus-auto-queue-badge">↻ Auto-continue</div>}
       {item.description && <p>{item.description}</p>}
-      {(item.targetDate || item.dependencyIds.length > 0 || blockerCount > 0) && (
+      {(item.targetDate ||
+        item.dependencyIds.length > 0 ||
+        blockerCount > 0 ||
+        sourceChanged ||
+        attachedCount > 0) && (
         <div className="nexus-planning-card-signals">
           {item.targetDate && (
             <span
@@ -196,6 +202,19 @@ export function PlanningCard({
           {blockerCount > 0 && (
             <span className="is-blocked" title="Open blockers reported against this item">
               ⚑ {blockerCount} blocker{blockerCount === 1 ? '' : 's'}
+            </span>
+          )}
+          {sourceChanged && (
+            <span
+              className="is-source-changed"
+              title="A library source changed since this task was written. Open it to re-draft."
+            >
+              ◈ Source changed
+            </span>
+          )}
+          {attachedCount > 0 && (
+            <span title="Library items attached for this task's agent">
+              {attachedCount} attached
             </span>
           )}
         </div>

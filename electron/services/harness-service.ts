@@ -1,4 +1,5 @@
 import type {
+  HarnessAttachmentGiven,
   HarnessEmbeddedRuntime,
   HarnessMergeReviewWorkspace,
   HumanControlConflict,
@@ -186,6 +187,15 @@ export class HarnessService {
     embeddedRuntime: HarnessEmbeddedRuntime
   ): HarnessSession {
     return sessions.setEmbeddedRuntime(this.ctx, project, sessionId, embeddedRuntime)
+  }
+
+  /** Records the library attachments an embedded session was given. See `sessions.recordAttachmentsGiven`. */
+  recordAttachmentsGiven(
+    project: WatchedProject,
+    sessionId: string,
+    attachments: HarnessAttachmentGiven[]
+  ): HarnessSession {
+    return sessions.recordAttachmentsGiven(this.ctx, project, sessionId, attachments)
   }
 
   /**

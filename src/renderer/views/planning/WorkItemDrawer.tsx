@@ -11,6 +11,9 @@ import { TaskReviewPanel } from './TaskReviewPanel'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { WorkItemSourcesSection } from './WorkItemSourcesSection'
+import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
+import { ProposedAttachments } from '../../components/ProposedAttachments'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -330,9 +333,35 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   // always surface, which made these buttons look like they did nothing.
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
+  // The improvement draft's proposed attachments the human left ticked, per draft.
+  const [draftAttachments, setDraftAttachments] = useState<{ key: string; ids: string[] } | null>(
+    null
+  )
+  const [draftAttachError, setDraftAttachError] = useState<string | null>(null)
   if (!ws.selectedWorkItem) return null
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
+  const improvement = ws.aiWorkItemDraft
+  const improvementAttachments =
+    improvement && draftAttachments?.key === improvement.generatedAt
+      ? draftAttachments.ids
+      : (improvement?.attachments ?? [])
+
+  /** Applying the draft approves its ticked attachments, recorded as Nexus AI's. */
+  const applyImprovement = async () => {
+    if (!improvement) return
+    setDraftAttachError(null)
+    for (const itemId of improvementAttachments) {
+      const result = await window.nexusAPI.attachToWorkItem(
+        selectedWorkItem.projectId,
+        improvement.workItemId,
+        itemId,
+        'nexus-ai'
+      )
+      if (!result.ok) setDraftAttachError(result.error)
+    }
+    ws.applyWorkItemImprovement()
+  }
   return (
     <ModalBackdrop className="nexus-planning-drawer-backdrop" onClose={ws.closeWorkItem}>
       <aside
@@ -591,6 +620,14 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     <small key={caveat}>{caveat}</small>
                   )
                 )}
+                <ProposedAttachments
+                  projectId={selectedWorkItem.projectId}
+                  proposed={ws.aiWorkItemDraft.attachments}
+                  selected={improvementAttachments}
+                  onChange={(ids) =>
+                    setDraftAttachments({ key: ws.aiWorkItemDraft!.generatedAt, ids })
+                  }
+                />
                 <footer>
                   <button
                     type="button"
@@ -602,13 +639,14 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={ws.applyWorkItemImprovement}
+                    onClick={() => void applyImprovement()}
                   >
                     Apply to editor
                   </button>
                 </footer>
               </section>
             )}
+            {draftAttachError && <div className="nexus-planning-error">{draftAttachError}</div>}
             <label>
               Title
               <input
@@ -864,6 +902,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                 )}
               </div>
             </section>
+            <WorkItemSourcesSection ws={ws} workItem={selectedWorkItem} />
+            <WorkItemAttachmentsSection workItem={selectedWorkItem} />
           </div>
           <footer>
             <span>Created {new Date(selectedWorkItem.createdAt).toLocaleDateString()}</span>

@@ -108,6 +108,22 @@ export function PlanningView() {
     ws.openWorkItem(item)
   }, [requestedItemId, openedItemId, ws.workItems])
 
+  // ?agentPlan=<goalId>&sources=<ids> is how the Library's "Plan work from
+  // these" hands its selection to the wizard. Opened once per request.
+  const requestedPlanGoalId = searchParams.get('agentPlan')
+  const requestedSources = searchParams.get('sources')
+  const [openedPlanRequest, setOpenedPlanRequest] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!requestedPlanGoalId) return
+    const request = `${requestedPlanGoalId}|${requestedSources ?? ''}`
+    if (openedPlanRequest === request) return
+    const goal = ws.goals.find((candidate) => candidate.id === requestedPlanGoalId)
+    if (!goal) return
+    setOpenedPlanRequest(request)
+    ws.openAgentPlanWizard(goal, (requestedSources ?? '').split(',').filter(Boolean))
+  }, [requestedPlanGoalId, requestedSources, openedPlanRequest, ws.goals])
+
   // 1-5 switch views, the way the tab row reads left to right. Ignored while a
   // text field or an overlay has focus, so typing "3" into a search box does
   // not throw the user onto another view.

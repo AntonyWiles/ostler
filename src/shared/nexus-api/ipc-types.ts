@@ -15,6 +15,21 @@ import type {
 } from './common-types'
 import type { NexusConfig, NexusConfigUpdate, NexusNotification } from './config-types'
 import type {
+  CreateLibraryItemInput,
+  ImportLibraryFileInput,
+  ImportLibraryResult,
+  LibraryAiContextSummary,
+  LibraryAttachedBy,
+  LibraryItem,
+  LibraryItemAttachmentLink,
+  LibraryItemSourceLink,
+  LibraryQuery,
+  LibraryRevision,
+  UpdateLibraryItemInput,
+  WorkItemAttachment,
+  WorkItemSource
+} from './library-types'
+import type {
   HarnessMergeReviewWorkspace,
   HumanControlConflict,
   HumanControlReconciliation,
@@ -37,6 +52,7 @@ import type {
   AIDecisionApproval,
   AIDecisionDraft,
   AIMasterPlanApproval,
+  AILibraryGoalProposal,
   AIMasterPlanDraft,
   AIMilestoneAdvisory,
   AINextTaskApproval,
@@ -248,6 +264,7 @@ export const IPC_CHANNELS = {
   APPROVE_AI_DECISION: 'nexus:approve-ai-decision',
 
   // Agent Plan & Split workflow
+  PROPOSE_AI_GOAL_FROM_LIBRARY: 'nexus:propose-ai-goal-from-library',
   GENERATE_AI_MASTER_PLAN: 'nexus:generate-ai-master-plan',
   APPROVE_AI_MASTER_PLAN: 'nexus:approve-ai-master-plan',
   START_AI_TASK_SPLIT: 'nexus:start-ai-task-split',
@@ -287,6 +304,33 @@ export const IPC_CHANNELS = {
   CODE_WRITE_FILE: 'nexus:code-write-file',
   CODE_RUN_COMMAND: 'nexus:code-run-command',
   CODE_CANCEL_COMMAND: 'nexus:code-cancel-command',
+
+  // Project Library
+  LIBRARY_LIST_ITEMS: 'nexus:library-list-items',
+  LIBRARY_GET_ITEM: 'nexus:library-get-item',
+  LIBRARY_GET_ITEM_TEXT: 'nexus:library-get-item-text',
+  LIBRARY_CREATE_ITEM: 'nexus:library-create-item',
+  LIBRARY_UPDATE_ITEM: 'nexus:library-update-item',
+  LIBRARY_SET_PRIMARY_BRIEF: 'nexus:library-set-primary-brief',
+  LIBRARY_ARCHIVE_ITEM: 'nexus:library-archive-item',
+  LIBRARY_UNARCHIVE_ITEM: 'nexus:library-unarchive-item',
+  LIBRARY_DELETE_ITEM: 'nexus:library-delete-item',
+  LIBRARY_LIST_REVISIONS: 'nexus:library-list-revisions',
+  LIBRARY_RESTORE_REVISION: 'nexus:library-restore-revision',
+  LIBRARY_IMPORT_FILES: 'nexus:library-import-files',
+  LIBRARY_PICK_FILES: 'nexus:library-pick-files',
+  LIBRARY_OPEN_EXTERNALLY: 'nexus:library-open-externally',
+  LIBRARY_ADD_WORK_ITEM_SOURCE: 'nexus:library-add-work-item-source',
+  LIBRARY_REMOVE_WORK_ITEM_SOURCE: 'nexus:library-remove-work-item-source',
+  LIBRARY_LIST_WORK_ITEM_SOURCES: 'nexus:library-list-work-item-sources',
+  LIBRARY_LIST_CHANGED_SOURCE_WORK_ITEMS: 'nexus:library-list-changed-source-work-items',
+  LIBRARY_COUNT_WORK_ITEM_ATTACHMENTS: 'nexus:library-count-work-item-attachments',
+  LIBRARY_LIST_ITEM_WORK_ITEMS: 'nexus:library-list-item-work-items',
+  LIBRARY_ATTACH_TO_WORK_ITEM: 'nexus:library-attach-to-work-item',
+  LIBRARY_DETACH_FROM_WORK_ITEM: 'nexus:library-detach-from-work-item',
+  LIBRARY_LIST_WORK_ITEM_ATTACHMENTS: 'nexus:library-list-work-item-attachments',
+  LIBRARY_LIST_ITEM_ATTACHMENTS: 'nexus:library-list-item-attachments',
+  LIBRARY_GET_AI_CONTEXT_SUMMARY: 'nexus:library-get-ai-context-summary',
 
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'nexus:on-watch-event',
@@ -512,7 +556,9 @@ export interface NexusAPI {
   sendMessage(
     conversationId: string,
     message: string,
-    projectScope: string | null
+    projectScope: string | null,
+    /** Library items attached to this message (project notes chat only). */
+    selectedItemIds?: string[]
   ): Promise<Result<void>>
   getConversations(): Promise<Result<AIConversation[]>>
   getConversation(id: string): Promise<Result<AIConversation>>
@@ -631,14 +677,25 @@ export interface NexusAPI {
     workItemIds: string[]
   ): Promise<Result<PlanningBulkQueueResult>>
   getPlanningAgentHandoff(projectId: string, workItemId: string): Promise<Result<string>>
-  breakDownPlanningGoal(projectId: string, goalId: string): Promise<Result<AIPlanningDraft>>
+  breakDownPlanningGoal(
+    projectId: string,
+    goalId: string,
+    selectedItemIds?: string[]
+  ): Promise<Result<AIPlanningDraft>>
   approveAIPlanningDraft(
     projectId: string,
     goalId: string,
     suggestions: AIPlanningSuggestionApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
-  generateAINextTasks(projectId: string): Promise<Result<AINextTasksDraft>>
-  reviewAIMilestone(projectId: string, milestoneId: string): Promise<Result<AIMilestoneAdvisory>>
+  generateAINextTasks(
+    projectId: string,
+    selectedItemIds?: string[]
+  ): Promise<Result<AINextTasksDraft>>
+  reviewAIMilestone(
+    projectId: string,
+    milestoneId: string,
+    selectedItemIds?: string[]
+  ): Promise<Result<AIMilestoneAdvisory>>
   getAIMilestoneAdvisory(
     projectId: string,
     milestoneId: string
@@ -648,7 +705,10 @@ export interface NexusAPI {
     draftId: string,
     suggestions: AINextTaskApproval[]
   ): Promise<Result<PlanningWorkItem[]>>
-  generateAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief>>
+  generateAIProjectBrief(
+    projectId: string,
+    selectedItemIds?: string[]
+  ): Promise<Result<AIProjectBrief>>
   getAIProjectBrief(projectId: string): Promise<Result<AIProjectBrief | null>>
   reviewAIProjectBriefAction(
     projectId: string,
@@ -673,7 +733,8 @@ export interface NexusAPI {
   ): Promise<Result<AIProjectBrief>>
   improvePlanningWorkItem(
     projectId: string,
-    workItemId: string
+    workItemId: string,
+    selectedItemIds?: string[]
   ): Promise<Result<AIWorkItemImprovement>>
   draftAIDecision(projectId: string, workItemId?: string): Promise<Result<AIDecisionDraft>>
   approveAIDecision(
@@ -683,7 +744,16 @@ export interface NexusAPI {
   ): Promise<Result<PlanningDecision>>
 
   // --- Agent Plan & Split workflow ---
-  generateAIMasterPlan(projectId: string, goalId: string): Promise<Result<AIMasterPlanDraft>>
+  /** One AI call proposing a goal from library items. Creates nothing. */
+  proposeAIGoalFromLibrary(
+    projectId: string,
+    selectedItemIds: string[]
+  ): Promise<Result<AILibraryGoalProposal>>
+  generateAIMasterPlan(
+    projectId: string,
+    goalId: string,
+    selectedItemIds?: string[]
+  ): Promise<Result<AIMasterPlanDraft>>
   approveAIMasterPlan(
     projectId: string,
     goalId: string,
@@ -694,7 +764,8 @@ export interface NexusAPI {
   startAITaskSplit(
     projectId: string,
     goalId: string,
-    masterPlanDraftId: string
+    masterPlanDraftId: string,
+    selectedItemIds?: string[]
   ): Promise<Result<TaskSplitJob>>
   /** The split job for a goal, if one has run this session. Null when there is none. */
   getAITaskSplitJob(projectId: string, goalId: string): Promise<Result<TaskSplitJob | null>>
@@ -778,6 +849,82 @@ export interface NexusAPI {
     command: string
   ): Promise<Result<void>>
   cancelCodeCommand(runId: string): Promise<Result<void>>
+
+  // --- Project Library ---
+  listLibraryItems(projectId: string, query?: LibraryQuery): Promise<Result<LibraryItem[]>>
+  getLibraryItem(projectId: string, itemId: string): Promise<Result<LibraryItem>>
+  /** Extracted text for documents, the body for everything else. */
+  getLibraryItemText(projectId: string, itemId: string): Promise<Result<string>>
+  createLibraryItem(
+    projectId: string,
+    input: CreateLibraryItemInput
+  ): Promise<Result<LibraryItem>>
+  /** Bumps the revision and stores one when title, summary or body change. */
+  updateLibraryItem(
+    projectId: string,
+    itemId: string,
+    updates: UpdateLibraryItemInput
+  ): Promise<Result<LibraryItem>>
+  /** Makes the brief primary; null clears the project's primary brief. */
+  setPrimaryBrief(projectId: string, itemId: string | null): Promise<Result<LibraryItem | null>>
+  archiveLibraryItem(projectId: string, itemId: string): Promise<Result<LibraryItem>>
+  unarchiveLibraryItem(projectId: string, itemId: string): Promise<Result<LibraryItem>>
+  /** Permanent: removes the item, its revisions, links and stored files. */
+  deleteLibraryItem(projectId: string, itemId: string): Promise<Result<void>>
+  listLibraryRevisions(projectId: string, itemId: string): Promise<Result<LibraryRevision[]>>
+  restoreLibraryRevision(
+    projectId: string,
+    itemId: string,
+    revision: number
+  ): Promise<Result<LibraryItem>>
+  /** Bytes from drop or paste; no path ever crosses IPC. */
+  importLibraryFiles(
+    projectId: string,
+    files: ImportLibraryFileInput[]
+  ): Promise<Result<ImportLibraryResult[]>>
+  /** Main opens the file picker and imports what is chosen; empty when cancelled. */
+  pickLibraryFiles(projectId: string): Promise<Result<ImportLibraryResult[]>>
+  /** Documents and images open their stored copy; links open in the browser (http/https). */
+  openLibraryItemExternally(projectId: string, itemId: string): Promise<Result<void>>
+  addWorkItemSource(
+    projectId: string,
+    workItemId: string,
+    itemId: string
+  ): Promise<Result<WorkItemSource[]>>
+  removeWorkItemSource(
+    projectId: string,
+    workItemId: string,
+    itemId: string
+  ): Promise<Result<WorkItemSource[]>>
+  listWorkItemSources(projectId: string, workItemId: string): Promise<Result<WorkItemSource[]>>
+  listItemWorkItems(projectId: string, itemId: string): Promise<Result<LibraryItemSourceLink[]>>
+  /** Ids of work items with a source edited since it was linked (the board marker). */
+  listWorkItemsWithChangedSources(projectId: string): Promise<Result<string[]>>
+  /** Agent attachment counts per work item id (the board's "N attached" chip). */
+  countWorkItemAttachments(projectId: string): Promise<Result<Record<string, number>>>
+  attachToWorkItem(
+    projectId: string,
+    workItemId: string,
+    itemId: string,
+    attachedBy: LibraryAttachedBy
+  ): Promise<Result<WorkItemAttachment[]>>
+  detachFromWorkItem(
+    projectId: string,
+    workItemId: string,
+    itemId: string
+  ): Promise<Result<WorkItemAttachment[]>>
+  listWorkItemAttachments(
+    projectId: string,
+    workItemId: string
+  ): Promise<Result<WorkItemAttachment[]>>
+  listItemAttachments(
+    projectId: string,
+    itemId: string
+  ): Promise<Result<LibraryItemAttachmentLink[]>>
+  getLibraryAiContextSummary(
+    projectId: string,
+    selectedItemIds?: string[]
+  ): Promise<Result<LibraryAiContextSummary>>
 
   // --- Subscriptions (returns unsubscribe function) ---
   onWatchEvent(callback: (event: WatchEvent) => void): () => void

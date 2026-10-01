@@ -6,6 +6,7 @@ import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
 import { DriftOverview } from './DriftOverview'
 import { AutomationPromptCard } from './AutomationPromptCard'
+import { ProjectBriefCard } from './ProjectBriefCard'
 
 interface OverviewPanelProps {
   id: string
@@ -60,6 +61,7 @@ export function OverviewPanel({
 
   return (
     <>
+      <ProjectBriefCard projectId={id} />
       <div className="nexus-project-detail-card nexus-project-summary">
         <div className="nexus-knowledge-toolbar">
           <div>

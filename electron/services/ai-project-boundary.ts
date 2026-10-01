@@ -16,6 +16,8 @@ const SELF_MANAGEMENT_PATTERNS: RegExp[] = [
 // false positives for valid destination-project work.
 const NON_SCOPE_FIELDS = new Set([
   'evidence',
+  // Library items that fed a draft: their titles are the owner's own words.
+  'sources',
   'rationale',
   'assumptions',
   'warnings',

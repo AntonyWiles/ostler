@@ -1,6 +1,7 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  AIDraftSource,
   AIMasterPlanApproval,
   AIPlanTaskNode,
   AITaskSplitApproval,
@@ -12,7 +13,8 @@ import type { AIPlanningService } from '../services/ai-planning-service'
 import type { TaskSplitJobService } from '../services/task-split-job-service'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
-import { assertDestinationProjectOutput } from '../services/ai-project-boundary'
+import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
+import { libraryItemIds } from '../services/library-ai-parts'
 export interface PlanningWorkflowHandlerDependencies {
   aiPlanningService: AIPlanningService
   taskSplitJobService: TaskSplitJobService
@@ -21,6 +23,17 @@ export interface PlanningWorkflowHandlerDependencies {
   getProject(projectId: string): WatchedProject
   formatPlanningTaskDetails(item: PlanningWorkItem): string
   notifyHarnessState(project: WatchedProject): void
+  /** Links created work items to the library items their draft was written from. */
+  recordWorkItemSources(
+    projectId: string,
+    workItemIds: string[],
+    sources: AIDraftSource[] | undefined
+  ): void
+  /** Attaches the library items an approved draft proposed for each task's agent, as `nexus-ai`. */
+  recordWorkItemAttachments(
+    projectId: string,
+    entries: { workItemId: string; itemIds: string[] | undefined }[]
+  ): void
 }
 /** Registers multi-step plan generation, blocker, and verification workflows. */
 export function registerPlanningWorkflowHandlers({
@@ -30,20 +43,36 @@ export function registerPlanningWorkflowHandlers({
   planningService,
   getProject,
   formatPlanningTaskDetails,
-  notifyHarnessState
+  notifyHarnessState,
+  recordWorkItemSources,
+  recordWorkItemAttachments
 }: PlanningWorkflowHandlerDependencies): void {
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
 
-  projectIpc(IPC_CHANNELS.GENERATE_AI_MASTER_PLAN, (project, goalId: string) => {
-    const goal = planningService.getGoal(goalId)
-    if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
-    return aiPlanningService.draftMasterPlan(
-      project.id,
-      project.name,
-      goal,
-      planningService.listWorkItems(project.id)
-    )
-  })
+  projectIpc(
+    IPC_CHANNELS.PROPOSE_AI_GOAL_FROM_LIBRARY,
+    (project, selectedItemIds?: string[]) =>
+      aiPlanningService.proposeGoalFromLibrary(
+        project.id,
+        project.name,
+        planningService.listGoals(project.id),
+        libraryItemIds(selectedItemIds)
+      )
+  )
+  projectIpc(
+    IPC_CHANNELS.GENERATE_AI_MASTER_PLAN,
+    (project, goalId: string, selectedItemIds?: string[]) => {
+      const goal = planningService.getGoal(goalId)
+      if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
+      return aiPlanningService.draftMasterPlan(
+        project.id,
+        project.name,
+        goal,
+        planningService.listWorkItems(project.id),
+        libraryItemIds(selectedItemIds)
+      )
+    }
+  )
   projectIpc(
     IPC_CHANNELS.APPROVE_AI_MASTER_PLAN,
     (project, goalId: string, draftId: string, approval: AIMasterPlanApproval) => {
@@ -71,7 +100,7 @@ export function registerPlanningWorkflowHandlers({
   )
   projectIpc(
     IPC_CHANNELS.START_AI_TASK_SPLIT,
-    (project, goalId: string, masterPlanDraftId: string) => {
+    (project, goalId: string, masterPlanDraftId: string, selectedItemIds?: string[]) => {
       const masterPlan = aiPlanningService.getMasterPlanDraft(project.id, masterPlanDraftId)
       if (masterPlan.goalId !== goalId)
         throw new Error('AI master plan draft belongs to another goal')
@@ -83,7 +112,8 @@ export function registerPlanningWorkflowHandlers({
         masterPlanDraftId,
         summary: masterPlan.summary,
         rules: masterPlan.nonNegotiableRules,
-        phases: masterPlan.phases
+        phases: masterPlan.phases,
+        selectedItemIds: libraryItemIds(selectedItemIds)
       })
     }
   )
@@ -137,6 +167,8 @@ export function registerPlanningWorkflowHandlers({
           // A relies-on reference to a rejected (unchecked) node is dropped, not created dangling.
           reliesOn: (edit?.reliesOn ?? node.reliesOn).filter((code) => includedCodes.has(code)),
           priority: edit?.priority ?? node.priority,
+          // Only what the draft proposed, less what the human unticked.
+          attachments: approvedAttachmentIds(node.attachments, edit?.attachments),
           subtasks
         }
       }
@@ -149,12 +181,47 @@ export function registerPlanningWorkflowHandlers({
             .filter((task): task is AIPlanTaskNode => task !== null)
         }))
         .filter((phase) => phase.tasks.length > 0)
+      const idempotencyKey = `ai-plan-split:${taskSplitDraftId}`
+      // A replayed approval returns the earlier items; their sources stay as linked then.
+      const replay = planningService
+        .listWorkItems(projectId)
+        .some((item) => item.labels.includes(idempotencyKey))
+      // The approved master plan's rules travel into every task's text (D8).
+      let planRules: string[] = []
+      try {
+        planRules = aiPlanningService.getMasterPlanDraft(projectId, draft.masterPlanDraftId)
+          .nonNegotiableRules
+      } catch {
+        planRules = []
+      }
       const created = planningService.createAgentPlanTasks(
         projectId,
         milestoneId,
         phases,
-        `ai-plan-split:${taskSplitDraftId}`
+        idempotencyKey,
+        planRules
       )
+      if (!replay) {
+        recordWorkItemSources(
+          projectId,
+          created.map((item) => item.id),
+          draft.sources
+        )
+        // Before queueing, so each task's text lists its attachments from the start.
+        const attachmentsByCode = new Map<string, string[] | undefined>()
+        const collect = (node: AIPlanTaskNode): void => {
+          attachmentsByCode.set(node.code, node.attachments)
+          node.subtasks.forEach(collect)
+        }
+        phases.forEach((phase) => phase.tasks.forEach(collect))
+        recordWorkItemAttachments(
+          projectId,
+          created.map((item) => ({
+            workItemId: item.id,
+            itemIds: attachmentsByCode.get(item.taskCode)
+          }))
+        )
+      }
       // Queue every leaf node (no children) whose dependencies are already
       // satisfied. Parent/container nodes are never queued directly.
       for (const item of created) {

@@ -1745,6 +1745,7 @@
 
 /* Signals only earn colour when they mean something is wrong. */
 .nexus-planning-card-signals .is-blocked,
+.nexus-planning-card-signals .is-source-changed,
 .nexus-planning-card-signals .is-overdue {
   color: var(--color-warning);
   font-weight: 700;
@@ -3650,4 +3651,160 @@
 
 .nexus-planning-brief footer strong {
   color: var(--warning, #d29922);
+}
+
+/* ─── Library sources: wizard step and work item drawer ─────────────────── */
+
+.nexus-agent-plan-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.nexus-agent-plan-sources-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nexus-agent-plan-sources-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 0;
+}
+
+.nexus-agent-plan-sources-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-agent-plan-sources-fixed,
+.nexus-agent-plan-sources-empty,
+.nexus-agent-plan-sources-meter {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.nexus-agent-plan-sources-add,
+.nexus-planning-sources-add {
+  position: relative;
+}
+
+/* The picker opens downward here; in the chat it sits above the composer. */
+.nexus-agent-plan-sources-add .nexus-library-attach-picker,
+.nexus-planning-sources-add .nexus-library-attach-picker {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.nexus-planning-sources-add .nexus-library-attach-picker {
+  right: 0;
+  left: auto;
+}
+
+.nexus-planning-sources-changed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  color: var(--color-warning);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.nexus-planning-source-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nexus-planning-source-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nexus-planning-source-open:hover strong {
+  text-decoration: underline;
+}
+
+.nexus-planning-source-revision {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+/* ─── Attachments for the agent (Phase 5) ─────────────────────────────────── */
+
+.nexus-planning-attachments .nexus-planning-source-open {
+  flex-wrap: wrap;
+  cursor: default;
+}
+
+.nexus-planning-attachments .nexus-planning-source-open:hover strong {
+  text-decoration: none;
+}
+
+.nexus-planning-source-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  white-space: nowrap;
+}
+
+.nexus-proposed-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+  font-size: var(--font-xs);
+}
+
+.nexus-proposed-attachments-label {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.nexus-proposed-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nexus-proposed-attachment-revision,
+.nexus-session-attachment-meta {
+  color: var(--color-text-muted);
+}
+
+.nexus-session-attachments-given {
+  margin-bottom: 8px;
+  font-size: var(--font-xs);
+}
+
+.nexus-session-attachments-given ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.nexus-session-attachments-given li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }

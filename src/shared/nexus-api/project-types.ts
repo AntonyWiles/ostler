@@ -299,6 +299,10 @@ export interface ProjectRemovalInventory {
   /** Nexus's per-project harness directory, or null when it was never created. */
   harnessDir: string | null
   aiDirectories: string[]
+  /** The project's Library files (`<dataDir>/library/<projectId>`), or null when there are none. */
+  libraryDir: string | null
+  libraryFileCount: number
+  libraryBytes: number
   /** Nexus's private control repository, holding every agent commit. */
   controlPath: string | null
   /** Commits Nexus holds that the project checkout does not. */
@@ -322,6 +326,8 @@ export interface ProjectRemovalInventory {
 export interface ProjectRemovalArchive {
   archivePath: string
   files: { name: string; rows: number; bytes: number }[]
+  /** Library files copied into `<archivePath>/library/`. */
+  libraryFileCount: number
 }
 
 /** What a completed purge actually deleted. */
@@ -331,4 +337,6 @@ export interface ProjectRemovalPurge {
   /** Directories Nexus could not delete; the removal completed regardless. */
   failedPaths: { path: string; reason: string }[]
   retainedBranches: string[]
+  /** Whether the project's Library folder was deleted. */
+  libraryDirRemoved: boolean
 }

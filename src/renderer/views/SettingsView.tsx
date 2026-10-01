@@ -8,7 +8,7 @@ import type {
   AIProvider,
   DatabaseStats
 } from '@shared/nexus-api'
-import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
+import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT, modelSupportsVision } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { ProjectRemovalWizard } from './settings/ProjectRemovalWizard'
 import {
@@ -536,6 +536,29 @@ export function SettingsView() {
                 />
               </div>
             </div>
+
+            <div className="nexus-settings-form-group">
+              <label htmlFor="ai-vision">Model can read images</label>
+              <select
+                id="ai-vision"
+                value={config.ai?.vision ?? 'auto'}
+                onChange={(e) =>
+                  void saveConfig({ ai: { vision: e.target.value as 'auto' | 'on' | 'off' } })
+                }
+              >
+                <option value="auto">
+                  Auto ({modelSupportsVision(config.ai?.model || '') ? 'yes' : 'no'} for this model)
+                </option>
+                <option value="on">Yes</option>
+                <option value="off">No</option>
+              </select>
+            </div>
+            <p className="nexus-settings-help-text">
+              Library images go to the AI provider when the model can read them. Otherwise, or if
+              the provider refuses an image, Nexus sends each image&apos;s title, summary and caption
+              instead and says so. Auto recognises Claude, GPT-4o, GPT-4.1, GPT-5, o3, o4 and Gemini
+              models, and treats any other model as unable to read images.
+            </p>
 
             <div className="nexus-settings-form-group nexus-settings-switch-group">
               <label>Scheduled Improvement Reviews</label>

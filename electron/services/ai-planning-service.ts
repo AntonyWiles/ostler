@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type {
+  AIDraftSource,
   AIDecisionDraft,
+  AILibraryGoalProposal,
   AIMasterPlanDraft,
   AIMilestoneAdvisory,
   AIMilestoneRecommendation,
@@ -24,6 +26,7 @@ import type {
 import {
   buildDecisionDraftUserPrompt,
   buildGoalBreakdownUserPrompt,
+  buildLibraryGoalProposalUserPrompt,
   buildKnowledgeRewriteUserPrompt,
   buildMasterPlanUserPrompt,
   buildMilestoneAdvisoryUserPrompt,
@@ -37,10 +40,25 @@ import {
   NEXUS_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT,
   NEXUS_AI_PLANNING_SYSTEM_PROMPT,
   NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
-  NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT
+  NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
+  visionEnabled
 } from '@shared/nexus-api'
-import { createProvider } from './ai-provider'
+import {
+  chatWithImageFallback,
+  createProvider,
+  type AIContentPart,
+  type AIProviderInterface
+} from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
+import {
+  contentWithImages,
+  draftAttachmentIds,
+  libraryContextHasContent,
+  libraryContextItemIds,
+  libraryImageParts,
+  librarySources,
+  type LibraryAiReader
+} from './library-ai-parts'
 import { getRuntimeApiKey } from './runtime-credentials'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 
@@ -112,16 +130,134 @@ export class AIPlanningService {
 
   constructor(
     dataDir: string,
-    private readonly getConfig: () => NexusConfig
+    private readonly getConfig: () => NexusConfig,
+    private readonly getLibrary: () => LibraryAiReader | null = () => null
   ) {
     this.storage = new AIStorageService(dataDir)
+  }
+
+  /**
+   * One planning request with the project library attached: the library's
+   * text after the prompt, its images after that, and the image fallback
+   * applied. Returns which library items fed it and any vision warning.
+   */
+  private async chatWithLibrary(
+    provider: AIProviderInterface,
+    projectId: string,
+    systemPrompt: string,
+    prompt: string,
+    options: { model: string; maxTokens: number; temperature: number },
+    selectedItemIds: string[] = []
+  ): Promise<{
+    response: string
+    sources: AIDraftSource[]
+    warning: string | null
+    /** Ids the context showed the model; the only ids a draft may attach. */
+    contextIds: Set<string>
+  }> {
+    const config = this.getConfig()
+    const library = this.getLibrary()
+    const context = library?.buildLibraryAiContext(projectId, { selectedItemIds }) ?? null
+    let content: string | AIContentPart[] = prompt
+    let sources: AIDraftSource[] = []
+    if (library && context && libraryContextHasContent(context)) {
+      content = contentWithImages(
+        `${prompt}\n\n${context.markdown}`,
+        libraryImageParts(library, projectId, context)
+      )
+      sources = librarySources(library, projectId, context)
+    }
+    let warning: string | null = null
+    let response = ''
+    for await (const chunk of chatWithImageFallback(
+      provider,
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content }
+      ],
+      { ...options, stream: true },
+      {
+        vision: visionEnabled(config.ai.vision, options.model),
+        onWarning: (message) => {
+          warning = message
+        }
+      }
+    )) {
+      response += chunk
+    }
+    return { response, sources, warning, contextIds: libraryContextItemIds(context) }
+  }
+
+  /** A drafted task's attachments, kept only when they pass `draftAttachmentIds`. */
+  private keepAttachments(projectId: string, contextIds: Set<string>, value: unknown): string[] {
+    return draftAttachmentIds(this.getLibrary(), projectId, contextIds, value)
+  }
+
+  /**
+   * "Plan work from these": proposes one goal from the selected library items.
+   * Nothing is stored or created; the human confirms the goal themselves.
+   */
+  async proposeGoalFromLibrary(
+    projectId: string,
+    projectName: string,
+    existingGoals: PlanningGoal[],
+    selectedItemIds: string[]
+  ): Promise<AILibraryGoalProposal> {
+    if (selectedItemIds.length === 0) throw new Error('Select at least one library item')
+    const config = this.getConfig()
+    const apiKey = getRuntimeApiKey(config)
+    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const model = config.ai.model || 'gpt-4o'
+    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { response, sources, warning } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      buildLibraryGoalProposalUserPrompt({
+        projectName,
+        existingGoals: existingGoals
+          .slice(0, 30)
+          .map((goal) => ({ title: goal.title, status: goal.status }))
+      }),
+      { model, maxTokens: Math.min(config.ai.maxTokens || 1024, 2048), temperature: 0.2 },
+      selectedItemIds
+    )
+    const json = response
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+    let parsed: Record<string, unknown>
+    try {
+      parsed = JSON.parse(json) as Record<string, unknown>
+    } catch {
+      throw new Error('AI goal proposal returned malformed JSON; try again')
+    }
+    const title = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 200) : ''
+    const outcome = typeof parsed.outcome === 'string' ? parsed.outcome.trim().slice(0, 2000) : ''
+    if (!title) throw new Error('AI goal proposal had no title; try again')
+    const warnings = Array.isArray(parsed.warnings)
+      ? parsed.warnings
+          .filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+          .slice(0, 5)
+          .map((entry) => entry.slice(0, 500))
+      : []
+    const proposal: AILibraryGoalProposal = {
+      projectId,
+      title,
+      outcome,
+      warnings: warning ? [warning, ...warnings] : warnings,
+      sources
+    }
+    assertDestinationProjectOutput({ title: proposal.title, outcome: proposal.outcome })
+    return proposal
   }
 
   async breakDownGoal(
     projectId: string,
     projectName: string,
     goal: PlanningGoal,
-    existingItems: PlanningWorkItem[]
+    existingItems: PlanningWorkItem[],
+    selectedItemIds: string[] = []
   ): Promise<AIPlanningDraft> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
@@ -142,21 +278,14 @@ export class AIPlanningService {
       }))
     }
     const prompt = buildGoalBreakdownUserPrompt(evidence)
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
-        { role: 'user', content: prompt }
-      ],
-      {
-        model: config.ai.model || 'gpt-4o',
-        maxTokens: config.ai.maxTokens || 4096,
-        temperature: 0.2,
-        stream: true
-      }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning, contextIds } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      prompt,
+      { model: config.ai.model || 'gpt-4o', maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
+      selectedItemIds
+    )
     const draft = this.parse(
       projectId,
       goal.id,
@@ -165,6 +294,11 @@ export class AIPlanningService {
       response
     )
     assertDestinationProjectOutput(draft.suggestions)
+    for (const suggestion of draft.suggestions) {
+      suggestion.attachments = this.keepAttachments(projectId, contextIds, suggestion.attachments)
+    }
+    draft.sources = sources
+    if (warning) draft.warnings = [warning, ...draft.warnings]
     this.storage.writePlanningDraft(draft)
     return draft
   }
@@ -181,7 +315,8 @@ export class AIPlanningService {
     projectId: string,
     projectName: string,
     evidence: Record<string, unknown>,
-    evidenceSummary: AINextTasksEvidenceSummary
+    evidenceSummary: AINextTasksEvidenceSummary,
+    selectedItemIds: string[] = []
   ): Promise<AINextTasksDraft> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
@@ -189,21 +324,14 @@ export class AIPlanningService {
     const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const prompt = buildNextTasksUserPrompt(projectName, evidence)
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
-        { role: 'user', content: prompt }
-      ],
-      {
-        model,
-        maxTokens: config.ai.maxTokens || 4096,
-        temperature: 0.2,
-        stream: true
-      }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning, contextIds } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      prompt,
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
+      selectedItemIds
+    )
     const draft = this.parseNextTasks(
       randomUUID(),
       projectId,
@@ -213,6 +341,11 @@ export class AIPlanningService {
       evidenceSummary
     )
     assertDestinationProjectOutput(draft.suggestions)
+    for (const suggestion of draft.suggestions) {
+      suggestion.attachments = this.keepAttachments(projectId, contextIds, suggestion.attachments)
+    }
+    draft.sources = sources
+    if (warning) draft.warnings = [warning, ...draft.warnings]
     this.storage.writeNextTasksDraft(draft)
     return draft
   }
@@ -227,7 +360,8 @@ export class AIPlanningService {
     projectName: string,
     milestoneId: string,
     milestoneName: string,
-    evidence: Record<string, unknown>
+    evidence: Record<string, unknown>,
+    selectedItemIds: string[] = []
   ): Promise<AIMilestoneAdvisory> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
@@ -235,21 +369,14 @@ export class AIPlanningService {
     const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const prompt = buildMilestoneAdvisoryUserPrompt(projectName, milestoneName, evidence)
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT },
-        { role: 'user', content: prompt }
-      ],
-      {
-        model,
-        maxTokens: config.ai.maxTokens || 4096,
-        temperature: 0.2,
-        stream: true
-      }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
+      prompt,
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
+      selectedItemIds
+    )
     const advisory = this.parseMilestoneAdvisory(
       projectId,
       milestoneId,
@@ -258,6 +385,8 @@ export class AIPlanningService {
       response,
       milestoneEvidenceFingerprint(evidence)
     )
+    advisory.sources = sources
+    if (warning) advisory.warnings = [warning, ...advisory.warnings]
     this.storage.writeMilestoneAdvisory(advisory)
     return advisory
   }
@@ -322,7 +451,8 @@ export class AIPlanningService {
   async generateProjectBrief(
     projectId: string,
     projectName: string,
-    evidence: Record<string, unknown>
+    evidence: Record<string, unknown>,
+    selectedItemIds: string[] = []
   ): Promise<AIProjectBrief> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
@@ -330,21 +460,14 @@ export class AIPlanningService {
     const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const prompt = buildProjectBriefUserPrompt(projectName, evidence)
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_COORDINATION_SYSTEM_PROMPT },
-        { role: 'user', content: prompt }
-      ],
-      {
-        model,
-        maxTokens: Math.max(config.ai.maxTokens || 0, 8192),
-        temperature: 0.2,
-        stream: true
-      }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_COORDINATION_SYSTEM_PROMPT,
+      prompt,
+      { model, maxTokens: Math.max(config.ai.maxTokens || 0, 8192), temperature: 0.2 },
+      selectedItemIds
+    )
     const json = extractJsonObject(response)
     let parsed: Record<string, unknown>
     try {
@@ -389,7 +512,8 @@ export class AIPlanningService {
       nextActions: nextActions.filter((action) => action.title && action.rationale),
       risks: this.stringList(parsed.risks, 5),
       assumptions: this.stringList(parsed.assumptions, 10),
-      warnings: this.stringList(parsed.warnings, 10)
+      warnings: [...(warning ? [warning] : []), ...this.stringList(parsed.warnings, 10)],
+      sources
     }
     assertDestinationProjectOutput({
       headline: brief.headline,
@@ -535,7 +659,8 @@ export class AIPlanningService {
     projectId: string,
     projectName: string,
     item: PlanningWorkItem,
-    existingItems: PlanningWorkItem[]
+    existingItems: PlanningWorkItem[],
+    selectedItemIds: string[] = []
   ): Promise<AIWorkItemImprovement> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
@@ -555,21 +680,14 @@ export class AIPlanningService {
         .slice(0, 50)
         .map((candidate) => candidate.title)
     })
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
-        { role: 'user', content: prompt }
-      ],
-      {
-        model,
-        maxTokens: config.ai.maxTokens || 4096,
-        temperature: 0.2,
-        stream: true
-      }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning, contextIds } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      prompt,
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
+      selectedItemIds
+    )
     const json = response
       .trim()
       .replace(/^```(?:json)?\s*/i, '')
@@ -605,7 +723,9 @@ export class AIPlanningService {
       acceptanceCriteria: this.stringList(parsed.acceptanceCriteria, 30),
       rationale: parsed.rationale.trim().slice(0, 1500),
       assumptions: this.stringList(parsed.assumptions, 10),
-      warnings: this.stringList(parsed.warnings, 10)
+      warnings: [...(warning ? [warning] : []), ...this.stringList(parsed.warnings, 10)],
+      sources,
+      attachments: this.keepAttachments(projectId, contextIds, parsed.attachments)
     }
     if (!draft.title || !draft.description) {
       throw new Error('AI returned an incomplete work item improvement')
@@ -673,7 +793,8 @@ export class AIPlanningService {
     projectId: string,
     projectName: string,
     goal: PlanningGoal,
-    existingItems: PlanningWorkItem[]
+    existingItems: PlanningWorkItem[],
+    selectedItemIds: string[] = []
   ): Promise<AIMasterPlanDraft> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
@@ -689,16 +810,14 @@ export class AIPlanningService {
         priority: item.priority
       }))
     }
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
-        { role: 'user', content: buildMasterPlanUserPrompt(evidence) }
-      ],
-      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      buildMasterPlanUserPrompt(evidence),
+      { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
+      selectedItemIds
+    )
     const draft = this.parseMasterPlan(
       randomUUID(),
       projectId,
@@ -708,6 +827,8 @@ export class AIPlanningService {
       response
     )
     assertDestinationProjectOutput({ summary: draft.summary, phases: draft.phases })
+    draft.sources = sources
+    if (warning) draft.warnings = [warning, ...draft.warnings]
     this.storage.writeMasterPlanDraft(draft)
     return draft
   }
@@ -743,8 +864,15 @@ export class AIPlanningService {
     approvedRules: string[],
     phase: { code: string; name: string; objective: string },
     alreadyPlanned: { code: string; title: string }[],
-    nodeBudget: number
-  ): Promise<{ code: string; name: string; tasks: AIPlanTaskNode[] }> {
+    nodeBudget: number,
+    selectedItemIds: string[] = []
+  ): Promise<{
+    code: string
+    name: string
+    tasks: AIPlanTaskNode[]
+    sources?: AIDraftSource[]
+    warning?: string
+  }> {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
     if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
@@ -757,21 +885,14 @@ export class AIPlanningService {
       phases: [phase],
       alreadyPlanned
     }
-    let response = ''
-    for await (const chunk of provider.chat(
-      [
-        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
-        { role: 'user', content: buildTaskSplitUserPrompt(evidence, nodeBudget) }
-      ],
-      {
-        model,
-        maxTokens: Math.max(config.ai.maxTokens || 0, 8192),
-        temperature: 0.2,
-        stream: true
-      }
-    )) {
-      response += chunk
-    }
+    const { response, sources, warning, contextIds } = await this.chatWithLibrary(
+      provider,
+      projectId,
+      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      buildTaskSplitUserPrompt(evidence, nodeBudget),
+      { model, maxTokens: Math.max(config.ai.maxTokens || 0, 8192), temperature: 0.2 },
+      selectedItemIds
+    )
     const parsed = this.parseTaskSplit(
       randomUUID(),
       projectId,
@@ -784,7 +905,12 @@ export class AIPlanningService {
     )
     const result = parsed.phases[0]
     assertDestinationProjectOutput({ phases: [{ code: result.code, name: result.name }] })
-    return result
+    const keepNodeAttachments = (node: AIPlanTaskNode): void => {
+      node.attachments = this.keepAttachments(projectId, contextIds, node.attachments)
+      node.subtasks.forEach(keepNodeAttachments)
+    }
+    result.tasks.forEach(keepNodeAttachments)
+    return { ...result, sources, ...(warning ? { warning } : {}) }
   }
 
   /** Assembles the completed per-phase results into one stored draft. */
@@ -806,7 +932,9 @@ export class AIPlanningService {
       generatedAt: new Date().toISOString(),
       provider: config.ai.provider,
       model: (config.ai.model || 'gpt-4o').slice(0, 200),
-      phases
+      phases,
+      // The split is planned from the same sources as its master plan.
+      sources: this.storage.readMasterPlanDraft(projectId, masterPlanDraftId)?.sources ?? []
     }
     assertDestinationProjectOutput({
       phases: draft.phases.map((phase) => ({ code: phase.code, name: phase.name }))
@@ -922,7 +1050,9 @@ export class AIPlanningService {
             acceptanceCriteria: acceptanceCriteria.map((entry) => entry.trim().slice(0, 500)),
             rationale:
               typeof item.rationale === 'string' ? item.rationale.trim().slice(0, 1000) : '',
-            evidence: evidence.map((entry) => entry.trim().slice(0, 500)).filter(Boolean)
+            evidence: evidence.map((entry) => entry.trim().slice(0, 500)).filter(Boolean),
+            // Raw ids; the caller keeps only those that pass draftAttachmentIds.
+            attachments: this.stringList(item.attachments, 20)
           }
         ]
       })
@@ -1028,7 +1158,9 @@ export class AIPlanningService {
             acceptanceCriteria: this.stringList(item.acceptanceCriteria, 20),
             rationale:
               typeof item.rationale === 'string' ? item.rationale.trim().slice(0, 1000) : '',
-            evidence: this.stringList(item.evidence, 10)
+            evidence: this.stringList(item.evidence, 10),
+            // Raw ids; the caller keeps only those that pass draftAttachmentIds.
+            attachments: this.stringList(item.attachments, 20)
           }
         ]
       })
@@ -1228,6 +1360,8 @@ export class AIPlanningService {
           priority,
           rationale: typeof raw.rationale === 'string' ? raw.rationale.trim().slice(0, 1000) : '',
           evidence: this.stringList(raw.evidence, 10),
+          // Raw ids; draftPhaseSplit keeps only those that pass draftAttachmentIds.
+          attachments: this.stringList(raw.attachments, 20),
           subtasks
         }
       ]

@@ -2,6 +2,7 @@ import { BrowserWindow } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
 import type {
   AIMessage,
+  AIMessageAttachment,
   AIConversation,
   NexusConfig,
   AIStreamChunk,
@@ -12,10 +13,22 @@ import {
   appendSessionTranscriptEvidence,
   buildProjectChatAddendum,
   NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT,
+  visionEnabled,
   type ProjectChatPlanningSnapshot
 } from '@shared/nexus-api'
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import { createProvider, listProviderModels } from './ai-provider'
+import {
+  chatWithImageFallback,
+  createProvider,
+  listProviderModels,
+  type AIChatMessage
+} from './ai-provider'
+import {
+  contentWithImages,
+  libraryContextHasContent,
+  libraryImageParts,
+  type LibraryAiReader
+} from './library-ai-parts'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
 import { getRuntimeApiKey } from './runtime-credentials'
@@ -33,7 +46,8 @@ export class AIService {
     private getConfig: () => NexusConfig,
     private database: EventDatabase,
     private mainWindow: BrowserWindow | null,
-    private getPlanningSnapshot?: (projectId: string) => ProjectChatPlanningSnapshot
+    private getPlanningSnapshot?: (projectId: string) => ProjectChatPlanningSnapshot,
+    private getLibrary: () => LibraryAiReader | null = () => null
   ) {
     this.contextBuilder = new AIContextBuilder()
   }
@@ -45,7 +59,8 @@ export class AIService {
   async sendMessage(
     conversationId: string,
     userMessage: string,
-    projectScope: string | null
+    projectScope: string | null,
+    selectedItemIds: string[] = []
   ): Promise<void> {
     // Held outside the try so a failure part-way through a reply can still
     // save what the model had already produced.
@@ -61,10 +76,24 @@ export class AIService {
         throw new Error('AI Provider or API Key not configured')
       }
 
+      // Only the project notes chat reads the library, and an attachment is
+      // stored by id and revision only: image data never enters the history.
+      const library = this.getLibrary()
+      const libraryProjectId = projectScope && conv.projectId === projectScope ? projectScope : null
+      const attachments: AIMessageAttachment[] = []
+      if (library && libraryProjectId) {
+        for (const id of selectedItemIds) {
+          const item = library.aiVisibleItem(libraryProjectId, id)
+          if (item && !attachments.some((entry) => entry.libraryItemId === item.id)) {
+            attachments.push({ libraryItemId: item.id, revision: item.revision })
+          }
+        }
+      }
       const userMsgObj: AIMessage = {
         role: 'user',
         content: userMessage,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        ...(attachments.length > 0 ? { attachments } : {})
       }
       conv.messages.push(userMsgObj)
       this.database.updateConversationMessages(conversationId, conv.messages)
@@ -125,27 +154,65 @@ export class AIService {
       // Only the project notes chat knows it is in Nexus and may propose
       // planning records. It goes last so it outranks a user-edited base prompt.
       const notesProject = projectScope && conv.projectId === projectScope ? filteredProjects[0] : null
+
+      // The library context for this turn. Attachments are selected newest
+      // first -- this message's, then earlier ones -- so the one builder
+      // re-attaches the most recent images up to its per-request cap and
+      // lists the older ones as text lines.
+      const libraryContext =
+        notesProject && library
+          ? library.buildLibraryAiContext(notesProject.id, {
+              selectedItemIds: [...conv.messages]
+                .reverse()
+                .flatMap((m) => (m.attachments ?? []).map((entry) => entry.libraryItemId))
+            })
+          : null
+      const useLibrary =
+        notesProject && library && libraryContext && libraryContextHasContent(libraryContext)
+          ? { library, context: libraryContext, projectId: notesProject.id }
+          : null
+
       if (notesProject && this.getPlanningSnapshot) {
         systemPrompt += `\n\n${buildProjectChatAddendum({
           projectName: notesProject.name,
-          planning: this.getPlanningSnapshot(notesProject.id)
+          planning: this.getPlanningSnapshot(notesProject.id),
+          library: useLibrary ? useLibrary.context.markdown : undefined
         })}`
       }
 
-      const messagesForAI = [
+      // Images go with the newest user message, after its text.
+      const imageParts = useLibrary
+        ? libraryImageParts(useLibrary.library, useLibrary.projectId, useLibrary.context)
+        : []
+      const lastUserIndex = conv.messages.map((m) => m.role).lastIndexOf('user')
+      const messagesForAI: AIChatMessage[] = [
         { role: 'system', content: systemPrompt },
-        ...conv.messages.map((m) => ({ role: m.role, content: m.content }))
+        ...conv.messages.map((m, index) => ({
+          role: m.role,
+          content: index === lastUserIndex ? contentWithImages(m.content, imageParts) : m.content
+        }))
       ]
 
-      const stream = provider.chat(messagesForAI, {
-        model,
-        // `??`, not `||`: a deliberate temperature of 0 is the setting people
-        // reach for when they want repeatable answers, and `||` silently
-        // turned it into 0.7.
-        maxTokens: config.ai.maxTokens ?? 4096,
-        temperature: config.ai.temperature ?? 0.7,
-        stream: true
-      })
+      let visionWarning: string | undefined
+      const stream = chatWithImageFallback(
+        provider,
+        messagesForAI,
+        {
+          model,
+          // `??`, not `||`: a deliberate temperature of 0 is the setting people
+          // reach for when they want repeatable answers, and `||` silently
+          // turned it into 0.7.
+          maxTokens: config.ai.maxTokens ?? 4096,
+          temperature: config.ai.temperature ?? 0.7,
+          stream: true
+        },
+        {
+          vision: visionEnabled(config.ai.vision, model),
+          onWarning: (warning) => {
+            visionWarning = warning
+          }
+        }
+      )
 
       const assistantMessage: AIMessage = {
         role: 'assistant',
@@ -170,11 +237,13 @@ export class AIService {
       this.database.updateConversationMessages(conversationId, conv.messages)
 
       if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-        this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
+        const doneChunk: AIStreamChunk = {
           conversationId,
           content: '',
-          done: true
-        })
+          done: true,
+          ...(visionWarning ? { warning: visionWarning } : {})
+        }
+        this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, doneChunk)
       }
     } catch (error) {
       console.error('AI Error:', error)

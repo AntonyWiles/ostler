@@ -1,13 +1,15 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  AIDraftSource,
   GitCommit,
   PlanningReadinessReport,
   PlanningWorkItem,
   PlanningWorkItemStatus,
   HarnessTask,
-  WatchedProject
+  WatchedProject,
+  WorkItemAttachment
 } from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
 import { EventDatabase } from './services/event-database'
@@ -43,6 +45,8 @@ import { registerHarnessHandlers } from './ipc/harness-handlers'
 import { registerAiHandlers } from './ipc/ai-handlers'
 import { registerPlanningHandlers } from './ipc/planning-handlers'
 import { registerPlanningWorkflowHandlers } from './ipc/planning-workflow-handlers'
+import { registerLibraryHandlers } from './ipc/library-handlers'
+import { LibraryService } from './services/library-service'
 import * as fs from 'fs'
 
 // ─── Globals ────────────────────────────────────────────────────────────────
@@ -78,6 +82,7 @@ let dispatcherService!: DispatcherService
 let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let aiPlanningService!: AIPlanningService
+let libraryService!: LibraryService
 let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('./services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
@@ -229,6 +234,7 @@ async function stopServices(): Promise<void> {
   harnessHttpServer.stop()
   automationHttpServer.stop()
   planningService.close()
+  libraryService.close()
   database.close()
 }
 
@@ -266,6 +272,7 @@ function registerHandlers(): void {
     configStore,
     database,
     planningService,
+    libraryService,
     taskReviewService,
     openCodeRunnerService,
     getMainWindow: () => mainWindow,
@@ -284,7 +291,9 @@ function registerHandlers(): void {
     getProject,
     queueWorkItemForHarness,
     formatPlanningAgentHandoff,
-    notifyHarnessState
+    notifyHarnessState,
+    recordWorkItemSources,
+    recordWorkItemAttachments
   })
 
   registerPlanningWorkflowHandlers({
@@ -293,8 +302,16 @@ function registerHandlers(): void {
     harnessService,
     planningService,
     getProject,
-    formatPlanningTaskDetails,
-    notifyHarnessState
+    formatPlanningTaskDetails: planningTaskDetails,
+    notifyHarnessState,
+    recordWorkItemSources,
+    recordWorkItemAttachments
+  })
+
+  registerLibraryHandlers({
+    libraryService,
+    getMainWindow: () => mainWindow,
+    getProject
   })
 
   registerSystemHandlers({ configStore, database })
@@ -423,6 +440,21 @@ function notifyHarnessSessionChanges(
   trackedHarnessSessions.set(project.id, current)
 }
 
+/** Records which library items an approved AI draft's work items came from. */
+function recordWorkItemSources(
+  projectId: string,
+  workItemIds: string[],
+  sources: AIDraftSource[] | undefined
+): void {
+  if (!sources || sources.length === 0 || workItemIds.length === 0) return
+  libraryService.recordDraftSources(projectId, workItemIds, sources)
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId,
+    field: 'library',
+    data: null
+  })
+}
+
 function notifyHarnessState(project: WatchedProject): void {
   harnessService.refreshReport(project)
   mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -441,7 +473,54 @@ function queueWorkItemForHarness(
   workItemId: string,
   options: { allowUnmetDependencies?: boolean } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
-  return queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, options)
+  return queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, {
+    ...options,
+    attachments: agentAttachmentsFor(project.id, workItemId)
+  })
+}
+
+/** A work item's agent-visible library attachments; none when the Library cannot say. */
+function agentAttachmentsFor(projectId: string, workItemId: string): WorkItemAttachment[] {
+  try {
+    return libraryService.agentAttachments(projectId, workItemId).given
+  } catch (error) {
+    console.error(`Failed to read attachments for work item ${workItemId}:`, error)
+    return []
+  }
+}
+
+/** `formatPlanningTaskDetails` with the work item's attachments: what every queued task is copied from. */
+function planningTaskDetails(item: PlanningWorkItem): string {
+  return formatPlanningTaskDetails(item, agentAttachmentsFor(item.projectId, item.id))
+}
+
+/**
+ * A work item is the one source of what its agent is asked to do. Its queued
+ * task holds a copy (the agent's prompt is built from it), so every edit to
+ * the item or its attachments re-copies it while no agent holds the task yet.
+ */
+function syncPendingWorkItemTaskText(item: PlanningWorkItem): void {
+  if (!item.linkedHarnessTaskId) return
+  harnessService.syncPendingTaskText(
+    getProject(item.projectId),
+    item.linkedHarnessTaskId,
+    item.title,
+    planningTaskDetails(item)
+  )
+}
+
+/** Records the attachments an approved AI draft proposed, as `nexus-ai`. */
+function recordWorkItemAttachments(
+  projectId: string,
+  entries: { workItemId: string; itemIds: string[] | undefined }[]
+): void {
+  if (!entries.some((entry) => entry.itemIds && entry.itemIds.length > 0)) return
+  libraryService.recordDraftAttachments(projectId, entries)
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId,
+    field: 'library',
+    data: null
+  })
 }
 
 function formatPlanningAgentHandoff(
@@ -488,6 +567,44 @@ async function syncProjectGitHistory(project: WatchedProject): Promise<void> {
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
+// Library images reach the sandboxed renderer through this scheme. It must be
+// registered before the app is ready; the handler is installed in whenReady.
+// Not `standard`: standard schemes lowercase the host, which holds a project id.
+const LIBRARY_SCHEME = 'nexus-library'
+protocol.registerSchemesAsPrivileged([
+  { scheme: LIBRARY_SCHEME, privileges: { secure: true, supportFetchAPI: true, stream: true } }
+])
+
+/**
+ * `nexus-library://<projectId>/<itemId>/(file|thumb)`. The URL carries ids
+ * only; the project must be registered, and LibraryService resolves the file.
+ * Anything else is a 404.
+ */
+async function handleLibraryRequest(request: Request): Promise<Response> {
+  const notFound = () => new Response('Not found', { status: 404 })
+  try {
+    const rest = request.url.slice(`${LIBRARY_SCHEME}://`.length).split(/[?#]/)[0]
+    const parts = rest.split('/').filter(Boolean).map((part) => decodeURIComponent(part))
+    if (parts.length !== 3) return notFound()
+    const [projectId, itemId, which] = parts
+    if (which !== 'file' && which !== 'thumb') return notFound()
+    const project = getProject(projectId)
+    const stored = libraryService.storedFile(project.id, itemId, which)
+    if (!stored) return notFound()
+    const bytes = await fs.promises.readFile(stored.path)
+    return new Response(new Uint8Array(bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': stored.mimeType,
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff'
+      }
+    })
+  } catch {
+    return notFound()
+  }
+}
+
 app.whenReady().then(async () => {
   dataDir = process.env.NEXUS_USER_DATA || app.getPath('userData')
   fs.mkdirSync(dataDir, { recursive: true })
@@ -499,7 +616,14 @@ app.whenReady().then(async () => {
   planningService = new PlanningService(databasePath, () =>
     configStore.getProjects().map((project) => project.id)
   )
-  aiPlanningService = new AIPlanningService(dataDir, () => configStore.get())
+  aiPlanningService = new AIPlanningService(
+    dataDir,
+    () => configStore.get(),
+    () => libraryService ?? null
+  )
+  // After PlanningService: the library's link tables reference planning_work_items.
+  libraryService = new LibraryService(databasePath, dataDir)
+  protocol.handle(LIBRARY_SCHEME, handleLibraryRequest)
   taskSplitJobService = new TaskSplitJobService({
     aiPlanningService,
     emitProgress: (job) => {
@@ -523,17 +647,11 @@ app.whenReady().then(async () => {
       return false
     }
   })
-  // A work item is the one source of what its agent is asked to do. Its queued
-  // task holds a copy (the agent's prompt is built from it), so every edit
-  // re-copies it while no agent holds the task yet.
-  planningService.setWorkItemChangedListener((item) => {
-    if (!item.linkedHarnessTaskId) return
-    harnessService.syncPendingTaskText(
-      getProject(item.projectId),
-      item.linkedHarnessTaskId,
-      item.title,
-      formatPlanningTaskDetails(item)
-    )
+  planningService.setWorkItemChangedListener(syncPendingWorkItemTaskText)
+  // The attachments are part of that text, so the same sync runs when they change.
+  libraryService.setAttachmentsChangedListener((projectId, workItemId) => {
+    const item = planningService.getWorkItem(workItemId)
+    if (item.projectId === projectId) syncPendingWorkItemTaskText(item)
   })
   // The queue's own watcher: every claim path asks planning how many
   // dependencies a queued task is still waiting on, so work can be queued long
@@ -570,7 +688,8 @@ app.whenReady().then(async () => {
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,
     () => configStore.get(),
-    dataDir
+    dataDir,
+    { taskAttachments: libraryService }
   )
   dispatcherService = new DispatcherService(
     harnessService,
@@ -690,6 +809,15 @@ app.whenReady().then(async () => {
       get: (projectId) => configStore.getProjectAutoDispatchConfig(projectId),
       update: (projectId, updates) =>
         configStore.updateProjectAutoDispatchConfig(projectId, updates)
+    },
+    {
+      service: libraryService,
+      notify: (project) =>
+        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+          projectId: project.id,
+          field: 'library',
+          data: null
+        })
     }
   )
 

@@ -1,5 +1,6 @@
 import type { AIProvider } from './ai-types'
 import type { HarnessTask } from './harness-types'
+import type { AIDraftSource } from './library-types'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
 
@@ -338,9 +339,16 @@ export interface AIPlanningSuggestion {
   acceptanceCriteria: string[]
   rationale: string
   evidence: string[]
+  /**
+   * Library item ids Nexus AI proposes to attach for this task's agent, taken
+   * from the context it was given and checked through `aiVisibleItem`.
+   */
+  attachments?: string[]
 }
 
 export interface AIPlanningDraft {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   projectId: string
@@ -360,6 +368,8 @@ export interface AIPlanningSuggestionApproval {
   description: string
   priority: PlanningPriority
   acceptanceCriteria: string[]
+  /** The suggestion's proposed attachments the human left ticked. */
+  attachments?: string[]
 }
 
 /** Counts of the bounded Nexus database records supplied to an AI next-task draft. */
@@ -375,6 +385,8 @@ export interface AINextTasksEvidenceSummary {
 
 /** A persisted, read-only AI proposal. Nothing is added to planning until human approval. */
 export interface AINextTasksDraft {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   draftId: string
@@ -398,6 +410,8 @@ export interface AINextTaskApproval {
   acceptanceCriteria: string[]
   milestoneId: string | null
   status: 'backlog' | 'ready'
+  /** The suggestion's proposed attachments the human left ticked. */
+  attachments?: string[]
 }
 
 export interface AIProjectBriefAction {
@@ -415,6 +429,8 @@ export interface AIProjectBriefAction {
 }
 
 export interface AIProjectBrief {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   projectId: string
@@ -453,7 +469,22 @@ export interface PlanningBlockerWithWorkItem extends PlanningBlocker {
   workItemCode: string
 }
 
+/**
+ * "Plan work from these": a goal Nexus AI proposed from library items. Never
+ * stored; the human edits it and the goal exists only once they confirm.
+ */
+export interface AILibraryGoalProposal {
+  projectId: string
+  title: string
+  outcome: string
+  warnings: string[]
+  /** Library items, at their revisions, that fed this proposal. */
+  sources: AIDraftSource[]
+}
+
 export interface AIMasterPlanDraft {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   draftId: string
@@ -493,10 +524,14 @@ export interface AIPlanTaskNode {
   priority: PlanningPriority
   rationale: string
   evidence: string[]
+  /** Library item ids proposed for this task's agent; see AIPlanningSuggestion.attachments. */
+  attachments?: string[]
   subtasks: AIPlanTaskNode[]
 }
 
 export interface AITaskSplitDraft {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   draftId: string
@@ -521,6 +556,8 @@ export interface AITaskSplitNodeApproval {
   outOfScope: string[]
   reliesOn: string[]
   priority: PlanningPriority
+  /** The node's proposed attachments the human left ticked. */
+  attachments?: string[]
 }
 
 export interface AITaskSplitApproval {
@@ -581,6 +618,8 @@ export interface TaskStatusReviewDraft {
 }
 
 export interface AIWorkItemImprovement {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   projectId: string
@@ -595,6 +634,8 @@ export interface AIWorkItemImprovement {
   rationale: string
   assumptions: string[]
   warnings: string[]
+  /** Library item ids proposed for this work item's agent; see AIPlanningSuggestion.attachments. */
+  attachments?: string[]
 }
 
 // ─── AI Task Review ─────────────────────────────────────────────────────────
@@ -635,6 +676,8 @@ export interface TaskReview {
  * without spending a call on every render.
  */
 export interface AIMilestoneAdvisory {
+  /** Library items, at their revisions, that fed this draft. */
+  sources?: AIDraftSource[]
   schemaVersion: 1
   promptVersion: 1
   projectId: string

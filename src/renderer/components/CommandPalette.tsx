@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { useDismissable } from '../hooks/useDismissable'
 import './CommandPalette.css'
@@ -50,6 +50,9 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [workItems, setWorkItems] = useState<Array<{ item: PlanningWorkItem; project: string }>>([])
+  const [libraryItems, setLibraryItems] = useState<Array<{ item: LibraryItem; project: string }>>(
+    []
+  )
   const inputRef = useRef<HTMLInputElement>(null)
   const activeRef = useRef<HTMLLIElement>(null)
 
@@ -78,6 +81,14 @@ export function CommandPalette() {
     ).then((batches) => {
       if (!cancelled) setWorkItems(batches.flat())
     })
+    void Promise.all(
+      projects.map(async (project) => {
+        const result = await window.nexusAPI.listLibraryItems(project.id, {})
+        return result.ok ? result.value.map((item) => ({ item, project: project.name })) : []
+      })
+    ).then((batches) => {
+      if (!cancelled) setLibraryItems(batches.flat())
+    })
     return () => {
       cancelled = true
     }
@@ -105,6 +116,18 @@ export function CommandPalette() {
         run: go(`/project/${project.id}`)
       })),
       ...projects.map((project) => ({
+        id: `library:${project.id}`,
+        group: 'Library',
+        label: `Library: ${project.name}`,
+        run: go(`/project/${project.id}?tab=library`)
+      })),
+      ...projects.map((project) => ({
+        id: `note:${project.id}`,
+        group: 'Library',
+        label: `New note in ${project.name}`,
+        run: go(`/project/${project.id}?tab=library&new=note`)
+      })),
+      ...projects.map((project) => ({
         id: `plan:${project.id}`,
         group: 'Plan',
         label: `Plan ${project.name}`,
@@ -128,15 +151,25 @@ export function CommandPalette() {
         label: item.title,
         hint: `${project} · ${item.status}`,
         run: go(`/?project=${item.projectId}&item=${item.id}`)
+      })),
+      ...libraryItems.map(({ item, project }) => ({
+        id: `library-item:${item.id}`,
+        group: 'Library items',
+        label: item.title,
+        hint: `${project} · ${item.kind}${item.summary ? ` · ${item.summary}` : ''}`,
+        run: go(`/project/${item.projectId}?tab=library&item=${item.id}`)
       }))
     ]
-  }, [projects, workItems, navigate])
+  }, [projects, workItems, libraryItems, navigate])
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    // No query: skip the work items, which would otherwise bury the navigation
-    // commands under every task in every project.
-    if (!needle) return commands.filter((command) => command.group !== 'Work items').slice(0, 40)
+    // No query: skip work items and library items, which would otherwise bury
+    // the navigation commands under every record in every project.
+    if (!needle)
+      return commands
+        .filter((command) => command.group !== 'Work items' && command.group !== 'Library items')
+        .slice(0, 40)
     return commands
       .filter((command) =>
         `${command.label} ${command.hint ?? ''}`.toLowerCase().includes(needle)
@@ -175,7 +208,7 @@ export function CommandPalette() {
         <input
           ref={inputRef}
           className="nexus-palette-input"
-          placeholder="Go to a project, view, setting or work item…"
+          placeholder="Go to a project, view, setting, work item or library item…"
           aria-label="Command palette search"
           value={query}
           onChange={(event) => {

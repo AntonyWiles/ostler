@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import { extractProposals, stripProposalBlocks } from '@shared/nexus-api'
-import type { AIConversation, AIMessage } from '@shared/nexus-api'
+import type { AIConversation, AIMessage, LibraryItem } from '@shared/nexus-api'
 import { useConfig } from '../hooks/useConfig'
+import { libraryFileUrl } from '../views/project-detail/library/libraryUi'
+import { LibraryAttachPicker } from './LibraryAttachPicker'
 import { useStickToBottom } from '../hooks/useStickToBottom'
 import { isChatSendShortcut } from '../utils/chatSendKey'
 import {
@@ -31,6 +33,11 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   const [error, setError] = useState<string | null>(null)
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [tracked, setTracked] = useState<TrackedPlanning>(EMPTY_TRACKED_PLANNING)
+  const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([])
+  const [attachedIds, setAttachedIds] = useState<string[]>([])
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [visionWarning, setVisionWarning] = useState<string | null>(null)
+  const [libraryNotice, setLibraryNotice] = useState<string | null>(null)
   const {
     ref: messagesPaneRef,
     onScroll: onMessagesScroll,
@@ -61,6 +68,22 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   useEffect(() => {
     void loadTracked()
   }, [loadTracked])
+
+  // Archived items too, so chips on older messages still show their title.
+  const loadLibrary = useCallback(async () => {
+    const result = await window.nexusAPI.listLibraryItems(projectId, { includeArchived: true })
+    if (result.ok) setLibraryItems(result.value)
+  }, [projectId])
+
+  useEffect(() => {
+    void loadLibrary()
+    setAttachedIds([])
+  }, [loadLibrary])
+
+  const libraryById = useMemo(
+    () => new Map(libraryItems.map((item) => [item.id, item])),
+    [libraryItems]
+  )
 
   const loadConversations = useCallback(async () => {
     const result = await window.nexusAPI.getConversations()
@@ -94,6 +117,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
       if (!conversation || chunk.conversationId !== conversation.id) return
       if (chunk.done) {
         setStreaming(false)
+        setVisionWarning(chunk.warning ?? null)
         void loadConversations()
         return
       }
@@ -148,19 +172,71 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   const send = async () => {
     const text = input.trim()
     if (!text || !conversation || streaming) return
+    const selectedItemIds = attachedIds
     setInput('')
+    setAttachedIds([])
+    setPickerOpen(false)
     setError(null)
     setSavedPath(null)
+    setVisionWarning(null)
+    setLibraryNotice(null)
     setStreaming(true)
     // Sending is an explicit "I am back": follow the reply even if the reader
     // had scrolled up to re-read something.
     followMessages()
-    setMessages((previous) => [...previous, { role: 'user', content: text, timestamp: Date.now() }])
-    const result = await window.nexusAPI.sendMessage(conversation.id, text, projectId)
+    // Shown at once; the stored message (reloaded when the reply finishes)
+    // carries the revisions main actually attached.
+    const attachments = selectedItemIds.flatMap((id) => {
+      const item = libraryById.get(id)
+      return item ? [{ libraryItemId: item.id, revision: item.revision }] : []
+    })
+    setMessages((previous) => [
+      ...previous,
+      {
+        role: 'user',
+        content: text,
+        timestamp: Date.now(),
+        ...(attachments.length > 0 ? { attachments } : {})
+      }
+    ])
+    const result = await window.nexusAPI.sendMessage(
+      conversation.id,
+      text,
+      projectId,
+      selectedItemIds
+    )
     if (!result.ok) {
       setError(result.error)
       setStreaming(false)
     }
+  }
+
+  const toggleAttached = (item: LibraryItem) => {
+    setAttachedIds((previous) =>
+      previous.includes(item.id)
+        ? previous.filter((id) => id !== item.id)
+        : [...previous, item.id]
+    )
+  }
+
+  // A human click: the reply becomes a note, human-only like every new note.
+  const saveToLibrary = async (message: AIMessage) => {
+    const body = stripProposalBlocks(message.content).trim()
+    if (!body) return
+    setError(null)
+    setLibraryNotice(null)
+    const firstLine = body
+      .split('\n')
+      .map((line) => line.replace(/^#+\s*|[*_`]/g, '').trim())
+      .find(Boolean)
+    const title = (firstLine || `${projectName} chat note`).slice(0, 120)
+    const result = await window.nexusAPI.createLibraryItem(projectId, { kind: 'note', title, body })
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    setLibraryNotice(`Saved to Library as the note "${result.value.title}".`)
+    void loadLibrary()
   }
 
   const saveLatestStatus = async () => {
@@ -263,6 +339,25 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                   ) : (
                     message.content
                   )}
+                  {message.attachments && message.attachments.length > 0 && (
+                    <ul className="nexus-chat-attachments" aria-label="Attached from Library">
+                      {message.attachments.map((attachment) => {
+                        const item = libraryById.get(attachment.libraryItemId)
+                        return (
+                          <li
+                            key={attachment.libraryItemId}
+                            className="nexus-chat-attachment-chip"
+                            title={item ? `${item.title} (revision ${attachment.revision})` : 'Removed from the library'}
+                          >
+                            {item?.file?.hasThumbnail && (
+                              <img src={libraryFileUrl(item, 'thumb')} alt="" />
+                            )}
+                            <span>{item?.title ?? 'Removed item'}</span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                   {proposals.length > 0 && (
                     <ProposalCards
                       projectId={projectId}
@@ -271,6 +366,17 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                       onAdded={() => void loadTracked()}
                     />
                   )}
+                  {isAssistant && !(streaming && index === messages.length - 1) && (
+                    <div className="nexus-project-notes-chat-message-actions">
+                      <button
+                        type="button"
+                        onClick={() => void saveToLibrary(message)}
+                        title="Save this reply to the Library as a human-only note"
+                      >
+                        Save to Library
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )
@@ -278,10 +384,54 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
           {streaming && <p className="nexus-project-notes-chat-thinking">Nexus is writing…</p>}
         </div>
         {error && <p className="nexus-project-notes-chat-error">{error}</p>}
+        {visionWarning && <p className="nexus-project-notes-chat-warning">{visionWarning}</p>}
+        {libraryNotice && <p className="nexus-project-notes-chat-saved">{libraryNotice}</p>}
+        {attachedIds.length > 0 && (
+          <ul className="nexus-chat-attachments pending" aria-label="Attached to the next message">
+            {attachedIds.map((id) => {
+              const item = libraryById.get(id)
+              return (
+                <li key={id} className="nexus-chat-attachment-chip">
+                  {item?.file?.hasThumbnail && <img src={libraryFileUrl(item, 'thumb')} alt="" />}
+                  <span>{item?.title ?? id}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item?.title ?? 'attachment'}`}
+                    onClick={() => setAttachedIds((previous) => previous.filter((entry) => entry !== id))}
+                  >
+                    ×
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
         {savedPath && (
           <p className="nexus-project-notes-chat-saved">Saved outside the project: {savedPath}</p>
         )}
         <div className="nexus-project-notes-chat-input">
+          <div className="nexus-project-notes-chat-attach">
+            <button
+              type="button"
+              onClick={() => {
+                if (!pickerOpen) void loadLibrary()
+                setPickerOpen((open) => !open)
+              }}
+              disabled={!conversation || streaming}
+              aria-expanded={pickerOpen}
+              title="Attach library items to your next message"
+            >
+              Attach from Library{attachedIds.length > 0 ? ` (${attachedIds.length})` : ''}
+            </button>
+            {pickerOpen && (
+              <LibraryAttachPicker
+                items={libraryItems}
+                selectedIds={attachedIds}
+                onToggle={toggleAttached}
+                onClose={() => setPickerOpen(false)}
+              />
+            )}
+          </div>
           <textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}

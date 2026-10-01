@@ -1,3 +1,4 @@
+import type { LibraryAttachedBy, LibraryItemKind } from './library-types'
 import type { PlanningPriority } from './planning-types'
 
 // ─── Harness Types ──────────────────────────────────────────────────────────
@@ -289,6 +290,17 @@ export interface HarnessSession {
   provenance: HarnessSessionProvenance
   /** Present only when `provenance === 'embedded'`. */
   embeddedRuntime?: HarnessEmbeddedRuntime
+  /** Library items copied into an embedded session's attachments folder at start. */
+  attachmentsGiven?: HarnessAttachmentGiven[]
+}
+
+/** One library attachment as an embedded session was given it. */
+export interface HarnessAttachmentGiven {
+  libraryItemId: string
+  kind: LibraryItemKind
+  title: string
+  revision: number
+  attachedBy: LibraryAttachedBy
 }
 
 export interface HarnessQuestion {

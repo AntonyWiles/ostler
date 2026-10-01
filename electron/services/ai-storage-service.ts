@@ -12,6 +12,28 @@ import type {
   TaskReview,
   TaskStatusReviewDraft
 } from '@shared/nexus-api'
+import { canonicalRoot, ensureDirectory, resolveWithinRoot, validateProjectId } from './storage-paths'
+
+/**
+ * Every per-project directory AIStorageService writes, as
+ * `<dataDir>/ai/<name>/<projectId>`. Project removal inventories and purges
+ * exactly this list; `ensureDirectory` below only accepts names from it.
+ */
+export const AI_STORAGE_DIRECTORIES = [
+  'project-notes',
+  'planning-drafts',
+  'next-task-drafts',
+  'milestone-advisories',
+  'project-briefs',
+  'work-item-drafts',
+  'decision-drafts',
+  'master-plan-drafts',
+  'task-split-drafts',
+  'task-status-review-drafts',
+  'task-reviews'
+] as const
+
+export type AIStorageDirectory = (typeof AI_STORAGE_DIRECTORIES)[number]
 
 /**
  * The only filesystem writer available to the built-in AI feature.
@@ -24,8 +46,7 @@ export class AIStorageService {
   private readonly root: string
 
   constructor(dataDir: string) {
-    fs.mkdirSync(dataDir, { recursive: true })
-    this.root = fs.realpathSync.native(dataDir)
+    this.root = canonicalRoot(dataDir)
   }
 
   appendProjectStatusNote(projectId: string, content: string): string {
@@ -347,9 +368,7 @@ export class AIStorageService {
   }
 
   private validateProjectId(projectId: string): void {
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(projectId)) {
-      throw new Error('Invalid project identifier for AI storage')
-    }
+    validateProjectId(projectId)
   }
 
   private validateDraftId(draftId: string): void {
@@ -360,40 +379,12 @@ export class AIStorageService {
     }
   }
 
-  private ensureDirectory(...segments: string[]): string {
-    let current = this.root
-    for (const segment of segments) {
-      current = this.resolveWithinRoot(current, segment)
-      fs.mkdirSync(current, { recursive: true })
-      const stat = fs.lstatSync(current)
-      if (!stat.isDirectory() || stat.isSymbolicLink()) {
-        throw new Error('AI storage directory must not be a symbolic link')
-      }
-      if (!this.isWithinCanonicalRoot(fs.realpathSync.native(current))) {
-        throw new Error('AI storage path escapes Nexus user data')
-      }
-    }
-    return current
+  /** Typed to the shared list, so a directory written here is one removal also covers. */
+  private ensureDirectory(area: 'ai', name: AIStorageDirectory, projectId: string): string {
+    return ensureDirectory(this.root, [area, name, projectId])
   }
 
   private resolveWithinRoot(parent: string, child: string): string {
-    if (
-      !child ||
-      child === '.' ||
-      child === '..' ||
-      path.isAbsolute(child) ||
-      /[\\/]/.test(child)
-    ) {
-      throw new Error('Invalid AI storage path segment')
-    }
-    const resolved = path.resolve(parent, child)
-    if (!this.isWithinCanonicalRoot(resolved)) {
-      throw new Error('AI storage path escapes Nexus user data')
-    }
-    return resolved
-  }
-
-  private isWithinCanonicalRoot(candidate: string): boolean {
-    return candidate === this.root || candidate.startsWith(this.root + path.sep)
+    return resolveWithinRoot(this.root, parent, child)
   }
 }

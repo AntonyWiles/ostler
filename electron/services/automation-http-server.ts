@@ -1,8 +1,16 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
-import { appendFileSync, mkdirSync } from 'fs'
+import { appendFileSync, createReadStream, mkdirSync, statSync } from 'fs'
 import { join } from 'path'
 import type {
+  CreateLibraryItemInput,
   CreatePlanningGoalInput,
+  LibraryAiAccess,
+  LibraryItem,
+  LibraryItemKind,
+  LibraryQuery,
+  UpdateLibraryItemInput,
+  WorkItemAttachment,
+  WorkItemSource,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   PlanningPriority,
@@ -19,7 +27,9 @@ import type {
   SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
+import { LIBRARY_MAX_FILE_BYTES, LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
+import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
@@ -413,6 +423,117 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/library',
+    description:
+      "List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true.",
+    response: '{ ok: true, value: Array<LibraryItem & { humanOnly }> }'
+  },
+  {
+    method: 'GET',
+    path: '/library/:itemId',
+    description:
+      'One library item with its readable text (markdown body, or text extracted from a document) and the work items it is a source of.',
+    response: '{ ok: true, value: LibraryItem & { humanOnly, text, sourceOf } }'
+  },
+  {
+    method: 'GET',
+    path: '/library/:itemId/file',
+    description: 'The stored original of an image or document, as raw bytes with its content type.',
+    response: 'The file bytes, or 404 { ok: false } when the item has no stored file.'
+  },
+  {
+    method: 'POST',
+    path: '/library',
+    description:
+      'Create a brief, guide, note or link. Briefs and guides default to aiAccess "always", links to "when-selected", notes to "human-only". isPrimaryBrief: true makes a brief the primary brief.',
+    request:
+      'JSON body: { kind: "brief" | "guide" | "note" | "link", title, summary?, body?, url? (links), aiAccess?, tags?, isPrimaryBrief? }.',
+    response: '{ ok: true, value: LibraryItem & { humanOnly } }',
+    exampleBody: {
+      kind: 'brief',
+      title: 'Design brief',
+      summary: 'Purpose, audience and look of the app',
+      body: '## Purpose\n...',
+      isPrimaryBrief: true
+    }
+  },
+  {
+    method: 'POST',
+    path: '/library/upload',
+    description:
+      'Import an image (png, jpg, webp, gif, svg) or document (pdf, md, txt, other files stored as-is), capped at 25 MB. Uploading a file the project already holds returns that item with duplicateOf set. Set its summary afterwards with PATCH.',
+    request: 'JSON body: { fileName, mimeType, base64 }.',
+    response: '{ ok: true, value: { item: LibraryItem & { humanOnly }, duplicateOf? } }',
+    exampleBody: { fileName: 'home-screen.png', mimeType: 'image/png', base64: '<base64>' }
+  },
+  {
+    method: 'PATCH',
+    path: '/library/:itemId',
+    description:
+      'Edit an item. Changing title, summary or body creates a new revision, which flags work items written from the older one. isPrimaryBrief: true/false sets or clears the primary brief.',
+    request: 'JSON body with any of { title, summary, body, url, aiAccess, tags, isPrimaryBrief }.',
+    response: '{ ok: true, value: LibraryItem & { humanOnly } }',
+    exampleBody: { summary: 'Match this layout and spacing', aiAccess: 'when-selected' }
+  },
+  {
+    method: 'POST',
+    path: '/library/:itemId/archive',
+    description: 'Archive an item. Archived items are hidden from Nexus AI.',
+    request: 'No body.',
+    response: '{ ok: true, value: LibraryItem & { humanOnly } }'
+  },
+  {
+    method: 'DELETE',
+    path: '/library/:itemId',
+    description:
+      'Delete an item permanently, with its revisions, stored files and work item links.',
+    response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/sources',
+    description:
+      'The library items a work item was written from, with the revision recorded at link time, the current revision, and changedSince.',
+    response: '{ ok: true, value: Array<WorkItemSource> }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/sources',
+    description:
+      'Record a library item as a source of a work item, at its current revision (re-adding refreshes the revision). Sources are a record for the human; they do not change what the agent is asked to do.',
+    request: 'JSON body: { itemId }.',
+    response: '{ ok: true, value: Array<WorkItemSource> }',
+    exampleBody: { itemId: '<library-item-id>' }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/sources/:itemId',
+    description: 'Remove a library item from a work item’s sources.',
+    response: '{ ok: true, value: Array<WorkItemSource> }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/attachments',
+    description:
+      "The library items attached for a work item's agent, with who attached each (human, nexus-ai or automation), the revision at attach time, the current revision, and changedSince.",
+    response: '{ ok: true, value: Array<WorkItemAttachment> }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/attachments',
+    description: `Attach a library item for the work item's agent, recorded as attachedBy "automation" (re-attaching refreshes the revision). Only live items Nexus AI may read can be attached: human-only and archived items are refused, and a work item carries at most ${LIBRARY_MAX_TASK_ATTACHMENTS}. The task text lists attachments, and embedded sessions get read-only copies of the files; external harness agents do not.`,
+    request: 'JSON body: { itemId }.',
+    response: '{ ok: true, value: Array<WorkItemAttachment> }',
+    exampleBody: { itemId: '<library-item-id>' }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/attachments/:itemId',
+    description: "Remove a library item from a work item's agent attachments.",
+    response: '{ ok: true, value: Array<WorkItemAttachment> }'
+  },
+  {
+    method: 'GET',
     path: '/blockers',
     description: 'List every open blocker for the project, newest-reported last.',
     response: '{ ok: true, value: PlanningBlockerWithWorkItem[] }'
@@ -476,6 +597,11 @@ export class AutomationHttpServer {
     private readonly autoDispatch?: {
       get(projectId: string): ProjectAutoDispatchConfig
       update(projectId: string, updates: Partial<ProjectAutoDispatchConfig>): ProjectAutoDispatchConfig
+    },
+    private readonly library?: {
+      service: LibraryService
+      /** Pushes ON_PROJECT_STATE_CHANGE with field 'library'. */
+      notify(project: WatchedProject): void
     }
   ) {}
 
@@ -536,10 +662,21 @@ export class AutomationHttpServer {
       })
     }
     try {
-      const body = await readJsonRecord(req)
       const resource = parts[2]
       const id = parts[3]
       const action = parts[4]
+      // Uploads carry base64 (4/3 of the 25 MB file cap); everything else stays small.
+      const isUpload = req.method === 'POST' && resource === 'library' && id === 'upload'
+      const body = await readJsonRecord(
+        req,
+        isUpload ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024 : undefined
+      )
+      if (
+        resource === 'library' ||
+        (resource === 'work-items' && (action === 'sources' || action === 'attachments'))
+      ) {
+        return await this.handleLibrary(req, res, project, parts, body)
+      }
       if (resource === 'auto-dispatch' && !id && !action) {
         if (!this.autoDispatch) throw new Error('Auto-dispatch settings unavailable')
         if (req.method === 'GET') {
@@ -586,7 +723,8 @@ export class AutomationHttpServer {
           value = (
             workItemId
               ? queueWorkItemForHarness(this.planning, this.harness, project, workItemId, {
-                  allowUnmetDependencies: true
+                  allowUnmetDependencies: true,
+                  attachments: this.agentAttachmentsFor(project.id, workItemId)
                 })
               : queueNewTask(this.planning, this.harness, project, {
                   title: body.title as string,
@@ -854,6 +992,159 @@ export class AutomationHttpServer {
     }
   }
 
+  /** A work item's agent-visible attachments for its task text; queueing reports any bad id itself. */
+  private agentAttachmentsFor(projectId: string, workItemId: string): WorkItemAttachment[] {
+    try {
+      return this.library?.service.agentAttachments(projectId, workItemId).given ?? []
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * Library and work item source routes. The automation token acts for the
+   * human, so human-only items are listed too, each marked `humanOnly`. Nothing
+   * here reaches the harness API.
+   */
+  private async handleLibrary(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): Promise<void> {
+    if (!this.library) throw new Error('Library API unavailable')
+    const library = this.library.service
+    const [, , resource, id, action, extra] = parts
+    const route = `/${parts.slice(2).join('/')}`
+    const mutated = (value: unknown): void => {
+      this.recordMutation(project, route, `automation-api ${(req.method ?? '').toLowerCase()} ${resource}`)
+      this.library!.notify(project)
+      respondJson(res, 200, { ok: true, value })
+    }
+
+    if (resource === 'work-items' && action === 'attachments') {
+      if (!id) throw new Error('Work item id is required')
+      if (req.method === 'GET' && !extra) {
+        return respondJson(res, 200, {
+          ok: true,
+          value: library.listWorkItemAttachments(project.id, id).map(markSource)
+        })
+      }
+      if (req.method === 'POST' && !extra) {
+        const itemId = typeof body.itemId === 'string' ? body.itemId : ''
+        if (!itemId) throw new Error('itemId is required')
+        return mutated(
+          library.attachToWorkItem(project.id, id, itemId, 'automation').map(markSource)
+        )
+      }
+      if (req.method === 'DELETE' && extra && parts.length === 6) {
+        return mutated(library.detachFromWorkItem(project.id, id, extra).map(markSource))
+      }
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    }
+
+    if (resource === 'work-items') {
+      if (!id) throw new Error('Work item id is required')
+      if (req.method === 'GET' && !extra) {
+        return respondJson(res, 200, {
+          ok: true,
+          value: library.listWorkItemSources(project.id, id).map(markSource)
+        })
+      }
+      if (req.method === 'POST' && !extra) {
+        const itemId = typeof body.itemId === 'string' ? body.itemId : ''
+        if (!itemId) throw new Error('itemId is required')
+        return mutated(library.addWorkItemSource(project.id, id, itemId).map(markSource))
+      }
+      if (req.method === 'DELETE' && extra && parts.length === 6) {
+        return mutated(library.removeWorkItemSource(project.id, id, extra).map(markSource))
+      }
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    }
+
+    if (req.method === 'GET' && !id) {
+      const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+      const query: LibraryQuery = {}
+      const kind = params.get('kind')
+      if (kind) query.kind = kind as LibraryItemKind
+      const access = params.get('access')
+      if (access) query.access = access as LibraryAiAccess
+      const tag = params.get('tag')
+      if (tag) query.tag = tag
+      const search = params.get('search')
+      if (search) query.search = search
+      if (params.get('includeArchived') === 'true') query.includeArchived = true
+      return respondJson(res, 200, {
+        ok: true,
+        value: library.listItems(project.id, query).map(markLibraryItem)
+      })
+    }
+    if (req.method === 'GET' && id && !action) {
+      const item = library.getItem(project.id, id)
+      return respondJson(res, 200, {
+        ok: true,
+        value: {
+          ...markLibraryItem(item),
+          text: library.getItemText(project.id, id),
+          sourceOf: library.listItemWorkItems(project.id, id)
+        }
+      })
+    }
+    if (req.method === 'GET' && id && action === 'file' && parts.length === 5) {
+      const stored = library.storedFile(project.id, id, 'file')
+      if (!stored) {
+        return respondJson(res, 404, { ok: false, error: 'This library item has no stored file' })
+      }
+      const size = statSync(stored.path).size
+      res.writeHead(200, { 'Content-Type': stored.mimeType, 'Content-Length': size })
+      await new Promise<void>((resolve, reject) => {
+        const stream = createReadStream(stored.path)
+        stream.on('error', reject)
+        stream.on('end', () => resolve())
+        stream.pipe(res)
+      })
+      return
+    }
+    if (req.method === 'POST' && id === 'upload' && !action) {
+      const fileName = typeof body.fileName === 'string' ? body.fileName : ''
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType : ''
+      const base64 = typeof body.base64 === 'string' ? body.base64 : ''
+      if (!fileName || !base64) throw new Error('fileName and base64 are required')
+      const bytes = new Uint8Array(Buffer.from(base64, 'base64'))
+      if (bytes.byteLength > LIBRARY_MAX_FILE_BYTES) {
+        throw new Error(`Files are limited to ${LIBRARY_MAX_FILE_BYTES / 1024 / 1024} MB`)
+      }
+      const [result] = await library.importFiles(project.id, [{ fileName, mimeType, bytes }])
+      return mutated({ ...result, item: markLibraryItem(result.item) })
+    }
+    if (req.method === 'POST' && !id) {
+      const item = library.createItem(project.id, body as unknown as CreateLibraryItemInput)
+      return mutated(markLibraryItem(item))
+    }
+    if (req.method === 'PATCH' && id && !action) {
+      const updates: UpdateLibraryItemInput = {}
+      for (const key of ['title', 'summary', 'body', 'url', 'aiAccess', 'tags'] as const) {
+        if (body[key] !== undefined) (updates as Record<string, unknown>)[key] = body[key]
+      }
+      let item = library.getItem(project.id, id)
+      if (Object.keys(updates).length > 0) item = library.updateItem(project.id, id, updates)
+      if (typeof body.isPrimaryBrief === 'boolean' && body.isPrimaryBrief !== item.isPrimaryBrief) {
+        library.setPrimaryBrief(project.id, body.isPrimaryBrief ? id : null)
+        item = library.getItem(project.id, id)
+      }
+      return mutated(markLibraryItem(item))
+    }
+    if (req.method === 'POST' && id && action === 'archive' && parts.length === 5) {
+      return mutated(markLibraryItem(library.archiveItem(project.id, id)))
+    }
+    if (req.method === 'DELETE' && id && !action) {
+      library.deleteItem(project.id, id)
+      return mutated({ id, deleted: true })
+    }
+    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+  }
+
   private async getStatus(project: WatchedProject): Promise<AutomationStatus> {
     if (!this.harness) throw new Error('Harness API unavailable')
     if (!this.planning) throw new Error('Planning API unavailable')
@@ -950,6 +1241,17 @@ export class AutomationHttpServer {
       /* audit failure must not break the API */
     }
   }
+}
+
+/** A library item as the automation API returns it: human-only items are marked. */
+function markLibraryItem(item: LibraryItem): LibraryItem & { humanOnly: boolean } {
+  return { ...item, humanOnly: item.aiAccess === 'human-only' }
+}
+
+function markSource<T extends WorkItemSource | WorkItemAttachment>(
+  source: T
+): T & { item: LibraryItem & { humanOnly: boolean } } {
+  return { ...source, item: markLibraryItem(source.item) }
 }
 
 function countStatuses<T extends { status: string }, S extends string>(

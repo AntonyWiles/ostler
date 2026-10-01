@@ -3,7 +3,8 @@ import type {
   HarnessTask,
   PlanningPriority,
   PlanningWorkItem,
-  WatchedProject
+  WatchedProject,
+  WorkItemAttachment
 } from '@shared/nexus-api'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { HarnessService } from './harness-service'
@@ -19,7 +20,11 @@ export function queueWorkItemForHarness(
   harness: HarnessService,
   project: WatchedProject,
   workItemId: string,
-  options: { allowUnmetDependencies?: boolean } = {}
+  options: {
+    allowUnmetDependencies?: boolean
+    /** The work item's agent-visible attachments, listed in the task text. */
+    attachments?: WorkItemAttachment[]
+  } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   const sourceItem = planning.getWorkItem(workItemId)
   if (sourceItem.projectId !== project.id)
@@ -33,7 +38,9 @@ export function queueWorkItemForHarness(
       acceptanceCriteria: sourceItem.acceptanceCriteria
     })
   }
-  const workItem = planning.prepareHarnessHandoff(project.id, workItemId, options)
+  const workItem = planning.prepareHarnessHandoff(project.id, workItemId, {
+    allowUnmetDependencies: options.allowUnmetDependencies
+  })
   const taskId = workItem.linkedHarnessTaskId
   if (!taskId) throw new Error('Planning work item handoff reservation failed')
   const existing = harness.getState(project).taskQueue.find((task) => task.id === taskId)
@@ -45,7 +52,7 @@ export function queueWorkItemForHarness(
     : harness.addTask(
         project,
         workItem.title,
-        formatPlanningTaskDetails(workItem),
+        formatPlanningTaskDetails(workItem, options.attachments),
         taskId,
         workItem.priority,
         workItem.id,
@@ -79,7 +86,15 @@ export function queueNewTask(
   return queueWorkItemForHarness(planning, harness, project, item.id)
 }
 
-export function formatPlanningTaskDetails(item: PlanningWorkItem): string {
+/**
+ * The one place a work item's task text is built. `attachments` are the work
+ * item's agent-visible library attachments (`LibraryService.agentAttachments`);
+ * the files themselves reach embedded sessions only, through the runner.
+ */
+export function formatPlanningTaskDetails(
+  item: PlanningWorkItem,
+  attachments: WorkItemAttachment[] = []
+): string {
   const sections = [item.description]
   if (item.acceptanceCriteria.length > 0) {
     sections.push(
@@ -87,6 +102,15 @@ export function formatPlanningTaskDetails(item: PlanningWorkItem): string {
     )
   }
   if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
+  if (attachments.length > 0) {
+    const lines = attachments.map(({ item: attached }) => {
+      const summary = attached.summary.replace(/\s+/g, ' ').trim()
+      return `- ${attached.kind}: "${attached.title}" (library id ${attached.id})${summary ? ` -- ${summary}` : ''}`
+    })
+    sections.push(
+      `Attachments:\n${lines.join('\n')}\nEmbedded sessions can open these read-only; paths are in NEXUS_TASK_ATTACHMENTS.md.`
+    )
+  }
   sections.push(`Nexus planning work item: ${item.id}`)
   return sections.filter(Boolean).join('\n\n')
 }

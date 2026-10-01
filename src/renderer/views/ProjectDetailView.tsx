@@ -6,6 +6,7 @@ import { ProjectDetailTabsNav } from './project-detail/ProjectDetailTabsNav'
 import { ProjectDetailHeader } from './project-detail/ProjectDetailHeader'
 import { OverviewPanel, OverviewRightColumn } from './project-detail/OverviewPanel'
 import { CodePanel } from './project-detail/CodePanel'
+import { LibraryPanel } from './project-detail/library/LibraryPanel'
 import './ProjectDetailView.css'
 
 /**
@@ -42,19 +43,35 @@ export function ProjectDetailView() {
 
   const activeTab = useMemo<ProjectDetailTab>(() => {
     const requested = searchParams.get('tab')
-    if (requested === 'overview' || requested === 'code') return requested
+    if (requested === 'overview' || requested === 'code' || requested === 'library')
+      return requested
     if (requested === null) {
       // No tab in the URL yet -- reopen whichever tab was last used for this
       // project instead of always defaulting to Code.
       try {
         const remembered = id && localStorage.getItem(`nexus.lastTab.${id}`)
-        if (remembered === 'overview' || remembered === 'code') return remembered
+        if (remembered === 'overview' || remembered === 'code' || remembered === 'library')
+          return remembered
       } catch {
         // localStorage unavailable -- fall through to the default below
       }
     }
     return 'code'
   }, [searchParams, id])
+
+  // ?new= is consumed once: the Library opened its editor on mount, so drop it
+  // from the URL to keep a later tab switch from starting another new item.
+  useEffect(() => {
+    if (activeTab !== 'library' || !searchParams.get('new')) return
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('new')
+        return next
+      },
+      { replace: true }
+    )
+  }, [activeTab, searchParams, setSearchParams])
 
   const selectTab = (tab: ProjectDetailTab) => {
     try {
@@ -192,6 +209,17 @@ export function ProjectDetailView() {
           </>
         )}
 
+        {activeTab === 'library' && (
+          <div className="nexus-project-detail-column">
+            <LibraryPanel
+              key={id}
+              projectId={id!}
+              initialItemId={searchParams.get('item')}
+              initialNewKind={libraryNewKind(searchParams.get('new'))}
+            />
+          </div>
+        )}
+
         {activeTab === 'code' && (
           <div className="nexus-project-detail-column">
             <CodePanel
@@ -206,4 +234,9 @@ export function ProjectDetailView() {
       </div>
     </div>
   )
+}
+
+/** `?new=` on the Library tab: which written kind to start, if any. */
+function libraryNewKind(value: string | null): 'brief' | 'guide' | 'note' | null {
+  return value === 'brief' || value === 'guide' || value === 'note' ? value : null
 }

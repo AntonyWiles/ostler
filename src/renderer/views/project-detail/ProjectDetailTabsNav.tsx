@@ -3,6 +3,7 @@ import { ProjectDetailTab } from './types'
 
 const TABS: Array<{ id: ProjectDetailTab; label: string }> = [
   { id: 'code', label: 'Code' },
+  { id: 'library', label: 'Library' },
   { id: 'overview', label: 'Overview' }
 ]
 
@@ -12,7 +13,7 @@ interface ProjectDetailTabsNavProps {
 }
 
 /**
- * Two tabs with self-explanatory labels. The heading and blurb this used to
+ * Tabs with self-explanatory labels. The heading and blurb this used to
  * render below the nav only restated the selected tab's name.
  */
 export function ProjectDetailTabsNav({ activeTab, selectTab }: ProjectDetailTabsNavProps) {

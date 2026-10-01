@@ -184,7 +184,8 @@ export class PlanningWorkflowService {
     projectId: string,
     milestoneId: string | null,
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
-    idempotencyKey: string
+    idempotencyKey: string,
+    planRules: string[] = []
   ): PlanningWorkItem[] {
     if (!Array.isArray(phases) || phases.length === 0 || phases.length > 8) {
       throw new Error('An agent plan must contain between one and eight phases')
@@ -265,4 +266,28 @@ export class PlanningWorkflowService {
     if (value.trim().length > maximum) throw new Error(`${label} is too long`)
     return value.trim()
   }
+}
+
+/**
+ * The work item description for one approved plan node. It is the single
+ * source of what the agent is asked to do (formatPlanningTaskDetails carries
+ * it unchanged), so the node's constraints and out-of-scope list and the
+ * approved master plan's rules travel with it. Empty sections are omitted.
+ */
+export function agentPlanTaskDescription(node: AIPlanTaskNode, planRules: string[] = []): string {
+  const list = (heading: string, entries: string[] | undefined): string => {
+    const lines = (Array.isArray(entries) ? entries : [])
+      .map((entry) => String(entry).trim())
+      .filter(Boolean)
+    return lines.length > 0 ? `${heading}:\n${lines.map((line) => `- ${line}`).join('\n')}` : ''
+  }
+  return [
+    (node.context ?? '').trim(),
+    (node.task ?? '').trim(),
+    list('Constraints', node.constraints),
+    list('Out of scope', node.outOfScope),
+    list('Plan rules', planRules)
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }

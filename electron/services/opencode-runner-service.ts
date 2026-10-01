@@ -43,6 +43,13 @@ import {
   generateNexusCompleteTaskToolTs,
   generateNexusAgentInstructionsMd
 } from './opencode/nexus-plugin-template'
+import {
+  TASK_ATTACHMENTS_FILE,
+  generateTaskAttachmentsMd,
+  materializeTaskAttachments,
+  taskAttachmentsDir,
+  type TaskAttachmentReader
+} from './opencode/task-attachments'
 
 /**
  * Phase 2 (H2) embedded-session runner: owns the lifecycle of one opencode
@@ -255,6 +262,11 @@ export interface OpenCodeRunnerDeps {
   sendMessageTimeoutMs: number
   /** Maximum tool calls allowed within any rolling 60-second window before stopping session for human review. */
   maxToolCallsPerMinute?: number
+  /**
+   * The Library, for copying a task's work item attachments into the slot's
+   * runtime home. Without it a session simply starts with none.
+   */
+  taskAttachments?: TaskAttachmentReader
   /**
    * Lifetime tool-call ceiling for one embedded session, independent of the
    * per-minute rate. A weak model can grind well under the rate limit forever
@@ -1404,7 +1416,8 @@ export class OpenCodeRunnerService {
         bridgePort,
         bridgeSecret,
         session.id,
-        project.id
+        project.id,
+        taskAttachmentsDir(runtimeHome)
       )
       writeFileSync(pluginFile, pluginContent, 'utf8')
 
@@ -1450,9 +1463,44 @@ export class OpenCodeRunnerService {
         'utf8'
       )
 
+      // The task's library attachments: read-only copies in the runtime home
+      // (never the worktree), indexed by their own instructions file. Their
+      // content stays out of the task prompt and the standing instructions.
+      // Its own try: a failure here must never cost the session its opencode.json.
+      const instructions = [instructionsFile.replace(/\\/g, '/')]
+      try {
+        const attachmentsIndexFile = path.join(configDir, TASK_ATTACHMENTS_FILE)
+        rmSync(attachmentsIndexFile, { force: true })
+        const delivered = this.deps.taskAttachments
+          ? materializeTaskAttachments(
+              this.deps.taskAttachments,
+              project.id,
+              task.planningWorkItemId,
+              runtimeHome,
+              (message) => this.log(`${session.id}: ${message}`)
+            )
+          : []
+        if (delivered.length > 0) {
+          writeFileSync(attachmentsIndexFile, generateTaskAttachmentsMd(delivered), 'utf8')
+          instructions.push(attachmentsIndexFile.replace(/\\/g, '/'))
+          this.harnessService.recordAttachmentsGiven(
+            project,
+            session.id,
+            delivered.map((entry) => entry.given)
+          )
+          this.log(
+            `${session.id}: gave ${delivered.length} attachment(s): ${delivered
+              .map((entry) => `${entry.given.libraryItemId} r${entry.given.revision}`)
+              .join(', ')}`
+          )
+        }
+      } catch (error) {
+        this.log(`${session.id}: warning: no attachments given: ${String(error)}`)
+      }
+
       const opencodeConfig: Record<string, unknown> = {
         plugin: [pluginFile.replace(/\\/g, '/')],
-        instructions: [instructionsFile.replace(/\\/g, '/')]
+        instructions
       }
       if (target.providerID === CUSTOM_PROVIDER_ID && config.ai.baseUrl) {
         opencodeConfig.provider = buildCustomProviderConfig(config.ai.baseUrl, target.modelID)

@@ -10,6 +10,7 @@ import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { RejectWorkForm } from './RejectWorkForm'
+import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
 
 interface SessionReviewModalProps {
   id: string
@@ -50,6 +51,25 @@ export function SessionReviewModal({
   const [rejectOpen, setRejectOpen] = useState(false)
   const [confirmingStop, setConfirmingStop] = useState(false)
   const [confirmingForceEnd, setConfirmingForceEnd] = useState(false)
+
+  // Current revisions of the attachments this session was given, for "changed since".
+  const [currentRevisions, setCurrentRevisions] = useState<Record<string, number | null>>({})
+  useEffect(() => {
+    const given = s.attachmentsGiven ?? []
+    if (given.length === 0) return
+    let live = true
+    void Promise.all(
+      given.map(async (entry) => {
+        const result = await window.nexusAPI.getLibraryItem(id, entry.libraryItemId)
+        return [entry.libraryItemId, result.ok ? result.value.revision : null] as const
+      })
+    ).then((pairs) => {
+      if (live) setCurrentRevisions(Object.fromEntries(pairs))
+    })
+    return () => {
+      live = false
+    }
+  }, [id, s.id, s.attachmentsGiven])
 
   const fetchDiff = async () => {
     setDiffLoading(true)
@@ -187,6 +207,34 @@ export function SessionReviewModal({
             )}
           </span>
         </div>
+
+        {s.attachmentsGiven && s.attachmentsGiven.length > 0 && (
+          <div className="nexus-session-attachments-given">
+            <strong>Attachments given</strong>
+            <ul>
+              {s.attachmentsGiven.map((entry) => {
+                const current = currentRevisions[entry.libraryItemId]
+                return (
+                  <li key={entry.libraryItemId}>
+                    <span>{entry.title}</span>
+                    <span className="nexus-session-attachment-meta">
+                      {' '}
+                      r{entry.revision} · attached by {ATTACHED_BY_LABEL[entry.attachedBy]}
+                    </span>
+                    {typeof current === 'number' && current > entry.revision && (
+                      <span className="badge badge-warning">
+                        changed since (now r{current})
+                      </span>
+                    )}
+                    {current === null && (
+                      <span className="nexus-session-attachment-meta"> · since deleted</span>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
 
         <div className="nexus-harness-session-actions">
           <button

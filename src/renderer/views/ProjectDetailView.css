@@ -169,14 +169,16 @@
 }
 
 .nexus-project-detail-grid--agents,
-.nexus-project-detail-grid--code {
+.nexus-project-detail-grid--code,
+.nexus-project-detail-grid--library {
   grid-template-columns: minmax(0, 1fr);
   /* Let the code workspace take the remaining height of the view. */
   flex: 1;
   min-height: 0;
 }
 
-.nexus-project-detail-grid--code .nexus-project-detail-column {
+.nexus-project-detail-grid--code .nexus-project-detail-column,
+.nexus-project-detail-grid--library .nexus-project-detail-column {
   min-height: 0;
   height: 100%;
 }
@@ -2629,4 +2631,22 @@
 
 .nexus-project-summary small strong {
   color: var(--warning, #d29922);
+}
+
+/* ─── Overview: project brief card ──────────────────────────────────────── */
+
+.nexus-project-brief-preview {
+  max-height: 12em;
+  overflow: hidden;
+  font-size: var(--font-sm);
+}
+
+.nexus-project-brief-preview :first-child {
+  margin-top: 0;
+}
+
+.nexus-project-ai-context-line {
+  margin: calc(var(--space-2) * -1) 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
 }

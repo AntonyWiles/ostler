@@ -15,12 +15,18 @@ import {
   type PlanTaskTreeEdits
 } from './PlanTaskTree'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { LibrarySourcesStep } from './LibrarySourcesStep'
 
-type WizardStep = 'master-plan' | 'splitting' | 'task-split' | 'done'
+type WizardStep = 'sources' | 'master-plan' | 'splitting' | 'task-split' | 'done'
 
 export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   const goal = ws.agentPlanGoal
-  const [step, setStep] = useState<WizardStep>('master-plan')
+  const [step, setStep] = useState<WizardStep>('sources')
+  // Library items chosen for this plan (Always items are added by main).
+  const [sourceIds, setSourceIds] = useState<string[]>(ws.agentPlanSourceIds)
+  useEffect(() => {
+    setSourceIds(ws.agentPlanSourceIds)
+  }, [goal?.id, ws.agentPlanSourceIds])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -88,7 +94,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   if (!goal) return null
 
   const reset = () => {
-    setStep('master-plan')
+    setStep('sources')
     setMasterPlan(null)
     setJob(null)
     setTaskSplit(null)
@@ -106,7 +112,11 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.generateAIMasterPlan(goal.projectId, goal.id)
+      const result = await window.nexusAPI.generateAIMasterPlan(
+        goal.projectId,
+        goal.id,
+        sourceIds
+      )
       assertResult(result)
       setMasterPlan(result.value)
       setSummary(result.value.summary)
@@ -140,7 +150,8 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       const startResult = await window.nexusAPI.startAITaskSplit(
         goal.projectId,
         goal.id,
-        masterPlan.draftId
+        masterPlan.draftId,
+        sourceIds
       )
       assertResult(startResult)
       setJob(startResult.value)
@@ -216,7 +227,8 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
           acceptanceCriteria: node.acceptanceCriteria,
           outOfScope: node.outOfScope,
           reliesOn: node.reliesOn,
-          priority: edit.priority
+          priority: edit.priority,
+          attachments: edit.attachments
         }
       })
       const result = await window.nexusAPI.createAgentPlanTasks(
@@ -252,7 +264,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         <header>
           <div>
             <span className="nexus-planning-eyebrow">
-              AGENT PLAN &amp; SPLIT · STEP {stepNumber(step)} / 4
+              AGENT PLAN &amp; SPLIT · STEP {stepNumber(step)} / 5
             </span>
             <h2 id="agent-plan-wizard-title">Agent plan for “{goal.title}”</h2>
           </div>
@@ -266,6 +278,15 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             <div className="nexus-planning-error" role="alert">
               {error}
             </div>
+          )}
+
+          {step === 'sources' && (
+            <LibrarySourcesStep
+              projectId={goal.projectId}
+              selectedIds={sourceIds}
+              onChange={setSourceIds}
+              disabled={busy}
+            />
           )}
 
           {step === 'master-plan' && !masterPlan && (
@@ -382,6 +403,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 relies-on reference to an unchecked task is dropped automatically.
               </p>
               <PlanTaskTree
+                projectId={goal.projectId}
                 phases={taskSplit.phases}
                 edits={edits}
                 onToggle={toggleNode}
@@ -411,6 +433,21 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         </div>
 
         <footer>
+          {step === 'sources' && (
+            <>
+              <button className="btn btn-secondary" onClick={close} disabled={busy}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" onClick={() => setStep('master-plan')}>
+                Next: master plan
+              </button>
+            </>
+          )}
+          {step === 'master-plan' && !masterPlan && (
+            <button className="btn btn-secondary" onClick={() => setStep('sources')} disabled={busy}>
+              Back to sources
+            </button>
+          )}
           {step === 'master-plan' && masterPlan && (
             <>
               <button className="btn btn-secondary" onClick={close} disabled={busy}>
@@ -465,8 +502,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
 }
 
 function stepNumber(step: WizardStep): number {
-  if (step === 'master-plan') return 1
-  if (step === 'splitting') return 2
-  if (step === 'task-split') return 3
-  return 4
+  if (step === 'sources') return 1
+  if (step === 'master-plan') return 2
+  if (step === 'splitting') return 3
+  if (step === 'task-split') return 4
+  return 5
 }

@@ -1,8 +1,14 @@
+import { useEffect, useState } from 'react'
 import type { PlanningPriority } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { ProposedAttachments } from '../../components/ProposedAttachments'
 
 export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
+  // Per suggestion index, the proposed attachments the human left ticked.
+  const [attachments, setAttachments] = useState<Record<number, string[]>>({})
+  const draftKey = ws.aiDraft?.generatedAt
+  useEffect(() => setAttachments({}), [draftKey])
   if (!ws.aiDraft) return null
   const aiDraft = ws.aiDraft
   return (
@@ -113,6 +119,13 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                   {suggestion.evidence.length > 0 && (
                     <small>Evidence: {suggestion.evidence.join(' · ')}</small>
                   )}
+                  <ProposedAttachments
+                    projectId={aiDraft.projectId}
+                    proposed={suggestion.attachments}
+                    selected={attachments[index] ?? suggestion.attachments ?? []}
+                    disabled={ws.busy}
+                    onChange={(ids) => setAttachments((current) => ({ ...current, [index]: ids }))}
+                  />
                 </span>
               </label>
             ))}
@@ -132,7 +145,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
           </button>
           <button
             className="btn btn-primary"
-            onClick={() => void ws.addAiSuggestions()}
+            onClick={() => void ws.addAiSuggestions(attachments)}
             disabled={ws.busy || ws.selectedSuggestions.length === 0}
           >
             {ws.busy ? 'Adding…' : `Add ${ws.selectedSuggestions.length} to backlog`}
