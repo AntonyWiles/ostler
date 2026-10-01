@@ -34,12 +34,15 @@ const base = (items: PlanningWorkItem[]): ReadinessEvidence => ({
 })
 
 describe('milestone readiness', () => {
-  it('passes a clean milestone', () =>
-    expect(
-      buildReadinessReport('m', base([item('a', ['done'])])).checks.every(
-        (check) => check.state === 'pass'
-      )
-    ).toBe(true))
+  it('passes a clean milestone only once its linked work is done', () => {
+    const finished = buildReadinessReport('m', base([item('a', ['done'], 'done')]))
+    expect(finished.checks.every((check) => check.state === 'pass')).toBe(true)
+    expect(finished.verdict).toBe('ready')
+    // The same milestone with its work not started used to pass identically.
+    const unstarted = buildReadinessReport('m', base([item('a', ['done'])]))
+    expect(unstarted.checks.find((check) => check.id === 'linked-work')?.state).toBe('fail')
+    expect(unstarted.verdict).toBe('not-ready')
+  })
   it('fails incomplete criteria and blocked work', () => {
     const report = buildReadinessReport('m', base([item('a', [], 'blocked'), item('b', ['done'])]))
     expect(report.checks.find((check) => check.id === 'acceptance-criteria')?.state).toBe('fail')
@@ -54,6 +57,7 @@ describe('milestone readiness', () => {
       signOffs: [{ id: 's', label: 'Approve', completed: false }]
     })
     expect(report.checks.map((check) => check.state)).toEqual([
+      'warning',
       'pass',
       'pass',
       'warning',
@@ -71,6 +75,9 @@ describe('milestone readiness', () => {
       blockedTimeMs: 0,
       completedAt: null
     })
-    expect(buildReadinessReport('m', evidence).checks[1].state).toBe('fail')
+    expect(
+      buildReadinessReport('m', evidence).checks.find((check) => check.id === 'blocked-or-stale')
+        ?.state
+    ).toBe('fail')
   })
 })

@@ -44,7 +44,7 @@ describe('planning metrics', () => {
   it('computes lead, cycle, queue and blocked time exactly', () => {
     expect(metricsForItem(item, history, 30_000)).toEqual({
       leadTimeMs: 20_000,
-      cycleTimeMs: 15_000,
+      cycleTimeMs: 10_000,
       queueAgeMs: 0,
       blockedTimeMs: 3_000,
       completedAt: 20_000
@@ -55,13 +55,13 @@ describe('planning metrics', () => {
     const result = aggregateMetrics([item, open], [...history], 30_000)
     expect(result.completedCount).toBe(1)
     expect(result.averageLeadTimeMs).toBe(20_000)
-    expect(result.averageCycleTimeMs).toBe(15_000)
+    expect(result.averageCycleTimeMs).toBe(10_000)
     expect(result.averageQueueAgeMs).toBe(10_000)
     expect(result.totalBlockedTimeMs).toBe(3_000)
     expect(result.throughput[0].count).toBe(1)
   })
 
-  it('uses the first ready/active transition and accumulates repeated blocked visits', () => {
+  it('falls back to first ready when never active; sums repeated blocked visits', () => {
     const repeated = { ...item, id: 'c', createdAt: 1_000 }
     const repeatedHistory: PlanningStatusTransition[] = [
       { workItemId: 'c', from: null, to: 'backlog', at: 1_000 },

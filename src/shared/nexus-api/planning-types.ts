@@ -35,6 +35,7 @@ export interface PlanningAggregateMetrics {
 export type PlanningReadinessState = 'pass' | 'fail' | 'warning'
 export interface PlanningReadinessCheck {
   id:
+    | 'linked-work'
     | 'acceptance-criteria'
     | 'blocked-or-stale'
     | 'workspace-review'
@@ -54,6 +55,12 @@ export interface PlanningHumanSignOff {
 export interface PlanningReadinessReport {
   milestoneId: string
   generatedAt: number
+  /**
+   * The report's answer, so a reader does not have to fold six checks into one:
+   * `ready` only when every check passes, `not-ready` when any fails,
+   * `attention` when nothing fails but something still wants a human.
+   */
+  verdict: 'ready' | 'attention' | 'not-ready'
   checks: PlanningReadinessCheck[]
   signOffs: PlanningHumanSignOff[]
 }

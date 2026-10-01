@@ -521,6 +521,11 @@ export class HarnessService {
 
   /** Emergency override: marks a stuck session done regardless of who owns it. */
   /** Copies merged agent work into the human checkout as a new branch only. */
+  /** Merged agent work the user's checkout does not have yet; null when unknown. */
+  async unexportedControlCommits(project: WatchedProject): Promise<number | null> {
+    return gitWorktree.readUnexportedControlCommits(this.ctx, project)
+  }
+
   async exportControlToCheckout(project: WatchedProject): Promise<HarnessControlExport> {
     return gitWorktree.exportControlToCheckout(this.ctx, project)
   }

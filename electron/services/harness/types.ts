@@ -66,6 +66,8 @@ export interface HumanCheckoutFreshness {
   commit: string
   dirty: boolean
   relationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged'
+  /** Commits on Nexus control that the human's checked-out branch does not have: merged agent work not yet exported. */
+  controlAhead: number
   agentStartAllowed: boolean
   agentStartMessage: string | null
 }

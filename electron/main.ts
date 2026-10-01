@@ -620,6 +620,7 @@ app.whenReady().then(async () => {
         project.path,
         configStore.get().git.maxCommitsToFetch
       )
+      const unexportedCommits = await harnessService.unexportedControlCommits(project)
       return planningService.listMilestones(project.id).map((milestone) => {
         const items = planningService
           .listWorkItems(project.id)
@@ -639,7 +640,8 @@ app.whenReady().then(async () => {
               git.workingTreeStatus.untracked +
               git.workingTreeStatus.staged >
             0,
-          gitConflicted: git.workingTreeStatus.conflicted
+          gitConflicted: git.workingTreeStatus.conflicted,
+          unexportedCommits
         })
       })
     },

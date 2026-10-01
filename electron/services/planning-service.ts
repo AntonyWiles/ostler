@@ -704,6 +704,7 @@ export class PlanningService {
             'INSERT INTO planning_status_history (work_item_id, from_status, to_status, at) VALUES (?, ?, ?, ?)'
           )
           .run(item.id, current.status, item.status, item.updatedAt)
+      if (item.status !== current.status) this.startMilestoneIfPlanned(item)
     })
     update()
     if (this.workItemChangedListener) {
@@ -714,6 +715,22 @@ export class PlanningService {
       }
     }
     return item
+  }
+
+  /**
+   * A milestone is under way once any of its work is. Nothing else ever moved
+   * a milestone off `planned`, so one whose every item had shipped still read
+   * as not started. Only ever forward and only from `planned`: completing a
+   * milestone stays a human decision, which the readiness verdict informs.
+   */
+  private startMilestoneIfPlanned(item: PlanningWorkItem): void {
+    if (!item.milestoneId) return
+    if (!(['active', 'review', 'done'] as PlanningWorkItemStatus[]).includes(item.status)) return
+    this.db
+      .prepare(
+        "UPDATE planning_milestones SET status = 'active', updated_at = ? WHERE id = ? AND status = 'planned'"
+      )
+      .run(item.updatedAt, item.milestoneId)
   }
 
   private workItemChangedListener: ((item: PlanningWorkItem) => void) | null = null

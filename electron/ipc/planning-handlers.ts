@@ -148,6 +148,9 @@ export function registerPlanningHandlers({
     const metrics = new Map(
       items.map((item) => [item.id, planningService.getWorkItemMetrics(item.id)])
     )
+    const unexportedCommits = await harnessService.unexportedControlCommits(
+      getProject(milestone.projectId)
+    )
     return buildReadinessReport(milestoneId, {
       items,
       metrics,
@@ -159,7 +162,8 @@ export function registerPlanningHandlers({
           git.workingTreeStatus.untracked +
           git.workingTreeStatus.staged >
         0,
-      gitConflicted: git.workingTreeStatus.conflicted
+      gitConflicted: git.workingTreeStatus.conflicted,
+      unexportedCommits
     })
   })
   projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>

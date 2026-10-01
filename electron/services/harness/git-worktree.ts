@@ -254,8 +254,29 @@ export async function readHumanCheckoutFreshness(
     commit: commit.trim(),
     dirty,
     relationship,
+    controlAhead,
     agentStartAllowed: agentStartMessage === null,
     agentStartMessage
+  }
+}
+
+/**
+ * How many commits of merged agent work the human's checked-out branch is
+ * missing, or null when that cannot be told. Read-only toward the human
+ * checkout, and never creates the control repository: a project no agent has
+ * run in yet simply has nothing to export.
+ */
+export async function readUnexportedControlCommits(
+  ctx: HarnessContext,
+  project: WatchedProject
+): Promise<number | null> {
+  const controlPath = ctx.controlDir(project.id)
+  if (!fs.existsSync(path.join(controlPath, '.git'))) return null
+  try {
+    return (await readHumanCheckoutFreshness(project, controlPath)).controlAhead
+  } catch {
+    // Detached HEAD, missing branch, unreadable repository: unknown, not zero.
+    return null
   }
 }
 

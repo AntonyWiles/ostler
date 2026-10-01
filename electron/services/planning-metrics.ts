@@ -6,12 +6,18 @@ import type {
   PlanningWorkItemStatus
 } from '@shared/nexus-api'
 
-// Cycle time begins when work first enters Ready or Active. Blocked and Review
-// are downstream states and must not move the cycle-start boundary backward.
-const ACTIVE_BOUNDARY: PlanningWorkItemStatus[] = ['ready', 'active']
+// Cycle time begins when work first goes Active: someone (usually an agent)
+// actually picked it up. It used to begin at Ready too, but creating an item
+// records a transition into its starting status, and the automation API and
+// "queue a task" create items straight into Ready -- so for all of those, cycle
+// time came out identical to lead time and measured nothing. Ready is only the
+// fallback for an item that reached Done without ever being Active (closed by
+// hand). Blocked and Review are downstream states and never move the start.
+const WORK_STARTED: PlanningWorkItemStatus = 'active'
+const FALLBACK_START: PlanningWorkItemStatus = 'ready'
 const DAY = 86_400_000
 
-/** Lead time is creation-to-first Done; cycle time is first Ready/Active-equivalent-to-Done. */
+/** Lead time is creation-to-first Done; cycle time is first Active (else first Ready) to Done. */
 export function metricsForItem(
   item: PlanningWorkItem,
   history: PlanningStatusTransition[],
@@ -23,7 +29,9 @@ export function metricsForItem(
   const done = ordered.find((event) => event.to === 'done')
   const completedAt = done?.at ?? null
   const end = completedAt ?? now
-  const firstActive = ordered.find((event) => ACTIVE_BOUNDARY.includes(event.to))
+  const firstActive =
+    ordered.find((event) => event.to === WORK_STARTED) ??
+    ordered.find((event) => event.to === FALLBACK_START)
   let blockedTimeMs = 0
   ordered.forEach((event, index) => {
     if (event.to === 'blocked')
