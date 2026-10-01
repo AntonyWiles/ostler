@@ -395,7 +395,8 @@ export class ConfigStore {
       defaultProvider: project.autoDispatch?.defaultProvider ?? '',
       defaultModel: project.autoDispatch?.defaultModel ?? '',
       autoQueueReadyWork: project.autoDispatch?.autoQueueReadyWork ?? false,
-      autoAcceptNoChangeSessions: project.autoDispatch?.autoAcceptNoChangeSessions ?? false
+      autoAcceptNoChangeSessions: project.autoDispatch?.autoAcceptNoChangeSessions ?? false,
+      autoArchiveDoneAfterDays: project.autoDispatch?.autoArchiveDoneAfterDays ?? 0
     }
   }
 
@@ -434,7 +435,11 @@ export class ConfigStore {
       autoAcceptNoChangeSessions:
         updates.autoAcceptNoChangeSessions !== undefined
           ? Boolean(updates.autoAcceptNoChangeSessions)
-          : current.autoAcceptNoChangeSessions
+          : current.autoAcceptNoChangeSessions,
+      autoArchiveDoneAfterDays:
+        updates.autoArchiveDoneAfterDays !== undefined
+          ? Math.min(3650, Math.max(0, Math.floor(Number(updates.autoArchiveDoneAfterDays) || 0)))
+          : current.autoArchiveDoneAfterDays
     }
     project.autoDispatch = next
     this.save()

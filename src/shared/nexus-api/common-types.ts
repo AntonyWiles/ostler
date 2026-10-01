@@ -16,7 +16,7 @@ export interface DatabaseStats {
 
 export interface ProjectStateUpdate {
   projectId: string
-  field: 'git' | 'harness' | 'watcher' | 'activity' | 'improvementReview'
+  field: 'git' | 'harness' | 'watcher' | 'activity' | 'improvementReview' | 'planning'
   data: unknown
 }
 

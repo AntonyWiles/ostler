@@ -6,6 +6,7 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { HarnessService } from '../../electron/services/harness-service'
 import { PlanningService } from '../../electron/services/planning-service'
+import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 
 const PORT = 18935
@@ -585,6 +586,74 @@ describe('automation-http-server.ts task queue routes', () => {
       .map((line) => JSON.parse(line) as { origin: string; route: string })
     expect(entries).toHaveLength(5)
     expect(entries.every((entry) => entry.origin === 'automation-api')).toBe(true)
+  })
+
+  it('moves work items through the recycle bin and archive', async () => {
+    const base = `/automation/${project.id}/work-items`
+    const ids = async (scope?: string) => {
+      const response = await call('GET', scope ? `${base}?scope=${scope}` : base)
+      return (await json<{ value: Array<{ id: string }> }>(response)).value.map((item) => item.id)
+    }
+    const item = planning.createWorkItem(project.id, { title: 'Recyclable', status: 'done' })
+
+    // Permanent delete is only for items already in the bin.
+    expect((await call('DELETE', `${base}/${item.id}?permanent=true`)).status).toBe(400)
+
+    expect((await call('DELETE', `${base}/${item.id}`)).status).toBe(200)
+    expect(await ids()).not.toContain(item.id)
+    expect(await ids('deleted')).toContain(item.id)
+
+    expect((await call('POST', `${base}/${item.id}/restore`)).status).toBe(200)
+    expect(await ids()).toContain(item.id)
+
+    expect((await call('POST', `${base}/${item.id}/archive`)).status).toBe(200)
+    expect(await ids()).not.toContain(item.id)
+    expect(await ids('archived')).toContain(item.id)
+    expect((await call('POST', `${base}/${item.id}/unarchive`)).status).toBe(200)
+    expect(await ids()).toContain(item.id)
+
+    await call('DELETE', `${base}/${item.id}`)
+    expect((await call('DELETE', `${base}/${item.id}?permanent=true`)).status).toBe(200)
+    expect([...(await ids()), ...(await ids('deleted')), ...(await ids('archived'))]).not.toContain(
+      item.id
+    )
+  })
+
+  it('refuses to archive or bin work an agent still has queued', async () => {
+    const item = planning.createWorkItem(project.id, { title: 'In flight', status: 'ready' })
+    await call('POST', `/automation/${project.id}/tasks`, { workItemId: item.id })
+    const archive = await call('POST', `/automation/${project.id}/work-items/${item.id}/archive`)
+    expect(archive.status).toBe(400)
+    expect((await json<{ error: string }>(archive)).error).toMatch(/cannot be archived/)
+    expect(
+      (await call('DELETE', `/automation/${project.id}/work-items/${item.id}`)).status
+    ).toBe(400)
+  })
+
+  it('purges old recycle-bin entries and auto-archives done work when enabled', () => {
+    const day = 24 * 60 * 60 * 1000
+    const now = Date.now()
+    const stale = planning.createWorkItem(project.id, { title: 'Old bin entry' })
+    planning.moveWorkItemToBin(stale.id, now - 31 * day)
+    const fresh = planning.createWorkItem(project.id, { title: 'New bin entry' })
+    planning.moveWorkItemToBin(fresh.id, now - 2 * day)
+    const done = planning.createWorkItem(project.id, { title: 'Finished', status: 'done' })
+    const open = planning.createWorkItem(project.id, { title: 'Still open', status: 'ready' })
+
+    // Off: only the bin is emptied.
+    expect(
+      runWorkItemHousekeeping(planning, harness, project, { autoArchiveDoneAfterDays: 0 }, now)
+    ).toEqual({ archived: 0, purged: 1 })
+    expect(() => planning.getWorkItem(stale.id)).toThrow(/not found/)
+    expect(planning.getWorkItem(fresh.id).deletedAt).not.toBeNull()
+
+    // On: done work untouched for the window is archived; open work is not.
+    const later = now + 8 * day
+    expect(
+      runWorkItemHousekeeping(planning, harness, project, { autoArchiveDoneAfterDays: 7 }, later)
+    ).toEqual({ archived: 1, purged: 0 })
+    expect(planning.getWorkItem(done.id).archivedAt).toBe(later)
+    expect(planning.getWorkItem(open.id).archivedAt).toBeNull()
   })
 
   it('backs a title-only task with a work item and reports its Board column', async () => {

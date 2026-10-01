@@ -32,6 +32,7 @@ import {
   formatPlanningTaskDetails,
   queueWorkItemForHarness as queueWorkItemForHarnessService
 } from './services/task-intake'
+import { runWorkItemHousekeeping } from './services/work-item-housekeeping'
 import { isWatchedProject, isWithinRoot } from './paths'
 import { NotificationService } from './services/notification-service'
 import { ProjectRuntimeController } from './services/project-runtime-controller'
@@ -185,9 +186,40 @@ function startServices(): void {
   fileWatcher.on('watcher-error', (err) => {
     console.error('Watcher error:', err)
   })
+
+  runHousekeeping()
+  housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
+}
+
+const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000
+let housekeepingTimer: ReturnType<typeof setInterval> | null = null
+
+/** Recycle-bin purge and opt-in auto-archive for every project; tells the Board when items moved. */
+function runHousekeeping(): void {
+  for (const project of configStore.get().projects) {
+    try {
+      const { archived, purged } = runWorkItemHousekeeping(
+        planningService,
+        harnessService,
+        project,
+        configStore.getProjectAutoDispatchConfig(project.id)
+      )
+      if (archived + purged > 0) {
+        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+          projectId: project.id,
+          field: 'planning',
+          data: { archived, purged }
+        })
+      }
+    } catch (error) {
+      console.error(`Work item housekeeping failed for project ${project.id}:`, error)
+    }
+  }
 }
 
 async function stopServices(): Promise<void> {
+  if (housekeepingTimer) clearInterval(housekeepingTimer)
+  housekeepingTimer = null
   // Must run before harnessHttpServer/database shut down -- it still needs
   // both to record each stopped session's final state.
   await openCodeRunnerService?.stopAll()
@@ -639,6 +671,11 @@ app.whenReady().then(async () => {
         note ?? 'Stopped through the automation control API.'
       )
       notifyHarnessState(project)
+    },
+    {
+      get: (projectId) => configStore.getProjectAutoDispatchConfig(projectId),
+      update: (projectId, updates) =>
+        configStore.updateProjectAutoDispatchConfig(projectId, updates)
     }
   )
 

@@ -19,11 +19,23 @@ import { SessionReviewModal } from './planning/SessionReviewModal'
 import { PortfolioView } from './planning/PortfolioView'
 import { WorkItemContextMenu } from './planning/WorkItemContextMenu'
 import { WorkItemDrawer } from './planning/WorkItemDrawer'
+import { ArchiveView } from './planning/ArchiveView'
 import { isTypingTarget } from '../utils/dom'
 import './PlanningView.css'
 
-/** Left-to-right, matching the view switcher; the 1-5 shortcuts index into it. */
-const PLANNING_VIEWS = ['portfolio', 'today', 'board', 'milestones', 'decisions'] as const
+/** Left-to-right, matching the view switcher; the number shortcuts index into it. */
+const PLANNING_VIEWS = [
+  'portfolio',
+  'today',
+  'board',
+  'milestones',
+  'decisions',
+  'archive',
+  'bin'
+] as const
+const VIEW_LABELS: Partial<Record<(typeof PLANNING_VIEWS)[number], string>> = {
+  bin: 'Recycle bin'
+}
 type PlanningWorkspaceView = (typeof PLANNING_VIEWS)[number]
 
 const LAST_PROJECT_KEY = 'nexus.planning.lastProject'
@@ -357,7 +369,7 @@ export function PlanningView() {
                 title={`${view} (${index + 1})`}
                 onClick={() => ws.setWorkspaceView(view)}
               >
-                {view.charAt(0).toUpperCase() + view.slice(1)}
+                {VIEW_LABELS[view] ?? view.charAt(0).toUpperCase() + view.slice(1)}
               </button>
             ))}
           </div>
@@ -381,6 +393,8 @@ export function PlanningView() {
             <MilestonesPortfolio ws={ws} />
           ) : ws.workspaceView === 'decisions' ? (
             <DecisionsPanel ws={ws} />
+          ) : ws.workspaceView === 'archive' || ws.workspaceView === 'bin' ? (
+            <ArchiveView ws={ws} mode={ws.workspaceView} />
           ) : (
             <BoardView ws={ws} />
           )}

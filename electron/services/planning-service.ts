@@ -25,6 +25,7 @@ import type {
   PlanningWipLimits,
   PlanningWorkItem,
   PlanningWorkItemOrigin,
+  PlanningWorkItemScope,
   PlanningWorkItemStatus,
   UpdatePlanningDecisionInput,
   UpdatePlanningBoardPresetInput,
@@ -33,6 +34,7 @@ import type {
   UpdatePlanningVerificationInput,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
+import { RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
 import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
 import { PlanningWorkflowService } from './planning-workflow-service'
@@ -100,6 +102,8 @@ interface WorkItemRow {
   verification_notes: string
   created_at: number
   updated_at: number
+  archived_at: number | null
+  deleted_at: number | null
 }
 
 interface DependencyRow {
@@ -205,7 +209,7 @@ export class PlanningService {
   }
 
   getProjectMetrics(projectId: string, now = Date.now()): PlanningAggregateMetrics {
-    const items = this.listWorkItems(projectId)
+    const items = this.listKeptWorkItems(projectId)
     const histories = items.flatMap((item) => this.listStatusTransitions(item.id))
     return aggregateMetrics(items, histories, now)
   }
@@ -213,8 +217,8 @@ export class PlanningService {
   getMilestoneMetrics(milestoneId: string, now = Date.now()): PlanningAggregateMetrics {
     const milestone = this.requireMilestone(milestoneId)
     return aggregateMetrics(
-      this.listWorkItems(milestone.projectId).filter((item) => item.milestoneId === milestoneId),
-      this.listWorkItems(milestone.projectId)
+      this.listKeptWorkItems(milestone.projectId).filter((item) => item.milestoneId === milestoneId),
+      this.listKeptWorkItems(milestone.projectId)
         .filter((item) => item.milestoneId === milestoneId)
         .flatMap((item) => this.listStatusTransitions(item.id)),
       now
@@ -400,17 +404,40 @@ export class PlanningService {
   deleteMilestone(milestoneId: string): void {
     const milestone = this.requireMilestone(milestoneId)
     this.requireProject(milestone.projectId)
-    if (this.listWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId))
+    if (
+      this.listKeptWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId)
+    )
       throw new Error(
-        'This milestone still has work items. Delete or reassign them before deleting the milestone.'
+        'This milestone still has work items (archived ones count). Delete or reassign them before deleting the milestone.'
       )
     this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
   }
 
-  listWorkItems(projectId: string): PlanningWorkItem[] {
+  /**
+   * `live` (the default) is what the Board, queue and readiness see: neither
+   * archived nor in the recycle bin. Archive and bin views ask for theirs.
+   */
+  listWorkItems(projectId: string, scope: PlanningWorkItemScope = 'live'): PlanningWorkItem[] {
+    const where =
+      scope === 'archived'
+        ? 'archived_at IS NOT NULL AND deleted_at IS NULL'
+        : scope === 'deleted'
+          ? 'deleted_at IS NOT NULL'
+          : 'archived_at IS NULL AND deleted_at IS NULL'
+    return this.selectWorkItems(projectId, where)
+  }
+
+  /** Live and archived items: everything that still counts as the project's history. */
+  private listKeptWorkItems(projectId: string): PlanningWorkItem[] {
+    return this.selectWorkItems(projectId, 'deleted_at IS NULL')
+  }
+
+  private selectWorkItems(projectId: string, where: string): PlanningWorkItem[] {
     this.requireProject(projectId)
     const rows = this.db
-      .prepare('SELECT * FROM planning_work_items WHERE project_id = ? ORDER BY updated_at DESC')
+      .prepare(
+        `SELECT * FROM planning_work_items WHERE project_id = ? AND ${where} ORDER BY updated_at DESC`
+      )
       .all(projectId) as WorkItemRow[]
     const dependencies = this.dependenciesForProject(projectId)
     return rows.map((row) => this.toWorkItem(row, dependencies.get(row.id) ?? []))
@@ -510,7 +537,9 @@ export class PlanningService {
       verifiedAt: null,
       verificationNotes: '',
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
+      archivedAt: null,
+      deletedAt: null
     }
     this.validateDependencies(item.id, projectId, item.dependencyIds, {
       parentWorkItemId: item.parentWorkItemId,
@@ -687,6 +716,62 @@ export class PlanningService {
       throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
     this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
+  }
+
+  /**
+   * Archive/bin moves. Callers decide whether linked agent work allows the
+   * move (see workItemDeletionBlocker). An archived item keeps its link to the
+   * finished agent task, so its report and history stay reachable; the bin, like
+   * a permanent delete, refuses an item that is still linked. `updated_at` is
+   * left alone so a restored item keeps its place.
+   */
+  archiveWorkItem(workItemId: string, now = Date.now()): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    if (current.deletedAt) throw new Error('Restore this item from the recycle bin first')
+    this.db
+      .prepare('UPDATE planning_work_items SET archived_at = ? WHERE id = ?')
+      .run(now, workItemId)
+    return this.requireWorkItem(workItemId)
+  }
+
+  unarchiveWorkItem(workItemId: string): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    this.db.prepare('UPDATE planning_work_items SET archived_at = NULL WHERE id = ?').run(workItemId)
+    return this.requireWorkItem(workItemId)
+  }
+
+  moveWorkItemToBin(workItemId: string, now = Date.now()): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    if (current.linkedHarnessTaskId) {
+      throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
+    }
+    this.db
+      .prepare('UPDATE planning_work_items SET deleted_at = ? WHERE id = ?')
+      .run(now, workItemId)
+    return this.requireWorkItem(workItemId)
+  }
+
+  /** Back to wherever it was before deletion: the Board, or the archive if it had been archived. */
+  restoreWorkItem(workItemId: string): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    if (!current.deletedAt) return current
+    this.db.prepare('UPDATE planning_work_items SET deleted_at = NULL WHERE id = ?').run(workItemId)
+    return this.requireWorkItem(workItemId)
+  }
+
+  /** Permanently deletes binned items older than the retention period. Returns how many went. */
+  purgeRecycleBin(projectId: string, now = Date.now()): number {
+    this.requireProject(projectId)
+    const cutoff = now - RECYCLE_BIN_RETENTION_DAYS * 24 * 60 * 60 * 1000
+    return this.db
+      .prepare(
+        'DELETE FROM planning_work_items WHERE project_id = ? AND deleted_at IS NOT NULL AND deleted_at <= ?'
+      )
+      .run(projectId, cutoff).changes
   }
 
   /** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. */
@@ -1262,7 +1347,9 @@ export class PlanningService {
       verification_status: "TEXT NOT NULL DEFAULT 'unverified'",
       verified_by: 'TEXT',
       verified_at: 'INTEGER',
-      verification_notes: "TEXT NOT NULL DEFAULT ''"
+      verification_notes: "TEXT NOT NULL DEFAULT ''",
+      archived_at: 'INTEGER',
+      deleted_at: 'INTEGER'
     }
     for (const [name, definition] of Object.entries(addedColumns)) {
       if (!existingColumns.has(name)) {
@@ -1413,7 +1500,7 @@ export class PlanningService {
     scope?: { parentWorkItemId: string | null; subtaskPhaseNumber: number | null }
   ): void {
     if (dependencyIds.includes(itemId)) throw new Error('A work item cannot depend on itself')
-    const items = this.listWorkItems(projectId)
+    const items = this.listKeptWorkItems(projectId)
     const itemIds = new Set(items.map((item) => item.id))
     for (const dependencyId of dependencyIds) {
       if (!itemIds.has(dependencyId)) {
@@ -1518,7 +1605,7 @@ export class PlanningService {
 
   private validateLinkedWorkItems(projectId: string, workItemIds: string[]): void {
     if (workItemIds.length === 0) return
-    const items = this.listWorkItems(projectId)
+    const items = this.listKeptWorkItems(projectId)
     const itemIds = new Set(items.map((item) => item.id))
     for (const workItemId of workItemIds) {
       if (!itemIds.has(workItemId)) {
@@ -1608,7 +1695,9 @@ export class PlanningService {
       verifiedAt: row.verified_at,
       verificationNotes: row.verification_notes,
       createdAt: row.created_at,
-      updatedAt: row.updated_at
+      updatedAt: row.updated_at,
+      archivedAt: row.archived_at ?? null,
+      deletedAt: row.deleted_at ?? null
     }
   }
 

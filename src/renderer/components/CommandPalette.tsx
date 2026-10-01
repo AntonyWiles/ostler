@@ -15,7 +15,15 @@ interface Command {
   run: () => void
 }
 
-const PLANNING_VIEWS = ['today', 'board', 'milestones', 'decisions', 'portfolio'] as const
+const PLANNING_VIEWS = [
+  'today',
+  'board',
+  'milestones',
+  'decisions',
+  'portfolio',
+  'archive',
+  'bin'
+] as const
 const SETTINGS_TABS = [
   'projects',
   'ai',
@@ -105,7 +113,7 @@ export function CommandPalette() {
       ...PLANNING_VIEWS.map((view) => ({
         id: `view:${view}`,
         group: 'Planning views',
-        label: view.charAt(0).toUpperCase() + view.slice(1),
+        label: view === 'bin' ? 'Recycle bin' : view.charAt(0).toUpperCase() + view.slice(1),
         run: go(`/?project=${firstProjectId}&view=${view}`)
       })),
       ...SETTINGS_TABS.map((tab) => ({

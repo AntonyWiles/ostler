@@ -85,10 +85,21 @@ export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
       ))}
       <div className="nexus-planning-context-separator" />
       <button
+        role="menuitem"
+        disabled={ws.busy || deletionBlocker !== null}
+        title={deletionBlocker?.replace('deleted', 'archived') ?? 'Move this finished task to the project archive'}
+        onClick={() => {
+          ws.setWorkItemMenu(null)
+          void ws.archiveWorkItem(item)
+        }}
+      >
+        Archive task
+      </button>
+      <button
         className="danger"
         role="menuitem"
         disabled={ws.busy || deletionBlocker !== null}
-        title={deletionBlocker ?? undefined}
+        title={deletionBlocker ?? 'Move to the recycle bin; restorable for 30 days'}
         onClick={() => {
           ws.setWorkItemMenu(null)
           void ws.deleteWorkItem(item)

@@ -126,7 +126,17 @@ export interface PlanningWorkItem {
   verificationNotes: string
   createdAt: number
   updatedAt: number
+  /** Set when the finished item was moved out of the Board into the project archive. */
+  archivedAt?: number | null
+  /** Set while the item sits in the recycle bin; purged for good after 30 days. */
+  deletedAt?: number | null
 }
+
+/** Which slice of a project's work items to list. `live` is everything on the Board. */
+export type PlanningWorkItemScope = 'live' | 'archived' | 'deleted'
+
+/** Days a work item stays in the recycle bin before it is permanently deleted. */
+export const RECYCLE_BIN_RETENTION_DAYS = 30
 
 export interface CreatePlanningGoalInput {
   title: string

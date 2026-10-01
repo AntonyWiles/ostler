@@ -11,6 +11,7 @@ import type {
   HarnessTask,
   PlanningHarnessHandoff,
   PlanningWorkItem,
+  PlanningWorkItemScope,
   PlanningWorkItemStatus,
   UpdatePlanningBoardPresetInput,
   UpdatePlanningDecisionInput,
@@ -25,7 +26,11 @@ import type { EventDatabase } from '../services/event-database'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
-import { deleteWorkItem } from '../services/planning-deletion'
+import {
+  archiveWorkItem,
+  deleteWorkItem,
+  deleteWorkItemForever
+} from '../services/planning-deletion'
 import {
   assertDestinationProjectOutput,
   containsNexusSelfManagement
@@ -107,8 +112,11 @@ export function registerPlanningHandlers({
     planningService.deleteMilestone(milestoneId)
     return undefined
   })
-  projectIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, (project) =>
-    planningService.listWorkItems(project.id)
+  projectIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, (project, scope?: PlanningWorkItemScope) =>
+    planningService.listWorkItems(
+      project.id,
+      scope === 'archived' || scope === 'deleted' ? scope : 'live'
+    )
   )
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, async (_event, workItemId: string) => {
     return planningService.getWorkItemMetrics(workItemId)
@@ -193,6 +201,26 @@ export function registerPlanningHandlers({
     if (clearedHandoff) notifyHarnessState(project)
     return undefined
   })
+  const workItemProject = (workItemId: string) =>
+    getProject(planningService.getWorkItem(workItemId).projectId)
+  handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>
+    archiveWorkItem(planningService, harnessService, workItemProject(workItemId), workItemId)
+  )
+  handleIpc(IPC_CHANNELS.UNARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+    workItemProject(workItemId)
+    return planningService.unarchiveWorkItem(workItemId)
+  })
+  handleIpc(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+    workItemProject(workItemId)
+    return planningService.restoreWorkItem(workItemId)
+  })
+  handleIpc(
+    IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER,
+    async (_event, workItemId: string) => {
+      deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId)
+      return undefined
+    }
+  )
   projectIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, (project) =>
     planningService.listDecisions(project.id)
   )
@@ -684,7 +712,7 @@ export function registerPlanningHandlers({
           harnessService,
           project,
           recordId,
-          { cancelActiveWork: true }
+          { cancelActiveWork: true, permanent: true }
         )
         if (clearedHandoff) notifyHarnessState(project)
       }

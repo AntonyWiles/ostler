@@ -1,4 +1,4 @@
-import type { WatchedProject } from '@shared/nexus-api'
+import type { PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
 import { workItemDeletionBlocker } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
@@ -28,7 +28,7 @@ export function deleteWorkItem(
   harness: Pick<HarnessService, 'getState' | 'cancelTask'> | undefined,
   project: WatchedProject,
   workItemId: string,
-  options: { cancelActiveWork?: boolean } = {}
+  options: { cancelActiveWork?: boolean; permanent?: boolean } = {}
 ): WorkItemDeletion {
   const item = planning.getWorkItem(workItemId)
   if (item.projectId !== project.id) {
@@ -51,6 +51,47 @@ export function deleteWorkItem(
     planning.clearHarnessHandoff(project.id, item.id, item.linkedHarnessTaskId)
     result.clearedHandoff = true
   }
-  planning.deleteWorkItem(workItemId)
+  // The recycle bin by default; `permanent` is for undoing a creation the
+  // human just made, where a bin entry would only be clutter.
+  if (options.permanent) planning.deleteWorkItem(workItemId)
+  else planning.moveWorkItemToBin(workItemId)
   return result
+}
+
+/**
+ * Moves a finished work item off the Board into the project archive. Same
+ * gate as deletion -- work still queued, running or in review stays put -- but
+ * the link to the agent task is kept so its report remains readable.
+ */
+export function archiveWorkItem(
+  planning: PlanningService,
+  harness: Pick<HarnessService, 'getState'> | undefined,
+  project: WatchedProject,
+  workItemId: string,
+  now = Date.now()
+): PlanningWorkItem {
+  const item = planning.getWorkItem(workItemId)
+  if (item.projectId !== project.id) {
+    throw new Error('Planning work item belongs to another project')
+  }
+  if (item.linkedHarnessTaskId) {
+    if (!harness) throw new Error('Harness API unavailable')
+    const blocker = workItemDeletionBlocker(item, harness.getState(project))
+    if (blocker) throw new Error(blocker.replace('deleted', 'archived'))
+  }
+  return planning.archiveWorkItem(workItemId, now)
+}
+
+/** Permanently deletes an item that is already in the recycle bin. */
+export function deleteWorkItemForever(
+  planning: PlanningService,
+  project: WatchedProject,
+  workItemId: string
+): void {
+  const item = planning.getWorkItem(workItemId)
+  if (item.projectId !== project.id) {
+    throw new Error('Planning work item belongs to another project')
+  }
+  if (!item.deletedAt) throw new Error('Only items in the recycle bin can be deleted forever')
+  planning.deleteWorkItem(workItemId)
 }

@@ -47,6 +47,7 @@ export function HarnessSettingsSection({
   const [autoDispatchAiOverrideEnabled, setAutoDispatchAiOverrideEnabled] = useState(false)
   const [autoQueueReadyWork, setAutoQueueReadyWork] = useState(false)
   const [autoAcceptNoChangeSessions, setAutoAcceptNoChangeSessions] = useState(false)
+  const [autoArchiveDays, setAutoArchiveDays] = useState(0)
   const [autoDispatchProvider, setAutoDispatchProvider] = useState('openai')
   const [autoDispatchModel, setAutoDispatchModel] = useState('gpt-4o')
   const [autoDispatchSaving, setAutoDispatchSaving] = useState(false)
@@ -67,6 +68,7 @@ export function HarnessSettingsSection({
         setAutoDispatchAiOverrideEnabled(res.value.aiOverrideEnabled)
         setAutoQueueReadyWork(res.value.autoQueueReadyWork)
         setAutoAcceptNoChangeSessions(res.value.autoAcceptNoChangeSessions)
+        setAutoArchiveDays(res.value.autoArchiveDoneAfterDays ?? 0)
         setAutoDispatchProvider(res.value.defaultProvider || 'openai')
         setAutoDispatchModel(res.value.defaultModel || 'gpt-4o')
       }
@@ -201,6 +203,28 @@ export function HarnessSettingsSection({
             </label>
           </label>
 
+          {/* Independent of auto-dispatch: it only tidies the Board. */}
+          <label
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
+          >
+            <span>Auto-archive done tasks</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                type="number"
+                min={0}
+                max={3650}
+                style={{ width: '5em' }}
+                aria-label="Days after which done tasks are archived; 0 turns it off"
+                value={autoArchiveDays}
+                disabled={harnessBusy || autoDispatchSaving}
+                onChange={(e) =>
+                  setAutoArchiveDays(Math.max(0, Math.floor(Number(e.target.value) || 0)))
+                }
+              />
+              <span>{autoArchiveDays > 0 ? `days after done (checked hourly)` : 'Off'}</span>
+            </span>
+          </label>
+
           <label
             style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}
           >
@@ -296,6 +320,7 @@ export function HarnessSettingsSection({
                   aiOverrideEnabled: autoDispatchAiOverrideEnabled,
                   autoQueueReadyWork: autoDispatchEnabled && autoQueueReadyWork,
                   autoAcceptNoChangeSessions: autoDispatchEnabled && autoAcceptNoChangeSessions,
+                  autoArchiveDoneAfterDays: autoArchiveDays,
                   defaultProvider: autoDispatchProvider,
                   defaultModel: autoDispatchModel.trim()
                 })

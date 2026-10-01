@@ -76,7 +76,8 @@ import type {
   UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
-  UpdatePlanningWorkItemInput
+  UpdatePlanningWorkItemInput,
+  PlanningWorkItemScope
 } from './planning-types'
 import type {
   EventQuery,
@@ -213,6 +214,10 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
+  ARCHIVE_PLANNING_WORK_ITEM: 'nexus:archive-planning-work-item',
+  UNARCHIVE_PLANNING_WORK_ITEM: 'nexus:unarchive-planning-work-item',
+  RESTORE_PLANNING_WORK_ITEM: 'nexus:restore-planning-work-item',
+  DELETE_PLANNING_WORK_ITEM_FOREVER: 'nexus:delete-planning-work-item-forever',
   GET_PLANNING_DECISIONS: 'nexus:get-planning-decisions',
   CREATE_PLANNING_DECISION: 'nexus:create-planning-decision',
   UPDATE_PLANNING_DECISION: 'nexus:update-planning-decision',
@@ -553,7 +558,11 @@ export interface NexusAPI {
     updates: UpdatePlanningMilestoneInput
   ): Promise<Result<PlanningMilestone>>
   deletePlanningMilestone(milestoneId: string): Promise<Result<void>>
-  getPlanningWorkItems(projectId: string): Promise<Result<PlanningWorkItem[]>>
+  /** Live items by default; pass 'archived' or 'deleted' for the archive and recycle bin. */
+  getPlanningWorkItems(
+    projectId: string,
+    scope?: PlanningWorkItemScope
+  ): Promise<Result<PlanningWorkItem[]>>
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
   getPlanningStatusTransitions(workItemId: string): Promise<Result<PlanningStatusTransition[]>>
   /**
@@ -575,7 +584,13 @@ export interface NexusAPI {
     workItemId: string,
     updates: UpdatePlanningWorkItemInput
   ): Promise<Result<PlanningWorkItem>>
+  /** Moves the item to the recycle bin; it is purged for good after 30 days. */
   deletePlanningWorkItem(workItemId: string): Promise<Result<void>>
+  archivePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
+  unarchivePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
+  /** Takes an item out of the recycle bin, back to the Board (or archive). */
+  restorePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
+  deletePlanningWorkItemForever(workItemId: string): Promise<Result<void>>
   getPlanningDecisions(projectId: string): Promise<Result<PlanningDecision[]>>
   createPlanningDecision(
     projectId: string,

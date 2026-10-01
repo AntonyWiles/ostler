@@ -89,7 +89,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    */
   const [autoDispatch, setAutoDispatchConfig] = useState<ProjectAutoDispatchConfig | null>(null)
   const [workspaceView, setWorkspaceView] = useState<
-    'today' | 'board' | 'milestones' | 'decisions' | 'portfolio'
+    'today' | 'board' | 'milestones' | 'decisions' | 'portfolio' | 'archive' | 'bin'
   >('today')
   const ai = usePlanningAi()
   const harness = useHarnessWorkspaceActions()
@@ -453,6 +453,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
               !knownWorkItemIds.current.has(task.planningWorkItemId)
           )
           if (unseen) void loadPlanningRef.current()
+        }
+        // Housekeeping archived or purged items in the background.
+        if (update.projectId === projectId && update.field === 'planning') {
+          void loadPlanningRef.current()
         }
       }),
     [projectId]
@@ -1111,9 +1115,25 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setError(blocker)
       return
     }
-    if (!confirm(`Delete "${item.title}"?\n\nThis removes the planning record permanently.`)) return
+    // No confirm(): deleting only moves the item to the recycle bin, where it
+    // can be restored for 30 days.
     await runBusy('Failed to delete work item', async () => {
       const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+      assertResult(result)
+      setWorkItems((current) => current.filter((candidate) => candidate.id !== item.id))
+      if (selectedWorkItemId === item.id) closeWorkItem()
+    })
+  }
+
+  /** Same gate as delete: finished work only. The item leaves the Board for the archive. */
+  const archiveWorkItem = async (item: PlanningWorkItem) => {
+    const blocker = deletionBlocker(item)
+    if (blocker) {
+      setError(blocker.replace('deleted', 'archived'))
+      return
+    }
+    await runBusy('Failed to archive work item', async () => {
+      const result = await window.nexusAPI.archivePlanningWorkItem(item.id)
       assertResult(result)
       setWorkItems((current) => current.filter((candidate) => candidate.id !== item.id))
       if (selectedWorkItemId === item.id) closeWorkItem()
@@ -1979,6 +1999,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     executionLabel,
     projectedStatus,
     deletionBlocker,
+    archiveWorkItem,
     filteredWorkItems,
     itemsByStatus,
     dependenciesComplete,

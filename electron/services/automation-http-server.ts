@@ -8,6 +8,8 @@ import type {
   PlanningPriority,
   PlanningReadinessReport,
   PlanningWorkItem,
+  PlanningWorkItemScope,
+  ProjectAutoDispatchConfig,
   PlanningWorkItemStatus,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
@@ -19,7 +21,7 @@ import type {
 } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
 import type { HarnessService } from './harness-service'
-import { deleteWorkItem } from './planning-deletion'
+import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
@@ -65,6 +67,17 @@ export interface AutomationAuditEntry {
   origin: 'automation-api'
 }
 
+const AUTO_DISPATCH_FIELDS = [
+  'enabled',
+  'maxConcurrentEmbeddedSessions',
+  'aiOverrideEnabled',
+  'defaultProvider',
+  'defaultModel',
+  'autoQueueReadyWork',
+  'autoAcceptNoChangeSessions',
+  'autoArchiveDoneAfterDays'
+] as const
+
 const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
@@ -91,6 +104,23 @@ const HELP_ROUTES: HelpRoute[] = [
     description:
       'Return report-backed harness counts, planning status counts and metrics, and deterministic readiness reports when available.',
     response: '{ ok: true, value: AutomationStatus }'
+  },
+  {
+    method: 'GET',
+    path: '/auto-dispatch',
+    description:
+      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, auto-queue Ready work, auto-close no-change sessions, project AI override, and auto-archive days.',
+    response: '{ ok: true, value: ProjectAutoDispatchConfig }'
+  },
+  {
+    method: 'PATCH',
+    path: '/auto-dispatch',
+    description:
+      'Change any of those settings, as Settings does; dispatch is re-evaluated immediately. Note: maxConcurrentEmbeddedSessions 0 means no embedded sessions start, so set it to 1 or more when enabling.',
+    request:
+      'JSON body with any of { enabled, maxConcurrentEmbeddedSessions, autoQueueReadyWork, autoAcceptNoChangeSessions, aiOverrideEnabled, defaultProvider, defaultModel, autoArchiveDoneAfterDays }.',
+    response: '{ ok: true, value: ProjectAutoDispatchConfig }',
+    exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
   },
   {
     method: 'GET',
@@ -321,7 +351,8 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/work-items',
-    description: 'List work items for the project.',
+    description:
+      'List work items on the Board. ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after).',
     response: '{ ok: true, value: PlanningWorkItem[] }'
   },
   {
@@ -354,8 +385,31 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'DELETE',
     path: '/work-items/:workItemId',
     description:
-      'Permanently delete a work item. Refused while linked agent work is queued, running, or awaiting review (cancel, stop, merge, reject or discard it first). Once that work is over (cancelled, or completed and merged) the link is cleared and the item is deleted. Same rule as the desktop app.',
+      'Move a work item to the recycle bin (restorable for 30 days, then purged). Refused while linked agent work is queued, running, or awaiting review (cancel, stop, merge, reject or discard it first). Add ?permanent=true to delete an item that is already in the bin for good. Same rules as the desktop app.',
     response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/archive',
+    description:
+      'Move a finished work item off the Board into the project archive. Same gate as delete; the link to its agent task is kept so the report stays readable.',
+    request: 'No body.',
+    response: '{ ok: true, value: PlanningWorkItem }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/unarchive',
+    description: 'Return an archived work item to the Board.',
+    request: 'No body.',
+    response: '{ ok: true, value: PlanningWorkItem }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/restore',
+    description:
+      'Take a work item out of the recycle bin, back to the Board (or the archive, if it was archived).',
+    request: 'No body.',
+    response: '{ ok: true, value: PlanningWorkItem }'
   },
   {
     method: 'GET',
@@ -418,7 +472,11 @@ export class AutomationHttpServer {
       project: WatchedProject,
       sessionId: string,
       note?: string
-    ) => Promise<void>
+    ) => Promise<void>,
+    private readonly autoDispatch?: {
+      get(projectId: string): ProjectAutoDispatchConfig
+      update(projectId: string, updates: Partial<ProjectAutoDispatchConfig>): ProjectAutoDispatchConfig
+    }
   ) {}
 
   start(port: number): void {
@@ -482,6 +540,28 @@ export class AutomationHttpServer {
       const resource = parts[2]
       const id = parts[3]
       const action = parts[4]
+      if (resource === 'auto-dispatch' && !id && !action) {
+        if (!this.autoDispatch) throw new Error('Auto-dispatch settings unavailable')
+        if (req.method === 'GET') {
+          return respondJson(res, 200, { ok: true, value: this.autoDispatch.get(project.id) })
+        }
+        if (req.method === 'PATCH') {
+          // Only the documented fields; projectId and anything else are ignored.
+          const updates: Partial<ProjectAutoDispatchConfig> = {}
+          for (const key of AUTO_DISPATCH_FIELDS) {
+            if (body[key] !== undefined) (updates as Record<string, unknown>)[key] = body[key]
+          }
+          if (Object.keys(updates).length === 0) {
+            throw new Error(`Send at least one of: ${AUTO_DISPATCH_FIELDS.join(', ')}`)
+          }
+          const value = this.autoDispatch.update(project.id, updates)
+          this.recordMutation(project, '/auto-dispatch', 'automation-api auto-dispatch update')
+          // Same as saving from Settings: re-evaluate dispatch now, so turning
+          // it on starts queued work without waiting for the next state change.
+          this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value })
+        }
+      }
       if (req.method === 'GET' && resource === 'status' && !id && !action) {
         return respondJson(res, 200, { ok: true, value: await this.getStatus(project) })
       }
@@ -641,8 +721,16 @@ export class AutomationHttpServer {
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
-      if (req.method === 'GET' && resource === 'work-items')
-        return respondJson(res, 200, { ok: true, value: this.projectedWorkItems(project) })
+      if (req.method === 'GET' && resource === 'work-items') {
+        const scope = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('scope')
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.projectedWorkItems(
+            project,
+            scope === 'archived' || scope === 'deleted' ? scope : 'live'
+          )
+        })
+      }
       if (req.method === 'GET' && resource === 'blockers')
         return respondJson(res, 200, {
           ok: true,
@@ -692,12 +780,36 @@ export class AutomationHttpServer {
         this.planning.deleteMilestone(id)
         value = { id, deleted: true }
       } else if (req.method === 'DELETE' && resource === 'work-items' && id && !action) {
-        // The same rule the desktop UI uses (see planning-deletion.ts): agent
-        // work that is active or queued blocks the delete; a cancelled task's
-        // link is cleared first.
-        const { clearedHandoff } = deleteWorkItem(this.planning, this.harness, project, id)
-        if (clearedHandoff) this.onHarnessStateChange?.(project)
-        value = { id, deleted: true }
+        const permanent =
+          new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('permanent') === 'true'
+        if (permanent) {
+          // Only from the recycle bin, so one call can never skip it.
+          deleteWorkItemForever(this.planning, project, id)
+          value = { id, deleted: true, permanent: true }
+        } else {
+          // The same rule the desktop UI uses (see planning-deletion.ts): work
+          // still queued, running or in review blocks it; otherwise the item
+          // goes to the recycle bin.
+          const { clearedHandoff } = deleteWorkItem(this.planning, this.harness, project, id)
+          if (clearedHandoff) this.onHarnessStateChange?.(project)
+          value = { id, deleted: true, permanent: false }
+        }
+      } else if (
+        req.method === 'POST' &&
+        resource === 'work-items' &&
+        id &&
+        (action === 'archive' || action === 'unarchive' || action === 'restore')
+      ) {
+        if (action === 'archive') {
+          value = archiveWorkItem(this.planning, this.harness, project, id)
+        } else {
+          if (this.planning.getWorkItem(id).projectId !== project.id)
+            throw new Error('Planning work item belongs to another project')
+          value =
+            action === 'unarchive'
+              ? this.planning.unarchiveWorkItem(id)
+              : this.planning.restoreWorkItem(id)
+        }
       } else if (req.method === 'POST' && resource === 'blockers' && !id) {
         const workItemId = body.workItemId as string
         const current = this.planning.getWorkItem(workItemId)
@@ -782,9 +894,12 @@ export class AutomationHttpServer {
   }
 
   /** Work items with `status` set to the Board column, the same projection the UI uses. */
-  private projectedWorkItems(project: WatchedProject): PlanningWorkItem[] {
+  private projectedWorkItems(
+    project: WatchedProject,
+    scope: PlanningWorkItemScope = 'live'
+  ): PlanningWorkItem[] {
     const harness = this.harness?.getState(project)
-    return this.planning!.listWorkItems(project.id).map((item) => ({
+    return this.planning!.listWorkItems(project.id, scope).map((item) => ({
       ...item,
       status: projectWorkItemStatus(item, harness)
     }))

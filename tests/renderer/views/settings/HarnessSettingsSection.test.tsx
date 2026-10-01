@@ -44,7 +44,8 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       defaultProvider: 'openai',
       defaultModel: 'gpt-4o',
       autoQueueReadyWork: false,
-      autoAcceptNoChangeSessions: false
+      autoAcceptNoChangeSessions: false,
+      autoArchiveDoneAfterDays: 0
     }
   })
 
@@ -58,7 +59,8 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
       defaultProvider: 'anthropic',
       defaultModel: 'claude-3-5-sonnet-20240620',
       autoQueueReadyWork: false,
-      autoAcceptNoChangeSessions: false
+      autoAcceptNoChangeSessions: false,
+      autoArchiveDoneAfterDays: 0
     }
   })
 
@@ -145,7 +147,8 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
         defaultProvider: 'anthropic',
         defaultModel: 'claude-3-5-sonnet-20240620',
         autoQueueReadyWork: false,
-        autoAcceptNoChangeSessions: false
+        autoAcceptNoChangeSessions: false,
+        autoArchiveDoneAfterDays: 0
       })
       expect(screen.getByText('Settings saved')).toBeInTheDocument()
     })

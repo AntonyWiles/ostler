@@ -310,6 +310,11 @@ export interface ProjectAutoDispatchConfig {
    * behind a review that has nothing to review.
    */
   autoAcceptNoChangeSessions: boolean
+  /**
+   * Move Done work items into the project archive once they have sat untouched
+   * for this many days. 0 turns it off.
+   */
+  autoArchiveDoneAfterDays: number
 }
 
 /**

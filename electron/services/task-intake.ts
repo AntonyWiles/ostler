@@ -24,6 +24,8 @@ export function queueWorkItemForHarness(
   const sourceItem = planning.getWorkItem(workItemId)
   if (sourceItem.projectId !== project.id)
     throw new Error('Planning work item belongs to another project')
+  if (sourceItem.deletedAt) throw new Error('This item is in the recycle bin; restore it first')
+  if (sourceItem.archivedAt) throw new Error('This item is archived; restore it first')
   if (sourceItem.origin === 'ai-approved') {
     assertDestinationProjectOutput({
       title: sourceItem.title,

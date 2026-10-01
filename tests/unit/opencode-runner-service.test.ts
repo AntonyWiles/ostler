@@ -124,7 +124,8 @@ describe('opencode-runner-service.ts', () => {
       defaultProvider: 'anthropic',
       defaultModel: 'claude-project',
       autoQueueReadyWork: false,
-      autoAcceptNoChangeSessions: false
+      autoAcceptNoChangeSessions: false,
+      autoArchiveDoneAfterDays: 0
     }
 
     expect(resolveOpenCodeTarget(config, project)).toMatchObject({

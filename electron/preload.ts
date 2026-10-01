@@ -216,8 +216,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_MILESTONE, milestoneId, updates),
   deletePlanningMilestone: (milestoneId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, milestoneId),
-  getPlanningWorkItems: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId),
+  getPlanningWorkItems: (projectId, scope) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId, scope),
   getPlanningWorkItemMetrics: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, workItemId),
   getPlanningStatusTransitions: (workItemId) =>
@@ -236,6 +236,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM, workItemId, updates),
   deletePlanningWorkItem: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, workItemId),
+  archivePlanningWorkItem: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, workItemId),
+  unarchivePlanningWorkItem: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNARCHIVE_PLANNING_WORK_ITEM, workItemId),
+  restorePlanningWorkItem: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, workItemId),
+  deletePlanningWorkItemForever: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, workItemId),
   getPlanningDecisions: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_DECISIONS, projectId),
   createPlanningDecision: (projectId, input) =>
