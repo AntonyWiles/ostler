@@ -238,8 +238,7 @@ export function SessionReviewModal({
                         className="nexus-session-attachment-meta"
                         title={fetches
                           .map((fetch) => `${new Date(fetch.fetchedAt).toLocaleString()} (${fetch.form})`)
-                          .join('
-')}
+                          .join('\n')}
                       >
                         {fetches.length === 0
                           ? ' · not fetched'
