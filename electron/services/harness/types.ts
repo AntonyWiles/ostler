@@ -168,7 +168,8 @@ export function toSession(session: StoredSession): HarnessSession {
     taskId: session.taskId ?? session.assignedTaskId ?? null,
     provenance: session.provenance ?? 'external',
     embeddedRuntime: session.embeddedRuntime,
-    ...(session.attachmentsGiven ? { attachmentsGiven: session.attachmentsGiven } : {})
+    ...(session.attachmentsGiven ? { attachmentsGiven: session.attachmentsGiven } : {}),
+    ...(session.attachmentFetches ? { attachmentFetches: session.attachmentFetches } : {})
   }
 }
 

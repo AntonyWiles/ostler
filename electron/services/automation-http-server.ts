@@ -521,7 +521,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'POST',
     path: '/work-items/:workItemId/attachments',
-    description: `Attach a library item for the work item's agent, recorded as attachedBy "automation" (re-attaching refreshes the revision). Only live items Nexus AI may read can be attached: human-only and archived items are refused, and a work item carries at most ${LIBRARY_MAX_TASK_ATTACHMENTS}. The task text lists attachments, and embedded sessions get read-only copies of the files; external harness agents do not.`,
+    description: `Attach a library item for the work item's agent, recorded as attachedBy "automation" (re-attaching refreshes the revision). Only live items Nexus AI may read can be attached: human-only and archived items are refused, and a work item carries at most ${LIBRARY_MAX_TASK_ATTACHMENTS}. The task text lists attachments, and every coding session can read the files, read-only: embedded sessions as copies, external harness sessions through GET /tasks/:taskId/attachments on the harness API.`,
     request: 'JSON body: { itemId }.',
     response: '{ ok: true, value: Array<WorkItemAttachment> }',
     exampleBody: { itemId: '<library-item-id>' }

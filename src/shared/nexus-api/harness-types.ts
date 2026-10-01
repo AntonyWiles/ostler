@@ -290,11 +290,26 @@ export interface HarnessSession {
   provenance: HarnessSessionProvenance
   /** Present only when `provenance === 'embedded'`. */
   embeddedRuntime?: HarnessEmbeddedRuntime
-  /** Library items copied into an embedded session's attachments folder at start. */
+  /**
+   * The task's library attachments as this session was given them: copied
+   * into an embedded session's attachments folder at start, or listed to an
+   * external session when it took the task.
+   */
   attachmentsGiven?: HarnessAttachmentGiven[]
+  /** Each time an external session downloaded one of its attachments, oldest first. */
+  attachmentFetches?: HarnessAttachmentFetch[]
 }
 
-/** One library attachment as an embedded session was given it. */
+/** One download of a task attachment over the harness API. */
+export interface HarnessAttachmentFetch {
+  libraryItemId: string
+  revision: number
+  /** `original` file, a document's extracted `text`, or the `markdown` of a text item. */
+  form: 'original' | 'text' | 'markdown'
+  fetchedAt: string
+}
+
+/** One library attachment as a coding session was given it. */
 export interface HarnessAttachmentGiven {
   libraryItemId: string
   kind: LibraryItemKind
@@ -557,3 +572,4 @@ export type HarnessEventType =
   | 'file_lock'
   | 'question_asked'
   | 'question_answered'
+  | 'attachment_fetched'

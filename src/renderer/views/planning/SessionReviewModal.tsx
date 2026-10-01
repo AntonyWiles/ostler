@@ -214,6 +214,10 @@ export function SessionReviewModal({
             <ul>
               {s.attachmentsGiven.map((entry) => {
                 const current = currentRevisions[entry.libraryItemId]
+                // An external session downloads each file itself; an embedded one had copies from the start.
+                const fetches = (s.attachmentFetches ?? []).filter(
+                  (fetch) => fetch.libraryItemId === entry.libraryItemId
+                )
                 return (
                   <li key={entry.libraryItemId}>
                     <span>{entry.title}</span>
@@ -228,6 +232,19 @@ export function SessionReviewModal({
                     )}
                     {current === null && (
                       <span className="nexus-session-attachment-meta"> · since deleted</span>
+                    )}
+                    {s.provenance === 'external' && (
+                      <span
+                        className="nexus-session-attachment-meta"
+                        title={fetches
+                          .map((fetch) => `${new Date(fetch.fetchedAt).toLocaleString()} (${fetch.form})`)
+                          .join('
+')}
+                      >
+                        {fetches.length === 0
+                          ? ' · not fetched'
+                          : ` · fetched ${formatDistanceToNow(new Date(fetches[fetches.length - 1].fetchedAt), { addSuffix: true })}${fetches.length > 1 ? ` (${fetches.length} times)` : ''}`}
+                      </span>
                     )}
                   </li>
                 )

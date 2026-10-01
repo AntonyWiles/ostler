@@ -96,8 +96,8 @@ type FileClass =
  *
  * Files live under `<dataDir>/library/<projectId>/<itemId>/`, never in the
  * watched project. Coding agents do not read the Library; the only route to
- * them is an explicit work-item attachment (`agentAttachments`), which the
- * embedded runner copies into the session's runtime home.
+ * them is an explicit work-item attachment (`agentAttachments`), which
+ * `resolveTaskAttachments` hands to embedded and external sessions alike.
  */
 export class LibraryService {
   private readonly db: Database.Database

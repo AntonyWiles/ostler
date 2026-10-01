@@ -89,7 +89,8 @@ export function queueNewTask(
 /**
  * The one place a work item's task text is built. `attachments` are the work
  * item's agent-visible library attachments (`LibraryService.agentAttachments`);
- * the files themselves reach embedded sessions only, through the runner.
+ * every coding session reads the files themselves through
+ * `resolveTaskAttachments`: an embedded one as copies, an external one over HTTP.
  */
 export function formatPlanningTaskDetails(
   item: PlanningWorkItem,
@@ -108,7 +109,7 @@ export function formatPlanningTaskDetails(
       return `- ${attached.kind}: "${attached.title}" (library id ${attached.id})${summary ? ` -- ${summary}` : ''}`
     })
     sections.push(
-      `Attachments:\n${lines.join('\n')}\nEmbedded sessions can open these read-only; paths are in NEXUS_TASK_ATTACHMENTS.md.`
+      `Attached reference files (read-only):\n${lines.join('\n')}\nEmbedded sessions: see NEXUS_TASK_ATTACHMENTS.md. Harness sessions: GET /tasks/<taskId>/attachments.`
     )
   }
   sections.push(`Nexus planning work item: ${item.id}`)

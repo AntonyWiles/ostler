@@ -7,7 +7,8 @@ import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachme
 
 /**
  * "For the agent": library items attached for this work item's agent. The
- * task text lists them, and an embedded session gets read-only copies. Only
+ * task text lists them, and every coding session can read them, read-only:
+ * an embedded one as copies, an external one over the harness API. Only
  * items Nexus AI may read can be attached; nothing else in the Library
  * reaches an agent.
  */

@@ -1,4 +1,5 @@
 import type {
+  HarnessAttachmentFetch,
   HarnessAttachmentGiven,
   HarnessEmbeddedRuntime,
   HarnessMergeReviewWorkspace,
@@ -189,13 +190,22 @@ export class HarnessService {
     return sessions.setEmbeddedRuntime(this.ctx, project, sessionId, embeddedRuntime)
   }
 
-  /** Records the library attachments an embedded session was given. See `sessions.recordAttachmentsGiven`. */
+  /** Records the library attachments a coding session was given. See `sessions.recordAttachmentsGiven`. */
   recordAttachmentsGiven(
     project: WatchedProject,
     sessionId: string,
     attachments: HarnessAttachmentGiven[]
   ): HarnessSession {
     return sessions.recordAttachmentsGiven(this.ctx, project, sessionId, attachments)
+  }
+
+  /** Records one attachment download by an external session. See `sessions.recordAttachmentFetch`. */
+  recordAttachmentFetch(
+    project: WatchedProject,
+    sessionId: string,
+    fetch: Omit<HarnessAttachmentFetch, 'fetchedAt'>
+  ): void {
+    sessions.recordAttachmentFetch(this.ctx, project, sessionId, fetch)
   }
 
   /**

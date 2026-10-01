@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import type {
   HarnessEmbeddedRuntime,
+  HarnessAttachmentFetch,
   HarnessAttachmentGiven,
   HarnessSession,
   HarnessTask,
@@ -242,8 +243,10 @@ export function setEmbeddedRuntime(
 }
 
 /**
- * Records which library attachments, at which revisions, an embedded session
- * was given at start: on the session for review, and as a harness event.
+ * Records which library attachments, at which revisions, a coding session was
+ * given: an embedded session at start, an external one when it takes the
+ * task. On the session for review, and as a harness event. Handing the same
+ * list again (an agent re-reading its index) records nothing new.
  */
 export function recordAttachmentsGiven(
   ctx: HarnessContext,
@@ -253,14 +256,15 @@ export function recordAttachmentsGiven(
 ): HarnessSession {
   let updated: StoredSession | undefined
   ctx.mutate(project, (state) => {
-    updated = requireSession(state, sessionId)
-    if (updated.provenance !== 'embedded') {
-      throw new Error(`Session ${sessionId} is not an embedded session`)
-    }
-    updated.attachmentsGiven = attachments
-    updated.lastUpdate = new Date().toISOString()
+    const session = requireSession(state, sessionId)
+    if (sameAttachments(session.attachmentsGiven ?? [], attachments)) return
+    session.attachmentsGiven = attachments
+    session.lastUpdate = new Date().toISOString()
+    updated = session
   })
-  if (!updated) throw new Error('Session update failed')
+  if (!updated) {
+    return toSession(requireSession(ctx.loadState(project.id) ?? emptyState(), sessionId))
+  }
   ctx.recordEvent(
     project,
     'session_start',
@@ -270,6 +274,42 @@ export function recordAttachmentsGiven(
       .join(', ')}`
   )
   return toSession(updated)
+}
+
+function sameAttachments(a: HarnessAttachmentGiven[], b: HarnessAttachmentGiven[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (entry, index) =>
+        entry.libraryItemId === b[index].libraryItemId && entry.revision === b[index].revision
+    )
+  )
+}
+
+const MAX_ATTACHMENT_FETCHES = 200
+
+/** Records one download of a task attachment by an external session, on the session and as an event. */
+export function recordAttachmentFetch(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  fetch: Omit<HarnessAttachmentFetch, 'fetchedAt'>
+): void {
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    updated = requireSession(state, sessionId)
+    updated.attachmentFetches = [
+      ...(updated.attachmentFetches ?? []),
+      { ...fetch, fetchedAt: new Date().toISOString() }
+    ].slice(-MAX_ATTACHMENT_FETCHES)
+  })
+  if (!updated) return
+  ctx.recordEvent(
+    project,
+    'attachment_fetched',
+    updated,
+    `Fetched attachment ${fetch.libraryItemId} r${fetch.revision} (${fetch.form})`
+  )
 }
 
 export function updateSession(

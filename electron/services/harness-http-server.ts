@@ -1,7 +1,14 @@
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
-import type { HarnessTaskReport, PlanningPriority, WatchedProject } from '@shared/nexus-api'
+import type {
+  HarnessTask,
+  HarnessTaskReport,
+  LibraryAttachedBy,
+  LibraryItemKind,
+  PlanningPriority,
+  WatchedProject
+} from '@shared/nexus-api'
 import type {
   HarnessFilePresenceAction,
   HarnessTaskAction,
@@ -9,10 +16,16 @@ import type {
 } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { readJsonRecord, respondJson } from './loopback-http'
+import {
+  resolveTaskAttachments,
+  type ResolvedTaskAttachment,
+  type TaskAttachmentReader
+} from './task-attachments'
 
 interface RouteContext {
   project: WatchedProject
   segments: string[]
+  query: URLSearchParams
   body: Record<string, unknown>
   token: string
   /**
@@ -22,6 +35,42 @@ interface RouteContext {
    * registers itself, so it is not restricted this way.
    */
   authSessionId: string | null
+}
+
+/** A refusal with its own HTTP status, where a plain error would read as a 400. */
+class HarnessHttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+/** A route's answer sent as raw bytes instead of the `{ ok, value }` envelope. */
+class RawResponse {
+  constructor(
+    readonly contentType: string,
+    readonly bytes: Buffer
+  ) {}
+}
+
+/**
+ * One entry of a task's attachment index over HTTP: the fields of
+ * NEXUS_TASK_ATTACHMENTS.md, with URLs where the embedded index has paths.
+ */
+interface HarnessAttachmentIndexEntry {
+  libraryItemId: string
+  kind: LibraryItemKind
+  title: string
+  revision: number
+  attachedBy: LibraryAttachedBy
+  summary: string
+  mimeType: string
+  sizeBytes: number
+  url: string
+  /** Documents only, when they have extracted text. */
+  textUrl?: string
 }
 
 /**
@@ -39,7 +88,9 @@ export class HarnessHttpServer {
     private readonly harnessService: HarnessService,
     private readonly onMutation: (project: WatchedProject) => void,
     private readonly dataDir: string,
-    private readonly planningService?: PlanningService
+    private readonly planningService?: PlanningService,
+    /** The Library, read through the same resolver the embedded runner uses. */
+    private readonly taskAttachments?: TaskAttachmentReader
   ) {}
 
   start(port: number): void {
@@ -135,6 +186,7 @@ export class HarnessHttpServer {
     const context: RouteContext = {
       project,
       segments: parts.slice(2),
+      query: url.searchParams,
       body,
       token,
       authSessionId: auth.sessionId
@@ -148,10 +200,19 @@ export class HarnessHttpServer {
         return
       }
       this.audit(req, endpoint, 'valid', 200, project.id)
+      if (value instanceof RawResponse) {
+        res.writeHead(200, {
+          'Content-Type': value.contentType,
+          'Content-Length': value.bytes.byteLength
+        })
+        res.end(value.bytes)
+        return
+      }
       respondJson(res, 200, { ok: true, value })
     } catch (error) {
-      this.audit(req, endpoint, 'valid', 400, project.id)
-      respondJson(res, 400, {
+      const status = error instanceof HarnessHttpError ? error.status : 400
+      this.audit(req, endpoint, 'valid', status, project.id)
+      respondJson(res, status, {
         ok: false,
         error: error instanceof Error ? error.message : String(error)
       })
@@ -227,8 +288,92 @@ export class HarnessHttpServer {
     )
   }
 
+  /**
+   * The task a session token may read attachments for: one its session has
+   * claimed, or has reserved and is about to claim. The bootstrap token holds
+   * no task, so it is refused; another session's task reads as not found.
+   */
+  private heldTask(
+    project: WatchedProject,
+    taskId: string,
+    authSessionId: string | null
+  ): HarnessTask {
+    if (!authSessionId) {
+      throw new HarnessHttpError(
+        403,
+        "Task attachments are only for the session that holds the task: use that session's token, not the project bootstrap token"
+      )
+    }
+    const task = this.harnessService
+      .getState(project)
+      .taskQueue.find((candidate) => candidate.id === taskId)
+    const held =
+      task &&
+      ((task.status === 'claimed' && task.claimedBy === authSessionId) ||
+        (task.status === 'pending' && task.reservedBy === authSessionId))
+    if (!task || !held) {
+      throw new HarnessHttpError(404, `Task ${taskId} not found or not held by this session`)
+    }
+    return task
+  }
+
+  /**
+   * A held task's attachments, through the one resolver every coding agent
+   * reads from, recorded as given to the session just as the embedded runner
+   * records them at start (re-reading the same list records nothing new).
+   */
+  private resolveHeldAttachments(
+    project: WatchedProject,
+    task: HarnessTask,
+    sessionId: string
+  ): ResolvedTaskAttachment[] {
+    if (!this.taskAttachments) return []
+    const resolved = resolveTaskAttachments(this.taskAttachments, project.id, task, (message) =>
+      console.warn(`[HarnessHttpServer] ${sessionId}: ${message}`)
+    )
+    if (resolved.length > 0) {
+      this.harnessService.recordAttachmentsGiven(
+        project,
+        sessionId,
+        resolved.map((entry) => entry.given)
+      )
+    }
+    return resolved
+  }
+
+  /**
+   * The attachment index of a task the calling session holds: what its claim
+   * and its own route return. Undefined (so left out of the response) for the
+   * bootstrap token, which holds no task and may not read attachments.
+   */
+  private attachmentIndex(
+    project: WatchedProject,
+    task: HarnessTask,
+    authSessionId: string | null
+  ): HarnessAttachmentIndexEntry[] | undefined {
+    if (!authSessionId) return undefined
+    return this.resolveHeldAttachments(project, task, authSessionId).map((attachment) => {
+      const url = `/harness/${project.id}/tasks/${task.id}/attachments/${attachment.given.libraryItemId}`
+      const primary = attachment.files[0]
+      return {
+        libraryItemId: attachment.given.libraryItemId,
+        kind: attachment.given.kind,
+        title: attachment.given.title,
+        revision: attachment.given.revision,
+        attachedBy: attachment.given.attachedBy,
+        summary: attachment.summary.replace(/\s+/g, ' ').trim(),
+        mimeType: primary.mimeType,
+        sizeBytes: primary.sizeBytes,
+        url,
+        ...(attachment.files.some((file) => file.form === 'text')
+          ? { textUrl: `${url}?as=text` }
+          : {})
+      }
+    })
+  }
+
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
-    const { project, segments, body, token, authSessionId } = ctx
+    const { project, segments, query, body, token, authSessionId } = ctx
     const service = this.harnessService
 
     /**
@@ -290,6 +435,39 @@ export class HarnessHttpServer {
       return result
     }
 
+    // GET /harness/:projectId/tasks/:taskId/attachments
+    if (at('GET', 'tasks', '*', 'attachments')) {
+      const task = this.heldTask(project, segments[1], authSessionId)
+      return this.attachmentIndex(project, task, authSessionId) ?? []
+    }
+
+    // GET /harness/:projectId/tasks/:taskId/attachments/:itemId
+    if (at('GET', 'tasks', '*', 'attachments', '*')) {
+      const task = this.heldTask(project, segments[1], authSessionId)
+      // Only the task's own attachments: anything else in the Library reads as absent.
+      const attachment = this.resolveHeldAttachments(project, task, authSessionId!).find(
+        (entry) => entry.given.libraryItemId === segments[3]
+      )
+      if (!attachment) {
+        throw new HarnessHttpError(404, `No attachment ${segments[3]} on task ${task.id}`)
+      }
+      const as = query.get('as')
+      if (as !== null && as !== 'text') throw new Error(`Unknown attachment form: ${as}`)
+      const file =
+        as === 'text'
+          ? attachment.files.find((candidate) => candidate.form === 'text')
+          : attachment.files[0]
+      if (!file) throw new Error('?as=text is only for documents with extracted text')
+      const bytes = file.read()
+      service.recordAttachmentFetch(project, authSessionId!, {
+        libraryItemId: attachment.given.libraryItemId,
+        revision: attachment.given.revision,
+        form: file.form
+      })
+      this.onMutation(project)
+      return new RawResponse(file.mimeType, bytes)
+    }
+
     // POST /harness/:projectId/tasks/:taskId/:action
     if (at('POST', 'tasks', '*', '*') && segments[2] !== 'blocker') {
       const [, taskId, action] = segments
@@ -318,6 +496,7 @@ export class HarnessHttpServer {
           nextAssignment: completed.nextTask
             ? {
                 task: completed.nextTask,
+                attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
                 tokenUnchanged: true,
                 prompt: buildContinuationPrompt(
                   project.id,
@@ -331,6 +510,10 @@ export class HarnessHttpServer {
       }
       const result = service.updateTask(project, taskId, requireTaskAction(action), sessionId)
       this.onMutation(project)
+      // A claim hands over the task's attachment index, as an embedded agent gets its own at start.
+      if (action === 'claim') {
+        return { ...result, attachments: this.attachmentIndex(project, result, authSessionId) }
+      }
       return result
     }
 
@@ -379,7 +562,16 @@ export class HarnessHttpServer {
       const session = state.activeSessions.find((s) => s.id === sessionId)
       const questions = state.questions.filter((q) => q.sessionId === sessionId)
       if (!session) throw new Error(`Session ${sessionId} not found or already ended`)
-      return { session, questions }
+      // A session Nexus started for a task claims it on its first call (usually
+      // this one), so the task's attachment index comes with the session.
+      const task = state.taskQueue.find(
+        (candidate) => candidate.status === 'claimed' && candidate.claimedBy === sessionId
+      )
+      return {
+        session,
+        questions,
+        ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {})
+      }
     }
 
     // POST /harness/:projectId/session/:sessionId/update
@@ -400,6 +592,7 @@ export class HarnessHttpServer {
           nextAssignment: completed.nextTask
             ? {
                 task: completed.nextTask,
+                attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
                 tokenUnchanged: true,
                 prompt: buildContinuationPrompt(
                   project.id,
@@ -553,6 +746,18 @@ const HELP_ROUTES: HelpRoute[] = [
       'Complete the task and its owning session together. Refused while your workspace branch shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled.'
   },
   {
+    method: 'GET',
+    path: '/tasks/:taskId/attachments',
+    description:
+      'List the read-only reference files attached to a task your session holds: kind, title, library id, revision, summary, type, size and a url for each. Session token only.'
+  },
+  {
+    method: 'GET',
+    path: '/tasks/:taskId/attachments/:itemId',
+    description:
+      'Download one attachment of a task your session holds: the raw file for images and documents (add ?as=text for a document\'s extracted text), markdown for briefs, guides, notes and links. Session token only.'
+  },
+  {
     method: 'POST',
     path: '/tasks/:taskId/release',
     body: { sessionId: 'string' },
@@ -607,7 +812,7 @@ function buildHelp(projectId: string): unknown {
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments), POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
@@ -645,9 +850,13 @@ function endpointSignature(requestUrl: string | undefined): string {
   const segments = parts.slice(2)
   if (segments.length === 0) return '/harness/:project'
   if (segments[0] === 'tasks') {
-    return segments.length === 1
-      ? '/harness/:project/tasks'
-      : '/harness/:project/tasks/:task/:action'
+    if (segments.length === 1) return '/harness/:project/tasks'
+    if (segments[2] === 'attachments') {
+      return segments.length === 3
+        ? '/harness/:project/tasks/:task/attachments'
+        : '/harness/:project/tasks/:task/attachments/:item'
+    }
+    return '/harness/:project/tasks/:task/:action'
   }
   if (segments[0] === 'session') {
     if (segments[1] === 'start') return '/harness/:project/session/start'
