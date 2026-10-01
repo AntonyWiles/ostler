@@ -8,6 +8,7 @@ import type {
   PlanningPriority,
   PlanningReadinessReport,
   PlanningWorkItem,
+  PlanningWorkItemStatus,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
@@ -19,6 +20,8 @@ import type {
 import type { PlanningService } from './planning-service'
 import type { HarnessService } from './harness-service'
 import { deleteWorkItem } from './planning-deletion'
+import { projectWorkItemStatus } from '@shared/work-item-status'
+import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 
 interface HelpRoute {
@@ -98,8 +101,9 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'POST',
     path: '/tasks',
-    description: 'Add a standalone or planning-linked task.',
-    request: 'JSON body with title, description/details, priority, or workItemId.',
+    description:
+      'Queue a task for an agent. Every task is a planning work item, so it shows on the Board: pass workItemId to queue an existing item, or a title to create a Ready work item and queue it in one step. GET /work-items reports the Board column of each item (Ready while queued, Active while an agent has it, Review until merged, Done after).',
+    request: 'JSON body: { workItemId } or { title, description?/details?, priority? }.',
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: {
       title: 'Review the release notes',
@@ -127,6 +131,52 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/tasks/:taskId/start-embedded',
     description: 'Start a pending task immediately as a Nexus-managed embedded session.',
+    request: 'No body.',
+    response: '{ ok: true, value: HarnessSession }'
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/cancel',
+    description:
+      'Cancel an unreserved queued task (the desktop Cancel). A linked work item has its handoff cleared so it can be queued again. DELETE /tasks/:taskId does the same; tasks are never hard-deleted.',
+    request: 'No body.',
+    response: '{ ok: true, value: { task: HarnessTask, workItem: PlanningWorkItem | null } }'
+  },
+  {
+    method: 'DELETE',
+    path: '/tasks/:taskId',
+    description: 'Alias for POST /tasks/:taskId/cancel.',
+    response: '{ ok: true, value: { task: HarnessTask, workItem: PlanningWorkItem | null } }'
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/merge',
+    description:
+      'Approve a review session: merge its workspace branch into the base branch (the desktop Accept) and mark any linked work item done. POST /sessions/:sessionId/approve is an alias.',
+    request: 'No body.',
+    response: '{ ok: true, value: HarnessSession }'
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/approve',
+    description: 'Alias for POST /sessions/:sessionId/merge.',
+    request: 'No body.',
+    response: '{ ok: true, value: HarnessSession }'
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/reject',
+    description:
+      'Reject a review session with a reason recorded on the task. disposition: "retry" re-queues it, "rework" cancels the queue entry, "hold" keeps it queued but held. Defaults to "retry".',
+    request: 'JSON body: { reason: string, disposition?: "retry" | "rework" | "hold" }.',
+    response: '{ ok: true, value: HarnessSession }',
+    exampleBody: { reason: 'Tests for the parser are missing.', disposition: 'retry' }
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/discard',
+    description:
+      'Throw away a session workspace and its branch, release the task, and return any linked work item to ready.',
     request: 'No body.',
     response: '{ ok: true, value: HarnessSession }'
   },
@@ -304,7 +354,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'DELETE',
     path: '/work-items/:workItemId',
     description:
-      'Permanently delete a work item. Refused while agent work linked to it is active or queued (cancel that task first); a cancelled task\'s link is cleared and the item is deleted. Same rule as the desktop app.',
+      'Permanently delete a work item. Refused while linked agent work is queued, running, or awaiting review (cancel, stop, merge, reject or discard it first). Once that work is over (cancelled, or completed and merged) the link is cleared and the item is deleted. Same rule as the desktop app.',
     response: '{ ok: true, value: { id, deleted: true } }'
   },
   {
@@ -446,41 +496,19 @@ export class AutomationHttpServer {
       if (this.harness && resource === 'tasks') {
         let value: unknown
         if (req.method === 'POST' && !id && !action) {
+          if (!this.planning) throw new Error('Planning API unavailable')
+          // Same path as the desktop app: every task is a work item, so it is
+          // a card on the Board.
           const workItemId = typeof body?.workItemId === 'string' ? body.workItemId : null
-          if (workItemId) {
-            if (!this.planning) throw new Error('Planning API unavailable')
-            const item = this.planning.getWorkItem(workItemId)
-            if (item.projectId !== project.id)
-              throw new Error('Planning work item belongs to another project')
-            const handoff = this.planning.prepareHarnessHandoff(project.id, workItemId)
-            const existing = this.harness
-              .getState(project)
-              .taskQueue.find((task) => task.id === handoff.linkedHarnessTaskId)
-            if (existing?.status === 'cancelled') {
-              throw new Error(
-                'Cancelled execution must return to Ready before it can be queued again'
-              )
-            }
-            value = existing
-              ? this.harness.setTaskPriority(project, existing.id, handoff.priority, handoff.id)
-              : this.harness.addTask(
-                  project,
-                  handoff.title,
-                  planningTaskDetails(handoff),
-                  handoff.linkedHarnessTaskId!,
-                  handoff.priority,
-                  handoff.id,
-                  handoff.autoQueue
-                )
-          } else {
-            value = this.harness.addTask(
-              project,
-              body.title as string,
-              (body.description ?? body.details ?? '') as string,
-              undefined,
-              (body.priority ?? 'medium') as PlanningPriority
-            )
-          }
+          value = (
+            workItemId
+              ? queueWorkItemForHarness(this.planning, this.harness, project, workItemId)
+              : queueNewTask(this.planning, this.harness, project, {
+                  title: body.title as string,
+                  details: (body.description ?? body.details ?? '') as string,
+                  priority: (body.priority ?? 'medium') as PlanningPriority
+                })
+          ).task
         } else if (req.method === 'POST' && id === 'reorder' && !action) {
           value = this.harness.reorderPendingTasks(
             project,
@@ -496,6 +524,18 @@ export class AutomationHttpServer {
         } else if (req.method === 'POST' && id && action === 'start-embedded') {
           if (!this.startEmbeddedTask) throw new Error('Embedded runner unavailable')
           value = await this.startEmbeddedTask(project, id)
+        } else if (
+          (req.method === 'POST' && id && action === 'cancel') ||
+          (req.method === 'DELETE' && id && !action)
+        ) {
+          // Same as the desktop Cancel: only an unreserved queued task, and a
+          // linked work item's handoff is cleared so it can be queued again.
+          const linked = this.linkedWorkItem(project, id)
+          const task = this.harness.cancelTask(project, id, linked?.id ?? null)
+          const workItem = linked
+            ? this.planning!.clearHarnessHandoff(project.id, linked.id, id)
+            : null
+          value = { task, workItem }
         } else {
           value = undefined
         }
@@ -538,6 +578,37 @@ export class AutomationHttpServer {
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value: { sessionId: id, stopped: true } })
         }
+        if (
+          req.method === 'POST' &&
+          id &&
+          (action === 'merge' || action === 'approve' || action === 'discard' || action === 'reject')
+        ) {
+          // Mirrors the desktop review actions, including keeping a linked
+          // work item's status in step with what happened to the work.
+          const taskId = this.sessionTaskId(project, id)
+          let value: HarnessSession
+          if (action === 'merge' || action === 'approve') {
+            value = await this.harness.mergeSessionWorkspace(project, id)
+            this.syncLinkedWorkItem(project, taskId, 'done')
+          } else if (action === 'discard') {
+            value = await this.harness.discardSessionWorkspace(project, id)
+            this.syncLinkedWorkItem(project, taskId, 'ready')
+          } else {
+            const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
+            if (!reason) throw new Error('reason is required')
+            const disposition = body?.disposition ?? 'retry'
+            if (disposition !== 'retry' && disposition !== 'rework' && disposition !== 'hold')
+              throw new Error('disposition must be "retry", "rework", or "hold"')
+            value = await this.harness.rejectSessionWorkspace(project, id, reason, disposition)
+          }
+          this.recordMutation(
+            project,
+            `/${parts.slice(2).join('/')}`,
+            `automation-api session ${action}`
+          )
+          this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value })
+        }
       }
       if (resource === 'questions') {
         if (!this.harness) throw new Error('Harness API unavailable')
@@ -571,7 +642,7 @@ export class AutomationHttpServer {
       if (req.method === 'GET' && resource === 'milestones')
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
       if (req.method === 'GET' && resource === 'work-items')
-        return respondJson(res, 200, { ok: true, value: this.planning.listWorkItems(project.id) })
+        return respondJson(res, 200, { ok: true, value: this.projectedWorkItems(project) })
       if (req.method === 'GET' && resource === 'blockers')
         return respondJson(res, 200, {
           ok: true,
@@ -675,7 +746,7 @@ export class AutomationHttpServer {
     const report = this.harness.getReport(project)
     const goals = this.planning.listGoals(project.id)
     const milestones = this.planning.listMilestones(project.id)
-    const workItems = this.planning.listWorkItems(project.id)
+    const workItems = this.projectedWorkItems(project)
     const readinessReports = this.getReadinessReports
       ? await this.getReadinessReports(project)
       : undefined
@@ -708,6 +779,39 @@ export class AutomationHttpServer {
     }
     if (readinessReports) status.readinessReports = readinessReports
     return status
+  }
+
+  /** Work items with `status` set to the Board column, the same projection the UI uses. */
+  private projectedWorkItems(project: WatchedProject): PlanningWorkItem[] {
+    const harness = this.harness?.getState(project)
+    return this.planning!.listWorkItems(project.id).map((item) => ({
+      ...item,
+      status: projectWorkItemStatus(item, harness)
+    }))
+  }
+
+  private linkedWorkItem(project: WatchedProject, taskId: string): PlanningWorkItem | undefined {
+    return this.planning?.listWorkItems(project.id).find((item) => item.linkedHarnessTaskId === taskId)
+  }
+
+  private sessionTaskId(project: WatchedProject, sessionId: string): string | null {
+    const state = this.harness!.getState(project)
+    const session = [...state.activeSessions, ...state.reviewSessions].find(
+      (item) => item.id === sessionId
+    )
+    if (session?.taskId) return session.taskId
+    return state.taskQueue.find((task) => task.claimedBy === sessionId)?.id ?? null
+  }
+
+  private syncLinkedWorkItem(
+    project: WatchedProject,
+    taskId: string | null,
+    status: PlanningWorkItemStatus
+  ): void {
+    if (!taskId) return
+    const linked = this.linkedWorkItem(project, taskId)
+    if (!linked || linked.status === status) return
+    this.planning!.updateWorkItem(linked.id, { status })
   }
 
   /** Hook for future mutating routes; summaries must never contain credentials or request bodies. */
@@ -798,14 +902,4 @@ function buildHelp(projectId: string) {
     instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>.`,
     routes: HELP_ROUTES
   }
-}
-function planningTaskDetails(item: PlanningWorkItem): string {
-  const sections = [item.description]
-  if (item.acceptanceCriteria?.length)
-    sections.push(
-      `Acceptance criteria:\n${item.acceptanceCriteria.map((c: string) => `- ${c}`).join('\n')}`
-    )
-  if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
-  sections.push(`Nexus planning work item: ${item.id}`)
-  return sections.filter(Boolean).join('\n\n')
 }

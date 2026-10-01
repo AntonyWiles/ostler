@@ -1396,6 +1396,16 @@ export async function discardSessionWorkspace(
     updated.statusNote = 'Discarded'
     updated.lastUpdate = new Date().toISOString()
     settleSessionTasks(next, sessionId, 'release')
+    // A session in review has already filed its report, which settled its task
+    // as complete -- so 'release' alone skipped it and discard/reject-retry left
+    // the task looking finished with its work thrown away. Reopen it.
+    for (const task of next.tasks) {
+      if (task.status !== 'complete' || task.claimedBy !== sessionId) continue
+      task.status = 'pending'
+      task.claimedBy = null
+      task.reservedBy = null
+      delete task.report
+    }
   })
   if (!updated) throw new Error('Session update failed')
   ctx.recordEvent(project, 'session_end', updated, `Discarded session "${updated.title}"`)

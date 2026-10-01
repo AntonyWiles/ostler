@@ -5,6 +5,7 @@ export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
   const item = ws.workItemsById.get(ws.workItemMenu.itemId)
   if (!item) return null
   const menu = ws.workItemMenu
+  const deletionBlocker = ws.deletionBlocker(item)
   return (
     <div
       className="nexus-planning-context-menu"
@@ -86,7 +87,8 @@ export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
       <button
         className="danger"
         role="menuitem"
-        disabled={ws.busy || item.linkedHarnessTaskId !== null}
+        disabled={ws.busy || deletionBlocker !== null}
+        title={deletionBlocker ?? undefined}
         onClick={() => {
           ws.setWorkItemMenu(null)
           void ws.deleteWorkItem(item)

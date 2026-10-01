@@ -184,6 +184,7 @@ const api: NexusAPI = {
   testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
   listAIModels: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_AI_MODELS),
   emergencyStopAI: () => ipcRenderer.invoke(IPC_CHANNELS.EMERGENCY_STOP_AI),
+  refocusWindow: () => ipcRenderer.send(IPC_CHANNELS.REFOCUS_WINDOW),
   resumeAI: () => ipcRenderer.invoke(IPC_CHANNELS.RESUME_AI),
   getAIHaltState: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AI_HALT_STATE),
 

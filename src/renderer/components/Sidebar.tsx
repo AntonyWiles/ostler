@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useNexus } from '../context/NexusContext'
 import { NewProjectWizard } from './NewProjectWizard'
@@ -77,16 +78,20 @@ export function Sidebar() {
         </div>
       </div>
 
-      {creatingProject && (
-        <NewProjectWizard
-          onClose={() => setCreatingProject(false)}
-          onCreated={() => refreshProjects()}
-          onOpen={(project) => {
-            setCreatingProject(false)
-            navigate(`/project/${project.id}`)
-          }}
-        />
-      )}
+      {/* Portalled out of the sidebar: its width, overflow and transition would
+          otherwise clip the full-window modal to the sidebar column. */}
+      {creatingProject &&
+        createPortal(
+          <NewProjectWizard
+            onClose={() => setCreatingProject(false)}
+            onCreated={() => refreshProjects()}
+            onOpen={(project) => {
+              setCreatingProject(false)
+              navigate(`/project/${project.id}`)
+            }}
+          />,
+          document.body
+        )}
     </aside>
   )
 }

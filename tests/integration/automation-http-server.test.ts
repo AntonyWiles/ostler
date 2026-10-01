@@ -587,6 +587,32 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(entries.every((entry) => entry.origin === 'automation-api')).toBe(true)
   })
 
+  it('backs a title-only task with a work item and reports its Board column', async () => {
+    const added = await call('POST', `/automation/${project.id}/tasks`, {
+      title: 'Board-visible task',
+      description: 'Should be a card',
+      priority: 'high'
+    })
+    expect(added.status).toBe(200)
+    const task = (await json<{ value: { id: string; planningWorkItemId: string } }>(added)).value
+    expect(task.planningWorkItemId).toBeTruthy()
+
+    const columnOf = async () => {
+      const listed = await call('GET', `/automation/${project.id}/work-items`)
+      const items = (
+        await json<{ value: Array<{ id: string; status: string; linkedHarnessTaskId: string }> }>(
+          listed
+        )
+      ).value
+      return items.find((item) => item.linkedHarnessTaskId === task.id)?.status
+    }
+    expect(await columnOf()).toBe('ready')
+
+    const session = await harness.startSession(project, 'Agent', '')
+    harness.updateTask(project, task.id, 'claim', session.id)
+    expect(await columnOf()).toBe('active')
+  })
+
   it('adds a planning-linked task idempotently and reuses the reserved task id', async () => {
     const workItem = planning.createWorkItem(project.id, {
       title: 'Ship the linked task',
@@ -635,7 +661,7 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(harness.getState(project).taskQueue[0].priority).toBe('critical')
   })
 
-  it('delegates queue validation and exposes no ownership or cancellation routes', async () => {
+  it('delegates queue validation and exposes no ownership routes', async () => {
     const add = await call('POST', `/automation/${project.id}/tasks`, { title: 'Protected task' })
     const taskId = (await json<{ value: { id: string } }>(add)).value.id
 
@@ -654,10 +680,10 @@ describe('automation-http-server.ts task queue routes', () => {
     const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
     const routes = (await json<{ value: { routes: Array<{ path: string }> } }>(help)).value.routes
     expect(routes.map((route) => route.path).join(' ')).not.toMatch(
-      /(?:cancel|claim|complete|force-release|force-end)/i
+      /(?:claim|complete|force-release|force-end)/i
     )
 
-    for (const forbidden of ['claim', 'complete', 'cancel', 'release', 'force-release']) {
+    for (const forbidden of ['claim', 'complete', 'release', 'force-release']) {
       const response = await call(
         'POST',
         `/automation/${project.id}/tasks/${taskId}/${forbidden}`,
@@ -671,6 +697,83 @@ describe('automation-http-server.ts task queue routes', () => {
       {}
     )
     expect(forceEnd.status).toBe(404)
+  })
+
+  it('cancels a queued task through POST cancel and DELETE', async () => {
+    const first = await call('POST', `/automation/${project.id}/tasks`, { title: 'Cancel me' })
+    const firstId = (await json<{ value: { id: string } }>(first)).value.id
+    const second = await call('POST', `/automation/${project.id}/tasks`, { title: 'Delete me' })
+    const secondId = (await json<{ value: { id: string } }>(second)).value.id
+
+    const cancelled = await call('POST', `/automation/${project.id}/tasks/${firstId}/cancel`)
+    expect(cancelled.status).toBe(200)
+    const cancelledValue = (
+      await json<{ value: { task: { status: string }; workItem: unknown } }>(cancelled)
+    ).value
+    expect(cancelledValue.task.status).toBe('cancelled')
+    // Every task is backed by a work item, which returns to Ready on cancel.
+    expect(cancelledValue.workItem).not.toBeNull()
+
+    const deleted = await call('DELETE', `/automation/${project.id}/tasks/${secondId}`)
+    expect(deleted.status).toBe(200)
+    expect(
+      (await json<{ value: { task: { status: string } } }>(deleted)).value.task.status
+    ).toBe('cancelled')
+
+    const again = await call('POST', `/automation/${project.id}/tasks/${firstId}/cancel`)
+    expect(again.status).toBe(400)
+  })
+
+  it('clears the planning handoff when a linked task is cancelled', async () => {
+    const item = planning.createWorkItem(project.id, { title: 'Linked', status: 'ready' })
+    const queued = await call('POST', `/automation/${project.id}/tasks`, { workItemId: item.id })
+    const taskId = (await json<{ value: { id: string } }>(queued)).value.id
+
+    const cancelled = await call('DELETE', `/automation/${project.id}/tasks/${taskId}`)
+    expect(cancelled.status).toBe(200)
+    const workItem = (
+      await json<{ value: { workItem: { id: string; linkedHarnessTaskId: string | null } } }>(
+        cancelled
+      )
+    ).value.workItem
+    expect(workItem.id).toBe(item.id)
+    expect(planning.getWorkItem(item.id).linkedHarnessTaskId).toBeNull()
+  })
+
+  it('validates review routes and reports why a session cannot be merged or discarded', async () => {
+    const session = await harness.startSession(project, 'No-git session', '')
+    const base = `/automation/${project.id}/sessions/${session.id}`
+
+    for (const action of ['merge', 'approve', 'discard']) {
+      const response = await call('POST', `${base}/${action}`)
+      expect(response.status).toBe(400)
+      expect((await json<{ error: string }>(response)).error).toMatch(/no workspace/i)
+    }
+
+    const noReason = await call('POST', `${base}/reject`, {})
+    expect(noReason.status).toBe(400)
+    expect((await json<{ error: string }>(noReason)).error).toMatch(/reason is required/)
+
+    const badDisposition = await call('POST', `${base}/reject`, {
+      reason: 'Wrong',
+      disposition: 'later'
+    })
+    expect(badDisposition.status).toBe(400)
+    expect((await json<{ error: string }>(badDisposition)).error).toMatch(/disposition/)
+
+    const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
+    const paths = (await json<{ value: { routes: Array<{ path: string }> } }>(help)).value.routes.map(
+      (route) => route.path
+    )
+    for (const expected of [
+      '/tasks/:taskId/cancel',
+      '/tasks/:taskId',
+      '/sessions/:sessionId/merge',
+      '/sessions/:sessionId/approve',
+      '/sessions/:sessionId/reject',
+      '/sessions/:sessionId/discard'
+    ])
+      expect(paths).toContain(expected)
   })
 
   it('returns read-only status, report, and project directory data without credentials', async () => {

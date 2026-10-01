@@ -1,3 +1,4 @@
+import { queueNewTask } from '../services/task-intake'
 import { dialog, type BrowserWindow } from 'electron'
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import * as fs from 'node:fs'
@@ -124,8 +125,9 @@ export function registerHarnessHandlers({
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_ADD_TASK,
+    // Backed by a work item like every other task, so it shows on the Board.
     (project, title: string, details: string, priority: PlanningPriority = 'medium') =>
-      harnessService.addTask(project, title, details, undefined, priority)
+      queueNewTask(planningService, harnessService, project, { title, details, priority }).task
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_UPDATE_TASK,

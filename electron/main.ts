@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
@@ -28,7 +28,10 @@ import { PlanningService } from './services/planning-service'
 import { AIPlanningService } from './services/ai-planning-service'
 import { TaskSplitJobService } from './services/task-split-job-service'
 import { buildReadinessReport } from '../src/shared/planning-readiness'
-import { assertDestinationProjectOutput } from './services/ai-project-boundary'
+import {
+  formatPlanningTaskDetails,
+  queueWorkItemForHarness as queueWorkItemForHarnessService
+} from './services/task-intake'
 import { isWatchedProject, isWithinRoot } from './paths'
 import { NotificationService } from './services/notification-service'
 import { ProjectRuntimeController } from './services/project-runtime-controller'
@@ -406,45 +409,7 @@ function queueWorkItemForHarness(
   workItemId: string,
   options: { allowUnmetDependencies?: boolean } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
-  const sourceItem = planningService.getWorkItem(workItemId)
-  if (sourceItem.origin === 'ai-approved') {
-    assertDestinationProjectOutput({
-      title: sourceItem.title,
-      description: sourceItem.description,
-      acceptanceCriteria: sourceItem.acceptanceCriteria
-    })
-  }
-  const workItem = planningService.prepareHarnessHandoff(project.id, workItemId, options)
-  const taskId = workItem.linkedHarnessTaskId
-  if (!taskId) throw new Error('Planning work item handoff reservation failed')
-  const existing = harnessService.getState(project).taskQueue.find((task) => task.id === taskId)
-  if (existing?.status === 'cancelled') {
-    throw new Error('Cancelled execution must return to Ready before it can be queued again')
-  }
-  const task = existing
-    ? harnessService.setTaskPriority(project, existing.id, workItem.priority, workItem.id)
-    : harnessService.addTask(
-        project,
-        workItem.title,
-        formatPlanningTaskDetails(workItem),
-        taskId,
-        workItem.priority,
-        workItem.id,
-        workItem.autoQueue
-      )
-  return { workItem, task }
-}
-
-function formatPlanningTaskDetails(item: PlanningWorkItem): string {
-  const sections = [item.description]
-  if (item.acceptanceCriteria.length > 0) {
-    sections.push(
-      `Acceptance criteria:\n${item.acceptanceCriteria.map((criterion) => `- ${criterion}`).join('\n')}`
-    )
-  }
-  if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
-  sections.push(`Nexus planning work item: ${item.id}`)
-  return sections.filter(Boolean).join('\n\n')
+  return queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, options)
 }
 
 function formatPlanningAgentHandoff(
@@ -690,6 +655,17 @@ app.whenReady().then(async () => {
   })
 
   registerHandlers()
+  // Windows/Electron: after a native alert/confirm/prompt closes, the page
+  // keeps the window's focus in name only and ignores input until the window
+  // is re-activated -- why parts of Nexus "only worked after alt-tab". Cycling
+  // focus here is that re-activation, done for the user.
+  ipcMain.on(IPC_CHANNELS.REFOCUS_WINDOW, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || window.isDestroyed()) return
+    window.blur()
+    window.focus()
+    event.sender.focus()
+  })
   mainWindow = createWindow()
   notificationService = new NotificationService(() => configStore.get(), mainWindow)
   startServices()

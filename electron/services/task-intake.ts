@@ -1,0 +1,90 @@
+import type {
+  CreatePlanningWorkItemInput,
+  HarnessTask,
+  PlanningPriority,
+  PlanningWorkItem,
+  WatchedProject
+} from '@shared/nexus-api'
+import { assertDestinationProjectOutput } from './ai-project-boundary'
+import type { HarnessService } from './harness-service'
+import type { PlanningService } from './planning-service'
+
+/**
+ * Reserves a harness handoff for a planning work item and adds/reprioritizes
+ * its queue entry. The one queueing path for the desktop app, the dispatcher
+ * and the automation API, so none of them can skip a check the others make.
+ */
+export function queueWorkItemForHarness(
+  planning: PlanningService,
+  harness: HarnessService,
+  project: WatchedProject,
+  workItemId: string,
+  options: { allowUnmetDependencies?: boolean } = {}
+): { workItem: PlanningWorkItem; task: HarnessTask } {
+  const sourceItem = planning.getWorkItem(workItemId)
+  if (sourceItem.projectId !== project.id)
+    throw new Error('Planning work item belongs to another project')
+  if (sourceItem.origin === 'ai-approved') {
+    assertDestinationProjectOutput({
+      title: sourceItem.title,
+      description: sourceItem.description,
+      acceptanceCriteria: sourceItem.acceptanceCriteria
+    })
+  }
+  const workItem = planning.prepareHarnessHandoff(project.id, workItemId, options)
+  const taskId = workItem.linkedHarnessTaskId
+  if (!taskId) throw new Error('Planning work item handoff reservation failed')
+  const existing = harness.getState(project).taskQueue.find((task) => task.id === taskId)
+  if (existing?.status === 'cancelled') {
+    throw new Error('Cancelled execution must return to Ready before it can be queued again')
+  }
+  const task = existing
+    ? harness.setTaskPriority(project, existing.id, workItem.priority, workItem.id)
+    : harness.addTask(
+        project,
+        workItem.title,
+        formatPlanningTaskDetails(workItem),
+        taskId,
+        workItem.priority,
+        workItem.id,
+        workItem.autoQueue
+      )
+  return { workItem, task }
+}
+
+/**
+ * Queues a new piece of work given only a title. Every queued task is backed
+ * by a planning work item, because the Board only draws work items: a bare
+ * harness task was real work that no view could show. This creates a Ready
+ * item and queues it through the same path as any other.
+ */
+export function queueNewTask(
+  planning: PlanningService,
+  harness: HarnessService,
+  project: WatchedProject,
+  input: { title: string; details?: string; priority?: PlanningPriority }
+): { workItem: PlanningWorkItem; task: HarnessTask } {
+  const item = planning.createWorkItem(
+    project.id,
+    {
+      title: input.title,
+      description: input.details ?? '',
+      priority: input.priority ?? 'medium',
+      status: 'ready'
+    } as CreatePlanningWorkItemInput,
+    'human'
+  )
+  return queueWorkItemForHarness(planning, harness, project, item.id)
+}
+
+export function formatPlanningTaskDetails(item: PlanningWorkItem): string {
+  const sections = [item.description]
+  if (item.acceptanceCriteria.length > 0) {
+    sections.push(
+      `Acceptance criteria:\n${item.acceptanceCriteria.map((criterion) => `- ${criterion}`).join('\n')}`
+    )
+  }
+  if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
+  sections.push(`Nexus planning work item: ${item.id}`)
+  return sections.filter(Boolean).join('\n\n')
+}

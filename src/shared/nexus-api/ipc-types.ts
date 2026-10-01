@@ -190,6 +190,7 @@ export const IPC_CHANNELS = {
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
   LIST_AI_MODELS: 'nexus:list-ai-models',
   EMERGENCY_STOP_AI: 'nexus:emergency-stop-ai',
+  REFOCUS_WINDOW: 'nexus:refocus-window',
   RESUME_AI: 'nexus:resume-ai',
   GET_AI_HALT_STATE: 'nexus:get-ai-halt-state',
 
@@ -522,6 +523,12 @@ export interface NexusAPI {
    * session, and holds automatic dispatch off until `resumeAI`.
    */
   emergencyStopAI(): Promise<Result<AIHaltState>>
+  /**
+   * Hands keyboard focus back to the page after a native alert/confirm/prompt.
+   * On Windows, Electron leaves the page unable to take input after one closes
+   * until the window is re-activated (the alt-tab workaround).
+   */
+  refocusWindow(): void
   resumeAI(): Promise<Result<AIHaltState>>
   getAIHaltState(): Promise<Result<AIHaltState>>
 

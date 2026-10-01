@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assertResult } from '../utils/unwrap-result'
+import {
+  projectWorkItemStatus,
+  sessionOwnsTask,
+  workItemDeletionBlocker
+} from '@shared/work-item-status'
 import { usePlanningData } from './planning/usePlanningData'
 import { usePlanningBoard } from './planning/usePlanningBoard'
 import { usePlanningAi } from './planning/usePlanningAi'
@@ -44,21 +49,7 @@ export function diffLineClass(line: string): string {
   return 'context'
 }
 
-/**
- * Whether this session is the one that was started for this task.
- *
- * `session.taskId` is the durable answer and must be tried first: when a run
- * fails, the task goes back to pending and `claimedBy` is cleared, but the
- * session stays in review still holding a workspace slot. Matching on
- * `claimedBy` alone made every such session unreachable -- no merge, no
- * discard, and the slot gone until the state file was edited by hand.
- * `claimedBy`/`reservedBy` remain as the fallback for sessions persisted
- * before `taskId` existed.
- */
-export function sessionOwnsTask(session: HarnessSession, task: HarnessTask): boolean {
-  if (session.taskId) return session.taskId === task.id
-  return task.claimedBy === session.id || task.reservedBy === session.id
-}
+export { sessionOwnsTask }
 
 export function usePlanningWorkspace(projectId: string, navigate: (path: string) => void) {
   const {
@@ -440,11 +431,28 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     })
   }, [projectId])
 
+  // Read inside the push listener without resubscribing on every change.
+  const knownWorkItemIds = useRef(new Set<string>())
+  knownWorkItemIds.current = new Set(workItems.map((item) => item.id))
+  const loadPlanningRef = useRef(loadPlanning)
+  loadPlanningRef.current = loadPlanning
+
   useEffect(
     () =>
       window.nexusAPI.onProjectStateChange((update) => {
         if (update.projectId === projectId && update.field === 'harness') {
-          setHarnessState(update.data as HarnessProjectState)
+          const state = update.data as HarnessProjectState
+          setHarnessState(state)
+          // A task queued from outside this view (the automation API, another
+          // window) arrives with a work item the Board has not loaded yet;
+          // without this its card only appeared after a manual refresh.
+          const unseen = state.taskQueue.some(
+            (task) =>
+              (task.status === 'pending' || task.status === 'claimed') &&
+              task.planningWorkItemId &&
+              !knownWorkItemIds.current.has(task.planningWorkItemId)
+          )
+          if (unseen) void loadPlanningRef.current()
         }
       }),
     [projectId]
@@ -506,22 +514,12 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     return awaitingReview ? 'Awaiting merge' : 'Completed'
   }
 
-  const projectedStatus = (item: PlanningWorkItem): PlanningWorkItemStatus => {
-    if (!item.linkedHarnessTaskId) return item.status
-    const task = harnessState?.taskQueue.find(
-      (candidate) => candidate.id === item.linkedHarnessTaskId
-    )
-    // A held queue entry is the harness's own "nobody may take this", so the
-    // board shows it where a reader looks for stopped work rather than leaving
-    // it sitting in Ready looking startable.
-    if (task?.status === 'pending' && task.hold) return 'blocked'
-    if (!task || task.status === 'pending' || task.status === 'cancelled') return 'ready'
-    if (task.status === 'claimed') return 'active'
-    const awaitingReview = harnessState?.reviewSessions.some((session) =>
-      sessionOwnsTask(session, task)
-    )
-    return awaitingReview ? 'review' : 'done'
-  }
+  const projectedStatus = (item: PlanningWorkItem): PlanningWorkItemStatus =>
+    projectWorkItemStatus(item, harnessState)
+
+  /** Why the item cannot be deleted right now (same rule the main process enforces), or null. */
+  const deletionBlocker = (item: PlanningWorkItem): string | null =>
+    workItemDeletionBlocker(item, harnessState)
 
   const PRIORITY_SORT_ORDER: Record<PlanningPriority, number> = {
     critical: 0,
@@ -1108,8 +1106,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   }
 
   const deleteWorkItem = async (item: PlanningWorkItem) => {
-    if (item.linkedHarnessTaskId) {
-      setError('Linked agent work cannot be deleted; cancel its execution handoff first.')
+    const blocker = deletionBlocker(item)
+    if (blocker) {
+      setError(blocker)
       return
     }
     if (!confirm(`Delete "${item.title}"?\n\nThis removes the planning record permanently.`)) return
@@ -1979,6 +1978,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     workItemsById,
     executionLabel,
     projectedStatus,
+    deletionBlocker,
     filteredWorkItems,
     itemsByStatus,
     dependenciesComplete,

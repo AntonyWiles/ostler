@@ -122,15 +122,29 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
     setSelectedIds([])
     setBulkValue('')
   }
+  // Inline name box instead of window.prompt(), which Electron does not
+  // implement -- both buttons used to silently do nothing.
+  const [presetNaming, setPresetNaming] = useState<null | 'save' | 'rename'>(null)
+  const [presetName, setPresetName] = useState('')
+  const selectedPreset = ws.boardPresets.find(
+    (candidate) => candidate.id === ws.selectedBoardPresetId
+  )
   const saveCurrentFilters = () => {
-    const name = window.prompt('Name this filter preset')
-    if (name?.trim()) void ws.saveBoardPreset(name)
+    setPresetName('')
+    setPresetNaming('save')
   }
   const renameSelectedPreset = () => {
-    const preset = ws.boardPresets.find((candidate) => candidate.id === ws.selectedBoardPresetId)
-    if (!preset) return
-    const name = window.prompt('Rename filter preset', preset.name)
-    if (name?.trim()) void ws.renameBoardPreset(preset.id, name)
+    if (!selectedPreset) return
+    setPresetName(selectedPreset.name)
+    setPresetNaming('rename')
+  }
+  const submitPresetName = () => {
+    const name = presetName.trim()
+    if (!name) return
+    if (presetNaming === 'save') void ws.saveBoardPreset(name)
+    else if (presetNaming === 'rename' && selectedPreset)
+      void ws.renameBoardPreset(selectedPreset.id, name)
+    setPresetNaming(null)
   }
   const deleteSelectedPreset = () => {
     const preset = ws.boardPresets.find((candidate) => candidate.id === ws.selectedBoardPresetId)
@@ -375,10 +389,46 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             ))}
           </select>
         </label>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={saveCurrentFilters}>
-          Save current filters as...
-        </button>
-        {ws.selectedBoardPresetId && (
+        {presetNaming ? (
+          <form
+            className="nexus-board-preset-name"
+            style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitPresetName()
+            }}
+          >
+            <input
+              autoFocus
+              aria-label={presetNaming === 'save' ? 'Name this filter preset' : 'Rename filter preset'}
+              placeholder={presetNaming === 'save' ? 'Preset name' : 'New name'}
+              value={presetName}
+              maxLength={80}
+              onChange={(event) => setPresetName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.stopPropagation()
+                  setPresetNaming(null)
+                }
+              }}
+            />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!presetName.trim()}>
+              {presetNaming === 'save' ? 'Save' : 'Rename'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setPresetNaming(null)}
+            >
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={saveCurrentFilters}>
+            Save current filters as...
+          </button>
+        )}
+        {ws.selectedBoardPresetId && !presetNaming && (
           <>
             <button type="button" className="btn btn-ghost btn-sm" onClick={renameSelectedPreset}>
               Rename saved filter

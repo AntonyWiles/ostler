@@ -1,4 +1,5 @@
 import type { WatchedProject } from '@shared/nexus-api'
+import { workItemDeletionBlocker } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 
@@ -14,10 +15,11 @@ export interface WorkItemDeletion {
  * project-brief undo, and the automation API so they cannot drift apart.
  *
  * A work item linked to agent work is only deletable once that work is over:
- *  - active or queued work is refused by default ("cancel it first");
+ *  - queued, running or in-review work is refused (see workItemDeletionBlocker);
  *  - `cancelActiveWork` (used only where deleting is an undo of something the
  *    human just created) cancels it first instead;
- *  - a cancelled task's link is cleared, then the item is deleted.
+ *  - once the work is over (cancelled, or completed and out of review) the
+ *    link is cleared and the item is deleted.
  * `PlanningService.deleteWorkItem` still refuses any item that is somehow still
  * linked, as a last line of defence.
  */
@@ -36,13 +38,13 @@ export function deleteWorkItem(
   const result: WorkItemDeletion = { cancelledTask: false, clearedHandoff: false }
   if (item.linkedHarnessTaskId) {
     if (!harness) throw new Error('Harness API unavailable')
-    const linkedTask = harness
-      .getState(project)
-      .taskQueue.find((task) => task.id === item.linkedHarnessTaskId)
-    if (linkedTask && linkedTask.status !== 'cancelled') {
-      if (!options.cancelActiveWork) {
-        throw new Error('Active or queued agent work cannot be deleted; cancel it first')
-      }
+    const state = harness.getState(project)
+    const linkedTask = state.taskQueue.find((task) => task.id === item.linkedHarnessTaskId)
+    const blocker = workItemDeletionBlocker(item, state)
+    if (blocker) {
+      // Only queued work can be cancelled out of the way; running work and
+      // work awaiting review must be stopped/merged/discarded by a human.
+      if (!options.cancelActiveWork || linkedTask?.status !== 'pending') throw new Error(blocker)
       harness.cancelTask(project, linkedTask.id, item.id)
       result.cancelledTask = true
     }
