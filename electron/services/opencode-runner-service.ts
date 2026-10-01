@@ -796,10 +796,19 @@ export class OpenCodeRunnerService {
 
   /** Everything known about a session, in the order it happened. */
   private mergedTranscript(sessionId: string): SessionTranscriptEntry[] {
-    return [
-      ...(this.openCodeTranscripts.get(sessionId) ?? []),
-      ...(this.liveTranscripts.get(sessionId) ?? [])
-    ].sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp))
+    const live = this.liveTranscripts.get(sessionId) ?? []
+    // Nexus records every message it sends (the task, each nudge) as it sends
+    // it, and opencode then lists the same message back as a user message. Keep
+    // Nexus's copy only, or every prompt reads twice in the transcript.
+    const sentByNexus = new Set(
+      live.filter((entry) => entry.role === 'user').map((entry) => entry.content.trim())
+    )
+    const fromOpenCode = (this.openCodeTranscripts.get(sessionId) ?? []).filter(
+      (entry) => entry.role !== 'user' || !sentByNexus.has(entry.content.trim())
+    )
+    return [...fromOpenCode, ...live].sort(
+      (left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp)
+    )
   }
 
   async getLiveTranscript(sessionId: string): Promise<SessionTranscriptEntry[] | null> {
