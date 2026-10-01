@@ -132,7 +132,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/tasks',
     description:
-      'Queue a task for an agent. Every task is a planning work item, so it shows on the Board: pass workItemId to queue an existing item, or a title to create a Ready work item and queue it in one step. GET /work-items reports the Board column of each item (Ready while queued, Active while an agent has it, Review until merged, Done after).',
+      'Queue a task for an agent. Every task is a planning work item, so it shows on the Board: pass workItemId to queue an existing item, or a title to create a Ready work item and queue it in one step. Work whose dependencies are not done can be queued: the task waits (waitingOnDependencies) until every dependency is merged, so a whole plan can be queued at once. The agent always gets the work item's current text, so edit the item rather than re-queueing. GET /work-items reports the Board column of each item (Ready while queued, Active while an agent has it, Review until merged, Done after).',
     request: 'JSON body: { workItemId } or { title, description?/details?, priority? }.',
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: {
@@ -577,12 +577,17 @@ export class AutomationHttpServer {
         let value: unknown
         if (req.method === 'POST' && !id && !action) {
           if (!this.planning) throw new Error('Planning API unavailable')
-          // Same path as the desktop app: every task is a work item, so it is
-          // a card on the Board.
+          // Same path and the same rule as the desktop app and auto-queue: every
+          // task is a work item, so it is a card on the Board, and work may be
+          // queued before its dependencies land -- the queue holds it until they
+          // merge. Refusing that here alone meant an API driver could not queue
+          // a plan, only poll and queue each item as the one before it merged.
           const workItemId = typeof body?.workItemId === 'string' ? body.workItemId : null
           value = (
             workItemId
-              ? queueWorkItemForHarness(this.planning, this.harness, project, workItemId)
+              ? queueWorkItemForHarness(this.planning, this.harness, project, workItemId, {
+                  allowUnmetDependencies: true
+                })
               : queueNewTask(this.planning, this.harness, project, {
                   title: body.title as string,
                   details: (body.description ?? body.details ?? '') as string,

@@ -39,6 +39,13 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       if (embeddedRuntime.stoppedForReview) {
         parts.push('Stopped for review')
       }
+      if (embeddedRuntime.stall) {
+        const since = new Date(embeddedRuntime.stall.since).toLocaleTimeString()
+        parts.push(`Stalled since ${since}: ${embeddedRuntime.stall.reason}`)
+      }
+      if (embeddedRuntime.stallAborts) {
+        parts.push(`Stuck calls aborted: ${embeddedRuntime.stallAborts}`)
+      }
       tooltip = parts.join(' · ')
     } else {
       tooltip = 'Nexus-managed embedded agent session'
@@ -77,7 +84,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       data-provenance={provenance}
       aria-label={`Provenance: ${isEmbedded ? 'Embedded' : 'External'}`}
     >
-      {isEmbedded ? 'Embedded' : 'External'}
+      {isEmbedded ? (embeddedRuntime?.stall ? 'Embedded · stalled' : 'Embedded') : 'External'}
     </span>
   )
 }

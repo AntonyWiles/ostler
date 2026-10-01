@@ -256,6 +256,36 @@ export function setTaskPriority(
   return updated
 }
 
+/**
+ * Brings a queued task's text back in line with its work item, which is the
+ * source of truth for what the agent is asked to do.
+ *
+ * A task copies its item's text when it is queued, and that copy is what the
+ * agent is handed. Without this, editing a queued item changed the Board and
+ * not the work: the agent ran the stale text, and nothing said so. Only work
+ * nobody holds is touched; once an agent has a task, its prompt is already
+ * written and rewriting the record would misdescribe what it was asked.
+ * Returns null when the task is not queued-and-free.
+ */
+export function syncPendingTaskText(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  title: string,
+  details: string
+): HarnessTask | null {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const task = state.tasks.find((candidate) => candidate.id === taskId)
+    if (!task || task.status !== 'pending' || task.reservedBy || task.claimedBy) return
+    if (task.title === title && task.details === details) return
+    task.title = title
+    task.details = details
+    updated = task
+  })
+  return updated ?? null
+}
+
 /** Emergency override: releases a claimed task regardless of who claimed it. */
 export function forceReleaseTask(
   ctx: HarnessContext,

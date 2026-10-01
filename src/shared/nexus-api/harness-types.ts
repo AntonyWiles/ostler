@@ -222,6 +222,8 @@ export interface HarnessEmbeddedRuntime {
     | 'error'
     | 'manual'
     | 'timeout'
+    /** Nexus's stall watchdog ended it: a call hung and the session did not recover. */
+    | 'stalled'
     | string
   /** How many continuation nudges Nexus sent after the agent went idle without finishing. */
   nudgeCount?: number
@@ -231,6 +233,19 @@ export interface HarnessEmbeddedRuntime {
    * but the AI behind it never did: a broken connection, not a finished task.
    */
   modelResponded?: boolean
+  /**
+   * The last time the agent showed any sign of life: a tool call starting or
+   * returning, or any event from opencode. A running session whose
+   * `lastProgressAt` is minutes old is stuck, not thinking.
+   */
+  lastProgressAt?: string
+  /**
+   * Present while Nexus's stall watchdog considers the session stuck: what is
+   * stuck, and since when. Cleared as soon as the agent moves again.
+   */
+  stall?: { since: string; reason: string }
+  /** How many times the stall watchdog aborted a stuck call in this session. */
+  stallAborts?: number
   /** Best-effort token usage reported by provider/opencode. */
   usage?: {
     inputTokens?: number

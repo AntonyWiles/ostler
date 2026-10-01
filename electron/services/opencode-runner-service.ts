@@ -88,7 +88,7 @@ export const CUSTOM_PROVIDER_API_KEY_ENV = 'NEXUS_CUSTOM_PROVIDER_API_KEY'
 /**
  * How far a failed embedded run got. `start()` only settles when the whole run
  * is over, so without this every failure -- including a turn that blew the
- * 15-minute `sendMessageTimeoutMs` after an hour of real work -- was reported
+ * `sendMessageTimeoutMs` after an hour of real work -- was reported
  * to the human as "failed to start".
  */
 export type EmbeddedRunPhase = 'start' | 'run'
@@ -290,6 +290,27 @@ export interface OpenCodeRunnerDeps {
    */
   questionTimeoutMs: number
   /**
+   * The stall watchdog: Nexus's defence against an agent runtime that never
+   * returns.
+   *
+   * opencode's shell tool can hang for good on Windows: its own timeout kills
+   * the shell but keeps waiting on the pipe (anomalyco/opencode#49169), so a
+   * command with `timeout: 180000` once sat for 14 minutes with no process
+   * left behind it, until `sendMessageTimeoutMs` killed the whole session and
+   * stranded its finished work. Nexus never trusts the runtime to return:
+   * every `stallCheckIntervalMs` it checks for a tool call past its own declared
+   * timeout plus `toolStallGraceMs` (or `toolStallDefaultMs` when it declared
+   * none), or for `noProgressStallMs` with no sign of life at all. It then
+   * aborts the stuck call and nudges the agent on. If the session shows no
+   * life within `toolStallGraceMs` of the abort, or stalls more than
+   * `maxStallAborts` times, it is ended for review with its work rescued.
+   */
+  stallCheckIntervalMs: number
+  toolStallGraceMs: number
+  toolStallDefaultMs: number
+  noProgressStallMs: number
+  maxStallAborts: number
+  /**
    * Dispatcher for the one request that stays open for a whole agent turn.
    *
    * opencode holds the response to POST /session/:id/message until the turn
@@ -407,14 +428,22 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   healthCheckTimeoutMs: 20000,
   requestTimeoutMs: 15000,
   createSessionTimeoutMs: 60000,
-  sendMessageTimeoutMs: 15 * 60 * 1000,
+  // A ceiling on one message's whole agent loop, not a stall detector: the
+  // stall watchdog below catches a hung call within minutes, so this only has
+  // to stop a session that keeps working without ever converging.
+  sendMessageTimeoutMs: 30 * 60 * 1000,
   maxToolCallsPerMinute: 50,
   maxToolCallsPerSession: 600,
   repeatedToolCallLimit: 3,
   maxContinuationNudges: 2,
   // Ten minutes: long enough for a human to notice the question in the UI,
-  // comfortably inside the 15-minute turn budget so the session survives it.
-  questionTimeoutMs: 10 * 60 * 1000
+  // comfortably inside the turn budget so the session survives it.
+  questionTimeoutMs: 10 * 60 * 1000,
+  stallCheckIntervalMs: 30_000,
+  toolStallGraceMs: 60_000,
+  toolStallDefaultMs: 4 * 60_000,
+  noProgressStallMs: 10 * 60_000,
+  maxStallAborts: 2
 }
 
 interface RunningEmbeddedSession {
@@ -456,6 +485,26 @@ interface RunningEmbeddedSession {
    * recorded as a completed task.
    */
   modelResponded: boolean
+  /** Last sign of life (ms): any bridge call from the plugin -- tool call, tool result or event. */
+  lastProgressAt: number
+  /** The tool call that has started and not yet returned, if any. */
+  toolInFlight: { tool: string; startedAt: number; declaredTimeoutMs: number | null } | null
+  stallTimer: NodeJS.Timeout | null
+  /** Guards the async stall check against overlapping itself. */
+  stallCheckRunning: boolean
+  /** Set while the watchdog considers the session stuck; cleared on the next sign of life. */
+  stall: { since: string; reason: string } | null
+  stallAborts: number
+  /** When the watchdog last asked opencode to abort; cleared on the next sign of life. */
+  abortRequestedAt: number | null
+  /**
+   * True from a stall abort until the nudge that follows it is sent. An
+   * aborted turn surfaces as an error or a failed send, which would otherwise
+   * end the session; this marks it as Nexus's own intervention instead.
+   */
+  abortedForStall: boolean
+  /** What the watchdog aborted, for the nudge that tells the agent about it. */
+  stallNote: string | null
   usage?: {
     inputTokens?: number
     outputTokens?: number
@@ -615,7 +664,15 @@ function buildSlotEnvironment(slotPath: string, password: string): Record<string
     // process runs at normal integrity it could use the shared cache, but
     // keeping it slot-local still avoids concurrent sessions racing on or
     // polluting a shared npm cache, so the redirect stays.
-    npm_config_cache: path.join(home, 'npm-cache')
+    npm_config_cache: path.join(home, 'npm-cache'),
+    // Inherited from Nexus, these point at the user's %TEMP%, where esbuild
+    // (so every Vite build) failed with "Access is denied" removing its own
+    // temp files. Agents burned a dozen tool calls finding a workaround, and
+    // one of those workarounds is the command that hung for 14 minutes.
+    // Beside the slot, never inside the worktree, so nothing here is committed.
+    TEMP: path.join(home, 'tmp'),
+    TMP: path.join(home, 'tmp'),
+    TMPDIR: path.join(home, 'tmp')
   }
 }
 
@@ -879,6 +936,10 @@ export class OpenCodeRunnerService {
       return
     }
 
+    // Every authenticated bridge call is the plugin reporting from inside a
+    // live turn, which is exactly the sign of life the stall watchdog needs.
+    this.markProgress(running)
+
     if (url.pathname === '/tool-call') {
       running.toolCallCount += 1
       running.modelResponded = true
@@ -976,12 +1037,24 @@ export class OpenCodeRunnerService {
         return
       }
 
+      // Nexus's own tools are exempt: nexus_ask_question legitimately blocks
+      // for as long as a human takes to answer, under its own timeout.
+      if (!tool.startsWith('nexus_')) {
+        const declared = Number(args?.timeout)
+        running.toolInFlight = {
+          tool,
+          startedAt: now,
+          declaredTimeoutMs: Number.isFinite(declared) && declared > 0 ? declared : null
+        }
+      }
+
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ ok: true }))
       return
     }
 
     if (url.pathname === '/tool-result') {
+      running.toolInFlight = null
       const tool = String(body.tool ?? 'unknown')
       const title = typeof body.title === 'string' ? body.title.trim() : ''
       const output = typeof body.output === 'string' ? body.output.trim() : ''
@@ -1314,6 +1387,7 @@ export class OpenCodeRunnerService {
       mkdirSync(pluginsDir, { recursive: true })
       mkdirSync(toolsDir, { recursive: true })
       mkdirSync(configDir, { recursive: true })
+      mkdirSync(environment.TEMP, { recursive: true })
 
       const pluginFile = path.join(pluginsDir, 'nexus-plugin.js')
       const pluginContent = generateNexusPluginJs(
@@ -1463,12 +1537,22 @@ export class OpenCodeRunnerService {
         nudgePending: false,
         nudgeCount: 0,
         modelResponded: false,
+        lastProgressAt: Date.now(),
+        toolInFlight: null,
+        stallTimer: null,
+        stallCheckRunning: false,
+        stall: null,
+        stallAborts: 0,
+        abortRequestedAt: null,
+        abortedForStall: false,
+        stallNote: null,
         maxToolCallsPerMinute,
         initialMessagePending: true,
         deferredFinishReason: null
       }
       this.running.set(session.id, running)
       runningRef = running
+      this.startStallWatch(running)
 
       this.syncSessionRuntimeStats(running)
 
@@ -1532,7 +1616,29 @@ ${serverLog}`,
       // `sendMessageTimeoutMs`) and sent reviewers looking at startup config
       // instead of at the work the agent had already done.
       markEmbeddedRunPhase(error, maybeRunning ? 'run' : 'start')
-      if (maybeRunning) maybeRunning.deferredFinishReason = null
+      if (maybeRunning) {
+        maybeRunning.deferredFinishReason = null
+        maybeRunning.initialMessagePending = false
+        if (maybeRunning.abortedForStall) {
+          // Nexus's own stall abort, surfacing as the send failing. The process
+          // and the session are fine; put the agent back to work.
+          await this.finish(maybeRunning, 'stalled, and Nexus aborted the stuck call')
+          return
+        }
+        if (maybeRunning.modelResponded) {
+          // The agent did real work before this failed (typically the turn
+          // budget running out). Killing it here used to leave that work
+          // uncommitted in the slot, where merge refuses it and only a discard
+          // can free the slot. End it the way a stop does instead: rescue,
+          // assess, report, and leave it in review.
+          await this.endSession(
+            maybeRunning,
+            embeddedFailureNote(error),
+            error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'error'
+          )
+          return
+        }
+      }
       this.cleanupPendingQuestions(session.id)
       this.running.delete(session.id)
       await this.deps.killProcess(pid)
@@ -1560,11 +1666,143 @@ ${serverLog}`,
         // finished session.
         nudgeCount: running.nudgeCount,
         maxToolCallsPerMinute: running.maxToolCallsPerMinute,
+        // Counted at sync time, not carried from the last tool call: a stalled
+        // session used to go on reporting the rate it had when it froze.
+        toolCallsInLastMinute: running.toolCallTimestamps.filter(
+          (timestamp) => timestamp >= Date.now() - TOOL_CALL_RATE_WINDOW_MS
+        ).length,
+        lastProgressAt: new Date(running.lastProgressAt).toISOString(),
+        ...(running.stall ? { stall: running.stall } : {}),
+        stallAborts: running.stallAborts,
         usage: running.usage,
         ...overrides
       })
     } catch {
       // Best-effort runtime sync
+    }
+  }
+
+  /** Records a sign of life, which also ends any stall the watchdog was tracking. */
+  private markProgress(running: RunningEmbeddedSession): void {
+    running.lastProgressAt = Date.now()
+    running.abortRequestedAt = null
+    if (running.stall) {
+      this.log(`${running.sessionId}: moving again after a stall (${running.stall.reason})`)
+      running.stall = null
+      this.syncSessionRuntimeStats(running)
+    }
+  }
+
+  private startStallWatch(running: RunningEmbeddedSession): void {
+    running.stallTimer = setInterval(() => {
+      if (running.stopped || this.running.get(running.sessionId) !== running) {
+        if (running.stallTimer) clearInterval(running.stallTimer)
+        running.stallTimer = null
+        return
+      }
+      if (running.stallCheckRunning) return
+      running.stallCheckRunning = true
+      void this.checkForStall(running)
+        .catch((error) => this.log(`${running.sessionId}: stall check failed: ${String(error)}`))
+        .finally(() => {
+          running.stallCheckRunning = false
+        })
+    }, this.deps.stallCheckIntervalMs)
+    running.stallTimer.unref?.()
+  }
+
+  /** What is stuck, in words for the transcript and the agent, or null if nothing is. */
+  private detectStall(running: RunningEmbeddedSession, now: number): string | null {
+    const minutes = (ms: number): string => `${Math.round(ms / 60_000)} min`
+    const tool = running.toolInFlight
+    if (tool) {
+      const elapsed = now - tool.startedAt
+      const limit = (tool.declaredTimeoutMs ?? this.deps.toolStallDefaultMs) + this.deps.toolStallGraceMs
+      if (elapsed < limit) return null
+      return tool.declaredTimeoutMs !== null
+        ? `the ${tool.tool} call has not returned after ${minutes(elapsed)}, although its own timeout was ${minutes(tool.declaredTimeoutMs)}`
+        : `the ${tool.tool} call has not returned after ${minutes(elapsed)}`
+    }
+    const quiet = now - running.lastProgressAt
+    return quiet >= this.deps.noProgressStallMs ? `no activity from the agent for ${minutes(quiet)}` : null
+  }
+
+  private async checkForStall(running: RunningEmbeddedSession): Promise<void> {
+    // A question legitimately blocks the agent for as long as a human takes;
+    // it has its own timeout.
+    if ([...this.pendingQuestions.values()].some((pending) => pending.sessionId === running.sessionId)) {
+      return
+    }
+    const now = Date.now()
+
+    if (running.abortRequestedAt !== null) {
+      // markProgress() clears this, so still being set means not one sign of
+      // life since the abort. opencode itself is wedged; nothing more will
+      // come from this process.
+      if (now - running.abortRequestedAt >= this.deps.toolStallGraceMs) {
+        await this.endSession(
+          running,
+          `Stopped by Nexus: the agent stalled (${running.stallNote ?? 'no progress'}) and opencode did not respond to the abort.`,
+          'stalled'
+        )
+      }
+      return
+    }
+
+    const stall = this.detectStall(running, now)
+    if (!stall) return
+    if (running.stallAborts >= this.deps.maxStallAborts) {
+      await this.endSession(
+        running,
+        `Stopped by Nexus: the agent stalled again (${stall}) after ${running.stallAborts} earlier recoveries.`,
+        'stalled'
+      )
+      return
+    }
+    await this.abortStalledCall(running, stall)
+  }
+
+  /**
+   * Interrupts the stuck turn. opencode ends it, the agent goes idle, and the
+   * ordinary completion gate in finish() then nudges it back to work -- with
+   * the work and the session's context intact, which is the whole point:
+   * killing the session instead is what stranded finished work before.
+   */
+  private async abortStalledCall(running: RunningEmbeddedSession, stall: string): Promise<void> {
+    running.stallAborts += 1
+    running.stall = {
+      since: new Date(running.toolInFlight?.startedAt ?? running.lastProgressAt).toISOString(),
+      reason: stall
+    }
+    running.stallNote = stall
+    running.abortedForStall = true
+    running.abortRequestedAt = Date.now()
+    // An aborted call never reports its result, so it must not be mistaken for
+    // still running once the agent moves on.
+    running.toolInFlight = null
+    this.log(`${running.sessionId}: stall detected (${stall}); aborting the stuck call`)
+    this.recordTranscript(running.sessionId, {
+      role: 'system',
+      content: `[Nexus] Stall detected: ${stall}. Nexus aborted the stuck call so the agent can carry on (stall ${running.stallAborts} of ${this.deps.maxStallAborts}).`,
+      timestamp: new Date().toISOString()
+    })
+    this.syncSessionRuntimeStats(running)
+    const baseUrl = `http://127.0.0.1:${running.port}`
+    const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+    try {
+      const response = await this.deps.fetchImpl(
+        `${baseUrl}/session/${running.openCodeSessionId}/abort`,
+        {
+          method: 'POST',
+          headers: { Authorization: authHeader },
+          signal: AbortSignal.timeout(this.deps.requestTimeoutMs)
+        }
+      )
+      if (!response.ok) this.log(`${running.sessionId}: abort answered HTTP ${response.status}`)
+    } catch (error) {
+      // Not fatal here: no sign of life within the grace period ends the
+      // session through checkForStall() anyway.
+      this.log(`${running.sessionId}: abort request failed: ${String(error)}`)
     }
   }
 
@@ -1637,24 +1875,40 @@ ${serverLog}`,
   async stop(sessionId: string, note = 'Stopped by request.'): Promise<void> {
     const running = this.running.get(sessionId)
     if (!running) return
+    await this.endSession(running, note, 'manual')
+  }
+
+  /**
+   * Ends a session that did not finish on its own -- a stop, a stall the
+   * watchdog could not recover, a run that failed partway -- so that it lands
+   * in review with its work committed rather than vanishing or stranding a
+   * dirty slot.
+   */
+  private async endSession(
+    running: RunningEmbeddedSession,
+    note: string,
+    stopReason: 'manual' | 'stalled' | 'timeout' | 'error'
+  ): Promise<void> {
+    if (running.stopped) return
     running.stopped = true
     if (running.pollTimer) clearTimeout(running.pollTimer)
-    this.cleanupPendingQuestions(sessionId)
+    if (running.stallTimer) clearInterval(running.stallTimer)
+    this.cleanupPendingQuestions(running.sessionId)
     const rescueNote = await this.rescueUncommittedWork(running)
     const outcome = await this.assessOutcome(running)
     const completionReport = await this.buildCompletionReport(running, outcome)
-    this.running.delete(sessionId)
+    this.running.delete(running.sessionId)
     this.persistLiveTranscript(running)
-    this.syncSessionRuntimeStats(running, { stopReason: 'manual' })
+    this.syncSessionRuntimeStats(running, { stopReason })
     const fullNote = `${note}${rescueNote ? ` ${rescueNote}.` : ''}`
-    this.log(`${sessionId}: ${fullNote}`)
+    this.log(`${running.sessionId}: ${fullNote}`)
     try {
       // Stopping an agent is not the same as it finishing: a session stopped
       // with nothing reported and nothing committed returns its task to the
       // queue rather than completing it.
       this.recordSessionOutcome(running, fullNote, outcome, completionReport)
     } catch (error) {
-      this.log(`${sessionId}: failed to record stop: ${String(error)}`)
+      this.log(`${running.sessionId}: failed to record stop: ${String(error)}`)
     }
     await this.deps.killProcess(running.pid)
   }
@@ -1906,6 +2160,22 @@ ${serverLog}`,
   }
 
   /**
+   * Tells the agent why its last call vanished, ahead of the ordinary nudge.
+   * Without it a model simply retries the command that hung.
+   */
+  private withStallNotice(running: RunningEmbeddedSession, nudge: string | null): string | null {
+    const stall = running.stallNote
+    running.stallNote = null
+    if (!stall || !nudge) return nudge
+    return [
+      `Nexus aborted your last call because it was stuck: ${stall}. It was hung, not slow, and whatever it was waiting for had already gone.`,
+      'Do not run the same command the same way again. If you still need its result, try once more in a simpler form with a short timeout; if that hangs too, skip it and record it in `blockers`.',
+      '',
+      nudge
+    ].join('\n')
+  }
+
+  /**
    * Sends one continuation nudge into the still-running opencode session.
    *
    * This is the only place Nexus speaks to an embedded agent after its opening
@@ -1919,6 +2189,8 @@ ${serverLog}`,
   ): Promise<void> {
     running.nudgeCount += 1
     running.nudgePending = true
+    // This nudge is the recovery from any stall abort; a later stall sets it again.
+    running.abortedForStall = false
     // The model should know this came from the harness rather than a human, so
     // it does not mistake it for a new instruction or a change of task.
     const label = `[Automated message from Nexus — continuation ${running.nudgeCount} of ${this.deps.maxContinuationNudges}. Your task has not changed.]`
@@ -1953,12 +2225,14 @@ ${serverLog}`,
       if (running.stopped) return
       // The nudge itself failed, so there is no further turn coming: judge the
       // session on what it had already produced rather than nudging again.
+      // Unless the failure was Nexus aborting a stall in the nudged turn, in
+      // which case the session is still alive and gets the next nudge.
       await this.finish(
         running,
         `went idle unfinished and the continuation nudge failed (${
           error instanceof Error ? error.message : String(error)
         })`,
-        false
+        running.abortedForStall
       )
     }
   }
@@ -2027,10 +2301,11 @@ ${serverLog}`,
     // if the evidence says unfinished and the nudge budget is intact, put the
     // agent back to work instead of recording a session that did nothing as a
     // success.
+    // A turn Nexus aborted for stalling ends as an error by construction; that
+    // error is the cure, not a reason to give up on the session.
     const nudgeable =
       allowNudge &&
-      !reason.includes('error') &&
-      !reason.includes('timed out') &&
+      (running.abortedForStall || (!reason.includes('error') && !reason.includes('timed out'))) &&
       running.nudgeCount < this.deps.maxContinuationNudges
     if (nudgeable) {
       // Claim the session synchronously before the first await: `stopped` is
@@ -2039,7 +2314,7 @@ ${serverLog}`,
       running.nudgePending = true
       if (running.pollTimer) clearTimeout(running.pollTimer)
       const work = await this.inspectWork(running)
-      const nudge = this.buildNudge(running, work)
+      const nudge = this.withStallNotice(running, this.buildNudge(running, work))
       if (nudge) {
         await this.sendContinuationNudge(running, nudge)
         return

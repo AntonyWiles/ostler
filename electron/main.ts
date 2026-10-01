@@ -523,6 +523,18 @@ app.whenReady().then(async () => {
       return false
     }
   })
+  // A work item is the one source of what its agent is asked to do. Its queued
+  // task holds a copy (the agent's prompt is built from it), so every edit
+  // re-copies it while no agent holds the task yet.
+  planningService.setWorkItemChangedListener((item) => {
+    if (!item.linkedHarnessTaskId) return
+    harnessService.syncPendingTaskText(
+      getProject(item.projectId),
+      item.linkedHarnessTaskId,
+      item.title,
+      formatPlanningTaskDetails(item)
+    )
+  })
   // The queue's own watcher: every claim path asks planning how many
   // dependencies a queued task is still waiting on, so work can be queued long
   // before it can run and is released the moment the work ahead of it lands --

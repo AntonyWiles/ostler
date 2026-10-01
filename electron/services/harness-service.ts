@@ -494,6 +494,16 @@ export class HarnessService {
     return taskQueue.setTaskPriority(this.ctx, project, taskId, priority, planningWorkItemId)
   }
 
+  /** Re-copies a queued, unheld task's text from its work item. See `taskQueue.syncPendingTaskText`. */
+  syncPendingTaskText(
+    project: WatchedProject,
+    taskId: string,
+    title: string,
+    details: string
+  ): HarnessTask | null {
+    return taskQueue.syncPendingTaskText(this.ctx, project, taskId, title, details)
+  }
+
   /** An agent session blocks itself pending human input. Surfaced as a report alert until answered. */
   askQuestion(project: WatchedProject, sessionId: string, question: string): HarnessQuestion {
     return questions.askQuestion(this.ctx, project, sessionId, question)

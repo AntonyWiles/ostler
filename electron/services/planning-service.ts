@@ -706,7 +706,25 @@ export class PlanningService {
           .run(item.id, current.status, item.status, item.updatedAt)
     })
     update()
+    if (this.workItemChangedListener) {
+      try {
+        this.workItemChangedListener(item)
+      } catch {
+        // The edit itself has landed; a listener failing must not undo it.
+      }
+    }
     return item
+  }
+
+  private workItemChangedListener: ((item: PlanningWorkItem) => void) | null = null
+
+  /**
+   * Called after every work-item edit, from whichever surface made it. This is
+   * the one write path, so it is where copies of the item's content (a queued
+   * task's text) are kept in step with it.
+   */
+  setWorkItemChangedListener(listener: ((item: PlanningWorkItem) => void) | null): void {
+    this.workItemChangedListener = listener
   }
 
   deleteWorkItem(workItemId: string): void {
