@@ -132,7 +132,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/tasks',
     description:
-      'Queue a task for an agent. Every task is a planning work item, so it shows on the Board: pass workItemId to queue an existing item, or a title to create a Ready work item and queue it in one step. Work whose dependencies are not done can be queued: the task waits (waitingOnDependencies) until every dependency is merged, so a whole plan can be queued at once. The agent always gets the work item's current text, so edit the item rather than re-queueing. GET /work-items reports the Board column of each item (Ready while queued, Active while an agent has it, Review until merged, Done after).',
+      'Queue a task for an agent. Every task is a planning work item, so it shows on the Board: pass workItemId to queue an existing item, or a title to create a Ready work item and queue it in one step. Work whose dependencies are not done can be queued: the task waits (waitingOnDependencies) until every dependency is merged, so a whole plan can be queued at once. The agent always gets the current text of its work item, so edit the item rather than re-queueing. GET /work-items reports the Board column of each item (Ready while queued, Active while an agent has it, Review until merged, Done after).',
     request: 'JSON body: { workItemId } or { title, description?/details?, priority? }.',
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: {
