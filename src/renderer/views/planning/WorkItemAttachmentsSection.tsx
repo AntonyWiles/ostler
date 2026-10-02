@@ -78,7 +78,9 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                   {KIND_LABEL[attachment.item.kind]}
                 </span>
                 <strong>{attachment.item.title}</strong>
-                <span className="nexus-planning-source-revision">r{attachment.revisionAtAttach}</span>
+                <span className="nexus-planning-source-revision">
+                  r{attachment.revisionAtAttach}
+                </span>
                 <span className="nexus-planning-source-revision">
                   attached by {ATTACHED_BY_LABEL[attachment.attachedBy]}
                 </span>

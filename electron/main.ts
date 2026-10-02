@@ -584,7 +584,10 @@ async function handleLibraryRequest(request: Request): Promise<Response> {
   const notFound = () => new Response('Not found', { status: 404 })
   try {
     const rest = request.url.slice(`${LIBRARY_SCHEME}://`.length).split(/[?#]/)[0]
-    const parts = rest.split('/').filter(Boolean).map((part) => decodeURIComponent(part))
+    const parts = rest
+      .split('/')
+      .filter(Boolean)
+      .map((part) => decodeURIComponent(part))
     if (parts.length !== 3) return notFound()
     const [projectId, itemId, which] = parts
     if (which !== 'file' && which !== 'thumb') return notFound()
@@ -682,9 +685,7 @@ app.whenReady().then(async () => {
     harnessService,
     (sessionId) => openCodeRunnerService?.isRunning(sessionId) ?? false
   )
-  projectScaffoldService = new ProjectScaffoldService(configStore, () =>
-    app.getPath('documents')
-  )
+  projectScaffoldService = new ProjectScaffoldService(configStore, () => app.getPath('documents'))
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,
     () => configStore.get(),

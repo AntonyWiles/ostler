@@ -755,7 +755,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/tasks/:taskId/attachments/:itemId',
     description:
-      'Download one attachment of a task your session holds: the raw file for images and documents (add ?as=text for a document\'s extracted text), markdown for briefs, guides, notes and links. Session token only.'
+      "Download one attachment of a task your session holds: the raw file for images and documents (add ?as=text for a document's extracted text), markdown for briefs, guides, notes and links. Session token only."
   },
   {
     method: 'POST',

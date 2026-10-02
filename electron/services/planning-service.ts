@@ -217,7 +217,9 @@ export class PlanningService {
   getMilestoneMetrics(milestoneId: string, now = Date.now()): PlanningAggregateMetrics {
     const milestone = this.requireMilestone(milestoneId)
     return aggregateMetrics(
-      this.listKeptWorkItems(milestone.projectId).filter((item) => item.milestoneId === milestoneId),
+      this.listKeptWorkItems(milestone.projectId).filter(
+        (item) => item.milestoneId === milestoneId
+      ),
       this.listKeptWorkItems(milestone.projectId)
         .filter((item) => item.milestoneId === milestoneId)
         .flatMap((item) => this.listStatusTransitions(item.id)),
@@ -773,7 +775,9 @@ export class PlanningService {
   unarchiveWorkItem(workItemId: string): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
-    this.db.prepare('UPDATE planning_work_items SET archived_at = NULL WHERE id = ?').run(workItemId)
+    this.db
+      .prepare('UPDATE planning_work_items SET archived_at = NULL WHERE id = ?')
+      .run(workItemId)
     return this.requireWorkItem(workItemId)
   }
 
@@ -1573,9 +1577,7 @@ export class PlanningService {
         }
       }
       if (dependencyIds.some((dependencyId) => !allowed.has(dependencyId))) {
-        throw new Error(
-          'A subtask can only depend on sibling tasks in the same phase'
-        )
+        throw new Error('A subtask can only depend on sibling tasks in the same phase')
       }
     }
 

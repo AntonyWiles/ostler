@@ -9,6 +9,7 @@ import type {
   UpdateLibraryItemInput
 } from '@shared/nexus-api'
 import { formatBytes } from '../../../utils/format'
+import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 
 const PREVIEW_CHARS = 4000
@@ -52,18 +53,31 @@ export function LibraryDetail({
 
   useEffect(() => setConfirmDelete(false), [item.id])
 
+  // "Source of" and "Attached to" follow the links, not just this item: a work
+  // item linked, attached, renamed or deleted elsewhere pushes 'library' or
+  // 'planning' for the project, and each push reloads both lists.
   useEffect(() => {
     let cancelled = false
-    void Promise.all([
-      window.nexusAPI.listItemWorkItems(item.projectId, item.id),
-      window.nexusAPI.listItemAttachments(item.projectId, item.id)
-    ]).then(([sources, attachments]) => {
-      if (cancelled) return
-      setSourceOf(sources.ok ? sources.value : [])
-      setAttachedTo(attachments.ok ? attachments.value : [])
+    let request = 0
+    const load = () => {
+      const current = ++request
+      void Promise.all([
+        window.nexusAPI.listItemWorkItems(item.projectId, item.id),
+        window.nexusAPI.listItemAttachments(item.projectId, item.id)
+      ]).then(([sources, attachments]) => {
+        if (cancelled || current !== request) return
+        setSourceOf(sources.ok ? sources.value : [])
+        setAttachedTo(attachments.ok ? attachments.value : [])
+      })
+    }
+    load()
+    const unsubscribe = window.nexusAPI.onProjectStateChange((state) => {
+      if (state.projectId !== item.projectId) return
+      if (state.field === 'library' || state.field === 'planning') load()
     })
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [item.projectId, item.id, item.revision])
 
@@ -118,18 +132,21 @@ export function LibraryDetail({
           </div>
         )}
         {item.kind !== 'document' && item.body.trim() && (
-            <div className="nexus-library-markdown">
-              <Markdown rehypePlugins={[rehypeSanitize]}>
-                {item.body.length > PREVIEW_CHARS ? `${item.body.slice(0, PREVIEW_CHARS)}…` : item.body}
-              </Markdown>
-            </div>
-          )}
+          <div className="nexus-library-markdown">
+            <Markdown rehypePlugins={[rehypeSanitize]}>
+              {item.body.length > PREVIEW_CHARS
+                ? `${item.body.slice(0, PREVIEW_CHARS)}…`
+                : item.body}
+            </Markdown>
+          </div>
+        )}
         {item.kind === 'document' && (
           <pre className="nexus-library-document-text">
             {documentText === null
               ? 'Loading…'
               : documentText
-                ? documentText.slice(0, PREVIEW_CHARS) + (documentText.length > PREVIEW_CHARS ? '…' : '')
+                ? documentText.slice(0, PREVIEW_CHARS) +
+                  (documentText.length > PREVIEW_CHARS ? '…' : '')
                 : 'No readable text. Open the file to view it.'}
           </pre>
         )}
@@ -233,7 +250,27 @@ export function LibraryDetail({
         ) : (
           <ul className="nexus-library-links">
             {attachedTo.map((link) => (
-              <li key={link.workItemId}>{link.workItemTitle}</li>
+              <li key={link.workItemId}>
+                <button
+                  type="button"
+                  className="nexus-library-link-button"
+                  title="Open this work item"
+                  onClick={() => onOpenWorkItem(link.workItemId)}
+                >
+                  {link.workItemCode && (
+                    <span className="nexus-library-muted">{link.workItemCode} </span>
+                  )}
+                  {link.workItemTitle || 'Untitled work item'}
+                </button>
+                <span className="nexus-library-muted">
+                  {ATTACHED_BY_LABEL[link.attachedBy]} · r{link.revisionAtAttach}
+                </span>
+                {link.changedSince && (
+                  <span className="badge badge-warning">
+                    changed since · r{link.currentRevision}
+                  </span>
+                )}
+              </li>
             ))}
           </ul>
         )}

@@ -167,9 +167,7 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
 
   // Archived milestones belong in Today's Archived drawer, not in the middle
   // of the portfolio where they read as live work.
-  const archivedCount = ws.milestones.filter(
-    (milestone) => milestone.status === 'archived'
-  ).length
+  const archivedCount = ws.milestones.filter((milestone) => milestone.status === 'archived').length
 
   // The service returns milestones by last-updated, so touching one moved it
   // and the row order looked random. Order by what needs attention instead.
@@ -184,8 +182,7 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
     .slice()
     .sort(
       (left, right) =>
-        statusRank[left.status] - statusRank[right.status] ||
-        left.name.localeCompare(right.name)
+        statusRank[left.status] - statusRank[right.status] || left.name.localeCompare(right.name)
     )
 
   return (
@@ -386,6 +383,13 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
                       <ul className="nexus-planning-milestone-advisory-risks">
                         {advisory.risks.map((risk) => (
                           <li key={risk}>{risk}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {advisory.warnings.length > 0 && (
+                      <ul className="nexus-planning-milestone-advisory-risks">
+                        {advisory.warnings.map((warning) => (
+                          <li key={warning}>{warning}</li>
                         ))}
                       </ul>
                     )}

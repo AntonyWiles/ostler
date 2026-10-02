@@ -337,7 +337,6 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const [draftAttachments, setDraftAttachments] = useState<{ key: string; ids: string[] } | null>(
     null
   )
-  const [draftAttachError, setDraftAttachError] = useState<string | null>(null)
   if (!ws.selectedWorkItem) return null
   const selectedWorkItem = ws.selectedWorkItem
   const selectedHarnessSession = ws.selectedHarnessSession
@@ -347,20 +346,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
       ? draftAttachments.ids
       : (improvement?.attachments ?? [])
 
-  /** Applying the draft approves its ticked attachments, recorded as Nexus AI's. */
-  const applyImprovement = async () => {
+  /**
+   * Applying the draft holds its ticked attachments (recorded as Nexus AI's)
+   * and its re-linked sources as pending; saving the work item records them.
+   */
+  const applyImprovement = () => {
     if (!improvement) return
-    setDraftAttachError(null)
-    for (const itemId of improvementAttachments) {
-      const result = await window.nexusAPI.attachToWorkItem(
-        selectedWorkItem.projectId,
-        improvement.workItemId,
-        itemId,
-        'nexus-ai'
-      )
-      if (!result.ok) setDraftAttachError(result.error)
-    }
-    ws.applyWorkItemImprovement()
+    ws.applyWorkItemImprovement(improvementAttachments)
   }
   return (
     <ModalBackdrop className="nexus-planning-drawer-backdrop" onClose={ws.closeWorkItem}>
@@ -428,9 +420,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     className="btn btn-primary"
                     onClick={() => void ws.copyAgentHandoff(selectedWorkItem)}
                   >
-                    {ws.handoffCopiedId === selectedWorkItem.id
-                      ? 'Copied'
-                      : 'Copy prompt + token'}
+                    {ws.handoffCopiedId === selectedWorkItem.id ? 'Copied' : 'Copy prompt + token'}
                   </button>
                 </div>
               )}
@@ -451,7 +441,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   </div>
                   <span
                     className={`nexus-planning-session-status ${
-                      selectedHarnessSession.status === 'done' && ws.sessionDiff?.mergeReadiness === 'ready'
+                      selectedHarnessSession.status === 'done' &&
+                      ws.sessionDiff?.mergeReadiness === 'ready'
                         ? 'done'
                         : ws.sessionDiff?.mergeReadiness === 'needs_commit'
                           ? 'needs-commit'
@@ -545,8 +536,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     }}
                   >
                     {ws.sessionDiff?.mergeReadiness === 'no_changes'
-                        ? 'Accept with no changes'
-                        : 'Review & accept changes'}
+                      ? 'Accept with no changes'
+                      : 'Review & accept changes'}
                   </button>
                   <button
                     type="button"
@@ -639,14 +630,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={() => void applyImprovement()}
+                    onClick={applyImprovement}
                   >
                     Apply to editor
                   </button>
                 </footer>
               </section>
             )}
-            {draftAttachError && <div className="nexus-planning-error">{draftAttachError}</div>}
             <label>
               Title
               <input
@@ -907,6 +897,9 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           </div>
           <footer>
             <span>Created {new Date(selectedWorkItem.createdAt).toLocaleDateString()}</span>
+            {ws.pendingLibraryChanges?.workItemId === selectedWorkItem.id && (
+              <span>Re-linked sources and attachments are recorded when you save.</span>
+            )}
             <div>
               <button type="button" className="btn btn-secondary" onClick={ws.closeWorkItem}>
                 Cancel
@@ -975,10 +968,18 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                 </label>
               </div>
               <footer>
-                <button type="button" className="btn btn-secondary" onClick={() => setCommitMessage(null)}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setCommitMessage(null)}
+                >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={ws.busy || !commitMessage.trim()}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={ws.busy || !commitMessage.trim()}
+                >
                   Continue
                 </button>
               </footer>

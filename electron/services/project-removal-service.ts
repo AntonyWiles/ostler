@@ -140,9 +140,9 @@ export class ProjectRemovalService {
         .map((table) => ({
           table,
           rows: (
-            db.prepare(`SELECT COUNT(*) AS count FROM "${table}" WHERE project_id = ?`).get(
-              project.id
-            ) as { count: number }
+            db
+              .prepare(`SELECT COUNT(*) AS count FROM "${table}" WHERE project_id = ?`)
+              .get(project.id) as { count: number }
           ).count
         }))
         .filter((entry) => entry.rows > 0)
@@ -189,6 +189,7 @@ export class ProjectRemovalService {
       harnessDir: fs.existsSync(harnessDir) ? harnessDir : null,
       aiDirectories,
       libraryDir: libraryFiles ? libraryDir : null,
+      libraryItemCount: rowCounts.find((entry) => entry.table === 'library_items')?.rows ?? 0,
       libraryFileCount: libraryFiles?.count ?? 0,
       libraryBytes: libraryFiles?.bytes ?? 0,
       controlPath,
@@ -248,7 +249,7 @@ export class ProjectRemovalService {
       `Written ${new Date().toISOString()} from Nexus's database, before the project`,
       'was removed from Nexus.',
       '',
-      'Each JSON file is one database table, containing only this project\'s rows,',
+      "Each JSON file is one database table, containing only this project's rows,",
       'exactly as Nexus stored them. Nothing here is needed by your code; it is',
       'the planning and history Nexus accumulated, kept so that removing the',
       'project does not throw it away.',
@@ -267,7 +268,7 @@ export class ProjectRemovalService {
       '## Agent commits',
       '',
       'Agent work is Git history, not rows, so it is not in these files. It lives',
-      "on branches in this repository if you used \"Copy into my checkout\" before",
+      'on branches in this repository if you used "Copy into my checkout" before',
       'removing the project. Check with:',
       '',
       '```',
@@ -304,9 +305,7 @@ export class ProjectRemovalService {
       const tables = this.projectScopedTables(db)
       const deleteAll = db.transaction(() => {
         for (const table of tables) {
-          const result = db
-            .prepare(`DELETE FROM "${table}" WHERE project_id = ?`)
-            .run(project.id)
+          const result = db.prepare(`DELETE FROM "${table}" WHERE project_id = ?`).run(project.id)
           if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
         }
       })

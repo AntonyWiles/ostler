@@ -670,6 +670,16 @@
   flex: 1;
 }
 
+.nexus-library-editor-replace {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.nexus-library-editor-replace > span {
+  flex: 1;
+}
+
 /* ─── Overlays ──────────────────────────────────────────────────────────── */
 
 .nexus-library-modal-backdrop {

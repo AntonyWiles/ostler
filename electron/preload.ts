@@ -147,7 +147,12 @@ const api: NexusAPI = {
   mergeHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
   commitHarnessSessionWorkspace: (projectId, sessionId, message) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE, projectId, sessionId, message),
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE,
+      projectId,
+      sessionId,
+      message
+    ),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, projectId, sessionId),
   rejectHarnessSessionWorkspace: (projectId, sessionId, reason, disposition) =>
@@ -427,12 +432,7 @@ const api: NexusAPI = {
   addWorkItemSource: (projectId, workItemId, itemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_ADD_WORK_ITEM_SOURCE, projectId, workItemId, itemId),
   removeWorkItemSource: (projectId, workItemId, itemId) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.LIBRARY_REMOVE_WORK_ITEM_SOURCE,
-      projectId,
-      workItemId,
-      itemId
-    ),
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_REMOVE_WORK_ITEM_SOURCE, projectId, workItemId, itemId),
   listWorkItemSources: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_WORK_ITEM_SOURCES, projectId, workItemId),
   listItemWorkItems: (projectId, itemId) =>

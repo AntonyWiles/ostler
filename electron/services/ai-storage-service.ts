@@ -12,7 +12,12 @@ import type {
   TaskReview,
   TaskStatusReviewDraft
 } from '@shared/nexus-api'
-import { canonicalRoot, ensureDirectory, resolveWithinRoot, validateProjectId } from './storage-paths'
+import {
+  canonicalRoot,
+  ensureDirectory,
+  resolveWithinRoot,
+  validateProjectId
+} from './storage-paths'
 
 /**
  * Every per-project directory AIStorageService writes, as

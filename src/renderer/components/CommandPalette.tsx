@@ -171,9 +171,7 @@ export function CommandPalette() {
         .filter((command) => command.group !== 'Work items' && command.group !== 'Library items')
         .slice(0, 40)
     return commands
-      .filter((command) =>
-        `${command.label} ${command.hint ?? ''}`.toLowerCase().includes(needle)
-      )
+      .filter((command) => `${command.label} ${command.hint ?? ''}`.toLowerCase().includes(needle))
       .slice(0, 40)
   }, [commands, query])
 
@@ -189,7 +187,9 @@ export function CommandPalette() {
       setActiveIndex((index) => (results.length ? (index + 1) % results.length : 0))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveIndex((index) => (results.length ? (index - 1 + results.length) % results.length : 0))
+      setActiveIndex((index) =>
+        results.length ? (index - 1 + results.length) % results.length : 0
+      )
     } else if (event.key === 'Enter') {
       event.preventDefault()
       results[activeIndex]?.run()
@@ -199,12 +199,7 @@ export function CommandPalette() {
   let lastGroup = ''
   return (
     <div className="nexus-palette-backdrop" role="presentation" {...backdropProps}>
-      <div
-        className="nexus-palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-      >
+      <div className="nexus-palette" role="dialog" aria-modal="true" aria-label="Command palette">
         <input
           ref={inputRef}
           className="nexus-palette-input"

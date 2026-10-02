@@ -16,7 +16,8 @@ interface JobContext {
   /** Library items the owner selected for this plan; Phase 4 passes them. */
   selectedItemIds: string[]
   phasePlans: PhasePlan[]
-  results: Map<string, { code: string; name: string; tasks: AIPlanTaskNode[] }>
+  /** `warning` is a phase's vision fallback note, carried onto the finished draft. */
+  results: Map<string, { code: string; name: string; tasks: AIPlanTaskNode[]; warning?: string }>
   cancelled: boolean
   running: boolean
 }
@@ -223,16 +224,24 @@ export class TaskSplitJobService {
         }
       }
       if (context.cancelled) return
-      const phases = context.phasePlans
+      const results = context.phasePlans
         .map((plan) => context.results.get(plan.code))
-        .filter((result): result is { code: string; name: string; tasks: AIPlanTaskNode[] } =>
-          Boolean(result)
+        .filter(
+          (
+            result
+          ): result is { code: string; name: string; tasks: AIPlanTaskNode[]; warning?: string } =>
+            Boolean(result)
         )
+      const phases = results.map(({ code, name, tasks }) => ({ code, name, tasks }))
+      const warnings = [
+        ...new Set(results.flatMap((result) => (result.warning ? [result.warning] : [])))
+      ]
       const draft = this.deps.aiPlanningService.finishTaskSplit(
         context.job.projectId,
         context.job.goalId,
         context.job.masterPlanDraftId,
-        phases
+        phases,
+        warnings
       )
       this.update(context, { status: 'done', draftId: draft.draftId, error: null })
       this.deps.notify(

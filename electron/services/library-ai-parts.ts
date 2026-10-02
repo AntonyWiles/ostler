@@ -135,7 +135,5 @@ export function approvedAttachmentIds(proposed: string[] | undefined, approved: 
   const allowed = Array.isArray(proposed) ? proposed : []
   if (approved === undefined) return allowed.slice(0, LIBRARY_MAX_TASK_ATTACHMENTS)
   if (!Array.isArray(approved)) return []
-  return allowed
-    .filter((id) => approved.includes(id))
-    .slice(0, LIBRARY_MAX_TASK_ATTACHMENTS)
+  return allowed.filter((id) => approved.includes(id)).slice(0, LIBRARY_MAX_TASK_ATTACHMENTS)
 }

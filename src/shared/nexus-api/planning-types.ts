@@ -542,6 +542,8 @@ export interface AITaskSplitDraft {
   provider: AIProvider
   model: string
   phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[]
+  /** Per-phase notes (the vision fallback); absent on drafts stored before it existed. */
+  warnings?: string[]
 }
 
 /** Human-edited selection from a persisted task-split draft. Flat by code; tree shape is rebuilt server-side. */

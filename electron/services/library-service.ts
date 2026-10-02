@@ -204,7 +204,8 @@ export class LibraryService {
       body: cleanText(input.body, MAX_BODY_CHARS, 'Body'),
       url: input.kind === 'link' ? cleanUrl(input.url) : null,
       file: null,
-      aiAccess: input.aiAccess === undefined ? DEFAULT_AI_ACCESS[input.kind] : cleanAccess(input.aiAccess),
+      aiAccess:
+        input.aiAccess === undefined ? DEFAULT_AI_ACCESS[input.kind] : cleanAccess(input.aiAccess),
       isPrimaryBrief: false,
       tags: cleanTags(input.tags),
       revision: 1,
@@ -353,7 +354,8 @@ export class LibraryService {
     for (const filePath of filePaths) {
       const stat = fs.statSync(filePath)
       if (!stat.isFile()) continue
-      if (stat.size > LIBRARY_MAX_FILE_BYTES) throw new Error(tooLargeMessage(path.basename(filePath)))
+      if (stat.size > LIBRARY_MAX_FILE_BYTES)
+        throw new Error(tooLargeMessage(path.basename(filePath)))
       const bytes = new Uint8Array(fs.readFileSync(filePath))
       results.push(await this.importFile(projectId, path.basename(filePath), bytes))
     }
@@ -757,6 +759,7 @@ export class LibraryService {
       .map((link) => ({
         workItemId: link.work_item_id,
         workItemTitle: link.work_item_title ?? '',
+        workItemCode: link.work_item_code ?? '',
         attachedBy: link.attached_by ?? 'human',
         revisionAtAttach: link.revision,
         currentRevision: item.revision,
@@ -860,7 +863,12 @@ export class LibraryService {
       }
       sections.push(section)
       totalChars += section.length
-      included.push({ id: item.id, title: item.title, revision: item.revision, chars: section.length })
+      included.push({
+        id: item.id,
+        title: item.title,
+        revision: item.revision,
+        chars: section.length
+      })
     }
 
     const shownIds = new Set([...included, ...overflow].map((entry) => entry.id))

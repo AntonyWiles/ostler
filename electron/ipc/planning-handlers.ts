@@ -184,8 +184,10 @@ export function registerPlanningHandlers({
   projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>
     planningService.getProjectMetrics(project.id)
   )
-  projectIpc(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM, (project, input: CreatePlanningWorkItemInput) =>
-    planningService.createWorkItem(project.id, input)
+  projectIpc(
+    IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
+    (project, input: CreatePlanningWorkItemInput) =>
+      planningService.createWorkItem(project.id, input)
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
@@ -233,13 +235,10 @@ export function registerPlanningHandlers({
     workItemProject(workItemId)
     return planningService.restoreWorkItem(workItemId)
   })
-  handleIpc(
-    IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER,
-    async (_event, workItemId: string) => {
-      deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId)
-      return undefined
-    }
-  )
+  handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, async (_event, workItemId: string) => {
+    deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId)
+    return undefined
+  })
   projectIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, (project) =>
     planningService.listDecisions(project.id)
   )
@@ -287,51 +286,46 @@ export function registerPlanningHandlers({
     // re-checks its dependencies before an agent is given it.
     queueWorkItemForHarness(project, workItemId, { allowUnmetDependencies: true })
   )
-  mutatingIpc(
-    IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS,
-    (project, workItemIds: string[]) => {
-      const projectId = project.id
-      const requested = Array.isArray(workItemIds) ? [...new Set(workItemIds)] : []
-      // Everything Ready is queued now, including work whose dependencies are
-      // still open: the queue is the waiting room. Ordering it dependencies
-      // first means the release order is already correct, and every claim path
-      // re-checks eligibility, so nothing starts early.
-      const ordered = planningService.orderWorkItemsForQueue(projectId, requested)
-      const orderedIds = new Set(ordered.map((item) => item.id))
-      const queued: PlanningHarnessHandoff[] = []
-      const skipped: { workItemId: string; title: string; reason: string }[] = []
-      for (const item of ordered) {
-        try {
-          queued.push(
-            queueWorkItemForHarness(project, item.id, { allowUnmetDependencies: true })
-          )
-        } catch (error) {
-          skipped.push({
-            workItemId: item.id,
-            title: item.title,
-            reason: error instanceof Error ? error.message : 'Could not be queued'
-          })
-        }
+  mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, (project, workItemIds: string[]) => {
+    const projectId = project.id
+    const requested = Array.isArray(workItemIds) ? [...new Set(workItemIds)] : []
+    // Everything Ready is queued now, including work whose dependencies are
+    // still open: the queue is the waiting room. Ordering it dependencies
+    // first means the release order is already correct, and every claim path
+    // re-checks eligibility, so nothing starts early.
+    const ordered = planningService.orderWorkItemsForQueue(projectId, requested)
+    const orderedIds = new Set(ordered.map((item) => item.id))
+    const queued: PlanningHarnessHandoff[] = []
+    const skipped: { workItemId: string; title: string; reason: string }[] = []
+    for (const item of ordered) {
+      try {
+        queued.push(queueWorkItemForHarness(project, item.id, { allowUnmetDependencies: true }))
+      } catch (error) {
+        skipped.push({
+          workItemId: item.id,
+          title: item.title,
+          reason: error instanceof Error ? error.message : 'Could not be queued'
+        })
       }
-      for (const workItemId of requested) {
-        if (orderedIds.has(workItemId)) continue
-        try {
-          const item = planningService.getWorkItem(workItemId)
-          if (item.projectId !== projectId) continue
-          if (item.linkedHarnessTaskId) continue
-          skipped.push({
-            workItemId,
-            title: item.title,
-            reason: 'Only Ready work can be queued for an agent'
-          })
-        } catch {
-          // A work item that vanished between selection and queueing is not
-          // worth reporting as a failure.
-        }
-      }
-      return { queued, skipped }
     }
-  )
+    for (const workItemId of requested) {
+      if (orderedIds.has(workItemId)) continue
+      try {
+        const item = planningService.getWorkItem(workItemId)
+        if (item.projectId !== projectId) continue
+        if (item.linkedHarnessTaskId) continue
+        skipped.push({
+          workItemId,
+          title: item.title,
+          reason: 'Only Ready work can be queued for an agent'
+        })
+      } catch {
+        // A work item that vanished between selection and queueing is not
+        // worth reporting as a failure.
+      }
+    }
+    return { queued, skipped }
+  })
   handleIpc(
     IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF,
     async (_event, projectId: string, workItemId: string) => {
@@ -475,7 +469,16 @@ export function registerPlanningHandlers({
         goal: goal ? { title: goal.title, outcome: goal.outcome.slice(0, 1200) } : null,
         today: new Date().toISOString().slice(0, 10),
         linkedWorkItems: linkedItems.map(
-          ({ id, title, description, status, priority, acceptanceCriteria, labels, updatedAt }) => ({
+          ({
+            id,
+            title,
+            description,
+            status,
+            priority,
+            acceptanceCriteria,
+            labels,
+            updatedAt
+          }) => ({
             id,
             title,
             description: description.slice(0, 1200),
@@ -503,119 +506,119 @@ export function registerPlanningHandlers({
   handleIpc(
     IPC_CHANNELS.GENERATE_AI_NEXT_TASKS,
     async (_event, projectId: string, selectedItemIds?: string[]) => {
-    const project = getProject(projectId)
-    const windowDays = 14
-    const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
-    const goals = planningService.listGoals(projectId).slice(0, 25)
-    const milestones = planningService.listMilestones(projectId).slice(0, 25)
-    const workItems = planningService
-      .listWorkItems(projectId)
-      .filter(
-        (item) =>
-          item.origin !== 'ai-approved' ||
-          !containsNexusSelfManagement({
-            title: item.title,
-            description: item.description,
-            acceptanceCriteria: item.acceptanceCriteria
-          })
-      )
-      .slice(0, 100)
-    const watchEvents = database.getRecentEvents({ projectId, since, limit: 50 })
-    const gitCommits = database
-      .getGitEvents(projectId, 40)
-      .filter((commit) => Date.parse(commit.date) >= since)
-      .slice(0, 20)
-    const harnessEvents = database
-      .getHarnessEvents(projectId, 80)
-      .filter((event) => event.timestamp >= since)
-      .slice(0, 40)
-    const watchStats = database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
-    return await aiPlanningService.generateNextTasks(
-      projectId,
-      project.name,
-      {
-        planningGoals: goals.map(({ id, title, outcome, status }) => ({
-          id,
-          title,
-          outcome: outcome.slice(0, 1200),
-          status
-        })),
-        planningMilestones: milestones.map(
-          ({ id, name, outcome, status, targetDate, successCriteria }) => ({
+      const project = getProject(projectId)
+      const windowDays = 14
+      const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
+      const goals = planningService.listGoals(projectId).slice(0, 25)
+      const milestones = planningService.listMilestones(projectId).slice(0, 25)
+      const workItems = planningService
+        .listWorkItems(projectId)
+        .filter(
+          (item) =>
+            item.origin !== 'ai-approved' ||
+            !containsNexusSelfManagement({
+              title: item.title,
+              description: item.description,
+              acceptanceCriteria: item.acceptanceCriteria
+            })
+        )
+        .slice(0, 100)
+      const watchEvents = database.getRecentEvents({ projectId, since, limit: 50 })
+      const gitCommits = database
+        .getGitEvents(projectId, 40)
+        .filter((commit) => Date.parse(commit.date) >= since)
+        .slice(0, 20)
+      const harnessEvents = database
+        .getHarnessEvents(projectId, 80)
+        .filter((event) => event.timestamp >= since)
+        .slice(0, 40)
+      const watchStats = database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
+      return await aiPlanningService.generateNextTasks(
+        projectId,
+        project.name,
+        {
+          planningGoals: goals.map(({ id, title, outcome, status }) => ({
             id,
-            name,
+            title,
             outcome: outcome.slice(0, 1200),
-            status,
-            targetDate,
-            successCriteria: successCriteria.slice(0, 10)
-          })
-        ),
-        planningWorkItems: workItems.map(
-          ({
-            id,
-            title,
-            description,
-            status,
-            priority,
-            labels,
-            acceptanceCriteria,
-            milestoneId,
-            updatedAt
-          }) => ({
-            id,
-            title,
-            description: description.slice(0, 800),
-            status,
-            priority,
-            labels: labels.slice(0, 10),
-            acceptanceCriteria: acceptanceCriteria.slice(0, 10),
-            milestoneId,
-            updatedAt
-          })
-        ),
-        recentWatchEvents: watchEvents.map(({ timestamp, type, relativePath, category }) => ({
-          timestamp,
-          type,
-          relativePath: relativePath.slice(0, 500),
-          category
-        })),
-        recentGitCommits: gitCommits.map(
-          ({ abbreviatedHash, message, date, filesChanged, insertions, deletions }) => ({
-            abbreviatedHash,
-            message: message.slice(0, 500),
-            date,
-            filesChanged,
-            insertions,
-            deletions
-          })
-        ),
-        recentHarnessEvents: harnessEvents.map((event) => ({
-          timestamp: event.timestamp,
-          eventType: event.event_type,
-          agentTitle: event.agent_title.slice(0, 200),
-          details: event.details.slice(0, 500)
-        })),
-        watchStats: {
-          totalEvents: watchStats.totalEvents,
-          eventsByCategory: watchStats.eventsByCategory,
-          eventsByType: watchStats.eventsByType,
-          hotFiles: watchStats.hotFiles.map(({ path, count }) => ({
-            path: path.slice(0, 500),
-            count
-          }))
-        }
-      },
-      {
-        goals: goals.length,
-        milestones: milestones.length,
-        workItems: workItems.length,
-        watchEvents: watchEvents.length,
-        gitCommits: gitCommits.length,
-        harnessEvents: harnessEvents.length,
-        windowDays
-      },
-      libraryItemIds(selectedItemIds)
-    )
+            status
+          })),
+          planningMilestones: milestones.map(
+            ({ id, name, outcome, status, targetDate, successCriteria }) => ({
+              id,
+              name,
+              outcome: outcome.slice(0, 1200),
+              status,
+              targetDate,
+              successCriteria: successCriteria.slice(0, 10)
+            })
+          ),
+          planningWorkItems: workItems.map(
+            ({
+              id,
+              title,
+              description,
+              status,
+              priority,
+              labels,
+              acceptanceCriteria,
+              milestoneId,
+              updatedAt
+            }) => ({
+              id,
+              title,
+              description: description.slice(0, 800),
+              status,
+              priority,
+              labels: labels.slice(0, 10),
+              acceptanceCriteria: acceptanceCriteria.slice(0, 10),
+              milestoneId,
+              updatedAt
+            })
+          ),
+          recentWatchEvents: watchEvents.map(({ timestamp, type, relativePath, category }) => ({
+            timestamp,
+            type,
+            relativePath: relativePath.slice(0, 500),
+            category
+          })),
+          recentGitCommits: gitCommits.map(
+            ({ abbreviatedHash, message, date, filesChanged, insertions, deletions }) => ({
+              abbreviatedHash,
+              message: message.slice(0, 500),
+              date,
+              filesChanged,
+              insertions,
+              deletions
+            })
+          ),
+          recentHarnessEvents: harnessEvents.map((event) => ({
+            timestamp: event.timestamp,
+            eventType: event.event_type,
+            agentTitle: event.agent_title.slice(0, 200),
+            details: event.details.slice(0, 500)
+          })),
+          watchStats: {
+            totalEvents: watchStats.totalEvents,
+            eventsByCategory: watchStats.eventsByCategory,
+            eventsByType: watchStats.eventsByType,
+            hotFiles: watchStats.hotFiles.map(({ path, count }) => ({
+              path: path.slice(0, 500),
+              count
+            }))
+          }
+        },
+        {
+          goals: goals.length,
+          milestones: milestones.length,
+          workItems: workItems.length,
+          watchEvents: watchEvents.length,
+          gitCommits: gitCommits.length,
+          harnessEvents: harnessEvents.length,
+          windowDays
+        },
+        libraryItemIds(selectedItemIds)
+      )
     }
   )
   handleIpc(
@@ -680,38 +683,44 @@ export function registerPlanningHandlers({
   handleIpc(
     IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF,
     async (_event, projectId: string, selectedItemIds?: string[]) => {
-    const project = getProject(projectId)
-    const goals = planningService.listGoals(projectId)
-    const milestones = planningService.listMilestones(projectId)
-    const workItems = planningService.listWorkItems(projectId)
-    const harness = harnessService.getState(project)
-    return await aiPlanningService.generateProjectBrief(projectId, project.name, {
-      goals: goals.slice(0, 25).map(({ title, outcome, status }) => ({
-        title,
-        outcome,
-        status
-      })),
-      milestones: milestones.slice(0, 25).map(({ name, outcome, status, targetDate }) => ({
-        name,
-        outcome,
-        status,
-        targetDate
-      })),
-      workItems: workItems.slice(0, 100).map(({ title, status, priority, targetDate }) => ({
-        title,
-        status,
-        priority,
-        targetDate
-      })),
-      execution: {
-        activeSessions: harness.activeSessions.length,
-        workspacesAwaitingReview: harness.reviewSessions.length,
-        pendingTasks: harness.taskQueue.filter((task) => task.status === 'pending').length,
-        unansweredQuestions: harness.questions.filter((question) => question.status === 'pending')
-          .length,
-        workspaceCapacity: harness.workspaceCapacity
-      }
-    }, libraryItemIds(selectedItemIds))
+      const project = getProject(projectId)
+      const goals = planningService.listGoals(projectId)
+      const milestones = planningService.listMilestones(projectId)
+      const workItems = planningService.listWorkItems(projectId)
+      const harness = harnessService.getState(project)
+      return await aiPlanningService.generateProjectBrief(
+        projectId,
+        project.name,
+        {
+          goals: goals.slice(0, 25).map(({ title, outcome, status }) => ({
+            title,
+            outcome,
+            status
+          })),
+          milestones: milestones.slice(0, 25).map(({ name, outcome, status, targetDate }) => ({
+            name,
+            outcome,
+            status,
+            targetDate
+          })),
+          workItems: workItems.slice(0, 100).map(({ title, status, priority, targetDate }) => ({
+            title,
+            status,
+            priority,
+            targetDate
+          })),
+          execution: {
+            activeSessions: harness.activeSessions.length,
+            workspacesAwaitingReview: harness.reviewSessions.length,
+            pendingTasks: harness.taskQueue.filter((task) => task.status === 'pending').length,
+            unansweredQuestions: harness.questions.filter(
+              (question) => question.status === 'pending'
+            ).length,
+            workspaceCapacity: harness.workspaceCapacity
+          }
+        },
+        libraryItemIds(selectedItemIds)
+      )
     }
   )
   projectIpc(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, (project) =>
@@ -719,12 +728,7 @@ export function registerPlanningHandlers({
   )
   projectIpc(
     IPC_CHANNELS.REVIEW_AI_PROJECT_BRIEF_ACTION,
-    (
-      project,
-      actionId: string,
-      reviewStatus: 'approved' | 'rejected',
-      reviewNotes: string
-    ) => {
+    (project, actionId: string, reviewStatus: 'approved' | 'rejected', reviewNotes: string) => {
       if (reviewStatus !== 'approved' && reviewStatus !== 'rejected')
         throw new Error('Invalid review status')
       return aiPlanningService.updateProjectBriefActionReview(

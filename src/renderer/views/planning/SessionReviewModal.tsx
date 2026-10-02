@@ -226,9 +226,7 @@ export function SessionReviewModal({
                       r{entry.revision} · attached by {ATTACHED_BY_LABEL[entry.attachedBy]}
                     </span>
                     {typeof current === 'number' && current > entry.revision && (
-                      <span className="badge badge-warning">
-                        changed since (now r{current})
-                      </span>
+                      <span className="badge badge-warning">changed since (now r{current})</span>
                     )}
                     {current === null && (
                       <span className="nexus-session-attachment-meta"> · since deleted</span>
@@ -237,7 +235,10 @@ export function SessionReviewModal({
                       <span
                         className="nexus-session-attachment-meta"
                         title={fetches
-                          .map((fetch) => `${new Date(fetch.fetchedAt).toLocaleString()} (${fetch.form})`)
+                          .map(
+                            (fetch) =>
+                              `${new Date(fetch.fetchedAt).toLocaleString()} (${fetch.form})`
+                          )
                           .join('\n')}
                       >
                         {fetches.length === 0

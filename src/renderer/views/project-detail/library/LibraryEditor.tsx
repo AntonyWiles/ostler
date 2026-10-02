@@ -15,6 +15,13 @@ interface LibraryEditorProps {
   kind: WrittenKind
   onClose(): void
   onSaved(item: LibraryItem): void
+  /**
+   * A `?new=` link asking to replace this editor with a new item of this kind.
+   * Unsaved changes hold it behind an in-page confirm.
+   */
+  replaceWithNew?: WrittenKind | null
+  onReplace?(): void
+  onKeepEditing?(): void
 }
 
 const TEMPLATES: Record<WrittenKind, string> = {
@@ -27,7 +34,16 @@ const TEMPLATES: Record<WrittenKind, string> = {
  * The wide editor for briefs, guides and notes. It covers the centre and
  * detail panes; Save records a revision (the service keeps the last 20).
  */
-export function LibraryEditor({ projectId, item, kind, onClose, onSaved }: LibraryEditorProps) {
+export function LibraryEditor({
+  projectId,
+  item,
+  kind,
+  onClose,
+  onSaved,
+  replaceWithNew = null,
+  onReplace,
+  onKeepEditing
+}: LibraryEditorProps) {
   const [title, setTitle] = useState(item?.title ?? '')
   const [body, setBody] = useState(item?.body ?? TEMPLATES[kind])
   const [mode, setMode] = useState<'write' | 'preview'>('write')
@@ -60,6 +76,12 @@ export function LibraryEditor({ projectId, item, kind, onClose, onSaved }: Libra
       cancelled = true
     }
   }, [projectId, item?.id, item?.revision])
+
+  // With nothing unsaved a replacement goes straight through.
+  useEffect(() => {
+    if (replaceWithNew && !dirty && !saving) onReplace?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replaceWithNew])
 
   const requestClose = () => {
     if (saving) return
@@ -130,7 +152,9 @@ export function LibraryEditor({ projectId, item, kind, onClose, onSaved }: Libra
     >
       <header className="nexus-library-editor-header">
         <div className="nexus-project-task-kicker">
-          {item ? `EDIT ${KIND_LABEL[kind].toUpperCase()}` : `NEW ${KIND_LABEL[kind].toUpperCase()}`}
+          {item
+            ? `EDIT ${KIND_LABEL[kind].toUpperCase()}`
+            : `NEW ${KIND_LABEL[kind].toUpperCase()}`}
         </div>
         <input
           ref={titleRef}
@@ -217,6 +241,24 @@ export function LibraryEditor({ projectId, item, kind, onClose, onSaved }: Libra
         )}
       </div>
 
+      {replaceWithNew && dirty && (
+        <div className="nexus-library-editor-replace" role="alert">
+          <span>
+            Discard your unsaved changes and start a new {KIND_LABEL[replaceWithNew].toLowerCase()}?
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onKeepEditing?.()}>
+            Keep editing
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={saving}
+            onClick={() => onReplace?.()}
+          >
+            Discard and start new
+          </button>
+        </div>
+      )}
       <footer className="nexus-library-editor-footer">
         <span className="nexus-library-muted">
           {error ? (

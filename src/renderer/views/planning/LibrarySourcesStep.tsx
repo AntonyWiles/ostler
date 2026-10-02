@@ -150,8 +150,7 @@ export function LibrarySourcesStep({
               ? 'The model reads images'
               : 'The model does not read images, so they are sent as descriptions'}
           {' · '}
-          {summary.totalChars.toLocaleString()} of {summary.budgetChars.toLocaleString()}{' '}
-          characters
+          {summary.totalChars.toLocaleString()} of {summary.budgetChars.toLocaleString()} characters
           {summary.overBudget ? ' (over budget, trimmed)' : ''}
         </p>
       )}

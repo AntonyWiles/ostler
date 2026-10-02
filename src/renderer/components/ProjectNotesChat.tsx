@@ -8,11 +8,7 @@ import { libraryFileUrl } from '../views/project-detail/library/libraryUi'
 import { LibraryAttachPicker } from './LibraryAttachPicker'
 import { useStickToBottom } from '../hooks/useStickToBottom'
 import { isChatSendShortcut } from '../utils/chatSendKey'
-import {
-  EMPTY_TRACKED_PLANNING,
-  ProposalCards,
-  type TrackedPlanning
-} from './ProjectChatProposals'
+import { EMPTY_TRACKED_PLANNING, ProposalCards, type TrackedPlanning } from './ProjectChatProposals'
 import './ProjectNotesChat.css'
 
 interface ProjectNotesChatProps {
@@ -42,7 +38,9 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     ref: messagesPaneRef,
     onScroll: onMessagesScroll,
     scrollToBottom: followMessages
-  } = useStickToBottom<HTMLDivElement>(useMemo(() => ({ messages, streaming }), [messages, streaming]))
+  } = useStickToBottom<HTMLDivElement>(
+    useMemo(() => ({ messages, streaming }), [messages, streaming])
+  )
 
   // What Planning already holds, so a suggestion that is already there says so
   // instead of offering a duplicate Add.
@@ -110,7 +108,6 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
       active = false
     }
   }, [loadConversations])
-
 
   useEffect(() => {
     const unsubscribe = window.nexusAPI.onAIStreamChunk((chunk) => {
@@ -213,9 +210,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
 
   const toggleAttached = (item: LibraryItem) => {
     setAttachedIds((previous) =>
-      previous.includes(item.id)
-        ? previous.filter((id) => id !== item.id)
-        : [...previous, item.id]
+      previous.includes(item.id) ? previous.filter((id) => id !== item.id) : [...previous, item.id]
     )
   }
 
@@ -347,7 +342,11 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                           <li
                             key={attachment.libraryItemId}
                             className="nexus-chat-attachment-chip"
-                            title={item ? `${item.title} (revision ${attachment.revision})` : 'Removed from the library'}
+                            title={
+                              item
+                                ? `${item.title} (revision ${attachment.revision})`
+                                : 'Removed from the library'
+                            }
                           >
                             {item?.file?.hasThumbnail && (
                               <img src={libraryFileUrl(item, 'thumb')} alt="" />
@@ -397,7 +396,9 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                   <button
                     type="button"
                     aria-label={`Remove ${item?.title ?? 'attachment'}`}
-                    onClick={() => setAttachedIds((previous) => previous.filter((entry) => entry !== id))}
+                    onClick={() =>
+                      setAttachedIds((previous) => previous.filter((entry) => entry !== id))
+                    }
                   >
                     ×
                   </button>

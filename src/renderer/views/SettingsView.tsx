@@ -555,9 +555,9 @@ export function SettingsView() {
             </div>
             <p className="nexus-settings-help-text">
               Library images go to the AI provider when the model can read them. Otherwise, or if
-              the provider refuses an image, Nexus sends each image&apos;s title, summary and caption
-              instead and says so. Auto recognises Claude, GPT-4o, GPT-4.1, GPT-5, o3, o4 and Gemini
-              models, and treats any other model as unable to read images.
+              the provider refuses an image, Nexus sends each image&apos;s title, summary and
+              caption instead and says so. Auto recognises Claude, GPT-4o, GPT-4.1, GPT-5, o3, o4
+              and Gemini models, and treats any other model as unable to read images.
             </p>
 
             <div className="nexus-settings-form-group nexus-settings-switch-group">

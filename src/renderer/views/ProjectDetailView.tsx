@@ -183,11 +183,7 @@ export function ProjectDetailView() {
   return (
     <div className="nexus-project-detail">
       <div className="nexus-project-detail-bar">
-        <ProjectDetailHeader
-          project={project}
-          gitState={gitState}
-          harnessState={harnessState}
-        />
+        <ProjectDetailHeader project={project} gitState={gitState} harnessState={harnessState} />
         <ProjectDetailTabsNav activeTab={activeTab} selectTab={selectTab} />
       </div>
 

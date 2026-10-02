@@ -100,6 +100,9 @@ export function OverviewPanel({
         {projectBrief ? (
           <>
             <p>{projectBrief.summary}</p>
+            {projectBrief.warnings.map((warning) => (
+              <small key={warning}>{warning}</small>
+            ))}
             <small>
               {briefStale ? (
                 <strong>

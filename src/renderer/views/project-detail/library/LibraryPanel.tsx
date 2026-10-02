@@ -29,7 +29,8 @@ interface LibraryPanelProps {
   initialNewKind?: WrittenKind | null
 }
 
-type EditorState = { kind: WrittenKind; item: LibraryItem | null } | null
+/** `seq` remounts the editor when a new item replaces another new item of the same kind. */
+type EditorState = { kind: WrittenKind; item: LibraryItem | null; seq?: number } | null
 type LinkModalState = { item: LibraryItem | null; initialUrl?: string } | null
 
 /**
@@ -124,8 +125,14 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   }, [allItems])
 
   // ?new=<kind> arriving while the tab is already open (the command palette).
+  // An open editor gets a say first: it runs its unsaved-changes guard.
+  const [pendingNewKind, setPendingNewKind] = useState<WrittenKind | null>(null)
+  const editorOpen = editor !== null
   useEffect(() => {
-    if (initialNewKind) setEditor({ kind: initialNewKind, item: null })
+    if (!initialNewKind) return
+    if (editorOpen) setPendingNewKind(initialNewKind)
+    else setEditor({ kind: initialNewKind, item: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialNewKind])
 
   // ?item=<id> arriving while the tab is already open.
@@ -421,13 +428,22 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
       {editor ? (
         <LibraryEditor
-          key={editor.item?.id ?? `new-${editor.kind}`}
+          key={editor.item?.id ?? `new-${editor.kind}-${editor.seq ?? 0}`}
           projectId={projectId}
           item={editor.item}
           kind={editor.kind}
-          onClose={() => setEditor(null)}
+          onClose={() => {
+            setPendingNewKind(null)
+            setEditor(null)
+          }}
+          replaceWithNew={pendingNewKind}
+          onReplace={() => {
+            if (pendingNewKind) setEditor({ kind: pendingNewKind, item: null, seq: Date.now() })
+            setPendingNewKind(null)
+          }}
+          onKeepEditing={() => setPendingNewKind(null)}
           onSaved={(item) => {
-            setEditor({ kind: editor.kind, item })
+            setEditor({ kind: editor.kind, item, seq: editor.seq })
             select(item.id)
             void reload()
           }}
@@ -499,7 +515,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
             {notice && (
               <div className={`nexus-library-notice${notice.error ? ' error' : ''}`} role="status">
                 <span>{notice.text}</span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNotice(null)}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setNotice(null)}
+                >
                   Dismiss
                 </button>
               </div>
@@ -579,7 +599,9 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               onSetPrimary={setPrimary}
               onEdit={() => open(activeItem)}
               onOpen={() =>
-                void window.nexusAPI.openLibraryItemExternally(projectId, activeItem.id).then(report)
+                void window.nexusAPI
+                  .openLibraryItemExternally(projectId, activeItem.id)
+                  .then(report)
               }
               onArchive={archiveActive}
               onDelete={deleteActive}

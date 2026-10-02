@@ -303,6 +303,17 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   /** The AI "improve" calls run long, so they spin a flag of their own. */
   const runImproving = runWith(setAiImproveBusy)
   const [redraftSourceIds, setRedraftSourceIds] = useState<string[] | null>(null)
+  /**
+   * An applied re-draft's library changes, held until the work item is saved:
+   * the sources to re-link at their current revisions and the proposed
+   * attachments the human left ticked. Cancel or close discards them, so a
+   * task never claims to be up to date with a brief it wasn't rewritten from.
+   */
+  const [pendingLibraryChanges, setPendingLibraryChanges] = useState<{
+    workItemId: string
+    sourceIds: string[]
+    attachmentIds: string[]
+  } | null>(null)
 
   /**
    * True only for the record this mutation was started from. Controls rendered
@@ -520,7 +531,11 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     if (!task) return 'Preparing queue'
     if (task.status === 'cancelled') return 'Cancelled — Ready to requeue'
     if (task.status === 'pending')
-      return task.hold ? 'Held — no agent will take it' : task.reservedBy ? 'Agent starting' : 'Queued'
+      return task.hold
+        ? 'Held — no agent will take it'
+        : task.reservedBy
+          ? 'Agent starting'
+          : 'Queued'
     if (task.status === 'claimed') return 'Agent active'
     const awaitingReview = harnessState?.reviewSessions.some((session) =>
       sessionOwnsTask(session, task)
@@ -707,6 +722,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     setEditSubtaskPhaseNumber(item.subtaskPhaseNumber)
     setEditSubtaskPhaseName(item.subtaskPhaseName)
     setAiWorkItemDraft(null)
+    setPendingLibraryChanges(null)
   }
 
   const closeWorkItem = () => {
@@ -716,6 +732,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     // applied to state harmlessly by its own handler.
     setSelectedWorkItemId(null)
     setAiWorkItemDraft(null)
+    setPendingLibraryChanges(null)
   }
 
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
@@ -749,21 +766,27 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     })
   }
 
-  const applyWorkItemImprovement = () => {
+  /** `attachmentIds` are the draft's proposed attachments the human left ticked. */
+  const applyWorkItemImprovement = (attachmentIds: string[] = []) => {
     if (!aiWorkItemDraft) return
     setEditTitle(aiWorkItemDraft.title)
     setEditDescription(aiWorkItemDraft.description)
     setEditPriority(aiWorkItemDraft.priority)
     setEditCriteria(aiWorkItemDraft.acceptanceCriteria.join('\n'))
     // A re-draft from changed sources was written from their current
-    // revisions, so accepting it brings the links up to those revisions.
-    if (redraftSourceIds) {
-      const { projectId: draftProjectId, workItemId } = aiWorkItemDraft
-      const read = new Set((aiWorkItemDraft.sources ?? []).map((source) => source.libraryItemId))
-      for (const itemId of redraftSourceIds) {
-        if (read.has(itemId)) void window.nexusAPI.addWorkItemSource(draftProjectId, workItemId, itemId)
+    // revisions, so saving it brings the links up to those revisions. Both the
+    // re-links and the attachments wait for the save.
+    const read = new Set((aiWorkItemDraft.sources ?? []).map((source) => source.libraryItemId))
+    const sourceIds = (redraftSourceIds ?? []).filter((itemId) => read.has(itemId))
+    setPendingLibraryChanges((current) => {
+      const workItemId = aiWorkItemDraft.workItemId
+      const base = current?.workItemId === workItemId ? current : null
+      return {
+        workItemId,
+        sourceIds: [...new Set([...(base?.sourceIds ?? []), ...sourceIds])],
+        attachmentIds: [...new Set([...(base?.attachmentIds ?? []), ...attachmentIds])]
       }
-    }
+    })
     setRedraftSourceIds(null)
     setAiWorkItemDraft(null)
   }
@@ -1085,7 +1108,30 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setWorkItems((current) =>
         current.map((item) => (item.id === result.value.id ? result.value : item))
       )
+      const errors: string[] = []
+      if (pendingLibraryChanges?.workItemId === selectedWorkItemId) {
+        const { projectId: itemProjectId } = result.value
+        for (const itemId of pendingLibraryChanges.sourceIds) {
+          const linked = await window.nexusAPI.addWorkItemSource(
+            itemProjectId,
+            selectedWorkItemId,
+            itemId
+          )
+          if (!linked.ok) errors.push(linked.error)
+        }
+        for (const itemId of pendingLibraryChanges.attachmentIds) {
+          const attached = await window.nexusAPI.attachToWorkItem(
+            itemProjectId,
+            selectedWorkItemId,
+            itemId,
+            'nexus-ai'
+          )
+          if (!attached.ok) errors.push(attached.error)
+        }
+      }
+      setPendingLibraryChanges(null)
       setSelectedWorkItemId(null)
+      if (errors.length > 0) throw new Error(`Saved, but: ${errors.join('; ')}`)
     })
   }
 
@@ -1770,10 +1816,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const runnableHarnessTasks =
     harnessState?.taskQueue.filter(
       (task) =>
-        task.status === 'pending' &&
-        !task.reservedBy &&
-        !task.hold &&
-        !task.waitingOnDependencies
+        task.status === 'pending' && !task.reservedBy && !task.hold && !task.waitingOnDependencies
     ) ?? []
   /**
    * Queued but not yet runnable: waiting on dependencies rather than on a
@@ -1870,8 +1913,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    * the queue releases it once the work ahead lands.
    */
   const queueWaitOf = (item: PlanningWorkItem): number =>
-    (waitingHarnessTasks.find((task) => task.id === item.linkedHarnessTaskId)
-      ?.waitingOnDependencies ?? 0)
+    waitingHarnessTasks.find((task) => task.id === item.linkedHarnessTaskId)
+      ?.waitingOnDependencies ?? 0
 
   /**
    * The harness only starts the task at the front of the queue, and only when a
@@ -2073,6 +2116,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     improveWorkItem,
     improveSpecificWorkItem,
     applyWorkItemImprovement,
+    pendingLibraryChanges,
     createPlanningRecord,
     moveWorkItem,
     dropWorkItem,

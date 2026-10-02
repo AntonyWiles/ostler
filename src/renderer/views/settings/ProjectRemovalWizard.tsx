@@ -209,6 +209,15 @@ export function ProjectRemovalWizard({
                       </td>
                     </tr>
                     <tr>
+                      <th>Library</th>
+                      <td>
+                        {inventory.libraryItemCount} item
+                        {inventory.libraryItemCount === 1 ? '' : 's'} ·{' '}
+                        {formatBytes(inventory.libraryBytes)} in{' '}
+                        {inventory.libraryDir ? <code>{inventory.libraryDir}</code> : 'no folder'}
+                      </td>
+                    </tr>
+                    <tr>
                       <th>AI drafts and advisories</th>
                       <td>
                         {inventory.aiDirectories.length} folder
@@ -318,9 +327,11 @@ export function ProjectRemovalWizard({
           <div className="nexus-removal-body">
             <h3>Planning records and history</h3>
             <p>
-              These are rows in Nexus&apos;s database, not Git history, so the export above does
-              not carry them. Nexus can write them into your project folder as JSON before deleting
+              These are rows in Nexus&apos;s database, not Git history, so the export above does not
+              carry them. Nexus can write them into your project folder as JSON before deleting
               them, at <code>{inventory?.archiveRoot ?? '.nexus-archive'}</code>.
+              {(inventory?.libraryFileCount ?? 0) > 0 &&
+                ` The archive also includes the Library's ${inventory?.libraryFileCount} file${inventory?.libraryFileCount === 1 ? '' : 's'} (${formatBytes(inventory?.libraryBytes ?? 0)}), copied into its library folder.`}
             </p>
             <button
               type="button"
@@ -341,6 +352,8 @@ export function ProjectRemovalWizard({
                 <p>
                   Wrote {archive.files.length} file{archive.files.length === 1 ? '' : 's'} to{' '}
                   <code>{archive.archivePath}</code>
+                  {archive.libraryFileCount > 0 &&
+                    `, plus ${archive.libraryFileCount} Library file${archive.libraryFileCount === 1 ? '' : 's'} in its library folder`}
                 </p>
                 <ul className="nexus-removal-rows">
                   {archive.files.map((file) => (
@@ -377,15 +390,26 @@ export function ProjectRemovalWizard({
                     : ''}
               </li>
               <li>All AI drafts, advisories, transcripts, and event history for this project</li>
+              {inventory?.libraryDir && (
+                <li>
+                  The Library folder <code>{inventory.libraryDir}</code>:{' '}
+                  {inventory.libraryFileCount} file{inventory.libraryFileCount === 1 ? '' : 's'},{' '}
+                  {formatBytes(inventory.libraryBytes)}
+                  {archive
+                    ? archive.libraryFileCount > 0
+                      ? ' (archived to your project folder)'
+                      : ''
+                    : ' (not archived)'}
+                </li>
+              )}
             </ul>
             <p>
-              Your project files, your Git repository, and any branch already in it are not
-              touched.
+              Your project files, your Git repository, and any branch already in it are not touched.
             </p>
             {!agentWorkHandled && (
               <p className="nexus-removal-warning">
-                {unexported} commit{unexported === 1 ? '' : 's'} of agent work will be destroyed.
-                Go back and copy {unexported === 1 ? 'it' : 'them'} first.
+                {unexported} commit{unexported === 1 ? '' : 's'} of agent work will be destroyed. Go
+                back and copy {unexported === 1 ? 'it' : 'them'} first.
               </p>
             )}
             {!archive && (inventory?.totalRows ?? 0) > 0 && (
@@ -410,8 +434,8 @@ export function ProjectRemovalWizard({
             <h3>{project.name} removed</h3>
             <p>
               Deleted {purge.deletedRows.reduce((sum, entry) => sum + entry.rows, 0)} database
-              record(s) across {purge.deletedRows.length} table(s), and{' '}
-              {purge.removedPaths.length} Nexus director
+              record(s) across {purge.deletedRows.length} table(s), and {purge.removedPaths.length}{' '}
+              Nexus director
               {purge.removedPaths.length === 1 ? 'y' : 'ies'}.
             </p>
             {archive && (

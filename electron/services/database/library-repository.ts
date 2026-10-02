@@ -47,6 +47,7 @@ export interface LibraryLinkRow {
   created_at: string
   attached_by?: LibraryAttachedBy
   work_item_title?: string
+  work_item_code?: string
 }
 
 /** Text the search index holds for one item. */
@@ -162,8 +163,7 @@ export class LibraryRepository {
 
   getItem(itemId: string): LibraryItem | null {
     const row = this.db.prepare('SELECT * FROM library_items WHERE id = ?').get(itemId) as
-      | LibraryItemRow
-      | undefined
+      LibraryItemRow | undefined
     return row ? toItem(row) : null
   }
 
@@ -279,7 +279,15 @@ export class LibraryRepository {
            (item_id, project_id, revision, title, summary, body, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(item.id, item.projectId, item.revision, item.title, item.summary, item.body, item.updatedAt)
+      .run(
+        item.id,
+        item.projectId,
+        item.revision,
+        item.title,
+        item.summary,
+        item.body,
+        item.updatedAt
+      )
     this.db
       .prepare('DELETE FROM library_item_revisions WHERE item_id = ? AND revision <= ?')
       .run(item.id, item.revision - LIBRARY_REVISIONS_KEPT)
@@ -322,7 +330,9 @@ export class LibraryRepository {
 
   deleteSource(itemId: string, workItemId: string): void {
     this.db
-      .prepare('DELETE FROM library_work_item_sources WHERE library_item_id = ? AND work_item_id = ?')
+      .prepare(
+        'DELETE FROM library_work_item_sources WHERE library_item_id = ? AND work_item_id = ?'
+      )
       .run(itemId, workItemId)
   }
 
@@ -355,7 +365,9 @@ export class LibraryRepository {
   countAttachments(workItemId: string): number {
     return (
       this.db
-        .prepare('SELECT COUNT(*) AS count FROM library_work_item_attachments WHERE work_item_id = ?')
+        .prepare(
+          'SELECT COUNT(*) AS count FROM library_work_item_attachments WHERE work_item_id = ?'
+        )
         .get(workItemId) as { count: number }
     ).count
   }
@@ -414,7 +426,7 @@ export class LibraryRepository {
   ): LibraryLinkRow[] {
     return this.db
       .prepare(
-        `SELECT link.*, work.title AS work_item_title
+        `SELECT link.*, work.title AS work_item_title, work.task_code AS work_item_code
          FROM ${table} link
          JOIN planning_work_items work ON work.id = link.work_item_id
          WHERE link.project_id = ? AND link.library_item_id = ?

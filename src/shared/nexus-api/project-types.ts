@@ -301,6 +301,8 @@ export interface ProjectRemovalInventory {
   aiDirectories: string[]
   /** The project's Library files (`<dataDir>/library/<projectId>`), or null when there are none. */
   libraryDir: string | null
+  /** Library items (rows in `library_items`, archived ones included). */
+  libraryItemCount: number
   libraryFileCount: number
   libraryBytes: number
   /** Nexus's private control repository, holding every agent commit. */

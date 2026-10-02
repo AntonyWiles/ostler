@@ -28,13 +28,7 @@ export function resolveWithinRoot(
   child: string,
   label = 'AI storage'
 ): string {
-  if (
-    !child ||
-    child === '.' ||
-    child === '..' ||
-    path.isAbsolute(child) ||
-    /[\\/]/.test(child)
-  ) {
+  if (!child || child === '.' || child === '..' || path.isAbsolute(child) || /[\\/]/.test(child)) {
     throw new Error(`Invalid ${label} path segment`)
   }
   const resolved = path.resolve(parent, child)

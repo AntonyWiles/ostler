@@ -30,7 +30,7 @@ const MAX_SNAPSHOT_WORK_ITEMS = 40
  * drafts tasks carries it, because the coding agent never browses the library.
  */
 export const LIBRARY_TASK_WRITING_RULE =
-  "The project library holds this project's own briefs, guides, references and documents. The coding agent who carries out a task does not see the library unless an item is explicitly attached to that task, so every task you write must state in words what it needs from a reference: layout, sizes, colours, behaviour, and what to ignore. Never write \"see the mockup\" or \"match the brief\" without saying what that means."
+  'The project library holds this project\'s own briefs, guides, references and documents. The coding agent who carries out a task does not see the library unless an item is explicitly attached to that task, so every task you write must state in words what it needs from a reference: layout, sizes, colours, behaviour, and what to ignore. Never write "see the mockup" or "match the brief" without saying what that means.'
 
 /**
  * When a drafted task may carry library attachments. Only the planning drafts
@@ -57,7 +57,8 @@ export function buildProjectChatAddendum(input: {
   const openItems = planning.workItems.filter((item) => item.status !== 'done')
   const doneItems = planning.workItems.filter((item) => item.status === 'done')
   const listed = [...openItems, ...doneItems].slice(0, MAX_SNAPSHOT_WORK_ITEMS)
-  const list = (entries: string[]) => (entries.length ? entries.map((e) => `- ${e}`).join('\n') : '- none')
+  const list = (entries: string[]) =>
+    entries.length ? entries.map((e) => `- ${e}`).join('\n') : '- none'
 
   return [
     `## Where you are`,
@@ -269,7 +270,7 @@ export function buildTaskSplitUserPrompt(evidence: unknown, nodeBudget = 60): st
     'Nexus is only the reporting tool and is never the subject of the work. Never write tasks about Nexus, its dashboard, planning or knowledge pages, agent sessions, harness, tokens, queues, routes, or workspaces; if the evidence mentions those, treat them as execution metadata, not product scope.',
     'Each task/subtask carries context, task, constraints, acceptanceCriteria, outOfScope and priority. The agent executing a task sees only that task, so it must be able to start from the briefing alone: context says what it needs to know, task says exactly what to do. Aim for context of up to four sentences and task of up to five, with at most 5 acceptanceCriteria, 4 constraints and 3 outOfScope entries. Do not restate the goal or the phase objective as filler — spend the words on specifics the executing agent cannot infer.',
     'Prefer few, well-scoped tasks over many thin ones. Only add subtasks where a task genuinely decomposes into separately assignable work; an empty "subtasks" array is the expected answer for most tasks.',
-    "\"reliesOn\" is optional and names task codes that must be Done before this one. Codes follow from position: the phase code plus the task's 1-based index (A1, A2, ...), and a subtask appends a dotted index to its parent (A1.1, A1.2.3). You may reference codes in this phase and any code listed under alreadyPlanned; never invent a code that is neither, and never name a task's own ancestor or descendant. Omit reliesOn when nothing genuinely blocks the task.",
+    '"reliesOn" is optional and names task codes that must be Done before this one. Codes follow from position: the phase code plus the task\'s 1-based index (A1, A2, ...), and a subtask appends a dotted index to its parent (A1.1, A1.2.3). You may reference codes in this phase and any code listed under alreadyPlanned; never invent a code that is neither, and never name a task\'s own ancestor or descendant. Omit reliesOn when nothing genuinely blocks the task.',
     'When "alreadyPlanned" is supplied, those tasks exist already in earlier phases of this same plan. Do not repeat or restate them — plan only what this phase adds on top, and depend on them through reliesOn where the order matters.',
     'Return JSON only with this exact shape:',
     '{"phases":[{"code":"string","name":"string","tasks":[{"title":"string","context":"string","task":"string","constraints":["string"],"acceptanceCriteria":["string"],"outOfScope":["string"],"reliesOn":["string"],"priority":"low|medium|high|critical","attachments":["library id"],"subtasks":[]}]}]}',

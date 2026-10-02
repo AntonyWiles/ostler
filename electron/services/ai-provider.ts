@@ -1287,7 +1287,8 @@ export function createProvider(
 
 // Non-chat models an OpenAI `/models` listing includes; none can answer a chat
 // request, so offering them in a chat-model picker would only set up a failure.
-const OPENAI_NON_CHAT_MODEL = /embedding|whisper|tts|dall-e|moderation|davinci|babbage|transcribe|realtime|image|audio/i
+const OPENAI_NON_CHAT_MODEL =
+  /embedding|whisper|tts|dall-e|moderation|davinci|babbage|transcribe|realtime|image|audio/i
 
 /**
  * Asks the provider which models this key can use. Used only to refresh the

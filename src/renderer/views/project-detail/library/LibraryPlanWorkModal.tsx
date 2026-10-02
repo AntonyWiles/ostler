@@ -205,15 +205,16 @@ export function LibraryPlanWorkModal({
 
         {error && <div className="nexus-library-error">{error}</div>}
         <div className="nexus-library-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} disabled={saving}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onClose}
+            disabled={saving}
+          >
             Cancel
           </button>
           <button type="submit" className="btn btn-primary btn-sm" disabled={!canConfirm}>
-            {saving
-              ? 'Creating goal…'
-              : mode === 'new'
-                ? 'Create goal and plan'
-                : 'Plan this goal'}
+            {saving ? 'Creating goal…' : mode === 'new' ? 'Create goal and plan' : 'Plan this goal'}
           </button>
         </div>
       </form>

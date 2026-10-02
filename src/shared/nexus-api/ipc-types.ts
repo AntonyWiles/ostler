@@ -855,10 +855,7 @@ export interface NexusAPI {
   getLibraryItem(projectId: string, itemId: string): Promise<Result<LibraryItem>>
   /** Extracted text for documents, the body for everything else. */
   getLibraryItemText(projectId: string, itemId: string): Promise<Result<string>>
-  createLibraryItem(
-    projectId: string,
-    input: CreateLibraryItemInput
-  ): Promise<Result<LibraryItem>>
+  createLibraryItem(projectId: string, input: CreateLibraryItemInput): Promise<Result<LibraryItem>>
   /** Bumps the revision and stores one when title, summary or body change. */
   updateLibraryItem(
     projectId: string,

@@ -64,7 +64,11 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
             </button>
           ) : (
             loaded && (
-              <button type="button" className="btn btn-primary" onClick={() => openLibrary('new=brief')}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => openLibrary('new=brief')}
+              >
                 Write a design brief
               </button>
             )

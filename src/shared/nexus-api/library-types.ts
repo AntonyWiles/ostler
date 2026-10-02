@@ -147,6 +147,8 @@ export interface LibraryItemSourceLink {
 export interface LibraryItemAttachmentLink {
   workItemId: string
   workItemTitle: string
+  /** The plan task code ("B4.1"); empty for items not from an agent plan. */
+  workItemCode: string
   attachedBy: LibraryAttachedBy
   revisionAtAttach: number
   currentRevision: number

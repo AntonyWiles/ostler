@@ -14,8 +14,7 @@ export class PlanningWorkflowService {
    * then refused. Wired in main.ts; absent in tests and headless callers.
    */
   private harnessWorkComplete:
-    | ((projectId: string, harnessTaskId: string, sessionId?: string) => boolean)
-    | null = null
+    ((projectId: string, harnessTaskId: string, sessionId?: string) => boolean) | null = null
 
   setHarnessCompletionResolver(
     resolver: ((projectId: string, harnessTaskId: string, sessionId?: string) => boolean) | null
@@ -141,7 +140,10 @@ export class PlanningWorkflowService {
       throw new Error('Planning work item belongs to another project')
     if (item.linkedHarnessTaskId) return item
     if (item.status !== 'ready') throw new Error('Only Ready work can be queued for an agent')
-    if (!options.allowUnmetDependencies && this.unsatisfiedDependencyIds(projectId, item).length > 0) {
+    if (
+      !options.allowUnmetDependencies &&
+      this.unsatisfiedDependencyIds(projectId, item).length > 0
+    ) {
       throw new Error('Complete all dependencies before queuing this work for an agent')
     }
     return this.planning.compareAndSetHarnessTaskId(item.id, null, uuidv4())

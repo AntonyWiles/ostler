@@ -153,7 +153,8 @@ export class AIService {
 
       // Only the project notes chat knows it is in Nexus and may propose
       // planning records. It goes last so it outranks a user-edited base prompt.
-      const notesProject = projectScope && conv.projectId === projectScope ? filteredProjects[0] : null
+      const notesProject =
+        projectScope && conv.projectId === projectScope ? filteredProjects[0] : null
 
       // The library context for this turn. Attachments are selected newest
       // first -- this message's, then earlier ones -- so the one builder

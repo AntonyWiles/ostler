@@ -425,7 +425,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/library',
     description:
-      "List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true.",
+      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true.',
     response: '{ ok: true, value: Array<LibraryItem & { humanOnly }> }'
   },
   {
@@ -596,7 +596,10 @@ export class AutomationHttpServer {
     ) => Promise<void>,
     private readonly autoDispatch?: {
       get(projectId: string): ProjectAutoDispatchConfig
-      update(projectId: string, updates: Partial<ProjectAutoDispatchConfig>): ProjectAutoDispatchConfig
+      update(
+        projectId: string,
+        updates: Partial<ProjectAutoDispatchConfig>
+      ): ProjectAutoDispatchConfig
     },
     private readonly library?: {
       service: LibraryService
@@ -804,7 +807,10 @@ export class AutomationHttpServer {
         if (
           req.method === 'POST' &&
           id &&
-          (action === 'merge' || action === 'approve' || action === 'discard' || action === 'reject')
+          (action === 'merge' ||
+            action === 'approve' ||
+            action === 'discard' ||
+            action === 'reject')
         ) {
           // Mirrors the desktop review actions, including keeping a linked
           // work item's status in step with what happened to the work.
@@ -1018,7 +1024,11 @@ export class AutomationHttpServer {
     const [, , resource, id, action, extra] = parts
     const route = `/${parts.slice(2).join('/')}`
     const mutated = (value: unknown): void => {
-      this.recordMutation(project, route, `automation-api ${(req.method ?? '').toLowerCase()} ${resource}`)
+      this.recordMutation(
+        project,
+        route,
+        `automation-api ${(req.method ?? '').toLowerCase()} ${resource}`
+      )
       this.library!.notify(project)
       respondJson(res, 200, { ok: true, value })
     }
@@ -1202,7 +1212,9 @@ export class AutomationHttpServer {
   }
 
   private linkedWorkItem(project: WatchedProject, taskId: string): PlanningWorkItem | undefined {
-    return this.planning?.listWorkItems(project.id).find((item) => item.linkedHarnessTaskId === taskId)
+    return this.planning
+      ?.listWorkItems(project.id)
+      .find((item) => item.linkedHarnessTaskId === taskId)
   }
 
   private sessionTaskId(project: WatchedProject, sessionId: string): string | null {

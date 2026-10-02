@@ -283,7 +283,11 @@ export class AIPlanningService {
       projectId,
       NEXUS_AI_PLANNING_SYSTEM_PROMPT,
       prompt,
-      { model: config.ai.model || 'gpt-4o', maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
+      {
+        model: config.ai.model || 'gpt-4o',
+        maxTokens: config.ai.maxTokens || 4096,
+        temperature: 0.2
+      },
       selectedItemIds
     )
     const draft = this.parse(
@@ -918,7 +922,8 @@ export class AIPlanningService {
     projectId: string,
     goalId: string,
     masterPlanDraftId: string,
-    phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[]
+    phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
+    warnings: string[] = []
   ): AITaskSplitDraft {
     if (phases.length === 0) throw new Error('No phases were split')
     const config = this.getConfig()
@@ -933,6 +938,7 @@ export class AIPlanningService {
       provider: config.ai.provider,
       model: (config.ai.model || 'gpt-4o').slice(0, 200),
       phases,
+      warnings,
       // The split is planned from the same sources as its master plan.
       sources: this.storage.readMasterPlanDraft(projectId, masterPlanDraftId)?.sources ?? []
     }

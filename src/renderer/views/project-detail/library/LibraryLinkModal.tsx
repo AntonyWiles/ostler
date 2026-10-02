@@ -44,7 +44,12 @@ export function LibraryLinkModal({
     setSaving(true)
     setError(null)
     try {
-      const fields = { url: clean, title: title.trim() || fallbackTitle, body: note, aiAccess: access }
+      const fields = {
+        url: clean,
+        title: title.trim() || fallbackTitle,
+        body: note,
+        aiAccess: access
+      }
       const result = item
         ? await window.nexusAPI.updateLibraryItem(projectId, item.id, fields)
         : await window.nexusAPI.createLibraryItem(projectId, { kind: 'link', ...fields })

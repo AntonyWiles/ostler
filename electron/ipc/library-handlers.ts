@@ -69,10 +69,8 @@ export function registerLibraryHandlers({
   projectIpc(IPC_CHANNELS.LIBRARY_LIST_REVISIONS, (project, itemId: string) =>
     libraryService.listRevisions(project.id, itemId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_RESTORE_REVISION,
-    (project, itemId: string, revision: number) =>
-      libraryService.restoreRevision(project.id, itemId, revision)
+  mutatingIpc(IPC_CHANNELS.LIBRARY_RESTORE_REVISION, (project, itemId: string, revision: number) =>
+    libraryService.restoreRevision(project.id, itemId, revision)
   )
   mutatingIpc(IPC_CHANNELS.LIBRARY_IMPORT_FILES, (project, files: ImportLibraryFileInput[]) =>
     libraryService.importFiles(project.id, files)
@@ -141,9 +139,7 @@ export function registerLibraryHandlers({
   projectIpc(IPC_CHANNELS.LIBRARY_LIST_ITEM_ATTACHMENTS, (project, itemId: string) =>
     libraryService.listItemAttachments(project.id, itemId)
   )
-  projectIpc(
-    IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY,
-    (project, selectedItemIds?: string[]) =>
-      libraryService.buildLibraryAiContextSummary(project.id, selectedItemIds ?? [])
+  projectIpc(IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY, (project, selectedItemIds?: string[]) =>
+    libraryService.buildLibraryAiContextSummary(project.id, selectedItemIds ?? [])
   )
 }

@@ -82,7 +82,10 @@ export function logAiCall(entry: AiCallLogEntry): void {
   try {
     ensureDir()
     const safe = { ...entry, request: redactImageData(entry.request) }
-    appendFileSync(LOG_FILE, `${JSON.stringify({ timestamp: new Date().toISOString(), ...safe })}\n`)
+    appendFileSync(
+      LOG_FILE,
+      `${JSON.stringify({ timestamp: new Date().toISOString(), ...safe })}\n`
+    )
   } catch {
     // Best-effort: a logging failure must never affect the real AI call.
   }

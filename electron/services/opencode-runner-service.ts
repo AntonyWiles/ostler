@@ -350,9 +350,7 @@ const TOOL_CALL_RATE_WINDOW_MS = 60_000
  * state, not inheritable configuration; a fresh worktree must discover its own.
  */
 function inheritableEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
-  )
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
 }
 
 /** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
@@ -1023,16 +1021,20 @@ export class OpenCodeRunnerService {
         this.log(
           `[SESSION CAP EXCEEDED] Session ${sessionId} made ${running.toolCallCount} tool calls (lifetime limit ${this.deps.maxToolCallsPerSession}). Stopping for human review.`
         )
-        await this.stopForRateLimit(running, () => {
-          res.writeHead(200, { 'Content-Type': 'application/json' })
-          res.end(
-            JSON.stringify({
-              ok: false,
-              blocked: true,
-              error: `Session exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls.`
-            })
-          )
-        }, `exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls`)
+        await this.stopForRateLimit(
+          running,
+          () => {
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.end(
+              JSON.stringify({
+                ok: false,
+                blocked: true,
+                error: `Session exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls.`
+              })
+            )
+          },
+          `exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls`
+        )
         return
       }
 
@@ -1648,9 +1650,13 @@ export class OpenCodeRunnerService {
       this.log(
         `${session.id}: failed before completion, killing pid=${pid}: ${
           error instanceof Error ? (error.stack ?? error.message) : String(error)
-        }${serverLog ? `
+        }${
+          serverLog
+            ? `
 --- opencode server log (tail) ---
-${serverLog}` : ''}`
+${serverLog}`
+            : ''
+        }`
       )
       if (serverLog) {
         // The provider's real complaint, in front of the human rather than in a
@@ -1774,20 +1780,25 @@ ${serverLog}`,
     const tool = running.toolInFlight
     if (tool) {
       const elapsed = now - tool.startedAt
-      const limit = (tool.declaredTimeoutMs ?? this.deps.toolStallDefaultMs) + this.deps.toolStallGraceMs
+      const limit =
+        (tool.declaredTimeoutMs ?? this.deps.toolStallDefaultMs) + this.deps.toolStallGraceMs
       if (elapsed < limit) return null
       return tool.declaredTimeoutMs !== null
         ? `the ${tool.tool} call has not returned after ${minutes(elapsed)}, although its own timeout was ${minutes(tool.declaredTimeoutMs)}`
         : `the ${tool.tool} call has not returned after ${minutes(elapsed)}`
     }
     const quiet = now - running.lastProgressAt
-    return quiet >= this.deps.noProgressStallMs ? `no activity from the agent for ${minutes(quiet)}` : null
+    return quiet >= this.deps.noProgressStallMs
+      ? `no activity from the agent for ${minutes(quiet)}`
+      : null
   }
 
   private async checkForStall(running: RunningEmbeddedSession): Promise<void> {
     // A question legitimately blocks the agent for as long as a human takes;
     // it has its own timeout.
-    if ([...this.pendingQuestions.values()].some((pending) => pending.sessionId === running.sessionId)) {
+    if (
+      [...this.pendingQuestions.values()].some((pending) => pending.sessionId === running.sessionId)
+    ) {
       return
     }
     const now = Date.now()
@@ -2479,10 +2490,11 @@ ${serverLog}`,
         filesChanged: agentNamedFiles ? structured.filesChanged : filesChanged,
         filesChangedSource: agentNamedFiles ? 'agent' : 'nexus',
         toolsRun,
-        summary: `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
-          0,
-          2000
-        ),
+        summary:
+          `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
+            0,
+            2000
+          ),
         submittedAt: new Date().toISOString(),
         missing: false,
         structured: true,
@@ -2507,8 +2519,8 @@ ${serverLog}`,
       outcome === 'no-response'
         ? 'NOT RUN - the AI never responded in this session. No assistant output and no tool calls were received, so no work was attempted. This is a model/connection failure, not a completed task.'
         : outcome === 'abandoned'
-        ? 'INCOMPLETE - the agent stopped without calling nexus_complete_task and committed nothing. There is no evidence this task was done; do not accept it as complete without reading the transcript.'
-        : 'UNREPORTED - the agent committed work but never called nexus_complete_task, so this summary is not its own account of being done. Review the branch before accepting.'
+          ? 'INCOMPLETE - the agent stopped without calling nexus_complete_task and committed nothing. There is no evidence this task was done; do not accept it as complete without reading the transcript.'
+          : 'UNREPORTED - the agent committed work but never called nexus_complete_task, so this summary is not its own account of being done. Review the branch before accepting.'
     return {
       filesChanged,
       toolsRun,
@@ -2612,9 +2624,7 @@ ${serverLog}`,
           typeof responseBody === 'string' && responseBody.trim()
             ? ` — ${responseBody.trim().slice(0, 500)}`
             : ''
-        throw new Error(
-          `Failed to send the initial task message: HTTP ${response.status}${detail}`
-        )
+        throw new Error(`Failed to send the initial task message: HTTP ${response.status}${detail}`)
       }
     } catch (error) {
       if (!(

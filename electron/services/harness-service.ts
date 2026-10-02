@@ -90,9 +90,7 @@ export class HarnessService {
     if (task?.status !== 'complete') return false
     // Work this same session did is already in its workspace, merged or not.
     if (sessionId && task.claimedBy === sessionId) return true
-    return !reviewSessionsAwaitingDecision(stored).some(
-      (session) => session.id === task.claimedBy
-    )
+    return !reviewSessionsAwaitingDecision(stored).some((session) => session.id === task.claimedBy)
   }
 
   setPlanningDispatchResolver(

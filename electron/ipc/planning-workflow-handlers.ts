@@ -13,8 +13,9 @@ import type { AIPlanningService } from '../services/ai-planning-service'
 import type { TaskSplitJobService } from '../services/task-split-job-service'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
+import { assertDestinationProjectOutput } from '../services/ai-project-boundary'
 import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
-import { libraryItemIds } from '../services/library-ai-parts'
+
 export interface PlanningWorkflowHandlerDependencies {
   aiPlanningService: AIPlanningService
   taskSplitJobService: TaskSplitJobService
@@ -49,15 +50,13 @@ export function registerPlanningWorkflowHandlers({
 }: PlanningWorkflowHandlerDependencies): void {
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
 
-  projectIpc(
-    IPC_CHANNELS.PROPOSE_AI_GOAL_FROM_LIBRARY,
-    (project, selectedItemIds?: string[]) =>
-      aiPlanningService.proposeGoalFromLibrary(
-        project.id,
-        project.name,
-        planningService.listGoals(project.id),
-        libraryItemIds(selectedItemIds)
-      )
+  projectIpc(IPC_CHANNELS.PROPOSE_AI_GOAL_FROM_LIBRARY, (project, selectedItemIds?: string[]) =>
+    aiPlanningService.proposeGoalFromLibrary(
+      project.id,
+      project.name,
+      planningService.listGoals(project.id),
+      libraryItemIds(selectedItemIds)
+    )
   )
   projectIpc(
     IPC_CHANNELS.GENERATE_AI_MASTER_PLAN,
@@ -189,8 +188,10 @@ export function registerPlanningWorkflowHandlers({
       // The approved master plan's rules travel into every task's text (D8).
       let planRules: string[] = []
       try {
-        planRules = aiPlanningService.getMasterPlanDraft(projectId, draft.masterPlanDraftId)
-          .nonNegotiableRules
+        planRules = aiPlanningService.getMasterPlanDraft(
+          projectId,
+          draft.masterPlanDraftId
+        ).nonNegotiableRules
       } catch {
         planRules = []
       }

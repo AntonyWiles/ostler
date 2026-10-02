@@ -79,14 +79,18 @@ export function ProposedAttachments({
               onChange={(event) =>
                 onChange(
                   event.target.checked
-                    ? proposed.filter((candidate) => candidate === id || selected.includes(candidate))
+                    ? proposed.filter(
+                        (candidate) => candidate === id || selected.includes(candidate)
+                      )
                     : selected.filter((candidate) => candidate !== id)
                 )
               }
             />
             <span>
               {item ? `${KIND_LABEL[item.kind]} · ${item.title}` : 'Library item'}
-              {item && <span className="nexus-proposed-attachment-revision"> r{item.revision}</span>}
+              {item && (
+                <span className="nexus-proposed-attachment-revision"> r{item.revision}</span>
+              )}
             </span>
           </label>
         )

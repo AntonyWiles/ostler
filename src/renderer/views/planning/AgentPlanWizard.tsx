@@ -112,11 +112,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.generateAIMasterPlan(
-        goal.projectId,
-        goal.id,
-        sourceIds
-      )
+      const result = await window.nexusAPI.generateAIMasterPlan(goal.projectId, goal.id, sourceIds)
       assertResult(result)
       setMasterPlan(result.value)
       setSummary(result.value.summary)
@@ -250,11 +246,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   }
 
   return (
-    <ModalBackdrop
-      className="nexus-planning-modal-backdrop"
-      onClose={close}
-      canDismiss={!busy}
-    >
+    <ModalBackdrop className="nexus-planning-modal-backdrop" onClose={close} canDismiss={!busy}>
       <section
         className="nexus-planning-modal nexus-planning-ai-review nexus-agent-plan-wizard"
         role="dialog"
@@ -327,6 +319,16 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                   </ul>
                 </div>
               )}
+              {masterPlan.warnings.length > 0 && (
+                <div className="nexus-agent-plan-list">
+                  <span>Warnings</span>
+                  <ul>
+                    {masterPlan.warnings.map((warning, index) => (
+                      <li key={`warning-${index}`}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {nonNegotiableRules.length > 0 && (
                 <div className="nexus-agent-plan-list nexus-agent-plan-rules">
                   <span>Non-negotiable rules (read-only)</span>
@@ -386,7 +388,10 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                       {phase.status === 'failed' && (phase.error ?? 'Failed')}
                     </span>
                     {phase.status === 'failed' && (
-                      <button className="btn btn-secondary" onClick={() => void retryPhase(phase.code)}>
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() => void retryPhase(phase.code)}
+                      >
                         Retry this phase
                       </button>
                     )}
@@ -402,6 +407,16 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                 Review the generated tasks as a tree. Uncheck anything you don't want created; a
                 relies-on reference to an unchecked task is dropped automatically.
               </p>
+              {(taskSplit.warnings ?? []).length > 0 && (
+                <div className="nexus-agent-plan-list">
+                  <span>Warnings</span>
+                  <ul>
+                    {(taskSplit.warnings ?? []).map((warning, index) => (
+                      <li key={`warning-${index}`}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <PlanTaskTree
                 projectId={goal.projectId}
                 phases={taskSplit.phases}
@@ -444,7 +459,11 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             </>
           )}
           {step === 'master-plan' && !masterPlan && (
-            <button className="btn btn-secondary" onClick={() => setStep('sources')} disabled={busy}>
+            <button
+              className="btn btn-secondary"
+              onClick={() => setStep('sources')}
+              disabled={busy}
+            >
               Back to sources
             </button>
           )}
