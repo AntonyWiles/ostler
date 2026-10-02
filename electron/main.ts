@@ -626,7 +626,12 @@ app.whenReady().then(async () => {
   aiPlanningService = new AIPlanningService(
     dataDir,
     () => configStore.get(),
-    () => libraryService ?? null
+    () => libraryService ?? null,
+    // Only a registered watched project's path is ever read (rule 4), read-only (rule 1).
+    async (projectId) => {
+      const project = configStore.getProjects().find((entry) => entry.id === projectId)
+      return project ? gitReader.getRepositoryOutline(project.path) : null
+    }
   )
   // After PlanningService: the library's link tables reference planning_work_items.
   libraryService = new LibraryService(databasePath, dataDir)

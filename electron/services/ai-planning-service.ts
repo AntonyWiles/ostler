@@ -61,6 +61,7 @@ import {
 } from './library-ai-parts'
 import { getRuntimeApiKey } from './runtime-credentials'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
+import type { RepositoryOutline } from './repository-outline'
 
 function extractJsonObject(response: string): string {
   const stripped = response
@@ -131,7 +132,11 @@ export class AIPlanningService {
   constructor(
     dataDir: string,
     private readonly getConfig: () => NexusConfig,
-    private readonly getLibrary: () => LibraryAiReader | null = () => null
+    private readonly getLibrary: () => LibraryAiReader | null = () => null,
+    /** Files at the project's HEAD; the caller resolves the id to a registered watched project. */
+    private readonly getRepositoryOutline: (
+      projectId: string
+    ) => Promise<RepositoryOutline | null> = async () => null
   ) {
     this.storage = new AIStorageService(dataDir)
   }
@@ -186,6 +191,18 @@ export class AIPlanningService {
       response += chunk
     }
     return { response, sources, warning, contextIds: libraryContextItemIds(context) }
+  }
+
+  /** The repository outline as evidence, or nothing when it cannot be read. */
+  private async repositoryFiles(
+    projectId: string
+  ): Promise<{ repositoryFiles?: RepositoryOutline }> {
+    try {
+      const outline = await this.getRepositoryOutline(projectId)
+      return outline ? { repositoryFiles: outline } : {}
+    } catch {
+      return {}
+    }
   }
 
   /** A drafted task's attachments, kept only when they pass `draftAttachmentIds`. */
@@ -812,7 +829,8 @@ export class AIPlanningService {
         title: item.title,
         status: item.status,
         priority: item.priority
-      }))
+      })),
+      ...(await this.repositoryFiles(projectId))
     }
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
@@ -888,7 +906,8 @@ export class AIPlanningService {
       summary: approvedSummary,
       nonNegotiableRules: approvedRules,
       phases: [phase],
-      alreadyPlanned
+      alreadyPlanned,
+      ...(await this.repositoryFiles(projectId))
     }
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
