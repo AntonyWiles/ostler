@@ -256,11 +256,30 @@ export function buildMasterPlanUserPrompt(evidence: unknown): string {
     '"auditFindings" are what the existing work already covers or contradicts, so the phases do not repeat it. "nonNegotiableRules" are constraints stated in the goal itself that every later task must honour — do not invent constraints the goal does not state.',
     'Return JSON only with this exact shape:',
     '{"summary":"string","auditFindings":["string"],"nonNegotiableRules":["string"],"phases":[{"name":"string","objective":"string"}],"assumptions":["string"],"warnings":["string"]}',
-    'Return at most eight phases, in execution order. Phase codes (A, B, C, ...) are assigned by the caller from array position — omit any "code" field.',
+    'Return at most eight phases, in execution order. Phase codes (A, B, C, ...) are assigned by the caller from array position — omit any "code" field. When success is judged against a before state (screenshots, measurements, current output), recording that baseline belongs in the first phase, before anything changes it.',
     LIBRARY_TASK_WRITING_RULE,
     `Planning evidence:\n${JSON.stringify(evidence)}`
   ].join('\n\n')
 }
+
+/**
+ * How to write one task of a split. The executing agent is often a smaller
+ * model than the planner: it sees this one task's text and nothing else -- not
+ * the plan, not the other tasks, not the library -- so every field below is a
+ * section of the briefing it works from (see agentPlanTaskDescription).
+ */
+const TASK_BRIEFING_RULES = [
+  'Write every task as a complete briefing for a less capable coding agent that sees only that task: not the goal, not the plan, not the other tasks, not the project library. If it is not written in the task, the agent does not know it. Do not restate the goal or the phase objective as filler; spend the words on specifics the agent cannot infer.',
+  'Fields, in the order the agent reads them:',
+  '- "context": what exists now and why this task matters, in up to five sentences. State as fact only what the evidence shows; when you do not know where something lives in the codebase, say what to search for instead of guessing a file path.',
+  '- "preconditions" (shown as "Do not start if"): up to 4 conditions the agent can check before changing anything, each phrased as the situation that means stop, e.g. "docs/visual/palette.md (from A1) does not exist or has no token table". Include one for every earlier deliverable this task builds on, and one for any attachment it cannot do without. Leave it empty only when the task truly depends on nothing.',
+  '- "references" (shown as "Refer to"): up to 5 things to read first, each saying what to take from it: an earlier task\'s deliverable by its exact path, an attached library item by its title, or an existing file the evidence names.',
+  '- "task": what to do, as numbered steps (up to eight) in the order to do them. Each step is one concrete action. When exact values must come from an image or document, say how to get them reliably (for example, read pixel values with a script) rather than by eye.',
+  '- "deliverables": up to 4 things the task leaves committed, each as an exact repo-relative path, then its form and required contents, e.g. "docs/visual/palette.md: markdown table with columns token, hex, rgb, role". Every task has at least one, including tasks that only write a spec, a checklist or a review, which deliver a file. Choose paths a later task can be told to read; never reuse a path another task delivers unless this task is meant to update it.',
+  '- "acceptanceCriteria" (shown as "Done when"): up to 5 checks the agent can make itself in its own workspace, each with a concrete result: a deliverable exists at its path with the stated contents, a named command exits successfully, a count or value matches. Never use a judgement such as "visibly improved", "cohesive" or "clean" on its own; pair it with what to look at and what counts as a pass.',
+  '- "constraints": up to 4 rules for how the work is done. "outOfScope": up to 3 nearby things the agent must not do, naming the task that does them when one exists.',
+  'Order matters: a task that records a baseline (before screenshots, measurements, current output) must come before, and be relied on by, every task that changes what it records.'
+].join('\n')
 
 export function buildTaskSplitUserPrompt(evidence: unknown, nodeBudget = 60): string {
   return [
@@ -268,12 +287,12 @@ export function buildTaskSplitUserPrompt(evidence: unknown, nodeBudget = 60): st
     'You are writing the plan, not carrying it out. Every task is a briefing for a separate agent to execute later; do not perform, begin, or report the outcome of any of the work itself.',
     'Use only the supplied master plan and planning evidence. Do not claim to inspect files or execute work.',
     'Nexus is only the reporting tool and is never the subject of the work. Never write tasks about Nexus, its dashboard, planning or knowledge pages, agent sessions, harness, tokens, queues, routes, or workspaces; if the evidence mentions those, treat them as execution metadata, not product scope.',
-    'Each task/subtask carries context, task, constraints, acceptanceCriteria, outOfScope and priority. The agent executing a task sees only that task, so it must be able to start from the briefing alone: context says what it needs to know, task says exactly what to do. Aim for context of up to four sentences and task of up to five, with at most 5 acceptanceCriteria, 4 constraints and 3 outOfScope entries. Do not restate the goal or the phase objective as filler — spend the words on specifics the executing agent cannot infer.',
+    TASK_BRIEFING_RULES,
     'Prefer few, well-scoped tasks over many thin ones. Only add subtasks where a task genuinely decomposes into separately assignable work; an empty "subtasks" array is the expected answer for most tasks.',
     '"reliesOn" is optional and names task codes that must be Done before this one. Codes follow from position: the phase code plus the task\'s 1-based index (A1, A2, ...), and a subtask appends a dotted index to its parent (A1.1, A1.2.3). You may reference codes in this phase and any code listed under alreadyPlanned; never invent a code that is neither, and never name a task\'s own ancestor or descendant. Omit reliesOn when nothing genuinely blocks the task.',
-    'When "alreadyPlanned" is supplied, those tasks exist already in earlier phases of this same plan. Do not repeat or restate them — plan only what this phase adds on top, and depend on them through reliesOn where the order matters.',
+    'When "alreadyPlanned" is supplied, those tasks exist already in earlier phases of this same plan, each with the deliverables it will leave. Do not repeat or restate them — plan only what this phase adds on top, depend on them through reliesOn where the order matters, and name their deliverable paths exactly as listed in "references" and "preconditions".',
     'Return JSON only with this exact shape:',
-    '{"phases":[{"code":"string","name":"string","tasks":[{"title":"string","context":"string","task":"string","constraints":["string"],"acceptanceCriteria":["string"],"outOfScope":["string"],"reliesOn":["string"],"priority":"low|medium|high|critical","attachments":["library id"],"subtasks":[]}]}]}',
+    '{"phases":[{"code":"string","name":"string","tasks":[{"title":"string","context":"string","preconditions":["string"],"references":["string"],"task":"string","deliverables":["string"],"constraints":["string"],"acceptanceCriteria":["string"],"outOfScope":["string"],"reliesOn":["string"],"priority":"low|medium|high|critical","attachments":["library id"],"subtasks":[]}]}]}',
     'Echo each phase\'s "code" exactly as supplied in the master plan below — a phase whose code does not match is discarded. Task and subtask codes are different: those are assigned by the caller from array position, so omit any "code" field inside "tasks" and "subtasks". Nest "subtasks" in the same shape as a task, to a maximum depth of three.',
     `Respect these caps: at most ${nodeBudget} nodes in this response counting subtasks, at most 3 subtasks under any one node. Fewer, well-scoped tasks beat more thin ones — do not pad to reach the cap.`,
     LIBRARY_TASK_WRITING_RULE,

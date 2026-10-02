@@ -856,8 +856,9 @@ export class AIPlanningService {
    * A whole-plan split is the largest structured output Nexus asks for, and it
    * reliably overran the model's output ceiling and came back as truncated JSON.
    * Splitting per phase keeps each response small; `alreadyPlanned` carries the
-   * codes and titles from earlier phases forward so a phase is not planned blind
-   * -- it can avoid repeating earlier scope and can depend on it by code.
+   * codes, titles and deliverables from earlier phases forward so a phase is not
+   * planned blind -- it can avoid repeating earlier scope, depend on it by code,
+   * and point its agent at the exact paths those tasks leave behind.
    */
   async draftPhaseSplit(
     projectId: string,
@@ -867,7 +868,7 @@ export class AIPlanningService {
     approvedSummary: string,
     approvedRules: string[],
     phase: { code: string; name: string; objective: string },
-    alreadyPlanned: { code: string; title: string }[],
+    alreadyPlanned: { code: string; title: string; deliverables?: string[] }[],
     nodeBudget: number,
     selectedItemIds: string[] = []
   ): Promise<{
@@ -1362,6 +1363,9 @@ export class AIPlanningService {
           constraints: this.stringList(raw.constraints, 20),
           acceptanceCriteria: this.stringList(raw.acceptanceCriteria, 20),
           outOfScope: this.stringList(raw.outOfScope, 20),
+          preconditions: this.stringList(raw.preconditions, 20),
+          references: this.stringList(raw.references, 20),
+          deliverables: this.stringList(raw.deliverables, 20),
           reliesOn: this.stringList(raw.reliesOn, 20),
           priority,
           rationale: typeof raw.rationale === 'string' ? raw.rationale.trim().slice(0, 1000) : '',

@@ -163,6 +163,9 @@ export function registerPlanningWorkflowHandlers({
           constraints: edit?.constraints ?? node.constraints,
           acceptanceCriteria: edit?.acceptanceCriteria ?? node.acceptanceCriteria,
           outOfScope: edit?.outOfScope ?? node.outOfScope,
+          preconditions: edit?.preconditions ?? node.preconditions,
+          references: edit?.references ?? node.references,
+          deliverables: edit?.deliverables ?? node.deliverables,
           // A relies-on reference to a rejected (unchecked) node is dropped, not created dangling.
           reliesOn: (edit?.reliesOn ?? node.reliesOn).filter((code) => includedCodes.has(code)),
           priority: edit?.priority ?? node.priority,

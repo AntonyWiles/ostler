@@ -30,10 +30,15 @@ export interface TaskSplitJobDependencies {
   notify(title: string, body: string, projectId: string): void
 }
 
-/** Flattens a phase's task tree into the codes and titles later phases are shown. */
-function digestOf(nodes: AIPlanTaskNode[]): { code: string; title: string }[] {
+/**
+ * Flattens a phase's task tree into what later phases are shown: each task's
+ * code and title, and the deliverable paths their briefings can point to.
+ */
+function digestOf(
+  nodes: AIPlanTaskNode[]
+): { code: string; title: string; deliverables: string[] }[] {
   return nodes.flatMap((node) => [
-    { code: node.code, title: node.title },
+    { code: node.code, title: node.title, deliverables: node.deliverables ?? [] },
     ...digestOf(node.subtasks)
   ])
 }

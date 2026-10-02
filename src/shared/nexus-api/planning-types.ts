@@ -519,6 +519,16 @@ export interface AIPlanTaskNode {
   constraints: string[]
   acceptanceCriteria: string[]
   outOfScope: string[]
+  /**
+   * Checks the executing agent makes before changing anything ("Do not start
+   * if"). Optional on every briefing list below: drafts stored before they
+   * existed simply lack them.
+   */
+  preconditions?: string[]
+  /** What to read first ("Refer to"): earlier tasks' deliverables by path, attachments by title. */
+  references?: string[]
+  /** What the task leaves committed: a repo-relative path, its form and required contents. */
+  deliverables?: string[]
   /** Codes of other tasks in this draft that must be Done first. */
   reliesOn: string[]
   priority: PlanningPriority
@@ -556,6 +566,9 @@ export interface AITaskSplitNodeApproval {
   constraints: string[]
   acceptanceCriteria: string[]
   outOfScope: string[]
+  preconditions?: string[]
+  references?: string[]
+  deliverables?: string[]
   reliesOn: string[]
   priority: PlanningPriority
   /** The node's proposed attachments the human left ticked. */

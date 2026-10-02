@@ -6,6 +6,7 @@ import type {
   WatchedProject,
   WorkItemAttachment
 } from '@shared/nexus-api'
+import { doneWhenSection } from '@shared/agent-plan-briefing'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
@@ -97,11 +98,7 @@ export function formatPlanningTaskDetails(
   attachments: WorkItemAttachment[] = []
 ): string {
   const sections = [item.description]
-  if (item.acceptanceCriteria.length > 0) {
-    sections.push(
-      `Acceptance criteria:\n${item.acceptanceCriteria.map((criterion) => `- ${criterion}`).join('\n')}`
-    )
-  }
+  sections.push(doneWhenSection(item.acceptanceCriteria))
   if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
   if (attachments.length > 0) {
     const lines = attachments.map(({ item: attached }) => {

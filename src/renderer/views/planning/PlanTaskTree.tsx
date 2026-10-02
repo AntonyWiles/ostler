@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AIPlanTaskNode, PlanningPriority } from '@shared/nexus-api'
+import { agentPlanTaskDescription, doneWhenSection } from '@shared/agent-plan-briefing'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 
 export interface PlanTaskTreeEdit {
@@ -161,6 +162,17 @@ function PlanTaskTreeNode({
         onChange={(event) => onEdit(node.code, { task: event.target.value })}
         aria-label={`${node.code} task detail`}
       />
+      <details className="nexus-plan-task-tree-briefing">
+        <summary>What the agent will read</summary>
+        <pre>
+          {[
+            agentPlanTaskDescription({ ...node, task: edit.task }),
+            doneWhenSection(node.acceptanceCriteria)
+          ]
+            .filter(Boolean)
+            .join('\n\n')}
+        </pre>
+      </details>
       {projectId && (
         <ProposedAttachments
           projectId={projectId}

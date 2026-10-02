@@ -222,6 +222,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
           constraints: node.constraints,
           acceptanceCriteria: node.acceptanceCriteria,
           outOfScope: node.outOfScope,
+          preconditions: node.preconditions,
+          references: node.references,
+          deliverables: node.deliverables,
           reliesOn: node.reliesOn,
           priority: edit.priority,
           attachments: edit.attachments
