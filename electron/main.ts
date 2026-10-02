@@ -12,6 +12,7 @@ import type {
   WorkItemAttachment
 } from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
+import { loadWindowState, trackWindowState } from './window-state'
 import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
 import { GitReaderService } from './services/git-reader'
@@ -115,11 +116,12 @@ function syncAgentWorkItemStatus(
 // ─── Window ─────────────────────────────────────────────────────────────────
 
 function createWindow(): BrowserWindow {
+  const minSize = { width: 900, height: 600 }
+  const saved = loadWindowState(minSize)
   const win = new BrowserWindow({
-    width: 1600,
-    height: 1000,
-    minWidth: 900,
-    minHeight: 600,
+    ...saved.bounds,
+    minWidth: minSize.width,
+    minHeight: minSize.height,
     title: 'Nexus Dashboard',
     titleBarStyle: 'default',
     backgroundColor: '#0f172a',
@@ -139,7 +141,9 @@ function createWindow(): BrowserWindow {
   })
 
   // Show when ready to prevent flash
+  trackWindowState(win)
   win.on('ready-to-show', () => {
+    if (saved.maximized) win.maximize()
     win.show()
     win.focus()
   })
