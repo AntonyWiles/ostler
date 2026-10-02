@@ -48,6 +48,31 @@ function fakeFetch(messageCounts: number[] = [1]): typeof fetch {
   }) as unknown as typeof fetch
 }
 
+/**
+ * An assistant message on the bridge: the proof that the model actually
+ * answered. Without it a session that goes idle is recorded as no-response.
+ */
+function modelReplied(
+  bridgeUrl: string,
+  headers: Record<string, string>,
+  sessionId: string,
+  projectId: string
+): Promise<Response> {
+  return fetch(`${bridgeUrl}/event`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      sessionId,
+      projectId,
+      event: {
+        id: `evt_reply_${sessionId}`,
+        type: 'message.updated',
+        properties: { info: { role: 'assistant' } }
+      }
+    })
+  })
+}
+
 describe('opencode-runner-service.ts', () => {
   let tempDir: string
   let projectDir: string
@@ -312,6 +337,13 @@ describe('opencode-runner-service.ts', () => {
 
     expect(runner.isRunning(session.id)).toBe(true)
 
+    await modelReplied(
+      `http://127.0.0.1:${bridgePort}`,
+      { 'Content-Type': 'application/json', Authorization: `Bearer ${bridgeSecret}` },
+      session.id,
+      project.id
+    )
+
     // Send session.status idle event to the bridge
     const eventRes = await fetch(`http://127.0.0.1:${bridgePort}/event`, {
       method: 'POST',
@@ -342,16 +374,11 @@ describe('opencode-runner-service.ts', () => {
 
     // Going idle is how every turn ends, including the turn where a weak model
     // reads a few files and quits. With no report and no commits, the session is
-    // recorded as abandoned -- the report must not read like a completed one.
-    const completedTask = state.taskQueue.find((item) => item.id === task.id)
-    expect(completedTask?.report).toMatchObject({
-      filesChanged: [],
-      toolsRun: [],
-      missing: true,
-      structured: false,
-      outcome: 'abandoned'
-    })
-    expect(completedTask?.report?.summary).toContain('INCOMPLETE')
+    // recorded as abandoned: it gets no completion report, and its task is put
+    // on hold rather than counted done or handed straight to the next agent.
+    const abandonedTask = state.taskQueue.find((item) => item.id === task.id)
+    expect(abandonedTask?.report).toBeUndefined()
+    expect(abandonedTask?.hold).toBe(true)
     expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
     expect(finished?.statusNote).toContain('treat this task as NOT done')
   })
@@ -386,6 +413,16 @@ describe('opencode-runner-service.ts', () => {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
     }
+
+    await modelReplied(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`, headers, session.id, project.id)
+    // A report that names changed files is refused unless the branch shows work.
+    const worktree = session.workspace!.worktreePath
+    fs.mkdirSync(path.join(worktree, 'docs'), { recursive: true })
+    fs.writeFileSync(path.join(worktree, 'docs', 'audit.md'), '# Audit')
+    await simpleGit(worktree).addConfig('user.email', 'agent@example.com')
+    await simpleGit(worktree).addConfig('user.name', 'Agent')
+    await simpleGit(worktree).add('docs/audit.md')
+    await simpleGit(worktree).commit('Audit the API surface')
 
     const completeRes = await fetch(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}/complete`, {
       method: 'POST',
@@ -1175,6 +1212,8 @@ describe('opencode-runner-service.ts', () => {
         })
       })
 
+    await modelReplied(bridgeUrl, headers, session.id, project.id)
+
     // Nothing done, nothing reported. The session must stay alive and be told to
     // continue -- a weak model quitting early is the case the gate exists for.
     await idle('evt_idle_1')
@@ -1250,6 +1289,7 @@ describe('opencode-runner-service.ts', () => {
     })
 
     fs.writeFileSync(path.join(worktree, 'app.ts'), 'agent work never committed\n')
+    await modelReplied(bridgeUrl, headers, session.id, project.id)
 
     await fetch(`${bridgeUrl}/event`, {
       method: 'POST',
@@ -1343,9 +1383,7 @@ describe('opencode-runner-service.ts', () => {
     expect(third.error).toContain('lifetime tool-call budget of 2 calls')
     expect(runner.isRunning(session.id)).toBe(false)
 
-    const stopped = harnessService
-      .getState(project)
-      .reviewSessions.find((s) => s.id === session.id)
+    const stopped = harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
     expect(stopped?.statusNote).toContain('lifetime tool-call budget of 2 calls')
   })
 

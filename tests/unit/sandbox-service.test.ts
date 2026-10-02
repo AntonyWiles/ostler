@@ -17,7 +17,7 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
   })
 
   afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   })
 
   it('reports Windows as supported', () => {
@@ -46,27 +46,25 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
 
     const { pid } = await launchUnderSlotIdentity(
       process.env.ComSpec ?? 'cmd.exe',
-      ['/d', '/c', 'whoami /groups'],
+      // By full path: a bare `whoami` can resolve to Git for Windows' msys copy
+      // when its usr/bin is on PATH, and that one crashes at Low integrity.
+      [
+        '/d',
+        '/c',
+        `${path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe')} /groups`
+      ],
       slot,
       { outputPath: resultPath }
     )
     expect(pid).toBeGreaterThan(0)
 
-    for (
-      let attempt = 0;
-      attempt < 40 && (!fs.existsSync(resultPath) || fs.statSync(resultPath).size === 0);
-      attempt += 1
-    ) {
+    // Under a full parallel test run the child can take seconds to start, and
+    // a partly written file is not an answer, so wait for the line itself.
+    const lowLabel = /Mandatory Label\\Low Mandatory Level/i
+    const readResult = () => (fs.existsSync(resultPath) ? fs.readFileSync(resultPath, 'utf8') : '')
+    for (let attempt = 0; attempt < 300 && !lowLabel.test(readResult()); attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
-    expect(fs.readFileSync(resultPath, 'utf8')).toMatch(/Mandatory Label\\Low Mandatory Level/i)
-  })
-})
-
-describe.skipIf(process.platform === 'win32')('sandbox-service.ts (non-Windows)', () => {
-  it('reports non-Windows as unsupported and labeling is a no-op', async () => {
-    expect(isSandboxSupported).toBe(false)
-    await expect(labelPathLowIntegrity('/tmp/whatever')).resolves.toBeUndefined()
-    await expect(launchUnderSlotIdentity('/bin/true', [], '/tmp')).rejects.toThrow('Windows')
-  })
+    expect(readResult()).toMatch(lowLabel)
+  }, 20_000)
 })

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildRepositoryOutline, isSourceLikePath } from '../../electron/services/repository-outline'
+import {
+  buildRepositoryOutline,
+  isSourceLikePath
+} from '../../electron/services/repository-outline'
 
 describe('repository outline', () => {
   it('keeps source-like paths and drops dependencies, builds and binaries', () => {

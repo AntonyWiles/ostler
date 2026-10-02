@@ -57,6 +57,7 @@ export function buildRepositoryOutline(
 ): RepositoryOutline | null {
   const candidates = raw
     .split('\0')
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     .map((entry) => entry.replace(/[\u0000-\u001f\u007f]/g, '').trim())
     .filter((entry) => entry && entry.length <= MAX_PATH_LENGTH && isSourceLikePath(entry))
     .sort()
