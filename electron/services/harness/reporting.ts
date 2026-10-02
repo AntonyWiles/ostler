@@ -6,6 +6,7 @@ import type {
   HarnessProjectState,
   HarnessReport,
   HarnessReportAlert,
+  HarnessTask,
   WatchedProject
 } from '@shared/nexus-api'
 import type { HarnessContext } from './context'
@@ -16,7 +17,8 @@ import {
   reviewSessionsAwaitingDecision,
   toSession,
   type HarnessAutomationOptions,
-  type MonitorState
+  type MonitorState,
+  type StoredTask
 } from './types'
 
 export function startMonitoring(
@@ -151,9 +153,7 @@ function orderTaskQueue(
   const decorated = tasks.map((task) => ({
     ...task,
     waitingOnDependencies:
-      task.status === 'pending'
-        ? ctx.unmetDependencyCount(projectId, task.planningWorkItemId)
-        : 0
+      task.status === 'pending' ? ctx.unmetDependencyCount(projectId, task.planningWorkItemId) : 0
   }))
   const pending = decorated.filter((task) => task.status === 'pending')
   // Runnable work first, then work still waiting, fewest open dependencies

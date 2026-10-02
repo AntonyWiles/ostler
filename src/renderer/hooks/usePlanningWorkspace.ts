@@ -901,7 +901,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     }
 
     // Pending: hold and release are exactly Blocked and un-Blocked.
-    if (status === 'blocked' || (current === 'blocked' && status !== 'blocked')) {
+    if (status === 'blocked' || current === 'blocked') {
       await runBusy(
         status === 'blocked' ? 'Failed to hold this queued task' : 'Failed to release this task',
         async () => {
