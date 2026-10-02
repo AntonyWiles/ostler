@@ -292,13 +292,6 @@
   white-space: nowrap;
 }
 
-.nexus-library-tile .nexus-library-tick {
-  position: absolute;
-  z-index: 1;
-  top: var(--space-3);
-  left: var(--space-3);
-}
-
 .nexus-library-tick {
   margin: 0;
   opacity: 0.5;
@@ -733,4 +726,27 @@
 
 .nexus-library-link-button:hover {
   text-decoration: underline;
+}
+
+/* The banner is a button, so its tick sits beside it rather than inside. */
+.nexus-library-banner-wrap {
+  position: relative;
+  display: flex;
+}
+
+.nexus-library-banner-wrap .nexus-library-banner {
+  flex: 1;
+  padding-left: calc(var(--space-7) + var(--space-5));
+}
+
+.nexus-library-banner-wrap .nexus-library-tick {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-6);
+  left: var(--space-6);
+}
+
+.nexus-library-banner-wrap:hover .nexus-library-tick,
+.nexus-library-banner-wrap:has(.selected) .nexus-library-tick {
+  opacity: 1;
 }

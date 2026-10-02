@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { isTypingTarget } from '../../../utils/dom'
 import { LibraryRail } from './LibraryRail'
-import { LibraryItemList } from './LibraryItemList'
+import { LibraryItemList, Tick } from './LibraryItemList'
 import { LibraryDetail } from './LibraryDetail'
 import { LibraryEditor, type WrittenKind } from './LibraryEditor'
 import { LibraryLinkModal } from './LibraryLinkModal'
@@ -542,19 +542,22 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
             <div className="nexus-library-scroll">
               {primary && (
-                <button
-                  type="button"
-                  data-library-item={primary.id}
-                  className={`nexus-library-banner${primary.id === activeId ? ' active' : ''}${primary.id === focusedId ? ' focused' : ''}${selection.has(primary.id) ? ' selected' : ''}`}
-                  onClick={(event) => activate(primary, event)}
-                  onDoubleClick={() => open(primary)}
-                >
-                  <span className="nexus-project-task-kicker">PRIMARY BRIEF</span>
-                  <span className="nexus-library-banner-title">{primary.title}</span>
-                  {primary.summary && (
-                    <span className="nexus-library-banner-summary">{primary.summary}</span>
-                  )}
-                </button>
+                <div className="nexus-library-banner-wrap">
+                  <Tick item={primary} selection={selection} />
+                  <button
+                    type="button"
+                    data-library-item={primary.id}
+                    className={`nexus-library-banner${primary.id === activeId ? ' active' : ''}${primary.id === focusedId ? ' focused' : ''}${selection.has(primary.id) ? ' selected' : ''}`}
+                    onClick={(event) => activate(primary, event)}
+                    onDoubleClick={() => open(primary)}
+                  >
+                    <span className="nexus-project-task-kicker">PRIMARY BRIEF</span>
+                    <span className="nexus-library-banner-title">{primary.title}</span>
+                    {primary.summary && (
+                      <span className="nexus-library-banner-summary">{primary.summary}</span>
+                    )}
+                  </button>
+                </div>
               )}
 
               {loaded && visible.length === 0 ? (

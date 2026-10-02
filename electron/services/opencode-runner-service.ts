@@ -1468,11 +1468,17 @@ export class OpenCodeRunnerService {
       // The task's library attachments: read-only copies in the runtime home
       // (never the worktree), indexed by their own instructions file. Their
       // content stays out of the task prompt and the standing instructions.
+      // The index lives in the attachments folder itself, the one folder the
+      // plugin lets read-only tools open, so an agent told to "see" it can.
       // Its own try: a failure here must never cost the session its opencode.json.
       const instructions = [instructionsFile.replace(/\\/g, '/')]
       try {
-        const attachmentsIndexFile = path.join(configDir, TASK_ATTACHMENTS_FILE)
-        rmSync(attachmentsIndexFile, { force: true })
+        // Older slots kept the index in the config folder; clear that copy.
+        rmSync(path.join(configDir, TASK_ATTACHMENTS_FILE), { force: true })
+        const attachmentsIndexFile = path.join(
+          taskAttachmentsDir(runtimeHome),
+          TASK_ATTACHMENTS_FILE
+        )
         const delivered = this.deps.taskAttachments
           ? materializeTaskAttachments(
               this.deps.taskAttachments,

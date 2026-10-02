@@ -14,7 +14,7 @@ interface LibraryItemListProps {
   onOpen(item: LibraryItem): void
 }
 
-function Tick({ item, selection }: { item: LibraryItem; selection: LibrarySelection }) {
+export function Tick({ item, selection }: { item: LibraryItem; selection: LibrarySelection }) {
   return (
     <input
       type="checkbox"
@@ -62,7 +62,6 @@ export function LibraryItemList({
               onClick={(event) => onActivate(item, event)}
               onDoubleClick={() => onOpen(item)}
             >
-              <Tick item={item} selection={selection} />
               <div className="nexus-library-tile-image">
                 {item.file ? (
                   <img src={libraryFileUrl(item, 'thumb')} alt={item.title} loading="lazy" />
@@ -71,6 +70,7 @@ export function LibraryItemList({
                 )}
               </div>
               <div className="nexus-library-tile-meta">
+                <Tick item={item} selection={selection} />
                 <span className="nexus-library-tile-title" title={item.title}>
                   {item.title}
                 </span>
