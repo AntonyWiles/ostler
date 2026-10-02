@@ -40,4 +40,14 @@ describe('AI destination-project boundary', () => {
       })
     ).toBe(true)
   })
+
+  it('allows a phase that names Nexus only as out of scope', () => {
+    const phase = {
+      code: 'C1',
+      name: 'Signal animation polish',
+      outOfScope: ['Road or terrain redesign', 'Nexus or reporting tooling work']
+    }
+
+    expect(() => assertDestinationProjectOutput({ phases: [phase] })).not.toThrow()
+  })
 })

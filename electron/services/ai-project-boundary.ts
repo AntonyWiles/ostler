@@ -19,6 +19,10 @@ const NON_SCOPE_FIELDS = new Set([
   // Library items that fed a draft: their titles are the owner's own words.
   'sources',
   'rationale',
+  // Exclusions: the prompt tells the model Nexus is never the subject, and it
+  // dutifully lists "Nexus tooling" here. Naming Nexus as out of scope is the
+  // boundary being kept, not broken.
+  'outOfScope',
   'assumptions',
   'warnings',
   'evidenceSummary',
