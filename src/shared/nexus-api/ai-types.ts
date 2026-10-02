@@ -11,23 +11,14 @@ export const AI_VISION_SETTINGS: readonly AIVisionSetting[] = ['auto', 'on', 'of
 export const IMAGES_AS_DESCRIPTIONS_WARNING =
   "Images were sent as descriptions: this model can't read images."
 
-const VISION_MODEL_PREFIXES = /^(?:claude-|gpt-4o|gpt-4\.1|gpt-5|o3|o4|gemini-)/i
-
 /**
- * Whether a model id belongs to a family known to read images. Unknown ids
- * are treated as text-only. A routing prefix ("opencode/", "anthropic/") is
- * ignored.
+ * The one rule for whether a request may carry image parts. "auto" sends
+ * them and lets the provider decide: a model that refuses images gets the
+ * request retried with descriptions (see chatWithImageFallback), so no model
+ * name list is needed.
  */
-export function modelSupportsVision(model: string): boolean {
-  const id = model.trim().split('/').pop() ?? ''
-  return VISION_MODEL_PREFIXES.test(id)
-}
-
-/** The one rule for whether a request may carry image parts. */
-export function visionEnabled(setting: AIVisionSetting | undefined, model: string): boolean {
-  if (setting === 'on') return true
-  if (setting === 'off') return false
-  return modelSupportsVision(model)
+export function visionEnabled(setting: AIVisionSetting | undefined): boolean {
+  return setting !== 'off'
 }
 
 /** A library item attached to one chat message. Never carries image data. */

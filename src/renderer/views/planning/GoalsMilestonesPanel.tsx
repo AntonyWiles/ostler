@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type {
   PlanningGoal,
   PlanningGoalStatus,
   PlanningMilestone,
-  PlanningMilestoneStatus
+  PlanningMilestoneStatus,
+  TaskSplitJob
 } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
@@ -65,6 +66,49 @@ function InlineEditor({
   )
 }
 
+/**
+ * The background task split for each goal that has one running or failed. The
+ * split outlives the wizard ("Close — keep it running"), so the goal row is
+ * where it stays visible and where the wizard is reopened from.
+ */
+function useActiveSplitJobs(goals: PlanningGoal[]): Map<string, TaskSplitJob> {
+  const [jobs, setJobs] = useState<Map<string, TaskSplitJob>>(new Map())
+  const goalKey = goals.map((goal) => `${goal.projectId}:${goal.id}`).join(',')
+
+  useEffect(() => {
+    let active = true
+    const put = (job: TaskSplitJob) =>
+      setJobs((current) => {
+        const next = new Map(current)
+        if (job.status === 'running' || job.status === 'failed') next.set(job.goalId, job)
+        else next.delete(job.goalId)
+        return next
+      })
+    void Promise.all(
+      goals.map((goal) => window.nexusAPI.getAITaskSplitJob(goal.projectId, goal.id))
+    ).then((results) => {
+      if (!active) return
+      for (const result of results) if (result.ok && result.value) put(result.value)
+    })
+    const unsubscribe = window.nexusAPI.onTaskSplitProgress((job) => {
+      if (active) put(job)
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+    // goalKey stands in for goals: re-query only when the set of goals changes.
+  }, [goalKey])
+
+  return jobs
+}
+
+function splitBadgeLabel(job: TaskSplitJob): string {
+  if (job.status === 'failed') return 'Split failed — open'
+  const done = job.phases.filter((phase) => phase.status === 'done').length
+  return `Splitting… ${done}/${job.phases.length}`
+}
+
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   // One id at a time: editing two records at once has no meaning here, and a
   // single slot keeps a deleted record from leaving an orphaned editor open.
@@ -77,6 +121,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const goals = ws.goals.filter((goal) => goal.status !== 'archived')
   const milestones = ws.milestones.filter((milestone) => milestone.status !== 'archived')
   const archivedGoals = ws.goals.filter((goal) => goal.status === 'archived')
+  const splitJobs = useActiveSplitJobs(goals)
   const archivedMilestones = ws.milestones.filter(
     (milestone) => milestone.status === 'archived'
   )
@@ -151,6 +196,16 @@ It leaves the Today panel and moves to Archived, where you can restore or delete
                     {goal.outcome && <p title={goal.outcome}>{goal.outcome}</p>}
                   </div>
                   <div className="nexus-planning-goal-actions">
+                    {splitJobs.get(goal.id) && (
+                      <button
+                        type="button"
+                        className={`nexus-planning-split-badge${splitJobs.get(goal.id)!.status === 'failed' ? ' is-failed' : ''}`}
+                        title="Reopen the agent plan & split"
+                        onClick={() => ws.openAgentPlanWizard(goal)}
+                      >
+                        {splitBadgeLabel(splitJobs.get(goal.id)!)}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm btn-ai"

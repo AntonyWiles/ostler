@@ -177,7 +177,7 @@ export class AIPlanningService {
       ],
       { ...options, stream: true },
       {
-        vision: visionEnabled(config.ai.vision, options.model),
+        vision: visionEnabled(config.ai.vision),
         onWarning: (message) => {
           warning = message
         }

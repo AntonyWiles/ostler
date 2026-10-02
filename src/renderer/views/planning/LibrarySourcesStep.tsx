@@ -58,7 +58,7 @@ export function LibrarySourcesStep({
       (item): item is LibraryItem =>
         Boolean(item) && item!.aiAccess !== 'always' && item!.aiAccess !== 'human-only'
     )
-  const vision = config ? visionEnabled(config.ai.vision, config.ai.model) : null
+  const vision = config ? visionEnabled(config.ai.vision) : null
 
   const remove = (id: string) => onChange(selectedIds.filter((candidate) => candidate !== id))
   const toggle = (item: LibraryItem) =>
@@ -146,7 +146,7 @@ export function LibrarySourcesStep({
           {vision === null
             ? 'Checking whether the model reads images…'
             : vision
-              ? 'The model reads images'
+              ? 'Images are sent as images'
               : 'The model does not read images, so they are sent as descriptions'}
           {' · '}
           {summary.totalChars.toLocaleString()} of {summary.budgetChars.toLocaleString()} characters

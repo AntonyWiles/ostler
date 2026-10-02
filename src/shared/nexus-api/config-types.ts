@@ -15,8 +15,8 @@ export interface NexusConfig {
     temperature: number
     systemPrompt: string
     /**
-     * Whether the model can read images. 'auto' decides from the model id
-     * (`modelSupportsVision`); off sends images as text descriptions.
+     * Whether to send images. 'auto' and 'on' send them and fall back to text
+     * descriptions if the provider refuses; 'off' always sends descriptions.
      */
     vision: AIVisionSetting
     /** Scheduled, read-only improvement reviews sourced only from Nexus user data. */

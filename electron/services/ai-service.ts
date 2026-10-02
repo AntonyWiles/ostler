@@ -208,7 +208,7 @@ export class AIService {
           stream: true
         },
         {
-          vision: visionEnabled(config.ai.vision, model),
+          vision: visionEnabled(config.ai.vision),
           onWarning: (warning) => {
             visionWarning = warning
           }

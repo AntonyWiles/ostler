@@ -210,6 +210,25 @@
   white-space: nowrap;
 }
 
+.nexus-planning-split-badge {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.nexus-planning-split-badge:hover {
+  background: var(--color-surface-hover);
+}
+
+.nexus-planning-split-badge.is-failed {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
 .nexus-planning-milestone-next {
   display: flex;
   flex-direction: column;
