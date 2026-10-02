@@ -80,7 +80,6 @@ export function LibraryEditor({
   // With nothing unsaved a replacement goes straight through.
   useEffect(() => {
     if (replaceWithNew && !dirty && !saving) onReplace?.()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replaceWithNew])
 
   const requestClose = () => {

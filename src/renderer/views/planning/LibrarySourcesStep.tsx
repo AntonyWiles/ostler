@@ -48,7 +48,6 @@ export function LibrarySourcesStep({
     return () => {
       active = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, selectedKey])
 
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])

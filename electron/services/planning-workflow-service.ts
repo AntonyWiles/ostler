@@ -227,7 +227,7 @@ export class PlanningWorkflowService {
           projectId,
           {
             title: node.title,
-            description: [node.context, node.task].filter(Boolean).join('\n\n'),
+            description: agentPlanTaskDescription(node, planRules),
             milestoneId,
             status: 'backlog',
             priority: node.priority,

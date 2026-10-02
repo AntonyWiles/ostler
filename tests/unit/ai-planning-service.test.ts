@@ -12,7 +12,8 @@ import {
 const chat = vi.fn()
 const directories: string[] = []
 
-vi.mock('../../electron/services/ai-provider', () => ({
+vi.mock('../../electron/services/ai-provider', async (importActual) => ({
+  ...(await importActual<typeof import('../../electron/services/ai-provider')>()),
   createProvider: () => ({ chat })
 }))
 
@@ -482,7 +483,7 @@ describe('AIPlanningService', () => {
       'project-one',
       'Project One',
       goal.id,
-      'master-plan-draft-id',
+      '20000000-0000-4000-8000-000000000002',
       'Ship the guided workflow.',
       ['Never touch production data.'],
       { code: 'A', name: 'Foundation', objective: 'Lay the schema groundwork.' },
@@ -490,7 +491,12 @@ describe('AIPlanningService', () => {
       8
     )
 
-    const draft = service.finishTaskSplit('project-one', goal.id, 'master-plan-draft-id', [phase])
+    const draft = service.finishTaskSplit(
+      'project-one',
+      goal.id,
+      '20000000-0000-4000-8000-000000000002',
+      [phase]
+    )
     expect(draft.phases).toHaveLength(1)
     expect(service.getTaskSplitDraft('project-one', draft.draftId)).toEqual(draft)
     const [top] = draft.phases[0].tasks

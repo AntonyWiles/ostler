@@ -66,7 +66,6 @@ export function LibraryPlanWorkModal({
   // One call when the dialog opens; the human can ask again.
   useEffect(() => {
     if (readable.length > 0) void propose()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const confirm = async () => {

@@ -16,7 +16,6 @@ import type {
   AIProjectBrief,
   HarnessProjectState,
   HarnessSession,
-  HarnessTask,
   HarnessTaskRejection,
   PlanningDecision,
   PlanningGoal,

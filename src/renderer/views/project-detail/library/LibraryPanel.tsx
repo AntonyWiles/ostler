@@ -121,7 +121,6 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   useEffect(() => {
     if (search.trim()) setSearchVersion((version) => version + 1)
     selection.retain(allItems.map((item) => item.id))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allItems])
 
   // ?new=<kind> arriving while the tab is already open (the command palette).
@@ -132,7 +131,6 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
     if (!initialNewKind) return
     if (editorOpen) setPendingNewKind(initialNewKind)
     else setEditor({ kind: initialNewKind, item: null })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialNewKind])
 
   // ?item=<id> arriving while the tab is already open.
@@ -148,7 +146,6 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   // Deep-linking to an archived item shows the archive it lives in.
   useEffect(() => {
     if (activeItem?.archivedAt && activeId === initialItemId) setArchived(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeItem?.id])
 
   const visible = useMemo(() => {
@@ -374,7 +371,6 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('paste', onPaste)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId])
 
   const hasFiles = (event: React.DragEvent) => event.dataTransfer.types.includes('Files')
