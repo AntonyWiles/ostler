@@ -236,19 +236,12 @@ export class AIPlanningService {
           .slice(0, 30)
           .map((goal) => ({ title: goal.title, status: goal.status }))
       }),
-      { model, maxTokens: Math.min(config.ai.maxTokens || 1024, 2048), temperature: 0.2 },
+      { model, maxTokens: Math.max(config.ai.maxTokens || 0, 4096), temperature: 0.2 },
       selectedItemIds
     )
-    const json = response
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
-    let parsed: Record<string, unknown>
-    try {
-      parsed = JSON.parse(json) as Record<string, unknown>
-    } catch {
-      throw new Error('AI goal proposal returned malformed JSON; try again')
-    }
+    // Same reader as every other draft: tolerates prose or fences around the
+    // object, and says so when the answer was cut off rather than malformed.
+    const parsed = parseDraft(response, 'goal proposal')
     const title = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 200) : ''
     const outcome = typeof parsed.outcome === 'string' ? parsed.outcome.trim().slice(0, 2000) : ''
     if (!title) throw new Error('AI goal proposal had no title; try again')
