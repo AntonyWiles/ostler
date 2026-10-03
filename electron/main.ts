@@ -197,7 +197,20 @@ function startServices(): void {
   })
 
   runHousekeeping()
+  void recoverInterruptedSessions(config.projects)
   housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
+}
+
+/** Ends embedded sessions a crash or force-quit left marked active (see OpenCodeRunnerService). */
+async function recoverInterruptedSessions(projects: WatchedProject[]): Promise<void> {
+  for (const project of projects) {
+    try {
+      const recovered = await openCodeRunnerService?.recoverInterruptedSessions(project)
+      if (recovered) notifyHarnessState(project)
+    } catch (error) {
+      console.error(`Recovering interrupted sessions failed for project ${project.id}:`, error)
+    }
+  }
 }
 
 const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000

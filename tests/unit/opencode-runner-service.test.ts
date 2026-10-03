@@ -9,6 +9,7 @@ import {
   DEFAULT_OPENCODE_RUNNER_DEPS,
   OpenCodeRunnerService,
   resolveOpenCodeTarget,
+  slotPermissions,
   type OpenCodeRunnerDeps
 } from '../../electron/services/opencode-runner-service'
 import {
@@ -165,6 +166,48 @@ describe('opencode-runner-service.ts', () => {
     })
   })
 
+  it('lets the agent open its attachments folder without a permission prompt nobody can answer', () => {
+    const rules = slotPermissions('C:\\data\\runtime\\slot-1\\opencode-home\\attachments') as {
+      external_directory: Record<string, string>
+      doom_loop: string
+    }
+    const entries = Object.entries(rules.external_directory)
+    // Catch-all first: opencode applies the last matching rule.
+    expect(entries[0]).toEqual(['*', 'deny'])
+    expect(
+      rules.external_directory['C:\\data\\runtime\\slot-1\\opencode-home\\attachments\\*']
+    ).toBe('allow')
+    expect(rules.external_directory['C:/data/runtime/slot-1/opencode-home/attachments/*']).toBe(
+      'allow'
+    )
+    expect(Object.values(rules.external_directory)).not.toContain('ask')
+    expect(rules.doom_loop).toBe('deny')
+  })
+
+  it('ends an embedded session a force-quit left marked active instead of leaving it working forever', async () => {
+    const task = harnessService.addTask(project, 'Fix the bug', 'Do the thing')
+    // Started by a previous Nexus run that died without stopAll: the session
+    // is stored as active, but no runner in this process is tracking it.
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const stopWorkspaceProcesses = vi.fn().mockResolvedValue([])
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      { stopWorkspaceProcesses }
+    )
+
+    expect(await runner.recoverInterruptedSessions(project)).toBe(1)
+
+    const state = harnessService.getState(project)
+    expect(state.activeSessions.find((item) => item.id === session.id)?.status).not.toBe('active')
+    expect(stopWorkspaceProcesses).toHaveBeenCalledWith(session.workspace!.worktreePath)
+    // Nexus cut it off; the agent did not give up, so the task is not held.
+    expect(state.taskQueue.find((item) => item.id === task.id)?.hold).toBeFalsy()
+    // Idempotent: a second startup finds nothing left to recover.
+    expect(await runner.recoverInterruptedSessions(project)).toBe(0)
+  })
+
   it('starts an embedded session, injects plugin and tool files, and records embedded runtime', async () => {
     const task = harnessService.addTask(project, 'Fix the bug', 'Do the thing')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
@@ -296,6 +339,151 @@ describe('opencode-runner-service.ts', () => {
     expect(fs.readFileSync(completionToolPath, 'utf8')).toContain('/complete')
 
     await runner.stop(session.id)
+  })
+
+  it('holds, rather than completes, a task whose agent reported it was blocked and changed nothing', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const launch = vi.fn().mockResolvedValue({ pid: 5052 })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        stopWorkspaceProcesses: vi.fn().mockResolvedValue([]),
+        choosePort: async () => 42020,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+    await runner.start(project, session, claimedTask)
+    const env = launch.mock.calls[0][3].environment
+    const base = `http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+    }
+    await modelReplied(base, headers, session.id, project.id)
+    const completeRes = await fetch(`${base}/complete`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        summary: 'Blocked before any change.',
+        filesChanged: [],
+        verification: 'Checked the prerequisites.',
+        blockers: 'BLOCKED: docs/baseline/visual-audit.md does not exist.'
+      })
+    })
+    expect(completeRes.status).toBe(200)
+    await fetch(`${base}/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId: session.id,
+        projectId: project.id,
+        event: { id: 'evt_blocked', type: 'session.idle', properties: {} }
+      })
+    })
+
+    const state = harnessService.getState(project)
+    const queued = state.taskQueue.find((item) => item.id === task.id)
+    // Not complete: nothing that depends on this task may be released.
+    expect(queued?.status).toBe('pending')
+    expect(queued?.hold).toBe(true)
+    const finished = [...state.activeSessions, ...state.reviewSessions].find(
+      (item) => item.id === session.id
+    )
+    expect(finished?.statusNote).toContain('visual-audit.md does not exist')
+  })
+
+  it('ends a turn the model provider failed as a provider error: no nudge, task not held', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const launch = vi.fn().mockResolvedValue({ pid: 5051 })
+    const fetchImpl = fakeFetch([1])
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl,
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        stopWorkspaceProcesses: vi.fn().mockResolvedValue([]),
+        choosePort: async () => 42019,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+    await runner.start(project, session, claimedTask)
+    const env = launch.mock.calls[0][3].environment
+    const post = (event: unknown) =>
+      fetch(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}/event`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+        },
+        body: JSON.stringify({ sessionId: session.id, projectId: project.id, event })
+      })
+    const messagePosts = () =>
+      (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(
+        ([url, init]) => String(url).endsWith('/message') && init?.method === 'POST'
+      ).length
+    const sentBefore = messagePosts()
+
+    // What opencode emits when the provider is overloaded: an assistant
+    // message with an error and no content, then the session goes idle.
+    await post({
+      id: 'evt_err',
+      type: 'message.updated',
+      properties: {
+        info: {
+          role: 'assistant',
+          error: {
+            name: 'APIError',
+            data: {
+              message: 'The backend is temporarily overloaded. Please retry.',
+              isRetryable: true
+            }
+          }
+        }
+      }
+    })
+    await post({
+      id: 'evt_idle',
+      type: 'session.status',
+      properties: { sessionID: 'oc-session-1', status: { type: 'idle' } }
+    })
+
+    expect(runner.isRunning(session.id)).toBe(false)
+    expect(messagePosts()).toBe(sentBefore) // no continuation nudge was sent
+    const state = harnessService.getState(project)
+    const finished = [...state.activeSessions, ...state.reviewSessions].find(
+      (item) => item.id === session.id
+    )
+    expect(finished?.statusNote).toContain('model provider failed')
+    expect(finished?.statusNote).toContain('temporarily overloaded')
+    expect(state.taskQueue.find((item) => item.id === task.id)?.hold).toBeFalsy()
   })
 
   it('ends the session via the event bridge on session.idle without waiting for polling, and records it as abandoned rather than complete', async () => {

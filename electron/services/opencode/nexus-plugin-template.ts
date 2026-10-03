@@ -1,3 +1,4 @@
+import { killsProcessesByPattern } from './process-kill-guard'
 /**
  * Vendored template code for the Nexus OpenCode plugin.
  * This plugin is written into the session slot at `.opencode/plugins/nexus-plugin.js`
@@ -43,6 +44,9 @@ function isWithinSlot(slotPath, targetPath) {
   const prefix = lowerSlot.endsWith(path.sep) ? lowerSlot : lowerSlot + path.sep;
   return lowerTarget.startsWith(prefix);
 }
+
+// Bound to a fixed name: a minified build may rename the function itself.
+const killsProcessesByPattern = ${killsProcessesByPattern.toString()};
 
 // opencode's read-only tools: the only ones allowed into the attachments folder.
 const READ_ONLY_TOOLS = new Set(['read', 'list', 'glob', 'grep']);
@@ -117,6 +121,11 @@ export const NexusPlugin = async (ctx) => {
         args.source
       ].filter((p) => typeof p === 'string' && p.trim().length > 0);
 
+      if (input?.tool === 'bash' && killsProcessesByPattern(args.command)) {
+        throw new Error(
+          'Nexus guidance: do not stop processes found by name or pattern; that also matches processes outside your workspace, and has killed Nexus itself. Stop only a process you started, by its PID. Anything still running from your workspace is stopped automatically when your session ends.'
+        );
+      }
       const readOnlyTool = READ_ONLY_TOOLS.has(input?.tool);
       for (const target of candidates) {
         if (

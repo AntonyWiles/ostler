@@ -176,6 +176,15 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'POST',
+    path: '/tasks/:taskId/hold',
+    description:
+      'Hold or resume a queued task (the desktop Hold/Resume). A held task is never dispatched; resuming it returns it to the queue. Nexus holds a task whose agent gave up, so this is how automation puts it back to work.',
+    request: 'JSON body: { hold: boolean }.',
+    response: '{ ok: true, value: HarnessTask }',
+    exampleBody: { hold: false }
+  },
+  {
+    method: 'POST',
     path: '/tasks/:taskId/cancel',
     description:
       'Cancel an unreserved queued task (the desktop Cancel). A linked work item has its handoff cleared so it can be queued again. DELETE /tasks/:taskId does the same; tasks are never hard-deleted.',
@@ -750,6 +759,9 @@ export class AutomationHttpServer {
         } else if (req.method === 'POST' && id && action === 'start-embedded') {
           if (!this.startEmbeddedTask) throw new Error('Embedded runner unavailable')
           value = await this.startEmbeddedTask(project, id)
+        } else if (req.method === 'POST' && id && action === 'hold') {
+          if (typeof body.hold !== 'boolean') throw new Error('hold must be true or false')
+          value = this.harness.setTaskHold(project, id, body.hold)
         } else if (
           (req.method === 'POST' && id && action === 'cancel') ||
           (req.method === 'DELETE' && id && !action)
@@ -818,10 +830,12 @@ export class AutomationHttpServer {
           let value: HarnessSession
           if (action === 'merge' || action === 'approve') {
             value = await this.harness.mergeSessionWorkspace(project, id)
-            this.syncLinkedWorkItem(project, taskId, 'done')
+            const status = taskId ? this.harness.workItemStatusForTask(project, taskId) : null
+            if (status) this.syncLinkedWorkItem(project, taskId, status)
           } else if (action === 'discard') {
             value = await this.harness.discardSessionWorkspace(project, id)
-            this.syncLinkedWorkItem(project, taskId, 'ready')
+            const status = taskId ? this.harness.workItemStatusForTask(project, taskId) : null
+            if (status) this.syncLinkedWorkItem(project, taskId, status)
           } else {
             const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
             if (!reason) throw new Error('reason is required')

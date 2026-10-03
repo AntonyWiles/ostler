@@ -28,6 +28,7 @@ import {
   type StoredSession
 } from './types'
 import { settleSessionTasks } from './sessions'
+import { stopWorkspaceProcesses } from './workspace-processes'
 
 interface StoredHumanReconciliation {
   projectId: string
@@ -49,7 +50,13 @@ function excludeNexusScratchPaths(worktreePath: string): void {
   if (!fs.existsSync(gitFile)) return
   const gitDir = fs.statSync(gitFile).isDirectory()
     ? gitFile
-    : path.resolve(worktreePath, fs.readFileSync(gitFile, 'utf8').match(/^gitdir:\s*(.+)$/m)?.[1]?.trim() ?? '')
+    : path.resolve(
+        worktreePath,
+        fs
+          .readFileSync(gitFile, 'utf8')
+          .match(/^gitdir:\s*(.+)$/m)?.[1]
+          ?.trim() ?? ''
+      )
   if (!gitDir) return
   const excludePath = path.join(gitDir, 'info', 'exclude')
   const existing = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : ''
@@ -525,9 +532,11 @@ export async function exportControlToCheckout(
   // Two exports in the same minute must not collide, and an existing branch
   // is never overwritten - the refspec below is deliberately not forced.
   while (
-    (await humanGit.raw(['rev-parse', '--verify', '--quiet', `refs/heads/${branchName}`]).catch(
-      () => ''
-    )).trim()
+    (
+      await humanGit
+        .raw(['rev-parse', '--verify', '--quiet', `refs/heads/${branchName}`])
+        .catch(() => '')
+    ).trim()
   ) {
     branchName = `nexus/export/${stamp}-${suffix++}`
   }
@@ -780,16 +789,29 @@ export async function getSessionDiff(
   }
   const { branchName, baseBranch, worktreePath } = session.workspace
 
-  const worktreeGit = simpleGit(worktreePath)
+  // A worktree whose removal was interrupted (Windows keeps the folder while
+  // something holds a file open) has lost its `.git` link. Git calls run from
+  // there fail with "not a git repository", which used to strand the session:
+  // no diff meant no Accept button. The branch is still intact in the control
+  // repository, so review it from there -- there is no live tree left to preview.
+  const live = hasWorktreeLink(worktreePath)
+  const worktreeGit = simpleGit(live ? worktreePath : ctx.controlDir(project.id))
+  const head = live ? 'HEAD' : branchName
   const mergeBase = (await worktreeGit.raw(['merge-base', baseBranch, branchName])).trim()
-  const summary = await worktreeGit.diffSummary([mergeBase])
-  const committedSummary = await worktreeGit.diffSummary([mergeBase, 'HEAD'])
-  const workspaceStatus = await worktreeGit.status()
-  const aheadCount = Number((await worktreeGit.raw(['rev-list', '--count', `${baseBranch}..HEAD`])).trim())
+  const summary = await worktreeGit.diffSummary(live ? [mergeBase] : [mergeBase, head])
+  const committedSummary = await worktreeGit.diffSummary([mergeBase, head])
+  const workspaceStatus = live ? await worktreeGit.status() : null
+  const aheadCount = Number(
+    (await worktreeGit.raw(['rev-list', '--count', `${baseBranch}..${head}`])).trim()
+  )
   // This is intentionally a bounded, read-only preview. Full diffs can be
   // arbitrarily large and should not make the renderer unresponsive.
   const patchLimit = 200_000
-  const rawPatch = await worktreeGit.raw(['diff', '--no-ext-diff', '--unified=3', mergeBase])
+  const rawPatch = await worktreeGit.raw(
+    live
+      ? ['diff', '--no-ext-diff', '--unified=3', mergeBase]
+      : ['diff', '--no-ext-diff', '--unified=3', mergeBase, head]
+  )
   const patchTruncated = rawPatch.length > patchLimit
 
   return {
@@ -813,18 +835,20 @@ export async function getSessionDiff(
     committedFilesChanged: committedSummary.files.length,
     committedInsertions: committedSummary.insertions,
     committedDeletions: committedSummary.deletions,
-    hasUncommittedChanges: !workspaceStatus.isClean(),
-    uncommittedFiles: workspaceStatus.files.map((file) => file.path),
-    mergeReadiness: !workspaceStatus.isClean()
-      ? 'needs_commit'
-      : aheadCount > 0
-        ? 'ready'
-        : 'no_changes',
-    mergeReadinessReason: !workspaceStatus.isClean()
-      ? 'Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.'
-      : aheadCount > 0
-        ? 'The session branch has committed changes ready to merge.'
-        : 'The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.'
+    hasUncommittedChanges: !!workspaceStatus && !workspaceStatus.isClean(),
+    uncommittedFiles: workspaceStatus?.files.map((file) => file.path) ?? [],
+    mergeReadiness:
+      workspaceStatus && !workspaceStatus.isClean()
+        ? 'needs_commit'
+        : aheadCount > 0
+          ? 'ready'
+          : 'no_changes',
+    mergeReadinessReason:
+      workspaceStatus && !workspaceStatus.isClean()
+        ? 'Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.'
+        : aheadCount > 0
+          ? 'The session branch has committed changes ready to merge.'
+          : 'The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.'
   }
 }
 
@@ -1299,7 +1323,7 @@ export async function mergeSessionWorkspace(
   // A merge only imports commits. Removing a dirty worktree afterwards would
   // destroy staged, unstaged, or untracked agent work, even when the branch
   // also has commits. Reject before starting any merge in every dirty case.
-  if (fs.existsSync(worktreePath) && !(await simpleGit(worktreePath).status()).isClean()) {
+  if (hasWorktreeLink(worktreePath) && !(await simpleGit(worktreePath).status()).isClean()) {
     throw new Error(
       `Cannot merge: "${branchName}" has uncommitted workspace changes. Commit them first; Nexus will not discard work that Git merge cannot import.`
     )
@@ -1370,7 +1394,8 @@ export async function commitSessionWorkspace(
 ): Promise<HarnessSession> {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace) throw new Error('This session has no workspace to commit (the project is not a Git repo)')
+  if (!session.workspace)
+    throw new Error('This session has no workspace to commit (the project is not a Git repo)')
   const trimmedMessage = message.trim()
   if (!trimmedMessage) throw new Error('A commit message is required.')
   const git = simpleGit(session.workspace.worktreePath)
@@ -1378,7 +1403,9 @@ export async function commitSessionWorkspace(
   if (status.isClean()) throw new Error('There are no workspace changes to commit.')
   const protectedFiles = status.files
     .map((file) => file.path)
-    .filter((file) => NEXUS_SCRATCH_PATHS.some((entry) => file === entry || file.startsWith(`${entry}/`)))
+    .filter((file) =>
+      NEXUS_SCRATCH_PATHS.some((entry) => file === entry || file.startsWith(`${entry}/`))
+    )
   if (protectedFiles.length) {
     throw new Error(
       `Nexus runtime files cannot be committed. Remove them from the workspace before accepting changes: ${protectedFiles.join(', ')}`
@@ -1484,13 +1511,9 @@ export async function rejectSessionWorkspace(
     ]
     // The reason has to reach whoever works this next, and for an agent that
     // means the task details it is handed -- not a note in a UI it never sees.
-    task.details =
-      `${task.details}
+    task.details = `${task.details}
 
-[Rejected attempt ${task.rejections.length}] ${trimmedReason}`.slice(
-        0,
-        8000
-      )
+[Rejected attempt ${task.rejections.length}] ${trimmedReason}`.slice(0, 8000)
     if (disposition === 'hold') task.hold = true
     if (disposition === 'rework') {
       // Back to planning: the queue entry goes away and the work item returns
@@ -1510,11 +1533,24 @@ export async function rejectSessionWorkspace(
   return toSession(updated)
 }
 
+/**
+ * Whether `worktreePath` is still a working Git checkout. Only the existence of
+ * its `.git` link counts: without it, Git walks up to the parent directories, so
+ * a folder left behind by an interrupted removal is not a worktree, even though
+ * it is still on disk.
+ */
+function hasWorktreeLink(worktreePath: string): boolean {
+  return fs.existsSync(path.join(worktreePath, '.git'))
+}
+
 export async function removeWorktreeAndBranch(
   git: ReturnType<typeof simpleGit>,
   worktreePath: string,
   branchName: string
 ): Promise<void> {
+  // Anything still running from the worktree (a dev server the agent left up)
+  // keeps files open, and Windows then refuses to delete the folder.
+  await stopWorkspaceProcesses(worktreePath)
   try {
     await git.raw(['worktree', 'remove', worktreePath, '--force'])
   } catch (error) {
@@ -1528,6 +1564,18 @@ export async function removeWorktreeAndBranch(
     // any other cause, including a worktree git still knows about.
     if (/is not a working tree/i.test(message) && !fs.existsSync(worktreePath)) {
       // Nothing left to remove -- fall through to branch cleanup below.
+    } else if (/is not a working tree/i.test(message) && !hasWorktreeLink(worktreePath)) {
+      // An earlier removal unregistered the worktree and deleted its `.git`
+      // link, but Windows kept the folder because a file was still open. What
+      // is left is plain leftover files inside Nexus data, so finish the job.
+      try {
+        await git.raw(['worktree', 'prune'])
+        fs.rmSync(worktreePath, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+      } catch (rmError) {
+        throw new Error(
+          `Failed to remove the session's leftover worktree folder (${worktreePath}); a process may still have files open there. Close it and try again. (${rmError instanceof Error ? rmError.message : String(rmError)})`
+        )
+      }
     } else {
       throw new Error(`Failed to remove the session's worktree: ${message}`)
     }

@@ -407,8 +407,9 @@ export interface HarnessTaskReport {
    * - `reported`  - structured report submitted.
    * - `unreported` - committed work exists, but the agent never reported. Needs a human read.
    * - `abandoned` - went quiet with no commits and no report. Treat the task as not done.
+   * - `blocked` - reported blockers and committed nothing. The task is held, not done.
    */
-  outcome?: 'reported' | 'unreported' | 'abandoned' | 'no-response'
+  outcome?: 'reported' | 'unreported' | 'abandoned' | 'blocked' | 'no-response'
 }
 
 /** Why a human sent an agent's finished work back, and what they asked for next. */

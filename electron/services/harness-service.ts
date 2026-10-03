@@ -93,6 +93,20 @@ export class HarnessService {
     return !reviewSessionsAwaitingDecision(stored).some((session) => session.id === task.claimedBy)
   }
 
+  /**
+   * The board column a reviewed session's work item belongs in, read from what
+   * actually happened to its task rather than from which button was pressed.
+   * Accepting a session whose task was already handed back to the queue (an
+   * agent that gave up, a run Nexus interrupted) used to mark the item done
+   * anyway -- releasing every item that depended on work nobody did.
+   */
+  workItemStatusForTask(project: WatchedProject, taskId: string): 'done' | 'ready' | null {
+    const task = this.ctx.loadState(project.id)?.tasks.find((candidate) => candidate.id === taskId)
+    if (task?.status === 'complete') return 'done'
+    if (task?.status === 'pending') return 'ready'
+    return null
+  }
+
   setPlanningDispatchResolver(
     resolver: ((projectId: string, planningWorkItemId: string, sessionId?: string) => number) | null
   ): void {

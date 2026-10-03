@@ -9,6 +9,8 @@ import { randomBytes } from 'crypto'
 import { Agent } from 'undici'
 import * as path from 'path'
 import { execFile, spawn } from 'child_process'
+import { reportHasBlockers } from './harness/report-rules'
+import { stopWorkspaceProcesses } from './harness/workspace-processes'
 import {
   readFileSync,
   appendFileSync,
@@ -247,6 +249,8 @@ export interface OpenCodeRunnerDeps {
   resolveBinary: () => string
   /** Defaults to `taskkill /pid <pid> /f` on Windows. Overridable for tests. */
   killProcess: (pid: number) => Promise<void>
+  /** Stops anything still running out of a workspace (e.g. a detached dev server). Overridable for tests. */
+  stopWorkspaceProcesses: (dir: string) => Promise<unknown>
   /** Defaults to binding an ephemeral TCP port via Node's net module. */
   choosePort: () => Promise<number>
   pollIntervalMs: number
@@ -431,6 +435,7 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   fetchImpl: fetch,
   resolveBinary: defaultResolveBinary,
   killProcess: defaultKillProcess,
+  stopWorkspaceProcesses,
   choosePort: defaultChoosePort,
   pollIntervalMs: 5000,
   idleStablePolls: 3,
@@ -455,6 +460,46 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   noProgressStallMs: 10 * 60_000,
   maxStallAborts: 2
 }
+
+/** The message of an opencode message/session error, or null when there is none. */
+function providerErrorMessage(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null
+  const { name, data } = error as { name?: string; data?: { message?: unknown } }
+  // A turn Nexus aborted itself (the stall watchdog) is not a provider failure.
+  if (name === 'MessageAbortedError') return null
+  const message = typeof data?.message === 'string' ? data.message.trim() : ''
+  return message || name || 'unknown provider error'
+}
+
+/**
+ * opencode's own permission rules for a slot. Its default for any path outside
+ * the project is "ask", and nothing answers that prompt in a headless server,
+ * so the tool call waited until the stall watchdog killed it -- every agent
+ * that opened its attachments, which Nexus deliberately keeps outside the
+ * worktree, lost five minutes per try. Allow that one folder and refuse the
+ * rest outright, so a wrong path fails at once instead of hanging. The plugin's
+ * own fence still decides what each tool may touch.
+ */
+export function slotPermissions(attachmentsDir: string): Record<string, unknown> {
+  const backslashed = attachmentsDir.replace(/\//g, '\\')
+  const slashed = attachmentsDir.replace(/\\/g, '/')
+  return {
+    // Last matching rule wins, so the catch-all comes first.
+    external_directory: {
+      '*': 'deny',
+      [`${backslashed}\\*`]: 'allow',
+      [`${slashed}/*`]: 'allow'
+    },
+    // Another prompt nobody can answer; Nexus has its own repeat detection.
+    doom_loop: 'deny'
+  }
+}
+
+/** What deciding a session's outcome needs, which a session Nexus is no longer running still has. */
+type SessionOutcomeSubject = Pick<
+  RunningEmbeddedSession,
+  'project' | 'sessionId' | 'taskId' | 'modelResponded' | 'completionReport' | 'endedExternally'
+>
 
 interface RunningEmbeddedSession {
   project: WatchedProject
@@ -526,6 +571,18 @@ interface RunningEmbeddedSession {
     verification: string
     blockers: string
   }
+  /**
+   * The model provider's error on the latest turn (e.g. "The backend is
+   * temporarily overloaded"), cleared by any real output after it. A turn that
+   * ends on one did not end because the agent stopped working.
+   */
+  providerError?: string | null
+  /**
+   * The session ended for a reason outside the agent's control -- a provider
+   * failure, Nexus itself going away -- so its task goes back to the queue
+   * instead of being held as abandoned.
+   */
+  endedExternally?: boolean
 }
 
 interface PendingQuestion {
@@ -962,6 +1019,7 @@ export class OpenCodeRunnerService {
     if (url.pathname === '/tool-call') {
       running.toolCallCount += 1
       running.modelResponded = true
+      running.providerError = null
       const now = Date.now()
       running.toolCallTimestamps.push(now)
       const windowStart = now - TOOL_CALL_RATE_WINDOW_MS
@@ -1268,13 +1326,27 @@ export class OpenCodeRunnerService {
     // prove nothing.
     const eventRole = (event.properties as { info?: { role?: string }; role?: string } | undefined)
       ?.info?.role
-    if (
+    // A provider failure arrives as an assistant message carrying `error` and
+    // nothing else. Counting that as an answer recorded overloaded-backend
+    // turns as an agent that read its task and quit -- nudged for it, then
+    // abandoned with its task held.
+    const messageError = providerErrorMessage(
+      (event.properties as { info?: { error?: unknown } } | undefined)?.info?.error ??
+        (event.type === 'session.error' ? event.properties?.error : undefined)
+    )
+    if (messageError) {
+      if (running.providerError !== messageError) {
+        this.log(`${running.sessionId}: model provider error: ${messageError}`)
+      }
+      running.providerError = messageError
+    } else if (
       eventRole === 'assistant' &&
       (event.type === 'message.part.updated' ||
         event.type === 'message.updated' ||
         event.type === 'message.created')
     ) {
       running.modelResponded = true
+      if (event.type === 'message.part.updated') running.providerError = null
     }
 
     // Extract best-effort token usage if provided by opencode/provider
@@ -1508,7 +1580,8 @@ export class OpenCodeRunnerService {
 
       const opencodeConfig: Record<string, unknown> = {
         plugin: [pluginFile.replace(/\\/g, '/')],
-        instructions
+        instructions,
+        permission: slotPermissions(taskAttachmentsDir(runtimeHome))
       }
       if (target.providerID === CUSTOM_PROVIDER_ID && config.ai.baseUrl) {
         opencodeConfig.provider = buildCustomProviderConfig(config.ai.baseUrl, target.modelID)
@@ -1711,6 +1784,7 @@ ${serverLog}`,
       this.cleanupPendingQuestions(session.id)
       this.running.delete(session.id)
       await this.deps.killProcess(pid)
+      await this.deps.stopWorkspaceProcesses(slotPath)
       throw error
     }
   }
@@ -1935,7 +2009,7 @@ ${serverLog}`,
       this.log(`${running.sessionId}: failed to record rate-limit stop: ${String(error)}`)
     } finally {
       respond?.()
-      await this.deps.killProcess(running.pid)
+      await this.endAgentProcesses(running)
     }
   }
 
@@ -1984,7 +2058,17 @@ ${serverLog}`,
     } catch (error) {
       this.log(`${running.sessionId}: failed to record stop: ${String(error)}`)
     }
+    await this.endAgentProcesses(running)
+  }
+
+  /**
+   * Ends an agent run: its opencode process tree, and anything the agent
+   * started detached in its workspace -- a dev server left running holds its
+   * port and, on Windows, files the worktree removal needs.
+   */
+  private async endAgentProcesses(running: RunningEmbeddedSession): Promise<void> {
     await this.deps.killProcess(running.pid)
+    await this.deps.stopWorkspaceProcesses(running.slotPath)
   }
 
   /**
@@ -2007,6 +2091,47 @@ ${serverLog}`,
       )
     )
     return sessionIds.length
+  }
+
+  /**
+   * Ends embedded sessions a previous Nexus run left marked active. A clean
+   * quit records them through `stopAll`, but a crash or force-quit cannot, so
+   * they used to show as working forever with nothing behind them, holding
+   * their slot and task. Call once at startup, before anything is dispatched.
+   */
+  async recoverInterruptedSessions(project: WatchedProject): Promise<number> {
+    const interrupted = this.harnessService
+      .getState(project)
+      .activeSessions.filter(
+        (session) =>
+          session.provenance === 'embedded' &&
+          session.status === 'active' &&
+          !this.running.has(session.id)
+      )
+    for (const session of interrupted) {
+      const subject: SessionOutcomeSubject = {
+        project,
+        sessionId: session.id,
+        taskId: session.taskId ?? null,
+        modelResponded: session.embeddedRuntime?.modelResponded ?? false,
+        completionReport: undefined,
+        endedExternally: true
+      }
+      try {
+        if (session.workspace) {
+          await this.deps.stopWorkspaceProcesses(session.workspace.worktreePath)
+        }
+        const rescueNote = await this.rescueUncommittedWork(subject)
+        const outcome = await this.assessOutcome(subject)
+        const completionReport = await this.buildCompletionReport(subject, outcome)
+        const note = `Stopped: Nexus Dashboard closed unexpectedly while this session was running.${rescueNote ? ` ${rescueNote}.` : ''}`
+        this.log(`${session.id}: ${note}`)
+        this.recordSessionOutcome(subject, note, outcome, completionReport)
+      } catch (error) {
+        this.log(`${session.id}: could not recover interrupted session: ${String(error)}`)
+      }
+    }
+    return interrupted.length
   }
 
   private cleanupPendingQuestions(sessionId: string): void {
@@ -2099,7 +2224,7 @@ ${serverLog}`,
    * dirty worktree that `mergeSessionWorkspace` refuses outright, stranding
    * both the work and the workspace slot it holds.
    */
-  private async rescueUncommittedWork(running: RunningEmbeddedSession): Promise<string | null> {
+  private async rescueUncommittedWork(running: SessionOutcomeSubject): Promise<string | null> {
     try {
       const result = await this.harnessService.commitSessionLeftovers(
         running.project,
@@ -2144,16 +2269,23 @@ ${serverLog}`,
    * failing that, whether any commits actually exist on the session branch.
    */
   private async assessOutcome(
-    running: RunningEmbeddedSession
-  ): Promise<'reported' | 'unreported' | 'abandoned' | 'no-response'> {
+    running: SessionOutcomeSubject
+  ): Promise<'reported' | 'unreported' | 'abandoned' | 'blocked' | 'no-response'> {
     // Nothing the model never answered can be a completion of any kind. This
     // is checked first deliberately: a session whose provider call failed
     // produces the same "accepted, idle, ended" shape as one that worked.
     if (!running.modelResponded) return 'no-response'
-    if (running.completionReport) return 'reported'
     try {
       const diff = await this.harnessService.getSessionDiff(running.project, running.sessionId)
-      return diff.mergeReadiness === 'no_changes' ? 'abandoned' : 'unreported'
+      const noChanges = diff.mergeReadiness === 'no_changes'
+      if (running.completionReport) {
+        // "Blocked, changed nothing" is a report, but not of finished work.
+        // Recording it as complete released everything that depended on it.
+        return noChanges && reportHasBlockers(running.completionReport.blockers)
+          ? 'blocked'
+          : 'reported'
+      }
+      return noChanges ? 'abandoned' : 'unreported'
     } catch {
       // An unreadable diff is not evidence of work. This used to return
       // 'unreported', which completes the task -- so a session that died before
@@ -2329,14 +2461,14 @@ ${serverLog}`,
    * claim that task for a session with nothing left to run it.
    */
   private recordSessionOutcome(
-    running: RunningEmbeddedSession,
+    running: SessionOutcomeSubject,
     note: string,
-    outcome: 'reported' | 'unreported' | 'abandoned' | 'no-response',
+    outcome: 'reported' | 'unreported' | 'abandoned' | 'blocked' | 'no-response',
     completionReport: HarnessTaskReport
   ): void {
-    if (outcome === 'abandoned' || outcome === 'no-response') {
+    if (outcome === 'abandoned' || outcome === 'blocked' || outcome === 'no-response') {
       this.harnessService.failSession(running.project, running.sessionId, note)
-      if (running.taskId) {
+      if (running.taskId && !running.endedExternally) {
         try {
           this.harnessService.setTaskHold(running.project, running.taskId, true)
         } catch (error) {
@@ -2363,6 +2495,18 @@ ${serverLog}`,
     allowNudge = true
   ): Promise<void> {
     if (running.stopped) return
+    if (running.providerError && !running.nudgePending) {
+      // The turn ended because the model provider failed, not because the
+      // agent stopped. Nudging only sends another request into the same
+      // failure, worded as if the agent had given up.
+      running.endedExternally = true
+      await this.endSession(
+        running,
+        `Stopped: the model provider failed (${running.providerError}). The task returns to the queue.`,
+        'error'
+      )
+      return
+    }
     if (running.nudgePending) {
       // A nudge's own send is still in flight; the same race as the initial
       // message. Let sendContinuationNudge() resolve this once it settles.
@@ -2426,9 +2570,11 @@ ${serverLog}`,
         ? ' The AI never responded in this session: no assistant output and no tool calls were received, so nothing ran. This is a broken connection to the model, not a finished task — check Settings → AI and the session transcript.'
         : outcome === 'reported'
           ? ''
-          : outcome === 'abandoned'
-            ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
-            : ' The agent committed work but never submitted its required completion report -- review the branch before accepting.'
+          : outcome === 'blocked'
+            ? ` The agent reported it was blocked and changed nothing, so the task is held until the blocker is resolved: ${running.completionReport?.blockers ?? ''}`
+            : outcome === 'abandoned'
+              ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
+              : ' The agent committed work but never submitted its required completion report -- review the branch before accepting.'
 
     const note = [
       `Embedded opencode session ${reason}.`,
@@ -2445,7 +2591,7 @@ ${serverLog}`,
       // reject out of the poll timer that usually calls this.
       this.log(`${running.sessionId}: failed to record completion: ${String(error)}`)
     } finally {
-      await this.deps.killProcess(running.pid)
+      await this.endAgentProcesses(running)
     }
   }
 
@@ -2456,8 +2602,8 @@ ${serverLog}`,
    * observed tool/file evidence alongside it.
    */
   private async buildCompletionReport(
-    running: RunningEmbeddedSession,
-    outcome: 'reported' | 'unreported' | 'abandoned' | 'no-response' = 'reported'
+    running: SessionOutcomeSubject,
+    outcome: 'reported' | 'unreported' | 'abandoned' | 'blocked' | 'no-response' = 'reported'
   ): Promise<HarnessTaskReport> {
     const entries = (await this.getLiveTranscript(running.sessionId)) ?? []
     const finalResponse = [...entries]

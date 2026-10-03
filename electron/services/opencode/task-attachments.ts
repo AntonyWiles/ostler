@@ -1,5 +1,5 @@
 import * as path from 'path'
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import type { HarnessAttachmentGiven } from '@shared/nexus-api'
 import {
   ATTACHMENTS_NOTICE,
@@ -39,11 +39,39 @@ function slugify(title: string): string {
 }
 
 function writeReadOnly(filePath: string, content: Buffer): void {
+  // A copy an earlier task left behind is read-only and cannot be overwritten as-is.
+  if (existsSync(filePath)) chmodSync(filePath, 0o644)
   writeFileSync(filePath, content)
   try {
     chmodSync(filePath, 0o444)
   } catch {
     // The plugin's read-only fence is the real guard; the attribute is a backstop.
+  }
+}
+
+/**
+ * Empties `dir`, keeping the folder itself. Removing the folder failed with
+ * EPERM on Windows whenever anything (antivirus, the indexer) still had a
+ * handle in it, and that one failure skipped every attachment for the session.
+ * Retries cover the brief handles; a file that still cannot go is logged and
+ * left, and is overwritten below if this task gives the same attachment.
+ */
+function clearDirectory(dir: string, log: (message: string) => void): void {
+  mkdirSync(dir, { recursive: true })
+  for (const entry of readdirSync(dir)) {
+    try {
+      // Copies are written read-only, and the Node inside Electron refuses to
+      // delete a read-only file on Windows (EPERM on every retry).
+      chmodSync(path.join(dir, entry), 0o644)
+      rmSync(path.join(dir, entry), {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100
+      })
+    } catch (error) {
+      log(`could not clear previous attachment ${entry}: ${String(error)}`)
+    }
   }
 }
 
@@ -63,8 +91,7 @@ export function materializeTaskAttachments(
 ): DeliveredAttachment[] {
   const dir = taskAttachmentsDir(runtimeHome)
   // Always cleared: the slot is reused, and the last task's files are not this one's.
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
+  clearDirectory(dir, log)
 
   const delivered: DeliveredAttachment[] = []
   for (const resolved of resolveTaskAttachments(

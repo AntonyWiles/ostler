@@ -5,6 +5,7 @@ import type {
   PlanningWorkItem,
   WatchedProject
 } from '@shared/nexus-api'
+import { reportHasBlockers } from './harness/report-rules'
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from './harness-service'
 import type { OpenCodeRunnerService } from './opencode-runner-service'
@@ -149,10 +150,7 @@ export class DispatcherService {
           // backoff only once the runner itself is actually up.
           .then(() => this.dispatchFailures.delete(task.id))
           .catch((error) => {
-            console.error(
-              `Auto-dispatched embedded session ${session.id} failed:`,
-              error
-            )
+            console.error(`Auto-dispatched embedded session ${session.id} failed:`, error)
             this.recordDispatchFailure(task.id)
             try {
               this.harnessService.failSession(project, session.id, embeddedFailureNote(error))
@@ -196,26 +194,22 @@ export class DispatcherService {
         // empty diff, and auto-accepting the second silently marks real work
         // done. Require the agent's own structured report saying so, with no
         // blockers left -- anything less is a human's call.
-        const report = state.taskQueue.find(
-          (task) => (session.taskId ? task.id === session.taskId : task.claimedBy === session.id)
+        const report = state.taskQueue.find((task) =>
+          session.taskId ? task.id === session.taskId : task.claimedBy === session.id
         )?.report
         if (!report?.structured) continue
         // A submitted report that contradicts the workspace is not evidence of
         // anything; it is the specific case a human has to read.
         if (report.inconsistent) continue
         if (report.filesChanged.length > 0) continue
-        const blockers = (report.blockers ?? '').trim().toLowerCase()
-        if (blockers && blockers !== 'none' && blockers !== 'n/a') continue
+        if (reportHasBlockers(report.blockers)) continue
 
         const diff = await this.harnessService.getSessionDiff(project, session.id)
         if (diff.mergeReadiness !== 'no_changes') continue
         await this.harnessService.mergeSessionWorkspace(project, session.id)
         this.notifyState(project)
       } catch (error) {
-        console.error(
-          `Auto-accept of no-change session ${session.id} failed:`,
-          error
-        )
+        console.error(`Auto-accept of no-change session ${session.id} failed:`, error)
       }
     }
   }

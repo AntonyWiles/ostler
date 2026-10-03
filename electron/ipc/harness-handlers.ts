@@ -131,12 +131,8 @@ export function registerHarnessHandlers({
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_UPDATE_TASK,
-    (
-      project,
-      taskId: string,
-      action: 'claim' | 'release' | 'complete',
-      sessionId: string
-    ) => harnessService.updateTask(project, taskId, action, sessionId)
+    (project, taskId: string, action: 'claim' | 'release' | 'complete', sessionId: string) =>
+      harnessService.updateTask(project, taskId, action, sessionId)
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_SET_FILE_PRESENCE,
@@ -163,31 +159,28 @@ export function registerHarnessHandlers({
       harnessService.restoreSnapshot(project, snapshotId, confirmed)
   )
   projectIpc(IPC_CHANNELS.GET_HARNESS_REPORT, (project) => harnessService.getReport(project))
-  projectIpc(
-    IPC_CHANNELS.EXPORT_HARNESS_REPORT,
-    async (project, format: 'json' | 'markdown') => {
-      const report = harnessService.getReport(project)
-      const extension = format === 'json' ? 'json' : 'md'
-      const saveResult = await dialog.showSaveDialog(getMainWindow()!, {
-        title: 'Export Harness Report',
-        defaultPath: `nexus-harness-report-${project.name.replace(/[^a-z0-9_-]+/gi, '-')}.${extension}`,
-        filters: [
-          format === 'json'
-            ? { name: 'JSON', extensions: ['json'] }
-            : { name: 'Markdown', extensions: ['md'] }
-        ]
-      })
-      if (saveResult.canceled || !saveResult.filePath) {
-        return ''
-      }
-      const output =
+  projectIpc(IPC_CHANNELS.EXPORT_HARNESS_REPORT, async (project, format: 'json' | 'markdown') => {
+    const report = harnessService.getReport(project)
+    const extension = format === 'json' ? 'json' : 'md'
+    const saveResult = await dialog.showSaveDialog(getMainWindow()!, {
+      title: 'Export Harness Report',
+      defaultPath: `nexus-harness-report-${project.name.replace(/[^a-z0-9_-]+/gi, '-')}.${extension}`,
+      filters: [
         format === 'json'
-          ? JSON.stringify(report, null, 2)
-          : formatHarnessReportMarkdown(report, project.name)
-      fs.writeFileSync(saveResult.filePath, output, 'utf8')
-      return saveResult.filePath
+          ? { name: 'JSON', extensions: ['json'] }
+          : { name: 'Markdown', extensions: ['md'] }
+      ]
+    })
+    if (saveResult.canceled || !saveResult.filePath) {
+      return ''
     }
-  )
+    const output =
+      format === 'json'
+        ? JSON.stringify(report, null, 2)
+        : formatHarnessReportMarkdown(report, project.name)
+    fs.writeFileSync(saveResult.filePath, output, 'utf8')
+    return saveResult.filePath
+  })
   mutatingIpc(
     IPC_CHANNELS.HARNESS_ANSWER_QUESTION,
     (project, questionId: string, answer: string) => {
@@ -335,16 +328,14 @@ export function registerHarnessHandlers({
   mutatingIpc(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, (project) =>
     harnessService.applyHumanControlReconciliation(project)
   )
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION,
-    async (project): Promise<void> => {
-      await harnessService.discardHumanControlReconciliation(project)
-    }
-  )
+  mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, async (project): Promise<void> => {
+    await harnessService.discardHumanControlReconciliation(project)
+  })
   mutatingIpc(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, async (project, sessionId: string) => {
     const taskId = sessionTaskId(project, sessionId)
     const session = await harnessService.mergeSessionWorkspace(project, sessionId)
-    syncLinkedWorkItem(project.id, taskId, 'done')
+    const status = taskId ? harnessService.workItemStatusForTask(project, taskId) : null
+    if (status) syncLinkedWorkItem(project.id, taskId, status)
     return session
   })
   mutatingIpc(
@@ -352,14 +343,20 @@ export function registerHarnessHandlers({
     (project, sessionId: string, message: string) =>
       harnessService.commitSessionWorkspace(project, sessionId, message)
   )
-  mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, async (project, sessionId: string) => {
-    const taskId = sessionTaskId(project, sessionId)
-    const session = await harnessService.discardSessionWorkspace(project, sessionId)
-    // Discarding throws the branch away and releases the task, so the item is
-    // genuinely back to un-started -- not left sitting in `active`.
-    syncLinkedWorkItem(project.id, taskId, 'ready')
-    return session
-  })
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE,
+    async (project, sessionId: string) => {
+      const taskId = sessionTaskId(project, sessionId)
+      const session = await harnessService.discardSessionWorkspace(project, sessionId)
+      // Discarding throws the branch away and releases the task, so the item is
+      // genuinely back to un-started -- not left sitting in `active`. Unless the
+      // task has already moved on: a session that ended on a provider failure
+      // hands its task straight back, and a retry may own it by now.
+      const status = taskId ? harnessService.workItemStatusForTask(project, taskId) : null
+      if (status) syncLinkedWorkItem(project.id, taskId, status)
+      return session
+    }
+  )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
     (
@@ -372,15 +369,12 @@ export function registerHarnessHandlers({
   projectIpc(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, (project, sessionId: string) =>
     harnessService.prepareMergeReview(project, sessionId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE,
-    (project, relativePath: string): void => {
-      harnessService.forceClearFilePresence(
-        project,
-        validateProjectRelativePath(project, relativePath)
-      )
-    }
-  )
+  mutatingIpc(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, (project, relativePath: string): void => {
+    harnessService.forceClearFilePresence(
+      project,
+      validateProjectRelativePath(project, relativePath)
+    )
+  })
   handleIpc(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, async (_event, projectId: string) =>
     configStore.getProjectAutoDispatchConfig(projectId)
   )
