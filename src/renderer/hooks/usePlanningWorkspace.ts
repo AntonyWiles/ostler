@@ -339,6 +339,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    */
   const loadEpoch = useRef(0)
   const inFlightProjectId = useRef<string | null>(null)
+  const loadedProjectId = useRef<string | null>(null)
 
   const loadPlanning = useCallback(async () => {
     if (!projectId) {
@@ -362,7 +363,10 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     loadEpoch.current += 1
     const epoch = loadEpoch.current
     const isCurrent = (): boolean => epoch === loadEpoch.current
-    setLoading(true)
+    // Only the first load of a project is "loading". The board hides its empty
+    // column placeholders while loading, so flagging every background poll made
+    // empty columns blink out and back every few seconds.
+    if (loadedProjectId.current !== projectId) setLoading(true)
     setError(null)
     try {
       const [
@@ -411,6 +415,7 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
       setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
       setHarnessState(harnessResult.ok ? harnessResult.value : null)
       setOpenBlockers(blockerResult.ok ? blockerResult.value : [])
+      loadedProjectId.current = projectId
     } catch (loadError) {
       if (isCurrent()) {
         setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
