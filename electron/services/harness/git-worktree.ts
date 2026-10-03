@@ -1484,10 +1484,13 @@ export async function rejectSessionWorkspace(
 
   const before = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(before, sessionId)
-  // Captured before the discard, which clears the claim.
-  const taskId = before.tasks.find(
-    (task) => task.claimedBy === sessionId || task.reservedBy === sessionId
-  )?.id
+  // Captured before the discard, which clears the claim. A session that ended
+  // blocked, failed or interrupted has already handed its task back, so the
+  // claim is gone; its own task id is the fallback. Without it the reason and
+  // the retry were silently dropped for exactly the sessions most often rejected.
+  const taskId =
+    before.tasks.find((task) => task.claimedBy === sessionId || task.reservedBy === sessionId)
+      ?.id ?? session.taskId
 
   // Discard does the destructive half: worktree and branch gone, slot freed,
   // task released back to pending.
@@ -1514,7 +1517,9 @@ export async function rejectSessionWorkspace(
     task.details = `${task.details}
 
 [Rejected attempt ${task.rejections.length}] ${trimmedReason}`.slice(0, 8000)
-    if (disposition === 'hold') task.hold = true
+    // "Retry" is a decision to run it again, including a task Nexus held
+    // because its agent reported a blocker: left held, it never would.
+    task.hold = disposition === 'hold'
     if (disposition === 'rework') {
       // Back to planning: the queue entry goes away and the work item returns
       // to Ready, where a human can revise it before queuing it again.

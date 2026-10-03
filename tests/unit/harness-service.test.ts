@@ -1113,6 +1113,21 @@ describe('harness-service.ts session workspaces', () => {
     expect(branches.all).not.toContain(workspace.branchName)
   })
 
+  it('runs a rejected task again on "retry", even one held after its agent reported a blocker', async () => {
+    const task = service.addTask(project, 'Upgrade the light rig', 'Do it')
+    const session = await service.startEmbeddedSessionForTask(project, task.id)
+    // What the runner does for a "blocked, changed nothing" report.
+    service.failSession(project, session.id, 'Blocked: build precondition failed')
+    service.setTaskHold(project, task.id, true)
+
+    await service.rejectSessionWorkspace(project, session.id, 'Run npm install first', 'retry')
+
+    const retried = service.getState(project).taskQueue.find((item) => item.id === task.id)
+    expect(retried?.status).toBe('pending')
+    expect(retried?.hold).toBeFalsy()
+    expect(retried?.details).toContain('[Rejected attempt 1] Run npm install first')
+  })
+
   it('reuses the same worktree path for a new session after the old one is discarded', async () => {
     const first = await service.startSession(project, 'Agent one', 'First task')
     const firstPath = first.workspace!.worktreePath
