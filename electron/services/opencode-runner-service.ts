@@ -31,7 +31,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
-import { isSandboxSupported } from './sandbox-service'
+import { isSandboxSupported, labelPathLowIntegrity } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import {
   resolveCustomProviderEndpointStyle,
@@ -1483,6 +1483,16 @@ export class OpenCodeRunnerService {
       mkdirSync(toolsDir, { recursive: true })
       mkdirSync(configDir, { recursive: true })
       mkdirSync(environment.TEMP, { recursive: true })
+      // The worktree is labelled Low integrity for the agent's commands; this
+      // folder was left at Medium, and esbuild (so every Vite build) failed
+      // there with "Access is denied" removing its own temp files. Agents
+      // worked around it or refused tasks gated on a clean build. Label it
+      // the same as the worktree.
+      try {
+        await labelPathLowIntegrity(environment.TEMP)
+      } catch (error) {
+        this.log(`${session.id}: warning: could not label the temp folder Low: ${String(error)}`)
+      }
 
       const pluginFile = path.join(pluginsDir, 'nexus-plugin.js')
       const pluginContent = generateNexusPluginJs(
