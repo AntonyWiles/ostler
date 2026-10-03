@@ -70,10 +70,12 @@ function run(file: string, args: string[], env?: Record<string, string>): Promis
 // The directory arrives through the environment, so no path needs quoting
 // inside the script. Modules are only looked up for processes whose command
 // line does not already name the directory, and only the first match is kept.
+// Walking every process's modules took seconds; the runtimes that start dev
+// servers and load native modules from node_modules are the ones that matter.
 const WINDOWS_PROCESS_QUERY = [
   '$dir = $env:NEXUS_SWEEP_DIR.TrimEnd("\\") + "\\"',
   '$modules = @{}',
-  'foreach ($p in Get-Process) { try { foreach ($m in $p.Modules) { if ($m.FileName -and $m.FileName.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { $modules[$p.Id] = $m.FileName; break } } } catch {} }',
+  'foreach ($p in Get-Process -Name node, esbuild, bun, deno, python, pythonw, java -ErrorAction SilentlyContinue) { try { foreach ($m in $p.Modules) { if ($m.FileName -and $m.FileName.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { $modules[$p.Id] = $m.FileName; break } } } catch {} }',
   'Get-CimInstance Win32_Process | Select-Object @{n="pid";e={$_.ProcessId}},@{n="commandLine";e={$_.CommandLine}},@{n="executablePath";e={$_.ExecutablePath}},@{n="modulePath";e={$modules[[int]$_.ProcessId]}} | ConvertTo-Json -Compress'
 ].join('; ')
 
