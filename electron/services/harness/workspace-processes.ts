@@ -16,6 +16,14 @@ export interface ProcessInfo {
   pid: number
   commandLine: string | null
   executablePath: string | null
+  /**
+   * Windows: a module the process has loaded from inside the directory. A
+   * server started with a relative path (`node node_modules/vite/bin/vite.js`
+   * from the workspace) names no workspace path on its command line, but its
+   * native modules (rollup's .node, esbuild's) are loaded from there -- and
+   * those are exactly what keep the folder from being deleted.
+   */
+  modulePath?: string | null
 }
 
 function normalize(value: string): string {
@@ -37,29 +45,45 @@ export function processesInsideDirectory(
   return processes
     .filter((proc) => proc.pid !== selfPid && proc.pid > 0)
     .filter((proc) =>
-      [proc.commandLine, proc.executablePath].some(
+      [proc.commandLine, proc.executablePath, proc.modulePath].some(
         (text) => !!text && boundary.test(normalize(text))
       )
     )
     .map((proc) => proc.pid)
 }
 
-function run(file: string, args: string[]): Promise<string> {
+function run(file: string, args: string[], env?: Record<string, string>): Promise<string> {
   return new Promise((resolve) => {
-    execFile(file, args, { windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (_error, stdout) =>
-      resolve(stdout ?? '')
+    execFile(
+      file,
+      args,
+      {
+        windowsHide: true,
+        maxBuffer: 32 * 1024 * 1024,
+        env: env ? { ...process.env, ...env } : process.env
+      },
+      (_error, stdout) => resolve(stdout ?? '')
     )
   })
 }
 
-async function listProcesses(): Promise<ProcessInfo[]> {
+// The directory arrives through the environment, so no path needs quoting
+// inside the script. Modules are only looked up for processes whose command
+// line does not already name the directory, and only the first match is kept.
+const WINDOWS_PROCESS_QUERY = [
+  '$dir = $env:NEXUS_SWEEP_DIR.TrimEnd("\\") + "\\"',
+  '$modules = @{}',
+  'foreach ($p in Get-Process) { try { foreach ($m in $p.Modules) { if ($m.FileName -and $m.FileName.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { $modules[$p.Id] = $m.FileName; break } } } catch {} }',
+  'Get-CimInstance Win32_Process | Select-Object @{n="pid";e={$_.ProcessId}},@{n="commandLine";e={$_.CommandLine}},@{n="executablePath";e={$_.ExecutablePath}},@{n="modulePath";e={$modules[[int]$_.ProcessId]}} | ConvertTo-Json -Compress'
+].join('; ')
+
+async function listProcesses(dir: string): Promise<ProcessInfo[]> {
   if (process.platform === 'win32') {
-    const out = await run('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      'Get-CimInstance Win32_Process | Select-Object @{n="pid";e={$_.ProcessId}},@{n="commandLine";e={$_.CommandLine}},@{n="executablePath";e={$_.ExecutablePath}} | ConvertTo-Json -Compress'
-    ])
+    const out = await run(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_PROCESS_QUERY],
+      { NEXUS_SWEEP_DIR: dir.replace(/\//g, '\\') }
+    )
     try {
       const parsed = JSON.parse(out) as ProcessInfo | ProcessInfo[]
       return Array.isArray(parsed) ? parsed : [parsed]
@@ -78,7 +102,7 @@ async function listProcesses(): Promise<ProcessInfo[]> {
 /** Best-effort: never throws, because cleanup must not block ending a session. */
 export async function stopWorkspaceProcesses(dir: string): Promise<number[]> {
   try {
-    const pids = processesInsideDirectory(await listProcesses(), dir)
+    const pids = processesInsideDirectory(await listProcesses(dir), dir)
     for (const pid of pids) {
       if (process.platform === 'win32') {
         await run('taskkill', ['/pid', String(pid), '/t', '/f'])

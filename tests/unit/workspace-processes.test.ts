@@ -32,6 +32,23 @@ describe('processesInsideDirectory', () => {
     expect(pids).toEqual([5, 6])
   })
 
+  it('finds a server started with a relative path through the native module it loaded', () => {
+    const pids = processesInsideDirectory(
+      [
+        {
+          pid: 17616,
+          commandLine:
+            '"C:\\Program Files\\nodejs\\node.exe" node_modules/vite/bin/vite.js --port 4173',
+          executablePath: 'C:\\Program Files\\nodejs\\node.exe',
+          modulePath: `${slot}\\node_modules\\@rollup\\rollup-win32-x64-msvc\\rollup.win32-x64-msvc.node`
+        }
+      ],
+      slot,
+      1
+    )
+    expect(pids).toEqual([17616])
+  })
+
   it('does not match a sibling slot whose name merely starts the same', () => {
     const pids = processesInsideDirectory(
       [{ pid: 7, commandLine: `node ${slot}0\\server.js`, executablePath: null }],
