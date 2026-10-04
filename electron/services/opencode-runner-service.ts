@@ -254,6 +254,8 @@ export interface OpenCodeRunnerDeps {
   /** Defaults to binding an ephemeral TCP port via Node's net module. */
   choosePort: () => Promise<number>
   pollIntervalMs: number
+  /** How soon a running session's transcript change is saved, so a crash does not lose it. */
+  transcriptSaveIntervalMs: number
   /** How many consecutive stable (no new assistant activity) polls before a session is treated as idle/complete. */
   idleStablePolls: number
   maxPolls: number
@@ -438,6 +440,7 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   stopWorkspaceProcesses,
   choosePort: defaultChoosePort,
   pollIntervalMs: 5000,
+  transcriptSaveIntervalMs: 10_000,
   idleStablePolls: 3,
   maxPolls: 240, // ~20 minutes at the default interval
   healthCheckTimeoutMs: 20000,
@@ -801,6 +804,8 @@ export class OpenCodeRunnerService {
   private readonly pendingQuestions = new Map<string, PendingQuestion>()
   /** What Nexus itself recorded: tool calls and results, the task prompt, questions, answers, security blocks. */
   private readonly liveTranscripts = new Map<string, SessionTranscriptEntry[]>()
+  /** Pending snapshot saves of a running session's transcript (see scheduleTranscriptSave). */
+  private readonly transcriptSaveTimers = new Map<string, NodeJS.Timeout>()
   /** Last view of the agent's own messages, read from opencode. Kept apart from the map above so a poll can never rewrite or drop what Nexus recorded. */
   private readonly openCodeTranscripts = new Map<string, SessionTranscriptEntry[]>()
   private bridgeServer: HttpServer | null = null
@@ -859,6 +864,24 @@ export class OpenCodeRunnerService {
       list.splice(0, list.length - 400)
     }
     this.liveTranscripts.set(sessionId, list)
+    this.scheduleTranscriptSave(sessionId)
+  }
+
+  /**
+   * Saves a running session's transcript within `transcriptSaveIntervalMs` of
+   * a change. It used to be saved only when the session ended, so a Nexus
+   * crash lost the whole history of the session it interrupted -- exactly
+   * the one someone then needs to read.
+   */
+  private scheduleTranscriptSave(sessionId: string): void {
+    if (this.transcriptSaveTimers.has(sessionId)) return
+    const timer = setTimeout(() => {
+      this.transcriptSaveTimers.delete(sessionId)
+      const running = this.running.get(sessionId)
+      if (running && !running.stopped) this.persistLiveTranscript(running)
+    }, this.deps.transcriptSaveIntervalMs)
+    timer.unref?.()
+    this.transcriptSaveTimers.set(sessionId, timer)
   }
 
   /** Everything known about a session, in the order it happened. */
@@ -925,7 +948,10 @@ export class OpenCodeRunnerService {
                 timestamp: previous[entries.length]?.timestamp ?? openCodeMessageTime(info)
               })
             }
-            if (entries.length > 0) this.openCodeTranscripts.set(sessionId, entries)
+            if (entries.length > 0) {
+              this.openCodeTranscripts.set(sessionId, entries)
+              this.scheduleTranscriptSave(sessionId)
+            }
             // Same proof, read from opencode's own message list rather than the
             // plugin bridge, so a session still counts as connected if the
             // bridge events are missed.
@@ -1699,6 +1725,9 @@ export class OpenCodeRunnerService {
         deferredFinishReason: null
       }
       this.running.set(session.id, running)
+      // The task message was recorded before the session was running, so a
+      // save scheduled then may already have found nothing to save.
+      this.scheduleTranscriptSave(session.id)
       runningRef = running
       this.startStallWatch(running)
 
@@ -1965,6 +1994,11 @@ ${serverLog}`,
   }
 
   private persistLiveTranscript(running: RunningEmbeddedSession): void {
+    const pending = this.transcriptSaveTimers.get(running.sessionId)
+    if (pending) {
+      clearTimeout(pending)
+      this.transcriptSaveTimers.delete(running.sessionId)
+    }
     const entries = this.mergedTranscript(running.sessionId)
     if (entries && entries.length > 0) {
       try {
@@ -1974,7 +2008,9 @@ ${serverLog}`,
           running.project,
           running.sessionId,
           entries,
-          1000
+          1000,
+          // Each save is a full snapshot that supersedes the last.
+          true
         )
       } catch {
         // Best-effort transcript persistence
@@ -2069,6 +2105,24 @@ ${serverLog}`,
       this.log(`${running.sessionId}: failed to record stop: ${String(error)}`)
     }
     await this.endAgentProcesses(running)
+  }
+
+  /**
+   * Throws away the workspace of a session the provider cut off before it
+   * produced anything. Such a session has nothing to review, but it still held
+   * a workspace slot until a human pressed Discard -- and its task, already
+   * back in the queue, could not reuse that slot in the meantime. A session
+   * with any commit or uncommitted change stays in review.
+   */
+  private async discardIfEmpty(running: SessionOutcomeSubject): Promise<void> {
+    try {
+      const diff = await this.harnessService.getSessionDiff(running.project, running.sessionId)
+      if (diff.mergeReadiness !== 'no_changes') return
+      await this.harnessService.discardSessionWorkspace(running.project, running.sessionId)
+      this.log(`${running.sessionId}: discarded its empty workspace after the provider failure`)
+    } catch (error) {
+      this.log(`${running.sessionId}: could not discard the empty workspace: ${String(error)}`)
+    }
   }
 
   /**
@@ -2515,6 +2569,7 @@ ${serverLog}`,
         `Stopped: the model provider failed (${running.providerError}). The task returns to the queue.`,
         'error'
       )
+      await this.discardIfEmpty(running)
       return
     }
     if (running.nudgePending) {

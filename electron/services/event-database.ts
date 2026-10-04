@@ -228,6 +228,10 @@ export class EventDatabase {
     this.harnessRepository.insertTranscript(transcript)
   }
 
+  replaceSessionTranscript(transcript: SessionTranscript): void {
+    this.harnessRepository.replaceTranscript(transcript)
+  }
+
   getSessionTranscript(projectId: string, sessionId: string): SessionTranscript | null {
     return this.harnessRepository.getTranscript(projectId, sessionId)
   }

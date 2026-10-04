@@ -37,6 +37,20 @@ export class HarnessRepository {
       )
   }
 
+  /**
+   * Makes `transcript` the session's only stored transcript. A running
+   * embedded session is snapshotted repeatedly so a crash keeps its history;
+   * inserting each snapshot would pile up full copies of the same entries.
+   */
+  replaceTranscript(transcript: SessionTranscript): void {
+    this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM session_transcripts WHERE project_id = ? AND session_id = ?')
+        .run(transcript.projectId, transcript.sessionId)
+      this.insertTranscript(transcript)
+    })()
+  }
+
   getTranscript(projectId: string, sessionId: string): SessionTranscript | null {
     const row = this.db
       .prepare(

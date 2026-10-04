@@ -493,7 +493,8 @@ export function recordSessionTranscript(
   project: WatchedProject,
   sessionId: string,
   entries: SessionTranscriptEntry[],
-  limit: number = EXTERNAL_TRANSCRIPT_LIMIT
+  limit: number = EXTERNAL_TRANSCRIPT_LIMIT,
+  replace = false
 ): { accepted: number } {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = state.sessions.find((item) => item.id === sessionId && item.status !== 'done')
@@ -508,11 +509,13 @@ export function recordSessionTranscript(
     .filter((entry) => entry.content.trim())
     .slice(0, Math.max(1, limit))
   if (!normalized.length) throw new Error('Transcript needs at least one non-empty entry')
-  ctx.database.insertSessionTranscript({
+  const transcript = {
     projectId: project.id,
     sessionId,
     receivedAt: new Date().toISOString(),
     entries: normalized
-  })
+  }
+  if (replace) ctx.database.replaceSessionTranscript(transcript)
+  else ctx.database.insertSessionTranscript(transcript)
   return { accepted: normalized.length }
 }

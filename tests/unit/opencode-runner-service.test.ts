@@ -408,6 +408,46 @@ describe('opencode-runner-service.ts', () => {
     expect(finished?.statusNote).toContain('visual-audit.md does not exist')
   })
 
+  it('saves a running session transcript before it ends, so a crash does not lose it', async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const launch = vi.fn().mockResolvedValue({ pid: 5053 })
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch,
+        fetchImpl: fakeFetch([1]),
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        stopWorkspaceProcesses: vi.fn().mockResolvedValue([]),
+        choosePort: async () => 42021,
+        pollIntervalMs: 100000,
+        idleStablePolls: 100,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000,
+        transcriptSaveIntervalMs: 20
+      }
+    )
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+    await runner.start(project, session, claimedTask)
+    expect(runner.isRunning(session.id)).toBe(true)
+
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    // Still running, and its history is already in the database.
+    expect(runner.isRunning(session.id)).toBe(true)
+    const saved = harnessService.getSessionTranscript(project, session.id)
+    expect(saved.some((entry) => entry.role === 'user' && entry.content.includes('details'))).toBe(
+      true
+    )
+    await runner.stop(session.id)
+  })
+
   it('ends a turn the model provider failed as a provider error: no nudge, task not held', async () => {
     const task = harnessService.addTask(project, 'Task', 'details')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
@@ -481,9 +521,12 @@ describe('opencode-runner-service.ts', () => {
     const finished = [...state.activeSessions, ...state.reviewSessions].find(
       (item) => item.id === session.id
     )
-    expect(finished?.statusNote).toContain('model provider failed')
-    expect(finished?.statusNote).toContain('temporarily overloaded')
+    // Nothing was produced, so it is discarded: not awaiting review, slot free.
+    expect(finished).toBeUndefined()
+    expect(state.workspaceCapacity.used).toBe(0)
+    expect(fs.existsSync(session.workspace!.worktreePath)).toBe(false)
     expect(state.taskQueue.find((item) => item.id === task.id)?.hold).toBeFalsy()
+    expect(state.taskQueue.find((item) => item.id === task.id)?.status).toBe('pending')
   })
 
   it('ends the session via the event bridge on session.idle without waiting for polling, and records it as abandoned rather than complete', async () => {
