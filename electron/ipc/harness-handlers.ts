@@ -245,6 +245,13 @@ export function registerHarnessHandlers({
   projectIpc(IPC_CHANNELS.HARNESS_EXPORT_CONTROL_TO_CHECKOUT, (project) =>
     harnessService.exportControlToCheckout(project)
   )
+  // The one route into the human's checked-out branch besides a session merge:
+  // a UI button the human confirms. Deliberately not on any agent-facing API.
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_MERGE_EXPORT_INTO_CHECKOUT,
+    (project, exportBranch: string, humanBranch: string) =>
+      harnessService.mergeExportIntoCheckout(project, exportBranch, humanBranch)
+  )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION,
     async (_project, sessionId: string): Promise<void> => {

@@ -11,6 +11,7 @@ import type {
   HarnessReport,
   HarnessSession,
   HarnessControlExport,
+  HarnessControlExportMerge,
   HarnessSessionBranchComparison,
   HarnessSessionDiff,
   HarnessSnapshot,
@@ -560,6 +561,14 @@ export class HarnessService {
 
   async exportControlToCheckout(project: WatchedProject): Promise<HarnessControlExport> {
     return gitWorktree.exportControlToCheckout(this.ctx, project)
+  }
+
+  async mergeExportIntoCheckout(
+    project: WatchedProject,
+    exportBranch: string,
+    humanBranch: string
+  ): Promise<HarnessControlExportMerge> {
+    return gitWorktree.mergeExportIntoCheckout(project, exportBranch, humanBranch)
   }
 
   forceEndSession(project: WatchedProject, sessionId: string): HarnessSession {

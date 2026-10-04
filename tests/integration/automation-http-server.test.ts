@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import simpleGit from 'simple-git'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EventDatabase } from '../../electron/services/event-database'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -543,6 +544,44 @@ describe('automation-http-server.ts task queue routes', () => {
     return (await response.json()) as T
   }
 
+  it('reports merged agent work missing from the checkout and exports it as a branch only', async () => {
+    const human = simpleGit(project.path)
+    await human.init()
+    await human.addConfig('user.email', 'human@example.com')
+    await human.addConfig('user.name', 'Human')
+    fs.writeFileSync(path.join(project.path, 'app.txt'), 'original\n')
+    await human.add('.')
+    await human.commit('initial')
+    const session = await harness.startSession(project, 'Agent', '')
+    const worktree = simpleGit(session.workspace!.worktreePath)
+    await worktree.addConfig('user.email', 'agent@example.com')
+    await worktree.addConfig('user.name', 'Agent')
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'app.txt'), 'agent\n')
+    await worktree.add('.')
+    await worktree.commit('agent change')
+    await harness.mergeSessionWorkspace(project, session.id)
+
+    const before = await call('GET', `/automation/${project.id}/checkout`)
+    expect(before.status).toBe(200)
+    const status = (
+      await json<{ value: { commitsNotInCheckout: number; humanBranch: string } }>(before)
+    ).value
+    expect(status.commitsNotInCheckout).toBeGreaterThan(0)
+
+    const exported = await call('POST', `/automation/${project.id}/checkout/export`)
+    expect(exported.status).toBe(200)
+    const branch = (await json<{ value: { branchName: string } }>(exported)).value.branchName
+    expect(branch).toMatch(/^nexus[/]export[/]/)
+    expect((await human.branch()).all).toContain(branch)
+    // A branch only: the checkout's files and branch are untouched.
+    expect(fs.readFileSync(path.join(project.path, 'app.txt'), 'utf8').trim()).toBe('original')
+    expect((await human.branch()).current).toBe(status.humanBranch)
+
+    // Merging into the checked-out branch is not offered to automation.
+    const merge = await call('POST', `/automation/${project.id}/checkout/merge`)
+    expect(merge.status).toBe(404)
+  })
+
   it('adds standalone tasks, lists the queue, reorders it, and changes priority', async () => {
     const added = await Promise.all(
       [
@@ -625,9 +664,9 @@ describe('automation-http-server.ts task queue routes', () => {
     const archive = await call('POST', `/automation/${project.id}/work-items/${item.id}/archive`)
     expect(archive.status).toBe(400)
     expect((await json<{ error: string }>(archive)).error).toMatch(/cannot be archived/)
-    expect(
-      (await call('DELETE', `/automation/${project.id}/work-items/${item.id}`)).status
-    ).toBe(400)
+    expect((await call('DELETE', `/automation/${project.id}/work-items/${item.id}`)).status).toBe(
+      400
+    )
   })
 
   it('purges old recycle-bin entries and auto-archives done work when enabled', () => {
@@ -785,9 +824,9 @@ describe('automation-http-server.ts task queue routes', () => {
 
     const deleted = await call('DELETE', `/automation/${project.id}/tasks/${secondId}`)
     expect(deleted.status).toBe(200)
-    expect(
-      (await json<{ value: { task: { status: string } } }>(deleted)).value.task.status
-    ).toBe('cancelled')
+    expect((await json<{ value: { task: { status: string } } }>(deleted)).value.task.status).toBe(
+      'cancelled'
+    )
 
     const again = await call('POST', `/automation/${project.id}/tasks/${firstId}/cancel`)
     expect(again.status).toBe(400)
@@ -831,9 +870,9 @@ describe('automation-http-server.ts task queue routes', () => {
     expect((await json<{ error: string }>(badDisposition)).error).toMatch(/disposition/)
 
     const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
-    const paths = (await json<{ value: { routes: Array<{ path: string }> } }>(help)).value.routes.map(
-      (route) => route.path
-    )
+    const paths = (
+      await json<{ value: { routes: Array<{ path: string }> } }>(help)
+    ).value.routes.map((route) => route.path)
     for (const expected of [
       '/tasks/:taskId/cancel',
       '/tasks/:taskId',

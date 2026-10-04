@@ -37,6 +37,8 @@ export interface NexusWorkspaceComparison {
   humanCommit: string | null
   humanWorkingTreeDirty: boolean
   humanRelationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged' | 'unavailable'
+  /** Commits of merged agent work the human's checked-out branch does not have yet. */
+  humanControlAhead: number
   /** True only when a new agent would receive a complete, committed baseline. */
   agentStartAllowed: boolean
   agentStartMessage: string | null
@@ -84,6 +86,15 @@ export interface ProjectDriftOverview {
  * which keeps the "Nexus stays out of push/PR" boundary intact while giving
  * the work a way out of the private control repository.
  */
+/** The result of merging an exported branch into the human's checkout. */
+export interface HarnessControlExportMerge {
+  exportBranch: string
+  humanBranch: string
+  /** HEAD before the merge, so the human can undo it with `git reset --hard <previousCommit>`. */
+  previousCommit: string
+  commit: string
+}
+
 export interface HarnessControlExport {
   /** Branch created in the human checkout, e.g. `nexus/export/2026-09-09-1408`. */
   branchName: string

@@ -34,6 +34,7 @@ import type {
   HumanControlConflict,
   HumanControlReconciliation,
   HarnessControlExport,
+  HarnessControlExportMerge,
   HarnessProjectState,
   HarnessQuestion,
   HarnessRecoveryRecord,
@@ -172,6 +173,7 @@ export const IPC_CHANNELS = {
   HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
   HARNESS_STOP_EMBEDDED_SESSION: 'nexus:harness-stop-embedded-session',
   HARNESS_EXPORT_CONTROL_TO_CHECKOUT: 'nexus:harness-export-control-to-checkout',
+  HARNESS_MERGE_EXPORT_INTO_CHECKOUT: 'nexus:harness-merge-export-into-checkout',
   HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
   HARNESS_GET_SESSION_BRANCH_COMPARISON: 'nexus:harness-get-session-branch-comparison',
@@ -458,6 +460,11 @@ export interface NexusAPI {
   forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
   stopEmbeddedHarnessSession(projectId: string, sessionId: string): Promise<Result<void>>
   exportHarnessControlToCheckout(projectId: string): Promise<Result<HarnessControlExport>>
+  mergeHarnessExportIntoCheckout(
+    projectId: string,
+    exportBranch: string,
+    humanBranch: string
+  ): Promise<Result<HarnessControlExportMerge>>
   /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
   getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
   /** Human-confirmed: stages and commits all reviewed changes in an isolated session workspace. */

@@ -47,7 +47,9 @@ export class AIService {
     private database: EventDatabase,
     private mainWindow: BrowserWindow | null,
     private getPlanningSnapshot?: (projectId: string) => ProjectChatPlanningSnapshot,
-    private getLibrary: () => LibraryAiReader | null = () => null
+    private getLibrary: () => LibraryAiReader | null = () => null,
+    /** Read-only: how much merged agent work the owner's checkout is missing. */
+    private readCommitsNotInCheckout?: (projectId: string) => Promise<number | null>
   ) {
     this.contextBuilder = new AIContextBuilder()
   }
@@ -174,10 +176,17 @@ export class AIService {
           : null
 
       if (notesProject && this.getPlanningSnapshot) {
+        let commitsNotInCheckout: number | null = null
+        try {
+          commitsNotInCheckout = (await this.readCommitsNotInCheckout?.(notesProject.id)) ?? null
+        } catch {
+          // Unknown is fine: the chat simply does not mention it.
+        }
         systemPrompt += `\n\n${buildProjectChatAddendum({
           projectName: notesProject.name,
           planning: this.getPlanningSnapshot(notesProject.id),
-          library: useLibrary ? useLibrary.context.markdown : undefined
+          library: useLibrary ? useLibrary.context.markdown : undefined,
+          commitsNotInCheckout
         })}`
       }
 

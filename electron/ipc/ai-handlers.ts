@@ -35,6 +35,8 @@ export interface AiHandlerDependencies {
     task: HarnessTask
   }
   notifyHarnessState(project: WatchedProject): void
+  /** Read-only count of merged agent commits the project's checkout lacks. */
+  readCommitsNotInCheckout(projectId: string): Promise<number | null>
 }
 /** Registers reporting-only AI chat, improvement review, and task-review IPC. */
 export function registerAiHandlers({
@@ -48,7 +50,8 @@ export function registerAiHandlers({
   getMainWindow,
   getProject,
   queueWorkItemForHarness,
-  notifyHarnessState
+  notifyHarnessState,
+  readCommitsNotInCheckout
 }: AiHandlerDependencies): void {
   let aiServiceInstance: import('../services/ai-service').AIService | null = null
   const getAiService = async () => {
@@ -67,7 +70,8 @@ export function registerAiHandlers({
             .listWorkItems(projectId)
             .map((item) => ({ title: item.title, status: item.status }))
         }),
-        () => libraryService
+        () => libraryService,
+        readCommitsNotInCheckout
       )
     }
     return aiServiceInstance

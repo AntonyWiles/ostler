@@ -295,7 +295,9 @@ function registerHandlers(): void {
     getMainWindow: () => mainWindow,
     getProject,
     queueWorkItemForHarness,
-    notifyHarnessState
+    notifyHarnessState,
+    readCommitsNotInCheckout: (projectId) =>
+      harnessService.unexportedControlCommits(getProject(projectId))
   })
 
   registerPlanningHandlers({

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import {
   HarnessControlExport,
+  HarnessControlExportMerge,
   HarnessProjectState,
   HumanControlReconciliation,
   NexusWorkspaceComparison
@@ -40,6 +41,38 @@ export function WorkspaceBoundarySection({
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
   const [controlExport, setControlExport] = useState<HarnessControlExport | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
+  const [exportMerge, setExportMerge] = useState<HarnessControlExportMerge | null>(null)
+  const waitingCommits = workspaceComparison?.humanControlAhead ?? 0
+
+  /**
+   * The other half of export, for people who would rather not type Git: merges
+   * the exported branch into the branch it was measured against. It writes to
+   * their checked-out branch, so it asks first, and the main process refuses a
+   * dirty checkout and aborts a conflicting merge instead of leaving markers.
+   */
+  const mergeExport = async () => {
+    if (!controlExport) return
+    if (
+      !confirm(
+        `Merge ${controlExport.branchName} into ${controlExport.humanBranch}? This adds ${controlExport.ahead} commit${controlExport.ahead === 1 ? '' : 's'} of agent work to your checked-out branch. Nothing is pushed.`
+      )
+    )
+      return
+    setHarnessError(null)
+    setExportBusy(true)
+    try {
+      const result = await window.nexusAPI.mergeHarnessExportIntoCheckout(
+        harnessState.projectId,
+        controlExport.branchName,
+        controlExport.humanBranch
+      )
+      if (!result.ok) return setHarnessError(result.error)
+      setExportMerge(result.value)
+      await refreshWorkspaceComparison()
+    } finally {
+      setExportBusy(false)
+    }
+  }
 
   /**
    * Copies the agent work into the human's checkout as a branch. Nexus never
@@ -53,6 +86,7 @@ export function WorkspaceBoundarySection({
       const result = await window.nexusAPI.exportHarnessControlToCheckout(harnessState.projectId)
       if (!result.ok) return setHarnessError(result.error)
       setControlExport(result.value)
+      setExportMerge(null)
       await refreshWorkspaceComparison()
     } finally {
       setExportBusy(false)
@@ -132,7 +166,10 @@ export function WorkspaceBoundarySection({
         className="nexus-private-workspace"
         aria-label="Private Nexus workspace"
         open={
-          workspaceComparison !== null && !workspaceComparison.agentStartAllowed ? true : undefined
+          workspaceComparison !== null &&
+          (!workspaceComparison.agentStartAllowed || waitingCommits > 0)
+            ? true
+            : undefined
         }
       >
         <summary style={{ cursor: 'pointer' }}>
@@ -140,6 +177,12 @@ export function WorkspaceBoundarySection({
             <div>
               <span className="nexus-private-workspace-eyebrow">Workspace boundary</span>
               <h3>Nexus owns agent Git work</h3>
+              {waitingCommits > 0 && (
+                <span className="nexus-private-workspace-waiting">
+                  {waitingCommits} commit{waitingCommits === 1 ? '' : 's'} of agent work not in your
+                  checkout yet
+                </span>
+              )}
             </div>
             <span>
               {workspaceComparison?.available
@@ -313,7 +356,13 @@ export function WorkspaceBoundarySection({
               <p>
                 Merged agent work lives in Nexus's private repository, not in your project folder.
                 This copies it there as a new branch — your files, your current branch, and your
-                uncommitted changes are untouched, and nothing is pushed. You merge it yourself.
+                uncommitted changes are untouched, and nothing is pushed. Then merge it yourself, or
+                let Nexus merge it for you.
+              </p>
+              <p>
+                {waitingCommits > 0
+                  ? `${waitingCommits} commit${waitingCommits === 1 ? '' : 's'} of agent work ${waitingCommits === 1 ? 'is' : 'are'} not in your checkout yet.`
+                  : 'Your checkout already has all the agent work Nexus holds.'}
               </p>
             </div>
             <button
@@ -345,6 +394,22 @@ ${controlExport.mergeCommand}`
                 >
                   Copy commands
                 </button>
+                {exportMerge ? (
+                  <p>
+                    Merged into <code>{exportMerge.humanBranch}</code> as{' '}
+                    <code>{exportMerge.commit.slice(0, 8)}</code>. To undo it:{' '}
+                    <code>git reset --hard {exportMerge.previousCommit.slice(0, 8)}</code>
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={exportBusy}
+                    onClick={() => void mergeExport()}
+                  >
+                    Merge into {controlExport.humanBranch}…
+                  </button>
+                )}
               </div>
             )}
           </div>

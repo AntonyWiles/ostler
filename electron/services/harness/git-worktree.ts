@@ -3,6 +3,7 @@ import * as path from 'path'
 import simpleGit from 'simple-git'
 import type {
   HarnessControlExport,
+  HarnessControlExportMerge,
   HarnessMergeReviewWorkspace,
   HumanControlConflict,
   HumanControlReconciliation,
@@ -556,6 +557,64 @@ export async function exportControlToCheckout(
   }
 }
 
+/**
+ * Human-confirmed: merges a branch `exportControlToCheckout` created into the
+ * branch it was exported against, so agent work reaches the checkout without
+ * the human typing Git. This writes to the human's checked-out branch, so it
+ * keeps every rule that applies to that (see AGENTS.md): it is only ever a UI
+ * action a human confirmed, never automatic or agent-triggered; it refuses a
+ * checkout with staged or modified files, or one on a different branch; and a
+ * merge that conflicts is aborted, never left with conflict markers.
+ */
+export async function mergeExportIntoCheckout(
+  project: WatchedProject,
+  exportBranch: string,
+  expectedHumanBranch: string
+): Promise<HarnessControlExportMerge> {
+  if (!/^nexus\/export\/[\w.-]+$/.test(exportBranch)) {
+    throw new Error('Only a branch Nexus exported (nexus/export/...) can be merged this way.')
+  }
+  const humanGit = simpleGit(project.path)
+  const humanBranch = (await humanGit.branch()).current
+  if (humanBranch !== expectedHumanBranch) {
+    throw new Error(
+      `Your checkout is on "${humanBranch || 'a detached HEAD'}", not "${expectedHumanBranch}". Switch back, or merge ${exportBranch} yourself.`
+    )
+  }
+  const status = await humanGit.status()
+  // Untracked files are left out: Git itself refuses a merge that would
+  // overwrite one, so they cannot be lost, and they are rarely unrelated work.
+  const changed = status.files.filter((file) => file.index !== '?' || file.working_dir !== '?')
+  if (changed.length > 0) {
+    throw new Error(
+      `Your checkout has uncommitted changes (${changed
+        .slice(0, 5)
+        .map((file) => file.path)
+        .join(', ')}${changed.length > 5 ? ', …' : ''}). Commit or stash them, then merge.`
+    )
+  }
+  const before = (await humanGit.revparse(['HEAD'])).trim()
+  try {
+    await humanGit.merge([
+      '--no-ff',
+      exportBranch,
+      '-m',
+      `Merge Nexus agent work (${exportBranch})`
+    ])
+  } catch (error) {
+    try {
+      await humanGit.raw(['merge', '--abort'])
+    } catch {
+      // Nothing to abort: the merge refused before it started.
+    }
+    throw new Error(
+      `Merging ${exportBranch} conflicts with ${humanBranch}, so it was aborted and your checkout is unchanged. Merge it yourself to resolve the conflicts. (${boundedGitError(error)})`
+    )
+  }
+  const commit = (await humanGit.revparse(['HEAD'])).trim()
+  return { exportBranch, humanBranch, previousCommit: before, commit }
+}
+
 /** Fetches origin only into the private control repository and never pushes. */
 export async function getWorkspaceComparison(
   ctx: HarnessContext,
@@ -581,6 +640,7 @@ export async function getWorkspaceComparison(
       humanCommit: human.commit,
       humanWorkingTreeDirty: human.dirty,
       humanRelationship: human.relationship,
+      humanControlAhead: human.controlAhead,
       agentStartAllowed: human.agentStartAllowed,
       agentStartMessage: human.agentStartMessage
     }
@@ -640,6 +700,7 @@ export async function getWorkspaceComparison(
       humanCommit: human.commit,
       humanWorkingTreeDirty: human.dirty,
       humanRelationship: human.relationship,
+      humanControlAhead: human.controlAhead,
       agentStartAllowed: human.agentStartAllowed,
       agentStartMessage: human.agentStartMessage
     }
@@ -670,6 +731,7 @@ export function unavailableComparison(
     humanCommit: null,
     humanWorkingTreeDirty: false,
     humanRelationship: 'unavailable',
+    humanControlAhead: 0,
     agentStartAllowed: false,
     agentStartMessage: 'Workspace freshness could not be verified.'
   }

@@ -956,6 +956,44 @@ describe('harness-service.ts session workspaces', () => {
     expect(diff.files[0].path).toBe('src/app.ts')
   })
 
+  it('gets merged agent work into the human checkout: count, export, then a guarded merge', async () => {
+    const session = await service.startSession(project, 'Agent one', 'Implement the feature')
+    const worktreeGit = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'app.ts'), 'agent edit\n')
+    await worktreeGit.add('.')
+    await worktreeGit.commit('agent change')
+    await service.mergeSessionWorkspace(project, session.id)
+
+    expect(await service.unexportedControlCommits(project)).toBeGreaterThan(0)
+    const exported = await service.exportControlToCheckout(project)
+    expect(exported.branchName).toMatch(/^nexus\/export\//)
+    // Export alone writes a branch, never the checkout's files.
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe('original')
+
+    // A dirty checkout is refused, and nothing is merged.
+    fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'human edit in progress\n')
+    await expect(
+      service.mergeExportIntoCheckout(project, exported.branchName, exported.humanBranch)
+    ).rejects.toThrow(/uncommitted changes/)
+    await simpleGit(projectDir).checkout(['--', 'src/app.ts'])
+
+    // Only a branch Nexus exported can be merged this way.
+    await expect(
+      service.mergeExportIntoCheckout(project, 'main', exported.humanBranch)
+    ).rejects.toThrow(/nexus\/export/)
+
+    const merged = await service.mergeExportIntoCheckout(
+      project,
+      exported.branchName,
+      exported.humanBranch
+    )
+    expect(merged.humanBranch).toBe(exported.humanBranch)
+    expect(fs.readFileSync(path.join(projectDir, 'src', 'app.ts'), 'utf8').trim()).toBe(
+      'agent edit'
+    )
+    expect(await service.unexportedControlCommits(project)).toBe(0)
+  })
+
   it('merges a session workspace into private control, never the watched checkout', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
     const workspace = session.workspace!

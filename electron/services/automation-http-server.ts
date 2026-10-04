@@ -175,6 +175,23 @@ const HELP_ROUTES: HelpRoute[] = [
     response: '{ ok: true, value: HarnessSession }'
   },
   {
+    method: 'GET',
+    path: '/checkout',
+    description:
+      "Whether the human's checkout has the agent work Nexus merged: the human branch, whether it has uncommitted changes, and commitsNotInCheckout (merged agent commits the human branch does not have yet). Merged work lives in Nexus's private repository until it is exported.",
+    response:
+      '{ ok: true, value: { humanBranch, humanCommit, humanWorkingTreeDirty, humanRelationship, commitsNotInCheckout } }'
+  },
+  {
+    method: 'POST',
+    path: '/checkout/export',
+    description:
+      "Copy the merged agent work into the human's repository as a new nexus/export/<timestamp> branch. Touches no working tree, moves no HEAD, pushes nothing, and never overwrites a branch. Merging that branch into the checked-out branch is the human's decision, made in the app or with the returned mergeCommand. Fails when the checkout already has every commit.",
+    request: 'No body.',
+    response:
+      '{ ok: true, value: { branchName, commit, ahead, humanBranch, mergeCommand, diffCommand } }'
+  },
+  {
     method: 'POST',
     path: '/tasks/:taskId/hold',
     description:
@@ -713,6 +730,31 @@ export class AutomationHttpServer {
       }
       if (req.method === 'GET' && resource === 'status' && !id && !action) {
         return respondJson(res, 200, { ok: true, value: await this.getStatus(project) })
+      }
+      if (resource === 'checkout' && !action) {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        if (req.method === 'GET' && !id) {
+          const comparison = await this.harness.getWorkspaceComparison(project)
+          return respondJson(res, 200, {
+            ok: true,
+            value: {
+              humanBranch: comparison.humanBranch,
+              humanCommit: comparison.humanCommit,
+              humanWorkingTreeDirty: comparison.humanWorkingTreeDirty,
+              humanRelationship: comparison.humanRelationship,
+              commitsNotInCheckout: comparison.humanControlAhead
+            }
+          })
+        }
+        // Export writes one new branch into the human's repository and nothing
+        // else. Merging it into their checked-out branch is deliberately not
+        // offered here: that stays a human-confirmed action in the app.
+        if (req.method === 'POST' && id === 'export') {
+          const value = await this.harness.exportControlToCheckout(project)
+          this.recordMutation(project, '/checkout/export', 'automation-api checkout export')
+          this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value })
+        }
       }
       if (req.method === 'GET' && resource === 'report' && !id && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
