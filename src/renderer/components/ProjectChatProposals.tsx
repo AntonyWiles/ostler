@@ -63,7 +63,8 @@ export function ProposalCards({
     const key = keyOf(proposal)
     setState(key, 'adding')
     setErrors((previous) => {
-      const { [key]: _removed, ...rest } = previous
+      const rest = { ...previous }
+      delete rest[key]
       return rest
     })
     try {

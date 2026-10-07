@@ -18,6 +18,8 @@ const MAX_TAG_LENGTH = 32
 
 // Names Windows refuses for a file or folder regardless of extension.
 const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+// Windows also forbids the ASCII control characters U+0000-U+001F in names, so matching them is the point.
+// eslint-disable-next-line no-control-regex
 const INVALID_FOLDER_CHARS = /[<>:"/\\|?*\u0000-\u001f]/
 
 const GITIGNORE_TEMPLATES: Record<Exclude<NewProjectGitignoreTemplate, 'none'>, string> = {
