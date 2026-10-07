@@ -20,11 +20,7 @@ interface ProjectDetailHeaderProps {
  * It shares a row with the tab nav rather than adding one, since the tab row
  * was two buttons on an otherwise empty 45px band.
  */
-export function ProjectDetailHeader({
-  project,
-  gitState,
-  harnessState
-}: ProjectDetailHeaderProps) {
+export function ProjectDetailHeader({ project, gitState, harnessState }: ProjectDetailHeaderProps) {
   const tree = gitState?.workingTreeStatus
   const dirty = tree ? tree.modified + tree.untracked + tree.staged + tree.conflicted : 0
   const activeSessions = harnessState?.activeSessions.length ?? 0

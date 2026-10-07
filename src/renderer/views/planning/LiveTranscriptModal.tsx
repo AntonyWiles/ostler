@@ -90,7 +90,6 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
     return () => clearInterval(interval)
   }, [projectId, session.id, liveStreaming, session.status])
 
-
   const filteredEntries = entries.filter((entry) => {
     if (filterRole === 'all') return true
     return entry.role === filterRole

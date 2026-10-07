@@ -282,7 +282,8 @@ export class ProjectScaffoldService {
         return
       }
       for (const file of createdFiles) fs.rmSync(path.join(projectPath, file), { force: true })
-      if (gitInitialized) fs.rmSync(path.join(projectPath, '.git'), { recursive: true, force: true })
+      if (gitInitialized)
+        fs.rmSync(path.join(projectPath, '.git'), { recursive: true, force: true })
     } catch {
       // Best effort: the original error is the one worth reporting.
     }

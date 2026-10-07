@@ -22,7 +22,8 @@ function statePath(): string {
 function isVisible(bounds: Rectangle): boolean {
   return screen.getAllDisplays().some(({ workArea }) => {
     const overlapX =
-      Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x)
+      Math.min(bounds.x + bounds.width, workArea.x + workArea.width) -
+      Math.max(bounds.x, workArea.x)
     const titleBarOnScreen = bounds.y >= workArea.y && bounds.y < workArea.y + workArea.height
     return overlapX >= 100 && titleBarOnScreen
   })

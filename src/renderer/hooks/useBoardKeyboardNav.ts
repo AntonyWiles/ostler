@@ -61,7 +61,8 @@ export function useBoardKeyboardNav({
 
       const { columns: cols, onOpen: open, onMove: move } = stateRef.current
       const key = event.key
-      const vertical = key === 'j' || key === 'ArrowDown' ? 1 : key === 'k' || key === 'ArrowUp' ? -1 : 0
+      const vertical =
+        key === 'j' || key === 'ArrowDown' ? 1 : key === 'k' || key === 'ArrowUp' ? -1 : 0
       const horizontal =
         key === 'l' || key === 'ArrowRight' ? 1 : key === 'h' || key === 'ArrowLeft' ? -1 : 0
       if (!vertical && !horizontal && key !== 'Enter' && key !== 'Escape') return

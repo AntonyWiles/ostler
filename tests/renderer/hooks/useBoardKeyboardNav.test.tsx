@@ -11,7 +11,10 @@ function item(id: string, status: PlanningWorkItemStatus): PlanningWorkItem {
 /** backlog: a1 a2 a3 | ready: b1 | active: (empty) | blocked: c1 c2 */
 function columns(): BoardColumn[] {
   return [
-    { status: 'backlog', items: [item('a1', 'backlog'), item('a2', 'backlog'), item('a3', 'backlog')] },
+    {
+      status: 'backlog',
+      items: [item('a1', 'backlog'), item('a2', 'backlog'), item('a3', 'backlog')]
+    },
     { status: 'ready', items: [item('b1', 'ready')] },
     { status: 'active', items: [] },
     { status: 'blocked', items: [item('c1', 'blocked'), item('c2', 'blocked')] }

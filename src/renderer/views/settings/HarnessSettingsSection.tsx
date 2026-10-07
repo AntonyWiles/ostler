@@ -291,12 +291,12 @@ export function HarnessSettingsSection({
 
         <p className="nexus-project-detail-harness-help" style={{ margin: '0 0 12px' }}>
           <strong>Queue Ready work automatically</strong> hands every Ready item to the queue as
-          soon as it is ready, including work whose dependencies are still open — that work waits
-          in the queue and starts on its own, so nobody has to come back to the board.{' '}
+          soon as it is ready, including work whose dependencies are still open — that work waits in
+          the queue and starts on its own, so nobody has to come back to the board.{' '}
           <strong>Close sessions with no changes</strong> clears a finished session that committed
-          nothing: no code is merged and your checkout is untouched, but the workspace slot is
-          freed and the task settles complete so dependent work can move. Sessions with real
-          commits always wait for you.
+          nothing: no code is merged and your checkout is untouched, but the workspace slot is freed
+          and the task settles complete so dependent work can move. Sessions with real commits
+          always wait for you.
         </p>
 
         <p className="nexus-project-detail-harness-help" style={{ margin: '0 0 12px' }}>

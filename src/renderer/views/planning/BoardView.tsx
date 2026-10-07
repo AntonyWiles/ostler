@@ -250,93 +250,93 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           {selectedIds.length > 0 && (
             <>
               <strong>{selectedIds.length} selected</strong>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setSelectedIds([])}
-            >
-              Clear selection
-            </button>
-            <select
-              aria-label="Bulk action"
-              value={bulkAction}
-              onChange={(event) => {
-                setBulkAction(event.target.value)
-                setBulkValue('')
-              }}
-            >
-              <option value="">Bulk action...</option>
-              <option value="milestone">Change milestone</option>
-              <option value="priority">Change priority</option>
-              <option value="add-label">Add label</option>
-              <option value="remove-label">Remove label</option>
-            </select>
-            {bulkAction === 'milestone' && (
-              <select
-                aria-label="Bulk milestone"
-                value={bulkValue}
-                onChange={(event) => setBulkValue(event.target.value)}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setSelectedIds([])}
               >
-                <option value="">Choose milestone...</option>
-                <option value="none">No milestone</option>
-                {ws.milestones.map((milestone) => (
-                  <option key={milestone.id} value={milestone.id}>
-                    {milestone.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            {bulkAction === 'priority' && (
+                Clear selection
+              </button>
               <select
-                aria-label="Bulk priority"
-                value={bulkValue}
-                onChange={(event) => setBulkValue(event.target.value)}
+                aria-label="Bulk action"
+                value={bulkAction}
+                onChange={(event) => {
+                  setBulkAction(event.target.value)
+                  setBulkValue('')
+                }}
               >
-                <option value="">Choose priority...</option>
-                {['critical', 'high', 'medium', 'low'].map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority}
-                  </option>
-                ))}
+                <option value="">Bulk action...</option>
+                <option value="milestone">Change milestone</option>
+                <option value="priority">Change priority</option>
+                <option value="add-label">Add label</option>
+                <option value="remove-label">Remove label</option>
               </select>
-            )}
-            {(bulkAction === 'add-label' || bulkAction === 'remove-label') && (
-              <input
-                aria-label="Bulk label"
-                placeholder="Label"
-                value={bulkValue}
-                onChange={(event) => setBulkValue(event.target.value)}
-              />
-            )}
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!bulkAction || !bulkValue || ws.busy}
-              onClick={() => void applyBulk()}
-            >
-              Apply
-            </button>
-            {promotableSelectionIds.length > 0 && (
+              {bulkAction === 'milestone' && (
+                <select
+                  aria-label="Bulk milestone"
+                  value={bulkValue}
+                  onChange={(event) => setBulkValue(event.target.value)}
+                >
+                  <option value="">Choose milestone...</option>
+                  <option value="none">No milestone</option>
+                  {ws.milestones.map((milestone) => (
+                    <option key={milestone.id} value={milestone.id}>
+                      {milestone.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {bulkAction === 'priority' && (
+                <select
+                  aria-label="Bulk priority"
+                  value={bulkValue}
+                  onChange={(event) => setBulkValue(event.target.value)}
+                >
+                  <option value="">Choose priority...</option>
+                  {['critical', 'high', 'medium', 'low'].map((priority) => (
+                    <option key={priority} value={priority}>
+                      {priority}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(bulkAction === 'add-label' || bulkAction === 'remove-label') && (
+                <input
+                  aria-label="Bulk label"
+                  placeholder="Label"
+                  value={bulkValue}
+                  onChange={(event) => setBulkValue(event.target.value)}
+                />
+              )}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                disabled={ws.busy}
-                title="Move every selected Backlog item to Ready. Auto-queue, or the Queue button, then orders them dependencies first."
-                onClick={() => void promoteSelection()}
+                disabled={!bulkAction || !bulkValue || ws.busy}
+                onClick={() => void applyBulk()}
               >
-                Move {promotableSelectionIds.length} to Ready
+                Apply
               </button>
-            )}
-            {queueableSelectionCount > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={ws.busy}
-                title="Queue every selected Ready item, dependencies first. Work that is not runnable yet waits in the queue and starts on its own."
-                onClick={() => void queueSelection()}
-              >
-                Queue {queueableSelectionCount} for agents
-              </button>
+              {promotableSelectionIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={ws.busy}
+                  title="Move every selected Backlog item to Ready. Auto-queue, or the Queue button, then orders them dependencies first."
+                  onClick={() => void promoteSelection()}
+                >
+                  Move {promotableSelectionIds.length} to Ready
+                </button>
+              )}
+              {queueableSelectionCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={ws.busy}
+                  title="Queue every selected Ready item, dependencies first. Work that is not runnable yet waits in the queue and starts on its own."
+                  onClick={() => void queueSelection()}
+                >
+                  Queue {queueableSelectionCount} for agents
+                </button>
               )}
             </>
           )}
@@ -420,7 +420,9 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
           >
             <input
               autoFocus
-              aria-label={presetNaming === 'save' ? 'Name this filter preset' : 'Rename filter preset'}
+              aria-label={
+                presetNaming === 'save' ? 'Name this filter preset' : 'Rename filter preset'
+              }
               placeholder={presetNaming === 'save' ? 'Preset name' : 'New name'}
               value={presetName}
               maxLength={80}

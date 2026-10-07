@@ -352,7 +352,9 @@ export function NewProjectWizard({
               .gitignore
               <select
                 value={gitignore}
-                onChange={(event) => setGitignore(event.target.value as NewProjectGitignoreTemplate)}
+                onChange={(event) =>
+                  setGitignore(event.target.value as NewProjectGitignoreTemplate)
+                }
               >
                 {GITIGNORE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>

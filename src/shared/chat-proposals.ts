@@ -153,7 +153,9 @@ export function stripProposalBlocks(content: string): string {
     .trimEnd()
 }
 
-export function toGoalInput(proposal: Extract<ChatProposal, { type: 'goal' }>): CreatePlanningGoalInput {
+export function toGoalInput(
+  proposal: Extract<ChatProposal, { type: 'goal' }>
+): CreatePlanningGoalInput {
   return { title: proposal.title, outcome: proposal.outcome }
 }
 

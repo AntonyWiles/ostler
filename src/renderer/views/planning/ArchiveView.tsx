@@ -83,7 +83,10 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
     )
 
   return (
-    <section className="nexus-planning-decisions" aria-label={mode === 'archive' ? 'Archive' : 'Recycle bin'}>
+    <section
+      className="nexus-planning-decisions"
+      aria-label={mode === 'archive' ? 'Archive' : 'Recycle bin'}
+    >
       <header className="nexus-planning-decisions-header">
         <div>
           <h2>{mode === 'archive' ? 'Archive' : 'Recycle bin'}</h2>

@@ -346,8 +346,8 @@ Execution records stay in history and linked project work returns to Ready, so e
             const linkedMilestone = linkedWork
               ? planningMilestones.find((milestone) => milestone.id === linkedWork.milestoneId)
               : null
-            const session = [...harnessState.activeSessions, ...reviewSessions].find(
-              (candidate) => sessionOwnsTask(candidate, task)
+            const session = [...harnessState.activeSessions, ...reviewSessions].find((candidate) =>
+              sessionOwnsTask(candidate, task)
             )
             const queuePosition = runnableHarnessTasks.findIndex(
               (candidate) => candidate.id === task.id

@@ -43,12 +43,7 @@ function InlineEditor({
     >
       <label>
         {nameLabel}
-        <input
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          required
-        />
+        <input autoFocus value={name} onChange={(event) => setName(event.target.value)} required />
       </label>
       <label>
         Outcome
@@ -122,9 +117,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const milestones = ws.milestones.filter((milestone) => milestone.status !== 'archived')
   const archivedGoals = ws.goals.filter((goal) => goal.status === 'archived')
   const splitJobs = useActiveSplitJobs(goals)
-  const archivedMilestones = ws.milestones.filter(
-    (milestone) => milestone.status === 'archived'
-  )
+  const archivedMilestones = ws.milestones.filter((milestone) => milestone.status === 'archived')
 
   // Archiving hides the record from this panel, so say where it went before
   // it disappears rather than leaving someone hunting for it.

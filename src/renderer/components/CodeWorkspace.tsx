@@ -154,7 +154,6 @@ export function CodeWorkspace({
     []
   )
 
-
   const openFile = async (relativePath: string) => {
     if (!rootPath) return
     setFileError(null)

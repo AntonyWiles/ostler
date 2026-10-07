@@ -507,9 +507,9 @@ describe('PlanningService', () => {
     // Depending on its own parent is not: a parent with children is never
     // dispatched directly, so it can never reach done and the subtask would wait
     // on it forever.
-    expect(() =>
-      service.updateWorkItem(sibling1.id, { dependencyIds: [parent.id] })
-    ).toThrow('cannot depend on its own parent')
+    expect(() => service.updateWorkItem(sibling1.id, { dependencyIds: [parent.id] })).toThrow(
+      'cannot depend on its own parent'
+    )
 
     // Depending on a different phase's task or an unrelated top-level task is rejected.
     expect(() =>
