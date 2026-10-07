@@ -101,6 +101,15 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
     const item = ws.workItems.find((candidate) => candidate.id === id)
     return item ? item.status === 'ready' && !item.linkedHarnessTaskId : false
   }).length
+  // Backlog items without a harness task; linked ones move through their task.
+  const promotableSelectionIds = selectedIds.filter((id) => {
+    const item = ws.workItems.find((candidate) => candidate.id === id)
+    return item ? item.status === 'backlog' && !item.linkedHarnessTaskId : false
+  })
+  const promoteSelection = async () => {
+    await ws.bulkUpdateWorkItems(promotableSelectionIds, { status: 'ready' })
+    setSelectedIds([])
+  }
   const queueSelection = async () => {
     const result = await ws.queueWorkItems(selectedIds)
     if (result) setSelectedIds([])
@@ -307,6 +316,17 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             >
               Apply
             </button>
+            {promotableSelectionIds.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={ws.busy}
+                title="Move every selected Backlog item to Ready. Auto-queue, or the Queue button, then orders them dependencies first."
+                onClick={() => void promoteSelection()}
+              >
+                Move {promotableSelectionIds.length} to Ready
+              </button>
+            )}
             {queueableSelectionCount > 0 && (
               <button
                 type="button"

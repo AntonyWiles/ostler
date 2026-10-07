@@ -1040,7 +1040,12 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const bulkUpdateWorkItems = async (
     itemIds: string[],
     updates:
-      | { milestoneId?: string | null; priority?: PlanningPriority; labels?: string[] }
+      | {
+          milestoneId?: string | null
+          priority?: PlanningPriority
+          labels?: string[]
+          status?: PlanningWorkItemStatus
+        }
       | ((item: PlanningWorkItem) => {
           milestoneId?: string | null
           priority?: PlanningPriority
