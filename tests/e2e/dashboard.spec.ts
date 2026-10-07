@@ -93,26 +93,27 @@ test.afterEach(async () => {
   projectDir = null
 })
 
-test('opens the dashboard and navigates to AI settings', async () => {
+test('opens on Planning and navigates to AI settings', async () => {
   await launchApp()
-  await expect(window.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  // Planning is the home screen; with no project yet it asks for one.
   await expect(
-    window.getByText('No projects monitored yet. Add one from the Settings.')
+    window.getByRole('heading', { name: 'Add a project to begin planning' })
   ).toBeVisible()
 
   await window.getByRole('link', { name: 'Settings' }).click()
   await expect(window.getByRole('heading', { name: 'Settings' })).toBeVisible()
 
-  await window.getByRole('button', { name: 'Ai' }).click()
+  await window.getByRole('button', { name: 'Ai', exact: true }).click()
   await expect(window.getByRole('heading', { name: 'AI Provider Settings' })).toBeVisible()
 })
 
 test('offers model presets and saves the selected model', async () => {
   await launchApp()
   await window.getByRole('link', { name: 'Settings' }).click()
-  await window.getByRole('button', { name: 'Ai' }).click()
+  await window.getByRole('button', { name: 'Ai', exact: true }).click()
 
-  const modelSelect = window.getByLabel('Model')
+  // Exact: "Model can read images" is a second control whose label starts the same way.
+  const modelSelect = window.getByLabel('Model', { exact: true })
   await expect(modelSelect.locator('option')).toContainText(['GPT-4o', 'GPT-4.1 mini'])
   await modelSelect.selectOption('gpt-4.1-mini')
 
@@ -1018,7 +1019,7 @@ test('adds a selected project to the shared dashboard state', async () => {
 test('preserves the API key while changing another AI setting', async () => {
   await launchApp()
   await window.getByRole('link', { name: 'Settings' }).click()
-  await window.getByRole('button', { name: 'Ai' }).click()
+  await window.getByRole('button', { name: 'Ai', exact: true }).click()
 
   const readApiKey = () =>
     window.evaluate(async () => {
