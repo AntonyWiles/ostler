@@ -754,3 +754,14 @@ input:checked + .nexus-settings-slider:before {
 .nexus-settings-backups-table .nexus-settings-btn-danger {
   padding: var(--control-pad-y) var(--control-pad-x);
 }
+
+.nexus-settings-key-saved,
+.nexus-settings-password-input {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.nexus-settings-password-input input {
+  flex: 1;
+}

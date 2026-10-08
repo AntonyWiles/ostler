@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { AIProjectBrief, GitCommit, GitProjectState, WatchedProject } from '@shared/nexus-api'
+import { AIProjectBrief, GitCommit, GitProjectState, RendererProject } from '@shared/nexus-api'
 import { ProjectNotesChat } from '../../components/ProjectNotesChat'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
@@ -242,7 +242,7 @@ export function OverviewRightColumn({
   project,
   refreshProjects
 }: {
-  project: WatchedProject
+  project: RendererProject
   refreshProjects: () => void
 }) {
   return (

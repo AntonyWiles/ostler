@@ -39,6 +39,7 @@ import { isWatchedProject, isWithinRoot } from '../paths'
 import { NotificationService } from '../services/notification-service'
 import { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { registerSystemHandlers } from '../ipc/system-handlers'
+import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
 import { registerCodeWorkspaceHandlers } from '../ipc/code-workspace-handlers'
 import { registerProjectHandlers } from '../ipc/project-handlers'
@@ -270,6 +271,7 @@ function registerHandlers(): void {
   })
 
   registerSystemHandlers({ configStore, database })
+  registerAgentPromptHandlers({ configStore, harnessService, getProject })
   registerBackupHandlers({ backupService })
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,

@@ -4,7 +4,7 @@ import type {
   NewProjectGitignoreTemplate,
   NewProjectLocationCheck,
   NewProjectResult,
-  WatchedProject
+  RendererProject
 } from '@shared/nexus-api'
 import { ModalBackdrop } from './ModalBackdrop'
 import './NewProjectWizard.css'
@@ -51,9 +51,9 @@ export function NewProjectWizard({
 }: {
   onClose: () => void
   /** Called once the project is registered, while the success step is showing. */
-  onCreated: (project: WatchedProject) => void | Promise<void>
+  onCreated: (project: RendererProject) => void | Promise<void>
   /** The success step's primary action. */
-  onOpen: (project: WatchedProject) => void
+  onOpen: (project: RendererProject) => void
 }) {
   const [step, setStep] = useState<Step>('location')
   const [defaults, setDefaults] = useState<NewProjectDefaults | null>(null)

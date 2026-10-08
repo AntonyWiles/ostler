@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
-  WatchedProject,
+  RendererProject,
   GitProjectState,
   HarnessReport,
   HarnessProjectState,
@@ -16,7 +16,7 @@ export function useProjectDetailData(id: string | undefined) {
   const { projects, refreshProjects, loading: projectsLoading } = useNexus()
   const workspace = useWorkspaceComparison(id)
 
-  const [project, setProject] = useState<WatchedProject | null>(null)
+  const [project, setProject] = useState<RendererProject | null>(null)
   const [gitState, setGitState] = useState<GitProjectState | null>(null)
   const [recentCommits, setRecentCommits] = useState<GitCommit[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)

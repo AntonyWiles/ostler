@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildAutomationConnectionText,
+  buildAutomationTaskPrompt,
+  buildHarnessConnectionText,
+  buildHarnessSessionPrompt,
+  maskSecret,
+  maskSecrets
+} from '../../src/shared/agent-prompts'
+
+describe('agent prompts', () => {
+  it('masks every occurrence of every secret, keeping the last four characters', () => {
+    expect(maskSecret('abcdefgh1234')).toBe('••••1234')
+    expect(maskSecrets('a TOKEN-9999 b TOKEN-9999', ['TOKEN-9999', undefined, ''])).toBe(
+      'a ••••9999 b ••••9999'
+    )
+  })
+
+  it('builds a session prompt that carries the session token for the agent', () => {
+    const prompt = buildHarnessSessionPrompt(
+      4100,
+      'p1',
+      { id: 's1', token: 'session-token-abcd', workspace: null },
+      { title: 'Do it', details: null }
+    )
+    expect(prompt).toContain('Bearer session-token-abcd')
+    expect(prompt).toContain('http://127.0.0.1:4100/harness/p1/help')
+    expect(maskSecrets(prompt, ['session-token-abcd'])).not.toContain('session-token-abcd')
+  })
+
+  it('builds the connection texts', () => {
+    expect(buildAutomationConnectionText(8935, 'p1', 'automation-secret')).toBe(
+      [
+        'Base URL: http://127.0.0.1:8935/automation/p1',
+        'Project ID: p1',
+        'Authorization: Bearer automation-secret',
+        '',
+        'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
+      ].join('\n')
+    )
+    expect(buildHarnessConnectionText(4100, 'p1', 'shared')).toContain('Bearer shared')
+  })
+
+  it('fills every placeholder of the automation task prompt', () => {
+    const prompt = buildAutomationTaskPrompt(8935, 'p1', 'automation-secret', 'Add a goal')
+    expect(prompt).not.toContain('{{')
+    expect(prompt).toContain('Call GET http://127.0.0.1:8935/automation/p1/help first')
+    expect(prompt).toContain('Bearer automation-secret')
+    expect(prompt.endsWith('Add a goal')).toBe(true)
+  })
+})

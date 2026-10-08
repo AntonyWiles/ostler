@@ -4,7 +4,7 @@ import type {
   ProjectRemovalArchive,
   ProjectRemovalInventory,
   ProjectRemovalPurge,
-  WatchedProject
+  RendererProject
 } from '@shared/nexus-api'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { formatBytes } from '../../utils/format'
@@ -34,7 +34,7 @@ export function ProjectRemovalWizard({
   onClose,
   onRemoved
 }: {
-  project: WatchedProject
+  project: RendererProject
   onClose: () => void
   onRemoved: (purge: ProjectRemovalPurge) => void
 }) {

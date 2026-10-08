@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import type { NexusConfig } from '@shared/nexus-api'
+import type { RendererConfig } from '@shared/nexus-api'
 
 /**
  * Determines whether a keydown event on an AI chat textarea should send the
@@ -8,7 +8,7 @@ import type { NexusConfig } from '@shared/nexus-api'
  */
 export function isChatSendShortcut(
   e: KeyboardEvent,
-  sendMessageOn: NexusConfig['ui']['sendMessageOn']
+  sendMessageOn: RendererConfig['ui']['sendMessageOn']
 ): boolean {
   if (e.key !== 'Enter' || e.shiftKey) return false
   if (sendMessageOn === 'enter') return true

@@ -311,6 +311,13 @@ export interface HarnessSession {
   attachmentFetches?: HarnessAttachmentFetch[]
 }
 
+/**
+ * A session as a start-session call returns it to the renderer: without its
+ * token. The prompt that carries the token is built and copied by main
+ * (`copyHarnessSessionPrompt`).
+ */
+export type RendererHarnessSession = Omit<HarnessSession, 'token'>
+
 /** One download of a task attachment over the harness API. */
 export interface HarnessAttachmentFetch {
   libraryItemId: string

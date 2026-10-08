@@ -1788,12 +1788,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
 
   const copyAgentHandoff = async (item: PlanningWorkItem) => {
     setError(null)
-    const result = await window.nexusAPI.getPlanningAgentHandoff(item.projectId, item.id)
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    const copied = await window.nexusAPI.copyText(result.value)
+    // Built and copied by main, which holds the token the handoff carries.
+    const copied = await window.nexusAPI.copyPlanningAgentHandoff(item.projectId, item.id)
     if (!copied.ok) {
       setError(copied.error)
       return

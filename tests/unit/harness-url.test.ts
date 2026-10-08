@@ -2,7 +2,7 @@ import {
   buildAutomationBaseUrl,
   buildHarnessBaseUrl,
   isHarnessPort
-} from '../../src/renderer/lib/harness-url'
+} from '../../src/shared/harness-url'
 
 describe('harness agent connection URLs', () => {
   it('includes the configured port in an agent-facing base URL', () => {

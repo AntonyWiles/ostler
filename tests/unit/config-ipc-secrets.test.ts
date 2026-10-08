@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import type { RendererConfig, Result } from '../../src/shared/nexus-api'
+
+const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, handler: (...args: unknown[]) => Promise<unknown>) =>
+      handlers.set(channel, handler)
+  },
+  dialog: {},
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (text: string) => Buffer.from(`enc:${text}`),
+    decryptString: (buffer: Buffer) => buffer.toString().replace(/^enc:/, '')
+  }
+}))
+
+const { ConfigStore } = await import('../../electron/config-store')
+const { registerProjectHandlers } = await import('../../electron/ipc/project-handlers')
+const { IPC_CHANNELS } = await import('../../src/shared/nexus-api')
+
+describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
+  let tempDir: string
+  let store: InstanceType<typeof ConfigStore>
+
+  const invoke = async (channel: string, ...args: unknown[]) =>
+    (await handlers.get(channel)!({}, ...args)) as Result<RendererConfig>
+
+  beforeEach(() => {
+    handlers.clear()
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-config-ipc-'))
+    store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const unused = {} as never
+    registerProjectHandlers({
+      configStore: store,
+      database: unused,
+      fileWatcher: unused,
+      gitReader: unused,
+      harnessService: unused,
+      harnessHttpServer: { start: vi.fn(), stop: vi.fn() } as never,
+      projectRemovalService: unused,
+      projectScaffoldService: unused,
+      runtimeController: { reconfigure: vi.fn(), start: vi.fn(), stop: vi.fn() } as never,
+      getMainWindow: () => null,
+      getProject: () => {
+        throw new Error('not used')
+      },
+      validateProjectRelativePath: (_project, relativePath) => relativePath
+    })
+  })
+
+  afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
+
+  it('keeps the saved key when an update has no key or an empty one', async () => {
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ai: { apiKey: 'sk-original-1234' } })
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ai: { baseUrl: 'https://example.test/v1' } })
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ai: { apiKey: '', model: 'gpt-x' } })
+
+    expect(store.get().ai.apiKey).toBe('sk-original-1234')
+    expect(store.get().ai.baseUrl).toBe('https://example.test/v1')
+    const result = await invoke(IPC_CHANNELS.GET_CONFIG)
+    expect(result.ok && result.value.ai).toMatchObject({ hasApiKey: true, apiKeyHint: '1234' })
+    expect(JSON.stringify(result)).not.toContain('sk-original-1234')
+  })
+
+  it('replaces the key when a new one is sent, and removes it on CLEAR_AI_API_KEY', async () => {
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ai: { apiKey: 'sk-original-1234' } })
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ai: { apiKey: 'sk-replaced-5678' } })
+    expect(store.get().ai.apiKey).toBe('sk-replaced-5678')
+
+    const cleared = await invoke(IPC_CHANNELS.CLEAR_AI_API_KEY)
+    expect(store.get().ai.apiKey).toBe('')
+    expect(cleared.ok && cleared.value.ai).toMatchObject({ hasApiKey: false, apiKeyHint: '' })
+  })
+
+  it('ignores projects sent through UPDATE_CONFIG, so tokens cannot be wiped', async () => {
+    const project = store.addProject(tempDir, 'Scratch')
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { projects: [], ui: { theme: 'light' } })
+    expect(store.getProjects()).toHaveLength(1)
+    expect(store.getProjects()[0].harnessToken).toBe(project.harnessToken)
+    expect(store.get().ui.theme).toBe('light')
+  })
+})

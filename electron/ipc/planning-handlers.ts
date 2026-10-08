@@ -1,4 +1,5 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
+import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AIDraftSource,
@@ -326,8 +327,9 @@ export function registerPlanningHandlers({
     }
     return { queued, skipped }
   })
+  // Built and copied here: the handoff carries the project's harness token.
   handleIpc(
-    IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF,
+    IPC_CHANNELS.COPY_PLANNING_AGENT_HANDOFF,
     async (_event, projectId: string, workItemId: string) => {
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
@@ -349,7 +351,10 @@ export function registerPlanningHandlers({
         throw new Error('The linked harness task is not available')
       if (task.status !== 'pending' || task.reservedBy || task.claimedBy)
         throw new Error('The linked task has already been assigned to an agent')
-      return formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port)
+      return copyPromptWithSecrets(
+        formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port),
+        [project.harnessToken]
+      )
     }
   )
   projectIpc(

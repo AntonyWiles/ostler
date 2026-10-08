@@ -42,3 +42,12 @@ export interface CodeCommandOutputEvent {
   data: string
   exitCode?: number
 }
+
+/** A renderer `error` or `unhandledrejection`, forwarded to main.log. */
+export interface RendererErrorReport {
+  kind: 'error' | 'unhandledrejection' | 'boundary'
+  message: string
+  stack?: string
+  /** The route the renderer was on. */
+  location?: string
+}

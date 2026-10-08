@@ -286,8 +286,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
   queuePlanningWorkItems: (projectId, workItemIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, projectId, workItemIds),
-  getPlanningAgentHandoff: (projectId, workItemId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_AGENT_HANDOFF, projectId, workItemId),
+  copyPlanningAgentHandoff: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_PLANNING_AGENT_HANDOFF, projectId, workItemId),
   breakDownPlanningGoal: (projectId, goalId, selectedItemIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL, projectId, goalId, selectedItemIds),
   approveAIPlanningDraft: (projectId, goalId, suggestions) =>
@@ -389,6 +389,17 @@ const api: NexusAPI = {
   // --- Config ---
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),
   updateConfig: (updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CONFIG, updates),
+  clearAiApiKey: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_AI_API_KEY),
+  copyHarnessSessionPrompt: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_HARNESS_SESSION_PROMPT, projectId, sessionId),
+  copyAutomationTaskPrompt: (projectId, task) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_AUTOMATION_TASK_PROMPT, projectId, task),
+  copyProjectConnection: (projectId, kind) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_PROJECT_CONNECTION, projectId, kind),
+  revealProjectToken: (projectId, kind) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REVEAL_PROJECT_TOKEN, projectId, kind),
+  logRendererError: (report) => ipcRenderer.invoke(IPC_CHANNELS.LOG_RENDERER_ERROR, report),
+  copyDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.COPY_DIAGNOSTICS),
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),

@@ -2,9 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import './SettingsView.css'
 import type {
-  WatchedProject,
-  NexusConfig,
-  NexusConfigUpdate,
+  RendererProject,
+  RendererConfig,
+  RendererConfigUpdate,
   AIProvider,
   DatabaseStats
 } from '@shared/nexus-api'
@@ -27,6 +27,7 @@ import {
   WatcherSettingsPanel
 } from './settings/SettingsPanels'
 import { BackupsSection } from './settings/BackupsSection'
+import { AiKeyField } from './settings/AiKeyField'
 import { ProjectHarnessSettings } from './settings/ProjectHarnessSettings'
 import { ModalBackdrop } from '../components/ModalBackdrop'
 
@@ -52,9 +53,9 @@ export function SettingsView() {
     const requested = searchParams.get('tab')
     return SETTINGS_TABS.includes(requested as TabId) ? (requested as TabId) : 'projects'
   })
-  const [config, setConfig] = useState<NexusConfig | null>(null)
+  const [config, setConfig] = useState<RendererConfig | null>(null)
   const [editingProject, setEditingProject] = useState<string | null>(null)
-  const [editFormData, setEditFormData] = useState<Partial<WatchedProject>>({})
+  const [editFormData, setEditFormData] = useState<Partial<RendererProject>>({})
   const [testResult, setTestResult] = useState<string | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [configNotice, setConfigNotice] = useState<string | null>(null)
@@ -90,7 +91,7 @@ export function SettingsView() {
     loadData()
   }, [loadData])
 
-  const saveConfig = (updates: NexusConfigUpdate) => {
+  const saveConfig = (updates: RendererConfigUpdate) => {
     const save = async () => {
       setConfigError(null)
       const result = await window.nexusAPI.updateConfig(updates)
@@ -158,14 +159,14 @@ export function SettingsView() {
   // Removal is a guided dialog, not a confirm() box: it has to show what
   // Nexus holds, offer the agent commits and records a way out first, and
   // only then delete. See ProjectRemovalWizard.
-  const [removingProject, setRemovingProject] = useState<WatchedProject | null>(null)
+  const [removingProject, setRemovingProject] = useState<RendererProject | null>(null)
 
-  const handleToggleProject = async (project: WatchedProject) => {
+  const handleToggleProject = async (project: RendererProject) => {
     await window.nexusAPI.updateProject(project.id, { enabled: !project.enabled })
     loadData()
   }
 
-  const startEditProject = (project: WatchedProject) => {
+  const startEditProject = (project: RendererProject) => {
     setEditingProject(project.id)
     setEditFormData({
       name: project.name,
@@ -394,7 +395,7 @@ export function SettingsView() {
                 value={config.ui?.sendMessageOn || 'ctrlEnter'}
                 onChange={(e) =>
                   void saveConfig({
-                    ui: { sendMessageOn: e.target.value as NexusConfig['ui']['sendMessageOn'] }
+                    ui: { sendMessageOn: e.target.value as RendererConfig['ui']['sendMessageOn'] }
                   })
                 }
               >
@@ -421,14 +422,12 @@ export function SettingsView() {
 
             <div className="nexus-settings-form-group">
               <label>API Key</label>
-              <div className="nexus-settings-password-input">
-                <input
-                  type="password"
-                  value={config.ai?.apiKey || ''}
-                  onChange={(e) => void saveConfig({ ai: { apiKey: e.target.value } })}
-                  placeholder="Stored securely, or use NEXUS_AI_API_KEY for dev"
-                />
-              </div>
+              <AiKeyField
+                ai={config.ai}
+                saveConfig={saveConfig}
+                onCleared={setConfig}
+                setError={setConfigError}
+              />
               <p className="nexus-settings-help-text">
                 Development override: set <code>NEXUS_AI_API_KEY</code> before launching Nexus. It
                 is used in memory and never written to config.json.

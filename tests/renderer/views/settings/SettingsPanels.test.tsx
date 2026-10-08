@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG } from '@shared/nexus-api'
+import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
 import {
   HarnessSettingsPanel,
   NotificationSettingsPanel
@@ -30,8 +30,8 @@ describe('extracted settings panels', () => {
     render(
       <NotificationSettingsPanel
         config={{
-          ...DEFAULT_CONFIG,
-          notifications: { ...DEFAULT_CONFIG.notifications, enabled: false }
+          ...RENDERER_DEFAULT_CONFIG,
+          notifications: { ...RENDERER_DEFAULT_CONFIG.notifications, enabled: false }
         }}
         saveConfig={saveConfig}
       />
@@ -44,7 +44,7 @@ describe('extracted settings panels', () => {
 
   it('keeps harness controls accessible and saves numeric range values', () => {
     const saveConfig = vi.fn().mockResolvedValue(undefined)
-    render(<HarnessSettingsPanel config={DEFAULT_CONFIG} saveConfig={saveConfig} />)
+    render(<HarnessSettingsPanel config={RENDERER_DEFAULT_CONFIG} saveConfig={saveConfig} />)
 
     fireEvent.change(screen.getByRole('slider', { name: /State Poll Interval/ }), {
       target: { value: '12000' }

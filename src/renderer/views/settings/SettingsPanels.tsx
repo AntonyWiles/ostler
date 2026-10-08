@@ -1,11 +1,11 @@
-import type { DatabaseStats, NexusConfig, NexusConfigUpdate } from '@shared/nexus-api'
+import type { DatabaseStats, RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
 
-type SaveConfig = (updates: NexusConfigUpdate) => Promise<void>
+type SaveConfig = (updates: RendererConfigUpdate) => Promise<void>
 
 export interface ConfigPanelProps {
-  config: NexusConfig
+  config: RendererConfig
   saveConfig: SaveConfig
 }
 

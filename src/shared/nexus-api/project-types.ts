@@ -23,6 +23,24 @@ export interface WatchedProject {
   autoDispatch?: ProjectAutoDispatchConfig
 }
 
+/**
+ * A project as the renderer sees it: no tokens. The harness and automation
+ * tokens stay in the main process (built by `toRendererProject`), which
+ * builds every prompt that carries one; a screen that must show a token asks
+ * for it with `revealProjectToken`.
+ */
+export type RendererProject = Omit<WatchedProject, 'harnessToken' | 'automationToken'> & {
+  hasAutomationToken: boolean
+}
+
+/** What the renderer may change on a project: never its id or tokens. */
+export type RendererProjectUpdate = Partial<
+  Omit<WatchedProject, 'id' | 'harnessToken' | 'automationToken'>
+>
+
+/** Which of a project's two tokens a reveal or copy call means. */
+export type ProjectTokenKind = 'harness' | 'automation'
+
 export type HarnessCommitRuleKind =
   'forbid-path' | 'require-path' | 'forbid-content' | 'require-content'
 
@@ -150,8 +168,8 @@ export interface NewProjectLocationCheck {
   problem: string | null
 }
 
-export interface NewProjectResult {
-  project: WatchedProject
+export interface NewProjectResult<TProject = RendererProject> {
+  project: TProject
   createdFiles: string[]
   gitInitialized: boolean
   committed: boolean

@@ -4,14 +4,15 @@ import {
   HarnessProjectState,
   HarnessReport,
   normalizeHarnessCommitRules,
-  WatchedProject
+  ProjectTokenKind,
+  RendererProject
 } from '@shared/nexus-api'
-import { buildAutomationBaseUrl, buildHarnessBaseUrl, isHarnessPort } from '../../lib/harness-url'
+import { isHarnessPort } from '@shared/harness-url'
 
 interface HarnessSettingsSectionProps {
   id: string
-  project: WatchedProject
-  setProject: React.Dispatch<React.SetStateAction<WatchedProject | null>>
+  project: RendererProject
+  setProject: React.Dispatch<React.SetStateAction<RendererProject | null>>
   refreshProjects: () => void
   harnessState: HarnessProjectState
   harnessReport: HarnessReport | null
@@ -36,10 +37,8 @@ export function HarnessSettingsSection({
   runHarnessAction
 }: HarnessSettingsSectionProps) {
   const [snapshotPath, setSnapshotPath] = useState('')
-  const [tokenCopied, setTokenCopied] = useState(false)
   const [commitRulesDraft, setCommitRulesDraft] = useState('[]')
   const [commitRulesDirty, setCommitRulesDirty] = useState(false)
-  const [automationCopied, setAutomationCopied] = useState(false)
   const [automationPort, setAutomationPort] = useState<number | null>(null)
 
   const [autoDispatchEnabled, setAutoDispatchEnabled] = useState(false)
@@ -416,33 +415,16 @@ export function HarnessSettingsSection({
           Generate this broader loopback credential only when you explicitly choose to enable
           conversational planning automation.
         </p>
-        {project.automationToken ? (
+        {project.hasAutomationToken ? (
           <div className="nexus-harness-connect">
-            <code className="nexus-harness-token">{project.automationToken}</code>
-            <button
-              type="button"
-              disabled={harnessBusy || !isHarnessPort(automationPort)}
-              title="Copies the base URL, project id, and bearer token needed to call the automation API"
-              onClick={async () => {
-                if (!isHarnessPort(automationPort)) return
-                const r = await window.nexusAPI.copyText(
-                  [
-                    `Base URL: ${buildAutomationBaseUrl(automationPort, project.id)}`,
-                    `Project ID: ${project.id}`,
-                    `Authorization: Bearer ${project.automationToken}`,
-                    '',
-                    'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
-                  ].join('\n')
-                )
-                if (!r.ok) setHarnessError(r.error)
-                else {
-                  setAutomationCopied(true)
-                  setTimeout(() => setAutomationCopied(false), 2000)
-                }
-              }}
-            >
-              {automationCopied ? 'Copied' : 'Copy'}
-            </button>
+            <ProjectTokenField
+              projectId={project.id}
+              kind="automation"
+              label="Automation token"
+              copyDisabled={harnessBusy || !isHarnessPort(automationPort)}
+              copyTitle="Copies the base URL, project id, and bearer token needed to call the automation API"
+              setError={setHarnessError}
+            />
             <button
               type="button"
               disabled={harnessBusy}
@@ -505,25 +487,13 @@ export function HarnessSettingsSection({
           <code>
             http://127.0.0.1:{harnessPort ?? '…'}/harness/{project.id}
           </code>
-          <code className="nexus-harness-token">{project.harnessToken}</code>
-          <button
-            type="button"
-            disabled={!isHarnessPort(harnessPort)}
-            onClick={async () => {
-              if (!isHarnessPort(harnessPort)) return
-              const copied = await window.nexusAPI.copyText(
-                `Base URL: ${buildHarnessBaseUrl(harnessPort, project.id)}\nAuthorization: Bearer ${project.harnessToken}\n\nFirst call GET /help (with the Authorization header) to see the available routes and how to use them.`
-              )
-              if (!copied.ok) {
-                setHarnessError(copied.error)
-                return
-              }
-              setTokenCopied(true)
-              setTimeout(() => setTokenCopied(false), 2000)
-            }}
-          >
-            {tokenCopied ? 'Copied' : 'Copy'}
-          </button>
+          <ProjectTokenField
+            projectId={project.id}
+            kind="harness"
+            label="Shared harness token"
+            copyDisabled={!isHarnessPort(harnessPort)}
+            setError={setHarnessError}
+          />
           <button
             type="button"
             disabled={harnessBusy}
@@ -744,6 +714,68 @@ export function HarnessSettingsSection({
           </p>
         )}
       </details>
+    </>
+  )
+}
+
+/**
+ * A project token, hidden by default. The renderer never holds it until the
+ * human presses Reveal; Copy has main build the connection text and copy it.
+ */
+function ProjectTokenField({
+  projectId,
+  kind,
+  label,
+  copyDisabled,
+  copyTitle,
+  setError
+}: {
+  projectId: string
+  kind: ProjectTokenKind
+  label: string
+  copyDisabled: boolean
+  copyTitle?: string
+  setError: (err: string | null) => void
+}) {
+  const [revealed, setRevealed] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  return (
+    <>
+      <code className="nexus-harness-token" aria-label={label}>
+        {revealed ?? '••••••••••••'}
+      </code>
+      <button
+        type="button"
+        aria-label={revealed ? `Hide ${label.toLowerCase()}` : `Reveal ${label.toLowerCase()}`}
+        onClick={async () => {
+          if (revealed) {
+            setRevealed(null)
+            return
+          }
+          const r = await window.nexusAPI.revealProjectToken(projectId, kind)
+          if (r.ok) setRevealed(r.value)
+          else setError(r.error)
+        }}
+      >
+        {revealed ? 'Hide' : 'Reveal'}
+      </button>
+      <button
+        type="button"
+        disabled={copyDisabled}
+        title={copyTitle}
+        onClick={async () => {
+          const r = await window.nexusAPI.copyProjectConnection(projectId, kind)
+          if (!r.ok) {
+            setError(r.error)
+            return
+          }
+          setCopied(true)
+          setTimeout(() => setCopied(false), 2000)
+        }}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </button>
     </>
   )
 }
