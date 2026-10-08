@@ -12,6 +12,7 @@ import { homeInboxReminders } from './0005-home-inbox-reminders'
 import { searchAndSavedViews } from './0006-search-and-saved-views'
 import { dropBoardPresets } from './0007-drop-board-presets'
 import { importBatches } from './0008-import-batches'
+import { performanceIndexes } from './0009-performance-indexes'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -25,7 +26,8 @@ export const MIGRATIONS: readonly Migration[] = [
   homeInboxReminders,
   searchAndSavedViews,
   dropBoardPresets,
-  importBatches
+  importBatches,
+  performanceIndexes
 ]
 
 /** The schema version this build writes. */
