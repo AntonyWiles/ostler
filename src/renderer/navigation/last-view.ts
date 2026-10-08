@@ -38,7 +38,24 @@ export function readLastProject(): string | null {
 export function writeLastProject(projectId: string): void {
   try {
     localStorage.setItem(LAST_PROJECT_KEY, projectId)
+    const recent = [projectId, ...readRecentProjects().filter((id) => id !== projectId)]
+    localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(recent.slice(0, MAX_RECENT_PROJECTS)))
   } catch {
     // ignore -- see readLastView
+  }
+}
+
+const RECENT_PROJECTS_KEY = 'nexus.recentProjects'
+const MAX_RECENT_PROJECTS = 10
+
+/** The projects opened most recently, most recent first: the jump list's Recent projects (P8.2). */
+export function readRecentProjects(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) ?? '[]')
+    return Array.isArray(stored)
+      ? stored.filter((id): id is string => typeof id === 'string').slice(0, MAX_RECENT_PROJECTS)
+      : []
+  } catch {
+    return []
   }
 }

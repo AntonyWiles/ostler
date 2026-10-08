@@ -7,11 +7,17 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { NewProjectWizard } from '../components/NewProjectWizard'
 import { useNexus } from '../context/NexusContext'
 import { homePath, inboxPath, projectPath, settingsPath, taskPath } from '../navigation/paths'
+import { isProjectViewId } from '../navigation/registry'
 import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
 import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
-import { HelpProvider } from '../help/HelpProvider'
+import { HelpProvider, useHelp } from '../help/HelpProvider'
+import { useImportDialog } from '../components/import/useImportDialog'
+import { useAppearance } from '../ui/theme/ThemeProvider'
+import { TitleBar, useCustomTitleBar } from './TitleBar'
+import { useWhereAmI } from './useWhereAmI'
+import { useAppCommandChannel, useAppCommands } from './app-commands'
 import './AppShell.css'
 
 /** Below this window width the sidebar collapses to icons by itself. */
@@ -131,19 +137,53 @@ function Shell() {
     'new-task': () => quickAdd.open()
   })
 
-  // A clicked notification: main says what to open (P5.6).
+  // A clicked notification, a deep link or a jump-list entry: main says what
+  // to open (P5.6, P8.2). A view must be one the registry knows.
   useEffect(
     () =>
       window.nexusAPI.onNavigate((request) => {
-        navigate(
-          request.kind === 'task' ? taskPath(request.projectId, request.taskId) : inboxPath()
-        )
+        switch (request.kind) {
+          case 'task':
+            navigate(taskPath(request.projectId, request.taskId))
+            return
+          case 'project':
+            if (isProjectViewId(request.view))
+              navigate(projectPath(request.projectId, request.view))
+            else console.warn(`Ignored a link to an unknown view: ${request.view}`)
+            return
+          case 'inbox':
+            navigate(inboxPath())
+            return
+          case 'quick-add':
+            quickAdd.open()
+            return
+        }
       }),
-    [navigate]
+    [navigate, quickAdd]
   )
+
+  // The application menu, the title bar's menu button and the tray (P8.2).
+  const help = useHelp()
+  const { setAppearance } = useAppearance()
+  const importer = useImportDialog({ onImported: () => void refreshProjects() })
+  useAppCommandChannel()
+  useAppCommands({
+    'new-project': () => setCreatingProject(true),
+    // Outside a project, the import that can make a new project.
+    import: () => importer.open({ kind: 'choose' }),
+    theme: (command) => void setAppearance({ theme: command.theme }),
+    'user-guide': () => help.openGuide(),
+    'whats-new': () => help.showWhatsNew(),
+    'report-problem': () => void help.reportProblem(),
+    'copy-diagnostics': () => void help.copyDiagnostics(),
+    about: () => help.openAbout()
+  })
+  const where = useWhereAmI()
+  const customTitleBar = useCustomTitleBar()
 
   return (
     <div className="nexus-shell">
+      {customTitleBar && <TitleBar where={where} />}
       <div className="nexus-shell-main">
         <Sidebar
           collapsed={collapsed}
@@ -165,6 +205,7 @@ function Shell() {
         onOpenChange={setPaletteOpen}
         onNewProject={() => setCreatingProject(true)}
       />
+      {importer.dialog}
       {creatingProject && (
         <NewProjectWizard
           onClose={() => setCreatingProject(false)}

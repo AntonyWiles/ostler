@@ -8,6 +8,7 @@ import './icons.css'
  * Meanings follow design-system.md ("Icons").
  */
 export {
+  Menu as AppMenu,
   BookOpen,
   Bug,
   CircleHelp,
