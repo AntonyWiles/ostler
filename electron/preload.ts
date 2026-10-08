@@ -517,6 +517,7 @@ const api: NexusAPI = {
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
+  openExternalLink: (url) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_EXTERNAL_LINK, url),
   openCheckout: (path, mode) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_CHECKOUT, path, mode),
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.COPY_TEXT, text),
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),

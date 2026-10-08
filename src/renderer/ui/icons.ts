@@ -9,6 +9,10 @@ import './icons.css'
  */
 export {
   BookOpen,
+  Bug,
+  CircleHelp,
+  Gift,
+  Keyboard,
   Code,
   Globe,
   LayoutTemplate,

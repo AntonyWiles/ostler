@@ -15,6 +15,7 @@ import { availableProjectView, projectViews, type ProjectViewId } from '../../na
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
+import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
 import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
@@ -94,6 +95,11 @@ function Workspace({
   // Without a view in the path (a bare project link, a task link): the view
   // used last for this project, or Overview the first time.
   const view: ProjectViewId = availableProjectView(routeView ?? readLastView(projectId), ctx)
+  // "Try another view" on Home's getting-started checklist (P8.1).
+  useEffect(() => {
+    if (view === 'list' || view === 'calendar' || view === 'timeline')
+      recordGettingStarted('triedView')
+  }, [view])
 
   const setView = useCallback(
     (next: ProjectViewId) => navigate(projectPath(projectId, next)),

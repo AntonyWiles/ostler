@@ -20,14 +20,14 @@ export function ImportFlow({
   target: ImportDialogTarget
   onClose: () => void
   /** After a successful import, before the project opens. */
-  onImported?: () => void
+  onImported?: (result: ImportResult) => void
 }) {
   const navigate = useNavigate()
   const { refreshProjects } = useNexus()
   const { toast } = useToast()
 
   const imported = async (result: ImportResult) => {
-    onImported?.()
+    onImported?.(result)
     await refreshProjects()
     navigate(projectPath(result.projectId, 'list'))
     const notes = [

@@ -8,6 +8,7 @@ import type { ConfigStore } from '../config-store'
 import { isWatchedProject } from '../paths'
 import type { EventDatabase } from '../services/event-database'
 import { handleIpc } from './handle-ipc'
+import { openExternalUrl } from '../app/security'
 
 export interface SystemHandlerDependencies {
   configStore: ConfigStore
@@ -25,6 +26,11 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
       throw new Error('That path is not inside one of your projects.')
     }
   }
+
+  handleIpc(IPC_CHANNELS.OPEN_EXTERNAL_LINK, async (_event, url: unknown) => {
+    if (typeof url !== 'string') throw new Error('Send a link to open')
+    await openExternalUrl(url)
+  })
 
   handleIpc(IPC_CHANNELS.OPEN_IN_EXPLORER, (_event, path: string) => {
     requireWatchedProject(path)

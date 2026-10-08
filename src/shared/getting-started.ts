@@ -12,7 +12,7 @@ export const GETTING_STARTED_STEPS = [
   { id: 'createTask', label: 'Create a task', optional: false },
   { id: 'dueDate', label: 'Give a task a due date', optional: false },
   { id: 'tryView', label: 'Try another view: List, Calendar or Timeline', optional: false },
-  { id: 'search', label: 'Find something with Ctrl+K', optional: false },
+  { id: 'search', label: 'Find something with the command palette', optional: false },
   { id: 'backups', label: 'See where your backups are', optional: false },
   { id: 'ai', label: 'Set up AI', optional: true }
 ] as const

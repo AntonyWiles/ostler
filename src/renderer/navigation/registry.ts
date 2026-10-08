@@ -1,6 +1,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import {
   Archive,
+  BookOpen,
   Bot,
   CalendarDays,
   ChartGantt,
@@ -121,6 +122,18 @@ export const GLOBAL_VIEWS = [
     placement: 'tab',
     keywords: ['queue', 'sessions', 'harness'],
     isAvailable: (ctx: ViewContext) => ctx.agents
+  },
+  {
+    // The user guide (P8.1), opened from the sidebar's Help menu and the
+    // command palette; it has no sidebar entry of its own.
+    id: 'help',
+    scope: 'global',
+    label: 'User guide',
+    icon: BookOpen,
+    order: 85,
+    placement: 'more',
+    keywords: ['help', 'documentation', 'how to', 'manual', 'guide'],
+    isAvailable: always
   },
   {
     id: 'settings',

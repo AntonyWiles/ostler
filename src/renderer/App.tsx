@@ -7,12 +7,14 @@ import { SettingsView } from './views/SettingsView'
 import { HomeView } from './views/home/HomeView'
 import { InboxView } from './views/inbox/InboxView'
 import { SearchView } from './views/search/SearchView'
+import { HelpView } from './views/help/HelpView'
 import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
 import { ConfirmProvider, ToastProvider } from './ui'
 import { FeaturesProvider } from './navigation/features'
 import { LegacyRedirect } from './navigation/LegacyRedirect'
+import { FirstRunGate } from './welcome/FirstRunGate'
 import './styles/nexus-theme.css'
 
 // The component gallery (/dev/ui) exists in development builds only: the
@@ -47,31 +49,35 @@ export function App() {
               <FeaturesProvider>
                 <PeopleProvider>
                   <MemoryRouter initialEntries={[startPath()]}>
-                    <Routes>
-                      <Route path="/" element={<AppShell />}>
-                        {/* Paths from information-architecture.md, "Routes". */}
-                        <Route path="home" element={<HomeView />} />
-                        <Route path="inbox" element={<InboxView />} />
-                        <Route path="search" element={<SearchView />} />
-                        <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
-                        <Route path="settings" element={<SettingsIndex />} />
-                        <Route path="settings/:section" element={<SettingsView />} />
-                        {UiGallery && (
-                          <Route
-                            path="dev/ui"
-                            element={
-                              <Suspense fallback={null}>
-                                <UiGallery />
-                              </Suspense>
-                            }
-                          />
-                        )}
-                        {/* `/` and the old paths, until P10.1. */}
-                        <Route index element={<LegacyRedirect />} />
-                        <Route path="project/:id" element={<LegacyRedirect />} />
-                        <Route path="*" element={<LegacyRedirect />} />
-                      </Route>
-                    </Routes>
+                    <FirstRunGate>
+                      <Routes>
+                        <Route path="/" element={<AppShell />}>
+                          {/* Paths from information-architecture.md, "Routes". */}
+                          <Route path="home" element={<HomeView />} />
+                          <Route path="inbox" element={<InboxView />} />
+                          <Route path="search" element={<SearchView />} />
+                          <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
+                          <Route path="help" element={<HelpView />} />
+                          <Route path="help/:page" element={<HelpView />} />
+                          <Route path="settings" element={<SettingsIndex />} />
+                          <Route path="settings/:section" element={<SettingsView />} />
+                          {UiGallery && (
+                            <Route
+                              path="dev/ui"
+                              element={
+                                <Suspense fallback={null}>
+                                  <UiGallery />
+                                </Suspense>
+                              }
+                            />
+                          )}
+                          {/* `/` and the old paths, until P10.1. */}
+                          <Route index element={<LegacyRedirect />} />
+                          <Route path="project/:id" element={<LegacyRedirect />} />
+                          <Route path="*" element={<LegacyRedirect />} />
+                        </Route>
+                      </Routes>
+                    </FirstRunGate>
                   </MemoryRouter>
                 </PeopleProvider>
               </FeaturesProvider>
