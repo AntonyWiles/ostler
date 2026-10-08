@@ -65,13 +65,3 @@ export function dropTaskOnDate(
     return { targetDate: date, startDate: null }
   return { targetDate: date }
 }
-
-/** The dates a patch replaces, as they were: what undo puts back. */
-export function previousTaskDates(
-  item: Pick<PlanningWorkItem, 'startDate' | 'targetDate'>,
-  patch: TaskDatePatch
-): { targetDate: string | null; startDate?: string | null } {
-  return patch.startDate === undefined
-    ? { targetDate: item.targetDate }
-    : { targetDate: item.targetDate, startDate: item.startDate }
-}

@@ -3,6 +3,7 @@ import {
   Archive,
   Bot,
   CalendarDays,
+  ChartGantt,
   FolderCode,
   House,
   Inbox,
@@ -171,6 +172,20 @@ export const PROJECT_VIEWS = [
     element: lazyView<ProjectViewProps>(
       () => import('../views/workspace/CalendarTab'),
       'CalendarTab'
+    )
+  },
+  {
+    id: 'timeline',
+    scope: 'project',
+    label: 'Timeline',
+    icon: ChartGantt,
+    order: 5,
+    placement: 'tab',
+    keywords: ['gantt', 'schedule', 'dependencies', 'plan', 'dates'],
+    isAvailable: always,
+    element: lazyView<ProjectViewProps>(
+      () => import('../views/workspace/TimelineTab'),
+      'TimelineTab'
     )
   },
   {

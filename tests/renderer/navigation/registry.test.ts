@@ -18,32 +18,52 @@ describe('navigation registry', () => {
   const cases: Array<[ViewContext, string[], string[]]> = [
     [
       { hasFolder: false, agents: false, ai: false },
-      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
       ['home', 'settings']
     ],
     [
       { hasFolder: false, agents: false, ai: true },
-      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
       ['home', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: false },
-      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
       ['home', 'agents', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: true },
-      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
       ['home', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: false },
-      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions', 'files'],
+      [
+        'overview',
+        'board',
+        'list',
+        'calendar',
+        'timeline',
+        'milestones',
+        'library',
+        'decisions',
+        'files'
+      ],
       ['home', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: true },
-      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions', 'files'],
+      [
+        'overview',
+        'board',
+        'list',
+        'calendar',
+        'timeline',
+        'milestones',
+        'library',
+        'decisions',
+        'files'
+      ],
       ['home', 'settings']
     ],
     [
@@ -53,6 +73,7 @@ describe('navigation registry', () => {
         'board',
         'list',
         'calendar',
+        'timeline',
         'milestones',
         'library',
         'decisions',
@@ -68,6 +89,7 @@ describe('navigation registry', () => {
         'board',
         'list',
         'calendar',
+        'timeline',
         'milestones',
         'library',
         'decisions',

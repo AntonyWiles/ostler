@@ -41,11 +41,22 @@ export const SHORTCUTS = [
   { id: 'select-task', keys: 'X', label: 'Select or deselect the focused task' },
   { id: 'edit-title', keys: 'E', label: 'Edit the title inline' },
   { id: 'delete-task', keys: 'Delete', label: 'Move to the recycle bin' },
-  { id: 'calendar-today', keys: 'T', label: 'Go to today (Calendar)' },
+  { id: 'calendar-today', keys: 'T', label: 'Go to today (Calendar, Timeline)' },
   {
     id: 'move-task-date',
     keys: 'Alt+Arrow keys',
-    label: 'Move the focused task a day (Left, Right) or a week (Up, Down) (Calendar)'
+    label:
+      'Move the focused task a day (Left, Right) or a week (Up, Down) (Calendar); a day (Timeline)'
+  },
+  {
+    id: 'move-task-due',
+    keys: 'Alt+Shift+Left or Right',
+    label: "Move the focused task's due date a day (Timeline)"
+  },
+  {
+    id: 'move-task-start',
+    keys: 'Alt+Ctrl+Left or Right',
+    label: "Move the focused task's start date a day (Timeline)"
   },
   { id: 'undo', keys: 'Ctrl+Z', label: 'Undo the last action, while its toast is shown' },
   { id: 'escape', keys: 'Esc', label: 'Close the top layer, then clear the selection' },
