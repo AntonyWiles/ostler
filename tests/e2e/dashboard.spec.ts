@@ -675,7 +675,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .fill('Find the failing check and report the evidence.')
   await executionQueue.getByLabel('Agent run priority').selectOption('critical')
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
-  await expect(executionQueue.getByText('Investigate deployment alert')).toBeVisible()
+  await expect(
+    executionQueue.getByText('Investigate deployment alert', { exact: true })
+  ).toBeVisible()
   await expect(
     executionQueue
       .getByRole('list', { name: 'Agent run list' })
