@@ -1762,7 +1762,11 @@ test('finds a word in a comment, a decision and a Library note from the palette 
   const decisionIndex = await page
     .getByRole('option')
     .evaluateAll((options) =>
-      options.findIndex((option) => option.getAttribute('aria-label')?.startsWith('Decision'))
+      options.findIndex((option) =>
+        (option as unknown as { getAttribute(name: string): string | null })
+          .getAttribute('aria-label')
+          ?.startsWith('Decision')
+      )
     )
   for (let step = 0; step < decisionIndex; step++) await field.press('ArrowDown')
   await field.press('Enter')
