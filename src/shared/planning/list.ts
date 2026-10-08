@@ -254,12 +254,23 @@ export function nestSubtasks(
   }
   const rows: ListTreeRow[] = []
   const seen = new Set<string>()
+  // Under a collapsed parent: kept out, all the way down.
+  const hide = (hidden: PlanningWorkItem[]) => {
+    for (const child of hidden) {
+      if (seen.has(child.id)) continue
+      seen.add(child.id)
+      hide(children.get(child.id) ?? [])
+    }
+  }
   const visit = (item: PlanningWorkItem, depth: number) => {
     if (seen.has(item.id)) return
     seen.add(item.id)
     const own = children.get(item.id) ?? []
     rows.push({ item, depth, childCount: own.length })
-    if (collapsed.has(item.id)) return
+    if (collapsed.has(item.id)) {
+      hide(own)
+      return
+    }
     for (const child of order(own)) visit(child, depth + 1)
   }
   for (const root of order(roots)) visit(root, 0)

@@ -11,7 +11,7 @@ export interface RenderPlanningWorkspaceOptions {
 }
 
 /** Every read the workspace makes on load, answering with an empty project. */
-function emptyPlanningReads(): Partial<NexusAPI> {
+export function emptyPlanningReads(): Partial<NexusAPI> {
   return {
     getPlanningGoals: async () => ({ ok: true, value: [] }),
     getPlanningMilestones: async () => ({ ok: true, value: [] }),
