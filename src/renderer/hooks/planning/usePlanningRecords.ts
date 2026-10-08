@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { assertResult } from '../../utils/unwrap-result'
+import type {
+  HarnessProjectState,
+  PlanningAggregateMetrics,
+  PlanningBlockerWithWorkItem,
+  PlanningBoardPreset,
+  PlanningDecision,
+  PlanningGoal,
+  PlanningMilestone,
+  PlanningWipLimits,
+  PlanningWorkItem,
+  ProjectStateUpdate
+} from '@shared/nexus-api'
+
+/** Pushes for the same records within this window load them once. */
+export const REFRESH_COALESCE_MS = 100
+/**
+ * A slow safety net only. Every change Nexus makes pushes an update, which
+ * reloads what it touched; this catches anything that slipped past one.
+ */
+export const PLANNING_POLL_MS = 60_000
+
+/**
+ * The harness pushed a queue holding work the Board's copy does not reflect:
+ * an item it has not loaded (queued from the automation API or another
+ * window), or one whose link changed (auto-queue). Without this the card only
+ * caught up at the next poll.
+ */
+export function harnessOutpacesBoard(
+  state: HarnessProjectState,
+  links: Map<string, string | null>
+): boolean {
+  return state.taskQueue.some(
+    (task) =>
+      (task.status === 'pending' || task.status === 'claimed') &&
+      !!task.planningWorkItemId &&
+      links.get(task.planningWorkItemId) !== task.id
+  )
+}
+
+/**
+ * Loads and refreshes everything the planning workspace reads from main:
+ * goals, milestones, work items, decisions, presets, WIP limits, metrics,
+ * the harness state, open blockers, and the library markers on cards.
+ *
+ * Refreshes are targeted: a push for another project is ignored, a push
+ * reloads only the records its field affects, pushes arriving together are
+ * coalesced into one load, and the data on screen stays there until the new
+ * data replaces it. Depends on nothing but the runner's error setter.
+ */
+export function usePlanningRecords(projectId: string, setError: (error: string | null) => void) {
+  const [goals, setGoals] = useState<PlanningGoal[]>([])
+  const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
+  const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
+  const [projectMetrics, setProjectMetrics] = useState<PlanningAggregateMetrics | null>(null)
+  /**
+   * When each work item last changed status, which is all the board actually
+   * reads: it colours a card by how long it has sat where it is.
+   */
+  const [lastStatusChangeAt, setLastStatusChangeAt] = useState<Map<string, number>>(new Map())
+  const [decisions, setDecisions] = useState<PlanningDecision[]>([])
+  const [wipLimits, setWipLimits] = useState<PlanningWipLimits>({})
+  const [boardPresets, setBoardPresets] = useState<PlanningBoardPreset[]>([])
+  const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
+  /** Open agent-reported blockers for the project, so a board card can say it. */
+  const [openBlockers, setOpenBlockers] = useState<PlanningBlockerWithWorkItem[]>([])
+  // The board's changed-source marker and, beside it, the "N attached" chip.
+  const [changedSourceWorkItemIds, setChangedSourceWorkItemIds] = useState<Set<string>>(
+    () => new Set()
+  )
+  const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
+  const [loading, setLoading] = useState(false)
+
+  /**
+   * Which project the newest load was started for, and whether one is already
+   * running. A load writes about ten pieces of state at the end, and without
+   * these a slow load for a project the user has since navigated away from
+   * would land on top of the one they are actually looking at.
+   */
+  const loadEpoch = useRef(0)
+  const inFlightProjectId = useRef<string | null>(null)
+  const loadedProjectId = useRef<string | null>(null)
+
+  /**
+   * Loads the planning records and, unless `harness` is false, the harness
+   * state with them. A `'planning'` push has nothing to say about the
+   * harness, so it skips that read.
+   */
+  const loadRecords = useCallback(
+    async ({ harness = true }: { harness?: boolean } = {}) => {
+      if (!projectId) {
+        setGoals([])
+        setMilestones([])
+        setWorkItems([])
+        setLastStatusChangeAt(new Map())
+        setProjectMetrics(null)
+        setDecisions([])
+        setWipLimits({})
+        setBoardPresets([])
+        setHarnessState(null)
+        setOpenBlockers([])
+        return
+      }
+      // Skip only a duplicate load of the same project: switching projects must
+      // always start a fresh load, and the epoch below retires the old one.
+      if (inFlightProjectId.current === projectId) return
+      inFlightProjectId.current = projectId
+      loadEpoch.current += 1
+      const epoch = loadEpoch.current
+      const isCurrent = (): boolean => epoch === loadEpoch.current
+      // Only the first load of a project is "loading". The board hides its empty
+      // column placeholders while loading, so flagging every background load made
+      // empty columns blink out and back.
+      if (loadedProjectId.current !== projectId) setLoading(true)
+      setError(null)
+      try {
+        const [
+          goalResult,
+          milestoneResult,
+          workItemResult,
+          decisionResult,
+          wipLimitResult,
+          boardPresetResult,
+          harnessResult,
+          blockerResult
+        ] = await Promise.all([
+          window.nexusAPI.getPlanningGoals(projectId),
+          window.nexusAPI.getPlanningMilestones(projectId),
+          window.nexusAPI.getPlanningWorkItems(projectId),
+          window.nexusAPI.getPlanningDecisions(projectId),
+          window.nexusAPI.getPlanningWipLimits(projectId),
+          window.nexusAPI.getPlanningBoardPresets(projectId),
+          harness ? window.nexusAPI.getHarnessState(projectId) : null,
+          window.nexusAPI.listOpenBlockers(projectId)
+        ])
+        assertResult(goalResult)
+        assertResult(milestoneResult)
+        assertResult(workItemResult)
+        assertResult(decisionResult)
+        if (!isCurrent()) return
+        setGoals(goalResult.value)
+        setMilestones(milestoneResult.value)
+        setWorkItems(workItemResult.value)
+        // One call for the whole project, not one per work item.
+        const changesResult = await window.nexusAPI.getPlanningLatestStatusChanges(projectId)
+        if (!isCurrent()) return
+        setLastStatusChangeAt(
+          changesResult.ok
+            ? new Map(Object.entries(changesResult.value).map(([id, at]) => [id, Number(at)]))
+            : new Map()
+        )
+        if (typeof window.nexusAPI.getPlanningProjectMetrics === 'function') {
+          const metricsResult = await window.nexusAPI.getPlanningProjectMetrics(projectId)
+          if (!isCurrent()) return
+          setProjectMetrics(metricsResult.ok ? metricsResult.value : null)
+        }
+        setDecisions(decisionResult.value)
+        setBoardPresets(boardPresetResult.ok ? boardPresetResult.value : [])
+        setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
+        if (harnessResult) setHarnessState(harnessResult.ok ? harnessResult.value : null)
+        setOpenBlockers(blockerResult.ok ? blockerResult.value : [])
+        loadedProjectId.current = projectId
+      } catch (loadError) {
+        if (isCurrent()) {
+          setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
+        }
+      } finally {
+        // A load that has already been superseded must not clear the flag out
+        // from under the one that replaced it.
+        if (isCurrent()) {
+          inFlightProjectId.current = null
+          setLoading(false)
+        }
+      }
+    },
+    [projectId]
+  )
+
+  /** Everything, harness included: first load, the poll, and actions that change both. */
+  const loadPlanning = useCallback(() => loadRecords(), [loadRecords])
+
+  useEffect(() => {
+    void loadPlanning()
+    const interval = setInterval(() => void loadPlanning(), PLANNING_POLL_MS)
+    return () => clearInterval(interval)
+  }, [loadPlanning])
+
+  // Read inside the push listener without resubscribing on every change.
+  const workItemLinks = useRef(new Map<string, string | null>())
+  workItemLinks.current = new Map(workItems.map((item) => [item.id, item.linkedHarnessTaskId]))
+  const loadRecordsRef = useRef(loadRecords)
+  loadRecordsRef.current = loadRecords
+
+  useEffect(() => {
+    if (!projectId) return
+    let active = true
+    const loadLibraryMarkers = () => {
+      void window.nexusAPI.listWorkItemsWithChangedSources(projectId).then((result) => {
+        if (active && result.ok) setChangedSourceWorkItemIds(new Set(result.value))
+      })
+      void window.nexusAPI.countWorkItemAttachments(projectId).then((result) => {
+        if (active && result.ok) setAttachmentCounts(result.value)
+      })
+    }
+    loadLibraryMarkers()
+
+    // One timer per kind of reload: a burst of pushes becomes one load.
+    const timers = new Map<'records' | 'library', ReturnType<typeof setTimeout>>()
+    const schedule = (kind: 'records' | 'library', load: () => void) => {
+      if (timers.has(kind)) return
+      timers.set(
+        kind,
+        setTimeout(() => {
+          timers.delete(kind)
+          if (active) load()
+        }, REFRESH_COALESCE_MS)
+      )
+    }
+    const reloadRecords = () => void loadRecordsRef.current({ harness: false })
+
+    const unsubscribe = window.nexusAPI.onProjectStateChange((update: ProjectStateUpdate) => {
+      if (update.projectId !== projectId) return
+      switch (update.field) {
+        case 'harness': {
+          // The push carries the new state, so there is nothing to fetch.
+          const state = update.data as HarnessProjectState
+          setHarnessState(state)
+          if (harnessOutpacesBoard(state, workItemLinks.current)) {
+            schedule('records', reloadRecords)
+          }
+          break
+        }
+        // Housekeeping, the automation API and task reviews change records
+        // in the background.
+        case 'planning':
+        case 'taskReview':
+          schedule('records', reloadRecords)
+          break
+        // A library edit, or a re-draft re-linking its sources.
+        case 'library':
+          schedule('library', loadLibraryMarkers)
+          break
+      }
+    })
+    return () => {
+      active = false
+      for (const timer of timers.values()) clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [projectId])
+
+  return {
+    goals,
+    milestones,
+    workItems,
+    lastStatusChangeAt,
+    projectMetrics,
+    wipLimits,
+    boardPresets,
+    harnessState,
+    decisions,
+    changedSourceWorkItemIds,
+    attachmentCounts,
+    loading,
+    loadPlanning,
+    internal: {
+      setGoals,
+      setMilestones,
+      setWorkItems,
+      setDecisions,
+      setWipLimits,
+      setBoardPresets,
+      setHarnessState,
+      openBlockers
+    }
+  }
+}
+
+export type PlanningRecords = ReturnType<typeof usePlanningRecords>
