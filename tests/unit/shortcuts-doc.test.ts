@@ -20,7 +20,8 @@ describe('the generated keyboard shortcuts page (P8.1)', () => {
   it('lists every shortcut that works today, and none that does not', () => {
     const page = committed()
     for (const entry of SHORTCUTS) {
-      const listed = page.includes(`| ${entry.label} |`)
+      const listed = page.includes(`: ${entry.label}
+`)
       expect(listed, entry.id).toBe(!('since' in entry))
     }
   })

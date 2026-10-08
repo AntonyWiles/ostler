@@ -23,7 +23,7 @@ function loadTable(file = TABLE) {
   return module.exports
 }
 
-/** "G then H" → "<kbd>G</kbd> then <kbd>H</kbd>"; "Ctrl+K" → "<kbd>Ctrl</kbd>+<kbd>K</kbd>". */
+/** "G then H" → "`G` then `H`"; "Ctrl+K" → "`Ctrl` + `K`". */
 function keysMarkdown(keys) {
   return keys
     .split(/ (then|or) /)
@@ -32,7 +32,7 @@ function keysMarkdown(keys) {
         ? part
         : part
             .split(/\+(?!$)/)
-            .map((key) => `\`${key.replace(/\|/g, '\\|')}\``)
+            .map((key) => `\`${key}\``)
             .join(' + ')
     )
     .join(' ')
@@ -50,9 +50,10 @@ function renderPage(table) {
     ''
   ]
   for (const group of table.shortcutGroups()) {
-    lines.push(`## ${group.label}`, '', '| Keys | What it does |', '| --- | --- |')
+    // A list, not a table: the app renders the guide without table support.
+    lines.push(`## ${group.label}`, '')
     for (const entry of group.shortcuts) {
-      lines.push(`| ${keysMarkdown(entry.keys)} | ${entry.label.replace(/\|/g, '\\|')} |`)
+      lines.push(`- ${keysMarkdown(entry.keys)}: ${entry.label}`)
     }
     lines.push('')
   }

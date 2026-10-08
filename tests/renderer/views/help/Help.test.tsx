@@ -53,7 +53,9 @@ describe('the user guide (P8.1)', () => {
 
   it('renders a bundled page, and opens the first page from /help', async () => {
     renderHelp('/help')
-    expect(await screen.findByRole('heading', { level: 2, name: GUIDE_PAGES[0].title })).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { level: 2, name: GUIDE_PAGES[0].title })
+    ).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'User guide pages' })
     expect(within(nav).getAllByRole('link')).toHaveLength(GUIDE_PAGES.length)
   })
@@ -61,13 +63,13 @@ describe('the user guide (P8.1)', () => {
   it('renders the shortcuts page with every shortcut', async () => {
     renderHelp('/help/keyboard-shortcuts')
     await screen.findByRole('heading', { level: 2, name: 'Keyboard shortcuts' })
-    expect(screen.getByText('Command palette and search')).toBeTruthy()
+    expect(screen.getByText(/Command palette and search/)).toBeTruthy()
   })
 
   it('narrows the page list and highlights the words in the open page', async () => {
     renderHelp('/help/keyboard-shortcuts')
     await screen.findByRole('heading', { level: 2, name: 'Keyboard shortcuts' })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search the guide' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the guide' }), {
       target: { value: 'command palette' }
     })
     await waitFor(() => expect(document.querySelectorAll('mark').length).toBeGreaterThan(0))
@@ -90,7 +92,8 @@ describe('the user guide (P8.1)', () => {
     expect(container.innerHTML).not.toContain('javascript:')
     expect(container.innerHTML).not.toContain('onerror')
     expect((window as unknown as { hacked?: boolean }).hacked).toBeUndefined()
-    expect(screen.getByText('Click me').closest('a')).toBeNull()
+    expect(container.textContent).toContain('Click me')
+    expect(container.querySelector('a')).toBeNull()
   })
 
   it('opens links to other pages in the guide and web links in the browser', () => {
@@ -166,12 +169,12 @@ describe('the shortcut overlay (P8.1)', () => {
 
   it('searches by what a shortcut does or its keys', () => {
     render(<ShortcutOverlay open onClose={() => {}} />)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search shortcuts' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search shortcuts' }), {
       target: { value: 'sidebar' }
     })
     expect(screen.getByText('Collapse or expand the sidebar')).toBeTruthy()
     expect(screen.queryByText('Go to Home')).toBeNull()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search shortcuts' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search shortcuts' }), {
       target: { value: 'nothing like this' }
     })
     expect(screen.getByRole('status').textContent).toContain('No shortcut matches')
@@ -220,19 +223,24 @@ describe('the getting-started card (P8.1)', () => {
     )
     expect(screen.getByRole('link', { name: 'Settings › Data' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Hide getting started' }))
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Getting started' })).toBeNull())
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Getting started' })).toBeNull()
+    )
   })
 
   it('is not shown once every step is done', async () => {
     const read = vi.fn()
     installNexusApi({
-      getGettingStarted: async () => (read(), {
-        ok: true,
-        value: state({
-          datedTask: true,
-          progress: { dismissed: false, triedView: true, usedSearch: true, sawBackups: true }
-        })
-      })
+      getGettingStarted: async () => (
+        read(),
+        {
+          ok: true,
+          value: state({
+            datedTask: true,
+            progress: { dismissed: false, triedView: true, usedSearch: true, sawBackups: true }
+          })
+        }
+      )
     })
     render(
       <MemoryRouter>
@@ -241,5 +249,51 @@ describe('the getting-started card (P8.1)', () => {
     )
     await waitFor(() => expect(read).toHaveBeenCalled())
     expect(screen.queryByRole('heading', { name: 'Getting started' })).toBeNull()
+  })
+})
+
+describe("What's new after an update (P8.1)", () => {
+  async function renderProvider(lastSeenVersion: string, firstRunCompleted = true) {
+    const { HelpProvider } = await import('@renderer/help/HelpProvider')
+    const { RENDERER_DEFAULT_CONFIG } = await import('../../fixtures/nexus-api')
+    const updates: unknown[] = []
+    installNexusApi({
+      getAppVersion: async () => ({ ok: true, value: '9.9.9' }),
+      getConfig: async () => ({
+        ok: true,
+        value: {
+          ...RENDERER_DEFAULT_CONFIG,
+          ui: { ...RENDERER_DEFAULT_CONFIG.ui, firstRunCompleted, lastSeenVersion }
+        }
+      }),
+      updateConfig: async (update) => {
+        updates.push(update)
+        return { ok: true, value: RENDERER_DEFAULT_CONFIG }
+      }
+    })
+    render(
+      <ToastProvider>
+        <MemoryRouter>
+          <HelpProvider>
+            <p>App</p>
+          </HelpProvider>
+        </MemoryRouter>
+      </ToastProvider>
+    )
+    return updates
+  }
+
+  it('opens once when the version changed, and records it', async () => {
+    const updates = await renderProvider('0.1.0')
+    expect(await screen.findByRole('dialog', { name: "What's new in Nexus" })).toBeTruthy()
+    expect(updates).toEqual([{ ui: { lastSeenVersion: '9.9.9' } }])
+  })
+
+  it('stays closed for the version already seen', async () => {
+    const seen = await renderProvider('9.9.9')
+    await screen.findByText('App')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(seen).toEqual([])
   })
 })
