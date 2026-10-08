@@ -295,11 +295,23 @@ describe('harness-http-server.ts', () => {
     await git.commit('initial commit')
     const task = harnessService.addTask(project, 'Reviewable task', 'Preserve the workspace')
     const session = await harnessService.startSessionForTask(project, task.id)
+    // Since 67f29ad a completion with no work on the branch is refused, so the
+    // agent commits real work first: that is the workspace that must survive.
+    const worktree = simpleGit(session.workspace!.worktreePath)
+    await worktree.addConfig('user.email', 'agent@example.com')
+    await worktree.addConfig('user.name', 'Agent')
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'README.md'), '# Agent work\n')
+    await worktree.add('.')
+    await worktree.commit('agent change')
 
     const res = await call(
       'POST',
       `/harness/${project.id}/tasks/${task.id}/complete`,
-      { sessionId: session.id, note: 'Finished' },
+      {
+        sessionId: session.id,
+        note: 'Finished',
+        report: { filesChanged: ['README.md'], summary: 'Rewrote the README heading.' }
+      },
       session.token
     )
 
