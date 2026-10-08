@@ -816,8 +816,9 @@ test('keeps the project views within the available width while resizing', async 
         return { clientWidth: container.clientWidth, scrollWidth: container.scrollWidth }
       })
       expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth + 1)
+      // Overview lays out its own columns; Files and Library share the project-detail grid.
       const gridColumnCount = await window
-        .locator('.nexus-project-detail-grid')
+        .locator(tabName === 'Overview' ? '.overview__columns' : '.nexus-project-detail-grid')
         .evaluate((element) => {
           const layoutElement = element as unknown as {
             ownerDocument: {
