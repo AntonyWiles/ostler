@@ -1668,10 +1668,10 @@
 /* Project Detail responds to its available content width, including when the
    app sidebar leaves less room than the browser viewport suggests. */
 @container project-detail (max-width: 900px) {
-  .nexus-project-detail .nexus-knowledge-toolbar,
+  .nexus-workspace .nexus-knowledge-toolbar,
   .nexus-execution-queue-header,
-  .nexus-project-detail .nexus-private-workspace header,
-  .nexus-project-detail .nexus-private-workspace footer {
+  .nexus-workspace .nexus-private-workspace header,
+  .nexus-workspace .nexus-private-workspace footer {
     align-items: flex-start;
     flex-wrap: wrap;
   }
@@ -1706,13 +1706,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .nexus-project-detail .nexus-code-body,
-  .nexus-project-detail .nexus-project-notes-chat {
+  .nexus-workspace .nexus-code-body,
+  .nexus-workspace .nexus-project-notes-chat {
     flex-direction: column;
   }
 
-  .nexus-project-detail .nexus-code-tree,
-  .nexus-project-detail .nexus-project-notes-chat-sidebar {
+  .nexus-workspace .nexus-code-tree,
+  .nexus-workspace .nexus-project-notes-chat-sidebar {
     box-sizing: border-box;
     width: 100%;
     flex: 0 0 auto;
@@ -1725,9 +1725,9 @@
 @container project-detail (max-width: 640px) {
   .nexus-execution-queue-header,
   .nexus-execution-queue-toolbar,
-  .nexus-project-detail .nexus-private-workspace header,
-  .nexus-project-detail .nexus-private-workspace footer,
-  .nexus-project-detail .nexus-project-notes-chat-input {
+  .nexus-workspace .nexus-private-workspace header,
+  .nexus-workspace .nexus-private-workspace footer,
+  .nexus-workspace .nexus-project-notes-chat-input {
     align-items: stretch;
     flex-direction: column;
   }

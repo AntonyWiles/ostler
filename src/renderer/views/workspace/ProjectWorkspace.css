@@ -8,6 +8,8 @@
   min-height: 100%;
   padding: var(--space-300) var(--space-400);
   background: var(--color-bg);
+  /* The moved project-page styles respond to this width (ProjectDetailView.css). */
+  container: project-detail / inline-size;
 }
 
 .nexus-workspace-header {
