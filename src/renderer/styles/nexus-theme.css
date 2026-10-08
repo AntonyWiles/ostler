@@ -1,9 +1,7 @@
 /*
- * Nexus app chrome and shared page styles.
- *
- * Solid surfaces and quiet borders from tokens.css: no canvas glow and no
- * backdrop blur, which cost GPU time on every repaint and reduced contrast.
- * P4.3 folds what is left of this file into the components.
+ * App chrome: the canvas behind the shell and the status bar, and the motion
+ * every native control shares. Solid surfaces and quiet borders from
+ * tokens.css; components carry everything else.
  */
 
 html,
@@ -21,82 +19,6 @@ body,
   color: var(--color-text-secondary);
 }
 
-/* Shared page canvas and headings */
-
-.nexus-project-detail {
-  background: var(--color-bg);
-}
-
-.nexus-project-detail {
-  padding: var(--space-400) var(--space-500);
-}
-
-.dashboard-header {
-  border-color: var(--color-border);
-}
-
-.dashboard-header h1 {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-semibold);
-}
-
-/* Panels and cards */
-
-.activity-container,
-.nexus-project-detail-card {
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-}
-
-.activity-container {
-  padding: var(--space-300);
-}
-
-.no-projects,
-.nexus-planning-empty {
-  background: var(--color-surface-sunken);
-  border: var(--border-width) dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-}
-
-/* Segmented navigation */
-.nexus-project-detail-tabs {
-  gap: var(--space-100);
-  padding: var(--space-100);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.nexus-project-detail-tabs {
-  top: var(--space-200);
-  min-height: var(--control-height-lg);
-  margin-bottom: var(--space-400);
-}
-
-.nexus-project-detail-tabs button {
-  padding: var(--space-150) var(--space-300);
-  border: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-text-secondary);
-  font-size: var(--text-body-sm);
-  font-weight: var(--weight-medium);
-}
-
-.nexus-project-detail-tabs button:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.nexus-project-detail-tabs button.active {
-  background: var(--color-surface-selected);
-  border: 0;
-  color: var(--color-text);
-}
-
-/* Controls */
 button,
 input,
 textarea,
@@ -110,12 +32,7 @@ select {
 
 input,
 textarea,
-select,
-.nexus-settings-form-group input[type='text'],
-.nexus-settings-form-group input[type='password'],
-.nexus-settings-form-group input[type='number'],
-.nexus-settings-form-group select,
-.nexus-settings-form-group textarea {
+select {
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
@@ -126,21 +43,4 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--color-accent);
-}
-
-/* Dialogs and overlays across features */
-[class*='modal-backdrop'],
-[class*='drawer-backdrop'] {
-  background: var(--color-overlay);
-}
-
-[class*='modal']:not([class*='backdrop']),
-[class*='drawer']:not([class*='backdrop']) {
-  border-color: var(--color-border);
-}
-
-@media (max-width: 900px) {
-  .nexus-project-detail {
-    padding: var(--space-300);
-  }
 }

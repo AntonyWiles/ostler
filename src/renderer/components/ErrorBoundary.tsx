@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { reportRendererError } from '../lib/report-renderer-errors'
 import { CopyDiagnosticsButton } from './CopyDiagnosticsButton'
+import { Button } from '../ui'
 import './ErrorBoundary.css'
 
 interface ErrorBoundaryProps {
@@ -66,9 +67,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           The details are in the log. Copy diagnostics to include them in a bug report.
         </p>
         <div className="nexus-error-boundary-actions">
-          <button type="button" className="btn btn-primary" onClick={this.reload}>
+          <Button variant="primary" onClick={this.reload}>
             {this.props.scope === 'view' ? 'Reload view' : 'Reload'}
-          </button>
+          </Button>
           <CopyDiagnosticsButton />
         </div>
       </section>

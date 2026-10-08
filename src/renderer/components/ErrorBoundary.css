@@ -3,7 +3,7 @@
 }
 
 .nexus-error-boundary {
-  max-width: 560px;
+  max-width: 35rem;
   margin: var(--space-400) auto;
   padding: var(--space-400);
   display: flex;
@@ -12,7 +12,7 @@
 }
 
 .nexus-error-boundary-message {
-  font-family: monospace;
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
 }
 

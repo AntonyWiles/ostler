@@ -21,7 +21,6 @@ import { CreateRecordModal } from '../planning/CreateRecordModal'
 import { LiveTranscriptModal } from '../planning/LiveTranscriptModal'
 import { SessionReviewModal } from '../planning/SessionReviewModal'
 import { WorkItemDrawer } from '../planning/WorkItemDrawer'
-import '../PlanningView.css'
 import './ProjectWorkspace.css'
 
 /**
