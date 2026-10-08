@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
@@ -42,8 +42,14 @@ function workspace(overrides: Partial<PlanningWorkspace> = {}): PlanningWorkspac
   return withWorkspace(base, overrides)
 }
 
-describe('PlanningCard signals', () => {
-  it('says how many dependencies are still open, not just how many exist', () => {
+/** The card's one meta row: priority, due date, counts and marks. */
+const metaRow = (container: HTMLElement) =>
+  container.querySelector('.task-card__meta') as HTMLElement
+
+const moreMenu = () => fireEvent.click(screen.getByRole('button', { name: /More actions/ }))
+
+describe('PlanningCard meta row', () => {
+  it('says how many dependencies are still open, and names them', () => {
     const blocker = workItem({ id: 'wi-2', title: 'Harness token rotation' })
     render(
       <PlanningCard
@@ -51,62 +57,120 @@ describe('PlanningCard signals', () => {
         ws={workspace({ unmetDependencies: () => [blocker] })}
       />
     )
-    const signal = screen.getByText('1 of 2 deps open')
-    expect(signal).toBeTruthy()
-    // The outstanding item is named on hover, so "what am I waiting for?" does
-    // not require opening the drawer.
+    const signal = screen.getByText('Waiting on 1').closest('span')!
+    // The outstanding task is named on hover, so "what am I waiting for?"
+    // does not need the drawer.
     expect(signal.getAttribute('title')).toContain('Harness token rotation')
   })
 
-  it('reports dependencies as clear once they are all done', () => {
+  it('says nothing about dependencies once they are all done', () => {
     render(
       <PlanningCard
         item={workItem({ dependencyIds: ['wi-2'] })}
         ws={workspace({ unmetDependencies: () => [] })}
       />
     )
-    expect(screen.getByText('deps clear')).toBeTruthy()
+    expect(screen.queryByText(/Waiting on/)).toBeNull()
   })
 
-  it('flags a target date that has already passed', () => {
-    render(<PlanningCard item={workItem({ targetDate: '2020-01-01' })} ws={workspace()} />)
-    const due = screen.getByText(/Due 2020-01-01/)
+  it('shows an overdue due date in the meta row', () => {
+    const { container } = render(
+      <PlanningCard item={workItem({ targetDate: '2020-01-01' })} ws={workspace()} />
+    )
+    const due = within(metaRow(container))
+      .getByText(/overdue/)
+      .closest('.task-card__due')!
     expect(due.className).toContain('is-overdue')
+    expect(due.getAttribute('title')).toMatch(/^Overdue by \d+ days/)
   })
 
-  it('does not flag a completed item as overdue', () => {
-    render(
+  it('does not flag a finished task as overdue', () => {
+    const { container } = render(
       <PlanningCard
         item={workItem({ targetDate: '2020-01-01', status: 'done' })}
         ws={workspace({ projectedStatus: () => 'done' })}
       />
     )
-    expect(screen.getByText(/Due 2020-01-01/).className).not.toContain('is-overdue')
+    const due = metaRow(container).querySelector('.task-card__due') as HTMLElement
+    expect(due.className).toContain('is-plain')
+    expect(within(due).queryByText(/overdue/)).toBeNull()
   })
 
-  it('surfaces open blockers reported against the item', () => {
+  it('hides the priority icon for Medium and shows it otherwise', () => {
+    const { rerender } = render(<PlanningCard item={workItem()} ws={workspace()} />)
+    expect(screen.queryByRole('img', { name: /priority/ })).toBeNull()
+    rerender(<PlanningCard item={workItem({ priority: 'high' })} ws={workspace()} />)
+    expect(screen.getByRole('img', { name: 'High priority' })).toBeTruthy()
+  })
+
+  it('surfaces open blockers and subtasks', () => {
     render(
       <PlanningCard
         item={workItem()}
+        subtaskCount={3}
         ws={workspace({ openBlockersByWorkItem: new Map([['wi-1', 2]]) })}
       />
     )
     expect(screen.getByText(/2 blockers/)).toBeTruthy()
+    expect(screen.getByTitle('3 subtasks')).toBeTruthy()
   })
 
-  it('renders no signal row when there is nothing to report', () => {
-    const { container } = render(<PlanningCard item={workItem()} ws={workspace()} />)
-    expect(container.querySelector('.nexus-planning-card-signals')).toBeNull()
+  it('shows at most three labels, then how many more', () => {
+    render(<PlanningCard item={workItem({ labels: ['a', 'b', 'c', 'd', 'e'] })} ws={workspace()} />)
+    expect(screen.getByText('c')).toBeTruthy()
+    expect(screen.queryByText('d')).toBeNull()
+    expect(screen.getByText('+2')).toBeTruthy()
   })
 
-  it('shows column age as one compact token', () => {
+  it('shows column age as a quiet clock with the time in its tooltip', () => {
     const twoDaysAgo = Date.now() - 2 * 86_400_000
     render(<PlanningCard item={workItem({ createdAt: twoDaysAgo })} ws={workspace()} />)
-    expect(screen.getByText('2d')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /In this column for 2d/ })).toBeTruthy()
+    // Not aged yet: no token beside the clock.
+    expect(screen.queryByText('2d')).toBeNull()
+  })
+
+  it('adds the age token once a card has sat in its column for days', () => {
+    const fourDaysAgo = Date.now() - 4 * 86_400_000
+    render(<PlanningCard item={workItem({ createdAt: fourDaysAgo })} ws={workspace()} />)
+    expect(screen.getByText('4d')).toBeTruthy()
   })
 })
 
-describe('PlanningCard live agent', () => {
+describe('PlanningCard actions', () => {
+  it('has no buttons at rest but Open and More, which show on hover and focus', () => {
+    render(<PlanningCard item={workItem()} ws={workspace()} onToggle={() => {}} />)
+    const buttons = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+    expect(buttons).toEqual([
+      'Open Persist agent transcripts',
+      'More actions for Persist agent transcripts'
+    ])
+    expect(screen.getByRole('checkbox', { name: 'Select Persist agent transcripts' })).toBeTruthy()
+  })
+
+  it('opens the drawer from the card, the Open button and the menu', () => {
+    const openWorkItem = vi.fn()
+    const { container } = render(
+      <PlanningCard item={workItem()} ws={workspace({ openWorkItem })} />
+    )
+    fireEvent.click(container.querySelector('.task-card__title')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Open Persist agent transcripts' }))
+    moreMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
+    expect(openWorkItem).toHaveBeenCalledTimes(3)
+  })
+
+  it('offers the same actions on right-click', () => {
+    const moveWorkItem = vi.fn()
+    render(<PlanningCard item={workItem()} ws={workspace({ moveWorkItem })} />)
+    fireEvent.contextMenu(screen.getByRole('article', { name: 'Persist agent transcripts' }))
+    expect(screen.getByRole('menu', { name: 'Actions for Persist agent transcripts' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Done' }))
+    expect(moveWorkItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), 'done')
+  })
+})
+
+describe('PlanningCard agents', () => {
   const agent = (overrides: Partial<HarnessSession> = {}) =>
     ({
       id: 'sess-1',
@@ -118,58 +182,103 @@ describe('PlanningCard live agent', () => {
       ...overrides
     }) as unknown as HarnessSession
 
-  it('opens the transcript for the agent working this card', () => {
+  const linked = workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })
+
+  it('shows the Running pill and opens the run from the menu', () => {
     const setTranscriptSessionId = vi.fn()
     render(
       withAgents(
         <PlanningCard
-          item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
-          ws={workspace({ sessionForWorkItem: () => agent(), setTranscriptSessionId })}
+          item={linked}
+          ws={workspace({
+            agentPillOf: () => 'running',
+            sessionForWorkItem: () => agent(),
+            setTranscriptSessionId
+          })}
         />
       )
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Agent working/ }))
+    expect(screen.getByText('Running')).toBeTruthy()
+    moreMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Watch agent run' }))
 
     expect(setTranscriptSessionId).toHaveBeenCalledWith('sess-1')
   })
 
-  it('says the agent is waiting when it has asked a question', () => {
+  it('offers one contextual button when the agent asked a question', () => {
+    const setTranscriptSessionId = vi.fn()
     render(
       withAgents(
         <PlanningCard
-          item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
-          ws={workspace({ sessionForWorkItem: () => agent({ blocked: true }) })}
+          item={linked}
+          ws={workspace({
+            sessionForWorkItem: () => agent({ blocked: true }),
+            setTranscriptSessionId
+          })}
         />
       )
     )
 
-    expect(screen.getByRole('button', { name: /Agent waiting on you/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'See what it needs' }))
+    expect(setTranscriptSessionId).toHaveBeenCalledWith('sess-1')
   })
 
-  it('shows no agent controls or AI action while agents are off and AI is not set up', () => {
+  it('offers Review changes when a finished run waits on a decision', () => {
+    const setReviewSessionId = vi.fn()
+    render(
+      withAgents(
+        <PlanningCard
+          item={workItem({ status: 'review', linkedHarnessTaskId: 'task-1' })}
+          ws={workspace({
+            agentPillOf: () => 'review',
+            reviewSessionForItem: () => agent({ id: 'sess-9', status: 'done' }),
+            setReviewSessionId
+          })}
+        />
+      )
+    )
+
+    expect(screen.getByText('Needs review')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
+    expect(setReviewSessionId).toHaveBeenCalledWith('sess-9')
+  })
+
+  it('shows no agent pill, contextual button or agent menu item while agents are off', () => {
     render(
       <PlanningCard
-        item={workItem({ status: 'ready' })}
-        ws={workspace({ sessionForWorkItem: () => agent() })}
+        item={linked}
+        ws={workspace({
+          agentPillOf: () => 'running',
+          sessionForWorkItem: () => agent({ blocked: true }),
+          reviewSessionForItem: () => agent(),
+          queuePositionOf: () => 0
+        })}
       />
     )
 
-    expect(screen.queryByRole('button', { name: /Agent working/ })).toBeNull()
+    expect(screen.queryByText('Running')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'See what it needs' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Review changes' })).toBeNull()
+    moreMenu()
+    for (const name of ['Queue for agent', 'Run now', 'Copy agent prompt', 'Watch agent run']) {
+      expect(screen.queryByRole('menuitem', { name })).toBeNull()
+    }
+    expect(screen.queryByRole('menuitem', { name: 'Edit with AI' })).toBeNull()
+  })
+
+  it('keeps Queue for agent and Edit with AI in the More menu when both are on', () => {
+    const queueWorkItem = vi.fn()
+    render(
+      withAgents(
+        <PlanningCard item={workItem({ status: 'ready' })} ws={workspace({ queueWorkItem })} />
+      )
+    )
+
     expect(screen.queryByRole('button', { name: 'Queue for agent' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /with AI/ })).toBeNull()
-  })
-
-  it('offers Queue for agent and Edit with AI when both are on', () => {
-    render(withAgents(<PlanningCard item={workItem({ status: 'ready' })} ws={workspace()} />))
-
-    expect(screen.getByRole('button', { name: 'Queue for agent' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /with AI/ })).toBeTruthy()
-  })
-
-  it('shows no watch control when no agent is on the item', () => {
-    render(<PlanningCard item={workItem()} ws={workspace()} />)
-
-    expect(screen.queryByRole('button', { name: /Agent working/ })).toBeNull()
+    moreMenu()
+    expect(screen.getByRole('menuitem', { name: 'Edit with AI' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Queue for agent' }))
+    expect(queueWorkItem).toHaveBeenCalled()
   })
 })

@@ -60,8 +60,16 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
+.ui-drawer__start {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--control-height-sm);
+}
+
 .ui-drawer__titles {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-050);
   min-width: 0;

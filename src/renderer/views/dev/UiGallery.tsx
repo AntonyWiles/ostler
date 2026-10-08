@@ -93,7 +93,13 @@ function Specimen({ name, children }: { name: string; children: ReactNode }) {
 const MENU_ITEMS: MenuEntry[] = [
   { label: 'Edit', icon: Pencil, shortcut: 'E', onSelect: () => {} },
   { label: 'Duplicate', icon: Copy, shortcut: 'Ctrl+D', onSelect: () => {} },
-  { label: 'Move to board', icon: Columns3, disabled: true, onSelect: () => {} },
+  {
+    label: 'Move to board',
+    icon: Columns3,
+    disabled: true,
+    hint: 'Already on the board',
+    onSelect: () => {}
+  },
   { type: 'separator' },
   {
     type: 'group',
@@ -445,6 +451,7 @@ export function UiGallery() {
             id="gallery"
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
+            headerStart={<StatusBadge status="active" />}
             title="Render planning cards"
             description="Drag the left edge to resize; the width is remembered."
             actions={<Menu label="Task actions" items={MENU_ITEMS} />}

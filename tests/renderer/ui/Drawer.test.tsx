@@ -102,4 +102,19 @@ describe('Drawer', () => {
       '600'
     )
   })
+  it('puts headerStart before the title, outside the dialog name', () => {
+    render(
+      <Drawer
+        id="lead"
+        open
+        onClose={() => {}}
+        title="Fix the build"
+        headerStart={<span>Ready</span>}
+      >
+        body
+      </Drawer>
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Fix the build' })
+    expect(dialog.querySelector('.ui-drawer__start')?.textContent).toBe('Ready')
+  })
 })

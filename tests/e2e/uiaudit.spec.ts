@@ -223,7 +223,7 @@ test('capture ui', async () => {
     // Lane B: Escape must close the drawer (it previously trapped every click).
     await win.keyboard.press('Escape')
     await win.waitForTimeout(600)
-    const drawerGone = await win.locator('.nexus-planning-drawer-backdrop').count()
+    const drawerGone = await win.locator('.task-drawer').count()
     console.log('ESCAPE CLOSED DRAWER:', drawerGone === 0)
   } catch (e) {
     console.log('drawer fail', String(e))
@@ -272,9 +272,9 @@ test('capture ui', async () => {
     await win.keyboard.press('j')
     await win.keyboard.press('l')
     await win.waitForTimeout(400)
-    const signals = await win.locator('.nexus-planning-card-signals').allInnerTexts()
+    const signals = await win.locator('.task-card__meta').allInnerTexts()
     console.log('CARD SIGNALS:', JSON.stringify(signals))
-    const focusedTitle = await win.locator('.nexus-planning-card--focused h3').innerText()
+    const focusedTitle = await win.locator('.task-card.is-cursor .task-card__title').innerText()
     console.log('BOARD FOCUS AFTER j j l:', focusedTitle)
     await shot('09-board-keyboard-focus')
     // Ctrl+1–9 switch project views, matching the tab row left to right.
@@ -289,11 +289,11 @@ test('capture ui', async () => {
     await win.getByRole('tab', { name: 'Board' }).click()
     await win.waitForTimeout(400)
     // Typing a digit into a filter must not switch views.
-    await win.locator('.nexus-planning-board-search input').fill('3')
+    await win.getByRole('searchbox', { name: 'Search tasks' }).fill('3')
     await win.waitForTimeout(400)
     const stillBoard = await win.locator('[role="tab"][aria-selected="true"]').innerText()
     console.log('DIGIT IN SEARCH KEPT VIEW:', stillBoard)
-    await win.locator('.nexus-planning-board-search input').fill('')
+    await win.getByRole('searchbox', { name: 'Search tasks' }).fill('')
   } catch (e) {
     console.log('board nav fail', String(e))
   }

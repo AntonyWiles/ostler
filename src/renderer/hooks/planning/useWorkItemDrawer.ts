@@ -10,11 +10,11 @@ import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
 
-const splitList = (text: string, separator: string) =>
-  text
-    .split(separator)
-    .map((entry) => entry.trim())
-    .filter(Boolean)
+/** Trimmed, without blanks: what a list field saves as. */
+const cleanList = (entries: string[]) => entries.map((entry) => entry.trim()).filter(Boolean)
+
+const sameList = (left: string[], right: string[]) =>
+  left.length === right.length && left.every((entry, index) => entry === right[index])
 
 /**
  * The work item drawer: which item is open, its edit form, saving it, and the
@@ -39,8 +39,9 @@ export function useWorkItemDrawer(
   const [editPriority, setEditPriority] = useState<PlanningPriority>('medium')
   const [editMilestoneId, setEditMilestoneId] = useState('')
   const [editTargetDate, setEditTargetDate] = useState('')
-  const [editLabels, setEditLabels] = useState('')
-  const [editCriteria, setEditCriteria] = useState('')
+  const [editLabels, setEditLabels] = useState<string[]>([])
+  /** The checklist, one row per entry. Blank rows are dropped on save. */
+  const [editCriteria, setEditCriteria] = useState<string[]>([])
   const [editDependencyIds, setEditDependencyIds] = useState<string[]>([])
   const [editAutoQueue, setEditAutoQueue] = useState(false)
   const [editSubtaskPhaseNumber, setEditSubtaskPhaseNumber] = useState<number | null>(null)
@@ -77,8 +78,8 @@ export function useWorkItemDrawer(
     setEditPriority(item.priority)
     setEditMilestoneId(item.milestoneId ?? '')
     setEditTargetDate(item.targetDate ?? '')
-    setEditLabels(item.labels.join(', '))
-    setEditCriteria(item.acceptanceCriteria.join('\n'))
+    setEditLabels(item.labels)
+    setEditCriteria(item.acceptanceCriteria)
     setEditDependencyIds(item.dependencyIds)
     setEditAutoQueue(item.autoQueue)
     setEditSubtaskPhaseNumber(item.subtaskPhaseNumber)
@@ -98,6 +99,27 @@ export function useWorkItemDrawer(
   }
 
   const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
+
+  /**
+   * Whether the drawer holds anything a close would lose: an edited field, or
+   * re-linked sources and attachments waiting for the save.
+   */
+  const isDirty =
+    selectedWorkItem !== null &&
+    (editTitle !== selectedWorkItem.title ||
+      editDescription !== selectedWorkItem.description ||
+      editStatus !== selectors.projectedStatus(selectedWorkItem) ||
+      editPriority !== selectedWorkItem.priority ||
+      editMilestoneId !== (selectedWorkItem.milestoneId ?? '') ||
+      editTargetDate !== (selectedWorkItem.targetDate ?? '') ||
+      !sameList(cleanList(editLabels), selectedWorkItem.labels) ||
+      !sameList(cleanList(editCriteria), selectedWorkItem.acceptanceCriteria) ||
+      !sameList([...editDependencyIds].sort(), [...selectedWorkItem.dependencyIds].sort()) ||
+      editAutoQueue !== selectedWorkItem.autoQueue ||
+      (selectedWorkItem.parentWorkItemId !== null &&
+        (editSubtaskPhaseNumber !== selectedWorkItem.subtaskPhaseNumber ||
+          editSubtaskPhaseName !== selectedWorkItem.subtaskPhaseName)) ||
+      pendingLibraryChanges?.workItemId === selectedWorkItem.id)
 
   /**
    * `sourceIds` is the drawer's "Re-draft with AI": the work item's library
@@ -134,7 +156,7 @@ export function useWorkItemDrawer(
     setEditTitle(aiWorkItemDraft.title)
     setEditDescription(aiWorkItemDraft.description)
     setEditPriority(aiWorkItemDraft.priority)
-    setEditCriteria(aiWorkItemDraft.acceptanceCriteria.join('\n'))
+    setEditCriteria(aiWorkItemDraft.acceptanceCriteria)
     // A re-draft from changed sources was written from their current
     // revisions, so saving it brings the links up to those revisions. Both the
     // re-links and the attachments wait for the save.
@@ -166,8 +188,8 @@ export function useWorkItemDrawer(
         priority: editPriority,
         milestoneId: editMilestoneId || null,
         targetDate: editTargetDate || null,
-        labels: splitList(editLabels, ','),
-        acceptanceCriteria: splitList(editCriteria, '\n'),
+        labels: cleanList(editLabels),
+        acceptanceCriteria: cleanList(editCriteria),
         dependencyIds: editDependencyIds,
         autoQueue: editAutoQueue,
         ...(selectedWorkItem?.parentWorkItemId
@@ -213,6 +235,7 @@ export function useWorkItemDrawer(
     selectedWorkItem,
     openWorkItem,
     closeWorkItem,
+    isDirty,
     saveWorkItem,
     editTitle,
     setEditTitle,

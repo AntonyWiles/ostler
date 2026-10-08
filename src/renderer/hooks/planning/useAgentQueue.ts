@@ -3,6 +3,7 @@ import { assertResult } from '../../utils/unwrap-result'
 import { projectPath } from '../../navigation/paths'
 import { sessionOwnsTask } from '@shared/work-item-status'
 import {
+  agentPill,
   executionLabel as executionLabelFor,
   queuePosition,
   queueSummary as summariseQueue,
@@ -74,6 +75,7 @@ export function useAgentQueue(
 
   const executionLabel = (item: PlanningWorkItem): string | null =>
     executionLabelFor(item, harnessState)
+  const agentPillOf = (item: PlanningWorkItem) => agentPill(item, harnessState)
   const queuePositionOf = (item: PlanningWorkItem) => queuePosition(item, runnableHarnessTasks)
   const queueWaitOf = (item: PlanningWorkItem): number => queueWait(item, waitingHarnessTasks)
 
@@ -337,6 +339,7 @@ export function useAgentQueue(
     runnableHarnessTasks,
     workspaceSlotsFull,
     queueSummary,
+    agentPillOf,
     queuePositionOf,
     queueWaitOf,
     queueWorkItem,

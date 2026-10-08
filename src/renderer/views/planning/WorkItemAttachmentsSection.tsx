@@ -4,6 +4,9 @@ import { LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
 import { KIND_LABEL } from '../project-detail/library/libraryUi'
 import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachments'
+import { Badge, Button, IconButton, InlineAlert } from '../../ui'
+import { Paperclip, X } from '../../ui/icons'
+import { TaskDrawerSection } from './TaskDrawerSection'
 
 /**
  * "For the agent": library items attached for this work item's agent. The
@@ -32,24 +35,21 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
   }
 
   return (
-    <section className="nexus-planning-linked-decisions nexus-planning-sources nexus-planning-attachments">
-      <header className="nexus-planning-linked-decisions-header">
-        <div>
-          <strong>For the agent</strong>
-          <p>
-            Library items the agent is given with this task, read-only. Up to{' '}
-            {LIBRARY_MAX_TASK_ATTACHMENTS}.
-          </p>
-        </div>
-        <div className="nexus-planning-linked-decisions-actions nexus-planning-sources-add">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
+    <TaskDrawerSection
+      title="For the agent"
+      description={`Library items the agent is given with this task, read-only. Up to ${LIBRARY_MAX_TASK_ATTACHMENTS}.`}
+      actions={
+        <div className="task-drawer__picker-anchor">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Paperclip}
             disabled={attachments.length >= LIBRARY_MAX_TASK_ATTACHMENTS && !pickerOpen}
+            disabledReason={`Up to ${LIBRARY_MAX_TASK_ATTACHMENTS} items can be attached`}
             onClick={() => void openPicker()}
           >
-            + Attach from Library
-          </button>
+            Attach from Library
+          </Button>
           {pickerOpen && library && (
             // Without includeHumanOnly the picker offers AI-visible items only.
             <LibraryAttachPicker
@@ -63,60 +63,55 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
             />
           )}
         </div>
-      </header>
-      <div className="nexus-planning-linked-decisions-list">
-        {attachments.map((attachment) => {
-          const unavailable =
-            attachment.item.aiAccess === 'human-only' || Boolean(attachment.item.archivedAt)
-          return (
-            <div
-              key={attachment.item.id}
-              className="nexus-planning-linked-decision-item nexus-planning-source-item"
-            >
-              <span className="nexus-planning-source-open">
-                <span className="nexus-planning-decision-date">
-                  {KIND_LABEL[attachment.item.kind]}
-                </span>
-                <strong>{attachment.item.title}</strong>
-                <span className="nexus-planning-source-revision">
-                  r{attachment.revisionAtAttach}
-                </span>
-                <span className="nexus-planning-source-revision">
-                  attached by {ATTACHED_BY_LABEL[attachment.attachedBy]}
+      }
+    >
+      {attachments.length > 0 ? (
+        <ul className="task-library-list">
+          {attachments.map((attachment) => {
+            const unavailable =
+              attachment.item.aiAccess === 'human-only' || Boolean(attachment.item.archivedAt)
+            return (
+              <li key={attachment.item.id} className="task-library-list__row">
+                <span className="task-library-list__open">
+                  <span className="task-library-list__kind">
+                    {KIND_LABEL[attachment.item.kind]}
+                  </span>
+                  <span className="task-library-list__title">{attachment.item.title}</span>
+                  <span className="task-library-list__meta">
+                    r{attachment.revisionAtAttach} · attached by{' '}
+                    {ATTACHED_BY_LABEL[attachment.attachedBy]}
+                  </span>
                 </span>
                 {attachment.changedSince && (
-                  <span
-                    className="badge badge-warning"
+                  <Badge
+                    tone="warning"
                     title={`The agent gets the current revision, r${attachment.currentRevision}`}
                   >
-                    changed since (r{attachment.revisionAtAttach} → r{attachment.currentRevision})
-                  </span>
+                    Changed since (r{attachment.revisionAtAttach} → r{attachment.currentRevision})
+                  </Badge>
                 )}
                 {unavailable && (
-                  <span
-                    className="badge badge-warning"
+                  <Badge
+                    tone="warning"
                     title="Human-only and archived items are skipped when an agent run starts"
                   >
-                    not given to agents
-                  </span>
+                    Not given to agents
+                  </Badge>
                 )}
-              </span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                aria-label={`Remove ${attachment.item.title} from the agent's attachments`}
-                onClick={() => void detach(attachment.item.id)}
-              >
-                Remove
-              </button>
-            </div>
-          )
-        })}
-        {attachments.length === 0 && (
-          <div className="nexus-planning-dependencies-empty">Nothing attached for the agent.</div>
-        )}
-      </div>
-      {error && <div className="nexus-planning-error">{error}</div>}
-    </section>
+                <IconButton
+                  size="sm"
+                  icon={X}
+                  label={`Remove ${attachment.item.title} from the agent's attachments`}
+                  onClick={() => void detach(attachment.item.id)}
+                />
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="task-drawer__muted">Nothing attached for the agent.</p>
+      )}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+    </TaskDrawerSection>
   )
 }

@@ -20,7 +20,6 @@ import { AiDecisionDialog } from '../planning/AiDecisionDialog'
 import { CreateRecordModal } from '../planning/CreateRecordModal'
 import { LiveTranscriptModal } from '../planning/LiveTranscriptModal'
 import { SessionReviewModal } from '../planning/SessionReviewModal'
-import { WorkItemContextMenu } from '../planning/WorkItemContextMenu'
 import { WorkItemDrawer } from '../planning/WorkItemDrawer'
 import '../PlanningView.css'
 import './ProjectWorkspace.css'
@@ -243,7 +242,6 @@ function Workspace({
         </ErrorBoundary>
       </div>
 
-      <WorkItemContextMenu ws={ws} />
       <CreateRecordModal ws={ws} selectedProject={project} />
       <AiBreakdownDialog ws={ws} />
       <AiDecisionDialog ws={ws} />

@@ -27,6 +27,8 @@ export interface MenuItem {
   shortcut?: string
   tone?: 'default' | 'danger'
   disabled?: boolean
+  /** Shown on hover: what the item does, or why it is disabled. */
+  hint?: string
   onSelect: () => void
 }
 
@@ -166,6 +168,7 @@ export function MenuList({
         role="menuitem"
         tabIndex={own === active ? 0 : -1}
         aria-disabled={item.disabled || undefined}
+        title={item.hint}
         className={cx('ui-menu__item', item.tone === 'danger' && 'is-danger')}
         onClick={() => choose(item)}
         onMouseMove={() => {

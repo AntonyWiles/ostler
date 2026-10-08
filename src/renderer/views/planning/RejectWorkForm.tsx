@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { HarnessTaskRejection } from '@shared/nexus-api'
+import { Button, Radio, RadioGroup, TextArea } from '../../ui'
+import './RejectWorkForm.css'
 
 const DISPOSITIONS: [HarnessTaskRejection['disposition'], string, string][] = [
   [
@@ -34,49 +36,44 @@ export function RejectWorkForm({
   const [reason, setReason] = useState('')
   const [disposition, setDisposition] = useState<HarnessTaskRejection['disposition']>('retry')
 
+  const missing = reason.trim().length === 0
   return (
-    <div className="nexus-harness-reject-form">
-      <label>
-        <span>Why is this being rejected?</span>
-        <textarea
-          rows={3}
-          value={reason}
-          autoFocus
-          placeholder="What is wrong with the work, specifically. The next agent to pick this up is handed exactly this text."
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </label>
-      <fieldset>
-        <legend>Then what happens to the task?</legend>
+    <div className="reject-work-form">
+      <TextArea
+        label="Why is this being rejected?"
+        hint="Say what is wrong with the work. The next agent to pick this up is given exactly this text."
+        rows={3}
+        autoFocus
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <RadioGroup legend="Then what happens to the task?">
         {DISPOSITIONS.map(([value, label, hint]) => (
-          <label key={value} title={hint}>
-            <input
-              type="radio"
-              name="reject-disposition"
-              checked={disposition === value}
-              onChange={() => setDisposition(value)}
-            />
-            <span>
-              <strong>{label}</strong>
-              <small>{hint}</small>
-            </span>
-          </label>
+          <Radio
+            key={value}
+            name="reject-disposition"
+            label={label}
+            hint={hint}
+            checked={disposition === value}
+            onChange={() => setDisposition(value)}
+          />
         ))}
-      </fieldset>
-      <div className="nexus-harness-reject-actions">
-        <button
-          type="button"
-          className="nexus-harness-small-button nexus-harness-danger"
-          disabled={busy || reason.trim().length === 0}
-          title={
-            reason.trim().length === 0
+      </RadioGroup>
+      <div className="reject-work-form__actions">
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={busy || missing}
+          disabledReason={
+            missing
               ? 'A reason is required: it is the whole point of rejecting rather than discarding.'
-              : 'Discards the changes, records your reason on the task, and does what you chose.'
+              : undefined
           }
+          title="Discards the changes, records your reason on the task, and does what you chose."
           onClick={() => onReject(reason, disposition)}
         >
           Reject and discard changes
-        </button>
+        </Button>
       </div>
     </div>
   )

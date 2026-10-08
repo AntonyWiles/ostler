@@ -217,7 +217,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     })
     .toBe('ready')
 
-  await window.getByRole('button', { name: 'Add work to Backlog' }).click()
+  await window.getByRole('button', { name: 'New task in Backlog' }).click()
   dialog = window.getByRole('dialog', { name: 'New task' })
   await expect(dialog.getByLabel('Status')).toHaveValue('backlog')
   await dialog.getByLabel('Title').fill('Define planning contract')
@@ -227,16 +227,17 @@ test('creates and moves persistent work in a project workspace', async () => {
     .locator('.nexus-planning-board-toolbar')
     .getByRole('combobox', { name: /^Priority/ })
     .selectOption('high')
-  await expect(window.getByText('Render planning cards')).toBeVisible()
-  await expect(window.getByText('Define planning contract')).not.toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Render planning cards' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Define planning contract' })).toHaveCount(0)
   await window.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(window.getByText('Define planning contract')).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Define planning contract' })).toBeVisible()
 
-  // Verify Swimlanes grouping and cross-lane drag/drop with explicit confirmation
-  await window
-    .locator('.nexus-planning-board-toolbar')
-    .getByLabel('Group by')
-    .selectOption('milestone')
+  // Verify Swimlanes grouping and cross-lane drag/drop with explicit confirmation.
+  // Grouping lives under View options (P4.1).
+  const viewOptions = window.getByRole('dialog', { name: 'View options' })
+  await window.getByRole('button', { name: 'View options' }).click()
+  await viewOptions.getByLabel('Group by').selectOption('milestone')
+  await window.keyboard.press('Escape')
   await expect(window.getByLabel('Planning swimlanes')).toBeVisible()
   await expect(window.getByRole('region', { name: 'Swimlane: First usable board' })).toBeVisible()
   await expect(window.getByRole('region', { name: 'Swimlane: No milestone' })).toBeVisible()
@@ -284,7 +285,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(moveModal).toContainText(
     'Move Render planning cards from First usable board to No milestone'
   )
-  await moveModal.getByRole('button', { name: 'Confirm move' }).click()
+  await moveModal.getByRole('button', { name: 'Move task' }).click()
   await expect(moveModal).not.toBeVisible()
 
   // Verify milestone reassignment in database (unassigned)
@@ -346,7 +347,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(restoreModal).toContainText(
     'Move Render planning cards from No milestone to First usable board'
   )
-  await restoreModal.getByRole('button', { name: 'Confirm move' }).click()
+  await restoreModal.getByRole('button', { name: 'Move task' }).click()
   await expect(restoreModal).not.toBeVisible()
 
   // Verify milestone reassigned back to First usable board
@@ -364,33 +365,37 @@ test('creates and moves persistent work in a project workspace', async () => {
     .not.toBeNull()
 
   // Switch to Origin grouping
-  await window
-    .locator('.nexus-planning-board-toolbar')
-    .getByLabel('Group by')
-    .selectOption('origin')
+  await window.getByRole('button', { name: 'View options' }).click()
+  await viewOptions.getByLabel('Group by').selectOption('origin')
+  await window.keyboard.press('Escape')
   await expect(window.getByRole('region', { name: 'Swimlane: Human-authored' })).toBeVisible()
 
   // Switch back to None grouping
-  await window.locator('.nexus-planning-board-toolbar').getByLabel('Group by').selectOption('none')
+  await window.getByRole('button', { name: 'View options' }).click()
+  await viewOptions.getByLabel('Group by').selectOption('none')
+  await window.keyboard.press('Escape')
   await expect(window.getByLabel('Planning board')).toBeVisible()
 
-  // The card title opens the drawer (0169735), the drawer is named after the item, and
+  // A card's Open action opens the drawer, which is named after the task, and
   // "Improve with AI" became "Improve scope" (b786fd0).
-  await window
-    .locator('.nexus-planning-card h3')
-    .getByRole('button', { name: 'Render planning cards', exact: true })
-    .click()
+  await window.getByRole('button', { name: 'Open Render planning cards', exact: true }).click()
   let details = window.getByRole('dialog', { name: 'Render planning cards' })
   await expect(details.getByRole('button', { name: 'Improve scope' })).toHaveCount(0)
   await details.getByLabel('Due date').fill('2026-09-15')
-  await details.getByLabel('Labels').fill('renderer, planning, tested')
-  await details.getByLabel('Checklist').fill('Card survives restart\nStatus is visible')
-  await details.getByRole('checkbox', { name: /Define planning contract/ }).check()
+  // Labels are chips with a picker that creates new ones (P4.1).
+  const addLabel = details.getByRole('combobox', { name: 'Add a label' })
+  await addLabel.fill('tested')
+  await addLabel.press('Enter')
+  // The checklist is a list of rows (P4.1).
+  await details.getByRole('button', { name: 'Add item' }).click()
+  await details.getByLabel('Checklist item 2').fill('Status is visible')
+  const addDependency = details.getByRole('combobox', { name: 'Add a dependency' })
+  await addDependency.fill('Define planning')
+  await addDependency.press('Enter')
   await details.getByRole('button', { name: 'Save changes' }).click()
   await expect(details).not.toBeVisible()
-  await expect(window.getByText('Due 2026-09-15')).toBeVisible()
-  // Cards say whether dependencies are open rather than "1 dependency" (4316522).
-  await expect(window.getByText('1 of 1 deps open')).toBeVisible()
+  // Cards say what is still open rather than "1 dependency" (4316522).
+  await expect(window.getByText('Waiting on 1')).toBeVisible()
 
   await expect
     .poll(async () => {
@@ -419,30 +424,43 @@ test('creates and moves persistent work in a project workspace', async () => {
       dependsOnContract: true
     })
 
-  await window
-    .locator('.nexus-planning-card h3')
-    .getByRole('button', { name: 'Define planning contract', exact: true })
-    .click()
+  await window.getByRole('button', { name: 'Open Define planning contract', exact: true }).click()
   details = window.getByRole('dialog', { name: 'Define planning contract' })
-  await details.getByRole('checkbox', { name: /Render planning cards/ }).check()
+  const addCycle = details.getByRole('combobox', { name: 'Add a dependency' })
+  await addCycle.fill('Render planning')
+  await addCycle.press('Enter')
   await details.getByRole('button', { name: 'Save changes' }).click()
-  await expect(details.getByRole('alert')).toContainText(
+  await expect(details.getByRole('alert').first()).toContainText(
     'Planning dependencies cannot contain a cycle'
   )
+  // Unsaved edits: closing asks first (P4.1).
   await details.getByRole('button', { name: 'Cancel' }).click()
+  await window
+    .getByRole('alertdialog', { name: 'Discard your changes?' })
+    .getByRole('button', { name: 'Discard changes' })
+    .click()
+  await expect(details).not.toBeVisible()
 
-  // Since c9b1cfd work can be queued before its dependencies land (it waits in the
-  // queue), so the button stays enabled and its title says what it will do instead.
-  const queueButton = window.getByRole('button', { name: 'Queue for agent' })
-  await expect(queueButton).toBeEnabled()
-  await expect(queueButton).toHaveAttribute('title', /waits in the queue/)
-  // The card's inline "Move" select was removed (0169735); the card's own done control
-  // moves it to Done.
-  await window.getByRole('button', { name: 'Mark Define planning contract done' }).click()
-  await expect(queueButton).toBeEnabled()
-  await expect(queueButton).toHaveAttribute('title', 'Add this task to the agent queue')
-  await queueButton.click()
-  await expect(window.getByText('Queued', { exact: true })).toBeVisible()
+  // Queueing moved from the card face to its More menu (P4.1). Since c9b1cfd work can be
+  // queued before its dependencies land (it waits in the queue), so the item stays enabled
+  // and its hint says what it will do instead.
+  const moreFor = (title: string) =>
+    window.getByRole('button', { name: `More actions for ${title}`, exact: true })
+  await moreFor('Render planning cards').click()
+  let queueItem = window.getByRole('menuitem', { name: 'Queue for agent' })
+  await expect(queueItem).not.toHaveAttribute('aria-disabled', 'true')
+  await expect(queueItem).toHaveAttribute('title', /waits in the queue/)
+  await window.keyboard.press('Escape')
+  // The card's done control is the menu's Move to › Done.
+  await moreFor('Define planning contract').click()
+  await window.getByRole('menuitem', { name: 'Done' }).click()
+  await moreFor('Render planning cards').click()
+  queueItem = window.getByRole('menuitem', { name: 'Queue for agent' })
+  await expect(queueItem).toHaveAttribute('title', 'Add this task to the agent queue')
+  await queueItem.click()
+  await expect(
+    window.getByLabel('Planning board').getByText('Queued', { exact: true })
+  ).toBeVisible()
 
   await expect
     .poll(async () => {
@@ -500,7 +518,12 @@ test('creates and moves persistent work in a project workspace', async () => {
       : null
   })
   expect(execution).not.toBeNull()
-  await expect(window.getByText('Agent starting', { exact: true })).toBeVisible()
+  // The card's agent pill says Running; its tooltip carries the detail (P4.1).
+  const renderPill = window
+    .locator('.task-card', { hasText: 'Render planning cards' })
+    .locator('.task-card__pill')
+  await expect(renderPill).toHaveText('Running')
+  await expect(renderPill).toHaveAttribute('title', /Agent starting/)
 
   // The agent works from the copied prompt, exactly as a human pastes it.
   const copiedPrompt = await app.evaluate(({ clipboard }) => clipboard.readText())
@@ -512,7 +535,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   const authHeaders = { Authorization: `Bearer ${sessionToken}` }
   const connectResponse = await fetch(`${harnessBase}/status`, { headers: authHeaders })
   expect(connectResponse.ok).toBe(true)
-  await expect(window.getByText('Agent active', { exact: true })).toBeVisible()
+  await expect(renderPill).toHaveAttribute('title', /Agent active/)
   await expect(
     window.locator('.nexus-planning-column--active').getByText('Render planning cards')
   ).toBeVisible()
@@ -524,11 +547,10 @@ test('creates and moves persistent work in a project workspace', async () => {
   })
   expect(completeResponse.ok).toBe(true)
   await expect(
-    window.getByLabel('Planning board').getByText('Completed', { exact: true })
-  ).toBeVisible()
-  await expect(
     window.locator('.nexus-planning-column--done').getByText('Render planning cards')
   ).toBeVisible()
+  // A finished run that needs no review shows no pill: the Done column says it.
+  await expect(renderPill).toHaveCount(0)
 
   const storedPlanningStatus = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
@@ -617,7 +639,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
     window.locator('.nexus-planning-column--ready').getByText('E2E managed task', { exact: true })
   ).toBeVisible()
 
-  await managedCard.getByRole('button', { name: 'Queue for agent' }).click()
+  // Queue for agent is in the card's More menu (P4.1).
+  await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
+  await window.getByRole('menuitem', { name: 'Queue for agent' }).click()
   await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
   await window.getByRole('tab', { name: /^Agents/ }).click()
   await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
@@ -694,8 +718,10 @@ test('shows agent connection details and lets a human queue a task', async () =>
   ).toBeVisible()
   // The Board shows the same task: critical now, and back in Ready to queue again.
   await window.getByRole('tab', { name: 'Board' }).click()
-  await expect(managedCard.locator('.nexus-planning-priority--critical')).toBeVisible()
-  await expect(managedCard.getByRole('button', { name: 'Queue for agent' })).toBeAttached()
+  await expect(managedCard.getByRole('img', { name: 'Critical priority' })).toBeVisible()
+  await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
+  await expect(window.getByRole('menuitem', { name: 'Queue for agent' })).toBeVisible()
+  await window.keyboard.press('Escape')
   await window.getByRole('tab', { name: /^Agents/ }).click()
 
   const durableQueueState = await window.evaluate(async () => {
@@ -1075,10 +1101,10 @@ test('opens a working agent transcript straight from the planning board', async 
   // A claimed task leaves the queue, so before this the card in flight was the
   // one card on the board with no way into what the agent was doing.
   const card = window.locator('.nexus-planning-card', { hasText: 'Rework the export pipeline' })
-  const watch = card.getByRole('button', { name: /Agent working/ })
-  await expect(watch).toBeVisible()
-
-  await watch.click()
+  // The card says Running, and its menu opens the run (P4.1).
+  await expect(card.locator('.task-card__pill')).toHaveText('Running')
+  await card.getByRole('button', { name: 'More actions for Rework the export pipeline' }).click()
+  await window.getByRole('menuitem', { name: 'Watch agent run' }).click()
 
   const transcript = window.locator('.nexus-project-detail-modal', { hasText: 'Transcript' })
   await expect(transcript).toBeVisible()
