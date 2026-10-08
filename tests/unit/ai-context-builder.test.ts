@@ -22,7 +22,8 @@ describe('ai-context-builder.ts', () => {
         notes: 'Main repo',
         tags: ['electron', 'react'],
         addedAt: Date.now(),
-        lastActivity: Date.now()
+        lastActivity: Date.now(),
+        harnessToken: 'token'
       }
     ]
 
@@ -70,7 +71,13 @@ describe('ai-context-builder.ts', () => {
               title: 'Agent Worker',
               startedAt: '',
               lastUpdate: '',
-              statusNote: 'Active'
+              statusNote: 'Active',
+              status: 'active',
+              blocked: false,
+              workspace: null,
+              token: 'session-token',
+              lastSeenAt: null,
+              provenance: 'external'
             }
           ],
           taskQueue: [
@@ -82,11 +89,17 @@ describe('ai-context-builder.ts', () => {
               reservedBy: null,
               priority: 'medium',
               planningWorkItemId: null,
-              details: ''
+              details: '',
+              autoContinue: false
             }
           ],
+          reviewSessions: [],
+          workspaceCapacity: { used: 1, maximum: 4 },
           filePresence: [],
-          watcherRunning: true
+          questions: [],
+          watcherRunning: true,
+          snapshots: [],
+          recoveryRecords: []
         }
       ]
     ])

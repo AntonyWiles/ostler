@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
 import { ProjectRuntimeController } from '../../electron/services/project-runtime-controller'
 
 const project: WatchedProject = {
@@ -8,16 +8,18 @@ const project: WatchedProject = {
   path: 'C:\\projects\\one',
   color: '#fff',
   enabled: true,
+  customIgnorePatterns: [],
   notes: '',
   tags: [],
   addedAt: Date.now(),
+  lastActivity: null,
   harnessToken: 'token'
 }
 
 function config(overrides: Partial<NexusConfig> = {}): NexusConfig {
   return {
     projects: [project],
-    watcher: { ignorePatterns: ['node_modules'], debounceMs: 100 },
+    watcher: { ...DEFAULT_CONFIG.watcher, ignorePatterns: ['node_modules'], debounceMs: 100 },
     git: { enabled: true, pollIntervalMs: 1_000, maxCommitsToFetch: 50 },
     harness: { enabled: true },
     ...overrides
@@ -64,7 +66,7 @@ describe('ProjectRuntimeController', () => {
   it('applies watcher and Git setting changes to running projects immediately', () => {
     const previous = config()
     const current = config({
-      watcher: { ignorePatterns: ['dist'], debounceMs: 250 },
+      watcher: { ...previous.watcher, ignorePatterns: ['dist'], debounceMs: 250 },
       git: { ...previous.git, pollIntervalMs: 5_000 }
     })
     const fileWatcher = { startWatching: vi.fn(), stopWatching: vi.fn() }

@@ -19,6 +19,9 @@ import {
 import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
 
+/** What the tool-call bridge answers an embedded agent's tool call with. */
+type ToolCallReply = { ok?: boolean; blocked?: boolean; warn?: string; error?: string }
+
 /**
  * Fakes the opencode HTTP surface OpenCodeRunnerService actually calls:
  * health check (/doc), session creation (POST /session), sending the first
@@ -1009,7 +1012,7 @@ describe('opencode-runner-service.ts', () => {
         tool: 'bash'
       })
     })
-    const call2Data = await call2Res.json()
+    const call2Data = (await call2Res.json()) as ToolCallReply
     expect(call2Data.blocked).toBe(true)
     expect(call2Data.error).toContain('configured tool-call rate limit of 2 calls/minute')
 
@@ -1112,7 +1115,7 @@ describe('opencode-runner-service.ts', () => {
       },
       body: JSON.stringify({ sessionId: session.id, projectId: project.id, tool: 'bash' })
     })
-    const toolCallData = await toolCallRes.json()
+    const toolCallData = (await toolCallRes.json()) as ToolCallReply
     expect(toolCallData.blocked).toBe(true)
 
     // The old bug: this rejected with the "fetch failed" error, which the
@@ -1566,7 +1569,7 @@ describe('opencode-runner-service.ts', () => {
         method: 'POST',
         headers,
         body: JSON.stringify({ sessionId: session.id, projectId: project.id, tool, args })
-      }).then((res) => res.json())
+      }).then((res) => res.json() as Promise<ToolCallReply>)
 
     expect(await call('read_file', { path: 'app.ts' })).toEqual({ ok: true })
     expect(await call('read_file', { path: 'app.ts' })).toEqual({ ok: true })
@@ -1605,7 +1608,7 @@ describe('opencode-runner-service.ts', () => {
           tool: 'bash',
           args: { command }
         })
-      }).then((res) => res.json())
+      }).then((res) => res.json() as Promise<ToolCallReply>)
 
     expect(await call('one')).toEqual({ ok: true })
     expect(await call('two')).toEqual({ ok: true })

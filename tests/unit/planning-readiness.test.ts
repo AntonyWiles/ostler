@@ -21,6 +21,16 @@ const item = (
   origin: 'human',
   linkedHarnessTaskId: null,
   autoQueue: false,
+  parentWorkItemId: null,
+  taskCode: '',
+  phaseCode: '',
+  phaseName: '',
+  subtaskPhaseNumber: null,
+  subtaskPhaseName: '',
+  verificationStatus: 'unverified',
+  verifiedBy: null,
+  verifiedAt: null,
+  verificationNotes: '',
   createdAt: 0,
   updatedAt: 0
 })

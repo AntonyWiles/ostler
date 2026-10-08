@@ -1198,7 +1198,8 @@ describe('harness-service.ts session workspaces', () => {
     await service.discardSessionWorkspace(project, sessions[0].id)
     const fifth = await service.startSession(project, 'Agent 5 retry', 'Task 5')
     expect(fifth.workspace!.slotId).toBe(sessions[0].workspace!.slotId)
-  })
+    // Six real Git worktrees: as slow on Windows as the lifecycle tests below.
+  }, 30_000)
 })
 
 describe('harness-service.ts worktree lifecycle', () => {
