@@ -12,6 +12,7 @@ import {
 import { isPathLowIntegrity } from '../../electron/services/sandbox-service'
 import { isWithinRoot, pathsEqual } from '../../electron/paths'
 import type { WatchedProject } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 describe('harness-service.ts', () => {
   let tempDir: string
@@ -20,12 +21,12 @@ describe('harness-service.ts', () => {
   let service: HarnessService
   let project: WatchedProject
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')
-    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(tempDir))
     service = new HarnessService(path.join(tempDir, 'data'), database)
     project = {
       id: 'project-1',
@@ -412,7 +413,7 @@ describe('harness-service.ts session workspaces', () => {
     await git.add('.')
     await git.commit('initial commit')
 
-    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(tempDir))
     service = new HarnessService(path.join(tempDir, 'data'), database)
     project = {
       id: 'workspace-project',
@@ -1250,7 +1251,7 @@ describe('harness-service.ts worktree lifecycle', () => {
     await git.add('.')
     await git.commit('initial commit')
 
-    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(tempDir))
     service = new HarnessService(path.join(tempDir, 'data'), database)
     project = {
       id: 'lifecycle-project',

@@ -10,6 +10,7 @@ import { OpenCodeRunnerService } from '../../electron/services/opencode-runner-s
 import { PlanningService } from '../../electron/services/planning-service'
 import { DispatcherService } from '../../electron/services/dispatcher-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 function fakeFetch(): typeof fetch {
   return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -54,7 +55,7 @@ describe('dispatcher-service.ts', () => {
     await git.add('.')
     await git.commit('initial commit')
 
-    const dbPath = path.join(tempDir, 'nexus.db')
+    const dbPath = await createMigratedDatabase(tempDir)
     database = new EventDatabase(dbPath)
     configStore = new ConfigStore(path.join(tempDir, 'config.json'))
     project = configStore.addProject(projectDir, 'Test project')

@@ -18,6 +18,7 @@ import {
 } from '../../electron/services/opencode/slot-path-check'
 import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 /** What the tool-call bridge answers an embedded agent's tool call with. */
 type ToolCallReply = { ok?: boolean; blocked?: boolean; warn?: string; error?: string }
@@ -97,7 +98,7 @@ describe('opencode-runner-service.ts', () => {
     await git.add('.')
     await git.commit('initial')
 
-    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(tempDir))
     harnessService = new HarnessService(path.join(tempDir, 'data'), database)
     project = {
       id: 'project-1',

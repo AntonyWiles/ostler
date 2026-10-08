@@ -68,95 +68,24 @@ export interface LibrarySearchDocument {
  * `project_id` like any other table.
  */
 export class LibraryRepository {
-  private ftsAvailable = false
+  private readonly ftsAvailable: boolean
 
+  /** The file must already be migrated (`migrateNexusDatabase`); this class contains no schema. */
   constructor(private readonly db: Database.Database) {
-    this.migrate()
+    this.ftsAvailable = this.detectFullTextSearch()
   }
 
   get hasFullTextSearch(): boolean {
     return this.ftsAvailable
   }
 
-  private migrate(): void {
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS library_items (
-        id TEXT PRIMARY KEY,
-        project_id TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        title TEXT NOT NULL,
-        summary TEXT NOT NULL DEFAULT '',
-        body TEXT NOT NULL DEFAULT '',
-        url TEXT,
-        file_json TEXT,
-        sha256 TEXT,
-        ai_access TEXT NOT NULL,
-        is_primary_brief INTEGER NOT NULL DEFAULT 0,
-        tags_json TEXT NOT NULL DEFAULT '[]',
-        revision INTEGER NOT NULL DEFAULT 1,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        archived_at TEXT
-      );
-      CREATE INDEX IF NOT EXISTS idx_library_items_project
-        ON library_items(project_id, archived_at);
-      CREATE INDEX IF NOT EXISTS idx_library_items_sha256
-        ON library_items(project_id, sha256);
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_library_items_primary_brief
-        ON library_items(project_id) WHERE is_primary_brief = 1;
-
-      CREATE TABLE IF NOT EXISTS library_item_revisions (
-        item_id TEXT NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
-        project_id TEXT NOT NULL,
-        revision INTEGER NOT NULL,
-        title TEXT NOT NULL,
-        summary TEXT NOT NULL,
-        body TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        PRIMARY KEY (item_id, revision)
-      );
-
-      CREATE TABLE IF NOT EXISTS library_work_item_sources (
-        library_item_id TEXT NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
-        work_item_id TEXT NOT NULL REFERENCES planning_work_items(id) ON DELETE CASCADE,
-        project_id TEXT NOT NULL,
-        revision INTEGER NOT NULL,
-        created_at TEXT NOT NULL,
-        PRIMARY KEY (library_item_id, work_item_id)
-      );
-      CREATE INDEX IF NOT EXISTS idx_library_sources_work_item
-        ON library_work_item_sources(work_item_id);
-
-      CREATE TABLE IF NOT EXISTS library_work_item_attachments (
-        library_item_id TEXT NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
-        work_item_id TEXT NOT NULL REFERENCES planning_work_items(id) ON DELETE CASCADE,
-        project_id TEXT NOT NULL,
-        attached_by TEXT NOT NULL CHECK (attached_by IN ('human', 'nexus-ai', 'automation')),
-        revision INTEGER NOT NULL,
-        created_at TEXT NOT NULL,
-        PRIMARY KEY (library_item_id, work_item_id)
-      );
-      CREATE INDEX IF NOT EXISTS idx_library_attachments_work_item
-        ON library_work_item_attachments(work_item_id);
-    `)
-
-    try {
-      this.db.exec(`
-        CREATE VIRTUAL TABLE IF NOT EXISTS library_search USING fts5(
-          item_id UNINDEXED,
-          project_id UNINDEXED,
-          title,
-          summary,
-          body,
-          tags,
-          extracted_text
-        );
-      `)
-      this.ftsAvailable = true
-    } catch (error) {
-      console.warn('Library full-text search unavailable; falling back to LIKE search:', error)
-      this.ftsAvailable = false
-    }
+  /** FTS5 is optional: the baseline migration creates `library_search` only where SQLite has it. */
+  private detectFullTextSearch(): boolean {
+    return Boolean(
+      this.db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'library_search'")
+        .get()
+    )
   }
 
   // ─── Items ────────────────────────────────────────────────────────────────

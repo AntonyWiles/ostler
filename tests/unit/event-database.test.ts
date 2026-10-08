@@ -4,15 +4,16 @@ import * as path from 'path'
 import * as os from 'os'
 import { EventDatabase } from '../../electron/services/event-database'
 import type { WatchEvent } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 describe('event-database.ts', () => {
   let tempDir: string
   let dbPath: string
   let db: EventDatabase
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-db-'))
-    dbPath = path.join(tempDir, 'nexus.db')
+    dbPath = await createMigratedDatabase(tempDir)
     db = new EventDatabase(dbPath)
   })
 
