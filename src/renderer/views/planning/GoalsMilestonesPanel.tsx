@@ -159,14 +159,14 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     const goal = kind === 'goal' ? ws.goals.find((candidate) => candidate.id === id) : undefined
     const milestone =
       kind === 'milestone' ? ws.milestones.find((candidate) => candidate.id === id) : undefined
-    if (!goal && !milestone && ws.loading) return
+    if (!goal && !milestone && !ws.loaded) return
     if (goal) setEditing({ kind: 'goal', record: goal })
     if (milestone) setEditing({ kind: 'milestone', record: milestone })
     const next = new URLSearchParams(params)
     next.delete('edit')
     setParams(next, { replace: true })
     // Runs when the requested record can be found.
-  }, [requestedEdit, ws.goals, ws.milestones, ws.loading])
+  }, [requestedEdit, ws.goals, ws.milestones, ws.loaded])
   const { advisories, reviewingId, reviewError, setReviewError, review } =
     useMilestoneAdvisories(ws)
   const today = toIsoDate(new Date())
