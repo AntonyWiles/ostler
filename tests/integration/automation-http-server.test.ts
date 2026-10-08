@@ -1301,6 +1301,55 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     expect(cleared.value.assigneeId).toBeNull()
   })
 
+  it('sets a repeat and custom reminders, and repeats the task when it is done', async () => {
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    for (const [method, route] of [
+      ['GET', '/work-items/:workItemId/recurrence'],
+      ['POST', '/work-items/:workItemId/recurrence'],
+      ['DELETE', '/work-items/:workItemId/recurrence'],
+      ['GET', '/work-items/:workItemId/reminders'],
+      ['POST', '/work-items/:workItemId/reminders'],
+      ['DELETE', '/work-items/:workItemId/reminders/:reminderId']
+    ]) {
+      expect(help.value.routes).toContainEqual(expect.objectContaining({ method, path: route }))
+    }
+    const created = await call<{ id: string }>('POST', '/work-items', {
+      title: 'Water plants',
+      targetDate: '2099-01-07'
+    })
+    const id = created.value.id
+    expect((await call('GET', `/work-items/${id}/recurrence`)).value).toBeNull()
+    const set = await call<{ rule: unknown }>('POST', `/work-items/${id}/recurrence`, {
+      rule: { every: 'week', weekdays: [3] }
+    })
+    expect(set.value.rule).toEqual({ every: 'week', interval: 1, weekdays: [3] })
+    expect(
+      await call('POST', `/work-items/${id}/recurrence`, { rule: { every: 'hourly' } })
+    ).toMatchObject({ status: 400 })
+
+    const reminder = await call<{ id: string; kind: string }>('POST', `/work-items/${id}/reminders`, {
+      remindAt: new Date(Date.now() + 86_400_000).toISOString()
+    })
+    expect(reminder.value.kind).toBe('custom')
+    const listed = await call<Array<{ id: string; kind: string }>>('GET', `/work-items/${id}/reminders`)
+    // The due-date reminder and the custom one.
+    expect(listed.value.map((entry) => entry.kind).sort()).toEqual(['custom', 'due'])
+    expect(
+      await call('POST', `/work-items/${id}/reminders`, { remindAt: '2000-01-01T00:00:00Z' })
+    ).toMatchObject({ status: 400, error: 'Choose a time in the future' })
+    await call('DELETE', `/work-items/${id}/reminders/${reminder.value.id}`)
+    expect(
+      (await call<unknown[]>('GET', `/work-items/${id}/reminders`)).value
+    ).toHaveLength(1)
+
+    const done = await call<{ repeatedAs: string }>('PATCH', `/work-items/${id}`, { status: 'done' })
+    expect(done.value.repeatedAs).toEqual(expect.any(String))
+    const next = planning.getWorkItem(done.value.repeatedAs)
+    expect(next).toMatchObject({ title: 'Water plants', targetDate: '2099-01-14' })
+    expect((await call('GET', `/work-items/${next.id}/recurrence`)).value).not.toBeNull()
+    expect((await call('DELETE', `/work-items/${next.id}/recurrence`)).value).toBeNull()
+  })
+
   it('ticks a checklist item by its text', async () => {
     const created = await call<{ id: string }>('POST', '/work-items', {
       title: 'Ship',
