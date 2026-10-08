@@ -64,6 +64,8 @@ export {
   CalendarDays,
   ChartGantt,
   Table2,
+  BarChart3,
+  TrendingUp,
   Check,
   ChevronLeft,
   ChevronDown,

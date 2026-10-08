@@ -17,7 +17,12 @@ const WORK_STARTED: PlanningWorkItemStatus = 'active'
 const FALLBACK_START: PlanningWorkItemStatus = 'ready'
 const DAY = 86_400_000
 
-/** Lead time is creation-to-first Done; cycle time is first Active (else first Ready) to Done. */
+/**
+ * Lead time is creation to Done; cycle time is first Active (else first Ready)
+ * to Done. "Done" is the item's last move into Done, and only while it is
+ * still there: a task that was finished and reopened is open work again, not a
+ * completion (P6.2), and finishing it again counts once, when it last landed.
+ */
 export function metricsForItem(
   item: PlanningWorkItem,
   history: PlanningStatusTransition[],
@@ -26,8 +31,8 @@ export function metricsForItem(
   const ordered = history
     .filter((event) => event.workItemId === item.id)
     .sort((a, b) => a.at - b.at)
-  const done = ordered.find((event) => event.to === 'done')
-  const completedAt = done?.at ?? null
+  const last = ordered[ordered.length - 1]
+  const completedAt = last?.to === 'done' ? lastEntryInto(ordered, 'done') : null
   const end = completedAt ?? now
   const firstActive =
     ordered.find((event) => event.to === WORK_STARTED) ??
@@ -90,4 +95,26 @@ export function aggregateMetrics(
       .sort(([a], [b]) => a - b)
       .map(([periodStart, count]) => ({ periodStart, count }))
   }
+}
+
+/** When the item last moved into `status`, or null if it never did. */
+export function lastEntryInto(
+  ordered: PlanningStatusTransition[],
+  status: PlanningWorkItemStatus
+): number | null {
+  for (let index = ordered.length - 1; index >= 0; index -= 1)
+    if (ordered[index].to === status) return ordered[index].at
+  return null
+}
+
+/**
+ * The value at or below which `p` (0 to 1) of the values fall, by the
+ * nearest-rank rule: a value that actually occurred, never an interpolation.
+ * Null for no values.
+ */
+export function percentile(values: readonly number[], p: number): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const rank = Math.max(1, Math.ceil(p * sorted.length))
+  return sorted[Math.min(sorted.length, rank) - 1]
 }

@@ -18,6 +18,10 @@ import {
   type TimelineBarSpec,
   type TimelineZoom,
   DataTable,
+  ChartFrame,
+  BarChart,
+  LineChart,
+  StackedAreaChart,
   sortRows,
   type DataTableColumn,
   type DataTableEntry,
@@ -397,6 +401,10 @@ export function UiGallery() {
 
         <Specimen name="TimelineGrid (P5.5)">
           <TimelineGridSpecimen />
+        </Specimen>
+
+        <Specimen name="Charts (P6.2)">
+          <ChartsSpecimen />
         </Specimen>
 
         <Specimen name="Tabs">
@@ -1116,6 +1124,104 @@ function TimelineGridSpecimen() {
           )
         }
       />
+    </div>
+  )
+}
+
+const CHART_DAYS = Array.from({ length: 14 }, (_, index) =>
+  shiftIsoDate(todayIsoDate(), index - 13)
+)
+
+/** Each chart in its frame, with made-up numbers: the six chart colours in use. */
+function ChartsSpecimen() {
+  const scope = CHART_DAYS.map((_, index) => 8 + Math.floor(index / 4) * 2)
+  const done = CHART_DAYS.map((_, index) => Math.min(scope[index], Math.floor(index * 0.8)))
+  const statuses = ['Done', 'In review', 'Blocked', 'In progress', 'Ready', 'Backlog']
+  const flow = statuses.map((label, slot) => ({
+    id: label,
+    label,
+    color: [3, 2, 4, 5, 1, 6][slot],
+    values: CHART_DAYS.map((_, index) =>
+      slot === 0 ? index : Math.max(0, 3 + ((index + slot) % 3) - (slot === 5 ? index / 5 : 0))
+    )
+  }))
+  const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4']
+  const finished = [3, 5, 2, 6]
+  return (
+    <div style={{ display: 'grid', gap: 'var(--space-400)' }}>
+      <ChartFrame
+        title="Burn-up"
+        summary="Done is rising slower than scope: 6 tasks added in the last 14 days, 10 finished."
+        legend={[
+          { label: 'Scope (tasks)', color: 2, dashed: true },
+          { label: 'Done (tasks)', color: 3 }
+        ]}
+        table={{
+          columns: [
+            { id: 'day', header: 'Day', cell: (row: { day: string }) => row.day },
+            { id: 'scope', header: 'Scope', cell: (row: { scope: number }) => String(row.scope) },
+            { id: 'done', header: 'Done', cell: (row: { done: number }) => String(row.done) }
+          ] as DataTableColumn<{ day: string; scope: number; done: number }>[],
+          rows: CHART_DAYS.map((day, index) => ({
+            id: day,
+            label: day,
+            row: { day, scope: scope[index], done: done[index] }
+          }))
+        }}
+      >
+        <LineChart
+          categories={CHART_DAYS}
+          series={[
+            { id: 'scope', label: 'Scope', color: 2, values: scope, dashed: true },
+            { id: 'done', label: 'Done', color: 3, values: done, area: true }
+          ]}
+        />
+      </ChartFrame>
+      <ChartFrame
+        title="Cumulative flow"
+        summary="Work in progress held at 9 tasks in the last 14 days, while done rose by 13."
+        legend={[...flow].reverse().map((item) => ({ label: item.label, color: item.color }))}
+        table={{
+          columns: [{ id: 'day', header: 'Day', cell: (row: { day: string }) => row.day }],
+          rows: CHART_DAYS.map((day) => ({ id: day, label: day, row: { day } }))
+        }}
+      >
+        <StackedAreaChart categories={CHART_DAYS} series={flow} />
+      </ChartFrame>
+      <ChartFrame
+        title="Throughput"
+        summary="16 tasks finished in the last 4 weeks, about 4 a week."
+        legend={[{ label: 'Tasks finished per week', color: 1 }]}
+        table={{
+          columns: [
+            { id: 'week', header: 'Week', cell: (row: { week: string }) => row.week },
+            {
+              id: 'count',
+              header: 'Finished',
+              align: 'end',
+              cell: (row: { count: number }) => String(row.count)
+            }
+          ] as DataTableColumn<{ week: string; count: number }>[],
+          rows: weeks.map((week, index) => ({
+            id: week,
+            label: week,
+            row: { week, count: finished[index] }
+          }))
+        }}
+      >
+        <BarChart
+          categories={weeks}
+          series={[{ id: 'finished', label: 'Finished', color: 1, values: finished }]}
+        />
+      </ChartFrame>
+      <ChartFrame
+        title="Empty"
+        summary="Nothing has been finished yet, so there is no throughput to show."
+        empty="Finish a task to start counting tasks done per week."
+        table={{ columns: [], rows: [] }}
+      >
+        {null}
+      </ChartFrame>
     </div>
   )
 }

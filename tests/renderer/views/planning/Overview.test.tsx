@@ -8,6 +8,7 @@ import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { AIProjectBrief, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
 import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
+import { overdueOnlyReport } from '../../fixtures/report'
 
 vi.mock('@renderer/context/NexusContext', () => ({
   useNexus: () => ({ projects: [], refreshProjects: async () => {} })
@@ -93,6 +94,7 @@ describe('Overview', () => {
       'Project brief',
       'AI summary',
       'Notes chat',
+      'Insights',
       'Agent task prompt'
     ])
     const tiles = screen.getByRole('group', { name: 'Project numbers' })
@@ -101,7 +103,8 @@ describe('Overview', () => {
         .getAllByRole('term')
         .map((term) => term.textContent)
     ).toEqual(['Open', 'Done this week', 'Overdue', 'Average cycle time'])
-    expect(screen.getByRole('button', { name: 'More numbers' })).toBeInTheDocument()
+    // Insights replaced the "More numbers" popover (P6.2).
+    expect(screen.queryByRole('button', { name: 'More numbers' })).toBeNull()
   })
 
   it('lists agent questions and reviews in Needs you while agents are on', async () => {
@@ -198,5 +201,62 @@ describe('Overview recent activity', () => {
     within(section).getByRole('button', { name: 'Show more' }).click()
     expect(await within(section).findByText('Automation API made change 16')).toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+})
+
+describe('Overview insights', () => {
+  const DAY = 86_400_000
+  const now = Date.now()
+  const late = {
+    ...blocked,
+    id: 'late',
+    title: 'Send the invoices',
+    status: 'ready',
+    targetDate: '2000-01-01',
+    milestoneId: null,
+    estimate: null,
+    assigneeId: null,
+    dependencyIds: [],
+    startDate: null,
+    createdAt: now - 20 * DAY
+  } as PlanningWorkItem
+
+  it('shows key numbers, charts with summaries and tables, and opens an at-risk task', async () => {
+    const report = overdueOnlyReport(late)
+    const getProjectReport = vi.fn(async () => ({ ok: true as const, value: report }))
+    const base = await renderPlanningWorkspace({
+      projectId: 'p1',
+      api: {
+        getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }),
+        listLibraryItems: async () => ({ ok: true, value: [] }),
+        getLibraryAiContextSummary: async () => ({ ok: false, error: 'none' }),
+        getConversations: async () => ({ ok: true, value: [] }),
+        getProjectReport
+      }
+    })
+    const openWorkItem = vi.fn()
+    renderOverview(withWorkspace(base, { workItems: [late], openWorkItem }), {
+      agents: false,
+      ai: false
+    })
+
+    const numbers = await screen.findByRole('group', { name: 'Key numbers' })
+    expect(getProjectReport).toHaveBeenCalledWith('p1', '30d')
+    expect(within(numbers).getByText('Overdue now').nextSibling).toHaveTextContent('1')
+    const flow = screen.getByRole('figure', { name: 'Cumulative flow' })
+    expect(flow).toHaveAccessibleDescription(report.cumulativeFlow.summary)
+    expect(within(flow).getByRole('img').getAttribute('aria-label')).toMatch(/^Stacked area chart/)
+    // Nothing finished: an empty state with its reason, not a row of zeros.
+    const throughput = screen.getByRole('figure', { name: 'Throughput' })
+    expect(throughput).toHaveAccessibleDescription(
+      'Nothing has been finished yet, so there is no throughput to show.'
+    )
+    expect(within(throughput).queryByRole('img')).toBeNull()
+
+    const risk = screen.getByRole('list', { name: 'Overdue' })
+    within(risk)
+      .getByRole('button', { name: /Send the invoices/ })
+      .click()
+    expect(openWorkItem).toHaveBeenCalledWith(late)
   })
 })

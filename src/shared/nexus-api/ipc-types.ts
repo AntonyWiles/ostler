@@ -16,6 +16,7 @@ import type {
 } from './common-types'
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
+import type { ProjectReport, ReportRange } from './report-types'
 import type { ProjectTemplateSummary, SaveProjectTemplateInput } from './template-types'
 import type {
   CsvImportOptions,
@@ -298,6 +299,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_MILESTONE_METRICS: 'nexus:get-planning-milestone-metrics',
   GET_PLANNING_READINESS: 'nexus:get-planning-readiness',
   GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
+  GET_PROJECT_REPORT: 'nexus:get-project-report',
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
@@ -835,6 +837,8 @@ export interface NexusAPI {
   getPlanningMilestoneMetrics(milestoneId: string): Promise<Result<PlanningAggregateMetrics>>
   getPlanningReadiness(milestoneId: string): Promise<Result<PlanningReadinessReport>>
   getPlanningProjectMetrics(projectId: string): Promise<Result<PlanningAggregateMetrics>>
+  /** The project dashboard for a range (P6.2); the same report as `GET /reports`. */
+  getProjectReport(projectId: string, range: ReportRange): Promise<Result<ProjectReport>>
   createPlanningWorkItem(
     projectId: string,
     input: CreatePlanningWorkItemInput

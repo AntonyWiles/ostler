@@ -53,6 +53,7 @@ import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@sha
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import type { SavedViewType, SearchEntityType } from '@shared/nexus-api'
+import type { ReportService } from './report-service'
 
 interface HelpRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -881,6 +882,14 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/reports',
+    description:
+      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'). Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros.",
+    response:
+      '{ ok: true, value: { projectId, range, rangeLabel, from, to, generatedAt, estimateUnit, keyNumbers, burnUp: [...], cumulativeFlow: { points, summary }, throughput: { weeks, summary }, cycleTime: { buckets, sampleSize, summary }, workload: { rows, summary }, atRisk: { overdue, blocked, conflicts, lateMilestones, unforecastMilestones, summary } } }'
+  },
+  {
+    method: 'GET',
     path: '/dependency-conflicts',
     description:
       "List every task that starts before one of its dependencies is due, as the Timeline flags them. A task starts on its startDate, or its targetDate when it has none; a pair with a date missing is no conflict, and starting on the day a dependency is due is fine. Fix one by PATCHing the task's or the dependency's dates.",
@@ -977,7 +986,8 @@ export class AutomationHttpServer {
       service: ImportService
       /** After an import or an undo: the app's Board, Home and Inbox read again. */
       changed(project: WatchedProject): void
-    }
+    },
+    private readonly reports?: ReportService
   ) {}
 
   start(port: number): void {
@@ -1340,6 +1350,17 @@ export class AutomationHttpServer {
           ok: true,
           value: this.planning.listProjectLabels(project.id)
         })
+      if (req.method === 'GET' && resource === 'reports' && !id) {
+        if (!this.reports)
+          return respondJson(res, 503, { ok: false, error: 'Reports are unavailable' })
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.reports.getReport(
+            project,
+            new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('range') ?? undefined
+          )
+        })
+      }
       if (req.method === 'GET' && resource === 'dependency-conflicts' && !id)
         return respondJson(res, 200, {
           ok: true,
