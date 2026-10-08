@@ -318,9 +318,7 @@
   },
   "branchGraphView": {
     "noCommitsGraph": "No commits to graph.",
-    "branchCommitGraph": "Branch and commit graph",
-    "branchGraphNodeBranch": "branch-graph__node branch-graph__node--session",
-    "branchGraphNode": "branch-graph__node {{laneClass}}"
+    "branchCommitGraph": "Branch and commit graph"
   },
   "driftOverview": {
     "codeDriftOverview": "Code drift overview",

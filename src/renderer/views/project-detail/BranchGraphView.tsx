@@ -165,8 +165,8 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
               r={5}
               className={
                 isSession
-                  ? t('projects:branchGraphView.branchGraphNodeBranch')
-                  : t('projects:branchGraphView.branchGraphNode', { laneClass: laneClass(col) })
+                  ? 'branch-graph__node branch-graph__node--session'
+                  : `branch-graph__node ${laneClass(col)}`
               }
             >
               <title>

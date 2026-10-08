@@ -1,5 +1,6 @@
 import changelogText from '../../../CHANGELOG.md?raw'
 import { changelogVersionNotes } from '@shared/changelog'
+import { t } from '@shared/i18n'
 
 /**
  * The user guide and the changelog, bundled into the app (P8.1). The pages
@@ -88,7 +89,7 @@ export function changelogSection(
 ): { heading: string; body: string } | null {
   const body =
     changelogVersionNotes(changelog, version) ?? changelogVersionNotes(changelog, 'Unreleased')
-  return body ? { heading: `Version ${version}`, body } : null
+  return body ? { heading: t('help:guide.version', { version }), body } : null
 }
 
 export function whatsNew(version: string): { heading: string; body: string } | null {

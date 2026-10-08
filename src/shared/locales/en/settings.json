@@ -75,9 +75,7 @@
       "scheduled": "Automatic"
     }
   },
-  "settingsForm": {
-    "usesettingsUsedOutsideSettingsview": "useSettings is used outside SettingsView"
-  },
+  "settingsForm": {},
   "aboutSection": {
     "updates": "Updates",
     "download": "Download",

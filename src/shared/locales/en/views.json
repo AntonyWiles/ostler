@@ -212,7 +212,6 @@
     "labels": "Labels of {{itemTitle}}",
     "done": "{{ticked}} of {{total}} done",
     "starts": "Starts {{date}}",
-    "listCellDue": "list-cell__due is-{{tone}}",
     "status": "Status",
     "status2": "Status of {{itemTitle}}",
     "priority": "Priority",

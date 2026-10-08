@@ -17,7 +17,6 @@ import type {
   TrelloImportPreview
 } from '@shared/nexus-api'
 import { CSV_FIELDS, CSV_FIELD_LABELS } from '@shared/import/csv-import'
-import { plural } from '@shared/plural'
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -42,6 +41,9 @@ import {
 import { FileInput, FolderOutput, Icon, TriangleAlert, CircleAlert } from '../../ui/icons'
 import { WizardSteps } from '../WizardSteps'
 import './ImportDialog.css'
+import { t } from '@shared/i18n'
+import { formatList } from '@shared/format'
+import { Trans } from '../../i18n/Trans'
 
 /** Where the import goes: a given project, a new project, or the person chooses. */
 export type ImportDialogTarget = ImportTarget | { kind: 'choose' }
@@ -51,18 +53,58 @@ type Step = 'file' | 'map' | 'preview' | 'package'
 const NEW_PROJECT = '__new__'
 
 const ENCODINGS: { value: CsvEncoding; label: string }[] = [
-  { value: 'utf-8', label: 'UTF-8' },
-  { value: 'windows-1252', label: 'Windows (Excel’s default)' }
+  {
+    value: 'utf-8',
+    get label() {
+      return t('data:importDialog.utf8')
+    }
+  },
+  {
+    value: 'windows-1252',
+    get label() {
+      return t('data:importDialog.windowsExcelsDefault')
+    }
+  }
 ]
 const DELIMITERS: { value: CsvDelimiter; label: string }[] = [
-  { value: ',', label: 'Comma' },
-  { value: ';', label: 'Semicolon' },
-  { value: '\t', label: 'Tab' }
+  {
+    value: ',',
+    get label() {
+      return t('data:importDialog.comma')
+    }
+  },
+  {
+    value: ';',
+    get label() {
+      return t('data:importDialog.semicolon')
+    }
+  },
+  {
+    value: '\t',
+    get label() {
+      return t('data:importDialog.tab')
+    }
+  }
 ]
 const DATE_FORMATS: { value: CsvDateFormat; label: string }[] = [
-  { value: 'iso', label: 'Year-month-day (2026-10-20)' },
-  { value: 'dmy', label: 'Day/month/year (20/10/2026)' },
-  { value: 'mdy', label: 'Month/day/year (10/20/2026)' }
+  {
+    value: 'iso',
+    get label() {
+      return t('data:importDialog.yearMonthDay2026')
+    }
+  },
+  {
+    value: 'dmy',
+    get label() {
+      return t('data:importDialog.dayMonthYear20')
+    }
+  },
+  {
+    value: 'mdy',
+    get label() {
+      return t('data:importDialog.monthDayYear10')
+    }
+  }
 ]
 const STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
   value: status,
@@ -76,10 +118,18 @@ const PRIORITY_OPTIONS = [...TASK_PRIORITIES].reverse().map((priority) => ({
 const MAX_VALUE_ROWS = 40
 
 const STEP_LABELS: Record<Step, string> = {
-  file: 'File',
-  map: 'Mapping',
-  preview: 'Preview',
-  package: 'Project'
+  get file() {
+    return t('data:importDialog.file')
+  },
+  get map() {
+    return t('data:importDialog.mapping')
+  },
+  get preview() {
+    return t('data:importDialog.preview')
+  },
+  get package() {
+    return t('data:importDialog.project')
+  }
 }
 
 /**
@@ -225,19 +275,19 @@ export function ImportDialog({
   const footer = (
     <>
       <Button onClick={onClose} disabled={busy}>
-        Cancel
+        {t('data:importDialog.cancel')}
       </Button>
       {stepIndex > 0 && (
         <Button disabled={busy} onClick={() => setStep(steps[stepIndex - 1])}>
-          Back
+          {t('data:importDialog.back')}
         </Button>
       )}
       <Button variant="primary" loading={busy} disabled={busy || !ready} onClick={next}>
         {isLast
           ? preview
-            ? `Import ${plural(preview.importableCount, 'task')}`
-            : 'Import project'
-          : 'Next'}
+            ? t('data:importDialog.importTasks', { count: preview.importableCount })
+            : t('data:importDialog.importProject')
+          : t('data:importDialog.next')}
       </Button>
     </>
   )
@@ -249,8 +299,16 @@ export function ImportDialog({
       onClose={onClose}
       canDismiss={!busy}
       closeOnBackdrop={false}
-      title={targetProject && !isPackage ? `Import tasks into ${targetProject.name}` : 'Import'}
-      description={`Step ${stepIndex + 1} of ${steps.length}: ${STEP_LABELS[step]}`}
+      title={
+        targetProject && !isPackage
+          ? t('data:importDialog.importTasksInto', { targetProjectName: targetProject.name })
+          : t('data:importDialog.import')
+      }
+      description={t('data:importDialog.step', {
+        number: stepIndex + 1,
+        stepCount: steps.length,
+        title: STEP_LABELS[step]
+      })}
       footer={footer}
       className="import-dialog"
     >
@@ -287,7 +345,7 @@ export function ImportDialog({
           <>
             {intoNew && (
               <TextField
-                label="Project name"
+                label={t('data:importDialog.projectName')}
                 value={projectName}
                 maxLength={80}
                 onChange={(event) => setProjectName(event.target.value)}
@@ -296,7 +354,7 @@ export function ImportDialog({
             {preview ? (
               <PreviewStep preview={preview} kind={file?.kind ?? 'csv'} loading={previewing} />
             ) : (
-              <Spinner label="Checking the file" />
+              <Spinner label={t('data:importDialog.checkingFile')} />
             )}
           </>
         )}
@@ -304,13 +362,20 @@ export function ImportDialog({
         {step === 'package' && file?.packageSummary && (
           <>
             <p>
-              {file.packageSummary.isTemplate ? 'A template: ' : ''}
-              {`“${file.packageSummary.name}”, with ${plural(file.packageSummary.milestoneCount, 'milestone')}, ${plural(file.packageSummary.taskCount, 'task')} and ${plural(file.packageSummary.fileCount, 'Library file')}.`}{' '}
-              It becomes a new project. Everything in the file was checked; nothing is written until
-              you import.
+              {t(
+                file.packageSummary.isTemplate
+                  ? 'data:importDialog.templateBecomesNewProject'
+                  : 'data:importDialog.becomesNewProjectEverything',
+                {
+                  packageSummaryName: file.packageSummary.name,
+                  milestoneCount: file.packageSummary.milestoneCount,
+                  taskCount: file.packageSummary.taskCount,
+                  libraryFileCount: file.packageSummary.fileCount
+                }
+              )}
             </p>
             <TextField
-              label="Project name"
+              label={t('data:importDialog.projectName')}
               value={projectName}
               maxLength={80}
               onChange={(event) => setProjectName(event.target.value)}
@@ -338,17 +403,13 @@ function FileStep({
   const { projects } = useNexus()
   return (
     <>
-      <p>
-        Bring in a spreadsheet saved as CSV (from Excel, Google Sheets, Jira or Asana), a Trello
-        board exported as JSON, or a {BRAND.name} project file or export folder. The file is read,
-        never changed.
-      </p>
+      <p>{t('data:importDialog.bringSpreadsheetSavedCsv')}</p>
       <div className="import-dialog__choose">
         <Button icon={FileInput} onClick={() => onChoose('file')} data-autofocus>
-          Choose a file…
+          {t('data:importDialog.chooseFile')}
         </Button>
         <Button icon={FolderOutput} variant="ghost" onClick={() => onChoose('folder')}>
-          Choose an export folder…
+          {t('data:importDialog.chooseExportFolder')}
         </Button>
       </div>
       {file && (
@@ -356,24 +417,22 @@ function FileStep({
           <strong>{file.fileName}</strong>
           {' · '}
           {file.kind === 'csv'
-            ? 'A spreadsheet (CSV)'
+            ? t('data:importDialog.spreadsheetCsv')
             : file.kind === 'trello'
-              ? 'A Trello board'
-              : `A ${BRAND.name} project`}
+              ? t('data:importDialog.trelloBoard')
+              : t('data:importDialog.project2')}
         </p>
       )}
       {file?.kind === 'package' && target.kind === 'project' && (
-        <InlineAlert tone="info">
-          A project file becomes a new project of its own, with its milestones, people and Library.
-        </InlineAlert>
+        <InlineAlert tone="info">{t('data:importDialog.projectFileBecomesNew')}</InlineAlert>
       )}
       {target.kind === 'choose' && file?.kind !== 'package' && (
         <Select
-          label="Import into"
+          label={t('data:importDialog.importInto')}
           value={destination}
           onChange={(event) => onDestination(event.target.value)}
           options={[
-            { value: NEW_PROJECT, label: 'A new project' },
+            { value: NEW_PROJECT, label: t('data:importDialog.newProject') },
             ...projects
               .filter((project) => project.enabled)
               .map((project) => ({ value: project.id, label: project.name }))
@@ -393,9 +452,9 @@ function CsvMapping({
   options: CsvImportOptions
   onChange: (patch: Partial<CsvImportOptions>) => void
 }) {
-  if (!preview) return <Spinner label="Reading the file" />
+  if (!preview) return <Spinner label={t('data:importDialog.readingFile')} />
   const columnOptions = [
-    { value: '', label: 'Not imported' },
+    { value: '', label: t('data:importDialog.notImported') },
     ...preview.headers.map((header, index) => ({ value: String(index), label: header }))
   ]
   const setColumn = (field: CsvField, value: string) =>
@@ -419,24 +478,24 @@ function CsvMapping({
   return (
     <>
       <fieldset className="import-dialog__group">
-        <legend>File</legend>
+        <legend>{t('data:importDialog.file')}</legend>
         <div className="import-dialog__grid">
           <Select
-            label="Encoding"
+            label={t('data:importDialog.encoding')}
             size="sm"
             value={preview.encoding}
             options={ENCODINGS}
             onChange={(event) => onChange({ encoding: event.target.value as CsvEncoding })}
           />
           <Select
-            label="Separator"
+            label={t('data:importDialog.separator')}
             size="sm"
             value={preview.delimiter}
             options={DELIMITERS}
             onChange={(event) => onChange({ delimiter: event.target.value as CsvDelimiter })}
           />
           <Select
-            label="Dates are written"
+            label={t('data:importDialog.datesWritten')}
             size="sm"
             value={preview.dateFormat}
             options={DATE_FORMATS}
@@ -445,18 +504,15 @@ function CsvMapping({
         </div>
       </fieldset>
       <fieldset className="import-dialog__group">
-        <legend>Columns</legend>
-        <p className="import-dialog__hint">
-          Which column holds each part of a task. Labels split on commas or semicolons, checklists
-          on new lines or semicolons; missing milestones are created.
-        </p>
+        <legend>{t('data:importDialog.columns')}</legend>
+        <p className="import-dialog__hint">{t('data:importDialog.whichColumnHoldsEach')}</p>
         <div className="import-dialog__grid">
           {CSV_FIELDS.map((field) => (
             <Select
               key={field}
               label={
                 field === 'title'
-                  ? `${CSV_FIELD_LABELS[field]} (required)`
+                  ? t('data:importDialog.required', { field: CSV_FIELD_LABELS[field] })
                   : CSV_FIELD_LABELS[field]
               }
               size="sm"
@@ -469,13 +525,16 @@ function CsvMapping({
       </fieldset>
       {(preview.statuses.length > 0 || preview.priorities.length > 0) && (
         <fieldset className="import-dialog__group">
-          <legend>Values</legend>
-          <p className="import-dialog__hint">What each status and priority in the file becomes.</p>
+          <legend>{t('data:importDialog.values')}</legend>
+          <p className="import-dialog__hint">{t('data:importDialog.whatEachStatusPriority')}</p>
           <div className="import-dialog__grid">
             {preview.statuses.slice(0, MAX_VALUE_ROWS).map((entry) => (
               <Select
                 key={`status:${entry.value}`}
-                label={`Status “${entry.value}” (${entry.count})`}
+                label={t('data:importDialog.status', {
+                  entryValue: entry.value,
+                  entryCount: entry.count
+                })}
                 size="sm"
                 value={entry.mapped}
                 options={STATUS_OPTIONS}
@@ -487,7 +546,10 @@ function CsvMapping({
             {preview.priorities.slice(0, MAX_VALUE_ROWS).map((entry) => (
               <Select
                 key={`priority:${entry.value}`}
-                label={`Priority “${entry.value}” (${entry.count})`}
+                label={t('data:importDialog.priority', {
+                  entryValue: entry.value,
+                  entryCount: entry.count
+                })}
                 size="sm"
                 value={entry.mapped}
                 options={PRIORITY_OPTIONS}
@@ -512,22 +574,35 @@ function TrelloMapping({
   options: TrelloImportOptions
   onChange: (patch: Partial<TrelloImportOptions>) => void
 }) {
-  if (!preview) return <Spinner label="Reading the board" />
+  if (!preview) return <Spinner label={t('data:importDialog.readingBoard')} />
   return (
     <>
       <p>
-        {`“${preview.boardName}”: ${plural(preview.lists.length, 'list')}, ${plural(preview.labelCount, 'label')} and ${plural(preview.memberCount, 'member')}. Members become people; labels keep their colours.`}
+        {t('data:importDialog.membersBecomePeopleLabels', {
+          boardName: preview.boardName,
+          listCount: preview.lists.length,
+          labelCount: preview.labelCount,
+          memberCount: preview.memberCount
+        })}
       </p>
       <fieldset className="import-dialog__group">
-        <legend>Lists</legend>
-        <p className="import-dialog__hint">
-          The status each list’s cards get. Cards ticked as complete are Done.
-        </p>
+        <legend>{t('data:importDialog.lists')}</legend>
+        <p className="import-dialog__hint">{t('data:importDialog.statusEachListsCards')}</p>
         <div className="import-dialog__grid">
           {preview.lists.map((list) => (
             <Select
               key={list.id}
-              label={`${list.name} (${list.cardCount})${list.archived ? ' · archived' : ''}`}
+              label={
+                list.archived
+                  ? t('data:importDialog.archived', {
+                      listName: list.name,
+                      cardCount: list.cardCount
+                    })
+                  : t('data:importDialog.listWithCount', {
+                      listName: list.name,
+                      cardCount: list.cardCount
+                    })
+              }
               size="sm"
               value={list.mapped}
               options={STATUS_OPTIONS}
@@ -545,7 +620,9 @@ function TrelloMapping({
         </div>
       </fieldset>
       <Checkbox
-        label={`Include archived cards (${preview.archivedCardCount})`}
+        label={t('data:importDialog.includeArchivedCards', {
+          archivedCardCount: preview.archivedCardCount
+        })}
         checked={options.includeArchived === true}
         disabled={preview.archivedCardCount === 0}
         onChange={(event) => onChange({ includeArchived: event.target.checked })}
@@ -557,8 +634,10 @@ function TrelloMapping({
 /** Problems as words: "1 error, 2 warnings". */
 function problemCount(row: ImportPreviewRow): string {
   return [
-    row.errors.length > 0 ? plural(row.errors.length, 'error') : '',
-    row.warnings.length > 0 ? plural(row.warnings.length, 'warning') : ''
+    row.errors.length > 0 ? t('data:importDialog.errorCount', { count: row.errors.length }) : '',
+    row.warnings.length > 0
+      ? t('data:importDialog.warningCount', { count: row.warnings.length })
+      : ''
   ]
     .filter(Boolean)
     .join(', ')
@@ -582,26 +661,29 @@ function PreviewStep({
   const columns: DataTableColumn<ImportPreviewRow>[] = [
     {
       id: 'line',
-      header: kind === 'csv' ? 'Row' : 'Card',
+      header: kind === 'csv' ? t('data:importDialog.row') : t('data:importDialog.card'),
       width: 64,
       align: 'end',
       cell: (row) => <span className="tabular-nums">{row.line}</span>
     },
     {
       id: 'title',
-      header: 'Title',
+      header: t('data:importDialog.title'),
       width: 240,
       cell: (row) => <PreviewCell row={row} field="title" text={row.title} />
     },
     ...fields.map((field): DataTableColumn<ImportPreviewRow> => ({
       id: field,
-      header: kind === 'trello' && field === 'status' ? 'List' : CSV_FIELD_LABELS[field],
+      header:
+        kind === 'trello' && field === 'status'
+          ? t('data:importDialog.list')
+          : CSV_FIELD_LABELS[field],
       width: field === 'description' ? 220 : 130,
       cell: (row) => <PreviewCell row={row} field={field} text={row.cells[field] ?? ''} />
     })),
     {
       id: 'problems',
-      header: 'Problems',
+      header: t('data:importDialog.problems'),
       width: 260,
       cell: (row) =>
         row.errors.length + row.warnings.length === 0 ? null : (
@@ -611,7 +693,10 @@ function PreviewStep({
             }
             title={[...row.errors, ...row.warnings].map((issue) => issue.message).join('\n')}
           >
-            {`${problemCount(row)}: ${[...row.errors, ...row.warnings][0].message}`}
+            {t('data:importDialog.problemSummary', {
+              problems: problemCount(row),
+              message: [...row.errors, ...row.warnings][0].message
+            })}
           </span>
         )
     }
@@ -620,31 +705,55 @@ function PreviewStep({
     kind: 'row',
     id: String(row.line),
     row,
-    label: `${kind === 'csv' ? 'Row' : 'Card'} ${row.line}: ${row.title || 'no title'}${
-      row.errors.length + row.warnings.length > 0 ? `, ${problemCount(row)}` : ''
-    }`
+    label: t(kind === 'csv' ? 'data:importDialog.rowLabel' : 'data:importDialog.cardLabel', {
+      line: row.line,
+      title: row.title || t('data:importDialog.noTitle'),
+      context: row.errors.length + row.warnings.length > 0 ? 'problems' : undefined,
+      problems: problemCount(row)
+    })
   }))
 
   return (
     <>
       <div className="import-dialog__summary" aria-live="polite" aria-busy={loading}>
         <p>
-          <strong>{plural(preview.importableCount, 'task')}</strong> will be imported
-          {preview.errorRowCount > 0
-            ? `; ${plural(preview.errorRowCount, kind === 'csv' ? 'row' : 'card')} with errors will be skipped`
-            : ''}
-          {preview.warningCount > 0
-            ? `. ${plural(preview.warningCount, 'warning')} in ${plural(preview.warningRowCount, kind === 'csv' ? 'row' : 'card')}: those values are shortened or left empty`
-            : ''}
-          .
+          <Trans
+            i18nKey="data:importDialog.willBeImported"
+            count={preview.importableCount}
+            values={{ count: preview.importableCount }}
+            components={{ strong: <strong /> }}
+          />
+          {preview.errorRowCount > 0 && ' '}
+          {preview.errorRowCount > 0 &&
+            t(
+              kind === 'csv'
+                ? 'data:importDialog.rowsWithErrorsSkipped'
+                : 'data:importDialog.cardsWithErrorsSkipped',
+              { count: preview.errorRowCount }
+            )}
+          {preview.warningCount > 0 && ' '}
+          {preview.warningCount > 0 &&
+            t('data:importDialog.warningsShortened', {
+              warnings: t('data:importDialog.warningCount', { count: preview.warningCount }),
+              rows: t(
+                kind === 'csv' ? 'data:importDialog.rowCount' : 'data:importDialog.cardCount',
+                {
+                  count: preview.warningRowCount
+                }
+              )
+            })}
         </p>
         {(preview.newMilestones.length > 0 || preview.newPeople.length > 0) && (
           <p className="import-dialog__hint">
             {[
               preview.newMilestones.length > 0
-                ? `New milestones: ${preview.newMilestones.join(', ')}.`
+                ? t('data:importDialog.newMilestones', {
+                    milestones: formatList(preview.newMilestones)
+                  })
                 : '',
-              preview.newPeople.length > 0 ? `New people: ${preview.newPeople.join(', ')}.` : ''
+              preview.newPeople.length > 0
+                ? t('data:importDialog.newPeople', { people: formatList(preview.newPeople) })
+                : ''
             ]
               .filter(Boolean)
               .join(' ')}
@@ -652,13 +761,15 @@ function PreviewStep({
         )}
         <p className="import-dialog__hint">
           {preview.rowCount > preview.rows.length
-            ? `The first ${preview.rows.length} of ${preview.rowCount} are shown. `
-            : ''}
-          Nothing is written until you import, and the import can be undone from the Inbox.
+            ? t('data:importDialog.firstShownNothingWritten', {
+                shown: preview.rows.length,
+                total: preview.rowCount
+              })
+            : t('data:importDialog.nothingWrittenUntilImport')}
         </p>
       </div>
       <DataTable
-        label="Import preview"
+        label={t('data:importDialog.importPreview')}
         className="import-dialog__table"
         columns={columns}
         entries={entries}
@@ -687,8 +798,12 @@ function PreviewCell({
       title={issue.message}
     >
       <Icon icon={error ? CircleAlert : TriangleAlert} />
-      <span>{text || '(empty)'}</span>
-      <VisuallyHidden>{`${error ? 'Error' : 'Warning'}: ${issue.message}`}</VisuallyHidden>
+      <span>{text || t('data:importDialog.empty')}</span>
+      <VisuallyHidden>
+        {error
+          ? t('data:importDialog.error', { message: issue.message })
+          : t('data:importDialog.warning', { message: issue.message })}
+      </VisuallyHidden>
     </span>
   )
 }

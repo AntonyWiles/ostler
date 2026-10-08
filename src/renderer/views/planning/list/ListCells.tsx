@@ -87,7 +87,7 @@ function dateText(value: string, done: boolean, due: boolean) {
   return (
     <span
       className={
-        shown.tone !== 'plain' ? t('views:listCells.listCellDue', { tone: shown.tone }) : undefined
+        shown.tone !== 'plain' ? `list-cell__due is-${shown.tone}` : undefined
       }
       title={title}
     >

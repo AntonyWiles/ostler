@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { NumberField, Section, type NumberFieldProps } from '../../ui'
-import { t } from '@shared/i18n'
 
 /**
  * What every settings section shares: the config, one queued save through
@@ -25,7 +24,7 @@ export const SettingsProvider = SettingsContext.Provider
 
 export function useSettings(): SettingsApi {
   const api = useContext(SettingsContext)
-  if (!api) throw new Error(t('settings:settingsForm.usesettingsUsedOutsideSettingsview'))
+  if (!api) throw new Error('useSettings is used outside SettingsView')
   return api
 }
 
