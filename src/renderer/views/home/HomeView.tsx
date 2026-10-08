@@ -23,7 +23,7 @@ import {
   useToast
 } from '../../ui'
 import { FolderKanban, Plus } from '../../ui/icons'
-import { NewProjectWizard } from '../../components/NewProjectWizard'
+import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
 import { GettingStartedCard } from './GettingStartedCard'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'

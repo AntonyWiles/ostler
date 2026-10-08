@@ -1,13 +1,9 @@
-import React, { Suspense, lazy } from 'react'
+import React, { Suspense, lazy, type ReactNode } from 'react'
 import { MemoryRouter, Routes, Route, useSearchParams } from 'react-router-dom'
 import { NexusProvider } from './context/NexusContext'
 import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
-import { SettingsView } from './views/SettingsView'
 import { HomeView } from './views/home/HomeView'
-import { InboxView } from './views/inbox/InboxView'
-import { SearchView } from './views/search/SearchView'
-import { HelpView } from './views/help/HelpView'
 import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
@@ -15,6 +11,8 @@ import { ConfirmProvider, ToastProvider } from './ui'
 import { FeaturesProvider } from './navigation/features'
 import { LegacyRedirect } from './navigation/LegacyRedirect'
 import { FirstRunGate } from './welcome/FirstRunGate'
+import { lazyNamed } from './lib/lazy-named'
+import { Spinner } from './ui'
 import './styles/nexus-theme.css'
 
 // The component gallery (/dev/ui) exists in development builds only: the
@@ -22,6 +20,28 @@ import './styles/nexus-theme.css'
 const UiGallery = import.meta.env.DEV
   ? lazy(() => import('./views/dev/UiGallery').then((module) => ({ default: module.UiGallery })))
   : null
+
+// Home and the project workspace load with the app; the other pages load
+// when first opened (P9.1). Settings and the user guide are the big ones.
+const SettingsView = lazyNamed(() => import('./views/SettingsView'), 'SettingsView')
+const InboxView = lazyNamed(() => import('./views/inbox/InboxView'), 'InboxView')
+const SearchView = lazyNamed(() => import('./views/search/SearchView'), 'SearchView')
+const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
+
+/** A page that loads on first use, with a spinner while it does. */
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="nexus-workspace-loading">
+          <Spinner label="Loading" />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  )
+}
 
 /**
  * Where the app opens: `/` (which goes to Home), or the internal path in the
@@ -36,7 +56,13 @@ function startPath(): string {
 /** `/settings`, or an old `/settings?tab=…` link. */
 function SettingsIndex() {
   const [searchParams] = useSearchParams()
-  return searchParams.has('tab') ? <LegacyRedirect /> : <SettingsView />
+  return searchParams.has('tab') ? (
+    <LegacyRedirect />
+  ) : (
+    <Page>
+      <SettingsView />
+    </Page>
+  )
 }
 
 export function App() {
@@ -54,13 +80,48 @@ export function App() {
                         <Route path="/" element={<AppShell />}>
                           {/* Paths from information-architecture.md, "Routes". */}
                           <Route path="home" element={<HomeView />} />
-                          <Route path="inbox" element={<InboxView />} />
-                          <Route path="search" element={<SearchView />} />
+                          <Route
+                            path="inbox"
+                            element={
+                              <Page>
+                                <InboxView />
+                              </Page>
+                            }
+                          />
+                          <Route
+                            path="search"
+                            element={
+                              <Page>
+                                <SearchView />
+                              </Page>
+                            }
+                          />
                           <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
-                          <Route path="help" element={<HelpView />} />
-                          <Route path="help/:page" element={<HelpView />} />
+                          <Route
+                            path="help"
+                            element={
+                              <Page>
+                                <HelpView />
+                              </Page>
+                            }
+                          />
+                          <Route
+                            path="help/:page"
+                            element={
+                              <Page>
+                                <HelpView />
+                              </Page>
+                            }
+                          />
                           <Route path="settings" element={<SettingsIndex />} />
-                          <Route path="settings/:section" element={<SettingsView />} />
+                          <Route
+                            path="settings/:section"
+                            element={
+                              <Page>
+                                <SettingsView />
+                              </Page>
+                            }
+                          />
                           {UiGallery && (
                             <Route
                               path="dev/ui"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { GitProjectState } from '@shared/nexus-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
@@ -9,16 +9,26 @@ import { OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
 import { RecentActivity } from '../planning/RecentActivity'
 import { AiSummarySection } from '../planning/AiSummarySection'
-import { OverviewInsights } from '../planning/insights/OverviewInsights'
 import { ProjectBriefCard } from '../project-detail/ProjectBriefCard'
 import { FolderOverview } from '../project-detail/FolderOverview'
 import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
-import { ProjectNotesChat } from '../../components/ProjectNotesChat'
 import { useNexus } from '../../context/NexusContext'
-import { InlineAlert, Section } from '../../ui'
+import { InlineAlert, Section, Skeleton } from '../../ui'
+import { lazyNamed } from '../../lib/lazy-named'
 import { BRAND } from '@shared/brand'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../planning/Overview.css'
+
+// The reports and the AI notes chat load after the rest of the Overview
+// (P9.1): the charts and the Markdown renderer are most of its weight.
+const OverviewInsights = lazyNamed(
+  () => import('../planning/insights/OverviewInsights'),
+  'OverviewInsights'
+)
+const ProjectNotesChat = lazyNamed(
+  () => import('../../components/ProjectNotesChat'),
+  'ProjectNotesChat'
+)
 
 const AI_TIP_KEY = 'nexus.tip.setUpAi.dismissed'
 
@@ -99,20 +109,24 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           {features.ai && <AiSummarySection ws={ws} />}
           {features.ai && (
             <Section title="Notes chat">
-              <ProjectNotesChat
-                projectId={project.id}
-                projectName={project.name}
-                onStatusSaved={() => void refreshProjects()}
-              />
+              <Suspense fallback={<Skeleton lines={3} />}>
+                <ProjectNotesChat
+                  projectId={project.id}
+                  projectName={project.name}
+                  onStatusSaved={() => void refreshProjects()}
+                />
+              </Suspense>
             </Section>
           )}
         </div>
       </div>
 
-      <OverviewInsights
-        ws={ws}
-        onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
-      />
+      <Suspense fallback={<Skeleton lines={4} />}>
+        <OverviewInsights
+          ws={ws}
+          onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
+        />
+      </Suspense>
 
       {features.hasFolder && (
         <FolderOverview

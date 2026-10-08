@@ -1,10 +1,10 @@
 // First: sets the theme on <html> before anything renders (no flash).
 import './ui/theme/bootstrap'
-import { StrictMode } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { parsePrintHash } from '@shared/print-route'
 import { App } from './App'
-import { PrintPage } from './views/print/PrintPage'
+import { lazyNamed } from './lib/lazy-named'
 import './styles/global.css'
 import { forwardRendererErrors } from './lib/report-renderer-errors'
 
@@ -14,7 +14,18 @@ forwardRendererErrors()
 // route: the view alone, without the app around it.
 const printRoute = parsePrintHash(window.location.hash.slice(1))
 
+// Only the print window needs the print page, so it loads only there.
+const PrintPage = lazyNamed(() => import('./views/print/PrintPage'), 'PrintPage')
+
 const root = document.getElementById('root')!
 createRoot(root).render(
-  <StrictMode>{printRoute ? <PrintPage route={printRoute} /> : <App />}</StrictMode>
+  <StrictMode>
+    {printRoute ? (
+      <Suspense fallback={null}>
+        <PrintPage route={printRoute} />
+      </Suspense>
+    ) : (
+      <App />
+    )}
+  </StrictMode>
 )

@@ -1,8 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { homePath, projectPath } from '../navigation/paths'
 import { TitleBar, useCustomTitleBar } from '../shell/TitleBar'
-import { Welcome } from './Welcome'
+import { lazyNamed } from '../lib/lazy-named'
+
+// Shown once per install, so it loads only when it shows (P9.1).
+const Welcome = lazyNamed(() => import('./Welcome'), 'Welcome')
 
 /**
  * Shows the first-run welcome (P8.1) instead of the app while
@@ -59,14 +62,16 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
       <div className="nexus-firstrun">
         {/* The window still needs its strip to be dragged (P8.2); no menu yet. */}
         {customTitleBar && <TitleBar where={{ project: null, label: null }} menu={false} />}
-        <Welcome
-          version={state.version}
-          onDone={(projectId) => {
-            const target = projectId ? projectPath(projectId, 'overview') : homePath()
-            setState((current) => ({ ...current, phase: 'leaving', target }))
-            navigate(target, { replace: true })
-          }}
-        />
+        <Suspense fallback={null}>
+          <Welcome
+            version={state.version}
+            onDone={(projectId) => {
+              const target = projectId ? projectPath(projectId, 'overview') : homePath()
+              setState((current) => ({ ...current, phase: 'leaving', target }))
+              navigate(target, { replace: true })
+            }}
+          />
+        </Suspense>
       </div>
     )
   }

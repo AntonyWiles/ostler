@@ -26,14 +26,7 @@ import type { ViewOutput } from '../../navigation/view-props'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
-import { AgentPlanWizard } from '../planning/AgentPlanWizard'
-import { AINextTasksModal } from '../planning/AINextTasksModal'
-import { AiBreakdownDialog } from '../planning/AiBreakdownDialog'
-import { AiDecisionDialog } from '../planning/AiDecisionDialog'
-import { CreateRecordModal } from '../planning/CreateRecordModal'
-import { LiveTranscriptModal } from '../planning/LiveTranscriptModal'
-import { SessionReviewModal } from '../planning/SessionReviewModal'
-import { WorkItemDrawer } from '../planning/WorkItemDrawer'
+import { lazyNamed, useLatch } from '../../lib/lazy-named'
 import './ProjectWorkspace.css'
 
 /**
@@ -87,6 +80,30 @@ function ProjectNotFound() {
     />
   )
 }
+
+// The dialogs every view shares load the first time they open (P9.1): the
+// AI dialogs, the plan wizard and the agent review screens are big, and most
+// sessions never open them.
+const AgentPlanWizard = lazyNamed(() => import('../planning/AgentPlanWizard'), 'AgentPlanWizard')
+const AINextTasksModal = lazyNamed(() => import('../planning/AINextTasksModal'), 'AINextTasksModal')
+const AiBreakdownDialog = lazyNamed(
+  () => import('../planning/AiBreakdownDialog'),
+  'AiBreakdownDialog'
+)
+const AiDecisionDialog = lazyNamed(() => import('../planning/AiDecisionDialog'), 'AiDecisionDialog')
+const CreateRecordModal = lazyNamed(
+  () => import('../planning/CreateRecordModal'),
+  'CreateRecordModal'
+)
+const LiveTranscriptModal = lazyNamed(
+  () => import('../planning/LiveTranscriptModal'),
+  'LiveTranscriptModal'
+)
+const SessionReviewModal = lazyNamed(
+  () => import('../planning/SessionReviewModal'),
+  'SessionReviewModal'
+)
+const WorkItemDrawer = lazyNamed(() => import('../planning/WorkItemDrawer'), 'WorkItemDrawer')
 
 function Workspace({
   project,
@@ -279,6 +296,8 @@ function Workspace({
   const current = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
   const ViewElement = current.element
   const queueAttention = ws.queueSummary.running + ws.queueSummary.review
+  // Loaded on first open, then kept, so it can slide closed and open again.
+  const drawerWanted = useLatch(ws.selectedWorkItem !== null)
 
   return (
     <div className="nexus-workspace">
@@ -342,88 +361,92 @@ function Workspace({
         </ErrorBoundary>
       </div>
 
-      <CreateRecordModal ws={ws} selectedProject={project} />
-      <AiBreakdownDialog ws={ws} />
-      <AiDecisionDialog ws={ws} />
-      {planAndSplit && <AgentPlanWizard ws={ws} />}
-      <WorkItemDrawer ws={ws} />
-      {nextTasks.nextTasksDraft && (
-        <AINextTasksModal
-          nextTasksDraft={nextTasks.nextTasksDraft}
-          nextTaskReviews={nextTasks.nextTaskReviews}
-          nextTasksBusy={nextTasks.nextTasksBusy}
-          nextTasksError={nextTasks.nextTasksError}
-          planningMilestones={ws.milestones}
-          updateNextTaskReview={nextTasks.updateNextTaskReview}
-          closeNextTasksDraft={nextTasks.closeNextTasksDraft}
-          generateNextTasks={() => void nextTasks.generateNextTasks()}
-          approveNextTasks={() => void nextTasks.approveNextTasks()}
-          setNextTaskReviews={nextTasks.setNextTaskReviews}
-        />
-      )}
-      {/* Opened from a board card parked in Review, so the accept/discard
+      <Suspense fallback={null}>
+        {ws.createMode && <CreateRecordModal ws={ws} selectedProject={project} />}
+        {ws.aiDraft && <AiBreakdownDialog ws={ws} />}
+        {ws.aiDecisionDraft && <AiDecisionDialog ws={ws} />}
+        {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}
+        {drawerWanted && <WorkItemDrawer ws={ws} />}
+      </Suspense>
+      <Suspense fallback={null}>
+        {nextTasks.nextTasksDraft && (
+          <AINextTasksModal
+            nextTasksDraft={nextTasks.nextTasksDraft}
+            nextTaskReviews={nextTasks.nextTaskReviews}
+            nextTasksBusy={nextTasks.nextTasksBusy}
+            nextTasksError={nextTasks.nextTasksError}
+            planningMilestones={ws.milestones}
+            updateNextTaskReview={nextTasks.updateNextTaskReview}
+            closeNextTasksDraft={nextTasks.closeNextTasksDraft}
+            generateNextTasks={() => void nextTasks.generateNextTasks()}
+            approveNextTasks={() => void nextTasks.approveNextTasks()}
+            setNextTaskReviews={nextTasks.setNextTaskReviews}
+          />
+        )}
+        {/* Opened from a board card parked in Review, so the accept/discard
           decision is reachable from the board itself, not only from Agents. */}
-      {ws.reviewSessionId &&
-        (() => {
-          const session = [
-            ...(ws.harnessState?.reviewSessions ?? []),
-            ...(ws.harnessState?.activeSessions ?? [])
-          ].find((candidate) => candidate.id === ws.reviewSessionId)
-          if (!session) return null
-          return (
-            <SessionReviewModal
-              id={projectId}
-              session={session}
-              task={ws.harnessState?.taskQueue.find((task) => sessionOwnsTask(session, task))}
-              harnessBusy={ws.busy}
-              setHarnessError={ws.setError}
-              openCodeWorkspace={(root) =>
-                navigate(
-                  projectPath(projectId, 'files', { rootLabel: root.label, rootPath: root.path })
-                )
-              }
-              runHarnessAction={async (action) => {
-                const result = await action()
-                if (!result.ok) {
-                  ws.setError(result.error || "That didn't work. Try again.")
-                  return false
+        {ws.reviewSessionId &&
+          (() => {
+            const session = [
+              ...(ws.harnessState?.reviewSessions ?? []),
+              ...(ws.harnessState?.activeSessions ?? [])
+            ].find((candidate) => candidate.id === ws.reviewSessionId)
+            if (!session) return null
+            return (
+              <SessionReviewModal
+                id={projectId}
+                session={session}
+                task={ws.harnessState?.taskQueue.find((task) => sessionOwnsTask(session, task))}
+                harnessBusy={ws.busy}
+                setHarnessError={ws.setError}
+                openCodeWorkspace={(root) =>
+                  navigate(
+                    projectPath(projectId, 'files', { rootLabel: root.label, rootPath: root.path })
+                  )
                 }
-                await ws.loadPlanning()
-                return true
-              }}
-              onClose={() => ws.setReviewSessionId(null)}
-            />
-          )
-        })()}
-      {ws.transcriptSessionId &&
-        (() => {
-          // Sessions the Agents view can offer, plus the ones only a card
-          // knows about (already finished, or awaiting review).
-          const known = [
-            ...(ws.harnessState?.activeSessions ?? []),
-            ...(ws.harnessState?.reviewSessions ?? [])
-          ]
-          const session = known.find((candidate) => candidate.id === ws.transcriptSessionId)
-          // The session ended and dropped out of state while its transcript was
-          // open; closing beats holding an empty window open.
-          if (!session) return null
-          return (
-            <LiveTranscriptModal
-              projectId={projectId}
-              session={session}
-              // Only offer the switcher when this session is one of its own
-              // options: a card can open an external or already-reviewed
-              // session, which the watch list does not contain.
-              sessions={
-                ws.watchableSessions.some((candidate) => candidate.id === session.id)
-                  ? ws.watchableSessions
-                  : undefined
-              }
-              onSelectSession={ws.setTranscriptSessionId}
-              onClose={() => ws.setTranscriptSessionId(null)}
-            />
-          )
-        })()}
+                runHarnessAction={async (action) => {
+                  const result = await action()
+                  if (!result.ok) {
+                    ws.setError(result.error || "That didn't work. Try again.")
+                    return false
+                  }
+                  await ws.loadPlanning()
+                  return true
+                }}
+                onClose={() => ws.setReviewSessionId(null)}
+              />
+            )
+          })()}
+        {ws.transcriptSessionId &&
+          (() => {
+            // Sessions the Agents view can offer, plus the ones only a card
+            // knows about (already finished, or awaiting review).
+            const known = [
+              ...(ws.harnessState?.activeSessions ?? []),
+              ...(ws.harnessState?.reviewSessions ?? [])
+            ]
+            const session = known.find((candidate) => candidate.id === ws.transcriptSessionId)
+            // The session ended and dropped out of state while its transcript was
+            // open; closing beats holding an empty window open.
+            if (!session) return null
+            return (
+              <LiveTranscriptModal
+                projectId={projectId}
+                session={session}
+                // Only offer the switcher when this session is one of its own
+                // options: a card can open an external or already-reviewed
+                // session, which the watch list does not contain.
+                sessions={
+                  ws.watchableSessions.some((candidate) => candidate.id === session.id)
+                    ? ws.watchableSessions
+                    : undefined
+                }
+                onSelectSession={ws.setTranscriptSessionId}
+                onClose={() => ws.setTranscriptSessionId(null)}
+              />
+            )
+          })()}
+      </Suspense>
       {actions.dialogs}
     </div>
   )
