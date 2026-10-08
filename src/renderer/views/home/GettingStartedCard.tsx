@@ -88,6 +88,7 @@ export function GettingStartedCard() {
               <StepLabel step={step} />
               {step.optional && (
                 <span className="nexus-getting-started__optional">
+                  {' '}
                   {t('views:gettingStartedCard.optional')}
                 </span>
               )}

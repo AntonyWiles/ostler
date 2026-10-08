@@ -92,7 +92,7 @@ function dateText(value: string, done: boolean, due: boolean) {
       {/* Overdue has its own icon and words, not only its colour (P9.2, WCAG 1.4.1). */}
       {shown.tone === 'overdue' && <Icon icon={CalendarX2} />}
       {shown.text}
-      {shown.tone === 'overdue' && <VisuallyHidden>{t('views:listCells.overdue')}</VisuallyHidden>}
+      {shown.tone === 'overdue' && <VisuallyHidden> {t('views:listCells.overdue')}</VisuallyHidden>}
     </span>
   )
 }

@@ -182,7 +182,7 @@ function CommentEntry({
       headline={
         <>
           <strong className="activity-row__actor">{entry.actor.name}</strong>
-          {edited && <span className="activity-row__muted">{t('tasks:activityList.edited')}</span>}
+          {edited && <span className="activity-row__muted"> {t('tasks:activityList.edited')}</span>}
         </>
       }
       actions={

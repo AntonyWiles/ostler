@@ -304,7 +304,7 @@ export function PlanningCard({
               <Icon icon={due.tone === 'overdue' ? CalendarX2 : CalendarDays} />
               {due.text}
               {due.tone === 'overdue' && (
-                <VisuallyHidden>{t('tasks:planningCard.overdue')}</VisuallyHidden>
+                <VisuallyHidden> {t('tasks:planningCard.overdue')}</VisuallyHidden>
               )}
             </span>
           )}
@@ -328,7 +328,7 @@ export function PlanningCard({
             >
               <Icon icon={ListChecks} />
               {checklistDone}/{checklistTotal}
-              <VisuallyHidden>{t('tasks:planningCard.checklistItemsDone')}</VisuallyHidden>
+              <VisuallyHidden> {t('tasks:planningCard.checklistItemsDone')}</VisuallyHidden>
             </span>
           )}
           {commentCount > 0 && (
