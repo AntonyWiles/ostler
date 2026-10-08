@@ -8,6 +8,7 @@ import type {
 } from '@shared/nexus-api'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { formatBytes } from '../../utils/format'
+import { projectFolder } from '@shared/project-folder'
 
 /**
  * Guided removal. Removing a project destroys more than the config entry -
@@ -22,7 +23,7 @@ import { formatBytes } from '../../utils/format'
  */
 type Step = 'review' | 'agent-work' | 'archive' | 'confirm' | 'done'
 
-const STEPS: { id: Step; label: string }[] = [
+const ALL_STEPS: { id: Step; label: string }[] = [
   { id: 'review', label: 'What Nexus holds' },
   { id: 'agent-work', label: 'Agent commits' },
   { id: 'archive', label: 'Records' },
@@ -46,6 +47,10 @@ export function ProjectRemovalWizard({
   const [archive, setArchive] = useState<ProjectRemovalArchive | null>(null)
   const [purge, setPurge] = useState<ProjectRemovalPurge | null>(null)
   const [confirmText, setConfirmText] = useState('')
+  // A project with no folder has no checkout to copy agent work into, and its
+  // archive goes wherever the human chooses (D4).
+  const folder = projectFolder(project)
+  const STEPS = folder === null ? ALL_STEPS.filter((entry) => entry.id !== 'agent-work') : ALL_STEPS
 
   const loadInventory = async () => {
     const result = await window.nexusAPI.getProjectRemovalInventory(project.id)
@@ -88,7 +93,9 @@ export function ProjectRemovalWizard({
     }
   }
 
-  const run = async <T,>(action: () => Promise<{ ok: boolean; value?: T; error?: string }>) => {
+  const run = async <T,>(
+    action: () => Promise<{ ok: boolean; value?: T | null; error?: string }>
+  ) => {
     setBusy(true)
     setError(null)
     try {
@@ -172,11 +179,18 @@ export function ProjectRemovalWizard({
 
         {step === 'review' && (
           <div className="nexus-removal-body">
-            <p>
-              Your project files at <code>{project.path}</code> are never deleted, and nothing in
-              your own Git repository is changed. What removal deletes is everything Nexus itself
-              accumulated about this project:
-            </p>
+            {folder === null ? (
+              <p>
+                This project has no folder, so everything it has lives in Nexus. Removal deletes all
+                of it:
+              </p>
+            ) : (
+              <p>
+                Your project files at <code>{folder}</code> are never deleted, and nothing in your
+                own Git repository is changed. What removal deletes is everything Nexus itself
+                accumulated about this project:
+              </p>
+            )}
             {!inventory && <p>{busy ? 'Reading…' : 'Inventory unavailable.'}</p>}
             {inventory && (
               <>
@@ -297,8 +311,8 @@ export function ProjectRemovalWizard({
                 <p>
                   {unexported} commit{unexported === 1 ? '' : 's'} of agent work exist only inside
                   Nexus&apos;s private repository. Copying them puts a branch in your own checkout
-                  at <code>{project.path}</code>; your files and current branch are untouched, and
-                  nothing is pushed.
+                  at <code>{folder}</code>; your files and current branch are untouched, and nothing
+                  is pushed.
                 </p>
                 <button
                   type="button"
@@ -327,9 +341,18 @@ export function ProjectRemovalWizard({
           <div className="nexus-removal-body">
             <h3>Planning records and history</h3>
             <p>
-              These are rows in Nexus&apos;s database, not Git history, so the export above does not
-              carry them. Nexus can write them into your project folder as JSON before deleting
-              them, at <code>{inventory?.archiveRoot ?? '.nexus-archive'}</code>.
+              {folder === null ? (
+                <>
+                  These are rows in Nexus&apos;s database. Nexus can write them as JSON to a folder
+                  you choose before deleting them.
+                </>
+              ) : (
+                <>
+                  These are rows in Nexus&apos;s database, not Git history, so the export above does
+                  not carry them. Nexus can write them into your project folder as JSON before
+                  deleting them, at <code>{inventory?.archiveRoot ?? '.nexus-archive'}</code>.
+                </>
+              )}
               {(inventory?.libraryFileCount ?? 0) > 0 &&
                 ` The archive also includes the Library's ${inventory?.libraryFileCount} file${inventory?.libraryFileCount === 1 ? '' : 's'} (${formatBytes(inventory?.libraryBytes ?? 0)}), copied into its library folder.`}
             </p>
@@ -345,7 +368,9 @@ export function ProjectRemovalWizard({
                   ? 'Writing…'
                   : (inventory?.totalRows ?? 0) === 0
                     ? 'Nothing to archive'
-                    : 'Write archive into my project folder'}
+                    : folder === null
+                      ? 'Choose a folder and write the archive'
+                      : 'Write archive into my project folder'}
             </button>
             {archive && (
               <div className="nexus-removal-result">
@@ -379,7 +404,7 @@ export function ProjectRemovalWizard({
               <li>
                 {inventory?.totalRows ?? 0} database record
                 {(inventory?.totalRows ?? 0) === 1 ? '' : 's'}
-                {archive ? ' (archived to your project folder)' : ' (not archived)'}
+                {archive ? ' (archived)' : ' (not archived)'}
               </li>
               <li>
                 Nexus&apos;s private control repository and every agent session branch in it
@@ -397,15 +422,18 @@ export function ProjectRemovalWizard({
                   {formatBytes(inventory.libraryBytes)}
                   {archive
                     ? archive.libraryFileCount > 0
-                      ? ' (archived to your project folder)'
+                      ? ' (archived)'
                       : ''
                     : ' (not archived)'}
                 </li>
               )}
             </ul>
-            <p>
-              Your project files, your Git repository, and any branch already in it are not touched.
-            </p>
+            {folder !== null && (
+              <p>
+                Your project files, your Git repository, and any branch already in it are not
+                touched.
+              </p>
+            )}
             {!agentWorkHandled && (
               <p className="nexus-removal-warning">
                 {unexported} commit{unexported === 1 ? '' : 's'} of agent work will be destroyed. Go
@@ -464,7 +492,7 @@ export function ProjectRemovalWizard({
                 </ul>
               </div>
             )}
-            <p>Your project files were not touched.</p>
+            {folder !== null && <p>Your project files were not touched.</p>}
           </div>
         )}
 

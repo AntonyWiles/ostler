@@ -15,6 +15,7 @@ import type {
   NexusWorkspaceComparison,
   WatchedProject
 } from '@shared/nexus-api'
+import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { isWithinRoot, pathsEqual } from '../../paths'
 import { labelPathLowIntegrity } from '../sandbox-service'
 import { writeCommitHook } from '../harness-commit-hook'
@@ -82,7 +83,7 @@ export async function provisionWorkspace(
   project: WatchedProject,
   sessionId: string
 ): Promise<HarnessWorkspace | null> {
-  const sourceGit = simpleGit(project.path)
+  const sourceGit = simpleGit(requireProjectFolder(project, 'Starting an agent session'))
   let isRepo = false
   try {
     isRepo = await sourceGit.checkIsRepo()
@@ -195,7 +196,8 @@ export async function ensureControlRepository(
     fs.rmSync(controlPath, { recursive: true, force: true })
   }
 
-  const sourceGit = simpleGit(project.path)
+  const sourcePath = requireProjectFolder(project, 'Agent work')
+  const sourceGit = simpleGit(sourcePath)
   const sourceBranch = (await sourceGit.branch()).current
   if (!sourceBranch) throw new Error('Cannot create Nexus workspace from a detached project HEAD')
   let sourceRemoteUrl: string | null = null
@@ -206,7 +208,7 @@ export async function ensureControlRepository(
   }
 
   fs.mkdirSync(path.dirname(controlPath), { recursive: true })
-  await simpleGit().clone(project.path, controlPath)
+  await simpleGit().clone(sourcePath, controlPath)
   const createdGit = simpleGit(controlPath)
   try {
     await createdGit.remote(['remove', 'origin'])
@@ -217,23 +219,51 @@ export async function ensureControlRepository(
   ctx.saveRepositoryMetadata(project.id, {
     sourceRemoteUrl,
     sourceBranch,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    sourcePath
   })
   return controlPath
+}
+
+/**
+ * Whether the project has agent history (a control repository under the data
+ * directory), and the folder that history was made from when it is known.
+ */
+export function readAgentHistory(
+  ctx: HarnessContext,
+  projectId: string
+): { exists: boolean; folder: string | null } {
+  const exists = fs.existsSync(path.join(ctx.controlDir(projectId), '.git'))
+  return { exists, folder: ctx.loadRepositoryMetadata(projectId)?.sourcePath ?? null }
+}
+
+/**
+ * Records the folder a project's agent history came from, for history made
+ * before that was recorded. Called while the folder is still linked, just
+ * before it is unlinked, so a later re-link can be told apart from a new one.
+ */
+export function rememberAgentHistoryFolder(ctx: HarnessContext, project: WatchedProject): void {
+  const folder = projectFolder(project)
+  const metadata = ctx.loadRepositoryMetadata(project.id)
+  if (folder === null || metadata === null || metadata.sourcePath) return
+  ctx.saveRepositoryMetadata(project.id, { ...metadata, sourcePath: folder })
 }
 
 export async function readHumanCheckoutFreshness(
   project: WatchedProject,
   controlPath: string
 ): Promise<HumanCheckoutFreshness> {
-  const humanGit = simpleGit(project.path)
+  const humanGit = simpleGit(requireProjectFolder(project, 'Comparing with your checkout'))
   const controlGit = simpleGit(controlPath)
   const branch = (await humanGit.branch()).current
   if (!branch)
     throw new Error('The human checkout is detached; check out a branch before starting agents.')
   const [commit, status] = await Promise.all([humanGit.revparse(['HEAD']), humanGit.status()])
   const humanRef = `refs/remotes/nexus-human/${branch}`
-  await controlGit.fetch([project.path, `+refs/heads/${branch}:${humanRef}`])
+  await controlGit.fetch([
+    requireProjectFolder(project, 'Comparing with your checkout'),
+    `+refs/heads/${branch}:${humanRef}`
+  ])
   const counts = await controlGit.raw([
     'rev-list',
     '--left-right',
@@ -317,7 +347,10 @@ export async function importHumanCheckoutIntoControl(
   const controlGit = simpleGit(controlPath)
   await ensureCleanControlForHumanOperation(controlGit, controlPath)
   const importRef = `refs/remotes/nexus-human/${freshness.branch}`
-  await controlGit.fetch([project.path, `+refs/heads/${freshness.branch}:${importRef}`])
+  await controlGit.fetch([
+    requireProjectFolder(project, 'Bringing your checkout into Nexus'),
+    `+refs/heads/${freshness.branch}:${importRef}`
+  ])
   if (freshness.relationship === 'control-ahead') {
     await removeRedundantHumanImport(
       ctx,
@@ -507,7 +540,7 @@ export async function exportControlToCheckout(
 ): Promise<HarnessControlExport> {
   const controlPath = await ensureControlRepository(ctx, project)
   const control = simpleGit(controlPath)
-  const humanGit = simpleGit(project.path)
+  const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   if (!(await humanGit.checkIsRepo())) {
     throw new Error('This project is not a Git repository, so there is nowhere to export to.')
   }
@@ -574,7 +607,7 @@ export async function mergeExportIntoCheckout(
   if (!/^nexus\/export\/[\w.-]+$/.test(exportBranch)) {
     throw new Error('Only a branch Nexus exported (nexus/export/...) can be merged this way.')
   }
-  const humanGit = simpleGit(project.path)
+  const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   const humanBranch = (await humanGit.branch()).current
   if (humanBranch !== expectedHumanBranch) {
     throw new Error(

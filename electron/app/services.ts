@@ -51,6 +51,7 @@ import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handl
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
+import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -341,7 +342,9 @@ function registerHandlers(): void {
 function assertCodeWorkspaceRoot(projectId: string, rootPath: string): void {
   const project = getProject(projectId)
   const harnessRoot = harnessService.getProjectWorkspaceRoot(projectId)
-  if (!isWithinRoot(rootPath, project.path) && !isWithinRoot(rootPath, harnessRoot)) {
+  const folder = projectFolder(project)
+  const inFolder = folder !== null && isWithinRoot(rootPath, folder)
+  if (!inFolder && !isWithinRoot(rootPath, harnessRoot)) {
     throw new Error('Workspace root is not part of this project')
   }
 }
@@ -379,8 +382,9 @@ function startHarnessMonitoring(project: WatchedProject): void {
 }
 
 function validateProjectRelativePath(project: WatchedProject, relativePath: string): string {
+  const folder = requireProjectFolder(project, 'Reading project files')
   const safeRelativePath = normalizeRelativePath(relativePath)
-  if (!isWatchedProject(resolve(project.path, safeRelativePath), [project.path])) {
+  if (!isWatchedProject(resolve(folder, safeRelativePath), [folder])) {
     throw new Error('Path is outside the watched project')
   }
   return safeRelativePath
@@ -596,7 +600,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     // Only a registered watched project's path is ever read (rule 4), read-only (rule 1).
     async (projectId) => {
       const project = configStore.getProjects().find((entry) => entry.id === projectId)
-      return project ? gitReader.getRepositoryOutline(project.path) : null
+      return project ? gitReader.getRepositoryOutline(projectFolder(project)) : null
     }
   )
   // After PlanningService: the library's link tables reference planning_work_items.
@@ -726,7 +730,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       const harness = harnessService.getState(project)
       const git = await gitReader.getState(
         project.id,
-        project.path,
+        projectFolder(project),
         configStore.get().git.maxCommitsToFetch
       )
       const unexportedCommits = await harnessService.unexportedControlCommits(project)

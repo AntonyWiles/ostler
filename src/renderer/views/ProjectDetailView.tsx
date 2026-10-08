@@ -7,6 +7,7 @@ import { ProjectDetailHeader } from './project-detail/ProjectDetailHeader'
 import { OverviewPanel, OverviewRightColumn } from './project-detail/OverviewPanel'
 import { CodePanel } from './project-detail/CodePanel'
 import { LibraryPanel } from './project-detail/library/LibraryPanel'
+import { projectFolder } from '@shared/project-folder'
 import './ProjectDetailView.css'
 
 /**
@@ -41,7 +42,11 @@ export function ProjectDetailView() {
   const [activeReconciliationRoot, setActiveReconciliationRoot] =
     useState<CodeWorkspaceRoot | null>(null)
 
-  const activeTab = useMemo<ProjectDetailTab>(() => {
+  // The Code tab and the folder parts of the header and Overview are for a
+  // linked folder only (D4); a project without one opens on Overview.
+  const hasFolder = project ? projectFolder(project) !== null : false
+
+  const requestedTab = useMemo<ProjectDetailTab>(() => {
     const requested = searchParams.get('tab')
     if (requested === 'overview' || requested === 'code' || requested === 'library')
       return requested
@@ -58,6 +63,8 @@ export function ProjectDetailView() {
     }
     return 'code'
   }, [searchParams, id])
+  const activeTab: ProjectDetailTab =
+    requestedTab === 'code' && !hasFolder ? 'overview' : requestedTab
 
   // ?new= is consumed once: the Library opened its editor on mount, so drop it
   // from the URL to keep a later tab switch from starting another new item.
@@ -146,8 +153,9 @@ export function ProjectDetailView() {
         })
       }
     }
-    if (project?.path) {
-      roots.push({ label: `Human checkout: ${project.name}`, path: project.path })
+    const folder = project ? projectFolder(project) : null
+    if (project && folder) {
+      roots.push({ label: `Human checkout: ${project.name}`, path: folder })
     }
     return roots
   }, [
@@ -184,7 +192,7 @@ export function ProjectDetailView() {
     <div className="nexus-project-detail">
       <div className="nexus-project-detail-bar">
         <ProjectDetailHeader project={project} gitState={gitState} harnessState={harnessState} />
-        <ProjectDetailTabsNav activeTab={activeTab} selectTab={selectTab} />
+        <ProjectDetailTabsNav activeTab={activeTab} selectTab={selectTab} hasFolder={hasFolder} />
       </div>
 
       <div className={`nexus-project-detail-grid nexus-project-detail-grid--${activeTab}`}>
@@ -197,6 +205,7 @@ export function ProjectDetailView() {
                 setProjectBrief={setProjectBrief}
                 gitState={gitState}
                 recentCommits={recentCommits}
+                hasFolder={hasFolder}
               />
             </div>
             <div className="nexus-project-detail-column">

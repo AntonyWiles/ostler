@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { EventDatabase } from '../../electron/services/event-database'
+import { HarnessService } from '../../electron/services/harness-service'
+import { PlanningService } from '../../electron/services/planning-service'
+import { ProjectRemovalService } from '../../electron/services/project-removal-service'
+import type { WatchedProject } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
+
+/** Removal of a project that lives only in Nexus (D4): no folder to read or write. */
+describe('ProjectRemovalService for a project without a folder', () => {
+  let root: string
+  let dataDir: string
+  let database: EventDatabase
+  let planning: PlanningService
+  let removal: ProjectRemovalService
+  const project: WatchedProject = {
+    id: 'folderless',
+    name: 'Wedding',
+    path: null,
+    color: '#ec4899',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: 0,
+    lastActivity: null,
+    harnessToken: 'token'
+  }
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-removal-folderless-'))
+    dataDir = path.join(root, 'data')
+    fs.mkdirSync(dataDir)
+    const databasePath = await createMigratedDatabase(dataDir)
+    database = new EventDatabase(databasePath)
+    planning = new PlanningService(databasePath, () => [project.id])
+    const harness = new HarnessService(dataDir, database)
+    removal = new ProjectRemovalService(databasePath, dataDir, planning, harness)
+    planning.createWorkItem(project.id, { title: 'Book the venue' } as never, 'human')
+    fs.mkdirSync(path.join(dataDir, 'library', project.id), { recursive: true })
+    fs.writeFileSync(path.join(dataDir, 'library', project.id, 'guests.md'), '# Guests\n')
+  })
+
+  afterEach(() => {
+    planning.close()
+    database.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  it('takes inventory with no folder and no archive location of its own', async () => {
+    const inventory = await removal.buildInventory(project)
+    expect(inventory.projectPath).toBeNull()
+    expect(inventory.archiveRoot).toBeNull()
+    expect(inventory.rowCounts).toContainEqual({ table: 'planning_work_items', rows: 1 })
+    expect(inventory.libraryFileCount).toBe(1)
+    expect(inventory.controlPath).toBeNull()
+    expect(inventory.unexportedCommits).toBe(0)
+  })
+
+  it('archives to the folder the human chose, and refuses without one', async () => {
+    await expect(removal.writeArchive(project)).rejects.toThrow(/Choose a folder/)
+
+    const chosen = path.join(root, 'Documents', 'Nexus archives', 'Wedding')
+    const archive = await removal.writeArchive(project, chosen)
+    expect(path.dirname(archive.archivePath)).toBe(chosen)
+    expect(archive.files.map((file) => file.name)).toContain('planning_work_items.json')
+    expect(archive.libraryFileCount).toBe(1)
+    expect(fs.readFileSync(path.join(archive.archivePath, 'library', 'guests.md'), 'utf8')).toBe(
+      '# Guests\n'
+    )
+  })
+
+  it('purges every record and Nexus folder the project had', async () => {
+    const purge = await removal.purge(project)
+    expect(purge.deletedRows).toContainEqual({ table: 'planning_work_items', rows: 1 })
+    expect(purge.libraryDirRemoved).toBe(true)
+    expect(purge.failedPaths).toEqual([])
+    expect(planning.listWorkItems(project.id)).toEqual([])
+  })
+})

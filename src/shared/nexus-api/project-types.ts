@@ -5,7 +5,8 @@ import type { ProjectAutoDispatchConfig } from './harness-types'
 export interface WatchedProject {
   id: string
   name: string
-  path: string
+  /** The linked folder, or null for a project that lives only in Nexus (D4). Read it through `projectFolder` or `requireProjectFolder`. */
+  path: string | null
   color: string
   enabled: boolean
   customIgnorePatterns: string[]
@@ -33,9 +34,9 @@ export type RendererProject = Omit<WatchedProject, 'harnessToken' | 'automationT
   hasAutomationToken: boolean
 }
 
-/** What the renderer may change on a project: never its id or tokens. */
+/** What the renderer may change on a project: never its id, tokens or folder. */
 export type RendererProjectUpdate = Partial<
-  Omit<WatchedProject, 'id' | 'harnessToken' | 'automationToken'>
+  Omit<WatchedProject, 'id' | 'path' | 'harnessToken' | 'automationToken'>
 >
 
 /** Which of a project's two tokens a reveal or copy call means. */
@@ -134,17 +135,30 @@ export interface ProjectRemoval {
 
 export type NewProjectGitignoreTemplate = 'none' | 'general' | 'node' | 'python'
 
-/** What the guided "New project" wizard asks for. */
+/**
+ * Where a new project lives (D4): only in Nexus (`null`), in a folder that
+ * already exists, or in a new folder Nexus creates and may `git init`.
+ */
+export type NewProjectFolder =
+  null | { kind: 'existing'; path: string } | ({ kind: 'new' } & NewProjectScaffold)
+
+/** What the "New project" wizard asks for. */
 export interface NewProjectRequest {
   /** Display name shown in Nexus. */
   name: string
+  color: string
+  tags: string[]
+  /** Saved as the project's notes; also the README text for a new folder. */
+  notes: string
+  folder: NewProjectFolder
+}
+
+/** How a brand-new project folder is created (`folder.kind === 'new'`). */
+export interface NewProjectScaffold {
   /** Existing directory the project folder is created inside. */
   parentPath: string
   /** Name of the new folder inside `parentPath`. */
   folderName: string
-  description: string
-  tags: string[]
-  color: string
   /** Run `git init` in the new folder. Agent sessions need a Git repository. */
   initGit: boolean
   addReadme: boolean
@@ -310,7 +324,8 @@ export interface GitProjectState {
 export interface ProjectRemovalInventory {
   projectId: string
   projectName: string
-  projectPath: string
+  /** The linked folder, or null for a project with none. */
+  projectPath: string | null
   /** Per-table row counts, only for tables that actually hold rows. */
   rowCounts: { table: string; rows: number }[]
   totalRows: number
@@ -338,8 +353,11 @@ export interface ProjectRemovalInventory {
   runningSessions: number
   staleSessions: number
   reviewSessions: number
-  /** Where an archive would be written, inside the project's own folder. */
-  archiveRoot: string
+  /**
+   * Where an archive would be written, inside the project's own folder; null
+   * for a project with no folder, whose archive goes where the human chooses.
+   */
+  archiveRoot: string | null
 }
 
 /** Result of writing the project's Nexus-held records into its own folder. */

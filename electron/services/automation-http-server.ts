@@ -35,6 +35,7 @@ import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planni
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
+import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 
 interface HelpRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -93,8 +94,9 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/projects',
     description:
-      'List all registered watched projects without filesystem paths or credential values. Requires any valid automation token.',
-    response: '{ ok: true, value: Array<{ id, name, enabled, automationTokenConfigured }> }'
+      'List all registered watched projects without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. Requires any valid automation token.',
+    response:
+      '{ ok: true, value: Array<{ id, name, enabled, hasFolder, automationTokenConfigured }> }'
   },
   {
     method: 'GET',
@@ -670,11 +672,12 @@ export class AutomationHttpServer {
       }
       return respondJson(res, 200, {
         ok: true,
-        value: projects.map(({ id, name, enabled, automationToken }) => ({
-          id,
-          name,
-          enabled,
-          automationTokenConfigured: Boolean(automationToken)
+        value: projects.map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          enabled: entry.enabled,
+          hasFolder: projectFolder(entry) !== null,
+          automationTokenConfigured: Boolean(entry.automationToken)
         }))
       })
     }
@@ -735,6 +738,7 @@ export class AutomationHttpServer {
       }
       if (resource === 'checkout' && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
+        requireProjectFolder(project, 'Comparing with your checkout')
         if (req.method === 'GET' && !id) {
           const comparison = await this.harness.getWorkspaceComparison(project)
           return respondJson(res, 200, {
@@ -802,6 +806,7 @@ export class AutomationHttpServer {
           if (linkedWorkItem) this.planning!.updateWorkItem(linkedWorkItem.id, { priority })
         } else if (req.method === 'POST' && id && action === 'start-embedded') {
           if (!this.startEmbeddedTask) throw new Error('Embedded runner unavailable')
+          requireProjectFolder(project, 'Starting an agent session')
           value = await this.startEmbeddedTask(project, id)
         } else if (req.method === 'POST' && id && action === 'hold') {
           if (typeof body.hold !== 'boolean') throw new Error('hold must be true or false')
@@ -1051,7 +1056,9 @@ export class AutomationHttpServer {
       }
       return respondJson(res, 200, { ok: true, value })
     } catch (error) {
-      return respondJson(res, 400, {
+      // A folder route on a project without a folder is a conflict with the
+      // project's state, not a malformed request.
+      return respondJson(res, isFolderRequiredError(error) ? 409 : 400, {
         ok: false,
         error: error instanceof Error ? error.message : 'Invalid request'
       })
@@ -1393,7 +1400,7 @@ function split(
 
 function buildHelp(projectId: string) {
   return {
-    instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>.`,
+    instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>. A project can live only in Nexus, with no folder linked (hasFolder: false in GET /projects). Then the routes that need its folder (queuing tasks for agents, starting embedded sessions, /checkout, merging session work) answer HTTP 409 with a message saying the project needs a linked folder; planning and Library routes keep working. Only the human can link a folder, in Nexus.`,
     routes: HELP_ROUTES
   }
 }

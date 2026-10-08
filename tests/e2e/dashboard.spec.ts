@@ -1084,17 +1084,67 @@ test('adds a selected project to the shared dashboard state', async () => {
 
   await window.getByRole('link', { name: 'Settings' }).click()
 
-  await window.getByRole('button', { name: 'Add Project' }).click()
+  await window.getByRole('button', { name: 'Add project…' }).click()
 
-  const addProjectDialog = window.getByRole('dialog', { name: 'Name project' })
-  await expect(addProjectDialog).toBeVisible()
-  await addProjectDialog.getByLabel('Display name').fill('Selected project')
-  await addProjectDialog.getByRole('button', { name: 'Add Project' }).click()
+  const wizard = window.getByRole('dialog', { name: 'New project' })
+  await expect(wizard).toBeVisible()
+  await wizard.getByRole('radio', { name: 'A folder on this PC' }).check()
+  await wizard.getByRole('button', { name: 'Browse…' }).click()
+  await expect(wizard.getByLabel('Folder', { exact: true })).toHaveValue(projectDir)
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  await wizard.getByLabel('Project name').fill('Selected project')
+  await wizard.getByRole('button', { name: 'Create project' }).click()
+  const done = window.getByRole('dialog', { name: 'Selected project' })
+  await expect(done).toBeVisible()
+  await done.getByRole('button', { name: 'Close' }).first().click()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
 
   await window.getByRole('link', { name: 'Planning' }).click()
   await expect(window.getByRole('link', { name: 'Selected project' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
+})
+
+test('creates a project with no folder and adds a task to it', async () => {
+  await launchApp()
+
+  await window.getByRole('button', { name: 'New project' }).click()
+  const wizard = window.getByRole('dialog', { name: 'New project' })
+  await expect(wizard.getByRole('radio', { name: 'Just in Nexus' })).toBeChecked()
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  await wizard.getByLabel('Project name').fill('Wedding')
+  await wizard.getByRole('button', { name: 'Create project' }).click()
+  const done = window.getByRole('dialog', { name: 'Wedding' })
+  await expect(done.getByText(/link a folder in Settings/)).toBeVisible()
+  await done.getByRole('button', { name: 'Open project' }).click()
+
+  // No folder: no Code tab, and the project opens on Overview.
+  await expect(window.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(window.getByRole('tab', { name: 'Code' })).toHaveCount(0)
+
+  const projectId = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const result = await api.getProjects()
+    return result.ok ? { id: result.value[0]?.id, path: result.value[0]?.path } : null
+  })
+  expect(projectId?.path).toBeNull()
+
+  await window.getByRole('link', { name: 'Planning' }).click()
+  await expect(window.getByLabel('Project', { exact: true })).toHaveValue(projectId!.id!)
+  await window.getByRole('button', { name: '+ Work item' }).click()
+  const dialog = window.getByRole('dialog', { name: 'New work item' })
+  await dialog.getByLabel('Title').fill('Book the venue')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await window.getByRole('tab', { name: 'Board' }).click()
+  await expect(
+    window.locator('.nexus-planning-column--backlog').getByText('Book the venue')
+  ).toBeVisible()
+
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await expect(window.getByText('No folder')).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Link a folder…' })).toBeVisible()
 })
 
 test('preserves the API key while changing another AI setting', async () => {

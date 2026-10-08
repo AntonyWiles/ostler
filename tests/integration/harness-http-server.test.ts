@@ -287,8 +287,8 @@ describe('harness-http-server.ts', () => {
   })
 
   it('turns a direct task-complete call into a session review instead of orphaning its workspace', async () => {
-    fs.writeFileSync(path.join(project.path, 'README.md'), '# HTTP test\n')
-    const git = simpleGit(project.path)
+    fs.writeFileSync(path.join(project.path!, 'README.md'), '# HTTP test\n')
+    const git = simpleGit(project.path!)
     await git.init()
     await git.addConfig('user.email', 'test@example.com')
     await git.addConfig('user.name', 'Test')
@@ -341,9 +341,9 @@ describe('harness-http-server.ts', () => {
   })
 
   it('hands a fresh agent session a real, isolated worktree over HTTP when the project is a Git repo', async () => {
-    fs.mkdirSync(path.join(project.path, 'src'), { recursive: true })
-    fs.writeFileSync(path.join(project.path, 'src', 'app.ts'), 'original\n')
-    const git = simpleGit(project.path)
+    fs.mkdirSync(path.join(project.path!, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(project.path!, 'src', 'app.ts'), 'original\n')
+    const git = simpleGit(project.path!)
     await git.init()
     await git.addConfig('user.email', 'test@example.com')
     await git.addConfig('user.name', 'Test')
@@ -370,7 +370,7 @@ describe('harness-http-server.ts', () => {
     fs.writeFileSync(path.join(workspace!.worktreePath, 'src', 'app.ts'), 'edited by agent\n')
 
     // The real project working tree the human sees is untouched.
-    expect(fs.readFileSync(path.join(project.path, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+    expect(fs.readFileSync(path.join(project.path!, 'src', 'app.ts'), 'utf8')).toBe('original\n')
   })
 
   describe('agent-reported blockers', () => {
@@ -445,5 +445,29 @@ describe('harness-http-server.ts', () => {
       })
       expect(unlinked.status).toBe(400)
     })
+  })
+
+  it('answers folder routes with 409 for a project without a folder, and the rest as usual', async () => {
+    project.path = null
+    const start = await call('POST', `/harness/${project.id}/session/start`, {
+      title: 'Agent',
+      overview: ''
+    })
+    expect(start.status).toBe(409)
+    expect(((await start.json()) as { error: string }).error).toBe(
+      "Starting an agent session needs a linked folder. Link one in the project's settings."
+    )
+    const snapshot = await call('POST', `/harness/${project.id}/snapshot`, { path: 'a.txt' })
+    expect(snapshot.status).toBe(409)
+    const lock = await call('POST', `/harness/${project.id}/files/lock`, { path: 'a.txt' })
+    expect(lock.status).toBe(409)
+    expect(harnessService.getState(project).activeSessions).toEqual([])
+
+    expect((await call('GET', `/harness/${project.id}/status`)).status).toBe(200)
+    expect((await call('GET', `/harness/${project.id}/tasks`)).status).toBe(200)
+    const help = (await (await call('GET', `/harness/${project.id}/help`)).json()) as {
+      value: { instructions: string }
+    }
+    expect(help.value.instructions).toContain('HTTP 409')
   })
 })

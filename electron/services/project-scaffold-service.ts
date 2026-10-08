@@ -7,9 +7,11 @@ import type {
   NewProjectLocationCheck,
   NewProjectRequest,
   NewProjectResult,
+  NewProjectScaffold,
   WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
+import { projectFolder } from '@shared/project-folder'
 import { normalizeAndResolve, sanitizePath } from '../paths'
 
 const MAX_NAME_LENGTH = 80
@@ -87,9 +89,12 @@ function normalizeTags(tags: unknown): string[] {
 }
 
 /**
- * Creates a brand-new project folder on the human's explicit request.
+ * Creates projects, the one way a project comes into Nexus (D4): with no
+ * folder, with a folder that already exists (validated and checked for
+ * nesting, never written to), or with a brand-new folder on the human's
+ * explicit request.
  *
- * This is a deliberate, narrow exception to "project Git is read-only": it only
+ * The new-folder path is a deliberate, narrow exception to "project Git is read-only": it only
  * ever runs `git init` (and one optional commit) inside a folder Nexus itself
  * just created, or an empty one the human picked. It never touches an existing
  * repository, and it never runs automatically or on an agent's behalf.
@@ -135,7 +140,9 @@ export class ProjectScaffoldService {
   private suggestParentPath(): string {
     const projects = this.configStore.getProjects()
     for (let index = projects.length - 1; index >= 0; index--) {
-      const parent = path.dirname(projects[index].path)
+      const folder = projectFolder(projects[index])
+      if (folder === null) continue
+      const parent = path.dirname(folder)
       try {
         if (fs.statSync(parent).isDirectory()) return parent
       } catch {
@@ -176,7 +183,7 @@ export class ProjectScaffoldService {
       if (fs.readdirSync(projectPath).length > 0) {
         return {
           projectPath,
-          problem: `${projectPath} already exists and is not empty. To watch an existing folder, use Add Project in Settings.`
+          problem: `${projectPath} already exists and is not empty. To use an existing folder, choose "A folder on this PC".`
         }
       }
     }
@@ -189,19 +196,47 @@ export class ProjectScaffoldService {
     return { projectPath, problem: null }
   }
 
-  async create(request: NewProjectRequest): Promise<NewProjectResult<WatchedProject>> {
-    const name = (request.name ?? '').trim()
+  async createProject(request: NewProjectRequest): Promise<NewProjectResult<WatchedProject>> {
+    const name = (request?.name ?? '').trim()
     if (!name) throw new Error('A project name is required.')
     if (name.length > MAX_NAME_LENGTH) {
       throw new Error(`Project names are limited to ${MAX_NAME_LENGTH} characters.`)
     }
+    const details = {
+      name,
+      color: /^#[0-9a-f]{6}$/i.test(request.color ?? '') ? request.color : undefined,
+      notes: typeof request.notes === 'string' ? request.notes.trim() : '',
+      tags: normalizeTags(request.tags)
+    }
+    const folder = request.folder ?? null
+    const empty = { createdFiles: [], gitInitialized: false, committed: false, warnings: [] }
 
+    if (folder === null) {
+      return { project: this.configStore.registerProject({ ...details, folder: null }), ...empty }
+    }
+    if (folder.kind === 'existing') {
+      // Validated exactly as linking validates it; nothing is written to it.
+      const resolved = this.configStore.validateProjectFolder(folder.path)
+      return {
+        project: this.configStore.registerProject({ ...details, folder: resolved }),
+        ...empty
+      }
+    }
+    if (folder.kind !== 'new') throw new Error('Choose where the project lives.')
+    return this.createInNewFolder(details, folder)
+  }
+
+  private async createInNewFolder(
+    details: { name: string; color?: string; notes: string; tags: string[] },
+    request: NewProjectScaffold
+  ): Promise<NewProjectResult<WatchedProject>> {
+    const { name } = details
     const folderName = (request.folderName ?? '').trim()
     const check = this.checkLocation(request.parentPath, folderName)
     if (check.problem) throw new Error(check.problem)
     const projectPath = check.projectPath
 
-    const description = (request.description ?? '').trim()
+    const description = details.notes
     const warnings: string[] = []
     const createdFiles: string[] = []
 
@@ -258,11 +293,7 @@ export class ProjectScaffoldService {
         }
       }
 
-      const project = this.configStore.addProject(projectPath, name, {
-        color: /^#[0-9a-f]{6}$/i.test(request.color ?? '') ? request.color : undefined,
-        notes: description,
-        tags: normalizeTags(request.tags)
-      })
+      const project = this.configStore.registerProject({ ...details, folder: projectPath })
       return { project, createdFiles, gitInitialized, committed, warnings }
     } catch (error) {
       this.rollback(projectPath, existedBefore, createdFiles, gitInitialized)

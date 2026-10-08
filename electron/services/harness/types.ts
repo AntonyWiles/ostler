@@ -1,4 +1,5 @@
 import * as path from 'path'
+import { requireProjectFolder } from '@shared/project-folder'
 import { randomBytes } from 'crypto'
 import type {
   HarnessFilePresence,
@@ -59,6 +60,12 @@ export interface NexusRepositoryMetadata {
   sourceRemoteUrl: string | null
   sourceBranch: string
   createdAt: string
+  /**
+   * The folder the control repository was cloned from. Agent history belongs
+   * to that folder: a project may re-link it, never a different one. Absent
+   * in metadata written before folders were optional (P3.1).
+   */
+  sourcePath?: string
 }
 
 export interface HumanCheckoutFreshness {
@@ -218,8 +225,8 @@ export function normalizeRelativePath(relativePath: string): string {
 }
 
 export function resolveProjectFile(project: WatchedProject, relativePath: string): string {
-  const target = path.resolve(project.path, relativePath)
-  const root = path.resolve(project.path)
+  const root = path.resolve(requireProjectFolder(project, 'Reading project files'))
+  const target = path.resolve(root, relativePath)
   if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
     throw new Error('Path is outside the watched project')
   }

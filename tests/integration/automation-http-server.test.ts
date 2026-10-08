@@ -35,7 +35,7 @@ describe('automation-http-server.ts planning routes', () => {
       harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
-    fs.mkdirSync(project.path, { recursive: true })
+    fs.mkdirSync(project.path!, { recursive: true })
     planning = new PlanningService(await createMigratedDatabase(root), () => [
       project.id,
       'other-project'
@@ -439,7 +439,7 @@ describe('automation-http-server.ts task queue routes', () => {
       harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
-    fs.mkdirSync(project.path, { recursive: true })
+    fs.mkdirSync(project.path!, { recursive: true })
     database = new EventDatabase(await createMigratedDatabase(root))
     harness = new HarnessService(path.join(root, 'harness'), database)
     planning = new PlanningService(await createMigratedDatabase(root, 'planning.db'), () => [
@@ -584,11 +584,11 @@ describe('automation-http-server.ts task queue routes', () => {
   }
 
   it('reports merged agent work missing from the checkout and exports it as a branch only', async () => {
-    const human = simpleGit(project.path)
+    const human = simpleGit(project.path!)
     await human.init()
     await human.addConfig('user.email', 'human@example.com')
     await human.addConfig('user.name', 'Human')
-    fs.writeFileSync(path.join(project.path, 'app.txt'), 'original\n')
+    fs.writeFileSync(path.join(project.path!, 'app.txt'), 'original\n')
     await human.add('.')
     await human.commit('initial')
     const session = await harness.startSession(project, 'Agent', '')
@@ -613,7 +613,7 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(branch).toMatch(/^nexus[/]export[/]/)
     expect((await human.branch()).all).toContain(branch)
     // A branch only: the checkout's files and branch are untouched.
-    expect(fs.readFileSync(path.join(project.path, 'app.txt'), 'utf8').trim()).toBe('original')
+    expect(fs.readFileSync(path.join(project.path!, 'app.txt'), 'utf8').trim()).toBe('original')
     expect((await human.branch()).current).toBe(status.humanBranch)
 
     // Merging into the checked-out branch is not offered to automation.
@@ -992,6 +992,7 @@ describe('automation-http-server.ts task queue routes', () => {
         id: project.id,
         name: project.name,
         enabled: true,
+        hasFolder: true,
         automationTokenConfigured: true
       }
     ])
@@ -999,5 +1000,45 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(serialized).not.toContain(project.automationToken!)
     expect(serialized).not.toContain(project.harnessToken)
     expect(serialized).not.toContain('apiKey')
+  })
+
+  it('answers folder routes with 409 for a project without a folder, and planning routes as usual', async () => {
+    project.path = null
+    const workItem = planning.createWorkItem(project.id, {
+      title: 'Book the venue',
+      status: 'ready'
+    })
+
+    const queued = await call('POST', `/automation/${project.id}/tasks`, {
+      workItemId: workItem.id
+    })
+    expect(queued.status).toBe(409)
+    expect((await json<{ error: string }>(queued)).error).toBe(
+      "Queuing a task for an agent needs a linked folder. Link one in the project's settings."
+    )
+    const titled = await call('POST', `/automation/${project.id}/tasks`, { title: 'Order cake' })
+    expect(titled.status).toBe(409)
+    const checkout = await call('GET', `/automation/${project.id}/checkout`)
+    expect(checkout.status).toBe(409)
+    const started = await call('POST', `/automation/${project.id}/tasks/any/start-embedded`)
+    expect(started.status).toBe(409)
+    expect(embeddedStarts).toEqual([])
+
+    // Nothing was created by the refused title-only queue call.
+    const items = await call('GET', `/automation/${project.id}/work-items`)
+    expect(items.status).toBe(200)
+    expect((await json<{ value: { title: string }[] }>(items)).value.map((i) => i.title)).toEqual([
+      'Book the venue'
+    ])
+    const created = await call('POST', `/automation/${project.id}/work-items`, { title: 'Guests' })
+    expect(created.status).toBe(200)
+    expect((await call('GET', `/automation/${project.id}/status`)).status).toBe(200)
+
+    const listed = await call('GET', '/automation/projects')
+    expect((await json<{ value: { hasFolder: boolean }[] }>(listed)).value[0].hasFolder).toBe(false)
+    const help = await json<{ value: { instructions: string } }>(
+      await call('GET', `/automation/${project.id}/help`, undefined, '')
+    )
+    expect(help.value.instructions).toContain('HTTP 409')
   })
 })

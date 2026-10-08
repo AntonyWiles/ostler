@@ -1,32 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 import type {
   NewProjectDefaults,
+  NewProjectFolder,
   NewProjectGitignoreTemplate,
   NewProjectLocationCheck,
   NewProjectResult,
   RendererProject
 } from '@shared/nexus-api'
-import { ModalBackdrop } from './ModalBackdrop'
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  InlineAlert,
+  Radio,
+  RadioGroup,
+  Select,
+  TextArea,
+  TextField
+} from '../ui'
+import { projectFolder } from '@shared/project-folder'
 import './NewProjectWizard.css'
 
 /**
- * Guided project creation. Unlike Settings' "Add Project", which registers a
- * folder that already exists, this makes the folder: it asks where, what to
- * call it, and how to set it up, then shows exactly what will happen before
- * anything is written to disk.
- *
- * Git is offered rather than assumed, but it is on by default and explained,
- * because agent sessions fork from the repository's HEAD and cannot start in a
- * folder that has no commit.
+ * Creating a project (D4). It starts with where the project lives: only in
+ * Nexus (the default, for most projects), in a folder already on this PC, or
+ * in a new folder Nexus creates. Name and colour come next, then create. A
+ * new folder adds today's setup step (README, .gitignore, `git init`) and a
+ * review of exactly what will be written before anything touches the disk.
  */
-type Step = 'location' | 'details' | 'setup' | 'review' | 'done'
-
-const STEPS: { id: Exclude<Step, 'done'>; label: string }[] = [
-  { id: 'location', label: 'Name & location' },
-  { id: 'details', label: 'Details' },
-  { id: 'setup', label: 'Setup' },
-  { id: 'review', label: 'Create' }
-]
+type Place = 'nexus' | 'existing' | 'new'
+type Step = 'place' | 'details' | 'setup' | 'review' | 'done'
 
 const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -35,6 +38,24 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
   { value: 'python', label: 'Python' }
 ]
 
+/** Names for the project palette, so a colour swatch has an accessible name. */
+const COLOR_NAMES: Record<string, string> = {
+  '#3b82f6': 'Blue',
+  '#8b5cf6': 'Violet',
+  '#ec4899': 'Pink',
+  '#f59e0b': 'Amber',
+  '#10b981': 'Emerald',
+  '#ef4444': 'Red',
+  '#06b6d4': 'Cyan',
+  '#f97316': 'Orange',
+  '#84cc16': 'Lime',
+  '#6366f1': 'Indigo'
+}
+
+function stepsFor(place: Place): Exclude<Step, 'done'>[] {
+  return place === 'new' ? ['place', 'details', 'setup', 'review'] : ['place', 'details']
+}
+
 /** A readable default folder name: "My New App" -> "my-new-app". */
 function slugify(name: string): string {
   return name
@@ -42,6 +63,16 @@ function slugify(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+/** The last segment of a Windows or POSIX path. */
+function baseName(folderPath: string): string {
+  return (
+    folderPath
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop() ?? ''
+  )
 }
 
 export function NewProjectWizard({
@@ -55,17 +86,19 @@ export function NewProjectWizard({
   /** The success step's primary action. */
   onOpen: (project: RendererProject) => void
 }) {
-  const [step, setStep] = useState<Step>('location')
+  const [step, setStep] = useState<Step>('place')
+  const [place, setPlace] = useState<Place>('nexus')
   const [defaults, setDefaults] = useState<NewProjectDefaults | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [name, setName] = useState('')
+  const [existingPath, setExistingPath] = useState('')
   const [parentPath, setParentPath] = useState('')
   const [folderName, setFolderName] = useState('')
-  const [folderTouched, setFolderTouched] = useState(false)
   const [check, setCheck] = useState<NewProjectLocationCheck | null>(null)
 
+  const [name, setName] = useState('')
+  const [nameTouched, setNameTouched] = useState(false)
   const [description, setDescription] = useState('')
   const [tagsText, setTagsText] = useState('')
   const [color, setColor] = useState('')
@@ -99,13 +132,17 @@ export function NewProjectWizard({
     })()
   }, [])
 
+  // The name defaults to the folder's, until the human types their own.
+  const folderLabel =
+    place === 'existing' ? baseName(existingPath) : place === 'new' ? folderName : ''
   useEffect(() => {
-    if (!folderTouched) setFolderName(slugify(name))
-  }, [name, folderTouched])
+    if (!nameTouched) setName(folderLabel)
+  }, [folderLabel, nameTouched])
 
-  // Validate the prospective path as it is typed, so "already exists" is
+  // Validate a new folder's path as it is typed, so "already exists" is
   // discovered on the first step and not after pressing Create.
   useEffect(() => {
+    if (place !== 'new') return
     const seq = ++checkSeq.current
     const timer = setTimeout(() => {
       void (async () => {
@@ -115,13 +152,13 @@ export function NewProjectWizard({
       })()
     }, 150)
     return () => clearTimeout(timer)
-  }, [parentPath, folderName])
+  }, [place, parentPath, folderName])
 
-  const browse = async () => {
+  const browse = async (title: string, apply: (folder: string) => void) => {
     setError(null)
-    const res = await window.nexusAPI.browseForFolder('Choose where to create the project')
+    const res = await window.nexusAPI.browseForFolder(title)
     if (!res.ok) setError(res.error)
-    else if (res.value) setParentPath(res.value)
+    else if (res.value) apply(res.value)
   }
 
   const tags = tagsText
@@ -129,12 +166,36 @@ export function NewProjectWizard({
     .map((tag) => tag.trim())
     .filter(Boolean)
 
+  const steps = stepsFor(place)
+  const stepIndex = steps.indexOf(step as Exclude<Step, 'done'>)
+  const isLastStep = stepIndex === steps.length - 1
   const trimmedName = name.trim()
-  const locationReady = trimmedName.length > 0 && check !== null && check.problem === null
-  const locationProblem = trimmedName.length > 0 && check?.problem ? check.problem : null
-  const stepIndex = STEPS.findIndex((entry) => entry.id === step)
+  const locationProblem =
+    place === 'new' && folderName.trim() && check?.problem ? check.problem : null
+  const placeReady =
+    place === 'nexus' ||
+    (place === 'existing' && existingPath.trim().length > 0) ||
+    (place === 'new' && folderName.trim().length > 0 && check !== null && check.problem === null)
+  const stepReady =
+    step === 'place' ? placeReady : step === 'details' ? trimmedName.length > 0 : true
   const gitAvailable = defaults?.gitAvailable ?? true
   const identityMissing = gitAvailable && defaults?.gitIdentityConfigured === false
+
+  const folderRequest = (): NewProjectFolder => {
+    if (place === 'existing') return { kind: 'existing', path: existingPath.trim() }
+    if (place === 'new') {
+      return {
+        kind: 'new',
+        parentPath,
+        folderName: folderName.trim(),
+        initGit,
+        addReadme,
+        gitignore,
+        initialCommit: initGit && initialCommit
+      }
+    }
+    return null
+  }
 
   const create = async () => {
     setBusy(true)
@@ -142,15 +203,10 @@ export function NewProjectWizard({
     try {
       const res = await window.nexusAPI.createProject({
         name: trimmedName,
-        parentPath,
-        folderName: folderName.trim(),
-        description,
-        tags,
         color,
-        initGit,
-        addReadme,
-        gitignore,
-        initialCommit: initGit && initialCommit
+        tags,
+        notes: description,
+        folder: folderRequest()
       })
       if (!res.ok) {
         setError(res.error)
@@ -166,209 +222,222 @@ export function NewProjectWizard({
     }
   }
 
+  const next = () => {
+    setError(null)
+    if (isLastStep) void create()
+    else setStep(steps[stepIndex + 1])
+  }
+
   const finished = step === 'done'
+  const createdFolder = result ? projectFolder(result.project) : null
+
+  const footer = finished ? (
+    <>
+      <Button onClick={onClose}>Close</Button>
+      {result && (
+        <Button variant="primary" onClick={() => onOpen(result.project)}>
+          Open project
+        </Button>
+      )}
+    </>
+  ) : (
+    <>
+      <Button onClick={onClose} disabled={busy}>
+        Cancel
+      </Button>
+      {stepIndex > 0 && (
+        <Button disabled={busy} onClick={() => setStep(steps[stepIndex - 1])}>
+          Back
+        </Button>
+      )}
+      <Button variant="primary" loading={busy} disabled={busy || !stepReady} onClick={next}>
+        {isLastStep ? 'Create project' : 'Next'}
+      </Button>
+    </>
+  )
 
   return (
-    <ModalBackdrop
-      className="nexus-project-detail-modal-backdrop"
+    <Dialog
+      open
       onClose={onClose}
       canDismiss={!busy}
       closeOnBackdrop={false}
+      title={finished ? (result?.project.name ?? 'Project created') : 'New project'}
+      description={
+        finished ? undefined : `Step ${stepIndex + 1} of ${steps.length}: ${STEP_LABELS[step]}`
+      }
+      footer={footer}
+      className="nexus-newproject-wizard"
     >
-      <section
-        className="nexus-project-detail-modal nexus-newproject-wizard"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-project-title"
-      >
-        <header>
-          <div>
-            <span className="nexus-project-task-kicker">NEW PROJECT</span>
-            <h2 id="new-project-title">
-              {finished ? (result?.project.name ?? 'Created') : 'Set up a project'}
-            </h2>
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} disabled={busy}>
-            {finished ? 'Close' : 'Cancel'}
-          </button>
-        </header>
+      <div className="nexus-newproject-body">
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
-        {!finished && (
-          <ol className="nexus-newproject-steps">
-            {STEPS.map((entry, index) => (
-              <li
-                key={entry.id}
-                className={
-                  index === stepIndex ? 'is-current' : index < stepIndex ? 'is-done' : undefined
-                }
-              >
-                <span>{index + 1}</span>
-                {entry.label}
-              </li>
-            ))}
-          </ol>
-        )}
-
-        {error && (
-          <p className="nexus-newproject-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        {step === 'location' && (
-          <div className="nexus-newproject-body">
-            <label>
-              Project name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="My new project"
-                maxLength={80}
-                autoFocus
+        {step === 'place' && (
+          <>
+            <RadioGroup legend="Where does this project live?">
+              <Radio
+                name="new-project-place"
+                label="Just in Nexus"
+                hint="For most projects: plans, tasks and documents, with nothing on disk to manage. You can link a folder later."
+                checked={place === 'nexus'}
+                onChange={() => setPlace('nexus')}
+                data-autofocus
               />
-            </label>
-            <label>
-              Create it in
-              <span className="nexus-newproject-row">
-                <input
-                  value={parentPath}
-                  onChange={(event) => setParentPath(event.target.value)}
+              <Radio
+                name="new-project-place"
+                label="A folder on this PC"
+                hint="Pick a folder that already exists. Nexus reads it and never writes into it."
+                checked={place === 'existing'}
+                onChange={() => setPlace('existing')}
+              />
+              <Radio
+                name="new-project-place"
+                label="A new folder"
+                hint="Nexus creates the folder, with a README, a .gitignore and a Git repository if you want them."
+                checked={place === 'new'}
+                onChange={() => setPlace('new')}
+              />
+            </RadioGroup>
+
+            {place === 'existing' && (
+              <div className="nexus-newproject-row">
+                <TextField
+                  label="Folder"
+                  value={existingPath}
+                  onChange={(event) => setExistingPath(event.target.value)}
                   spellCheck={false}
+                  placeholder="C:\Users\you\Documents\project"
                 />
-                <button type="button" className="btn btn-secondary" onClick={() => void browse()}>
+                <Button onClick={() => void browse('Choose the project folder', setExistingPath)}>
                   Browse…
-                </button>
-              </span>
-            </label>
-            <label>
-              Folder name
-              <input
-                value={folderName}
-                onChange={(event) => {
-                  setFolderTouched(true)
-                  setFolderName(event.target.value)
-                }}
-                spellCheck={false}
-              />
-            </label>
-            <p className="nexus-newproject-path">
-              {check?.projectPath && !locationProblem ? (
-                <>
-                  Will be created at <code>{check.projectPath}</code>
-                </>
-              ) : (
-                ' '
-              )}
-            </p>
-            {locationProblem && (
-              <p className="nexus-newproject-warning" role="alert">
-                {locationProblem}
-              </p>
+                </Button>
+              </div>
             )}
-          </div>
+
+            {place === 'new' && (
+              <>
+                <div className="nexus-newproject-row">
+                  <TextField
+                    label="Create it in"
+                    value={parentPath}
+                    onChange={(event) => setParentPath(event.target.value)}
+                    spellCheck={false}
+                  />
+                  <Button
+                    onClick={() => void browse('Choose where to create the project', setParentPath)}
+                  >
+                    Browse…
+                  </Button>
+                </div>
+                <TextField
+                  label="Folder name"
+                  value={folderName}
+                  onChange={(event) => setFolderName(event.target.value)}
+                  spellCheck={false}
+                  placeholder={slugify('My new project')}
+                  error={locationProblem ?? undefined}
+                  hint={
+                    check?.projectPath && !locationProblem && folderName.trim()
+                      ? `Will be created at ${check.projectPath}`
+                      : undefined
+                  }
+                />
+              </>
+            )}
+          </>
         )}
 
         {step === 'details' && (
-          <div className="nexus-newproject-body">
-            <label>
-              Description <small>(optional — used for notes and the README)</small>
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                rows={3}
-                autoFocus
-              />
-            </label>
-            <label>
-              Tags <small>(optional, comma separated)</small>
-              <input value={tagsText} onChange={(event) => setTagsText(event.target.value)} />
-            </label>
-            <div className="nexus-newproject-colors" role="radiogroup" aria-label="Project color">
-              <span>Color</span>
+          <>
+            <TextField
+              label="Project name"
+              value={name}
+              onChange={(event) => {
+                setNameTouched(true)
+                setName(event.target.value)
+              }}
+              placeholder="Website relaunch"
+              maxLength={80}
+              data-autofocus
+            />
+            <fieldset className="nexus-newproject-colors">
+              <legend>Colour</legend>
               {(defaults?.colors ?? []).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={color === option}
-                  aria-label={option}
-                  className={color === option ? 'is-selected' : undefined}
-                  style={{ backgroundColor: option }}
-                  onClick={() => setColor(option)}
-                />
+                <label key={option} className="nexus-newproject-color">
+                  <input
+                    type="radio"
+                    name="new-project-color"
+                    checked={color === option}
+                    onChange={() => setColor(option)}
+                    aria-label={COLOR_NAMES[option.toLowerCase()] ?? option}
+                  />
+                  <span style={{ backgroundColor: option }} aria-hidden="true" />
+                </label>
               ))}
-            </div>
-          </div>
+            </fieldset>
+            <TextArea
+              label="Description"
+              hint={
+                place === 'new'
+                  ? 'Optional. Saved as the project notes and written into the README.'
+                  : 'Optional. Saved as the project notes.'
+              }
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={2}
+            />
+            <TextField
+              label="Tags"
+              hint="Optional, separated by commas."
+              value={tagsText}
+              onChange={(event) => setTagsText(event.target.value)}
+            />
+          </>
         )}
 
         {step === 'setup' && (
-          <div className="nexus-newproject-body">
-            <label className="nexus-newproject-check">
-              <input
-                type="checkbox"
-                checked={initGit}
-                disabled={!gitAvailable}
-                onChange={(event) => setInitGit(event.target.checked)}
-              />
-              <span>
-                Initialize a Git repository
-                <small>
-                  {gitAvailable
-                    ? 'Agent sessions work on isolated branches forked from your repository, so they need one.'
-                    : 'Git was not found on this machine. Install it, then initialize the folder later.'}
-                </small>
-              </span>
-            </label>
-            <label className="nexus-newproject-check">
-              <input
-                type="checkbox"
-                checked={initGit && initialCommit}
-                disabled={!initGit}
-                onChange={(event) => setInitialCommit(event.target.checked)}
-              />
-              <span>
-                Make an initial commit
-                <small>
-                  Agent sessions fork from HEAD, so they cannot start until a commit exists.
-                </small>
-              </span>
-            </label>
+          <>
+            <Checkbox
+              label="Initialize a Git repository"
+              hint={
+                gitAvailable
+                  ? 'Agent sessions work on isolated branches forked from your repository, so they need one.'
+                  : 'Git was not found on this PC. Install it, then initialize the folder later.'
+              }
+              checked={initGit}
+              disabled={!gitAvailable}
+              onChange={(event) => setInitGit(event.target.checked)}
+            />
+            <Checkbox
+              label="Make an initial commit"
+              hint="Agent sessions fork from the latest commit, so they cannot start until one exists."
+              checked={initGit && initialCommit}
+              disabled={!initGit}
+              onChange={(event) => setInitialCommit(event.target.checked)}
+            />
             {initGit && identityMissing && (
-              <p className="nexus-newproject-warning">
-                Git has no <code>user.name</code> / <code>user.email</code> set, so the initial
-                commit will likely fail. Set them with <code>git config --global</code> first, or
-                commit later yourself.
-              </p>
+              <InlineAlert tone="warning">
+                Git has no user.name or user.email set, so the initial commit will likely fail. Set
+                them with git config --global first, or commit later yourself.
+              </InlineAlert>
             )}
-            <label className="nexus-newproject-check">
-              <input
-                type="checkbox"
-                checked={addReadme}
-                onChange={(event) => setAddReadme(event.target.checked)}
-              />
-              <span>Add a README.md</span>
-            </label>
-            <label>
-              .gitignore
-              <select
-                value={gitignore}
-                onChange={(event) =>
-                  setGitignore(event.target.value as NewProjectGitignoreTemplate)
-                }
-              >
-                {GITIGNORE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+            <Checkbox
+              label="Add a README.md"
+              checked={addReadme}
+              onChange={(event) => setAddReadme(event.target.checked)}
+            />
+            <Select
+              label=".gitignore"
+              value={gitignore}
+              options={GITIGNORE_OPTIONS}
+              onChange={(event) => setGitignore(event.target.value as NewProjectGitignoreTemplate)}
+            />
+          </>
         )}
 
         {step === 'review' && (
-          <div className="nexus-newproject-body">
-            <p>Nexus will create this folder and start watching it:</p>
+          <>
+            <p>Nexus will create this folder and add the project:</p>
             <table className="nexus-newproject-table">
               <tbody>
                 <tr>
@@ -394,7 +463,7 @@ export function NewProjectWizard({
                   <th>Git</th>
                   <td>
                     {!initGit
-                      ? 'Not a repository — agent sessions will be unavailable until you run git init'
+                      ? 'Not a repository. Agent sessions are unavailable until you run git init.'
                       : initialCommit
                         ? 'New repository with an initial commit'
                         : 'New repository, no commits yet'}
@@ -405,83 +474,58 @@ export function NewProjectWizard({
                   <td>
                     {[addReadme && 'README.md', gitignore !== 'none' && '.gitignore']
                       .filter(Boolean)
-                      .join(', ') || 'None — an empty folder'}
+                      .join(', ') || 'None: an empty folder'}
                   </td>
                 </tr>
               </tbody>
             </table>
             {initGit && !initialCommit && (
-              <p className="nexus-newproject-warning">
+              <InlineAlert tone="warning">
                 With no commit, agent sessions cannot start in this project until you make one.
-              </p>
+              </InlineAlert>
             )}
-          </div>
+          </>
         )}
 
         {step === 'done' && result && (
-          <div className="nexus-newproject-body">
-            <p>
-              Created <code>{result.project.path}</code> and added it to Nexus.
-            </p>
-            <ul className="nexus-newproject-list">
-              {result.gitInitialized && <li>Git repository initialized</li>}
-              {result.committed && <li>Initial commit made</li>}
-              {result.createdFiles.map((file) => (
-                <li key={file}>
-                  Wrote <code>{file}</code>
-                </li>
-              ))}
-            </ul>
-            {result.warnings.map((warning) => (
-              <p key={warning} className="nexus-newproject-warning" role="alert">
-                {warning}
+          <>
+            {createdFolder === null ? (
+              <p>
+                The project lives in Nexus. To use files, Git or agents with it later, link a folder
+                in Settings › Projects.
               </p>
+            ) : (
+              <p>
+                Added the project with its folder <code>{createdFolder}</code>.
+              </p>
+            )}
+            {(result.gitInitialized || result.committed || result.createdFiles.length > 0) && (
+              <ul className="nexus-newproject-list">
+                {result.gitInitialized && <li>Git repository initialized</li>}
+                {result.committed && <li>Initial commit made</li>}
+                {result.createdFiles.map((file) => (
+                  <li key={file}>
+                    Wrote <code>{file}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {result.warnings.map((warning) => (
+              <InlineAlert key={warning} tone="warning">
+                {warning}
+              </InlineAlert>
             ))}
-          </div>
+          </>
         )}
-
-        <footer className="nexus-newproject-footer">
-          {!finished && stepIndex > 0 && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={() => setStep(STEPS[stepIndex - 1].id)}
-            >
-              Back
-            </button>
-          )}
-          {!finished && step !== 'review' && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy || (step === 'location' && !locationReady)}
-              onClick={() => setStep(STEPS[stepIndex + 1].id)}
-            >
-              Next
-            </button>
-          )}
-          {step === 'review' && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy || !locationReady}
-              onClick={() => void create()}
-            >
-              {busy ? 'Creating…' : 'Create project'}
-            </button>
-          )}
-          {finished && result && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onOpen(result.project)}
-            >
-              Open project
-            </button>
-          )}
-        </footer>
-      </section>
-    </ModalBackdrop>
+      </div>
+    </Dialog>
   )
+}
+
+const STEP_LABELS: Record<Step, string> = {
+  place: 'Where it lives',
+  details: 'Name and colour',
+  setup: 'Folder setup',
+  review: 'Review',
+  done: 'Done'
 }

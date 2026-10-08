@@ -1,5 +1,7 @@
-import { dialog, type BrowserWindow } from 'electron'
+import { app, dialog, type BrowserWindow } from 'electron'
 import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { BRAND } from '@shared/brand'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   EventQuery,
@@ -18,7 +20,9 @@ import type { HarnessService } from '../services/harness-service'
 import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectScaffoldService } from '../services/project-scaffold-service'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
+import { ProjectFolderService } from '../services/project-folder-service'
 import { handleIpc } from './handle-ipc'
+import { projectFolder } from '@shared/project-folder'
 import { applyNativeTheme, assertValidAppearanceUpdate } from '../app/appearance'
 import {
   fromRendererConfigUpdate,
@@ -61,12 +65,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
 
   handleIpc(IPC_CHANNELS.GET_PROJECTS, () => configStore.getProjects().map(toRendererProject))
 
-  handleIpc(IPC_CHANNELS.ADD_PROJECT, (_event, projectPath: string, name: string) => {
-    const project = configStore.addProject(projectPath, name)
-    runtimeController.start(project)
-    return toRendererProject(project)
-  })
-
   handleIpc(IPC_CHANNELS.GET_NEW_PROJECT_DEFAULTS, () => projectScaffoldService.getDefaults())
   handleIpc(
     IPC_CHANNELS.CHECK_NEW_PROJECT_LOCATION,
@@ -74,16 +72,51 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
       projectScaffoldService.checkLocation(parentPath, folderName)
   )
   handleIpc(IPC_CHANNELS.CREATE_PROJECT, async (_event, request: NewProjectRequest) => {
-    const result = await projectScaffoldService.create(request)
+    const result = await projectScaffoldService.createProject(request)
     runtimeController.start(result.project)
     return { ...result, project: toRendererProject(result.project) }
   })
+
+  const projectFolders = new ProjectFolderService({
+    getProject: (projectId) => {
+      const project = configStore.getProjects().find((item) => item.id === projectId)
+      if (!project) throw new Error('Project not found')
+      return project
+    },
+    validateProjectFolder: (folderPath, projectId) =>
+      configStore.validateProjectFolder(folderPath, projectId),
+    setProjectFolder: (projectId, folder) => configStore.setProjectFolder(projectId, folder),
+    harness: harnessService,
+    runtime: runtimeController
+  })
+  handleIpc(IPC_CHANNELS.LINK_PROJECT_FOLDER, (_event, id: string, folderPath: string) =>
+    toRendererProject(projectFolders.link(id, folderPath))
+  )
+  handleIpc(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, (_event, id: string) =>
+    toRendererProject(projectFolders.unlink(id))
+  )
 
   handleIpc(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, async (_event, id: string) => {
     return await projectRemovalService.buildInventory(getProject(id))
   })
   handleIpc(IPC_CHANNELS.ARCHIVE_PROJECT_DATA, async (_event, id: string) => {
-    return await projectRemovalService.writeArchive(getProject(id))
+    const project = getProject(id)
+    if (projectFolder(project) !== null) return await projectRemovalService.writeArchive(project)
+    // No folder of its own: the human picks where the archive goes.
+    const mainWindow = getMainWindow()
+    if (!mainWindow) throw new Error('Main window is not available')
+    const choice = await dialog.showSaveDialog(mainWindow, {
+      title: `Choose where to save the archive of "${project.name}"`,
+      buttonLabel: 'Save archive here',
+      defaultPath: join(
+        app.getPath('documents'),
+        `${BRAND.name} archives`,
+        safeFileName(project.name)
+      ),
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    })
+    if (choice.canceled || !choice.filePath) return null
+    return await projectRemovalService.writeArchive(project, choice.filePath)
   })
   handleIpc(IPC_CHANNELS.PURGE_PROJECT_DATA, async (_event, id: string) => {
     const project = getProject(id)
@@ -202,7 +235,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   handleIpc(IPC_CHANNELS.GET_GIT_STATE, async (_event, projectId: string) => {
     const config = configStore.get()
     const project = getProject(projectId)
-    return gitReader.getState(projectId, project.path, config.git.maxCommitsToFetch)
+    return gitReader.getState(projectId, projectFolder(project), config.git.maxCommitsToFetch)
   })
   handleIpc(IPC_CHANNELS.GET_GIT_LOG, (_event, projectId: string, limit: number) => {
     getProject(projectId)
@@ -214,7 +247,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
       const project = getProject(projectId)
       return gitReader.getFileDiff(
         projectId,
-        project.path,
+        projectFolder(project),
         commitHash,
         validateProjectRelativePath(project, filePath)
       )
@@ -222,7 +255,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   )
   handleIpc(IPC_CHANNELS.GET_GIT_BRANCH_GRAPH, (_event, projectId: string, maxCount: number) => {
     const project = getProject(projectId)
-    return gitReader.getBranchGraph(projectId, project.path, maxCount)
+    return gitReader.getBranchGraph(projectId, projectFolder(project), maxCount)
   })
 
   // The renderer never sees the AI key or a project token (renderer-config.ts).
@@ -243,4 +276,15 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     }
     return toRendererConfig(config)
   })
+}
+
+/** A project name made safe to use as a folder name in a save dialog's default path. */
+function safeFileName(name: string): string {
+  // Windows forbids these characters and the control characters in names.
+  const cleaned = name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+    .replace(/[. ]+$/, '')
+    .trim()
+  return cleaned || 'Project'
 }

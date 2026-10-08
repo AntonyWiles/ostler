@@ -8,6 +8,7 @@ import type {
   GitGraphRef,
   WatchedProject
 } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import { isNexusSessionBranch } from './harness/types'
 import { buildRepositoryOutline, type RepositoryOutline } from './repository-outline'
 
@@ -106,7 +107,9 @@ export class GitReaderService {
 
   constructor() {}
 
-  private createGit(projectPath: string): SimpleGit | null {
+  /** A Git client for the folder, or null for a project with no folder or a missing one. */
+  private createGit(projectPath: string | null): SimpleGit | null {
+    if (projectPath === null) return null
     try {
       if (!fs.statSync(projectPath).isDirectory()) {
         return null
@@ -128,7 +131,7 @@ export class GitReaderService {
   ): Promise<void> {
     this.stopMonitoring(project.id)
 
-    const git = this.createGit(project.path)
+    const git = this.createGit(projectFolder(project))
     if (!git) {
       return
     }
@@ -223,7 +226,7 @@ export class GitReaderService {
    */
   public async getState(
     projectId: string,
-    projectPath: string,
+    projectPath: string | null,
     maxCommits: number
   ): Promise<GitProjectState> {
     let state = this.projects.get(projectId)
@@ -345,7 +348,7 @@ export class GitReaderService {
    */
   public async getFileDiff(
     projectId: string,
-    projectPath: string,
+    projectPath: string | null,
     commitHash: string,
     filePath: string
   ): Promise<string | null> {
@@ -374,7 +377,7 @@ export class GitReaderService {
    */
   public async getBranchGraph(
     projectId: string,
-    projectPath: string,
+    projectPath: string | null,
     maxCount: number
   ): Promise<GitBranchGraph> {
     let state = this.projects.get(projectId)
@@ -409,7 +412,7 @@ export class GitReaderService {
    * Read-only (`git ls-tree`): the working tree, index and refs are untouched.
    * Returns null when the path is not a repository or has no commits.
    */
-  public async getRepositoryOutline(projectPath: string): Promise<RepositoryOutline | null> {
+  public async getRepositoryOutline(projectPath: string | null): Promise<RepositoryOutline | null> {
     const git = this.createGit(projectPath)
     if (!git) return null
     try {
