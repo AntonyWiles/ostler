@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
-import { resolveDataDir } from './data-dir'
+import { resolveDataDir } from './app/data-dir'
 import type {
   AIDraftSource,
   GitCommit,
