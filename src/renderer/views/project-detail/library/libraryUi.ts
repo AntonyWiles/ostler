@@ -1,38 +1,108 @@
 import type { LibraryAiAccess, LibraryItem, LibraryItemKind } from '@shared/nexus-api'
 import type { BadgeTone } from '../../../ui'
+import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
 
 /** Left-rail sections. 'image' is shown to people as References. */
 export type LibrarySection = 'all' | LibraryItemKind
 
 export const LIBRARY_SECTIONS: { id: LibrarySection; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'brief', label: 'Design briefs' },
-  { id: 'guide', label: 'Guides' },
-  { id: 'image', label: 'References' },
-  { id: 'document', label: 'Documents' },
-  { id: 'link', label: 'Links' },
-  { id: 'note', label: 'Notes' }
+  {
+    id: 'all',
+    get label() {
+      return t('library:libraryUi.all')
+    }
+  },
+  {
+    id: 'brief',
+    get label() {
+      return t('library:libraryUi.designBriefs')
+    }
+  },
+  {
+    id: 'guide',
+    get label() {
+      return t('library:libraryUi.guides')
+    }
+  },
+  {
+    id: 'image',
+    get label() {
+      return t('library:libraryUi.references')
+    }
+  },
+  {
+    id: 'document',
+    get label() {
+      return t('library:libraryUi.documents')
+    }
+  },
+  {
+    id: 'link',
+    get label() {
+      return t('library:libraryUi.links')
+    }
+  },
+  {
+    id: 'note',
+    get label() {
+      return t('library:libraryUi.notes')
+    }
+  }
 ]
 
 export const KIND_LABEL: Record<LibraryItemKind, string> = {
-  brief: 'Design brief',
-  guide: 'Guide',
-  image: 'Reference',
-  document: 'Document',
-  link: 'Link',
-  note: 'Note'
+  get brief() {
+    return t('library:libraryUi.designBrief')
+  },
+  get guide() {
+    return t('library:libraryUi.kind.guide')
+  },
+  get image() {
+    return t('library:libraryUi.kind.image')
+  },
+  get document() {
+    return t('library:libraryUi.kind.document')
+  },
+  get link() {
+    return t('library:libraryUi.kind.link')
+  },
+  get note() {
+    return t('library:libraryUi.note')
+  }
 }
 
 export const ACCESS_OPTIONS: { id: LibraryAiAccess; label: string }[] = [
-  { id: 'always', label: 'Always' },
-  { id: 'when-selected', label: 'When selected' },
-  { id: 'human-only', label: 'Human only' }
+  {
+    id: 'always',
+    get label() {
+      return t('library:libraryUi.always')
+    }
+  },
+  {
+    id: 'when-selected',
+    get label() {
+      return t('library:libraryUi.whenSelected')
+    }
+  },
+  {
+    id: 'human-only',
+    get label() {
+      return t('library:libraryUi.humanOnly')
+    }
+  }
 ]
 
 export const ACCESS_LABEL: Record<LibraryAiAccess, string> = {
-  always: 'Always',
-  'when-selected': 'When selected',
-  'human-only': 'Human only'
+  get always() {
+    return t('library:libraryUi.always')
+  },
+  get 'when-selected'() {
+    return t('library:libraryUi.whenSelected')
+  },
+  get 'human-only'() {
+    return t('library:libraryUi.humanOnly')
+  }
 }
 
 export const ACCESS_TONE: Record<LibraryAiAccess, BadgeTone> = {
@@ -54,18 +124,11 @@ export function libraryFileUrl(item: LibraryItem, which: 'file' | 'thumb'): stri
   return `nexus-library://${encodeURIComponent(item.projectId)}/${encodeURIComponent(item.id)}/${which}?r=${item.revision}`
 }
 
+/** "just now", "5 minutes ago", "yesterday", or the date beyond a week. */
 export function relativeTime(iso: string): string {
   const then = new Date(iso).getTime()
   if (!Number.isFinite(then)) return ''
-  const seconds = Math.round((Date.now() - then) / 1000)
-  if (seconds < 60) return 'just now'
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.round(hours / 24)
-  if (days < 30) return `${days}d ago`
-  return new Date(iso).toLocaleDateString()
+  return formatRelativeTime(then)
 }
 
 export function parseTags(text: string): string[] {

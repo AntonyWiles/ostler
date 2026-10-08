@@ -1,15 +1,35 @@
-import { BRAND } from '@shared/brand'
 import type { DueReminderMode } from '@shared/nexus-api'
 import { isClockTime } from '@shared/reminder-settings'
 import { Select, Switch, TextField } from '../../../ui'
 import { useFeatures } from '../../../navigation/features'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
+import { t } from '@shared/i18n'
 
 const DUE_REMINDER_OPTIONS: { value: DueReminderMode; label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'dueDate', label: 'On the due date' },
-  { value: 'dayBefore', label: 'The day before' },
-  { value: 'both', label: 'The day before and on the due date' }
+  {
+    value: 'off',
+    get label() {
+      return t('settings:notificationsSection.off')
+    }
+  },
+  {
+    value: 'dueDate',
+    get label() {
+      return t('settings:notificationsSection.dueDate')
+    }
+  },
+  {
+    value: 'dayBefore',
+    get label() {
+      return t('settings:notificationsSection.dayBefore')
+    }
+  },
+  {
+    value: 'both',
+    get label() {
+      return t('settings:notificationsSection.dayBeforeDueDate')
+    }
+  }
 ]
 
 /** A time field that saves a whole `HH:MM` once it is one. */
@@ -58,11 +78,11 @@ function RemindersGroup() {
   const notifications = config.notifications
   return (
     <SettingsGroup
-      title="Reminders"
-      description={`Reminders arrive as a Windows notification and in your Inbox. They fire only while ${BRAND.name} is running; any that come due while it is closed arrive together when it next starts.`}
+      title={t('settings:notificationsSection.reminders')}
+      description={t('settings:notificationsSection.remindersArriveWindowsNotification')}
     >
       <Select
-        label="Remind me about due tasks"
+        label={t('settings:notificationsSection.remindMeAboutDue')}
         value={notifications.dueReminders}
         onChange={(event) =>
           void saveConfig({
@@ -72,28 +92,28 @@ function RemindersGroup() {
         options={DUE_REMINDER_OPTIONS}
       />
       <TimeField
-        label="At"
-        hint="Your local time."
+        label={t('settings:notificationsSection.at')}
+        hint={t('settings:notificationsSection.localTime')}
         value={notifications.reminderTime}
         disabled={notifications.dueReminders === 'off'}
         onCommit={(reminderTime) => void saveConfig({ notifications: { reminderTime } })}
       />
       <Switch
-        label="Quiet hours"
-        hint="No Windows notifications between these times. Inbox items still arrive."
+        label={t('settings:notificationsSection.quietHours')}
+        hint={t('settings:notificationsSection.noWindowsNotificationsBetween')}
         checked={notifications.quietHoursEnabled}
         onChange={(event) =>
           void saveConfig({ notifications: { quietHoursEnabled: event.target.checked } })
         }
       />
       <TimeField
-        label="Quiet from"
+        label={t('settings:notificationsSection.quiet')}
         value={notifications.quietHoursStart}
         disabled={!notifications.quietHoursEnabled}
         onCommit={(quietHoursStart) => void saveConfig({ notifications: { quietHoursStart } })}
       />
       <TimeField
-        label="Until"
+        label={t('settings:notificationsSection.until')}
         value={notifications.quietHoursEnd}
         disabled={!notifications.quietHoursEnabled}
         onCommit={(quietHoursEnd) => void saveConfig({ notifications: { quietHoursEnd } })}
@@ -110,17 +130,17 @@ function DesktopGroup() {
 
   return (
     <SettingsGroup
-      title="Desktop notifications"
-      description="Notifications appear in the corner of your screen and in the Windows notification centre."
+      title={t('settings:notificationsSection.desktopNotifications')}
+      description={t('settings:notificationsSection.notificationsAppearCornerScreen')}
     >
       <Switch
-        label="Show notifications"
+        label={t('settings:notificationsSection.showNotifications')}
         checked={notifications.enabled}
         onChange={(event) => void saveConfig({ notifications: { enabled: event.target.checked } })}
       />
       <Switch
-        label="When a build fails"
-        hint="For projects with a linked folder."
+        label={t('settings:notificationsSection.whenBuildFails')}
+        hint={t('settings:notificationsSection.projectsLinkedFolder')}
         checked={notifications.onBuildFailure}
         disabled={off}
         onChange={(event) =>
@@ -128,8 +148,8 @@ function DesktopGroup() {
         }
       />
       <Switch
-        label="When many files change at once"
-        hint="For projects with a linked folder."
+        label={t('settings:notificationsSection.whenManyFilesChange')}
+        hint={t('settings:notificationsSection.projectsLinkedFolder')}
         checked={notifications.onLargeChangeset}
         disabled={off}
         onChange={(event) =>
@@ -137,8 +157,8 @@ function DesktopGroup() {
         }
       />
       <CommittedNumberField
-        label="Many files means at least"
-        unit="files"
+        label={t('settings:notificationsSection.manyFilesMeansLeast')}
+        unit={t('common:unit.files')}
         min={5}
         max={100}
         step={5}
@@ -149,7 +169,7 @@ function DesktopGroup() {
         }
       />
       <Switch
-        label="When a reminder fires"
+        label={t('settings:notificationsSection.whenReminderFires')}
         checked={notifications.onReminder}
         disabled={off}
         onChange={(event) =>
@@ -157,7 +177,7 @@ function DesktopGroup() {
         }
       />
       <Switch
-        label="When a blocker is reported"
+        label={t('settings:notificationsSection.whenBlockerReported')}
         checked={notifications.onBlocker}
         disabled={off}
         onChange={(event) =>
@@ -166,7 +186,7 @@ function DesktopGroup() {
       />
       {features.agents && (
         <Switch
-          label="When an agent starts or finishes"
+          label={t('settings:notificationsSection.whenAgentStartsFinishes')}
           checked={notifications.onAgentSessionChange}
           disabled={off}
           onChange={(event) =>
@@ -176,7 +196,7 @@ function DesktopGroup() {
       )}
       {features.agents && (
         <Switch
-          label="When an agent asks a question"
+          label={t('settings:notificationsSection.whenAgentAsksQuestion')}
           checked={notifications.onAgentQuestion}
           disabled={off}
           onChange={(event) =>
@@ -186,7 +206,7 @@ function DesktopGroup() {
       )}
       {features.agents && (
         <Switch
-          label="When an agent's work is waiting for review"
+          label={t('settings:notificationsSection.whenAgentsWorkWaiting')}
           checked={notifications.onReviewWaiting}
           disabled={off}
           onChange={(event) =>

@@ -38,6 +38,7 @@ import { ImportBatchRepository } from './database/import-batch-repository'
 import { PersonMatcher } from './person-matcher'
 import { insertLibraryTextItem } from './library-service'
 import { deleteProjectRows } from './project-removal-service'
+import { t } from '@shared/i18n'
 
 /** A saved template's id: the name of its file in `<dataDir>/templates/`. */
 const SAVED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -345,7 +346,7 @@ export class ProjectPackageService {
       include: { comments: options.comments !== false }
     })
     if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0)
-      throw new Error('That folder is not empty. Choose a new name for the export.')
+      throw new Error(t('errors:projectPackageService.folderNotEmptyChoose'))
     fs.mkdirSync(path.join(folder, 'library'), { recursive: true })
     try {
       for (const entry of files) fs.copyFileSync(entry.sourcePath, path.join(folder, entry.file))
@@ -624,7 +625,8 @@ export class ProjectPackageService {
     const builtIn = BUILT_IN_TEMPLATES.find((entry) => entry.id === templateId)
     const json = builtIn ? builtIn.json : this.readSaved(templateId)
     const checked = validateProjectPackage(json)
-    if (!checked.ok) throw new Error(`This template can't be used: ${checked.error}`)
+    if (!checked.ok)
+      throw new Error(t('errors:projectPackageService.templateCantUsed', { error: checked.error }))
     return checked.value
   }
 
@@ -683,10 +685,11 @@ export class ProjectPackageService {
 
   restoreTemplate(templateId: string, json: unknown): ProjectTemplateSummary {
     if (typeof templateId !== 'string' || !SAVED_ID.test(templateId))
-      throw new Error('Template not found')
+      throw new Error(t('errors:projectPackageService.templateNotFound'))
     const checked = validateProjectPackage(json)
     if (!checked.ok) throw new Error(checked.error)
-    if (fs.existsSync(this.savedPath(templateId))) throw new Error('That template already exists')
+    if (fs.existsSync(this.savedPath(templateId)))
+      throw new Error(t('errors:projectPackageService.templateAlreadyExists'))
     this.writeSaved(templateId, checked.value)
     return summaryOf(templateId, 'saved', checked.value)
   }
@@ -713,7 +716,8 @@ export class ProjectPackageService {
 
   private savedPackage(templateId: string): ProjectPackage {
     const checked = validateProjectPackage(this.readSaved(templateId))
-    if (!checked.ok) throw new Error(`This template can't be used: ${checked.error}`)
+    if (!checked.ok)
+      throw new Error(t('errors:projectPackageService.templateCantUsed', { error: checked.error }))
     return checked.value
   }
 
@@ -769,9 +773,10 @@ function summaryOf(
 }
 
 function templateName(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) throw new Error('Give the template a name')
+  if (typeof value !== 'string' || !value.trim())
+    throw new Error(t('errors:projectPackageService.giveTemplateName'))
   if (value.trim().length > MAX_TEMPLATE_NAME)
-    throw new Error(`A template name can be at most ${MAX_TEMPLATE_NAME} characters`)
+    throw new Error(t('errors:projectPackageService.templateNameCanMost', { MAX_TEMPLATE_NAME }))
   return value.trim()
 }
 
@@ -779,7 +784,9 @@ function templateDescription(value: unknown): string {
   if (value === undefined || value === null || value === '') return 'Saved from a project.'
   if (typeof value !== 'string') throw new Error('The description must be text')
   if (value.trim().length > MAX_TEMPLATE_DESCRIPTION)
-    throw new Error(`A description can be at most ${MAX_TEMPLATE_DESCRIPTION} characters`)
+    throw new Error(
+      t('errors:projectPackageService.descriptionCanMostCharacters', { MAX_TEMPLATE_DESCRIPTION })
+    )
   return value.trim() || 'Saved from a project.'
 }
 

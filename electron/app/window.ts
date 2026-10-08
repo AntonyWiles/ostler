@@ -1,9 +1,15 @@
 import { BrowserWindow, Notification, type BrowserWindowConstructorOptions } from 'electron'
-import { encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
+import {
+  encodeAppearanceArgument,
+  encodeLocaleArgument,
+  type InitialAppearance
+} from '@shared/nexus-api'
 import { join } from 'path'
 import { BRAND } from '@shared/brand'
 import { loadWindowState, trackWindowState } from '../window-state'
 import { windowBackground } from './appearance'
+import { currentLocale } from './locale'
+import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
@@ -40,7 +46,10 @@ export function createWindow(
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
-      additionalArguments: [encodeAppearanceArgument(appearance)],
+      additionalArguments: [
+        encodeAppearanceArgument(appearance),
+        encodeLocaleArgument(currentLocale())
+      ],
       // Prevents Chromium's internal focus state from desyncing while the
       // window is backgrounded, which otherwise leaves native controls
       // (e.g. <select> dropdowns) unresponsive to clicks until the window
@@ -112,7 +121,7 @@ export function recoverFromRendererCrash(
   if (Notification.isSupported()) {
     new Notification({
       title: BRAND.name,
-      body: `${BRAND.name} hit a problem and reloaded its window. Nothing you saved was lost.`
+      body: t('desktop:window.hitProblemReloadedWindow')
     }).show()
   }
 }

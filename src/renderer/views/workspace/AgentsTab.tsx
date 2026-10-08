@@ -5,8 +5,6 @@ import { sessionOwnsTask, type PlanningWorkspace } from '../../hooks/usePlanning
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath } from '../../navigation/paths'
 import { isHarnessPort } from '@shared/harness-url'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { ExecutionQueueSection } from '../planning/ExecutionQueueSection'
 import { WorkspaceBoundarySection } from '../planning/WorkspaceBoundarySection'
 import { SessionReviewModal } from '../planning/SessionReviewModal'
@@ -18,6 +16,7 @@ import { NeedsYouSection } from './agents/NeedsYouSection'
 import { RunningNowSection } from './agents/RunningNowSection'
 import { RecentRunsSection } from './agents/RecentRunsSection'
 import '../planning/AgentsView.css'
+import { t } from '@shared/i18n'
 
 /**
  * The project's agent work as a control room (P7.2): the status and the
@@ -69,13 +68,15 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
     try {
       const result = await action()
       if (!result.ok) {
-        setError(result.error || "That didn't work. Try again.")
+        setError(result.error || t('agents:agentsTab.didntWorkTryAgain'))
         return false
       }
       await refresh()
       return true
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "That didn't work. Try again.")
+      setError(
+        actionError instanceof Error ? actionError.message : t('agents:agentsTab.didntWorkTryAgain')
+      )
       return false
     } finally {
       setBusy(false)
@@ -111,10 +112,10 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
 
   const cancelTask = async (task: HarnessTask) => {
     const ok = await confirm({
-      title: `Cancel "${task.title}"?`,
-      body: 'Its history is kept. The task goes back to Ready, so you can queue it again later.',
-      confirmLabel: 'Cancel task',
-      cancelLabel: 'Keep queued',
+      title: t('agents:agentsTab.cancel', { taskTitle: task.title }),
+      body: t('agents:agentsTab.historyKeptTaskGoes'),
+      confirmLabel: t('agents:agentsTab.cancelTask'),
+      cancelLabel: t('agents:agentsTab.keepQueued'),
       tone: 'danger'
     })
     if (!ok) return
@@ -146,7 +147,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
   const startSandboxedSession = async () => {
     const task = runnableTasks[0]
     if (!task) {
-      setError('Queue a task before you start an agent.')
+      setError(t('agents:agentsTab.queueTaskBeforeStart'))
       return
     }
     setBusy(true)
@@ -154,18 +155,16 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
     try {
       const configResult = await window.nexusAPI.getConfig()
       if (!configResult.ok) {
-        setError(`Couldn't read the Agent API settings: ${configResult.error}`)
+        setError(t('agents:agentsTab.couldntReadAgentApi', { error: configResult.error }))
         return
       }
       if (!configResult.value.harness.enabled) {
-        setError(
-          'The Agent API is off. Turn it on in Settings › Agents before you start a connected agent.'
-        )
+        setError(t('agents:agentsTab.agentApiOffTurn'))
         return
       }
       const port = configResult.value.harness.port
       if (!isHarnessPort(port)) {
-        setError("The Agent API port isn't valid. Set a port from 1 to 65535 in Settings › Agents.")
+        setError(t('agents:agentsTab.agentApiPortIsnt'))
         return
       }
       const result = await window.nexusAPI.startHarnessTaskSession(projectId, task.id)
@@ -179,7 +178,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
       setError(
         startError instanceof Error
           ? startError.message
-          : "Couldn't start the agent run. Try again."
+          : t('agents:agentsTab.couldntStartAgentRun')
       )
     } finally {
       setBusy(false)
@@ -198,14 +197,14 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
 
       {sessionPrompt && (
         <details className="agents-disclosure agents-prompt" open>
-          <summary>Agent prompt</summary>
+          <summary>{t('agents:agentsTab.agentPrompt')}</summary>
           <pre>{sessionPrompt.preview}</pre>
           <Button
             variant="secondary"
             size="sm"
             onClick={() => void copySessionPrompt(sessionPrompt.sessionId)}
           >
-            {promptCopied ? 'Copied' : 'Copy prompt'}
+            {promptCopied ? t('agents:agentsTab.copied') : t('agents:agentsTab.copyPrompt')}
           </Button>
         </details>
       )}
@@ -259,7 +258,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
           openSessionTranscript={ws.setTranscriptSessionId}
         />
       ) : (
-        <p className="agents-muted">The agent queue isn't available for this project yet.</p>
+        <p className="agents-muted">{t('agents:agentsTab.agentQueueIsntAvailable')}</p>
       )}
 
       <RecentRunsSection
@@ -271,7 +270,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
 
       <section className="agents-group" aria-labelledby="agents-bring-into-folder">
         <header className="agents-section__header">
-          <h3 id="agents-bring-into-folder">Bring agent work into your folder</h3>
+          <h3 id="agents-bring-into-folder">{t('agents:agentsTab.bringAgentWorkInto')}</h3>
         </header>
         {harnessState && (
           <WorkspaceBoundarySection
@@ -328,26 +327,34 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
   const autoDispatch = ws.autoDispatch
   const blocked = ws.watchableSessions.some((session) => session.blocked)
   return (
-    <section className="agents-section agents-controls" aria-label="Agent controls">
+    <section
+      className="agents-section agents-controls"
+      aria-label={t('agents:agentsTab.agentControls')}
+    >
       <div className="agents-controls__top">
         <span
           role="status"
           className="agents-controls__state"
           data-running={summary.running > 0 || undefined}
-          title={
-            `${summary.running} in progress · ${summary.starting} starting · ` +
-            `${summary.queued} queued · ${summary.waiting} waiting on dependencies · ` +
-            `${summary.review} waiting for review · ` +
-            `${plural(summary.sessions, 'open agent run')} · ` +
-            `agent workspaces ${summary.capacity.used}/${summary.capacity.maximum}`
-          }
+          title={[
+            t('agents:agentsTab.summary.inProgress', { count: summary.running }),
+            t('agents:agentsTab.summary.starting', { count: summary.starting }),
+            t('agents:agentsTab.summary.queued', { count: summary.queued }),
+            t('agents:agentsTab.summary.waiting', { count: summary.waiting }),
+            t('agents:agentsTab.summary.review', { count: summary.review }),
+            t('agents:agentsTab.summary.openRuns', { count: summary.sessions }),
+            t('agents:agentsTab.summary.workspaces', {
+              used: summary.capacity.used,
+              maximum: summary.capacity.maximum
+            })
+          ].join(' · ')}
         >
           <span className="agents-dot" aria-hidden="true" />
           {summary.running > 0
-            ? `${summary.running} running`
+            ? t('agents:agentsTab.running2', { running: summary.running })
             : summary.starting > 0
-              ? `${summary.starting} starting`
-              : 'Idle'}
+              ? t('agents:agentsTab.starting', { starting: summary.starting })
+              : t('agents:agentsTab.idle')}
         </span>
         {ws.watchableSessions.length > 0 && (
           <Button
@@ -359,14 +366,16 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
                   ws.watchableSessions[0].id
               )
             }
-            title={
-              'Open the live transcript: every message, tool call and command, as it happens.\n' +
-              ws.watchableSessions
-                .map((session) => `${session.title}${session.blocked ? ' (waiting on you)' : ''}`)
-                .join('\n')
-            }
+            title={[
+              t('agents:agentsTab.openLiveTranscriptEvery'),
+              ...ws.watchableSessions.map((session) =>
+                session.blocked
+                  ? t('agents:agentsTab.sessionWaitingOnYou', { title: session.title })
+                  : session.title
+              )
+            ].join('\n')}
           >
-            Watch agent
+            {t('agents:agentsTab.watchAgent')}
             {ws.watchableSessions.length > 1 && (
               <Badge tone="accent">{ws.watchableSessions.length}</Badge>
             )}
@@ -376,19 +385,19 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
 
       <dl className="agents-tiles">
         <div className="agents-tile">
-          <dt>Running</dt>
+          <dt>{t('agents:agentsTab.running')}</dt>
           <dd>{summary.running}</dd>
         </div>
         <div className="agents-tile">
-          <dt>Queued</dt>
+          <dt>{t('agents:agentsTab.queued')}</dt>
           <dd>{summary.queued}</dd>
         </div>
         <div className="agents-tile" data-tone={summary.review > 0 ? 'warning' : undefined}>
-          <dt>To review</dt>
+          <dt>{t('agents:agentsTab.review')}</dt>
           <dd>{summary.review}</dd>
         </div>
         <div className="agents-tile">
-          <dt>Agent workspaces</dt>
+          <dt>{t('agents:agentsTab.agentWorkspaces')}</dt>
           <dd>
             {summary.capacity.used}/{summary.capacity.maximum}
           </dd>
@@ -400,13 +409,18 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
           title={
             autoDispatch?.enabled
               ? ws.workspaceSlotsFull
-                ? `Queued tasks run automatically, but every agent workspace is in use (${summary.capacity.used}/${summary.capacity.maximum}). Accept or discard the changes from a finished agent run to free one, and the queue moves on by itself.`
-                : `Queued tasks run automatically, up to ${plural(autoDispatch.maxConcurrentEmbeddedSessions, 'built-in agent')} at a time.`
-              : `Queued tasks wait for you to press Run. Turn this on to let ${BRAND.name} run them automatically.`
+                ? t('agents:agentsTab.queuedTasksRunAutomatically', {
+                    used: summary.capacity.used,
+                    maximum: summary.capacity.maximum
+                  })
+                : t('agents:agentsTab.queuedTasksRunAutomatically2', {
+                    count: autoDispatch.maxConcurrentEmbeddedSessions
+                  })
+              : t('agents:agentsTab.queuedTasksWaitPress')
           }
         >
           <Switch
-            label="Run automatically"
+            label={t('agents:agentsTab.runAutomatically')}
             checked={Boolean(autoDispatch?.enabled)}
             disabled={ws.busy || !autoDispatch}
             onChange={() => void ws.setAutoDispatchEnabled(!autoDispatch?.enabled)}
@@ -417,15 +431,22 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
             accepted. Say so here rather than leaving it looking broken. */}
         {autoDispatch?.enabled && ws.workspaceSlotsFull && (
           <Badge tone="warning">
-            Waiting: agent workspaces {summary.capacity.used}/{summary.capacity.maximum}
+            {t('agents:agentsTab.waitingAgentWorkspaces', {
+              used: summary.capacity.used,
+              maximum: summary.capacity.maximum
+            })}
           </Badge>
         )}
         {autoDispatch?.enabled && (
           <span
-            title={`How many built-in agents may run at once (up to 4, the number of agent workspaces a project has). ${summary.running} running now, ${summary.capacity.used}/${summary.capacity.maximum} agent workspaces in use.`}
+            title={t('agents:agentsTab.howManyBuiltAgents', {
+              running: summary.running,
+              used: summary.capacity.used,
+              maximum: summary.capacity.maximum
+            })}
           >
             <Select
-              label="Most built-in agents running at once"
+              label={t('agents:agentsTab.mostBuiltAgentsRunning')}
               size="sm"
               value={String(autoDispatch.maxConcurrentEmbeddedSessions)}
               disabled={ws.busy}
@@ -441,12 +462,12 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
           <span
             title={
               autoDispatch.autoQueueReadyWork
-                ? 'Ready tasks are queued for you as soon as they are ready. Turn this off to queue them yourself instead.'
-                : 'Queue Ready tasks automatically, including ones that depend on open tasks; they wait in the queue and start on their own.'
+                ? t('agents:agentsTab.readyTasksQueuedSoon')
+                : t('agents:agentsTab.queueReadyTasksAutomatically')
             }
           >
             <Switch
-              label="Queue Ready tasks"
+              label={t('agents:agentsTab.queueReadyTasks')}
               checked={autoDispatch.autoQueueReadyWork}
               disabled={ws.busy}
               onChange={() => void ws.setAutoQueueReadyWork(!autoDispatch.autoQueueReadyWork)}

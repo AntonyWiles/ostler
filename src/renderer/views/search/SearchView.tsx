@@ -9,6 +9,7 @@ import { SEARCH_TYPES, Snippet, searchResultPath, snippetText } from './search-r
 import './SearchView.css'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../../lib/perf-marks'
+import { joinSentences, t } from '@shared/i18n'
 
 /** How long typing settles before searching. */
 const SEARCH_DELAY_MS = 150
@@ -111,19 +112,21 @@ export function SearchView() {
   return (
     <div className="nexus-search">
       <PageHeader
-        title="Search"
+        title={t('views:searchView.search')}
         subtitle={
           query.trim() && results
-            ? `${list.length === 100 ? 'The first 100' : list.length} ${list.length === 1 ? 'result' : 'results'}`
-            : 'Tasks, comments, decisions, milestones, goals and the Library'
+            ? list.length === 100
+              ? t('views:searchView.firstHundredResults')
+              : t('views:searchView.resultCount', { count: list.length })
+            : t('views:searchView.tasksCommentsDecisionsMilestones')
         }
       />
       <div className="nexus-search__content">
         <div className="nexus-search__controls">
           <SearchField
             ref={inputRef}
-            label="Search for"
-            placeholder="Search everything"
+            label={t('views:searchView.search2')}
+            placeholder={t('views:searchView.searchEverything')}
             className="nexus-search__field"
             value={query}
             role="combobox"
@@ -135,13 +138,13 @@ export function SearchView() {
             onKeyDown={onKeyDown}
           />
           <Select
-            label="Type"
+            label={t('views:searchView.type')}
             hideLabel
             size="sm"
             value={type ?? ''}
             onChange={(event) => setParam('type', event.target.value || null)}
             options={[
-              { value: '', label: 'Everything' },
+              { value: '', label: t('views:searchView.everything') },
               ...SEARCH_ENTITY_TYPES.map((entry) => ({
                 value: entry,
                 label: SEARCH_TYPES[entry].group
@@ -149,13 +152,13 @@ export function SearchView() {
             ]}
           />
           <Select
-            label="Project"
+            label={t('views:searchView.project')}
             hideLabel
             size="sm"
             value={projectId ?? ''}
             onChange={(event) => setParam('project', event.target.value || null)}
             options={[
-              { value: '', label: 'All projects' },
+              { value: '', label: t('views:searchView.allProjects') },
               ...projects.map((project) => ({ value: project.id, label: project.name }))
             ]}
           />
@@ -164,19 +167,24 @@ export function SearchView() {
         {!query.trim() ? (
           <EmptyState
             icon={Search}
-            title="Search your projects"
-            description="Type a word from a task, a comment, a decision or a Library note. Archived and deleted items are left out."
+            title={t('views:searchView.searchProjects')}
+            description={t('views:searchView.typeWordTaskComment')}
           />
         ) : results === null ? (
           <Skeleton lines={4} />
         ) : list.length === 0 && !error ? (
           <EmptyState
             icon={Search}
-            title="No results"
-            description="Nothing matches every word. Try fewer or different words, or another type or project."
+            title={t('views:searchView.noResults')}
+            description={t('views:searchView.nothingMatchesEveryWord')}
           />
         ) : (
-          <ul id={listId} className="nexus-search__results" role="listbox" aria-label="Results">
+          <ul
+            id={listId}
+            className="nexus-search__results"
+            role="listbox"
+            aria-label={t('views:searchView.results')}
+          >
             {list.map((result, index) => {
               const kind = SEARCH_TYPES[result.type]
               const project = projectOf(result.projectId)
@@ -187,7 +195,11 @@ export function SearchView() {
                   id={optionId(index)}
                   role="option"
                   aria-selected={index === activeIndex}
-                  aria-label={`${kind.label}: ${result.title}${excerpt ? `. ${excerpt}` : ''}${project ? `. ${project.name}` : ''}`}
+                  aria-label={joinSentences([
+                    t('views:searchView.resultName', { kind: kind.label, title: result.title }),
+                    excerpt,
+                    project?.name
+                  ])}
                   className={`nexus-search__result${index === activeIndex ? ' is-active' : ''}`}
                   onMouseMove={() => setActiveIndex(index)}
                   onClick={() => open(result)}
@@ -195,7 +207,9 @@ export function SearchView() {
                   <Icon icon={kind.icon} className="nexus-search__icon" />
                   <span className="nexus-search__text">
                     <span className="nexus-search__title">
-                      {result.type === 'comment' ? `Comment on ${result.title}` : result.title}
+                      {result.type === 'comment'
+                        ? t('views:searchView.comment', { resultTitle: result.title })
+                        : result.title}
                     </span>
                     {result.snippet.length > 0 && (
                       <span className="nexus-search__snippet">

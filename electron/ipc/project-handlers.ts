@@ -36,6 +36,7 @@ import {
   toRendererConfig,
   toRendererProject
 } from '@shared/renderer-config'
+import { t } from '@shared/i18n'
 
 export interface ProjectHandlerDependencies {
   configStore: ConfigStore
@@ -123,7 +124,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (!mainWindow) throw new Error('Main window is not available')
     // A file the person names, outside every project: never a watched folder's.
     const choice = await dialog.showSaveDialog(mainWindow, {
-      title: `Export the template "${name}"`,
+      title: t('errors:projectHandlers.exportTemplate', { name }),
       buttonLabel: 'Export',
       defaultPath: join(app.getPath('documents'), `${safeFileName(name)}.json`),
       filters: [{ name: `${BRAND.name} template`, extensions: ['json'] }],
@@ -137,7 +138,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   const projectFolders = new ProjectFolderService({
     getProject: (projectId) => {
       const project = configStore.getProjects().find((item) => item.id === projectId)
-      if (!project) throw new Error('Project not found')
+      if (!project) throw new Error(t('errors:projectHandlers.projectNotFound'))
       return project
     },
     validateProjectFolder: (folderPath, projectId) =>
@@ -163,8 +164,8 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const mainWindow = getMainWindow()
     if (!mainWindow) throw new Error('Main window is not available')
     const choice = await dialog.showSaveDialog(mainWindow, {
-      title: `Choose where to save the archive of "${project.name}"`,
-      buttonLabel: 'Save archive here',
+      title: t('errors:projectHandlers.chooseWhereSaveArchive', { projectName: project.name }),
+      buttonLabel: t('errors:projectHandlers.saveArchiveHere'),
       defaultPath: join(
         app.getPath('documents'),
         `${BRAND.name} archives`,
@@ -192,7 +193,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
 
   handleIpc(IPC_CHANNELS.UPDATE_PROJECT, (_event, id: string, updates: RendererProjectUpdate) => {
     const previous = configStore.getProjects().find((item) => item.id === id)
-    if (!previous) throw new Error('Project not found')
+    if (!previous) throw new Error(t('errors:projectHandlers.projectNotFound'))
     const project = configStore.updateProject(id, fromRendererProjectUpdate(updates))
     harnessService.syncCommitRules(project)
     if (previous.enabled !== project.enabled) {
@@ -213,7 +214,10 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (!mainWindow) throw new Error('Main window is not available')
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory', 'createDirectory'],
-      title: typeof title === 'string' && title.trim() ? title.trim() : 'Choose project folder'
+      title:
+        typeof title === 'string' && title.trim()
+          ? title.trim()
+          : t('errors:projectHandlers.chooseProjectFolder')
     })
     return result.canceled ? null : result.filePaths[0]
   })
@@ -271,7 +275,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const mainWindow = getMainWindow()
     if (!mainWindow) throw new Error('Main window is not available')
     const saveResult = await dialog.showSaveDialog(mainWindow, {
-      title: 'Export events',
+      title: t('errors:projectHandlers.exportEvents'),
       defaultPath: `nexus-events-${Date.now()}.${options.format}`,
       filters: [
         options.format === 'json'

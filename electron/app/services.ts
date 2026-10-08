@@ -89,7 +89,9 @@ import { syncHttpServers } from '../services/agents-switch'
 import { performance } from 'node:perf_hooks'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { handleIpc } from '../ipc/handle-ipc'
+import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
+import { t } from '@shared/i18n'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -402,6 +404,8 @@ function notifyConfigChanged(): void {
     reminderService?.settingsChanged()
   }
   notifyHomeChanged()
+  // Before the menus and tray rebuild, so they are rebuilt in the new language.
+  applyLanguageSetting(configStore.get().ui.language)
   desktopHooks?.configChanged()
   updateService?.settingsChanged()
 }
@@ -663,8 +667,10 @@ function registerHandlers(): void {
       const project = configStore.getProjects().find((item) => item.id === projectId)
       notificationService.notify(
         'build_failure',
-        'Command failed',
-        `"${command}" exited with code ${exitCode}${project ? ` — ${project.name}` : ''}`,
+        t('desktop:services.commandFailed'),
+        project
+          ? t('desktop:services.exitedCode', { command, exitCode, projectName: project.name })
+          : t('desktop:services.exitedCode2', { command, exitCode }),
         projectId,
         { kind: 'project', projectId, view: 'files' }
       )
@@ -725,7 +731,7 @@ function validateProjectRelativePath(project: WatchedProject, relativePath: stri
   const folder = requireProjectFolder(project, 'Reading project files')
   const safeRelativePath = normalizeRelativePath(relativePath)
   if (!isWatchedProject(resolve(folder, safeRelativePath), [folder])) {
-    throw new Error('That path is outside the project folder.')
+    throw new Error(t('desktop:services.pathOutsideProjectFolder'))
   }
   return safeRelativePath
 }
@@ -740,8 +746,12 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
     if (commit.filesChanged >= threshold) {
       notificationService.notify(
         'large_changeset',
-        'Many files changed in one commit',
-        `${commit.filesChanged} files changed in "${commit.message.slice(0, 80)}" — ${project.name}`,
+        t('desktop:services.manyFilesChangedOne'),
+        t('desktop:services.filesChanged', {
+          count: commit.filesChanged,
+          message: commit.message.slice(0, 80),
+          projectName: project.name
+        }),
         project.id,
         { kind: 'project', projectId: project.id, view: 'files' }
       )
@@ -766,7 +776,7 @@ function notifyHarnessSessionChanges(
     if (!previous.has(session.id)) {
       notificationService.notify(
         'agent_session_start',
-        'Agent started',
+        t('desktop:services.agentStarted'),
         `${session.title} — ${project.name}`,
         project.id,
         { kind: 'project', projectId: project.id, view: 'agents' }
@@ -777,7 +787,7 @@ function notifyHarnessSessionChanges(
     if (!current.has(sessionId)) {
       notificationService.notify(
         'agent_session_end',
-        'Agent finished',
+        t('desktop:services.agentFinished'),
         `${title} — ${project.name}`,
         project.id,
         { kind: 'project', projectId: project.id, view: 'agents' }

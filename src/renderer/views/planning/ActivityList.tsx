@@ -20,6 +20,7 @@ import {
 } from '../../ui/icons'
 import { PersonAvatar } from './AssigneeField'
 import './Activity.css'
+import { t } from '@shared/i18n'
 
 const ACTOR_ICONS: Partial<Record<ActivityEntry['actor']['kind'], LucideIcon>> = {
   agent: Bot,
@@ -65,9 +66,9 @@ export function ActivityTime({ at }: { at: number }) {
  * says so: the same rule as the notes chat.
  */
 export function CommentComposer({
-  label = 'Comment',
+  label = t('tasks:activityList.comment'),
   initial = '',
-  submitLabel = 'Comment',
+  submitLabel = t('tasks:activityList.comment'),
   onSubmit,
   onCancel,
   autoFocus
@@ -101,8 +102,8 @@ export function CommentComposer({
         autoFocus={autoFocus}
         placeholder={
           sendOn === 'enter'
-            ? 'Write a comment. Markdown works. Enter sends, Shift+Enter adds a line.'
-            : 'Write a comment. Markdown works. Ctrl+Enter sends.'
+            ? t('tasks:activityList.writeCommentMarkdownWorks')
+            : t('tasks:activityList.writeCommentMarkdownWorks2')
         }
         onChange={(event) => setBody(event.target.value)}
         onKeyDown={(event) => {
@@ -121,7 +122,7 @@ export function CommentComposer({
       <div className="comment-composer__actions">
         {onCancel && (
           <Button size="sm" variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('tasks:activityList.cancel')}
           </Button>
         )}
         <Button
@@ -129,7 +130,7 @@ export function CommentComposer({
           variant="primary"
           loading={busy}
           disabled={!body.trim()}
-          disabledReason={body.trim() ? undefined : 'Write something first'}
+          disabledReason={body.trim() ? undefined : t('tasks:activityList.writeSomethingFirst')}
           onClick={() => void submit()}
         >
           {submitLabel}
@@ -168,7 +169,7 @@ function CommentEntry({
     const result = await window.nexusAPI.deletePlanningComment(comment.id)
     if (!result.ok) return onError(result.error)
     onChanged()
-    toastUndo('Comment deleted', async () => {
+    toastUndo(t('tasks:activityList.commentDeleted'), async () => {
       const restored = await window.nexusAPI.restorePlanningComment(comment.id)
       if (!restored.ok) onError(restored.error)
       onChanged()
@@ -181,7 +182,7 @@ function CommentEntry({
       headline={
         <>
           <strong className="activity-row__actor">{entry.actor.name}</strong>
-          {edited && <span className="activity-row__muted"> (edited)</span>}
+          {edited && <span className="activity-row__muted"> {t('tasks:activityList.edited')}</span>}
         </>
       }
       actions={
@@ -190,13 +191,13 @@ function CommentEntry({
             <IconButton
               size="sm"
               icon={Pencil}
-              label="Edit comment"
+              label={t('tasks:activityList.editComment')}
               onClick={() => setEditing(true)}
             />
             <IconButton
               size="sm"
               icon={Trash2}
-              label="Delete comment"
+              label={t('tasks:activityList.deleteComment')}
               onClick={() => void remove()}
             />
           </>
@@ -205,9 +206,9 @@ function CommentEntry({
     >
       {editing ? (
         <CommentComposer
-          label="Edit comment"
+          label={t('tasks:activityList.editComment')}
           initial={comment.body}
-          submitLabel="Save comment"
+          submitLabel={t('tasks:activityList.saveComment')}
           autoFocus
           onCancel={() => setEditing(false)}
           onSubmit={async (body) => {
@@ -287,7 +288,7 @@ export function ActivityList({
           <button
             type="button"
             className="activity-row__task"
-            title={`Open “${entry.workItemTitle}”`}
+            title={t('tasks:activityList.open', { workItemTitle: entry.workItemTitle })}
             onClick={() => onOpenTask(entry.workItemId)}
           >
             {entry.workItemTitle}

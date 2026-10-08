@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { formatDistanceStrict, formatDistanceToNow } from 'date-fns'
+import { formatDuration, formatRelativeTime } from '@shared/format'
 import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { sessionOwnsTask } from '../../../hooks/usePlanningWorkspace'
 import { Badge, Button, Menu, useConfirm } from '../../../ui'
 import { Eye } from '../../../ui/icons'
 import { sessionEmergencyEntries } from './session-emergency'
+import { t } from '@shared/i18n'
 
 type RunAction = (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
 
@@ -45,14 +46,12 @@ export function RunningNowSection({
   return (
     <section className="agents-section" aria-labelledby="agents-running-now">
       <header className="agents-section__header">
-        <h3 id="agents-running-now">Running now</h3>
+        <h3 id="agents-running-now">{t('agents:runningNowSection.runningNow')}</h3>
       </header>
       {sessions.length === 0 ? (
-        <p className="agents-muted">
-          No agent is running. Queued tasks start from the queue below.
-        </p>
+        <p className="agents-muted">{t('agents:runningNowSection.noAgentRunningQueued')}</p>
       ) : (
-        <ul className="agents-list" aria-label="Running agents">
+        <ul className="agents-list" aria-label={t('agents:runningNowSection.runningAgents')}>
           {sessions.map((session) => {
             const task = tasks.find((candidate) => sessionOwnsTask(session, candidate))
             const lastActivity = session.lastSeenAt ?? session.lastUpdate
@@ -61,15 +60,32 @@ export function RunningNowSection({
                 <div className="agents-list__text">
                   <strong>
                     {task?.title ?? session.title}{' '}
-                    {session.blocked && <Badge tone="warning">Waiting on you</Badge>}
+                    {session.blocked && (
+                      <Badge tone="warning">{t('agents:runningNowSection.waiting')}</Badge>
+                    )}
                   </strong>
                   <small>
-                    Running for {formatDistanceStrict(new Date(session.startedAt), now)} ·{' '}
-                    {session.provenance === 'embedded' ? 'Built-in agent' : 'Connected agent'}
+                    {session.provenance === 'embedded'
+                      ? t('agents:runningNowSection.runningForBuiltIn', {
+                          duration: formatDuration(now - Date.parse(session.startedAt), {
+                            long: true
+                          })
+                        })
+                      : t('agents:runningNowSection.runningForConnected', {
+                          duration: formatDuration(now - Date.parse(session.startedAt), {
+                            long: true
+                          })
+                        })}
                   </small>
                   <small>
-                    Last activity {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
-                    {session.statusNote ? `: ${session.statusNote}` : ''}
+                    {session.statusNote
+                      ? t('agents:runningNowSection.lastActivityNote', {
+                          when: formatRelativeTime(Date.parse(lastActivity), now),
+                          note: session.statusNote
+                        })
+                      : t('agents:runningNowSection.lastActivityWhen', {
+                          when: formatRelativeTime(Date.parse(lastActivity), now)
+                        })}
                   </small>
                 </div>
                 <div className="agents-review__actions">
@@ -77,16 +93,20 @@ export function RunningNowSection({
                     size="sm"
                     variant="secondary"
                     icon={Eye}
-                    aria-label={`Watch ${task?.title ?? session.title}`}
+                    aria-label={t('agents:runningNowSection.watchTitle', {
+                      title: task?.title ?? session.title
+                    })}
                     onClick={() => openTranscript(session.id)}
                   >
-                    Watch
+                    {t('agents:runningNowSection.watch')}
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => openSessionReview(session.id)}>
-                    Details…
+                    {t('agents:runningNowSection.details')}
                   </Button>
                   <Menu
-                    label={`Emergency actions for ${task?.title ?? session.title}`}
+                    label={t('agents:runningNowSection.emergencyFor', {
+                      title: task?.title ?? session.title
+                    })}
                     items={sessionEmergencyEntries({
                       projectId,
                       session,
@@ -96,7 +116,7 @@ export function RunningNowSection({
                     })}
                     renderTrigger={(trigger) => (
                       <Button {...trigger} size="sm" variant="ghost" className="agents-danger-text">
-                        Emergency…
+                        {t('agents:runningNowSection.emergency')}
                       </Button>
                     )}
                   />

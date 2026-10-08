@@ -1,9 +1,9 @@
 import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
 import { ProgressBar } from '../../../ui'
 import { ACCESS_OPTIONS } from './libraryUi'
+import { t } from '@shared/i18n'
+import { formatNumber } from '@shared/format'
 
 interface LibraryRailProps {
   /** Every item, archived included: the rail counts from these. */
@@ -21,40 +21,45 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
   const tags = [...new Set(live.flatMap((item) => item.tags))].sort((a, b) => a.localeCompare(b))
 
   return (
-    <aside className="nexus-library-rail" aria-label="Library filters">
+    <aside className="nexus-library-rail" aria-label={t('library:libraryRail.libraryFilters')}>
       <section className="nexus-library-rail-group nexus-library-context">
-        <div className="nexus-library-kicker">{BRAND.aiName} context</div>
+        <div className="nexus-library-kicker">{t('library:libraryRail.context')}</div>
         {context ? (
           <>
-            <div title={`Text from Always items sent with every ${BRAND.aiName} request`}>
+            <div title={t('library:libraryRail.textAlwaysItemsSent')}>
               <ProgressBar
-                label="Text"
+                label={t('library:libraryRail.text')}
                 showLabel
                 value={Math.min(context.totalChars, context.budgetChars)}
                 max={Math.max(1, context.budgetChars)}
-                valueText={`${context.totalChars.toLocaleString()} / ${context.budgetChars.toLocaleString()}`}
+                valueText={`${formatNumber(context.totalChars)} / ${formatNumber(context.budgetChars)}`}
                 tone={context.overBudget ? 'danger' : 'accent'}
               />
               {context.overBudget && (
-                <div className="nexus-library-meter-note">Over budget: some text is cut.</div>
+                <div className="nexus-library-meter-note">
+                  {t('library:libraryRail.overBudgetSomeText')}
+                </div>
               )}
             </div>
             <div
               className={`nexus-library-meter-label${context.imagesDropped > 0 ? ' over' : ''}`}
               title={
                 context.imagesDropped > 0
-                  ? `${plural(context.imagesDropped, 'Always image')} over the limit ${context.imagesDropped === 1 ? 'is' : 'are'} not sent`
-                  : `Images from Always items sent with every ${BRAND.aiName} request`
+                  ? t('library:libraryRail.alwaysImagesOverLimit', { count: context.imagesDropped })
+                  : t('library:libraryRail.imagesAlwaysItemsSent')
               }
             >
-              <span>Images</span>
+              <span>{t('library:libraryRail.images')}</span>
               <span>
-                {context.imageCount} of {LIBRARY_MAX_ALWAYS_IMAGES}
+                {t('library:libraryRail.of', {
+                  imageCount: context.imageCount,
+                  LIBRARY_MAX_ALWAYS_IMAGES
+                })}
               </span>
             </div>
           </>
         ) : (
-          <div className="nexus-library-muted">Loading…</div>
+          <div className="nexus-library-muted">{t('library:libraryRail.loading')}</div>
         )}
         {ACCESS_OPTIONS.map((option) => (
           <button
@@ -72,7 +77,7 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
 
       {tags.length > 0 && (
         <section className="nexus-library-rail-group">
-          <div className="nexus-library-kicker">Tags</div>
+          <div className="nexus-library-kicker">{t('library:libraryRail.tags')}</div>
           {tags.map((name) => (
             <button
               key={name}

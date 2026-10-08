@@ -1,4 +1,5 @@
 import type { AIProvider } from './nexus-api/ai-types'
+import { t } from './i18n'
 
 /**
  * The AI providers the guided setup offers (P7.1, D11), as data. Settings,
@@ -43,85 +44,114 @@ export interface AiPreset {
 export const AI_PRESETS: readonly AiPreset[] = [
   {
     id: 'ollama',
-    label: 'Ollama',
+    get label() {
+      return t('ai:aiPresets.ollama')
+    },
     kind: 'local',
     provider: 'custom',
     defaultBaseUrl: 'http://localhost:11434/v1',
     needsKey: false,
     docsUrl: 'https://ollama.com/download',
     recommendedModel: 'llama3.2',
-    description: 'Free, and nothing leaves this computer.',
-    startHint:
-      'Install Ollama, then download a model, for example with "ollama pull llama3.2". Ollama starts by itself once it is installed.'
+    get description() {
+      return t('ai:aiPresets.freeNothingLeavesComputer')
+    },
+    get startHint() {
+      return t('ai:aiPresets.installOllamaThenDownload')
+    }
   },
   {
     id: 'lmstudio',
-    label: 'LM Studio',
+    get label() {
+      return t('ai:aiPresets.lmStudio')
+    },
     kind: 'local',
     provider: 'custom',
     defaultBaseUrl: 'http://localhost:1234/v1',
     needsKey: false,
     docsUrl: 'https://lmstudio.ai/download',
     recommendedModel: '',
-    description: 'Free, and nothing leaves this computer.',
-    startHint:
-      'Open LM Studio, download and load a model, then start its local server from the Developer tab.'
+    get description() {
+      return t('ai:aiPresets.freeNothingLeavesComputer')
+    },
+    get startHint() {
+      return t('ai:aiPresets.openLmStudioDownload')
+    }
   },
   {
     id: 'openai',
-    label: 'OpenAI',
+    get label() {
+      return t('ai:aiPresets.openai')
+    },
     kind: 'cloud',
     provider: 'openai',
     defaultBaseUrl: 'https://api.openai.com/v1',
     needsKey: true,
     docsUrl: 'https://platform.openai.com/api-keys',
     recommendedModel: 'gpt-4.1-mini',
-    description: 'Needs an OpenAI account and key.'
+    get description() {
+      return t('ai:aiPresets.needsOpenaiAccountKey')
+    }
   },
   {
     id: 'anthropic',
-    label: 'Anthropic',
+    get label() {
+      return t('ai:aiPresets.anthropic')
+    },
     kind: 'cloud',
     provider: 'anthropic',
     defaultBaseUrl: 'https://api.anthropic.com/v1',
     needsKey: true,
     docsUrl: 'https://console.anthropic.com/settings/keys',
     recommendedModel: 'claude-sonnet-4-20250514',
-    description: 'Needs an Anthropic account and key.'
+    get description() {
+      return t('ai:aiPresets.needsAnthropicAccountKey')
+    }
   },
   {
     id: 'google',
-    label: 'Google',
+    get label() {
+      return t('ai:aiPresets.google')
+    },
     kind: 'cloud',
     provider: 'google',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     needsKey: true,
     docsUrl: 'https://aistudio.google.com/app/apikey',
     recommendedModel: 'gemini-2.5-flash',
-    description: 'Needs a Google AI Studio key.'
+    get description() {
+      return t('ai:aiPresets.needsGoogleAiStudio')
+    }
   },
   {
     id: 'openrouter',
-    label: 'OpenRouter',
+    get label() {
+      return t('ai:aiPresets.openrouter')
+    },
     kind: 'cloud',
     provider: 'custom',
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     needsKey: true,
     docsUrl: 'https://openrouter.ai/keys',
     recommendedModel: 'openai/gpt-4.1-mini',
-    description: 'Many models through one key.'
+    get description() {
+      return t('ai:aiPresets.manyModelsThroughOne')
+    }
   },
   {
     id: 'other',
-    label: 'Other OpenAI-compatible server',
+    get label() {
+      return t('ai:aiPresets.otherOpenaiCompatibleServer')
+    },
     kind: 'other',
     provider: 'custom',
     defaultBaseUrl: '',
     needsKey: false,
     docsUrl: '',
     recommendedModel: '',
-    description:
-      'Any server that speaks the OpenAI API. Enter its address, and a key if it needs one.'
+    get description() {
+      return t('ai:aiPresets.anyServerSpeaksOpenai')
+    }
   }
 ]
 
@@ -171,28 +201,32 @@ export function aiPresetProblems(presets: readonly AiPreset[] = AI_PRESETS): str
   const problems: string[] = []
   const ids = new Set<string>()
   for (const preset of presets) {
-    if (ids.has(preset.id)) problems.push(`${preset.id}: duplicate id`)
+    if (ids.has(preset.id)) problems.push(t('ai:aiPresets.duplicateId', { presetId: preset.id }))
     ids.add(preset.id)
-    if (!preset.label.trim()) problems.push(`${preset.id}: no label`)
+    if (!preset.label.trim()) problems.push(t('ai:aiPresets.noLabel', { presetId: preset.id }))
     if (preset.docsUrl && !/^https:\/\//.test(preset.docsUrl)) {
-      problems.push(`${preset.id}: the docs link must be https`)
+      problems.push(t('ai:aiPresets.docsLinkMustHttps', { presetId: preset.id }))
     }
-    if (preset.kind !== 'other' && !preset.docsUrl) problems.push(`${preset.id}: no docs link`)
+    if (preset.kind !== 'other' && !preset.docsUrl)
+      problems.push(t('ai:aiPresets.noDocsLink', { presetId: preset.id }))
     if (preset.kind === 'local') {
-      if (preset.needsKey) problems.push(`${preset.id}: a local provider needs no key`)
+      if (preset.needsKey)
+        problems.push(t('ai:aiPresets.localProviderNeedsNo', { presetId: preset.id }))
       if (!isLoopbackUrl(preset.defaultBaseUrl)) {
-        problems.push(`${preset.id}: a local provider's address must be on this computer`)
+        problems.push(t('ai:aiPresets.localProvidersAddressMust', { presetId: preset.id }))
       }
-      if (!preset.startHint) problems.push(`${preset.id}: no hint for starting it`)
+      if (!preset.startHint)
+        problems.push(t('ai:aiPresets.noHintStarting', { presetId: preset.id }))
     }
     if (preset.kind === 'cloud') {
-      if (!preset.needsKey) problems.push(`${preset.id}: a cloud provider needs a key`)
+      if (!preset.needsKey)
+        problems.push(t('ai:aiPresets.cloudProviderNeedsKey', { presetId: preset.id }))
       if (!/^https:\/\//.test(preset.defaultBaseUrl)) {
-        problems.push(`${preset.id}: a cloud address must be https`)
+        problems.push(t('ai:aiPresets.cloudAddressMustHttps', { presetId: preset.id }))
       }
     }
     if (preset.kind === 'other' && preset.defaultBaseUrl) {
-      problems.push(`${preset.id}: Other has no default address`)
+      problems.push(t('ai:aiPresets.otherHasNoDefault', { presetId: preset.id }))
     }
   }
   return problems

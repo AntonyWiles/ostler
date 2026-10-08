@@ -1,4 +1,4 @@
-/**
+import { t } from '../i18n' /**
  * Milestone and project health (design-system.md, "Milestone health"): one
  * deterministic rule for every surface that shows it, so the Overview, the
  * Milestones view and Home never disagree. On track is success, at risk is
@@ -16,10 +16,18 @@ export const HEALTH_TONE: Record<Health, HealthTone> = {
 }
 
 export const HEALTH_LABEL: Record<Health, string> = {
-  'on-track': 'On track',
-  'at-risk': 'At risk',
-  blocked: 'Blocked',
-  'no-work': 'No linked tasks'
+  get 'on-track'() {
+    return t('tasks:health.track')
+  },
+  get 'at-risk'() {
+    return t('tasks:health.risk')
+  },
+  get blocked() {
+    return t('tasks:health.blocked')
+  },
+  get 'no-work'() {
+    return t('tasks:health.noLinkedTasks')
+  }
 }
 
 export interface HealthVerdict {
@@ -41,12 +49,12 @@ export function milestoneHealth(input: {
   if (input.blockedCount > 0)
     return {
       health: 'blocked',
-      reason: `${input.blockedCount} linked ${input.blockedCount === 1 ? 'task is' : 'tasks are'} blocked`
+      reason: t('tasks:health.linkedTasksBlocked', { count: input.blockedCount })
     }
-  if (input.overdue) return { health: 'at-risk', reason: 'Past its due date' }
+  if (input.overdue) return { health: 'at-risk', reason: t('tasks:health.pastDueDate') }
   if (input.linkedCount === 0)
-    return { health: 'no-work', reason: 'No tasks are linked, so nothing measures progress' }
-  return { health: 'on-track', reason: 'Nothing blocked and not past its due date' }
+    return { health: 'no-work', reason: t('tasks:health.noTasksLinkedSo') }
+  return { health: 'on-track', reason: t('tasks:health.nothingBlockedNotPast') }
 }
 
 /** Whether an open milestone's due date (`YYYY-MM-DD`) is before today. */
@@ -70,9 +78,9 @@ export function projectHealth(input: {
   if (input.blockedCount > 0)
     return {
       health: 'blocked',
-      reason: `${input.blockedCount} ${input.blockedCount === 1 ? 'task is' : 'tasks are'} blocked`
+      reason: t('tasks:health.tasksBlocked', { count: input.blockedCount })
     }
   if (input.risks.length > 0)
     return { health: 'at-risk', reason: input.risks.map((risk) => risk.label).join(' · ') }
-  return { health: 'on-track', reason: 'No blocked tasks and no risk flags' }
+  return { health: 'on-track', reason: t('tasks:health.noBlockedTasksNo') }
 }

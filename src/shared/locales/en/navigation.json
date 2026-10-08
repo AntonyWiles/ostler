@@ -1,0 +1,317 @@
+{
+  "globalViews": {
+    "home": {
+      "label": "Home",
+      "keywords": "start, portfolio, needs you"
+    },
+    "inbox": {
+      "label": "Inbox",
+      "keywords": "notifications, updates, reminders, unread"
+    },
+    "search": {
+      "label": "Search",
+      "keywords": "find, results, comments, decisions, library"
+    },
+    "agents": {
+      "label": "Agents",
+      "keywords": "queue, sessions, harness"
+    },
+    "help": {
+      "label": "User guide",
+      "keywords": "help, documentation, how to, manual, guide"
+    },
+    "settings": {
+      "label": "Settings",
+      "keywords": "preferences, options"
+    }
+  },
+  "views": {
+    "overview": {
+      "label": "Overview",
+      "keywords": "today, brief, summary, needs a decision"
+    },
+    "board": {
+      "label": "Board",
+      "keywords": "kanban, tasks, columns"
+    },
+    "list": {
+      "label": "List",
+      "keywords": "table, tasks, rows, spreadsheet"
+    },
+    "calendar": {
+      "label": "Calendar",
+      "keywords": "dates, due, month, week, schedule"
+    },
+    "timeline": {
+      "label": "Timeline",
+      "keywords": "gantt, schedule, dependencies, plan, dates"
+    },
+    "milestones": {
+      "label": "Milestones",
+      "keywords": "goals, readiness"
+    },
+    "library": {
+      "label": "Library",
+      "keywords": "briefs, documents, notes, links"
+    },
+    "decisions": {
+      "label": "Decisions",
+      "keywords": "decision log"
+    },
+    "files": {
+      "label": "Files",
+      "keywords": "code, editor, git"
+    },
+    "agents": {
+      "label": "Agents",
+      "keywords": "queue, sessions, harness, review"
+    },
+    "archive": {
+      "label": "Archive",
+      "keywords": "archived tasks"
+    },
+    "bin": {
+      "label": "Recycle bin",
+      "keywords": "deleted, trash, restore"
+    }
+  },
+  "settings": {
+    "general": {
+      "label": "General",
+      "keywords": "appearance, theme, density, accent, start-up"
+    },
+    "projects": {
+      "label": "Projects",
+      "keywords": "folders, colour, archive, remove"
+    },
+    "people": {
+      "label": "People",
+      "keywords": "me, assignees, assign, team"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "alerts"
+    },
+    "ai": {
+      "label": "AI",
+      "keywords": "provider, model, key, set up AI"
+    },
+    "agents": {
+      "label": "Agents",
+      "keywords": "harness, automation API, connected agents, tokens"
+    },
+    "data": {
+      "label": "Data",
+      "keywords": "database, backups, restore, size"
+    },
+    "advanced": {
+      "label": "Advanced",
+      "keywords": "file activity, watcher, git, ports, developer"
+    },
+    "about": {
+      "label": "About",
+      "keywords": "version, updates, diagnostics"
+    }
+  },
+  "shortcutGroups": {
+    "anywhere": "Anywhere",
+    "project": "In a project",
+    "tasks": "Board and List",
+    "dates": "Calendar and Timeline",
+    "library": "Library"
+  },
+  "shortcuts": {
+    "palette": "Command palette and search",
+    "new-task": "Quick add, in the current project if there is one",
+    "quick-add": "Quick add from anywhere",
+    "settings": "Settings",
+    "sidebar": "Collapse or expand the sidebar",
+    "go-home": "Go to Home",
+    "go-inbox": "Go to Inbox",
+    "focus-search": "Focus the view's search or filter",
+    "shortcut-help": "Show keyboard shortcuts",
+    "undo": "Undo the last action, while its toast is shown",
+    "escape": "Close the top layer, then clear the selection",
+    "project-view": "Project views, in order",
+    "next-task": "Move between tasks",
+    "open-task": "Open the focused task",
+    "select-task": "Select or deselect the focused task",
+    "edit-title": "Edit the title inline",
+    "delete-task": "Move to the recycle bin",
+    "calendar-today": "Go to today",
+    "move-task-date": "Move the focused task a day (Left, Right) or a week (Up, Down) (Calendar); a day (Timeline)",
+    "move-task-due": "Move the focused task's due date a day (Timeline)",
+    "move-task-start": "Move the focused task's start date a day (Timeline)",
+    "library-search": "Search the Library",
+    "zoom-in": "Zoom in",
+    "zoom-out": "Zoom out",
+    "zoom-reset": "Reset zoom"
+  },
+  "app": {
+    "loading": "Loading"
+  },
+  "skipLink": {
+    "skipContent": "Skip to content"
+  },
+  "titleBar": {
+    "menu": "Menu"
+  },
+  "sidebar": {
+    "sidebar": "Sidebar",
+    "search": "Search",
+    "search2": "Search…",
+    "main": "Main",
+    "more": "More",
+    "projects": "Projects",
+    "newProject": "New project",
+    "actions": "{{projectName}} actions",
+    "unread": "{{unread}} unread",
+    "running": "{{running}} running",
+    "couldnTSaveProject": "Couldn't save the project order",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar"
+  },
+  "commandPalette": {
+    "commandPalette": "Command palette",
+    "move": "move",
+    "open": "open",
+    "close": "close",
+    "commandPaletteSearch": "Command palette search",
+    "goProjectViewSetting": "Go to a project, view or setting, or search everything…",
+    "results": "Results",
+    "noMatches": "No matches",
+    "newTask": "New task",
+    "create": "Create",
+    "quickAddTask": "Quick add task",
+    "newProject": "New project",
+    "openSampleProject": "Open the sample project",
+    "go": "Go to",
+    "keyboardShortcuts": "Keyboard shortcuts",
+    "whatSNew": "What's new",
+    "reportProblem": "Report a problem…",
+    "copyDiagnostics": "Copy diagnostics",
+    "help": "Help",
+    "projects": "Projects",
+    "noFolder": "No folder",
+    "projectViews": "Project views",
+    "newTask2": "New task in {{projectName}}",
+    "newNote": "New note in {{projectName}}",
+    "settings": "Settings",
+    "settings2": "Settings: {{sectionLabel}}",
+    "developer": "Developer",
+    "developerUiGallery": "Developer: UI gallery",
+    "savedViews": "Saved views",
+    "openView": "Open view: {{viewName}} · {{projectName}}",
+    "comment": "Comment on {{resultTitle}}",
+    "search": "Search",
+    "seeAllResults": "See all results for \"{{trimmed}}\"",
+    "keywords": {
+      "quickAdd": "add, create, task, capture",
+      "sampleProject": "tour, welcome, learn, example, tutorial",
+      "shortcuts": "keys, hotkeys",
+      "whatsNew": "changelog, release notes, version",
+      "report": "bug, issue, feedback",
+      "diagnostics": "log, support",
+      "create": "add, create",
+      "savedView": "saved view, filter"
+    },
+    "move_comment": "Beside the arrow keys in the palette's key legend: what they do.",
+    "open_comment": "Beside the Enter key in the palette's key legend: opens the selected result.",
+    "close_comment": "Beside the Esc key in the palette's key legend: closes the palette."
+  },
+  "statusBar": {
+    "aiBusy": "AI busy",
+    "aiStoppedResume": "AI stopped · Resume",
+    "aiStoppedNoAgent": "AI is stopped: no agent runs start automatically. Click to resume.",
+    "cancelEveryAiRequest": "Cancel every AI request, stop all running agents, and hold queued tasks until you resume",
+    "stoppedAllAiRequests_one": "Stopped all AI requests and {{count}} agent run.",
+    "stoppedAllAiRequests_other": "Stopped all AI requests and {{count}} agent runs.",
+    "couldnTStopAll": "Couldn't stop all AI: {{error}}. Try again.",
+    "couldNotResume": "Could not resume: {{error}}",
+    "stopping": "Stopping…",
+    "stopAllAi": "Stop all AI",
+    "agentsRunning_one": "{{count}} agent running",
+    "agentsRunning_other": "{{count}} agents running"
+  },
+  "helpMenu": {
+    "help": "Help",
+    "userGuide": "User guide",
+    "keyboardShortcuts": "Keyboard shortcuts",
+    "whatSNew": "What's new",
+    "reportProblem": "Report a problem…",
+    "opensIssuePageBrowser": "Opens the issue page in your browser and copies diagnostics for you to paste if you want to",
+    "copyDiagnostics": "Copy diagnostics",
+    "about": "About"
+  },
+  "projectHeader": {
+    "branch": "Branch",
+    "newTask": "New task",
+    "moreProjectActions": "More project actions",
+    "projectName": "Project name",
+    "quickAddPress": "For quick add, press",
+    "quickAddPress_comment": "Followed by the keys, shown as keycaps: “For quick add, press Ctrl+N”.",
+    "rename": "Rename"
+  },
+  "projectWorkspace": {
+    "loadingProject": "Loading project",
+    "projectNotFound": "Project not found",
+    "mayHaveBeenRemoved": "It may have been removed or archived. Archived projects are listed in Settings › Projects.",
+    "goHome": "Go to Home",
+    "projectViews": "Project views",
+    "runningReview": "{{queueAttention}} running or to review",
+    "loading": "Loading",
+    "loading2": "Loading {{currentLabel}}",
+    "couldnTPrint": "Couldn't print",
+    "savedPdf": "Saved as PDF",
+    "list": "{{projectName}} - List",
+    "couldnTExport": "Couldn't export",
+    "exportedList": "Exported the List",
+    "exportViewCsv": "Export this view to CSV…",
+    "print": "Print…",
+    "savePdf": "Save as PDF…",
+    "didnTWorkTry": "That didn't work. Try again."
+  },
+  "boardTab": {
+    "generating": "Generating…",
+    "suggestTasks": "Suggest tasks…"
+  },
+  "listTab": {
+    "generating": "Generating…",
+    "suggestTasks": "Suggest tasks…"
+  },
+  "overviewTab": {
+    "softwareProject": "Software project?",
+    "canSuggestTasksBreak": "It can suggest tasks, break goals down and summarise this project. It's optional.",
+    "canHelpPlan": "{{aiName}} can help plan",
+    "notesChat": "Notes chat",
+    "linkFolder": "Link a folder…",
+    "linkFolderBrowseFiles": "Link its folder to browse files and Git activity here, and to hand tasks to agents.",
+    "linkFolderBrowseFiles2": "Link its folder to browse files and Git activity here.",
+    "setUpAi": "Set up AI"
+  },
+  "useWorkspaceComparison": {
+    "lineUpCopyProject": "Line up the {{brand}} copy of your project with your latest commit?",
+    "removesOnlyExtraImport": "This removes only an extra import commit that changes nothing from the {{brand}} copy. It never touches your folder.",
+    "lineUpCopy": "Line up the {{brand}} copy",
+    "bringCommittedWorkInto": "Bring your committed work into the {{brand}} copy of your project?",
+    "readsOnlyCommittedChanges": "This reads only committed changes and never touches your folder. It stops if your work conflicts with the {{brand}} copy.",
+    "bringCommittedWork": "Bring in committed work"
+  },
+  "agentAnnouncements": {
+    "in": "\"{{runTitle}}\" in {{projectName}}",
+    "run": "a run in {{projectName}}",
+    "agentStarted": "Agent started {{runName}}.",
+    "agentBlocked": "Agent is blocked on {{runName}}.",
+    "agentResumed": "Agent resumed {{runName}}.",
+    "agentRunEnded": "Agent run ended: {{runName}}."
+  },
+  "useUpdateToast": {
+    "updateReadyRestartUpdate": "Update ready. Restart to update",
+    "agentsWorkingCanRestart": "Agents are working. You can restart when they finish.",
+    "versionInstallsWhenRestart": "Version {{version}} installs when you restart.",
+    "restartOptions": "Restart options",
+    "restartNow": "Restart now"
+  }
+}

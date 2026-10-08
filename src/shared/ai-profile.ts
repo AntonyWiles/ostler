@@ -1,5 +1,5 @@
-import { BRAND } from './brand'
 import { projectFolder } from './project-folder'
+import { t } from './i18n'
 
 /**
  * Per-project Nexus AI settings (P7.1): whether Nexus AI may read the project
@@ -36,5 +36,7 @@ export function projectAiProfile(
   return projectFolder(project) !== null && gitState?.isGitRepo === true ? 'software' : 'general'
 }
 
-/** What Nexus AI says when a project is kept out of AI. */
-export const AI_PROJECT_REFUSED = `${BRAND.aiName} can't read this project. Turn on "${BRAND.aiName} can read this project" in its settings to use AI here.`
+/** What Nexus AI says when a project is kept out of AI, in the interface language. */
+export function aiProjectRefused(): string {
+  return t('errors:aiProjectRefused')
+}

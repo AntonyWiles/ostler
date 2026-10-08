@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Badge, Button, Checkbox, Dialog, TextField, useConfirm, type BadgeTone } from '../../ui'
@@ -8,6 +6,8 @@ import { Copy } from '../../ui/icons'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 /**
  * Everything about agents working this task, in one collapsible section the
@@ -43,26 +43,26 @@ export function TaskAgentRunSection({
   const state: { label: string; tone: BadgeTone } | null = !session?.workspace
     ? null
     : session.status !== 'done'
-      ? { label: 'Live', tone: 'info' }
+      ? { label: t('agents:taskAgentRunSection.live'), tone: 'info' }
       : diff?.mergeReadiness === 'ready'
-        ? { label: 'Ready to accept', tone: 'success' }
+        ? { label: t('agents:taskAgentRunSection.readyAccept'), tone: 'success' }
         : diff?.mergeReadiness === 'needs_commit'
-          ? { label: 'Needs commit', tone: 'warning' }
+          ? { label: t('agents:taskAgentRunSection.needsCommit'), tone: 'warning' }
           : diff?.mergeReadiness === 'no_changes'
-            ? { label: 'No code changes', tone: 'neutral' }
-            : { label: 'Checking changes', tone: 'neutral' }
+            ? { label: t('agents:taskAgentRunSection.noCodeChanges'), tone: 'neutral' }
+            : { label: t('agents:taskAgentRunSection.checkingChanges'), tone: 'neutral' }
 
   return (
     <TaskDrawerSection
-      title="Agent run"
+      title={t('agents:taskAgentRunSection.agentRun')}
       collapsible
       defaultOpen={Boolean(session?.workspace || task?.report)}
       actions={state ? <Badge tone={state.tone}>{state.label}</Badge> : undefined}
       className="task-agent-run"
     >
       <Checkbox
-        label="Auto-continue"
-        hint="Once you queue it, the same agent may carry on with the next task."
+        label={t('agents:taskAgentRunSection.autoContinue')}
+        hint={t('agents:taskAgentRunSection.onceQueueSameAgent')}
         checked={ws.editAutoQueue}
         disabled={item.linkedHarnessTaskId !== null}
         onChange={(event) => ws.setEditAutoQueue(event.target.checked)}
@@ -71,11 +71,11 @@ export function TaskAgentRunSection({
       {task?.report && (
         <div className="task-drawer__panel task-drawer__panel--row">
           <div>
-            <strong>Agent report</strong>
-            <p className="task-drawer__muted">What the agent said it did for this task.</p>
+            <strong>{t('agents:taskAgentRunSection.agentReport')}</strong>
+            <p className="task-drawer__muted">{t('agents:taskAgentRunSection.whatAgentSaidDid')}</p>
           </div>
           <Button size="sm" variant="secondary" onClick={() => setReportOpen(true)}>
-            View report…
+            {t('agents:taskAgentRunSection.viewReport')}
           </Button>
         </div>
       )}
@@ -83,10 +83,9 @@ export function TaskAgentRunSection({
       {waitingForAgent && (
         <div className="task-drawer__panel task-drawer__panel--row">
           <div>
-            <strong>Hand to a connected agent</strong>
+            <strong>{t('agents:taskAgentRunSection.handConnectedAgent')}</strong>
             <p className="task-drawer__muted">
-              Copies the task and the connection details as one instruction to paste into your
-              agent.
+              {t('agents:taskAgentRunSection.copiesTaskConnectionDetails')}
             </p>
           </div>
           <Button
@@ -95,35 +94,43 @@ export function TaskAgentRunSection({
             icon={Copy}
             onClick={() => void ws.copyAgentHandoff(item)}
           >
-            {ws.handoffCopiedId === item.id ? 'Copied' : 'Copy prompt'}
+            {ws.handoffCopiedId === item.id
+              ? t('agents:taskAgentRunSection.copied')
+              : t('agents:taskAgentRunSection.copyPrompt')}
           </Button>
         </div>
       )}
 
       {session?.workspace && (
-        <div className="task-agent-run__changes" aria-label="Agent changes">
+        <div
+          className="task-agent-run__changes"
+          aria-label={t('agents:taskAgentRunSection.agentChanges')}
+        >
           <p className="task-drawer__muted">
             {session.status === 'done'
-              ? 'Look over the changes, then accept or discard them.'
-              : 'This preview refreshes while the agent works.'}
+              ? t('agents:taskAgentRunSection.lookOverChangesThen')
+              : t('agents:taskAgentRunSection.previewRefreshesWhileAgent')}
           </p>
           {ws.sessionDiffLoading && !diff ? (
-            <p className="task-drawer__muted">Loading the changes…</p>
+            <p className="task-drawer__muted">{t('agents:taskAgentRunSection.loadingChanges')}</p>
           ) : diff ? (
             <>
               <div className="task-agent-run__summary">
-                <strong>{plural(diff.filesChanged, 'file')}</strong>
+                <strong>{t('common:count.file', { count: diff.filesChanged })}</strong>
                 <span className="is-added">+{diff.insertions}</span>
                 <span className="is-removed">-{diff.deletions}</span>
                 <details>
-                  <summary>Details</summary>
+                  <summary>{t('agents:taskAgentRunSection.details')}</summary>
                   <code>
                     {diff.branchName} → {diff.baseBranch}
                   </code>
                 </details>
               </div>
               {diff.patch ? (
-                <pre className="task-agent-run__patch" aria-label="Changed code preview">
+                <pre
+                  className="task-agent-run__patch"
+                  aria-label={t('agents:taskAgentRunSection.changedCodePreview')}
+                >
                   <code>
                     {diff.patch.split('\n').map((line, index) => (
                       <span className={`is-${diffLineClass(line)}`} key={`${index}-${line}`}>
@@ -134,18 +141,24 @@ export function TaskAgentRunSection({
                   </code>
                 </pre>
               ) : (
-                <p className="task-drawer__muted">The agent hasn't changed anything yet.</p>
+                <p className="task-drawer__muted">
+                  {t('agents:taskAgentRunSection.agentHasntChangedAnything')}
+                </p>
               )}
               {diff.mergeReadiness !== 'ready' && (
                 <p className="task-drawer__muted">{diff.mergeReadinessReason}</p>
               )}
               {diff.uncommittedFiles.length > 0 && (
                 <p className="task-drawer__muted">
-                  Uncommitted files: {diff.uncommittedFiles.join(', ')}
+                  {t('agents:taskAgentRunSection.uncommittedFiles', {
+                    join: diff.uncommittedFiles.join(', ')
+                  })}
                 </p>
               )}
               {diff.patchTruncated && (
-                <p className="task-drawer__muted">The preview shows the first 200 KB of changes.</p>
+                <p className="task-drawer__muted">
+                  {t('agents:taskAgentRunSection.previewShowsFirst200')}
+                </p>
               )}
             </>
           ) : null}
@@ -155,10 +168,12 @@ export function TaskAgentRunSection({
                 size="sm"
                 variant="ghost"
                 disabled={ws.busy}
-                title="Send this work back with a reason, and say what should happen to the task next."
+                title={t('agents:taskAgentRunSection.sendWorkBackReason')}
                 onClick={() => setRejectOpen((open) => !open)}
               >
-                {rejectOpen ? 'Cancel rejection' : 'Reject…'}
+                {rejectOpen
+                  ? t('agents:taskAgentRunSection.cancelRejection')
+                  : t('agents:taskAgentRunSection.reject')}
               </Button>
             )}
             <Button
@@ -167,24 +182,28 @@ export function TaskAgentRunSection({
               disabled={ws.busy}
               title={
                 diff && diff.filesChanged > 0
-                  ? `${plural(diff.filesChanged, 'changed file')} will be permanently discarded and the task goes back to the queue.`
-                  : 'Throws these changes away and puts the task back in the queue.'
+                  ? t('agents:taskAgentRunSection.changedFilesWillPermanently', {
+                      count: diff.filesChanged
+                    })
+                  : t('agents:taskAgentRunSection.throwsTheseChangesAway')
               }
               onClick={async () => {
                 const changed = diff?.filesChanged ?? 0
                 const ok = await confirm({
-                  title: `Discard the changes for "${item.title}"?`,
+                  title: t('agents:taskAgentRunSection.discardChanges2', { itemTitle: item.title }),
                   body:
                     changed > 0
-                      ? `${plural(changed, 'changed file')} will be permanently discarded and the task goes back to the queue.`
-                      : 'Throws these changes away and puts the task back in the queue.',
-                  confirmLabel: 'Discard changes',
+                      ? t('agents:taskAgentRunSection.changedFilesWillPermanently', {
+                          count: changed
+                        })
+                      : t('agents:taskAgentRunSection.throwsTheseChangesAway'),
+                  confirmLabel: t('agents:taskAgentRunSection.discardChanges'),
                   tone: 'danger'
                 })
                 if (ok) void ws.discardSelectedSession()
               }}
             >
-              Discard changes
+              {t('agents:taskAgentRunSection.discardChanges')}
             </Button>
             <Button
               size="sm"
@@ -197,18 +216,24 @@ export function TaskAgentRunSection({
               disabled={ws.busy}
               title={
                 diff?.mergeReadiness === 'no_changes'
-                  ? 'Close this agent run as finished with no code changes. Nothing is added; its task stays complete so tasks that depend on it can go ahead.'
-                  : `Accept these changes into the ${BRAND.name} copy of your project.`
+                  ? t('agents:taskAgentRunSection.closeAgentRunFinished')
+                  : t('agents:taskAgentRunSection.acceptTheseChangesInto')
               }
               onClick={() => {
                 if (diff?.mergeReadiness === 'needs_commit') {
-                  setCommitMessage(`Complete agent session: ${session.title}`)
+                  setCommitMessage(
+                    t('agents:taskAgentRunSection.completeAgentSession', {
+                      sessionTitle: session.title
+                    })
+                  )
                 } else {
                   void ws.mergeSelectedSession()
                 }
               }}
             >
-              {diff?.mergeReadiness === 'no_changes' ? 'Accept with no changes' : 'Accept changes'}
+              {diff?.mergeReadiness === 'no_changes'
+                ? t('agents:taskAgentRunSection.acceptNoChanges')
+                : t('agents:taskAgentRunSection.acceptChanges')}
             </Button>
           </div>
           {rejectOpen && (
@@ -229,12 +254,12 @@ export function TaskAgentRunSection({
         onClose={() => setCommitMessage(null)}
         canDismiss={!ws.busy}
         size="sm"
-        title="Accept changes"
-        description={`${BRAND.name} commits every current change in this agent workspace only. Your folder is not changed.`}
+        title={t('agents:taskAgentRunSection.acceptChanges')}
+        description={t('agents:taskAgentRunSection.commitsEveryCurrentChange')}
         footer={
           <>
             <Button variant="secondary" onClick={() => setCommitMessage(null)}>
-              Cancel
+              {t('agents:taskAgentRunSection.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -242,7 +267,7 @@ export function TaskAgentRunSection({
               form="task-commit-form"
               disabled={ws.busy || !commitMessage?.trim()}
             >
-              Continue
+              {t('agents:taskAgentRunSection.continue')}
             </Button>
           </>
         }
@@ -260,7 +285,7 @@ export function TaskAgentRunSection({
           }}
         >
           <TextField
-            label="Describe this change"
+            label={t('agents:taskAgentRunSection.describeChange')}
             data-autofocus
             required
             value={commitMessage ?? ''}
@@ -268,8 +293,12 @@ export function TaskAgentRunSection({
           />
           {session?.workspace && (
             <details className="task-drawer__details">
-              <summary>Details</summary>
-              Branch <code>{session.workspace.branchName}</code>
+              <summary>{t('agents:taskAgentRunSection.details')}</summary>
+              <Trans
+                i18nKey="agents:sessionReviewModal.branchName"
+                values={{ branch: session.workspace.branchName }}
+                components={{ code: <code /> }}
+              />
             </details>
           )}
         </form>

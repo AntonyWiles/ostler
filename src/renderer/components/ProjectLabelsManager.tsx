@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PlanningLabel } from '@shared/nexus-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
-import { plural } from '@shared/plural'
 import { Button, IconButton, TextField, useToast } from '../ui'
 import { Pencil, Trash2 } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import './ProjectLabelsManager.css'
+import { t } from '@shared/i18n'
 
 /**
  * A project's labels (P5.1): every label its tasks use, with its colour.
@@ -42,7 +42,10 @@ export function ProjectLabelsManager({
     onSaved()
     const deletion = result.value
     toastUndo(
-      `Deleted the label “${label.name}” from ${plural(deletion.workItemIds.length, 'task')}`,
+      t('tasks:projectLabelsManager.deletedLabelTasks', {
+        count: deletion.workItemIds.length,
+        labelName: label.name
+      }),
       async () => {
         const restored = await window.nexusAPI.restorePlanningLabel(projectId, deletion)
         if (restored.ok) setLabels(restored.value)
@@ -55,13 +58,13 @@ export function ProjectLabelsManager({
   if (labels.length === 0) {
     return (
       <p className="nexus-project-settings-muted">
-        No labels yet. Add one to a task and it appears here.
+        {t('tasks:projectLabelsManager.noLabelsYetAdd')}
       </p>
     )
   }
 
   return (
-    <ul className="project-labels" aria-label="Labels">
+    <ul className="project-labels" aria-label={t('tasks:projectLabelsManager.labels')}>
       {labels.map((label) =>
         editing === label.name ? (
           <li key={label.name} className="project-labels__row is-editing">
@@ -100,17 +103,19 @@ export function ProjectLabelsManager({
               aria-hidden="true"
             />
             <span className="project-labels__name">{label.name}</span>
-            <span className="project-labels__count">{plural(label.taskCount, 'task')}</span>
+            <span className="project-labels__count">
+              {t('common:count.task', { count: label.taskCount })}
+            </span>
             <IconButton
               size="sm"
               icon={Pencil}
-              label={`Edit label ${label.name}`}
+              label={t('tasks:projectLabelsManager.editLabel', { labelName: label.name })}
               onClick={() => setEditing(label.name)}
             />
             <IconButton
               size="sm"
               icon={Trash2}
-              label={`Delete label ${label.name}`}
+              label={t('tasks:projectLabelsManager.deleteLabel', { labelName: label.name })}
               onClick={() => void remove(label)}
             />
           </li>
@@ -150,11 +155,11 @@ function LabelEditor({
       }}
     >
       <TextField
-        label="Label name"
+        label={t('tasks:projectLabelsManager.labelName')}
         value={name}
         maxLength={80}
         autoFocus
-        hint="Renaming changes it on every task in this project."
+        hint={t('tasks:projectLabelsManager.renamingChangesEveryTask')}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -172,10 +177,10 @@ function LabelEditor({
       />
       <div className="project-labels__editor-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>
-          Cancel
+          {t('tasks:projectLabelsManager.cancel')}
         </Button>
         <Button size="sm" variant="primary" type="submit" loading={busy} disabled={!name.trim()}>
-          Save label
+          {t('tasks:projectLabelsManager.saveLabel')}
         </Button>
       </div>
     </form>

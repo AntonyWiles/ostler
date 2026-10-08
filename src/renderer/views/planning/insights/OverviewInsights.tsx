@@ -15,6 +15,7 @@ import {
 import { useProjectReport } from './useProjectReport'
 import { unitWord } from './report-format'
 import './Insights.css'
+import { t } from '@shared/i18n'
 
 /**
  * Overview's Insights (P6.2): the project dashboard for a range, from the
@@ -37,11 +38,11 @@ export function OverviewInsights({
 
   const milestones = ws.milestones.filter((milestone) => milestone.status !== 'archived')
   const rangeOptions = [
-    { value: '30d', label: 'Last 30 days' },
-    { value: '90d', label: 'Last 90 days' },
+    { value: '30d', label: t('views:overviewInsights.last30Days') },
+    { value: '90d', label: t('views:overviewInsights.last90Days') },
     ...milestones.map((milestone) => ({
       value: `milestone:${milestone.id}`,
-      label: `Milestone: ${milestone.name}`
+      label: t('views:overviewInsights.milestone', { milestoneName: milestone.name })
     }))
   ]
   const anyEstimates = report?.burnUp.some((burn) => burn.defaultMeasure === 'estimate') ?? false
@@ -54,13 +55,13 @@ export function OverviewInsights({
 
   return (
     <Section
-      title="Insights"
+      title={t('views:overviewInsights.insights')}
       className="insights"
       description={report ? `${report.rangeLabel}: ${shortRange(report)}` : undefined}
       actions={
         <div className="insights__controls">
           <Select
-            label="Range"
+            label={t('views:overviewInsights.range')}
             hideLabel
             size="sm"
             value={range}
@@ -71,20 +72,20 @@ export function OverviewInsights({
             options={rangeOptions}
           />
           <SegmentedControl<Measure>
-            label="Measure work in"
+            label={t('views:overviewInsights.measureWork')}
             size="sm"
             value={measure}
             onChange={setMeasure}
             options={[
-              { value: 'count', label: 'Tasks' },
-              { value: 'estimate', label: `Estimates (${units})` }
+              { value: 'count', label: t('views:overviewInsights.tasks') },
+              { value: 'estimate', label: t('views:overviewInsights.estimates', { units }) }
             ]}
           />
         </div>
       }
     >
       {error && (
-        <InlineAlert tone="danger" title="Insights could not be worked out">
+        <InlineAlert tone="danger" title={t('views:overviewInsights.insightsCouldNotWorked')}>
           {error}
         </InlineAlert>
       )}
@@ -93,9 +94,7 @@ export function OverviewInsights({
         <div className="insights__body" aria-busy={loading || undefined}>
           <KeyNumbers report={report} />
           {measure === 'estimate' && !anyEstimates && report.burnUp.length > 0 && (
-            <p className="overview-muted">
-              Burn-up shows task counts: no milestone has an estimate on every task.
-            </p>
+            <p className="overview-muted">{t('views:overviewInsights.burnUpShowsTask')}</p>
           )}
           <div className="insights__grid">
             <BurnUpChart
@@ -124,7 +123,9 @@ export function OverviewInsights({
 }
 
 function shortRange(report: ProjectReport): string {
-  return report.from === report.to ? report.from : `${report.from} to ${report.to}`
+  return report.from === report.to
+    ? report.from
+    : t('views:overviewInsights.to', { from: report.from, to: report.to })
 }
 
 function KeyNumbers({ report }: { report: ProjectReport }) {
@@ -132,37 +133,45 @@ function KeyNumbers({ report }: { report: ProjectReport }) {
   const sample = (size: number, value: number | null) =>
     size === 0 || value === null ? '—' : formatDays(value)
   const tiles: Array<{ label: string; value: string; hint?: string; tone?: 'danger' }> = [
-    { label: 'Open', value: String(numbers.open) },
-    { label: 'Done in range', value: String(numbers.doneInRange) },
+    { label: t('views:overviewInsights.open'), value: String(numbers.open) },
+    { label: t('views:overviewInsights.doneRange'), value: String(numbers.doneInRange) },
     {
-      label: 'Overdue now',
+      label: t('views:overviewInsights.overdueNow'),
       value: String(numbers.overdueNow),
       tone: numbers.overdueNow > 0 ? 'danger' : undefined
     },
-    { label: 'Due in the next 7 days', value: String(numbers.dueNext7Days) },
+    { label: t('views:overviewInsights.dueNext7Days'), value: String(numbers.dueNext7Days) },
     {
-      label: 'Median cycle time',
+      label: t('views:overviewInsights.medianCycleTime'),
       value: sample(numbers.cycleTimeSampleSize, numbers.cycleTimeMedianMs),
       hint:
         numbers.cycleTimeSampleSize === 0
-          ? 'Nothing finished in range'
-          : `From ${numbers.cycleTimeSampleSize} finished`
+          ? t('views:overviewInsights.nothingFinishedRange')
+          : t('views:overviewInsights.finished', {
+              cycleTimeSampleSize: numbers.cycleTimeSampleSize
+            })
     },
     {
-      label: '85% finish within',
+      label: t('views:overviewInsights.n85FinishWithin'),
       value: sample(numbers.cycleTimeSampleSize, numbers.cycleTimeP85Ms),
-      hint: numbers.cycleTimeSampleSize === 0 ? 'Nothing finished in range' : 'Start to done'
+      hint:
+        numbers.cycleTimeSampleSize === 0
+          ? t('views:overviewInsights.nothingFinishedRange')
+          : t('views:overviewInsights.startDone')
     },
     {
-      label: 'Median lead time',
+      label: t('views:overviewInsights.medianLeadTime'),
       value: sample(numbers.leadTimeSampleSize, numbers.leadTimeMedianMs),
-      hint: numbers.leadTimeSampleSize === 0 ? 'Nothing finished in range' : 'Added to done'
+      hint:
+        numbers.leadTimeSampleSize === 0
+          ? t('views:overviewInsights.nothingFinishedRange')
+          : t('views:overviewInsights.addedDone')
     }
   ]
   return (
     // The group's role sits on a wrapper: on the <dl> itself it would strip
     // the terms and values of their list (P9.2).
-    <div role="group" aria-label="Key numbers">
+    <div role="group" aria-label={t('views:overviewInsights.keyNumbers')}>
       <dl className="insights__numbers">
         {tiles.map((tile) => (
           <div key={tile.label} className="insights__tile" data-tone={tile.tone}>

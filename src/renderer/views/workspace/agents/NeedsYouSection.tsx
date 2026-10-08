@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { HarnessSession, HarnessSessionDiff } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { DiffStat } from '../../../components/DiffPatch'
 import { Button, useConfirm } from '../../../ui'
 import { RejectWorkForm } from '../../planning/RejectWorkForm'
+import { t } from '@shared/i18n'
 
 type RunAction = (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
 
@@ -34,21 +33,19 @@ export function NeedsYouSection({
   return (
     <section className="agents-section agents-needs-you" aria-labelledby="agents-needs-you">
       <header className="agents-section__header">
-        <h3 id="agents-needs-you">Needs you</h3>
+        <h3 id="agents-needs-you">{t('agents:needsYouSection.needs')}</h3>
         {reviewSessions.length > 0 && (
           <span className="agents-section__meta">
-            {plural(reviewSessions.length, 'run')} waiting for review
+            {t('agents:needsYouSection.runsWaitingReview', { count: reviewSessions.length })}
           </span>
         )}
       </header>
       {nothing && (
-        <p className="agents-muted">
-          Nothing needs you right now. Questions and finished runs show up here.
-        </p>
+        <p className="agents-muted">{t('agents:needsYouSection.nothingNeedsRightNow')}</p>
       )}
       {questions}
       {reviewSessions.length > 0 && (
-        <ul className="agents-list" aria-label="Runs waiting for review">
+        <ul className="agents-list" aria-label={t('agents:needsYouSection.runsWaitingReview2')}>
           {reviewSessions.map((session) => (
             <ReviewRow
               key={session.id}
@@ -99,15 +96,15 @@ function ReviewRow({
   const acceptReady = diff?.mergeReadiness === 'ready' || diff?.mergeReadiness === 'no_changes'
   const discardSummary = diff
     ? diff.filesChanged === 0
-      ? 'The agent made no changes, so nothing is lost.'
-      : `${plural(diff.filesChanged, 'changed file')} will be permanently discarded.`
-    : 'Look at the changes before you discard them if you might want to keep any.'
+      ? t('agents:needsYouSection.agentMadeNoChanges')
+      : t('agents:needsYouSection.changedFilesWillPermanently', { count: diff.filesChanged })
+    : t('agents:needsYouSection.lookChangesBeforeDiscard')
 
   const discard = async () => {
     const ok = await confirm({
-      title: `Discard the changes from "${session.title}"?`,
-      body: `${discardSummary} Its agent workspace is freed for the next task.`,
-      confirmLabel: 'Discard changes',
+      title: t('agents:needsYouSection.discardChanges2', { sessionTitle: session.title }),
+      body: t('agents:needsYouSection.agentWorkspaceFreedNext', { discardSummary }),
+      confirmLabel: t('agents:needsYouSection.discardChanges'),
       tone: 'danger'
     })
     if (ok) {
@@ -122,30 +119,32 @@ function ReviewRow({
       <div className="agents-review__top">
         <div className="agents-list__text">
           <strong>{session.title}</strong>
-          <small>{session.statusNote || 'Finished: accept or discard the changes'}</small>
+          <small>
+            {session.statusNote || t('agents:needsYouSection.finishedAcceptDiscardChanges')}
+          </small>
           <small className="agents-review__diff">
             {!session.workspace ? (
-              'No agent workspace'
+              t('agents:needsYouSection.noAgentWorkspace')
             ) : diff ? (
               diff.filesChanged === 0 ? (
-                'No changes'
+                t('agents:needsYouSection.noChanges')
               ) : (
                 <>
-                  {plural(diff.filesChanged, 'file')} changed{' '}
+                  {t('agents:needsYouSection.filesChanged', { count: diff.filesChanged })}{' '}
                   <DiffStat insertions={diff.insertions} deletions={diff.deletions} />
                   {diff.mergeReadiness === 'needs_commit' && ` · ${diff.mergeReadinessReason}`}
                 </>
               )
             ) : diffError ? (
-              "Couldn't read the changes"
+              t('agents:needsYouSection.couldntReadChanges')
             ) : (
-              'Reading the changes…'
+              t('agents:needsYouSection.readingChanges')
             )}
           </small>
         </div>
         <div className="agents-review__actions">
           <Button size="sm" variant="ghost" onClick={() => openSessionReview(session.id)}>
-            Review…
+            {t('agents:needsYouSection.review')}
           </Button>
           {session.workspace && (
             <>
@@ -156,10 +155,12 @@ function ReviewRow({
                 aria-expanded={rejecting}
                 onClick={() => setRejecting((open) => !open)}
               >
-                {rejecting ? 'Cancel rejection' : 'Reject…'}
+                {rejecting
+                  ? t('agents:needsYouSection.cancelRejection')
+                  : t('agents:needsYouSection.reject')}
               </Button>
               <Button size="sm" variant="danger" disabled={busy} onClick={() => void discard()}>
-                Discard changes
+                {t('agents:needsYouSection.discardChanges')}
               </Button>
               <Button
                 size="sm"
@@ -167,8 +168,8 @@ function ReviewRow({
                 disabled={busy || !acceptReady}
                 title={
                   acceptReady
-                    ? `Add these changes to the ${BRAND.name} copy of your project`
-                    : diff?.mergeReadinessReason || 'Reading the changes first.'
+                    ? t('agents:needsYouSection.addTheseChangesCopy')
+                    : diff?.mergeReadinessReason || t('agents:needsYouSection.readingChangesFirst')
                 }
                 onClick={() =>
                   void runHarnessAction(() =>
@@ -177,8 +178,8 @@ function ReviewRow({
                 }
               >
                 {diff?.mergeReadiness === 'no_changes'
-                  ? 'Accept with no changes'
-                  : 'Accept changes'}
+                  ? t('agents:needsYouSection.acceptNoChanges')
+                  : t('agents:needsYouSection.acceptChanges')}
               </Button>
             </>
           )}

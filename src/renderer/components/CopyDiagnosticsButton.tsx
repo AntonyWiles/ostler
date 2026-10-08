@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../ui'
 import { Copy } from '../ui/icons'
+import { t } from '@shared/i18n'
 
 /** Copies redacted diagnostics (built in main) for a bug report. */
 export function CopyDiagnosticsButton() {
@@ -17,11 +18,13 @@ export function CopyDiagnosticsButton() {
           setTimeout(() => setStatus('idle'), 2500)
         }}
       >
-        {status === 'copied' ? 'Diagnostics copied' : 'Copy diagnostics'}
+        {status === 'copied'
+          ? t('settings:copyDiagnosticsButton.diagnosticsCopied')
+          : t('settings:copyDiagnosticsButton.copyDiagnostics')}
       </Button>
       {status === 'failed' && (
         <span role="alert" className="nexus-error-boundary-note">
-          Diagnostics could not be copied.
+          {t('settings:copyDiagnosticsButton.diagnosticsCouldNotCopied')}
         </span>
       )}
     </>

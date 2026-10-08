@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react'
-import { shortcutGroups, type ShortcutDefinition } from '../../navigation/shortcuts'
+import { t } from '@shared/i18n'
+import {
+  shortcutGroupLabel,
+  shortcutGroups,
+  shortcutLabel,
+  type ShortcutDefinition
+} from '../../navigation/shortcuts'
 import { Dialog, Kbd, SearchField } from '../../ui'
+import { shortcutText } from '../../ui/Kbd'
 import './ShortcutOverlay.css'
 
 /**
@@ -13,7 +20,7 @@ export function ShortcutOverlay({ open, onClose }: { open: boolean; onClose: () 
   const groups = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const matches = (entry: ShortcutDefinition) => {
-      const text = `${entry.label} ${entry.keys}`.toLowerCase()
+      const text = `${shortcutLabel(entry.id)} ${shortcutText(entry.keys)}`.toLowerCase()
       return words.every((word) => text.includes(word))
     }
     return shortcutGroups()
@@ -28,30 +35,30 @@ export function ShortcutOverlay({ open, onClose }: { open: boolean; onClose: () 
         setQuery('')
         onClose()
       }}
-      title="Keyboard shortcuts"
-      description="Single-key shortcuts work when you aren't typing in a field."
+      title={t('help:shortcutOverlay.title')}
+      description={t('help:shortcutOverlay.description')}
       size="lg"
       className="nexus-shortcut-overlay"
     >
       <SearchField
-        label="Search shortcuts"
-        placeholder="Search shortcuts"
+        label={t('help:shortcutOverlay.search')}
+        placeholder={t('help:shortcutOverlay.search')}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         data-autofocus
       />
       {groups.length === 0 ? (
         <p className="nexus-shortcut-overlay__empty" role="status">
-          No shortcut matches “{query.trim()}”.
+          {t('help:shortcutOverlay.noMatch', { query: query.trim() })}
         </p>
       ) : (
         groups.map((group) => (
           <section key={group.id} className="nexus-shortcut-overlay__group">
-            <h3>{group.label}</h3>
+            <h3>{shortcutGroupLabel(group.id)}</h3>
             <dl>
               {group.shortcuts.map((entry) => (
                 <div key={entry.id} className="nexus-shortcut-overlay__row">
-                  <dt>{entry.label}</dt>
+                  <dt>{shortcutLabel(entry.id)}</dt>
                   <dd>
                     <ShortcutKeys keys={entry.keys} />
                   </dd>
@@ -67,13 +74,14 @@ export function ShortcutOverlay({ open, onClose }: { open: boolean; onClose: () 
 
 /** Keys as keycaps: "G then H" and "Alt+Shift+Left or Right" read as words between the caps. */
 export function ShortcutKeys({ keys }: { keys: string }) {
+  // The joining words are written in English in the table; shown translated.
   const parts = keys.split(/ (then|or) /)
   return (
     <span className="nexus-shortcut-keys">
       {parts.map((part, index) =>
         index % 2 === 1 ? (
           <span key={index} className="nexus-shortcut-keys__word">
-            {part}
+            {t(`common:keys.${part}`)}
           </span>
         ) : (
           <Kbd key={index} shortcut={part} />

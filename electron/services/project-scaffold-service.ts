@@ -14,6 +14,7 @@ import type {
 import type { ConfigStore } from '../config-store'
 import { projectFolder } from '@shared/project-folder'
 import { normalizeAndResolve, sanitizePath } from '../paths'
+import { t } from '@shared/i18n'
 
 const MAX_NAME_LENGTH = 80
 const MAX_FOLDER_NAME_LENGTH = 100
@@ -62,17 +63,20 @@ const GITIGNORE_TEMPLATES: Record<Exclude<NewProjectGitignoreTemplate, 'none'>, 
  * what is wrong instead of surfacing a raw ENOENT/EINVAL after the fact.
  */
 export function folderNameProblem(folderName: string): string | null {
-  if (!folderName) return 'Enter a folder name.'
+  if (!folderName) return t('errors:projectScaffoldService.enterFolderName')
   if (folderName.length > MAX_FOLDER_NAME_LENGTH) {
-    return `Folder names are limited to ${MAX_FOLDER_NAME_LENGTH} characters.`
+    return t('errors:projectScaffoldService.folderNamesLimitedCharacters', {
+      MAX_FOLDER_NAME_LENGTH
+    })
   }
-  if (folderName === '.' || folderName === '..') return 'That is not a usable folder name.'
+  if (folderName === '.' || folderName === '..')
+    return t('errors:projectScaffoldService.notUsableFolderName')
   if (INVALID_FOLDER_CHARS.test(folderName)) {
     return 'Folder names cannot contain < > : " / \\ | ? * or control characters.'
   }
-  if (/[. ]$/.test(folderName)) return 'Folder names cannot end with a dot or a space.'
+  if (/[. ]$/.test(folderName)) return t('errors:projectScaffoldService.folderNamesCannotEnd')
   if (WINDOWS_RESERVED_NAMES.test(folderName.split('.')[0])) {
-    return `"${folderName}" is reserved by Windows.`
+    return t('errors:projectScaffoldService.reservedWindows', { folderName })
   }
   return null
 }
@@ -159,32 +163,44 @@ export class ProjectScaffoldService {
     const nameProblem = folderNameProblem(trimmedName)
 
     if (!trimmedParent) {
-      return { projectPath: '', problem: 'Choose where the project folder should be created.' }
+      return {
+        projectPath: '',
+        problem: t('errors:projectScaffoldService.chooseWhereProjectFolder')
+      }
     }
     const resolvedParent = normalizeAndResolve(sanitizePath(trimmedParent))
     const projectPath = nameProblem ? resolvedParent : path.join(resolvedParent, trimmedName)
 
     if (!path.isAbsolute(trimmedParent)) {
-      return { projectPath, problem: 'The location must be an absolute path.' }
+      return { projectPath, problem: t('errors:projectScaffoldService.locationMustAbsolutePath') }
     }
     try {
       if (!fs.statSync(resolvedParent).isDirectory()) {
-        return { projectPath, problem: `${resolvedParent} is not a folder.` }
+        return {
+          projectPath,
+          problem: t('errors:projectScaffoldService.notFolder', { resolvedParent })
+        }
       }
     } catch {
-      return { projectPath, problem: `${resolvedParent} does not exist.` }
+      return {
+        projectPath,
+        problem: t('errors:projectScaffoldService.doesNotExist', { resolvedParent })
+      }
     }
     if (nameProblem) return { projectPath, problem: nameProblem }
 
     if (fs.existsSync(projectPath)) {
       const stat = fs.statSync(projectPath)
       if (!stat.isDirectory()) {
-        return { projectPath, problem: `${projectPath} already exists and is a file.` }
+        return {
+          projectPath,
+          problem: t('errors:projectScaffoldService.alreadyExistsFile', { projectPath })
+        }
       }
       if (fs.readdirSync(projectPath).length > 0) {
         return {
           projectPath,
-          problem: `${projectPath} already exists and is not empty. To use an existing folder, choose "A folder on this PC".`
+          problem: t('errors:projectScaffoldService.alreadyExistsNotEmpty', { projectPath })
         }
       }
     }
@@ -203,9 +219,11 @@ export class ProjectScaffoldService {
     fixed: { id?: string; estimateUnit?: EstimateUnit } = {}
   ): Promise<NewProjectResult<WatchedProject>> {
     const name = (request?.name ?? '').trim()
-    if (!name) throw new Error('A project name is required.')
+    if (!name) throw new Error(t('errors:projectScaffoldService.projectNameRequired'))
     if (name.length > MAX_NAME_LENGTH) {
-      throw new Error(`Project names are limited to ${MAX_NAME_LENGTH} characters.`)
+      throw new Error(
+        t('errors:projectScaffoldService.projectNamesLimitedCharacters', { MAX_NAME_LENGTH })
+      )
     }
     const details = {
       name,
@@ -228,7 +246,8 @@ export class ProjectScaffoldService {
         ...empty
       }
     }
-    if (folder.kind !== 'new') throw new Error('Choose where the project lives.')
+    if (folder.kind !== 'new')
+      throw new Error(t('errors:projectScaffoldService.chooseWhereProjectLives'))
     return this.createInNewFolder(details, folder)
   }
 
@@ -285,7 +304,9 @@ export class ProjectScaffoldService {
           gitInitialized = true
         } catch (error) {
           warnings.push(
-            `Git could not initialize the folder: ${error instanceof Error ? error.message : String(error)}`
+            t('errors:projectScaffoldService.gitCouldNotInitialize', {
+              message: error instanceof Error ? error.message : String(error)
+            })
           )
         }
 
@@ -298,9 +319,9 @@ export class ProjectScaffoldService {
             committed = true
           } catch (error) {
             warnings.push(
-              `The repository was created but the initial commit failed, so agent sessions cannot start until it has one. ${
-                error instanceof Error ? error.message : String(error)
-              }`
+              t('errors:projectScaffoldService.repositoryWasCreatedBut', {
+                message: error instanceof Error ? error.message : String(error)
+              })
             )
           }
         }

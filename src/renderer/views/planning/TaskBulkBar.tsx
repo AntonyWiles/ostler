@@ -7,6 +7,7 @@ import { useFeatures } from '../../navigation/features'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions, PRIORITY_OPTIONS } from './task-options'
 import './TaskToolbar.css'
+import { t } from '@shared/i18n'
 
 /**
  * Replaces the filter row while tasks are selected, on the Board and the List
@@ -51,8 +52,8 @@ export function TaskBulkBar({
     )
     if (kept > 0)
       toast({
-        title: `${kept} queued task${kept === 1 ? ' was' : 's were'} not moved`,
-        body: 'A task queued for an agent moves through the queue: drag it to Blocked to hold it.'
+        title: t('tasks:taskBulkBar.queuedTasksWereNot', { count: kept }),
+        body: t('tasks:taskBulkBar.taskQueuedAgentMoves')
       })
     finish()
   }
@@ -72,22 +73,24 @@ export function TaskBulkBar({
   }
 
   return (
-    <Toolbar label="Bulk actions" className="task-toolbar task-bulk-bar">
-      <strong className="task-bulk-bar__count">{selectedIds.length} selected</strong>
+    <Toolbar label={t('tasks:taskBulkBar.bulkActions')} className="task-toolbar task-bulk-bar">
+      <strong className="task-bulk-bar__count">
+        {t('tasks:taskBulkBar.selected', { selectedIdCount: selectedIds.length })}
+      </strong>
       <Select
-        label="Move to status"
+        label={t('tasks:taskBulkBar.moveStatus')}
         hideLabel
         size="sm"
         value=""
         disabled={ws.busy}
         onChange={(event) => void moveTo(event.target.value as PlanningWorkItemStatus)}
         options={[
-          { value: '', label: 'Move to…', disabled: true },
+          { value: '', label: t('tasks:taskBulkBar.move'), disabled: true },
           ...COLUMNS.map((column) => ({ value: column.status, label: column.label }))
         ]}
       />
       <Select
-        label="Set priority"
+        label={t('tasks:taskBulkBar.setPriority')}
         hideLabel
         size="sm"
         value=""
@@ -97,10 +100,13 @@ export function TaskBulkBar({
             .bulkUpdateWorkItems(selectedIds, { priority: event.target.value as PlanningPriority })
             .then(finish)
         }}
-        options={[{ value: '', label: 'Priority…', disabled: true }, ...PRIORITY_OPTIONS]}
+        options={[
+          { value: '', label: t('tasks:taskBulkBar.priority'), disabled: true },
+          ...PRIORITY_OPTIONS
+        ]}
       />
       <Select
-        label="Set milestone"
+        label={t('tasks:taskBulkBar.setMilestone')}
         hideLabel
         size="sm"
         value=""
@@ -112,13 +118,13 @@ export function TaskBulkBar({
             .then(finish)
         }}
         options={[
-          { value: '', label: 'Milestone…', disabled: true },
-          { value: 'none', label: 'No milestone' },
+          { value: '', label: t('tasks:taskBulkBar.milestone'), disabled: true },
+          { value: 'none', label: t('tasks:taskBulkBar.noMilestone') },
           ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
         ]}
       />
       <Select
-        label="Assign to"
+        label={t('tasks:taskBulkBar.assign')}
         hideLabel
         size="sm"
         value=""
@@ -130,8 +136,8 @@ export function TaskBulkBar({
             .then(finish)
         }}
         options={[
-          { value: '', label: 'Assign…', disabled: true },
-          { value: 'none', label: 'Unassigned' },
+          { value: '', label: t('tasks:taskBulkBar.assign2'), disabled: true },
+          { value: 'none', label: t('tasks:taskBulkBar.unassigned') },
           ...peopleOptions(people, [])
         ]}
       />
@@ -144,16 +150,16 @@ export function TaskBulkBar({
         aria-expanded={dueOpen}
         onClick={() => setDueOpen((open) => !open)}
       >
-        Due date…
+        {t('tasks:taskBulkBar.dueDate')}
       </Button>
       <Popover
         open={dueOpen}
         onClose={() => setDueOpen(false)}
         anchorRef={dueButtonRef}
-        label="Due date for the selected tasks"
+        label={t('tasks:taskBulkBar.dueDateSelectedTasks')}
         className="task-bulk-bar__popover"
       >
-        <DateField label="Due date" value={due} onChange={setDue} />
+        <DateField label={t('tasks:taskBulkBar.dueDate2')} value={due} onChange={setDue} />
         <div className="task-bulk-bar__popover-actions">
           <Button
             size="sm"
@@ -164,7 +170,7 @@ export function TaskBulkBar({
               void ws.bulkUpdateWorkItems(selectedIds, { targetDate: null }).then(finish)
             }}
           >
-            Clear due date
+            {t('tasks:taskBulkBar.clearDueDate')}
           </Button>
           <Button
             size="sm"
@@ -175,7 +181,7 @@ export function TaskBulkBar({
               void ws.bulkUpdateWorkItems(selectedIds, { targetDate: due }).then(finish)
             }}
           >
-            Set due date
+            {t('tasks:taskBulkBar.setDueDate')}
           </Button>
         </div>
       </Popover>
@@ -188,17 +194,17 @@ export function TaskBulkBar({
         aria-expanded={labelsOpen}
         onClick={() => setLabelsOpen((open) => !open)}
       >
-        Labels…
+        {t('tasks:taskBulkBar.labels')}
       </Button>
       <Popover
         open={labelsOpen}
         onClose={() => setLabelsOpen(false)}
         anchorRef={labelsButtonRef}
-        label="Labels for the selected tasks"
+        label={t('tasks:taskBulkBar.labelsSelectedTasks')}
         className="task-bulk-bar__popover"
       >
         <TextField
-          label="Label"
+          label={t('tasks:taskBulkBar.label')}
           value={label}
           onChange={(event) => setLabel(event.target.value)}
           onKeyDown={(event) => {
@@ -215,7 +221,7 @@ export function TaskBulkBar({
             disabled={!label.trim() || ws.busy}
             onClick={() => void applyLabel('remove')}
           >
-            Remove from selected
+            {t('tasks:taskBulkBar.removeSelected')}
           </Button>
           <Button
             size="sm"
@@ -223,7 +229,7 @@ export function TaskBulkBar({
             disabled={!label.trim() || ws.busy}
             onClick={() => void applyLabel('add')}
           >
-            Add to selected
+            {t('tasks:taskBulkBar.addSelected')}
           </Button>
         </div>
       </Popover>
@@ -233,14 +239,14 @@ export function TaskBulkBar({
           variant="secondary"
           icon={Bot}
           disabled={ws.busy}
-          title="Queue every selected Ready task for agents, dependencies first. A task that can't start yet waits in the queue and starts on its own."
+          title={t('tasks:taskBulkBar.queueEverySelectedReady')}
           onClick={() => {
             void ws.queueWorkItems(selectedIds).then((queued) => {
               if (queued) finish()
             })
           }}
         >
-          Queue {queueable.length} for agent
+          {t('tasks:taskBulkBar.queueAgent', { queueableCount: queueable.length })}
         </Button>
       )}
       <Button
@@ -252,10 +258,10 @@ export function TaskBulkBar({
           void ws.deleteWorkItems(selected).then(finish)
         }}
       >
-        Move to recycle bin
+        {t('tasks:taskBulkBar.moveRecycleBin')}
       </Button>
       <Button size="sm" variant="ghost" icon={X} onClick={onClear}>
-        Clear selection
+        {t('tasks:taskBulkBar.clearSelection')}
       </Button>
     </Toolbar>
   )

@@ -17,6 +17,7 @@ import { AIStorageService } from './ai-storage-service'
 import type { EventDatabase } from './event-database'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
+import { t } from '@shared/i18n'
 
 const EVIDENCE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 const MAX_FORWARD_ITEMS = 50
@@ -60,7 +61,8 @@ export class TaskReviewService {
     _trigger: 'manual' = 'manual'
   ): Promise<TaskReview> {
     const key = `${project.id}:${workItem.id}`
-    if (this.running.has(key)) throw new Error('A task review is already running for this task')
+    if (this.running.has(key))
+      throw new Error(t('errors:taskReviewService.taskReviewAlreadyRunning'))
     this.running.add(key)
     try {
       // The gate, before any evidence is read: a project kept out of AI is refused.
@@ -117,7 +119,7 @@ export class TaskReviewService {
     reviewId: string
   ): { review: TaskReview; createdWorkItem: PlanningWorkItem } {
     const review = this.requireReview(projectId, workItemId, reviewId)
-    if (!review.proposal) throw new Error('This review has no proposal to accept')
+    if (!review.proposal) throw new Error(t('errors:taskReviewService.reviewHasNoProposal'))
     if (review.status === 'accepted' && review.createdWorkItemId) {
       const existing = this.planningService.getWorkItem(review.createdWorkItemId)
       return { review, createdWorkItem: existing }
@@ -566,7 +568,7 @@ export class TaskReviewService {
       projectId,
       generatedAt,
       evidenceFingerprint,
-      diagnosis: 'Nexus could not generate a task review.',
+      diagnosis: t('errors:taskReviewService.nexusCouldNotGenerate'),
       proposal: null,
       downstreamEffects: [],
       status: 'open',

@@ -4,6 +4,7 @@ import { DEFAULT_AI_ACCESS } from '@shared/nexus-api'
 import { Button, Dialog, InlineAlert, SegmentedControl, TextArea, TextField } from '../../../ui'
 import '../../planning/planning-dialogs.css'
 import { ACCESS_OPTIONS, bareHttpUrl } from './libraryUi'
+import { t } from '@shared/i18n'
 
 interface LibraryLinkModalProps {
   projectId: string
@@ -32,7 +33,7 @@ export function LibraryLinkModal({
   const save = async () => {
     const clean = bareHttpUrl(url)
     if (!clean) {
-      setError('Enter an http or https URL.')
+      setError(t('library:libraryLinkModal.enterHttpHttpsUrl'))
       return
     }
     const fallbackTitle = (() => {
@@ -72,14 +73,18 @@ export function LibraryLinkModal({
       size="sm"
       onClose={onClose}
       canDismiss={!saving}
-      title={item ? 'Edit link' : 'Add link'}
+      title={item ? t('library:libraryLinkModal.editLink') : t('library:libraryLinkModal.addLink')}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('library:libraryLinkModal.cancel')}
           </Button>
           <Button type="submit" form={formId} variant="primary" loading={saving} disabled={saving}>
-            {saving ? 'Saving…' : item ? 'Save' : 'Add link'}
+            {saving
+              ? t('library:libraryLinkModal.saving')
+              : item
+                ? t('library:libraryLinkModal.save')
+                : t('library:libraryLinkModal.addLink')}
           </Button>
         </>
       }
@@ -93,32 +98,32 @@ export function LibraryLinkModal({
         }}
       >
         <TextField
-          label="URL"
+          label={t('library:libraryLinkModal.url')}
           type="url"
           value={url}
           autoFocus
-          placeholder="https://"
+          placeholder={t('library:libraryLinkModal.https')}
           onChange={(event) => setUrl(event.target.value)}
         />
         <TextField
-          label="Title"
+          label={t('library:libraryLinkModal.title')}
           value={title}
           maxLength={200}
-          placeholder="Defaults to the site name"
+          placeholder={t('library:libraryLinkModal.defaultsSiteName')}
           onChange={(event) => setTitle(event.target.value)}
         />
         <TextArea
-          label="Note"
+          label={t('library:libraryLinkModal.note')}
           rows={3}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
         <div className="nexus-library-field">
           <span className="nexus-library-field-label" aria-hidden="true">
-            Nexus AI access
+            {t('library:libraryLinkModal.nexusAiAccess')}
           </span>
           <SegmentedControl
-            label="Nexus AI access"
+            label={t('library:libraryLinkModal.nexusAiAccess')}
             size="sm"
             value={access}
             onChange={setAccess}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useUpdateState } from '../hooks/useUpdateState'
 import { settingsPath } from '../navigation/paths'
 import { useToast } from '../ui'
+import { t } from '@shared/i18n'
 
 /**
  * "Update ready. Restart to update" once per downloaded version (P10.1). The
@@ -21,15 +22,18 @@ export function useUpdateToast(): void {
     shown.current = state.version
     const agentsWorking = state.agentsRunning > 0
     toast({
-      title: 'Update ready. Restart to update',
+      title: t('navigation:useUpdateToast.updateReadyRestartUpdate'),
       body: agentsWorking
-        ? 'Agents are working. You can restart when they finish.'
-        : `Version ${state.version} installs when you restart.`,
+        ? t('navigation:useUpdateToast.agentsWorkingCanRestart')
+        : t('navigation:useUpdateToast.versionInstallsWhenRestart', { version: state.version }),
       tone: 'info',
       action: agentsWorking
-        ? { label: 'Restart options', onClick: () => navigate(settingsPath('about')) }
+        ? {
+            label: t('navigation:useUpdateToast.restartOptions'),
+            onClick: () => navigate(settingsPath('about'))
+          }
         : {
-            label: 'Restart now',
+            label: t('navigation:useUpdateToast.restartNow'),
             onClick: () => window.nexusAPI.restartToUpdate('now')
           }
     })

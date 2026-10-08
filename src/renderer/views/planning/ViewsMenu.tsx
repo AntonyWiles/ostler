@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import { Button, Dialog, InlineAlert, Menu, TextField, type MenuEntry } from '../../ui'
 import { Check, Layers, Pencil, Plus, RefreshCw, Trash2 } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 /**
  * The Views menu every task view's toolbar starts with (P5.7): the default
@@ -21,7 +22,7 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
       await action()
       return true
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'That did not work. Try again.')
+      setError(caught instanceof Error ? caught.message : t('tasks:viewsMenu.didNotWorkTry'))
       return false
     }
   }
@@ -44,10 +45,10 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
   const items: MenuEntry[] = [
     {
       type: 'group',
-      label: 'Views',
+      label: t('tasks:viewsMenu.views'),
       items: [
         {
-          label: 'Default view',
+          label: t('tasks:viewsMenu.defaultView'),
           icon: active === null ? Check : undefined,
           onSelect: () => view.selectView(null)
         },
@@ -59,11 +60,11 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
       ]
     },
     { type: 'separator' },
-    { label: 'Save view…', icon: Plus, onSelect: () => open('save') },
+    { label: t('tasks:viewsMenu.saveView2'), icon: Plus, onSelect: () => open('save') },
     ...(active && view.isChanged
       ? [
           {
-            label: `Update "${active.name}"`,
+            label: t('tasks:viewsMenu.update', { activeName: active.name }),
             icon: RefreshCw,
             onSelect: () => void run(view.updateActive)
           }
@@ -71,9 +72,9 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
       : []),
     ...(active
       ? [
-          { label: 'Rename…', icon: Pencil, onSelect: () => open('rename') },
+          { label: t('tasks:viewsMenu.rename'), icon: Pencil, onSelect: () => open('rename') },
           {
-            label: `Delete "${active.name}"`,
+            label: t('tasks:viewsMenu.delete', { activeName: active.name }),
             icon: Trash2,
             tone: 'danger' as const,
             onSelect: () => void run(() => view.remove(active.id))
@@ -81,18 +82,18 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
         ]
       : []),
     {
-      label: 'Set as default for this project',
+      label: t('tasks:viewsMenu.setDefaultProject'),
       icon: Check,
-      hint: 'Open this view with what is showing now',
+      hint: t('tasks:viewsMenu.openViewWhatShowing'),
       onSelect: () => void run(view.setAsDefault)
     }
   ]
 
-  const label = active ? active.name : 'Default view'
+  const label = active ? active.name : t('tasks:viewsMenu.defaultView')
   return (
     <>
       <Menu
-        label="Views"
+        label={t('tasks:viewsMenu.views')}
         items={items}
         renderTrigger={(trigger) => (
           <Button
@@ -100,11 +101,14 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
             size="sm"
             variant="ghost"
             icon={Layers}
-            aria-label={`Views: ${label}${view.isChanged ? ', changed' : ''}`}
+            aria-label={
+              view.isChanged
+                ? t('tasks:viewsMenu.ariaChanged', { label })
+                : t('tasks:viewsMenu.aria', { label })
+            }
             className="task-toolbar__views"
           >
-            {label}
-            {view.isChanged ? ' (changed)' : ''}
+            {view.isChanged ? t('tasks:viewsMenu.labelChanged', { label }) : label}
           </Button>
         )}
       />
@@ -117,14 +121,16 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
         open={naming !== null}
         onClose={() => setNaming(null)}
         size="sm"
-        title={naming === 'rename' ? 'Rename view' : 'Save view'}
+        title={
+          naming === 'rename' ? t('tasks:viewsMenu.renameView') : t('tasks:viewsMenu.saveView')
+        }
         footer={
           <>
             <Button variant="secondary" onClick={() => setNaming(null)}>
-              Cancel
+              {t('tasks:viewsMenu.cancel')}
             </Button>
             <Button variant="primary" disabled={!name.trim()} onClick={() => void submit()}>
-              {naming === 'rename' ? 'Rename' : 'Save'}
+              {naming === 'rename' ? t('tasks:viewsMenu.rename2') : t('tasks:viewsMenu.save')}
             </Button>
           </>
         }
@@ -136,16 +142,12 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
           }}
         >
           <TextField
-            label="Name"
+            label={t('tasks:viewsMenu.name')}
             data-autofocus
             maxLength={80}
             value={name}
             error={error ?? undefined}
-            hint={
-              naming === 'save'
-                ? 'Saves the filter, search and view options showing now.'
-                : undefined
-            }
+            hint={naming === 'save' ? t('tasks:viewsMenu.savesFilterSearchView') : undefined}
             onChange={(event) => setName(event.target.value)}
           />
         </form>

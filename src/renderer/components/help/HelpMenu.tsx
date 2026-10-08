@@ -2,6 +2,7 @@ import { useOptionalHelp } from '../../help/HelpProvider'
 import { shortcut } from '../../navigation/shortcuts'
 import { Menu, Tooltip } from '../../ui'
 import { BookOpen, Bug, CircleHelp, Copy, Gift, Icon, Info, Keyboard } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 /**
  * The Help button at the bottom of the sidebar (P8.1): the user guide, the
@@ -13,38 +14,48 @@ export function HelpMenu({ collapsed }: { collapsed: boolean }) {
   if (!help) return null
   return (
     <Menu
-      label="Help"
+      label={t('navigation:helpMenu.help')}
       placement="top-start"
       items={[
-        { label: 'User guide', icon: BookOpen, onSelect: () => help.openGuide() },
         {
-          label: 'Keyboard shortcuts',
+          label: t('navigation:helpMenu.userGuide'),
+          icon: BookOpen,
+          onSelect: () => help.openGuide()
+        },
+        {
+          label: t('navigation:helpMenu.keyboardShortcuts'),
           icon: Keyboard,
           shortcut: shortcut('shortcut-help').keys,
           onSelect: help.showShortcuts
         },
-        { label: "What's new", icon: Gift, onSelect: help.showWhatsNew },
+        { label: t('navigation:helpMenu.whatSNew'), icon: Gift, onSelect: help.showWhatsNew },
         { type: 'separator' },
         {
-          label: 'Report a problem…',
+          label: t('navigation:helpMenu.reportProblem'),
           icon: Bug,
-          hint: 'Opens the issue page in your browser and copies diagnostics for you to paste if you want to',
+          hint: t('navigation:helpMenu.opensIssuePageBrowser'),
           onSelect: () => void help.reportProblem()
         },
-        { label: 'Copy diagnostics', icon: Copy, onSelect: () => void help.copyDiagnostics() },
+        {
+          label: t('navigation:helpMenu.copyDiagnostics'),
+          icon: Copy,
+          onSelect: () => void help.copyDiagnostics()
+        },
         { type: 'separator' },
-        { label: 'About', icon: Info, onSelect: help.openAbout }
+        { label: t('navigation:helpMenu.about'), icon: Info, onSelect: help.openAbout }
       ]}
       renderTrigger={(trigger) => (
-        <Tooltip content={collapsed ? 'Help' : null} placement="right-start">
+        <Tooltip content={collapsed ? t('navigation:helpMenu.help') : null} placement="right-start">
           <button
             {...trigger}
             type="button"
             className="nexus-sidebar-link nexus-sidebar-help"
-            aria-label={collapsed ? 'Help' : undefined}
+            aria-label={collapsed ? t('navigation:helpMenu.help') : undefined}
           >
             <Icon icon={CircleHelp} />
-            {!collapsed && <span className="nexus-sidebar-label">Help</span>}
+            {!collapsed && (
+              <span className="nexus-sidebar-label">{t('navigation:helpMenu.help')}</span>
+            )}
           </button>
         </Tooltip>
       )}

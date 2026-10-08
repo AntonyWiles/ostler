@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { projectFolder } from '@shared/project-folder'
-import { BRAND } from '@shared/brand'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import { CodePanel } from '../project-detail/CodePanel'
 import type { CodeWorkspaceRoot } from '../project-detail/types'
 import '../ProjectDetailView.css'
+import { t } from '@shared/i18n'
 
-const RECONCILIATION_LABEL = 'Human/control reconciliation'
+/** The reconciliation copy's name in the folder list (P11.1: read when shown). */
+const reconciliationLabel = () => t('projects:filesTab.reconciliation')
 
 /**
  * Files: the file browser, editor and command runner across the project's
@@ -48,7 +49,7 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
       if (!active || !result.ok) return
       setReconciliationRoot(
         result.value.active && result.value.worktreePath
-          ? { label: RECONCILIATION_LABEL, path: result.value.worktreePath }
+          ? { label: reconciliationLabel(), path: result.value.worktreePath }
           : null
       )
     })
@@ -65,19 +66,22 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
     // control before the user has finished resolving it.
     if (reconciliationRoot) {
       list.push(reconciliationRoot)
-    } else if (selectedRoot?.label === RECONCILIATION_LABEL) {
+    } else if (selectedRoot?.label === reconciliationLabel()) {
       list.push(selectedRoot)
     }
     if (workspaceComparison?.controlPath) {
       list.push({
-        label: `${BRAND.name} copy of your project (default)`,
+        label: t('projects:filesTab.copyProjectDefault'),
         path: workspaceComparison.controlPath
       })
     }
     for (const session of harnessState?.activeSessions ?? []) {
       if (session.workspace?.worktreePath) {
         list.push({
-          label: `Agent: ${session.title} (${session.workspace.slotId})`,
+          label: t('projects:filesTab.agent', {
+            sessionTitle: session.title,
+            slotId: session.workspace.slotId
+          }),
           path: session.workspace.worktreePath
         })
       }
@@ -85,13 +89,20 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
     for (const session of harnessState?.reviewSessions ?? []) {
       if (session.workspace?.worktreePath) {
         list.push({
-          label: `Agent: ${session.title} (${session.workspace.slotId} · in review)`,
+          label: t('projects:filesTab.agentReview', {
+            sessionTitle: session.title,
+            slotId: session.workspace.slotId
+          }),
           path: session.workspace.worktreePath
         })
       }
     }
     const folder = projectFolder(project)
-    if (folder) list.push({ label: `Your folder: ${project.name}`, path: folder })
+    if (folder)
+      list.push({
+        label: t('projects:filesTab.folder', { projectName: project.name }),
+        path: folder
+      })
     return list
   }, [
     selectedRoot,
@@ -104,7 +115,7 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
 
   const exitReconciliation = useCallback(() => {
     setReconciliationRoot(null)
-    setSelectedRoot((root) => (root?.label === RECONCILIATION_LABEL ? null : root))
+    setSelectedRoot((root) => (root?.label === reconciliationLabel() ? null : root))
   }, [])
 
   return (

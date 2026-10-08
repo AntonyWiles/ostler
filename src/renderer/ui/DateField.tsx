@@ -6,6 +6,7 @@ import { CalendarDays, Icon } from './icons'
 import { addDays, daysFromToday, relativeDateText, toIsoDate } from './date-text'
 import { cx } from './cx'
 import './DateField.css'
+import { t } from '@shared/i18n'
 
 export interface DateFieldProps extends FieldChromeProps {
   /** `YYYY-MM-DD`, or "" for no date. */
@@ -78,8 +79,8 @@ export function DateField({
             ref={buttonRef}
             type="button"
             className="ui-date-field__picker"
-            aria-label="Quick dates"
-            title="Quick dates"
+            aria-label={t('common:dateField.quickDates')}
+            title={t('common:dateField.quickDates')}
             aria-haspopup="dialog"
             aria-expanded={open}
             disabled={disabled}
@@ -98,21 +99,21 @@ export function DateField({
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        label="Quick dates"
+        label={t('common:dateField.quickDates')}
         placement="bottom-end"
       >
         <div className="ui-date-field__quick">
           <Button size="sm" variant="ghost" onClick={() => pick(toIsoDate(today))}>
-            Today
+            {t('common:dateField.today')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => pick(toIsoDate(addDays(today, 1)))}>
-            Tomorrow
+            {t('common:dateField.tomorrow')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => pick(toIsoDate(addDays(today, 7)))}>
-            Next week
+            {t('common:dateField.nextWeek')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => pick('')} disabled={!value}>
-            Clear
+            {t('common:dateField.clear')}
           </Button>
         </div>
       </Popover>

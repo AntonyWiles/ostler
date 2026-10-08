@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { GUIDE_PAGES, findGuidePage } from '../../help/guide'
 import { GuideMarkdown } from '../../help/GuideMarkdown'
 import { helpPath } from '../../navigation/paths'
 import { EmptyState, SearchField } from '../../ui'
 import { BookOpen } from '../../ui/icons'
 import './HelpView.css'
+import { t } from '@shared/i18n'
 
 /** How many times `query` appears in `text`, ignoring case. */
 function countMatches(text: string, query: string): number {
@@ -57,11 +56,11 @@ export function HelpView() {
 
   return (
     <div className="nexus-help">
-      <nav className="nexus-help-nav" aria-label="User guide pages">
-        <h1 className="nexus-help-nav-title">User guide</h1>
+      <nav className="nexus-help-nav" aria-label={t('help:helpView.userGuidePages')}>
+        <h1 className="nexus-help-nav-title">{t('help:helpView.userGuide')}</h1>
         <SearchField
-          label="Search the guide"
-          placeholder="Search the guide"
+          label={t('help:helpView.searchGuide')}
+          placeholder={t('help:helpView.searchGuide')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           slashShortcut
@@ -69,8 +68,8 @@ export function HelpView() {
         {searching && (
           <p className="nexus-help-nav-status" role="status">
             {listed.length === 0
-              ? 'No page mentions that.'
-              : `Found on ${plural(listed.length, 'page')}.`}
+              ? t('help:helpView.noPageMentions')
+              : t('help:helpView.foundPages', { count: listed.length })}
           </p>
         )}
         <ul>
@@ -85,7 +84,7 @@ export function HelpView() {
                 {searching && (
                   <span
                     className="nexus-help-nav-count"
-                    aria-label={plural(count, 'match', 'matches')}
+                    aria-label={t('help:helpView.matches', { count })}
                   >
                     {count}
                   </span>
@@ -102,8 +101,8 @@ export function HelpView() {
         {searching && (
           <p className="nexus-help-page-status" role="status">
             {here === 0
-              ? 'Not on this page.'
-              : `${plural(here, 'match', 'matches')} on this page, highlighted.`}
+              ? t('help:helpView.notPage')
+              : t('help:helpView.matchesPageHighlighted', { count: here })}
           </p>
         )}
         <div className="nexus-help-markdown">
@@ -118,8 +117,8 @@ function NoGuide() {
   return (
     <EmptyState
       icon={BookOpen}
-      title="The user guide isn't in this build"
-      description={`Read it online in the ${BRAND.name} repository, in the docs/user-guide folder.`}
+      title={t('help:helpView.userGuideIsntBuild')}
+      description={t('help:helpView.readOnlineRepositoryDocs')}
     />
   )
 }

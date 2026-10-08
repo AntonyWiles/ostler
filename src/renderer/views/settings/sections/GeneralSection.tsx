@@ -5,13 +5,15 @@ import type {
   ThemeSetting
 } from '@shared/nexus-api'
 import { useState, type KeyboardEvent } from 'react'
-import { BRAND } from '@shared/brand'
 import { isValidHotkey } from '@shared/nexus-api'
-import { Radio, RadioGroup, Switch, TextField } from '../../../ui'
+import { Radio, RadioGroup, Select, Switch, TextField } from '../../../ui'
 import { useFeatures } from '../../../navigation/features'
 import { accentTokens } from '../../../ui/theme/accent'
 import { useAppearance } from '../../../ui/theme/ThemeProvider'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { languageName, t } from '@shared/i18n'
+import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
+import { useLocale } from '../../../i18n/LocaleProvider'
 
 interface Choice<T extends string> {
   value: T
@@ -19,24 +21,69 @@ interface Choice<T extends string> {
 }
 
 const THEME_CHOICES: Choice<ThemeSetting>[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' }
+  {
+    value: 'system',
+    get label() {
+      return t('settings:general.system')
+    }
+  },
+  {
+    value: 'light',
+    get label() {
+      return t('settings:general.light')
+    }
+  },
+  {
+    value: 'dark',
+    get label() {
+      return t('settings:general.dark')
+    }
+  }
 ]
 
 const DENSITY_CHOICES: Choice<DensitySetting>[] = [
-  { value: 'comfortable', label: 'Comfortable' },
-  { value: 'compact', label: 'Compact' }
+  {
+    value: 'comfortable',
+    get label() {
+      return t('settings:general.comfortable')
+    }
+  },
+  {
+    value: 'compact',
+    get label() {
+      return t('settings:general.compact')
+    }
+  }
 ]
 
 const ACCENT_CHOICES: Choice<AccentSetting>[] = [
-  { value: 'nexus', label: `${BRAND.name} blue` },
-  { value: 'windows', label: 'Windows accent colour' }
+  {
+    value: 'nexus',
+    get label() {
+      return t('settings:general.blue')
+    }
+  },
+  {
+    value: 'windows',
+    get label() {
+      return t('settings:general.windowsAccentColour')
+    }
+  }
 ]
 
 const START_CHOICES: Choice<StartPageSetting>[] = [
-  { value: 'home', label: 'Home' },
-  { value: 'lastProject', label: 'The project you had open last' }
+  {
+    value: 'home',
+    get label() {
+      return t('settings:general.home')
+    }
+  },
+  {
+    value: 'lastProject',
+    get label() {
+      return t('settings:general.projectHadOpenLast')
+    }
+  }
 ]
 
 function ChoiceGroup<T extends string>({
@@ -110,7 +157,7 @@ function HotkeyField({
     const accelerator = parts.join('+')
     setDraft(accelerator)
     if (!isValidHotkey(accelerator)) {
-      setError('Use Ctrl or Alt with a letter, a number or a function key.')
+      setError(t('settings:general.useCtrlAltLetter'))
       return
     }
     setError(null)
@@ -119,8 +166,8 @@ function HotkeyField({
   }
   return (
     <TextField
-      label="Quick add key"
-      hint="Select the box and press the keys you want, such as Ctrl+Alt+N."
+      label={t('settings:general.quickAddKey')}
+      hint={t('settings:general.selectBoxPressKeys')}
       value={draft ?? value}
       error={error ?? undefined}
       disabled={disabled}
@@ -140,32 +187,36 @@ function WindowsGroup() {
   const features = useFeatures()
   const desktop = config.desktop
   return (
-    <SettingsGroup title="Windows">
+    <SettingsGroup title={t('settings:general.windows')}>
       <Switch
-        label="Use the standard Windows title bar"
-        hint={`Shows Windows' own title bar and menu bar instead of ${BRAND.name}'s. Applies the next time ${BRAND.name} starts.`}
+        label={t('settings:general.useStandardWindowsTitle')}
+        hint={t('settings:general.showsWindowsOwnTitle')}
         checked={desktop.nativeTitleBar}
         onChange={(event) => void saveConfig({ desktop: { nativeTitleBar: event.target.checked } })}
       />
       <Switch
-        label={`Keep ${BRAND.name} running in the background, for reminders${features.agents ? ' and agents' : ''}`}
-        hint={`Closing the window hides ${BRAND.name} in the notification area. To quit, use its icon there or File › Exit.`}
+        label={
+          features.agents
+            ? t('settings:general.backgroundModeWithAgents')
+            : t('settings:general.backgroundMode')
+        }
+        hint={t('settings:general.closingWindowHidesNotification')}
         checked={desktop.backgroundMode}
         onChange={(event) => void saveConfig({ desktop: { backgroundMode: event.target.checked } })}
       />
       <Switch
-        label={`Start ${BRAND.name} when I sign in`}
+        label={t('settings:general.startWhenISign')}
         hint={
           desktop.backgroundMode
-            ? `${BRAND.name} starts in the notification area, without opening its window.`
-            : `${BRAND.name} opens its window when you sign in to Windows.`
+            ? t('settings:general.startsNotificationAreaWithout')
+            : t('settings:general.opensWindowWhenSign')
         }
         checked={desktop.startAtLogin}
         onChange={(event) => void saveConfig({ desktop: { startAtLogin: event.target.checked } })}
       />
       <Switch
-        label="Quick add from anywhere"
-        hint={`A key that opens Quick add from any app, while ${BRAND.name} is running.`}
+        label={t('settings:general.quickAddAnywhere')}
+        hint={t('settings:general.keyOpensQuickAdd')}
         checked={desktop.quickAddHotkeyEnabled}
         onChange={(event) =>
           void saveConfig({ desktop: { quickAddHotkeyEnabled: event.target.checked } })
@@ -176,6 +227,33 @@ function WindowsGroup() {
         disabled={!desktop.quickAddHotkeyEnabled}
         onCommit={(quickAddHotkey) => void saveConfig({ desktop: { quickAddHotkey } })}
       />
+    </SettingsGroup>
+  )
+}
+
+/**
+ * Settings › General › Language (P11.1): "Match Windows" or a bundled
+ * language, each in its own name. Main applies it at once, so the app re-renders
+ * and the menus and tray rebuild without a restart.
+ */
+function LanguageGroup() {
+  const { config, saveConfig } = useSettings()
+  const { languages } = useLocale()
+  const options = [
+    { value: LANGUAGE_SYSTEM, label: t('settings:general.language.matchWindows') },
+    ...languages.map((language) => ({ value: language, label: languageName(language) }))
+  ]
+  return (
+    <SettingsGroup title={t('settings:general.language.title')}>
+      <div className="nexus-settings-row">
+        <Select
+          label={t('settings:general.language.label')}
+          hint={t('settings:general.language.hint')}
+          options={options}
+          value={config.ui.language}
+          onChange={(event) => void saveConfig({ ui: { language: event.target.value } })}
+        />
+      </div>
     </SettingsGroup>
   )
 }
@@ -194,30 +272,30 @@ export function GeneralSection() {
 
   return (
     <>
-      <SettingsGroup title="Appearance">
+      <SettingsGroup title={t('settings:general.appearance')}>
         <ChoiceGroup
           name="theme"
-          legend="Theme"
-          hint="System follows Windows' light or dark mode."
+          legend={t('settings:general.theme')}
+          hint={t('settings:general.systemFollowsWindowsLight')}
           choices={THEME_CHOICES}
           value={theme}
           onChange={(value) => void saveAppearance({ theme: value })}
         />
         <ChoiceGroup
           name="density"
-          legend="Density"
-          hint="Compact makes text and controls smaller so more fits on screen."
+          legend={t('settings:general.density')}
+          hint={t('settings:general.compactMakesTextControls')}
           choices={DENSITY_CHOICES}
           value={density}
           onChange={(value) => void saveAppearance({ density: value })}
         />
         <ChoiceGroup
           name="accent"
-          legend="Accent colour"
+          legend={t('settings:general.accentColour')}
           hint={
             windowsAccentUnusable
-              ? `Your Windows accent colour can't be made readable with white text, so ${BRAND.name} blue is used.`
-              : 'The Windows accent colour is darkened or lightened where needed so text on it stays readable.'
+              ? t('settings:general.windowsAccentColourCan')
+              : t('settings:general.windowsAccentColourDarkened')
           }
           choices={ACCENT_CHOICES}
           value={accent}
@@ -225,11 +303,13 @@ export function GeneralSection() {
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Start-up">
+      <LanguageGroup />
+
+      <SettingsGroup title={t('settings:general.startUp')}>
         <ChoiceGroup
           name="start-page"
-          legend={`When ${BRAND.name} starts, open`}
-          hint="An archived or removed project opens Home instead."
+          legend={t('settings:general.whenStartsOpen')}
+          hint={t('settings:general.archivedRemovedProjectOpens')}
           choices={START_CHOICES}
           value={config.ui.startPage}
           onChange={(startPage) => void saveConfig({ ui: { startPage } })}

@@ -1,4 +1,3 @@
-import { plural } from '@shared/plural'
 import type {
   HarnessProjectState,
   PlanningAggregateMetrics,
@@ -6,6 +5,7 @@ import type {
   PlanningReadinessReport,
   PlanningWorkItem
 } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 export interface PortfolioProjectInput {
   projectId: string
@@ -57,8 +57,8 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
   if (!active && input.workItems.some((item) => item.status !== 'done')) {
     risks.push({
       code: 'no-active-work',
-      label: 'Nothing in progress',
-      evidence: 'There are unfinished tasks, but none is Ready or In progress.'
+      label: t('tasks:portfolioAggregation.nothingProgress'),
+      evidence: t('tasks:portfolioAggregation.thereUnfinishedTasksBut')
     })
   }
   const overdue = input.milestones.filter(
@@ -71,8 +71,8 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
   if (overdue.length)
     risks.push({
       code: 'overdue-milestones',
-      label: 'Overdue milestones',
-      evidence: `${plural(overdue.length, 'milestone')} ${overdue.length === 1 ? 'is' : 'are'} past ${overdue.length === 1 ? 'its' : 'their'} due date.`
+      label: t('tasks:portfolioAggregation.overdueMilestones'),
+      evidence: t('tasks:portfolioAggregation.milestonesPastTheirDue', { count: overdue.length })
     })
   const staleReview = input.workItems.filter(
     (item) => item.status === 'review' && now - item.updatedAt >= 7 * 86_400_000
@@ -80,8 +80,8 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
   if (staleReview.length)
     risks.push({
       code: 'stale-review-backlog',
-      label: 'Tasks waiting long for review',
-      evidence: `${plural(staleReview.length, 'task')} in review ${staleReview.length === 1 ? 'has' : 'have'} been waiting at least seven days.`
+      label: t('tasks:portfolioAggregation.tasksWaitingLongReview'),
+      evidence: t('tasks:portfolioAggregation.tasksReviewHaveBeen', { count: staleReview.length })
     })
   return risks
 }

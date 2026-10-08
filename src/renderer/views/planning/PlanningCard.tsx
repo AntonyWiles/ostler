@@ -8,7 +8,6 @@ import { cardDateRangeTitle, cardDue } from './card-due'
 import { usePeople } from '../../context/PeopleContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
-import { plural } from '@shared/plural'
 import {
   Badge,
   Button,
@@ -39,11 +38,28 @@ import {
 } from '../../ui/icons'
 import { cardPropsEqual } from './card-memo'
 import './PlanningCard.css'
+import { t } from '@shared/i18n'
+import { formatDateTime, formatList } from '@shared/format'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
-  queued: { word: 'Queued', tone: 'neutral' },
-  running: { word: 'Running', tone: 'info' },
-  review: { word: 'Needs review', tone: 'warning' }
+  queued: {
+    get word() {
+      return t('tasks:planningCard.queued')
+    },
+    tone: 'neutral'
+  },
+  running: {
+    get word() {
+      return t('tasks:planningCard.running')
+    },
+    tone: 'info'
+  },
+  review: {
+    get word() {
+      return t('tasks:planningCard.needsReview')
+    },
+    tone: 'warning'
+  }
 }
 
 const MAX_LABELS = 3
@@ -136,21 +152,23 @@ export function PlanningCard({
       return {
         note:
           waiting.length > 0
-            ? `Finished. Your decision releases ${waiting.length} waiting task${waiting.length === 1 ? '' : 's'}.`
-            : 'Finished. Waiting on your accept or discard.',
-        label: 'Review changes',
+            ? t('tasks:planningCard.finishedDecisionReleasesWaiting', { count: waiting.length })
+            : t('tasks:planningCard.finishedWaitingAcceptDiscard'),
+        label: t('tasks:planningCard.reviewChanges'),
         title:
           waiting.length > 0
-            ? `Accept or discard this agent run. Waiting on it: ${waiting.map((task) => task.title).join(', ')}`
-            : 'Accept or discard the changes from this finished agent run',
+            ? t('tasks:planningCard.acceptDiscardWaitingOnIt', {
+                tasks: formatList(waiting.map((task) => task.title))
+              })
+            : t('tasks:planningCard.acceptDiscardChangesFinished'),
         run: () => ws.setReviewSessionId(reviewSession.id)
       }
     }
     if (agentSession?.blocked) {
       return {
-        note: 'The agent asked a question.',
-        label: 'See what it needs',
-        title: 'Open the agent run to see what it is waiting for',
+        note: t('tasks:planningCard.agentAskedQuestion'),
+        label: t('tasks:planningCard.seeWhatNeeds'),
+        title: t('tasks:planningCard.openAgentRunSee'),
         run: () => ws.setTranscriptSessionId(agentSession.id)
       }
     }
@@ -158,9 +176,15 @@ export function PlanningCard({
     if (inReview.length > 0) {
       const first = inReview[0]
       return {
-        note: `Waiting on your review of “${first.title}”${inReview.length > 1 ? ` and ${inReview.length - 1} more` : ''}.`,
-        label: 'Review changes',
-        title: `"${first.title}" is finished and waiting on an accept or discard. Deciding it releases this task.`,
+        note:
+          inReview.length > 1
+            ? t('tasks:planningCard.waitingOnReviewAndMore', {
+                title: first.title,
+                count: inReview.length - 1
+              })
+            : t('tasks:planningCard.waitingOnReview', { title: first.title }),
+        label: t('tasks:planningCard.reviewChanges'),
+        title: t('tasks:planningCard.finishedWaitingAcceptDiscard2', { firstTitle: first.title }),
         run: () => {
           const session = ws.reviewSessionForItem(first)
           if (session) ws.setReviewSessionId(session.id)
@@ -174,14 +198,11 @@ export function PlanningCard({
   const pillTitle = (() => {
     if (!pill) return undefined
     const parts = [ws.executionLabel(item) ?? PILLS[pill].word]
-    if (held) parts.push('Drag it back to Ready to release it.')
-    if (queueWait > 0)
-      parts.push(
-        `Starts on its own once ${queueWait} task${queueWait === 1 ? '' : 's'} it depends on are done.`
-      )
-    if (queuePosition === 0) parts.push('Next in the queue.')
-    if (queuePosition > 0) parts.push(`${queuePosition} ahead in the queue.`)
-    if (agentSession && !agentSession.blocked) parts.push('Open its menu to watch the run.')
+    if (held) parts.push(t('tasks:planningCard.dragBackReadyRelease'))
+    if (queueWait > 0) parts.push(t('tasks:planningCard.startsOwnOnceTasks', { count: queueWait }))
+    if (queuePosition === 0) parts.push(t('tasks:planningCard.nextQueue'))
+    if (queuePosition > 0) parts.push(t('tasks:planningCard.aheadQueue', { queuePosition }))
+    if (agentSession && !agentSession.blocked) parts.push(t('tasks:planningCard.openMenuWatchRun'))
     return parts.join(' ')
   })()
 
@@ -202,10 +223,16 @@ export function PlanningCard({
     .join(' ')
 
   const age = formatTimeInColumn(changedAt, now)
-  const ageTitle = `In this column ${age === 'now' ? 'since just now' : `for ${age}`}: status changed ${new Date(changedAt).toLocaleString()}`
+  const ageTitle =
+    age === 'now'
+      ? t('tasks:planningCard.inColumnSinceNow', { changed: formatDateTime(changedAt) })
+      : t('tasks:planningCard.inColumnFor', { age, changed: formatDateTime(changedAt) })
 
   return (
-    <ContextMenu label={`Actions for ${item.title}`} items={menuItems}>
+    <ContextMenu
+      label={t('tasks:planningCard.actions', { itemTitle: item.title })}
+      items={menuItems}
+    >
       <article
         ref={cardRef}
         className={className}
@@ -237,7 +264,7 @@ export function PlanningCard({
           {onToggle && (
             <Checkbox
               label={null}
-              aria-label={`Select ${item.title}`}
+              aria-label={t('tasks:planningCard.select', { itemTitle: item.title })}
               className="task-card__select"
               checked={selected}
               onChange={(event) => onToggle(event.target.checked)}
@@ -248,19 +275,19 @@ export function PlanningCard({
           </h3>
           <div className="task-card__actions">
             <IconButton
-              label={`Open ${item.title}`}
+              label={t('tasks:planningCard.open', { itemTitle: item.title })}
               icon={PanelRightOpen}
               size="sm"
               onClick={() => ws.openWorkItem(item)}
             />
             <Menu
-              label={`More actions for ${item.title}`}
+              label={t('tasks:planningCard.moreActions', { itemTitle: item.title })}
               items={menuItems}
               placement="bottom-end"
               renderTrigger={(trigger) => (
                 <IconButton
                   {...trigger}
-                  label={`More actions for ${item.title}`}
+                  label={t('tasks:planningCard.moreActions', { itemTitle: item.title })}
                   icon={Ellipsis}
                   size="sm"
                 />
@@ -276,7 +303,9 @@ export function PlanningCard({
               {/* Overdue has its own icon, not only its colour (P9.2, WCAG 1.4.1). */}
               <Icon icon={due.tone === 'overdue' ? CalendarX2 : CalendarDays} />
               {due.text}
-              {due.tone === 'overdue' && <VisuallyHidden> (overdue)</VisuallyHidden>}
+              {due.tone === 'overdue' && (
+                <VisuallyHidden> {t('tasks:planningCard.overdue')}</VisuallyHidden>
+              )}
             </span>
           )}
           {!due && rangeTitle && (
@@ -285,29 +314,35 @@ export function PlanningCard({
             </span>
           )}
           {assignee && (
-            <span className="task-card__assignee" title={`Assigned to ${assignee.name}`}>
+            <span
+              className="task-card__assignee"
+              title={t('tasks:planningCard.assigned', { assigneeName: assignee.name })}
+            >
               <PersonAvatar person={assignee} />
             </span>
           )}
           {checklistTotal > 0 && (
             <span
               className={`task-card__checklist${checklistDone === checklistTotal ? ' is-complete' : ''}`}
-              title={`Checklist: ${checklistDone} of ${checklistTotal} done`}
+              title={t('tasks:planningCard.checklistDone', { checklistDone, checklistTotal })}
             >
               <Icon icon={ListChecks} />
               {checklistDone}/{checklistTotal}
-              <VisuallyHidden> checklist items done</VisuallyHidden>
+              <VisuallyHidden> {t('tasks:planningCard.checklistItemsDone')}</VisuallyHidden>
             </span>
           )}
           {commentCount > 0 && (
-            <span title={plural(commentCount, 'comment')}>
+            <span title={t('tasks:planningCard.comments', { count: commentCount })}>
               <Icon icon={MessageSquare} />
               {commentCount}
-              <VisuallyHidden> {commentCount === 1 ? 'comment' : 'comments'}</VisuallyHidden>
+              <VisuallyHidden>
+                {' '}
+                {t('tasks:planningCard.commentsWord', { count: commentCount })}
+              </VisuallyHidden>
             </span>
           )}
           {subtaskCount > 0 && (
-            <span title={`${subtaskCount} subtask${subtaskCount === 1 ? '' : 's'}`}>
+            <span title={t('tasks:planningCard.subtasks', { count: subtaskCount })}>
               <Icon icon={ListTree} />
               {subtaskCount}
             </span>
@@ -317,42 +352,47 @@ export function PlanningCard({
           {unmet.length > 0 && (
             <span
               className="task-card__waiting"
-              title={`Waiting on: ${unmet.map((dependency) => dependency.title).join(', ')}`}
+              title={t('tasks:planningCard.waitingOnList', {
+                tasks: formatList(unmet.map((dependency) => dependency.title))
+              })}
             >
               <Icon icon={Link2} />
-              Waiting on {unmet.length}
+              {t('tasks:planningCard.waiting', { unmetCount: unmet.length })}
             </span>
           )}
           {attachedCount > 0 && (
-            <span title={`${attachedCount} Library item${attachedCount === 1 ? '' : 's'} attached`}>
-              <Icon icon={Paperclip} label="Attachments" />
+            <span title={t('tasks:planningCard.libraryItemsAttached', { count: attachedCount })}>
+              <Icon icon={Paperclip} label={t('tasks:planningCard.attachments')} />
               {attachedCount}
             </span>
           )}
           {sourceChanged && (
             <span
               className="task-card__warn"
-              title="A Library source changed since this task was written. Open it to re-draft."
+              title={t('tasks:planningCard.librarySourceChangedSince')}
             >
-              <Icon icon={FileDiff} label="Source changed" />
+              <Icon icon={FileDiff} label={t('tasks:planningCard.sourceChanged')} />
             </span>
           )}
           {blockerCount > 0 && (
             <span
               className="task-card__danger"
-              title={`${blockerCount} open blocker${blockerCount === 1 ? '' : 's'} reported against this task`}
+              title={t('tasks:planningCard.openBlockersReportedAgainst', { count: blockerCount })}
             >
               <Icon icon={Ban} />
-              {blockerCount} blocker{blockerCount === 1 ? '' : 's'}
+              {t('tasks:planningCard.blockers', { count: blockerCount })}
             </span>
           )}
           {rejections.length > 0 && (
             <span
               className="task-card__warn"
-              title={`Rejected ${rejections.length === 1 ? 'once' : `${rejections.length} times`}: “${rejections[rejections.length - 1].reason}”`}
+              title={t('tasks:planningCard.rejectedTimes', {
+                count: rejections.length,
+                reason: rejections[rejections.length - 1].reason
+              })}
             >
               <Icon icon={Undo2} />
-              Rejected
+              {t('tasks:planningCard.rejected')}
             </span>
           )}
           <span className={`task-card__age${aged ? ' is-aged' : ''}`} title={ageTitle}>

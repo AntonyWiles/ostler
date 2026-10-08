@@ -3,6 +3,7 @@ import { assertResult } from '../../utils/unwrap-result'
 import type { ProjectAutoDispatchConfig } from '@shared/nexus-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
+import { t } from '@shared/i18n'
 
 /**
  * This project's auto-dispatch settings, surfaced in the planning toolbar.
@@ -57,7 +58,7 @@ export function useAutoDispatchSettings(
    */
   const setAutoDispatchEnabled = (enabled: boolean) =>
     update(
-      "Couldn't change Run queued tasks automatically. Try again.",
+      t('tasks:useAutoDispatchSettings.couldntChangeRunQueued'),
       {
         enabled,
         maxConcurrentEmbeddedSessions: enabled
@@ -74,7 +75,7 @@ export function useAutoDispatchSettings(
    */
   const setAutoDispatchConcurrency = (maxConcurrentEmbeddedSessions: number) =>
     update(
-      "Couldn't change how many agents run at once. Try again.",
+      t('tasks:useAutoDispatchSettings.couldntChangeHowMany'),
       {
         maxConcurrentEmbeddedSessions: Math.max(
           1,
@@ -87,7 +88,7 @@ export function useAutoDispatchSettings(
   /** Queue Ready work automatically, so nothing waits on a human pressing Queue. */
   const setAutoQueueReadyWork = (enabled: boolean) =>
     update(
-      "Couldn't change Queue Ready tasks automatically. Try again.",
+      t('tasks:useAutoDispatchSettings.couldntChangeQueueReady'),
       { autoQueueReadyWork: enabled },
       false
     )

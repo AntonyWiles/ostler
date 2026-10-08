@@ -22,6 +22,7 @@ import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
 import type { WorkItemDrawer } from './useWorkItemDrawer'
+import { t } from '@shared/i18n'
 
 /**
  * Planning's view of the agent harness: the queue and where each item sits
@@ -122,7 +123,7 @@ export function useAgentQueue(
     // confirm dialog made it appear unresponsive when that popup failed to
     // surface on Windows.
     await runBusy(
-      "Couldn't queue task. Try again.",
+      t('tasks:useAgentQueue.couldntQueueTaskTry'),
       async () => {
         const result = await window.nexusAPI.queuePlanningWorkItem(item.projectId, item.id)
         assertResult(result)
@@ -145,7 +146,7 @@ export function useAgentQueue(
   const queueWorkItems = async (workItemIds: string[]) => {
     if (workItemIds.length === 0 || !projectId) return null
     return (
-      (await runBusy("Couldn't queue tasks. Try again.", async () => {
+      (await runBusy(t('tasks:useAgentQueue.couldntQueueTasksTry'), async () => {
         const result = await window.nexusAPI.queuePlanningWorkItems(projectId, workItemIds)
         assertResult(result)
         const queuedById = new Map(
@@ -159,8 +160,13 @@ export function useAgentQueue(
           const [first] = result.value.skipped
           setError(
             result.value.skipped.length === 1
-              ? `Skipped "${first.title}": ${first.reason}`
-              : `Queued ${result.value.queued.length}. Skipped ${result.value.skipped.length}, starting with "${first.title}": ${first.reason}`
+              ? t('tasks:useAgentQueue.skipped', { firstTitle: first.title, reason: first.reason })
+              : t('tasks:useAgentQueue.queuedSkippedStarting', {
+                  queuedCount: result.value.queued.length,
+                  skippedCount: result.value.skipped.length,
+                  firstTitle: first.title,
+                  reason: first.reason
+                })
           )
         }
         return result.value
@@ -180,7 +186,7 @@ export function useAgentQueue(
     const task = harnessTaskFor(item)
     if (!task || !canStartAgent(item)) return
     await runBusy(
-      "Couldn't start the agent. Try again.",
+      t('tasks:useAgentQueue.couldntStartAgentTry'),
       async () => {
         const result = await window.nexusAPI.startHarnessEmbeddedSession(projectId, task.id)
         if (!result.ok) setError(result.error)
@@ -216,7 +222,7 @@ export function useAgentQueue(
       )
       if (!cancelled) {
         if (result.ok) setSessionDiff(result.value)
-        else setError(result.error || "Couldn't load the agent's changes. Try again.")
+        else setError(result.error || t('tasks:useAgentQueue.couldntLoadAgentsChanges'))
         setSessionDiffLoading(false)
       }
     }
@@ -246,7 +252,7 @@ export function useAgentQueue(
   // confirms it first (a two-step button in the session review, the confirm
   // dialog in the work item drawer).
   const mergeSelectedSession = () =>
-    decideSelectedSession("Couldn't accept the agent's changes. Try again.", (sessionId) =>
+    decideSelectedSession(t('tasks:useAgentQueue.couldntAcceptAgentsChanges'), (sessionId) =>
       window.nexusAPI.mergeHarnessSessionWorkspace(projectId, sessionId)
     )
 
@@ -260,19 +266,19 @@ export function useAgentQueue(
     reason: string,
     disposition: HarnessTaskRejection['disposition']
   ) =>
-    decideSelectedSession("Couldn't reject the agent's changes. Try again.", (sessionId) =>
+    decideSelectedSession(t('tasks:useAgentQueue.couldntRejectAgentsChanges'), (sessionId) =>
       window.nexusAPI.rejectHarnessSessionWorkspace(projectId, sessionId, reason, disposition)
     )
 
   const discardSelectedSession = () =>
-    decideSelectedSession("Couldn't discard the agent's changes. Try again.", (sessionId) =>
+    decideSelectedSession(t('tasks:useAgentQueue.couldntDiscardAgentsChanges'), (sessionId) =>
       window.nexusAPI.discardHarnessSessionWorkspace(projectId, sessionId)
     )
 
   const commitSelectedSession = async (message: string) => {
     if (!selectedHarnessSession?.workspace || !projectId) return false
     return (
-      (await runBusy("Couldn't commit the agent's changes. Try again.", async () => {
+      (await runBusy(t('tasks:useAgentQueue.couldntCommitAgentsChanges'), async () => {
         const result = await window.nexusAPI.commitHarnessSessionWorkspace(
           projectId,
           selectedHarnessSession.id,
@@ -284,10 +290,7 @@ export function useAgentQueue(
           selectedHarnessSession.id
         )
         if (diffResult.ok) setSessionDiff(diffResult.value)
-        else
-          setError(
-            diffResult.error || 'Changes were committed, but the workspace review could not refresh'
-          )
+        else setError(diffResult.error || t('tasks:useAgentQueue.changesWereCommittedBut'))
         return true
       })) ?? false
     )

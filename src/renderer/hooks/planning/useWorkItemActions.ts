@@ -15,8 +15,10 @@ import type { WorkItemDrawer } from './useWorkItemDrawer'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
 import type { PlanningAiDrafts } from './usePlanningAiDrafts'
 import { useToast } from '../../ui'
-import { parseIsoDate } from '@shared/dates'
+import { formatIsoDate } from '@shared/dates'
+import { formatList } from '@shared/format'
 import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
+import { t } from '@shared/i18n'
 
 type BulkUpdate = {
   milestoneId?: string | null
@@ -92,7 +94,7 @@ export function useWorkItemActions(
     event.preventDefault()
     const { createMode } = createForm
     if (!projectId || !createMode) return
-    await runBusy("Couldn't create it. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemActions.couldntCreateTryAgain'), async () => {
       if (createMode === 'goal') {
         const result = await window.nexusAPI.createPlanningGoal(projectId, {
           title: createForm.goalTitle,
@@ -160,16 +162,16 @@ export function useWorkItemActions(
     if (task.status === 'claimed') {
       setError(
         status === 'blocked'
-          ? `An agent is working on "${item.title}". Stop the agent run first, then block it.`
-          : `An agent is working on "${item.title}". Stop or finish the agent run before you move it.`
+          ? t('tasks:useWorkItemActions.agentWorkingStopAgent', { itemTitle: item.title })
+          : t('tasks:useWorkItemActions.agentWorkingStopFinish', { itemTitle: item.title })
       )
       return true
     }
     if (task.status === 'complete') {
       setError(
         current === 'review'
-          ? `"${item.title}" is finished and waiting on your accept or discard. Decide that first — discarding returns it to the queue.`
-          : `"${item.title}" is already done. Move it back to Ready or Backlog to pick it up again.`
+          ? t('tasks:useWorkItemActions.finishedWaitingAcceptDiscard', { itemTitle: item.title })
+          : t('tasks:useWorkItemActions.alreadyDoneMoveBack', { itemTitle: item.title })
       )
       return true
     }
@@ -178,8 +180,8 @@ export function useWorkItemActions(
     if (status === 'blocked' || current === 'blocked') {
       await runBusy(
         status === 'blocked'
-          ? "Couldn't hold this queued task. Try again."
-          : "Couldn't release this task. Try again.",
+          ? t('tasks:useWorkItemActions.couldntHoldQueuedTask')
+          : t('tasks:useWorkItemActions.couldntReleaseTaskTry'),
         async () => {
           const result = await window.nexusAPI.setHarnessTaskHold(
             projectId,
@@ -195,9 +197,7 @@ export function useWorkItemActions(
       return true
     }
 
-    setError(
-      `"${item.title}" is queued for an agent. Block it to hold it, or cancel it from the queue to move it freely.`
-    )
+    setError(t('tasks:useWorkItemActions.queuedAgentBlockHold', { itemTitle: item.title }))
     return true
   }
 
@@ -209,7 +209,7 @@ export function useWorkItemActions(
     if (item.status === status) return
     const previous = item.status
     await runBusy(
-      "Couldn't move task. Try again.",
+      t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
         patchItem(item.id, { status })
         const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
@@ -230,7 +230,7 @@ export function useWorkItemActions(
   ) => {
     const previous = { milestoneId: item.milestoneId, status: item.status }
     await runBusy(
-      "Couldn't move task. Try again.",
+      t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
         patchItem(item.id, { milestoneId: targetMilestoneId, status: targetStatus })
         beforeSave()
@@ -252,7 +252,7 @@ export function useWorkItemActions(
       (BulkUpdate & { status?: PlanningWorkItemStatus }) | ((item: PlanningWorkItem) => BulkUpdate)
   ) => {
     if (itemIds.length === 0) return
-    await runBusy("Couldn't update the selected tasks. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
       const succeeded: string[] = []
       const failed: string[] = []
       for (const itemId of itemIds) {
@@ -275,7 +275,11 @@ export function useWorkItemActions(
       }
       if (failed.length > 0) {
         setError(
-          `Bulk update: ${succeeded.length} succeeded; ${failed.length} failed — ${failed.join('; ')}`
+          t('tasks:useWorkItemActions.bulkUpdateSucceededFailed', {
+            succeededCount: succeeded.length,
+            failedCount: failed.length,
+            join: failed.join('; ')
+          })
         )
       }
     })
@@ -307,7 +311,11 @@ export function useWorkItemActions(
       return true
     }
     patchItem(item.id, previous)
-    toast({ title: `Couldn't change "${item.title}"`, body: result.error, tone: 'danger' })
+    toast({
+      title: t('tasks:useWorkItemActions.couldntChange', { itemTitle: item.title }),
+      body: result.error,
+      tone: 'danger'
+    })
     return false
   }
 
@@ -325,16 +333,15 @@ export function useWorkItemActions(
     const saved = await updateWorkItemInline(item, patch)
     if (!saved) return false
     const day = (date: string) =>
-      parseIsoDate(date)?.toLocaleDateString(undefined, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short'
-      }) ?? date
+      formatIsoDate(date, { weekday: 'short', day: 'numeric', month: 'short' })
     const message = patch.targetDate
-      ? `"${item.title}" is now due ${day(patch.targetDate)}`
+      ? t('tasks:useWorkItemActions.nowDue', { itemTitle: item.title, day: day(patch.targetDate) })
       : patch.startDate
-        ? `"${item.title}" now starts ${day(patch.startDate)}`
-        : `"${item.title}" has new dates`
+        ? t('tasks:useWorkItemActions.nowStarts', {
+            itemTitle: item.title,
+            day: day(patch.startDate)
+          })
+        : t('tasks:useWorkItemActions.hasNewDates', { itemTitle: item.title })
     toastUndo(message, () => updateWorkItemInline({ ...item, ...patch }, previous))
     return true
   }
@@ -349,7 +356,11 @@ export function useWorkItemActions(
     if (!projectId) return null
     const result = await window.nexusAPI.createPlanningWorkItem(projectId, input)
     if (!result.ok) {
-      toast({ title: "Couldn't add the task", body: result.error, tone: 'danger' })
+      toast({
+        title: t('tasks:useWorkItemActions.couldntAddTask'),
+        body: result.error,
+        tone: 'danger'
+      })
       return null
     }
     setWorkItems((current) => [result.value, ...current])
@@ -367,7 +378,7 @@ export function useWorkItemActions(
     subtaskPhaseNumber: number,
     subtaskPhaseName: string
   ): Promise<PlanningWorkItem | null> =>
-    (await runBusy("Couldn't add subtask. Try again.", async () => {
+    (await runBusy(t('tasks:useWorkItemActions.couldntAddSubtaskTry'), async () => {
       const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
         title,
         parentWorkItemId: parent.id,
@@ -407,12 +418,12 @@ export function useWorkItemActions(
     }
     // No confirmation: deleting only moves the item to the recycle bin, where it
     // can be restored for 30 days, and the toast offers to undo it at once.
-    await runBusy("Couldn't delete task. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemActions.couldntDeleteTaskTry'), async () => {
       const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
-      toastUndo(`Moved "${item.title}" to the recycle bin`, () =>
-        putBack("Couldn't restore task. Try again.", () =>
+      toastUndo(t('tasks:useWorkItemActions.movedRecycleBin', { itemTitle: item.title }), () =>
+        putBack(t('tasks:useWorkItemActions.couldntRestoreTaskTry'), () =>
           window.nexusAPI.restorePlanningWorkItem(item.id)
         )
       )
@@ -431,7 +442,7 @@ export function useWorkItemActions(
       if (kept.length > 0) setError(deletionBlocker(kept[0]))
       return
     }
-    await runBusy("Couldn't delete the selected tasks. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemActions.couldntDeleteSelectedTasks'), async () => {
       const deleted: PlanningWorkItem[] = []
       const failed: string[] = []
       for (const item of allowed) {
@@ -443,7 +454,11 @@ export function useWorkItemActions(
       }
       const notes = [
         ...(kept.length > 0
-          ? [`Not deleted while agent work is open: ${kept.map((item) => item.title).join(', ')}`]
+          ? [
+              t('tasks:useWorkItemActions.notDeletedAgentWork', {
+                tasks: formatList(kept.map((item) => item.title))
+              })
+            ]
           : []),
         ...failed
       ]
@@ -451,11 +466,11 @@ export function useWorkItemActions(
       if (deleted.length === 0) return
       toastUndo(
         deleted.length === 1
-          ? `Moved "${deleted[0].title}" to the recycle bin`
-          : `Moved ${deleted.length} tasks to the recycle bin`,
+          ? t('tasks:useWorkItemActions.movedRecycleBin2', { title: deleted[0].title })
+          : t('tasks:useWorkItemActions.movedTasksRecycleBin', { deletedCount: deleted.length }),
         async () => {
           for (const item of deleted) {
-            await putBack("Couldn't restore task. Try again.", () =>
+            await putBack(t('tasks:useWorkItemActions.couldntRestoreTaskTry'), () =>
               window.nexusAPI.restorePlanningWorkItem(item.id)
             )
           }
@@ -471,12 +486,12 @@ export function useWorkItemActions(
       setError(blocker.replace('deleted', 'archived'))
       return
     }
-    await runBusy("Couldn't archive task. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemActions.couldntArchiveTaskTry'), async () => {
       const result = await window.nexusAPI.archivePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
-      toastUndo(`Archived "${item.title}"`, () =>
-        putBack("Couldn't unarchive task. Try again.", () =>
+      toastUndo(t('tasks:useWorkItemActions.archived', { itemTitle: item.title }), () =>
+        putBack(t('tasks:useWorkItemActions.couldntUnarchiveTaskTry'), () =>
           window.nexusAPI.unarchivePlanningWorkItem(item.id)
         )
       )
@@ -484,7 +499,7 @@ export function useWorkItemActions(
   }
 
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
-    await runBusy("Couldn't assign milestone. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemActions.couldntAssignMilestoneTry'), async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
       assertResult(result)
       replaceItem(result.value)

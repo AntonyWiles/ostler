@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { HomeTask, NeedsYouEntry, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { parseIsoDate, todayIsoDate } from '@shared/dates'
+import { daysFromToday, formatIsoDate, formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
@@ -29,6 +29,8 @@ import { GettingStartedCard } from './GettingStartedCard'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
 import './HomeView.css'
+import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 /**
  * Home, the start page (information-architecture.md, "Home and Inbox"): a
@@ -59,7 +61,7 @@ export function HomeView() {
       <header className="nexus-home-header">
         <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
         <p>
-          {new Date().toLocaleDateString(undefined, {
+          {formatDate(new Date(), {
             weekday: 'long',
             day: 'numeric',
             month: 'long'
@@ -70,15 +72,17 @@ export function HomeView() {
       {empty ? (
         <EmptyState
           icon={FolderKanban}
-          title="Add a project to begin"
-          description="A project holds your tasks, milestones, decisions and documents. Start one from scratch or a template, or look around the sample project first."
+          title={t('views:homeView.addProjectBegin')}
+          description={t('views:homeView.projectHoldsTasksMilestones')}
           action={
             <Button variant="primary" icon={Plus} onClick={() => setCreatingProject(true)}>
-              New project…
+              {t('views:homeView.newProject')}
             </Button>
           }
           secondaryAction={
-            <Button onClick={() => void openSampleProject()}>Open the sample project</Button>
+            <Button onClick={() => void openSampleProject()}>
+              {t('views:homeView.openSampleProject')}
+            </Button>
           }
         />
       ) : (
@@ -87,25 +91,24 @@ export function HomeView() {
           <QuickAddForm />
 
           <div className="nexus-home-columns">
-            <Section title="Today">
+            <Section title={t('views:homeView.today')}>
               {work.value === null ? (
                 <Skeleton lines={3} />
               ) : work.value.today.length === 0 ? (
-                <p className="nexus-home-quiet">
-                  Nothing due today. Tasks with due dates show up here.
-                </p>
+                <p className="nexus-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
               ) : (
                 <TaskRows tasks={work.value.today} onChanged={() => void work.reload()} />
               )}
             </Section>
 
-            <Section title="Upcoming" description="Due in the next 7 days and assigned to you.">
+            <Section
+              title={t('views:homeView.upcoming')}
+              description={t('views:homeView.dueNext7Days')}
+            >
               {work.value === null ? (
                 <Skeleton lines={3} />
               ) : work.value.upcoming.length === 0 ? (
-                <p className="nexus-home-quiet">
-                  Nothing due in the next 7 days. Assign tasks to yourself to see them here.
-                </p>
+                <p className="nexus-home-quiet">{t('views:homeView.nothingDueNext7')}</p>
               ) : (
                 work.value.upcoming.map((day) => (
                   <section key={day.date} className="nexus-home-day" aria-label={dayName(day.date)}>
@@ -117,17 +120,17 @@ export function HomeView() {
             </Section>
           </div>
 
-          <Section title="Needs you">
+          <Section title={t('views:homeView.needs')}>
             {needs.value === null ? (
               <Skeleton lines={3} />
             ) : needs.value.length === 0 ? (
-              <p className="nexus-home-quiet">Nothing is waiting for you.</p>
+              <p className="nexus-home-quiet">{t('views:homeView.nothingWaiting')}</p>
             ) : (
               <NeedsYouList items={needs.value.map((entry) => needsYouItem(entry, projects))} />
             )}
           </Section>
 
-          <Section title="Projects">
+          <Section title={t('views:homeView.projects')}>
             <PortfolioView projects={projects} />
           </Section>
         </>
@@ -149,18 +152,15 @@ export function HomeView() {
 /** "Good morning" and so on, by the hour. */
 export function greeting(now: Date): string {
   const hour = now.getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
+  if (hour < 12) return t('views:homeView.goodMorning')
+  if (hour < 18) return t('views:homeView.goodAfternoon')
+  return t('views:homeView.goodEvening')
 }
 
 /** "Tomorrow", or "Friday 9 October". */
 function dayName(date: string): string {
-  if (relativeDateText(date) === 'Tomorrow') return 'Tomorrow'
-  const day = parseIsoDate(date)
-  return day
-    ? day.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-    : date
+  if (daysFromToday(date) === 1) return t('common:date.tomorrow')
+  return formatIsoDate(date, { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
 function needsYouItem(
@@ -182,9 +182,15 @@ function needsYouItem(
 }
 
 const REASON_TEXT: Record<NonNullable<HomeTask['reason']>, string> = {
-  overdue: 'Overdue',
-  today: 'Due today',
-  'in-progress': 'In progress'
+  get overdue() {
+    return t('views:homeView.overdue')
+  },
+  get today() {
+    return t('views:homeView.dueToday')
+  },
+  get 'in-progress'() {
+    return t('views:homeView.progress')
+  }
 }
 
 /** Task rows: status (changed in place), title, project, due and assignee. */
@@ -195,25 +201,38 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
   const setStatus = async (task: HomeTask, status: PlanningWorkItemStatus) => {
     const result = await window.nexusAPI.updatePlanningWorkItem(task.id, { status })
     if (!result.ok) {
-      toast({ title: `Couldn't change "${task.title}"`, body: result.error, tone: 'danger' })
+      toast({
+        title: t('views:homeView.couldntChange', { taskTitle: task.title }),
+        body: result.error,
+        tone: 'danger'
+      })
       return
     }
     if (result.value.repeatError)
-      toast({ title: `“${task.title}” is done`, body: result.value.repeatError, tone: 'danger' })
+      toast({
+        title: t('views:homeView.done', { taskTitle: task.title }),
+        body: result.value.repeatError,
+        tone: 'danger'
+      })
     else if (result.value.repeatedAs)
-      toast({ title: 'Next occurrence added', body: `“${task.title}” repeats.` })
+      toast({
+        title: t('views:homeView.nextOccurrenceAdded'),
+        body: t('views:homeView.repeats', { taskTitle: task.title })
+      })
     onChanged()
   }
 
   return (
-    <ul className="nexus-home-tasks" aria-label="Tasks">
+    <ul className="nexus-home-tasks" aria-label={t('views:homeView.tasks')}>
       {tasks.map((task) => {
         const assignee = task.assigneeId ? people.byId.get(task.assigneeId) : undefined
-        const due = task.targetDate ? relativeDateText(task.targetDate) || task.targetDate : null
+        const due = task.targetDate
+          ? relativeDateText(task.targetDate) || formatIsoDateShort(task.targetDate)
+          : null
         return (
           <li key={task.id} className="nexus-home-task">
             <Menu
-              label="Status"
+              label={t('views:homeView.status')}
               renderTrigger={(trigger) => (
                 <IconButton
                   {...trigger}
@@ -223,8 +242,12 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
                   disabled={task.linked}
                   label={
                     task.linked
-                      ? `${taskStatusLabel(task.status)}. Queued for an agent: its status follows the agent run`
-                      : `${taskStatusLabel(task.status)}. Change status`
+                      ? t('views:homeView.queuedAgentStatusFollows', {
+                          taskStatusLabel: taskStatusLabel(task.status)
+                        })
+                      : t('views:homeView.changeStatus', {
+                          taskStatusLabel: taskStatusLabel(task.status)
+                        })
                   }
                 />
               )}
@@ -260,7 +283,7 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
                   color={assignee.color}
                 />
               ) : (
-                <span className="nexus-home-task__nobody">Unassigned</span>
+                <span className="nexus-home-task__nobody">{t('views:homeView.unassigned')}</span>
               )}
             </span>
           </li>

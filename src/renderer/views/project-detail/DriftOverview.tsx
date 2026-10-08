@@ -6,6 +6,7 @@ import type {
 import { Badge, Button, Card, EmptyState, InlineAlert, Section, type BadgeTone } from '../../ui'
 import { GitBranch, RefreshCw } from '../../ui/icons'
 import './DriftOverview.css'
+import { t } from '@shared/i18n'
 
 interface DriftOverviewProps {
   projectId: string
@@ -21,7 +22,9 @@ const KIND_SUFFIX: Record<ProjectDriftNode['kind'], string> = {
   control: '',
   human: '',
   session: '',
-  review: ' · review'
+  get review() {
+    return t('projects:driftOverview.review')
+  }
 }
 
 const SEVERITY_TONE: Record<string, BadgeTone> = {
@@ -72,9 +75,13 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
   return (
     <Card as="section" className="drift">
       <Section
-        title="Code drift overview"
+        title={t('projects:driftOverview.codeDriftOverview')}
         headingLevel={2}
-        description={`Distance from ${drift?.defaultBranch ?? 'the default branch'} across your folder, the Nexus copy and every agent workspace for this project.`}
+        description={
+          drift?.defaultBranch
+            ? t('projects:driftOverview.distanceFromBranch', { branch: drift.defaultBranch })
+            : t('projects:driftOverview.distanceFromDefault')
+        }
         actions={
           <Button
             variant="secondary"
@@ -84,7 +91,7 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
             disabled={loading}
             onClick={() => void load()}
           >
-            {loading ? 'Refreshing…' : 'Refresh'}
+            {loading ? t('projects:driftOverview.refreshing') : t('projects:driftOverview.refresh')}
           </Button>
         }
       >
@@ -94,8 +101,8 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
           <EmptyState
             icon={GitBranch}
             headingLevel={3}
-            title="Nothing to compare yet"
-            description="Once the folder has commits, this shows how its branches differ, so you can see what isn't merged yet."
+            title={t('projects:driftOverview.nothingCompareYet')}
+            description={t('projects:driftOverview.onceFolderHasCommits')}
           />
         )}
 
@@ -103,15 +110,17 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
           <>
             <div className="drift__legend" aria-hidden="true">
               <span>
-                <span className="drift__dot" data-tone="success" /> ok
+                <span className="drift__dot" data-tone="success" /> {t('projects:driftOverview.ok')}
               </span>
               <span>
-                <span className="drift__dot" data-tone="warning" /> warning
+                <span className="drift__dot" data-tone="warning" />{' '}
+                {t('projects:driftOverview.warning')}
               </span>
               <span>
-                <span className="drift__dot" data-tone="danger" /> critical
+                <span className="drift__dot" data-tone="danger" />{' '}
+                {t('projects:driftOverview.critical')}
               </span>
-              <span className="drift__axis">behind ← trunk → ahead</span>
+              <span className="drift__axis">{t('projects:driftOverview.behindTrunkAhead')}</span>
             </div>
 
             <ul className="drift__rows">
@@ -142,7 +151,10 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
                       <div
                         className="drift__bar"
                         role="img"
-                        aria-label={`${node.behind} behind, ${node.ahead} ahead`}
+                        aria-label={t('projects:driftOverview.behindAhead', {
+                          behind: node.behind,
+                          ahead: node.ahead
+                        })}
                       >
                         <div className="drift__trunk" />
                         {node.behind > 0 && (
@@ -166,12 +178,26 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
                         {tree ? (
                           <>
                             {tree.conflicted > 0 && (
-                              <Badge tone="danger">C {tree.conflicted}</Badge>
+                              <Badge tone="danger">
+                                {t('projects:driftOverview.c', { conflicted: tree.conflicted })}
+                              </Badge>
                             )}
-                            {tree.modified > 0 && <Badge>M {tree.modified}</Badge>}
-                            {tree.untracked > 0 && <Badge>U {tree.untracked}</Badge>}
-                            {tree.staged > 0 && <Badge>S {tree.staged}</Badge>}
-                            {clean && <Badge>clean</Badge>}
+                            {tree.modified > 0 && (
+                              <Badge>
+                                {t('projects:driftOverview.m', { modified: tree.modified })}
+                              </Badge>
+                            )}
+                            {tree.untracked > 0 && (
+                              <Badge>
+                                {t('projects:driftOverview.u', { untracked: tree.untracked })}
+                              </Badge>
+                            )}
+                            {tree.staged > 0 && (
+                              <Badge>
+                                {t('projects:driftOverview.s', { staged: tree.staged })}
+                              </Badge>
+                            )}
+                            {clean && <Badge>{t('projects:driftOverview.clean')}</Badge>}
                           </>
                         ) : (
                           <Badge>—</Badge>
@@ -189,8 +215,8 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
                       <div className="drift__alert">
                         <span>
                           {node.relationship === 'diverged'
-                            ? 'Diverged from the default branch — history has split both ways, reconciling will take real work.'
-                            : 'Far behind the default branch — reconciling will take real work.'}
+                            ? t('projects:driftOverview.divergedDefaultBranchHistory')
+                            : t('projects:driftOverview.farBehindDefaultBranch')}
                         </span>
                         {showConflictAction && (
                           <Button
@@ -200,7 +226,9 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
                             disabled={check?.loading}
                             onClick={() => void checkConflicts(node.id)}
                           >
-                            {check?.loading ? 'Checking…' : 'Check conflicts'}
+                            {check?.loading
+                              ? t('projects:driftOverview.checking')
+                              : t('projects:driftOverview.checkConflicts')}
                           </Button>
                         )}
                       </div>
@@ -212,11 +240,13 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
                         {check.files &&
                           (check.files.length ? (
                             <span>
-                              {check.files.length} file{check.files.length === 1 ? '' : 's'} would
-                              conflict: {check.files.join(', ')}
+                              {t('projects:driftOverview.filesWouldConflict', {
+                                count: check.files.length,
+                                join: check.files.join(', ')
+                              })}
                             </span>
                           ) : (
-                            <span>No conflicts — this branch merges cleanly right now.</span>
+                            <span>{t('projects:driftOverview.noConflictsBranchMerges')}</span>
                           ))}
                       </div>
                     )}

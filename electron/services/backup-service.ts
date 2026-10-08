@@ -4,6 +4,7 @@ import * as path from 'path'
 import type { BackupEntry, BackupManifest, BackupReason, BackupSettings } from '@shared/nexus-api'
 import { AI_STORAGE_DIRECTORIES } from './ai-storage-service'
 import { LATEST_SCHEMA_VERSION, backupTimestamp, readSchemaVersion } from './database/migrations'
+import { t } from '@shared/i18n'
 
 /**
  * Backups of the Nexus data folder, and restoring one.
@@ -106,7 +107,7 @@ function backupFolder(dataDir: string, id: string): string {
   if (typeof id !== 'string' || !BACKUP_ID.test(id)) throw new Error('Invalid backup id')
   const folder = path.join(backupsDirectory(dataDir), id)
   if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
-    throw new Error('Backup not found')
+    throw new Error(t('errors:backupService.backupNotFound'))
   }
   return folder
 }
@@ -118,14 +119,12 @@ function requireRestorable(
 ): { folder: string; manifest: BackupManifest } {
   const folder = backupFolder(dataDir, id)
   const manifest = readManifest(folder)
-  if (!manifest) throw new Error('This backup has no readable manifest and cannot be restored.')
+  if (!manifest) throw new Error(t('errors:backupService.backupHasNoReadable'))
   if (manifest.schemaVersion > LATEST_SCHEMA_VERSION) {
-    throw new Error(
-      'This backup was written by a newer version of Nexus. Install that version or newer to restore it.'
-    )
+    throw new Error(t('errors:backupService.backupWasWrittenNewer'))
   }
   if (manifest.bytes.database > 0 && !fs.existsSync(path.join(folder, DATABASE_FILE))) {
-    throw new Error('This backup is missing its database file.')
+    throw new Error(t('errors:backupService.backupMissingDatabaseFile'))
   }
   return { folder, manifest }
 }
@@ -324,7 +323,9 @@ export async function applyPendingRestore(
   } catch (error) {
     fs.rmSync(pendingPath, { force: true })
     throw new RestoreFailedError(
-      `The backup could not be restored: ${error instanceof Error ? error.message : String(error)}`,
+      t('errors:backupService.backupCouldNotRestored', {
+        message: error instanceof Error ? error.message : String(error)
+      }),
       null
     )
   }
@@ -335,9 +336,9 @@ export async function applyPendingRestore(
   } catch (error) {
     fs.rmSync(pendingPath, { force: true })
     throw new RestoreFailedError(
-      `Nothing was restored, because the current data could not be saved first: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
+      t('errors:backupService.nothingWasRestoredBecause', {
+        message: error instanceof Error ? error.message : String(error)
+      }),
       null
     )
   }
@@ -349,9 +350,9 @@ export async function applyPendingRestore(
     await putBackupInPlace(dataDir, saved.folder, saved.manifest, defaultCopy)
     fs.rmSync(pendingPath, { force: true })
     throw new RestoreFailedError(
-      `The backup could not be restored, so your data was put back as it was: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
+      t('errors:backupService.backupCouldNotRestored2', {
+        message: error instanceof Error ? error.message : String(error)
+      }),
       preRestore.id
     )
   }

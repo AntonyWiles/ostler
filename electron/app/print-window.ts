@@ -1,8 +1,14 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'path'
 import type { PrintRequest } from '@shared/nexus-api'
-import { encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
+import {
+  encodeAppearanceArgument,
+  encodeLocaleArgument,
+  type InitialAppearance
+} from '@shared/nexus-api'
+import { currentLocale } from './locale'
 import { printHashPath } from '@shared/print-route'
+import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
@@ -41,7 +47,10 @@ export async function renderPrintWindow<T>(
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
-      additionalArguments: [encodeAppearanceArgument(PRINT_APPEARANCE)]
+      additionalArguments: [
+        encodeAppearanceArgument(PRINT_APPEARANCE),
+        encodeLocaleArgument(currentLocale())
+      ]
     }
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' as const }))
@@ -65,9 +74,9 @@ async function waitUntilReady(contents: Electron.WebContents): Promise<void> {
   for (;;) {
     const state = (await contents.executeJavaScript(READY_SCRIPT)) as string
     if (state === '1') return
-    if (state === 'error') throw new Error("The view couldn't be prepared for printing")
+    if (state === 'error') throw new Error(t('desktop:printWindow.viewCouldntPreparedPrinting'))
     if (Date.now() - started > READY_TIMEOUT_MS)
-      throw new Error('Preparing the view for printing took too long')
+      throw new Error(t('desktop:printWindow.preparingViewPrintingTook'))
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }
@@ -77,7 +86,7 @@ export function printContents(contents: Electron.WebContents): Promise<boolean> 
   return new Promise((resolve, reject) => {
     contents.print({ silent: false, printBackground: true }, (success, failureReason) => {
       if (success || failureReason === 'cancelled') resolve(success)
-      else reject(new Error(`Printing failed: ${failureReason}`))
+      else reject(new Error(t('desktop:printWindow.printingFailed', { failureReason })))
     })
   })
 }

@@ -41,6 +41,7 @@ import {
   resolveWithinRoot,
   validateProjectId
 } from './storage-paths'
+import { t } from '@shared/i18n'
 
 const STORAGE_LABEL = 'Library storage'
 const THUMBNAIL_MAX_EDGE = 480
@@ -101,7 +102,7 @@ export function insertLibraryTextItem(
   input: CreateLibraryItemInput
 ): LibraryItem {
   if (!input || !CREATABLE_KINDS.includes(input.kind)) {
-    throw new Error('Only briefs, guides, notes and links can be created directly')
+    throw new Error(t('errors:libraryService.onlyBriefsGuidesNotes'))
   }
   const now = new Date().toISOString()
   const item: LibraryItem = {
@@ -290,8 +291,8 @@ export class LibraryService {
       return null
     }
     const item = this.getItem(projectId, itemId)
-    if (item.kind !== 'brief') throw new Error('Only a design brief can be the primary brief')
-    if (item.archivedAt) throw new Error('An archived brief cannot be the primary brief')
+    if (item.kind !== 'brief') throw new Error(t('errors:libraryService.onlyDesignBriefCan'))
+    if (item.archivedAt) throw new Error(t('errors:libraryService.archivedBriefCannotPrimary'))
     this.db.transaction(() => {
       this.repository.clearPrimaryBrief(projectId)
       this.repository.setPrimaryBriefFlag(item.id)
@@ -345,7 +346,7 @@ export class LibraryService {
     this.getItem(projectId, itemId)
     if (!Number.isInteger(revision) || revision < 1) throw new Error('Invalid revision')
     const stored = this.repository.getRevision(itemId, revision)
-    if (!stored) throw new Error(`Revision ${revision} is no longer kept`)
+    if (!stored) throw new Error(t('errors:libraryService.revisionNoLongerKept', { revision }))
     return this.updateItem(projectId, itemId, {
       title: stored.title,
       summary: stored.summary,
@@ -360,8 +361,9 @@ export class LibraryService {
     files: ImportLibraryFileInput[]
   ): Promise<ImportLibraryResult[]> {
     validateProjectId(projectId, STORAGE_LABEL)
-    if (!Array.isArray(files) || files.length === 0) throw new Error('No files to import')
-    if (files.length > 50) throw new Error('Import at most 50 files at a time')
+    if (!Array.isArray(files) || files.length === 0)
+      throw new Error(t('errors:libraryService.noFilesImport'))
+    if (files.length > 50) throw new Error(t('errors:libraryService.importMost50Files'))
     const results: ImportLibraryResult[] = []
     for (const file of files) {
       if (!file || !(file.bytes instanceof Uint8Array)) throw new Error('Invalid file data')
@@ -388,13 +390,13 @@ export class LibraryService {
   /** The stored original of an item with a file, for opening in its default app. */
   originalFilePath(projectId: string, itemId: string): string {
     const item = this.getItem(projectId, itemId)
-    if (!item.file) throw new Error('This library item has no stored file')
+    if (!item.file) throw new Error(t('errors:libraryService.libraryItemHasNo'))
     const filePath = this.itemFilePath(
       projectId,
       item.id,
       `original.${extensionOf(item.file.fileName) || 'bin'}`
     )
-    if (!fs.existsSync(filePath)) throw new Error('The stored file is missing')
+    if (!fs.existsSync(filePath)) throw new Error(t('errors:libraryService.storedFileMissing'))
     return filePath
   }
 
@@ -690,15 +692,13 @@ export class LibraryService {
     this.assertWorkItemInProject(projectId, workItemId)
     const item = this.aiVisibleItem(projectId, itemId)
     if (!item) {
-      throw new Error('Only live library items Nexus AI may read can be attached to a work item')
+      throw new Error(t('errors:libraryService.onlyLiveLibraryItems'))
     }
     if (
       !this.repository.hasAttachment(item.id, workItemId) &&
       this.repository.countAttachments(workItemId) >= LIBRARY_MAX_TASK_ATTACHMENTS
     ) {
-      throw new Error(
-        `A work item can carry at most ${LIBRARY_MAX_TASK_ATTACHMENTS} library attachments`
-      )
+      throw new Error(t('errors:libraryService.workItemCanCarry', { LIBRARY_MAX_TASK_ATTACHMENTS }))
     }
     this.repository.upsertAttachment(projectId, item.id, workItemId, attachedBy, item.revision)
     this.notifyAttachmentsChanged(projectId, [workItemId])
@@ -1032,9 +1032,9 @@ function oneLine(text: string): string {
 
 function cleanTitle(title: unknown): string {
   const value = typeof title === 'string' ? title.trim() : ''
-  if (!value) throw new Error('A library item needs a title')
+  if (!value) throw new Error(t('errors:libraryService.libraryItemNeedsTitle'))
   if (value.length > MAX_TITLE_CHARS) {
-    throw new Error(`Title is longer than ${MAX_TITLE_CHARS} characters`)
+    throw new Error(t('errors:libraryService.titleLongerThanCharacters', { MAX_TITLE_CHARS }))
   }
   return value
 }
@@ -1062,30 +1062,34 @@ function cleanTags(tags: unknown): string[] {
         .filter(Boolean)
     )
   ]
-  if (clean.length > MAX_TAGS) throw new Error(`At most ${MAX_TAGS} tags`)
+  if (clean.length > MAX_TAGS) throw new Error(t('errors:libraryService.mostTags', { MAX_TAGS }))
   if (clean.some((tag) => tag.length > MAX_TAG_CHARS)) {
-    throw new Error(`A tag is longer than ${MAX_TAG_CHARS} characters`)
+    throw new Error(t('errors:libraryService.tagLongerThanCharacters', { MAX_TAG_CHARS }))
   }
   return clean
 }
 
 /** http and https only; Nexus stores links and opens them in the browser, never fetches them. */
 export function cleanUrl(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) throw new Error('A link needs a URL')
+  if (typeof value !== 'string' || !value.trim())
+    throw new Error(t('errors:libraryService.linkNeedsUrl'))
   let url: URL
   try {
     url = new URL(value.trim())
   } catch {
-    throw new Error('That is not a valid URL')
+    throw new Error(t('errors:libraryService.notValidUrl'))
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Only http and https links can be added')
+    throw new Error(t('errors:libraryService.onlyHttpHttpsLinks'))
   }
   return url.toString()
 }
 
 function tooLargeMessage(fileName: string): string {
-  return `${fileName} is larger than the ${LIBRARY_MAX_FILE_BYTES / (1024 * 1024)} MB library limit`
+  return t('errors:libraryService.largerThanMbLibrary', {
+    fileName,
+    LIBRARY_MAX_FILE_BYTES: LIBRARY_MAX_FILE_BYTES / (1024 * 1024)
+  })
 }
 
 function sanitizeFileName(raw: string): string {
@@ -1148,12 +1152,14 @@ function classifyFile(fileName: string, buffer: Buffer): FileClass {
     }
   }
   if (RASTER_EXTENSIONS[extension]) {
-    throw new Error(`${fileName} is not a valid ${extension.toUpperCase()} image`)
+    throw new Error(
+      t('errors:libraryService.notValidImage', { fileName, upperCase: extension.toUpperCase() })
+    )
   }
-  if (extension === 'pdf') throw new Error(`${fileName} is not a valid PDF`)
+  if (extension === 'pdf') throw new Error(t('errors:libraryService.notValidPdf', { fileName }))
   if (extension === 'svg') {
     if (!/<svg[\s>]/i.test(buffer.toString('utf8', 0, Math.min(buffer.length, 4096)))) {
-      throw new Error(`${fileName} is not a valid SVG image`)
+      throw new Error(t('errors:libraryService.notValidSvgImage', { fileName }))
     }
     return { kind: 'image', raster: null, extension: 'svg', mimeType: OTHER_MIME.svg }
   }

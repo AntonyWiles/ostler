@@ -8,13 +8,24 @@ import { taskPath } from '../../navigation/paths'
 import { Button, Chip, Select, TextField, useToast } from '../../ui'
 import { Plus } from '../../ui/icons'
 import './QuickAdd.css'
+import { t } from '@shared/i18n'
 
 const TOKEN_WORDS: Record<QuickAddToken['kind'], string> = {
-  date: 'Due',
-  label: 'Label',
-  person: 'Assignee',
-  priority: 'Priority',
-  project: 'Project'
+  get date() {
+    return t('tasks:quickAddForm.token.date')
+  },
+  get label() {
+    return t('tasks:quickAddForm.token.label')
+  },
+  get person() {
+    return t('tasks:quickAddForm.token.person')
+  },
+  get priority() {
+    return t('tasks:quickAddForm.token.priority')
+  },
+  get project() {
+    return t('tasks:quickAddForm.token.project')
+  }
 }
 
 /** A removed chip: its text stays in the title. Kept while the same text is still there. */
@@ -121,11 +132,11 @@ export function QuickAddForm({
     event.preventDefault()
     if (busy) return
     if (!parsed.title) {
-      setError('Type what the task is.')
+      setError(t('tasks:quickAddForm.typeWhatTask'))
       return
     }
     if (!projectId) {
-      setError('Add a project first: tasks live in projects.')
+      setError(t('tasks:quickAddForm.addProjectFirstTasks'))
       return
     }
     setBusy(true)
@@ -143,17 +154,22 @@ export function QuickAddForm({
     })
     setBusy(false)
     if (!result.ok) {
-      setError(`Couldn't add the task. ${result.error}`)
+      setError(t('tasks:quickAddForm.couldntAddTask', { error: result.error }))
       return
     }
     writeLastProject(projectId)
     const project = open.find((entry) => entry.id === projectId)
     const task = result.value
     toast({
-      title: `Task added to ${project?.name ?? 'the project'}`,
+      title: project
+        ? t('tasks:quickAddForm.taskAddedTo', { project: project.name })
+        : t('tasks:quickAddForm.taskAddedToProject'),
       body: task.title,
       tone: 'success',
-      action: { label: 'Open', onClick: () => navigate(taskPath(task.projectId, task.id)) }
+      action: {
+        label: t('tasks:quickAddForm.open'),
+        onClick: () => navigate(taskPath(task.projectId, task.id))
+      }
     })
     setText('')
     setIgnored([])
@@ -163,8 +179,8 @@ export function QuickAddForm({
 
   const unknown = parsed.unknown.map((entry) =>
     entry.kind === 'person'
-      ? `No one is called ${entry.text}`
-      : `No project is called ${entry.text}`
+      ? t('tasks:quickAddForm.noOneCalled', { entryText: entry.text })
+      : t('tasks:quickAddForm.noProjectCalled', { entryText: entry.text })
   )
 
   return (
@@ -172,11 +188,11 @@ export function QuickAddForm({
       <div className="quick-add__row">
         <TextField
           ref={inputRef}
-          label="Quick add a task"
+          label={t('tasks:quickAddForm.quickAddTask')}
           hideLabel
           className="quick-add__input"
           autoFocus={autoFocus}
-          placeholder="Add a task, like: Pay invoice tomorrow #admin !high"
+          placeholder={t('tasks:quickAddForm.addTaskLikePay')}
           value={text}
           error={error ?? undefined}
           onChange={(event) => {
@@ -185,27 +201,27 @@ export function QuickAddForm({
           }}
         />
         <Select
-          label="Project"
+          label={t('tasks:quickAddForm.project')}
           hideLabel
           className="quick-add__project"
           value={projectId}
           disabled={parsed.projectId !== null || open.length === 0}
-          title={parsed.projectId ? 'Chosen with +Project in the text' : undefined}
+          title={parsed.projectId ? t('tasks:quickAddForm.chosenProjectText') : undefined}
           onChange={(event) => setChosenProjectId(event.target.value)}
           options={
             open.length === 0
-              ? [{ value: '', label: 'No projects' }]
+              ? [{ value: '', label: t('tasks:quickAddForm.noProjects') }]
               : open.map((project) => ({ value: project.id, label: project.name }))
           }
         />
         <Button type="submit" variant="primary" icon={Plus} loading={busy} disabled={busy}>
-          Add task
+          {t('tasks:quickAddForm.addTask')}
         </Button>
       </div>
       {(parsed.tokens.length > 0 || unknown.length > 0) && (
         <div className="quick-add__preview" aria-live="polite">
           {parsed.tokens.length > 0 && (
-            <ul className="quick-add__chips" aria-label="What quick add found">
+            <ul className="quick-add__chips" aria-label={t('tasks:quickAddForm.whatQuickAddFound')}>
               {parsed.tokens.map((token) => (
                 <li key={`${token.start}-${token.kind}`}>
                   <Chip
@@ -215,11 +231,15 @@ export function QuickAddForm({
                         { start: token.start, text: token.text }
                       ])
                     }
-                    removeLabel={`${TOKEN_WORDS[token.kind].toLowerCase()} ${token.display}; "${token.text}" stays in the title`}
+                    removeText={t(`tasks:quickAddForm.removeToken.${token.kind}`, {
+                      value: token.display,
+                      text: token.text
+                    })}
                   >
                     <span className="quick-add__chip-kind">{TOKEN_WORDS[token.kind]}</span>{' '}
-                    {token.display}
-                    {token.isNew ? ' (new)' : ''}
+                    {token.isNew
+                      ? t('tasks:quickAddForm.newValue', { value: token.display })
+                      : token.display}
                   </Chip>
                 </li>
               ))}
@@ -227,7 +247,7 @@ export function QuickAddForm({
           )}
           {unknown.map((line) => (
             <p key={line} className="quick-add__unknown">
-              {line}; it stays in the title.
+              {t('tasks:quickAddForm.staysTitle', { line })}
             </p>
           ))}
         </div>

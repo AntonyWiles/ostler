@@ -1,13 +1,17 @@
 import type { ProjectTemplateSummary } from '@shared/nexus-api'
-import { plural } from '@shared/plural'
 import { Icon, Radio, RadioGroup } from '../ui'
 import { TEMPLATE_ICON_GLYPHS } from './template-icons'
 import './TemplatePicker.css'
+import { t } from '@shared/i18n'
 
 /** What a template holds, in words: "3 milestones, 12 tasks". */
 export function templateContents(template: ProjectTemplateSummary): string {
-  const parts = [plural(template.milestoneCount, 'milestone'), plural(template.taskCount, 'task')]
-  return template.taskCount === 0 && template.milestoneCount === 0 ? 'Empty' : parts.join(', ')
+  return template.taskCount === 0 && template.milestoneCount === 0
+    ? t('projects:templatePicker.empty')
+    : t('projects:templatePicker.summary', {
+        milestones: t('common:count.milestone', { count: template.milestoneCount }),
+        tasks: t('common:count.task', { count: template.taskCount })
+      })
 }
 
 /**
@@ -26,7 +30,10 @@ export function TemplatePicker({
   const selected = templates.find((template) => template.id === value) ?? null
   return (
     <div className="nexus-template-picker">
-      <RadioGroup legend="Choose a template" className="nexus-template-picker__list">
+      <RadioGroup
+        legend={t('projects:templatePicker.chooseTemplate')}
+        className="nexus-template-picker__list"
+      >
         {templates.map((template, index) => (
           <Radio
             key={template.id}
@@ -47,13 +54,15 @@ export function TemplatePicker({
       {selected && (
         <section
           className="nexus-template-picker__preview"
-          aria-label={`${selected.name} contents`}
+          aria-label={t('projects:templatePicker.contents', { selectedName: selected.name })}
         >
           <h3 className="nexus-template-picker__title">{selected.name}</h3>
           <p className="nexus-template-picker__counts">{templateContents(selected)}</p>
           {selected.firstTasks.length > 0 && (
             <>
-              <p className="nexus-template-picker__label">First tasks</p>
+              <p className="nexus-template-picker__label">
+                {t('projects:templatePicker.firstTasks')}
+              </p>
               <ul className="nexus-template-picker__tasks">
                 {selected.firstTasks.map((title, index) => (
                   <li key={`${index}:${title}`}>{title}</li>

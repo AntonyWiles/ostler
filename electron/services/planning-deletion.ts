@@ -2,6 +2,7 @@ import type { PlanningActor, PlanningWorkItem, WatchedProject } from '@shared/ne
 import { workItemDeletionBlocker } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
+import { t } from '@shared/i18n'
 
 export interface WorkItemDeletion {
   /** An active or queued agent task was cancelled so the item could go. */
@@ -95,6 +96,6 @@ export function deleteWorkItemForever(
   if (item.projectId !== project.id) {
     throw new Error('Planning work item belongs to another project')
   }
-  if (!item.deletedAt) throw new Error('Only items in the recycle bin can be deleted forever')
+  if (!item.deletedAt) throw new Error(t('errors:planningDeletion.onlyItemsRecycleBin'))
   planning.deleteWorkItem(workItemId, actor)
 }

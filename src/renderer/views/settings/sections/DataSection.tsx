@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DatabaseStats } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../../utils/format'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { ImportGroup } from './ImportGroup'
+import { t } from '@shared/i18n'
 
 /** Settings › Data: how much is stored, pruning old activity, imports (P6.1) and backups (P1.1). */
 export function DataSection() {
@@ -25,40 +25,58 @@ export function DataSection() {
 
   const prune = async () => {
     const ok = await confirm({
-      title: 'Delete activity older than 30 days?',
-      body: 'File, Git and agent activity older than 30 days is deleted for good. Your tasks, Library and decisions are kept.',
-      confirmLabel: 'Delete old activity',
+      title: t('settings:dataSection.deleteActivityOlderThan'),
+      body: t('settings:dataSection.fileGitAgentActivity'),
+      confirmLabel: t('settings:dataSection.deleteOldActivity2'),
       tone: 'danger'
     })
     if (!ok) return
     const result = await window.nexusAPI.pruneDatabase(30)
     if (result.ok) {
       toast({
-        title: `Deleted ${result.value.deletedCount} old activity records`,
+        title: t('settings:dataSection.deletedOldActivityRecords', {
+          deletedCount: result.value.deletedCount
+        }),
         tone: 'success'
       })
       void load()
     } else {
-      toast({ title: "Couldn't delete old activity", body: result.error, tone: 'danger' })
+      toast({
+        title: t('settings:dataSection.couldntDeleteOldActivity'),
+        body: result.error,
+        tone: 'danger'
+      })
     }
   }
 
   return (
     <>
       <SettingsGroup
-        title="Storage"
-        description={`Everything ${BRAND.name} stores stays on this computer.`}
+        title={t('settings:dataSection.storage')}
+        description={t('settings:dataSection.everythingStoresStaysComputer')}
         actions={
           <Button variant="danger" onClick={() => void prune()}>
-            Delete old activity…
+            {t('settings:dataSection.deleteOldActivity')}
           </Button>
         }
       >
         <dl className="nexus-settings-stats">
-          <Stat label="Database size" value={stats ? formatBytes(stats.sizeBytes) : '…'} />
-          <Stat label="File activity records" value={stats?.watchEventCount ?? '…'} />
-          <Stat label="Git activity records" value={stats?.gitEventCount ?? '…'} />
-          <Stat label="AI conversations" value={stats?.conversationCount ?? '…'} />
+          <Stat
+            label={t('settings:dataSection.databaseSize')}
+            value={stats ? formatBytes(stats.sizeBytes) : '…'}
+          />
+          <Stat
+            label={t('settings:dataSection.fileActivityRecords')}
+            value={stats?.watchEventCount ?? '…'}
+          />
+          <Stat
+            label={t('settings:dataSection.gitActivityRecords')}
+            value={stats?.gitEventCount ?? '…'}
+          />
+          <Stat
+            label={t('settings:dataSection.aiConversations')}
+            value={stats?.conversationCount ?? '…'}
+          />
         </dl>
       </SettingsGroup>
       <ImportGroup />

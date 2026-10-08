@@ -1,5 +1,6 @@
 import type { ShortcutId } from '../shortcuts'
 import type { ResolvedTheme, ThemeSetting } from './appearance-types'
+import { t } from '../i18n'
 
 /**
  * Windows integration (P8.2): the application menu's commands, what the
@@ -151,13 +152,11 @@ export function assertValidDesktopUpdate(update: Partial<DesktopSettings> | unde
     'quickAddHotkeyEnabled'
   ] as const) {
     if (update[key] !== undefined && typeof update[key] !== 'boolean') {
-      throw new Error(`${key} is either on or off`)
+      throw new Error(t('errors:desktopTypes.eitherOff', { key }))
     }
   }
   if (update.quickAddHotkey !== undefined && !isValidHotkey(update.quickAddHotkey)) {
-    throw new Error(
-      'Use Ctrl or Alt (and Shift if you like) with a letter, a number or a function key, such as Ctrl+Alt+N.'
-    )
+    throw new Error(t('errors:desktopTypes.useCtrlAltShift'))
   }
 }
 

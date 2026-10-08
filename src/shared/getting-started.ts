@@ -1,4 +1,5 @@
 import type { GettingStartedProgress } from './nexus-api/config-types'
+import { t } from './i18n'
 
 /**
  * Home's getting-started checklist (P8.1). Every step ticks itself from real
@@ -9,12 +10,48 @@ import type { GettingStartedProgress } from './nexus-api/config-types'
  * and the card only shows it.
  */
 export const GETTING_STARTED_STEPS = [
-  { id: 'createTask', label: 'Create a task', optional: false },
-  { id: 'dueDate', label: 'Give a task a due date', optional: false },
-  { id: 'tryView', label: 'Try another view: List, Calendar or Timeline', optional: false },
-  { id: 'search', label: 'Find something with the command palette', optional: false },
-  { id: 'backups', label: 'See where your backups are', optional: false },
-  { id: 'ai', label: 'Set up AI', optional: true }
+  {
+    id: 'createTask',
+    get label() {
+      return t('onboarding:gettingStarted.createTask')
+    },
+    optional: false
+  },
+  {
+    id: 'dueDate',
+    get label() {
+      return t('onboarding:gettingStarted.giveTaskDueDate')
+    },
+    optional: false
+  },
+  {
+    id: 'tryView',
+    get label() {
+      return t('onboarding:gettingStarted.tryAnotherViewList')
+    },
+    optional: false
+  },
+  {
+    id: 'search',
+    get label() {
+      return t('onboarding:gettingStarted.findSomethingCommandPalette')
+    },
+    optional: false
+  },
+  {
+    id: 'backups',
+    get label() {
+      return t('onboarding:gettingStarted.seeWhereBackups')
+    },
+    optional: false
+  },
+  {
+    id: 'ai',
+    get label() {
+      return t('onboarding:gettingStarted.setUpAi')
+    },
+    optional: true
+  }
 ] as const
 
 export type GettingStartedStepId = (typeof GETTING_STARTED_STEPS)[number]['id']

@@ -7,13 +7,40 @@ import { Badge, Button, InlineAlert, type BadgeTone } from '../../ui'
 import { Sparkles } from '../../ui/icons'
 import { TaskReviewPanel } from './TaskReviewPanel'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 const VERIFICATION: Record<string, { label: string; tone: BadgeTone }> = {
-  unverified: { label: 'Not checked yet', tone: 'neutral' },
-  pending: { label: 'Waiting for a check', tone: 'info' },
-  passed: { label: 'Passed', tone: 'success' },
-  failed: { label: 'Failed', tone: 'danger' },
-  'needs-rework': { label: 'Needs rework', tone: 'warning' }
+  unverified: {
+    get label() {
+      return t('tasks:taskVerificationSection.notCheckedYet')
+    },
+    tone: 'neutral'
+  },
+  pending: {
+    get label() {
+      return t('tasks:taskVerificationSection.waitingCheck')
+    },
+    tone: 'info'
+  },
+  passed: {
+    get label() {
+      return t('tasks:taskVerificationSection.passed')
+    },
+    tone: 'success'
+  },
+  failed: {
+    get label() {
+      return t('tasks:taskVerificationSection.failed')
+    },
+    tone: 'danger'
+  },
+  'needs-rework': {
+    get label() {
+      return t('tasks:taskVerificationSection.needsRework')
+    },
+    tone: 'warning'
+  }
 }
 
 /**
@@ -46,7 +73,9 @@ export function TaskVerificationSection({
       setFinding(result.value.items[0] ?? null)
     } catch (error) {
       setReviewError(
-        error instanceof Error ? error.message : "Couldn't review this task. Try again."
+        error instanceof Error
+          ? error.message
+          : t('tasks:taskVerificationSection.couldntReviewTaskTry')
       )
     } finally {
       setBusy(false)
@@ -67,7 +96,11 @@ export function TaskVerificationSection({
       setFinding(null)
       await ws.loadPlanning()
     } catch (error) {
-      setReviewError(error instanceof Error ? error.message : "Couldn't accept finding. Try again.")
+      setReviewError(
+        error instanceof Error
+          ? error.message
+          : t('tasks:taskVerificationSection.couldntAcceptFindingTry')
+      )
     } finally {
       setBusy(false)
     }
@@ -75,7 +108,7 @@ export function TaskVerificationSection({
 
   return (
     <TaskDrawerSection
-      title="Verification"
+      title={t('tasks:taskVerificationSection.verification')}
       collapsible
       defaultOpen={item.verificationStatus !== 'unverified'}
       actions={<Badge tone={status.tone}>{status.label}</Badge>}
@@ -83,7 +116,7 @@ export function TaskVerificationSection({
       {item.verificationNotes && <p className="task-drawer__text">{item.verificationNotes}</p>}
       <div className="task-drawer__row-actions">
         <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)}>
-          Review history…
+          {t('tasks:taskVerificationSection.reviewHistory')}
         </Button>
         {features.ai && (
           <Button
@@ -93,7 +126,9 @@ export function TaskVerificationSection({
             loading={busy}
             onClick={() => void runReview()}
           >
-            {busy ? 'Checking…' : 'Check with AI'}
+            {busy
+              ? t('tasks:taskVerificationSection.checking')
+              : t('tasks:taskVerificationSection.checkAi')}
           </Button>
         )}
       </div>
@@ -109,19 +144,23 @@ export function TaskVerificationSection({
             </ul>
           )}
           <p className="task-drawer__muted">
-            Suggests{' '}
-            <strong>
-              {VERIFICATION[finding.recommendedVerification]?.label ??
-                finding.recommendedVerification}
-            </strong>{' '}
-            with {finding.confidence} confidence.
+            <Trans
+              i18nKey="tasks:taskVerificationSection.suggestsWithConfidence"
+              values={{
+                verification:
+                  VERIFICATION[finding.recommendedVerification]?.label ??
+                  finding.recommendedVerification,
+                confidence: finding.confidence
+              }}
+              components={{ strong: <strong /> }}
+            />
           </p>
           <div className="task-drawer__row-actions">
             <Button size="sm" variant="ghost" onClick={() => setFinding(null)}>
-              Dismiss
+              {t('tasks:taskVerificationSection.dismiss')}
             </Button>
             <Button size="sm" variant="primary" disabled={busy} onClick={() => void accept()}>
-              Accept this finding
+              {t('tasks:taskVerificationSection.acceptFinding')}
             </Button>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { Dialog } from '../../ui'
 import { shortcut } from '../../navigation/shortcuts'
 import { QuickAddForm } from './QuickAddForm'
+import { t } from '@shared/i18n'
 
 interface QuickAddApi {
   /** Opens quick add, with this project chosen when given. */
@@ -32,8 +33,10 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       <Dialog
         open={state !== null}
         onClose={() => setState(null)}
-        title="Quick add"
-        description={`Type a task. #label, @person, !high, +Project and dates like "tomorrow" are picked out. It is assigned to you unless you name someone. ${shortcut('quick-add').keys} opens this from anywhere.`}
+        title={t('tasks:quickAddProvider.quickAdd')}
+        description={t('tasks:quickAddProvider.typeTaskLabelPerson', {
+          keys: shortcut('quick-add').keys
+        })}
         size="lg"
       >
         {state && (

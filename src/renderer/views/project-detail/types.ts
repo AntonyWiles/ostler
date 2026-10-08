@@ -1,5 +1,6 @@
 import { HarnessTask, PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { TASK_STATUSES, TASK_STATUS_LABELS } from '@shared/task-labels'
+import { t } from '@shared/i18n'
 
 /** Status choices, in Board order, with the shared words (src/shared/task-labels.ts). */
 export const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] =
@@ -8,12 +9,42 @@ export const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: stri
 export type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete' | 'cancelled'
 
 export const HARNESS_TASK_FILTERS: { value: HarnessTaskStage | 'all'; label: string }[] = [
-  { value: 'all', label: 'Open' },
-  { value: 'queued', label: 'Queued' },
-  { value: 'starting', label: 'Starting' },
-  { value: 'claimed', label: 'In progress' },
-  { value: 'complete', label: 'Complete' },
-  { value: 'cancelled', label: 'Cancelled' }
+  {
+    value: 'all',
+    get label() {
+      return t('projects:types.open')
+    }
+  },
+  {
+    value: 'queued',
+    get label() {
+      return t('projects:types.queued')
+    }
+  },
+  {
+    value: 'starting',
+    get label() {
+      return t('projects:types.starting')
+    }
+  },
+  {
+    value: 'claimed',
+    get label() {
+      return t('projects:types.progress')
+    }
+  },
+  {
+    value: 'complete',
+    get label() {
+      return t('projects:types.complete')
+    }
+  },
+  {
+    value: 'cancelled',
+    get label() {
+      return t('projects:types.cancelled')
+    }
+  }
 ]
 
 export interface NextTaskReviewItem {

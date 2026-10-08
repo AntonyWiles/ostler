@@ -1,6 +1,8 @@
 import React from 'react'
 import { Badge } from '../ui'
 import type { HarnessEmbeddedRuntime, HarnessSessionProvenance } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
+import { formatNumber, formatTime } from '@shared/format'
 
 export interface ProvenanceBadgeProps {
   provenance: HarnessSessionProvenance
@@ -15,41 +17,59 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
 }) => {
   const isEmbedded = provenance === 'embedded'
 
-  let tooltip = 'Connected agent, linked through the Agent API'
+  let tooltip = t('ai:provenanceBadge.connectedAgentLinkedThrough')
   if (isEmbedded) {
     if (embeddedRuntime) {
       const parts = [
-        `Built-in agent (version ${embeddedRuntime.version}, port ${embeddedRuntime.processPort})`
+        t('ai:provenanceBadge.builtAgentVersionPort', {
+          version: embeddedRuntime.version,
+          processPort: embeddedRuntime.processPort
+        })
       ]
       if (typeof embeddedRuntime.toolCallCount === 'number') {
-        parts.push(`Tool calls: ${embeddedRuntime.toolCallCount}`)
+        parts.push(
+          t('ai:provenanceBadge.toolCalls', { toolCallCount: embeddedRuntime.toolCallCount })
+        )
       }
       if (embeddedRuntime.maxToolCallsPerMinute) {
         const rateInfo =
           typeof embeddedRuntime.toolCallsInLastMinute === 'number'
-            ? `${embeddedRuntime.toolCallsInLastMinute}/${embeddedRuntime.maxToolCallsPerMinute} per minute`
-            : `limit ${embeddedRuntime.maxToolCallsPerMinute}/minute`
-        parts.push(`Rate: ${rateInfo}`)
+            ? t('ai:provenanceBadge.perMinute', {
+                toolCallsInLastMinute: embeddedRuntime.toolCallsInLastMinute,
+                maxToolCallsPerMinute: embeddedRuntime.maxToolCallsPerMinute
+              })
+            : t('ai:provenanceBadge.limitMinute', {
+                maxToolCallsPerMinute: embeddedRuntime.maxToolCallsPerMinute
+              })
+        parts.push(t('ai:provenanceBadge.rate', { rateInfo }))
       }
       if (typeof embeddedRuntime.turnCount === 'number') {
-        parts.push(`Turns: ${embeddedRuntime.turnCount}`)
+        parts.push(t('ai:provenanceBadge.turns', { turnCount: embeddedRuntime.turnCount }))
       }
       if (embeddedRuntime.usage?.totalTokens) {
-        parts.push(`Tokens: ${embeddedRuntime.usage.totalTokens.toLocaleString()}`)
+        parts.push(
+          t('ai:provenanceBadge.tokens', {
+            localeString: formatNumber(embeddedRuntime.usage.totalTokens)
+          })
+        )
       }
       if (embeddedRuntime.stoppedForReview) {
-        parts.push('Stopped for review')
+        parts.push(t('ai:provenanceBadge.stoppedReview'))
       }
       if (embeddedRuntime.stall) {
-        const since = new Date(embeddedRuntime.stall.since).toLocaleTimeString()
-        parts.push(`Stalled since ${since}: ${embeddedRuntime.stall.reason}`)
+        const since = formatTime(new Date(embeddedRuntime.stall.since), { timeStyle: 'medium' })
+        parts.push(
+          t('ai:provenanceBadge.stalledSince', { since, reason: embeddedRuntime.stall.reason })
+        )
       }
       if (embeddedRuntime.stallAborts) {
-        parts.push(`Stuck calls aborted: ${embeddedRuntime.stallAborts}`)
+        parts.push(
+          t('ai:provenanceBadge.stuckCallsAborted', { stallAborts: embeddedRuntime.stallAborts })
+        )
       }
       tooltip = parts.join(' · ')
     } else {
-      tooltip = 'Built-in agent'
+      tooltip = t('ai:provenanceBadge.builtAgent')
     }
   }
 
@@ -67,11 +87,11 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       <Badge
         tone="danger"
         className={className || undefined}
-        title={`${tooltip} · The AI never responded: no assistant output and no tool calls. Nothing ran.`}
+        title={t('ai:provenanceBadge.aiNeverRespondedNo', { tooltip })}
         data-provenance={provenance}
-        aria-label="Built-in agent: the AI never responded"
+        aria-label={t('ai:provenanceBadge.builtAgentAiNever')}
       >
-        AI never responded
+        {t('ai:provenanceBadge.aiNeverResponded')}
       </Badge>
     )
   }
@@ -83,9 +103,15 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       className={className || undefined}
       title={tooltip}
       data-provenance={provenance}
-      aria-label={isEmbedded ? 'Built-in agent' : 'Connected agent'}
+      aria-label={
+        isEmbedded ? t('ai:provenanceBadge.builtAgent') : t('ai:provenanceBadge.connectedAgent')
+      }
     >
-      {isEmbedded ? (stalled ? 'Built-in · stalled' : 'Built-in') : 'Connected'}
+      {isEmbedded
+        ? stalled
+          ? t('ai:provenanceBadge.builtStalled')
+          : t('ai:provenanceBadge.built')
+        : t('ai:provenanceBadge.connected')}
     </Badge>
   )
 }

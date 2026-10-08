@@ -4,6 +4,7 @@ import { tabbableIn } from './overlay/layer'
 import { nextRovingIndex } from './roving'
 import { cx } from './cx'
 import './Toolbar.css'
+import { t } from '@shared/i18n'
 
 export interface ToolbarProps {
   /** Required: names the toolbar ("Board filters"). */
@@ -60,7 +61,7 @@ export function Toolbar({ label, children, overflow, end, className }: ToolbarPr
         <div className="ui-toolbar__end">
           {end}
           {overflow && overflow.length > 0 && (
-            <Menu label="More actions" items={overflow} placement="bottom-end" />
+            <Menu label={t('common:toolbar.moreActions')} items={overflow} placement="bottom-end" />
           )}
         </div>
       )}

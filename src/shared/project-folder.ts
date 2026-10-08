@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 /**
  * The one gate for a project's folder (D4). A project may live only in Nexus,
  * with no folder on disk, so every reader of `WatchedProject.path` goes through
@@ -8,7 +10,7 @@
 /** Thrown when a feature that needs a folder is used on a project without one. */
 export class FolderRequiredError extends Error {
   constructor(purpose: string) {
-    super(`${purpose} needs a linked folder. Link one in the project's settings.`)
+    super(t('errors:folderRequired', { purpose }))
     this.name = 'FolderRequiredError'
   }
 }

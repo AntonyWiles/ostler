@@ -10,6 +10,7 @@ import { createWindow, focusWindow, recoverFromRendererCrash } from './app/windo
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
+import { applyLanguageSetting, peekLanguageSetting } from './app/locale'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
@@ -23,6 +24,7 @@ import {
   migrateNexusDatabase
 } from './services/database/migrations'
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
+import { t } from '@shared/i18n'
 
 performance.mark(PERF_MARKS.mainStart)
 installSqlProfiler()
@@ -90,7 +92,10 @@ async function prepareDataFolder(databasePath: string): Promise<boolean> {
   try {
     await applyPendingRestore(dataDir, app.getVersion())
   } catch (error) {
-    dialog.showErrorBox('Restore failed', error instanceof Error ? error.message : String(error))
+    dialog.showErrorBox(
+      t('desktop:main.restoreFailed'),
+      error instanceof Error ? error.message : String(error)
+    )
   }
 
   try {
@@ -107,23 +112,18 @@ async function prepareDataFolder(databasePath: string): Promise<boolean> {
     return true
   } catch (error) {
     if (error instanceof DatabaseTooNewError) {
-      dialog.showErrorBox(
-        `${BRAND.name} cannot open this data`,
-        `This data was written by a newer version of ${BRAND.name}. Install that version or newer.`
-      )
+      dialog.showErrorBox(t('desktop:main.cannotOpenData'), t('desktop:main.dataWasWrittenNewer'))
     } else if (error instanceof MigrationBackupError) {
       dialog.showErrorBox(
-        `${BRAND.name} could not back up your data`,
-        `Your data needs an update, and ${BRAND.name} backs it up first. That backup failed, so nothing was changed.
-
-${error.message}`
+        t('desktop:main.couldNotBackUp'),
+        t('desktop:main.dataNeedsUpdateBacks', { message: error.message })
       )
     } else {
       dialog.showErrorBox(
-        `${BRAND.name} could not update your data`,
-        `The update was rolled back, so your data is as it was.
-
-${error instanceof Error ? error.message : String(error)}`
+        t('desktop:main.couldNotUpdateData'),
+        t('desktop:main.updateRolledBack', {
+          message: error instanceof Error ? error.message : String(error)
+        })
       )
     }
     return false
@@ -188,6 +188,8 @@ async function startApp(): Promise<void> {
     app.exit(1)
     return
   }
+  // The language first, so even start-up's dialogs are in it (P11.1).
+  applyLanguageSetting(peekLanguageSetting(dataDir))
   const databasePath = join(dataDir, 'nexus.db')
   // Before the config or any service opens a file in the data folder.
   if (!(await prepareDataFolder(databasePath))) {
@@ -197,6 +199,7 @@ async function startApp(): Promise<void> {
 
   denyWebPermissions()
   services = await createAppServices(dataDir)
+  applyLanguageSetting(services.configStore.get().ui.language)
   performance.mark(PERF_MARKS.servicesCreated)
   if (seedScaleParent !== null) {
     await runScaleSeed(services, seedScaleParent)

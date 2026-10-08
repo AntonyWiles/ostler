@@ -22,20 +22,60 @@ import { Button, Icon, InlineAlert, Radio, RadioGroup, TextField, Tooltip } from
 import { Bot, Check, Folder, Hexagon, Sparkles } from '../ui/icons'
 import { ThemePreview } from './ThemePreview'
 import './Welcome.css'
+import { t } from '@shared/i18n'
 
 type Step = 'hello' | 'start' | 'extras'
 type Start = 'sample' | 'template' | 'blank' | 'import'
 
 const STEPS: { id: Step; label: string }[] = [
-  { id: 'hello', label: 'Welcome' },
-  { id: 'start', label: 'Your first project' },
-  { id: 'extras', label: 'Optional extras' }
+  {
+    id: 'hello',
+    get label() {
+      return t('onboarding:welcome.welcome2')
+    }
+  },
+  {
+    id: 'start',
+    get label() {
+      return t('onboarding:welcome.firstProject')
+    }
+  },
+  {
+    id: 'extras',
+    get label() {
+      return t('onboarding:welcome.optionalExtras')
+    }
+  }
 ]
 
 const THEMES: { value: ThemeSetting; label: string; hint: string }[] = [
-  { value: 'system', label: 'System', hint: 'Follows Windows' },
-  { value: 'light', label: 'Light', hint: 'Light all the time' },
-  { value: 'dark', label: 'Dark', hint: 'Dark all the time' }
+  {
+    value: 'system',
+    get label() {
+      return t('onboarding:welcome.system')
+    },
+    get hint() {
+      return t('onboarding:welcome.followsWindows')
+    }
+  },
+  {
+    value: 'light',
+    get label() {
+      return t('onboarding:welcome.light')
+    },
+    get hint() {
+      return t('onboarding:welcome.lightAllTime')
+    }
+  },
+  {
+    value: 'dark',
+    get label() {
+      return t('onboarding:welcome.dark')
+    },
+    get hint() {
+      return t('onboarding:welcome.darkAllTime')
+    }
+  }
 ]
 
 /**
@@ -169,7 +209,9 @@ export function Welcome({
   const linkFolder = async () => {
     if (!project) return
     setError(null)
-    const picked = await window.nexusAPI.browseForFolder('Choose the project folder')
+    const picked = await window.nexusAPI.browseForFolder(
+      t('onboarding:welcome.chooseProjectFolder')
+    )
     if (!picked.ok) {
       setError(picked.error)
       return
@@ -177,7 +219,7 @@ export function Welcome({
     if (!picked.value) return
     const linked = await window.nexusAPI.linkProjectFolder(project.id, picked.value)
     if (!linked.ok) {
-      setError(`Couldn't link the folder. ${linked.error}`)
+      setError(t('onboarding:welcome.couldntLinkFolder', { error: linked.error }))
       return
     }
     setProject(linked.value)
@@ -229,12 +271,12 @@ export function Welcome({
           <Tooltip
             content={
               project
-                ? 'Go to the project and skip the rest.'
-                : 'Close the welcome without creating anything. Everything here is in Settings too.'
+                ? t('onboarding:welcome.goProjectSkipRest')
+                : t('onboarding:welcome.closeWelcomeWithoutCreating')
             }
           >
             <Button variant="ghost" disabled={busy} onClick={() => void finish(project)}>
-              Skip for now
+              {t('onboarding:welcome.skipNow')}
             </Button>
           </Tooltip>
         </header>
@@ -244,14 +286,11 @@ export function Welcome({
 
         {step === 'hello' && (
           <section className="nexus-welcome-step">
-            <h1 id="nexus-welcome-title">Welcome to {BRAND.name}</h1>
-            <p className="nexus-welcome-lead">
-              Plan projects with tasks, boards, calendars and timelines. Everything stays on this
-              computer. Two quick choices, then your first project.
-            </p>
+            <h1 id="nexus-welcome-title">{t('onboarding:welcome.welcome')}</h1>
+            <p className="nexus-welcome-lead">{t('onboarding:welcome.planProjectsTasksBoards')}</p>
             <TextField
-              label="What should we call you?"
-              hint="Tasks you assign to yourself show this name. You can change it in Settings › People."
+              label={t('onboarding:welcome.whatShouldWeCall')}
+              hint={t('onboarding:welcome.tasksAssignYourselfShow')}
               value={name}
               maxLength={80}
               onChange={(event) => {
@@ -261,7 +300,7 @@ export function Welcome({
               data-autofocus
             />
             <fieldset className="nexus-welcome-themes">
-              <legend>Theme</legend>
+              <legend>{t('onboarding:welcome.theme')}</legend>
               <div className="nexus-welcome-theme-list">
                 {THEMES.map((theme) => (
                   <label
@@ -294,7 +333,7 @@ export function Welcome({
                   if (saved) setStep('start')
                 }}
               >
-                Continue
+                {t('onboarding:welcome.continue')}
               </Button>
             </footer>
           </section>
@@ -302,35 +341,37 @@ export function Welcome({
 
         {step === 'start' && (
           <section className="nexus-welcome-step">
-            <h1 id="nexus-welcome-title">How do you want to start?</h1>
-            <RadioGroup legend="Your first project">
+            <h1 id="nexus-welcome-title">{t('onboarding:welcome.howDoWantStart')}</h1>
+            <RadioGroup legend={t('onboarding:welcome.firstProject')}>
               <Radio
                 name="welcome-start"
-                label="Explore the sample project"
-                hint={`“${BRAND.sampleProjectName}”: a short tour whose tasks teach you ${BRAND.name} by doing. Remove it when you're done.`}
+                label={t('onboarding:welcome.exploreSampleProject')}
+                hint={t('onboarding:welcome.shortTourWhoseTasks', {
+                  sampleProjectName: BRAND.sampleProjectName
+                })}
                 checked={start === 'sample'}
                 onChange={() => setStart('sample')}
                 data-autofocus
               />
               <Radio
                 name="welcome-start"
-                label="Start from a template"
-                hint="A ready-made plan, such as an event, a product launch or a study plan."
+                label={t('onboarding:welcome.startTemplate')}
+                hint={t('onboarding:welcome.readyMadePlanSuch')}
                 checked={start === 'template'}
                 disabled={templates.length === 0}
                 onChange={() => setStart('template')}
               />
               <Radio
                 name="welcome-start"
-                label="A blank project"
-                hint="An empty project to fill in yourself."
+                label={t('onboarding:welcome.blankProject')}
+                hint={t('onboarding:welcome.emptyProjectFillYourself')}
                 checked={start === 'blank'}
                 onChange={() => setStart('blank')}
               />
               <Radio
                 name="welcome-start"
-                label="Import"
-                hint="From a spreadsheet (CSV) or a Trello board."
+                label={t('onboarding:welcome.import')}
+                hint={t('onboarding:welcome.spreadsheetCsvTrelloBoard')}
                 checked={start === 'import'}
                 onChange={() => setStart('import')}
               />
@@ -340,16 +381,16 @@ export function Welcome({
             )}
             {start === 'blank' && (
               <TextField
-                label="Project name"
+                label={t('onboarding:welcome.projectName')}
                 value={blankName}
                 maxLength={80}
-                placeholder="Website relaunch"
+                placeholder={t('onboarding:welcome.websiteRelaunch')}
                 onChange={(event) => setBlankName(event.target.value)}
               />
             )}
             <footer className="nexus-welcome-footer">
               <Button disabled={busy} onClick={() => setStep('hello')}>
-                Back
+                {t('onboarding:welcome.back')}
               </Button>
               <Button
                 variant="primary"
@@ -357,7 +398,9 @@ export function Welcome({
                 disabled={busy || !startReady}
                 onClick={() => void createProject()}
               >
-                {start === 'import' ? 'Choose a file…' : 'Create project'}
+                {start === 'import'
+                  ? t('onboarding:welcome.chooseFile')
+                  : t('onboarding:welcome.createProject')}
               </Button>
             </footer>
           </section>
@@ -365,55 +408,62 @@ export function Welcome({
 
         {step === 'extras' && (
           <section className="nexus-welcome-step">
-            <h1 id="nexus-welcome-title">A few optional extras</h1>
+            <h1 id="nexus-welcome-title">{t('onboarding:welcome.fewOptionalExtras')}</h1>
             <p className="nexus-welcome-lead">
-              {project ? `“${project.name}” is ready. ` : ''}Each of these is optional, and you can
-              do them later in Settings.
+              {project
+                ? t('onboarding:welcome.readyOptional', { projectName: project.name })
+                : t('onboarding:welcome.eachTheseOptionalCan')}
             </p>
             <ul className="nexus-welcome-extras">
               <Extra
                 icon={Folder}
-                title="Is this a software project?"
+                title={t('onboarding:welcome.softwareProject')}
                 description={
                   folder
-                    ? `Linked to ${folder}. ${BRAND.name} reads it and never writes into it.`
-                    : `Link its folder to browse files and see Git activity. ${BRAND.name} only reads it.`
+                    ? t('onboarding:welcome.linkedReadsNeverWrites', { folder })
+                    : t('onboarding:welcome.linkFolderBrowseFiles')
                 }
                 done={folder !== null}
                 action={
                   project && folder === null ? (
-                    <Button onClick={() => void linkFolder()}>Link a folder…</Button>
+                    <Button onClick={() => void linkFolder()}>
+                      {t('onboarding:welcome.linkFolder')}
+                    </Button>
                   ) : null
                 }
               />
               <Extra
                 icon={Sparkles}
-                title="Want AI help?"
+                title={t('onboarding:welcome.wantAiHelp')}
                 description={
                   aiOn
-                    ? `${BRAND.aiName} is set up.`
-                    : `${BRAND.aiName} can suggest tasks, break goals down and summarise. Use a free model on this PC or an AI account.`
+                    ? t('onboarding:welcome.setUp')
+                    : t('onboarding:welcome.canSuggestTasksBreak')
                 }
                 done={aiOn}
                 action={
                   config && !aiOn ? (
-                    <Button onClick={() => setSetup('ai')}>Set up AI…</Button>
+                    <Button onClick={() => setSetup('ai')}>
+                      {t('onboarding:welcome.setUpAi')}
+                    </Button>
                   ) : null
                 }
               />
               {folder !== null && (
                 <Extra
                   icon={Bot}
-                  title="Use AI agents?"
+                  title={t('onboarding:welcome.useAiAgents')}
                   description={
                     config?.harness.enabled
-                      ? 'Agents are on.'
-                      : 'Agents work through tasks in your folder, each on its own copy, and nothing changes until you accept it.'
+                      ? t('onboarding:welcome.agents')
+                      : t('onboarding:welcome.agentsWorkThroughTasks')
                   }
                   done={config?.harness.enabled ?? false}
                   action={
                     config && !config.harness.enabled ? (
-                      <Button onClick={() => setSetup('agents')}>Set up agents…</Button>
+                      <Button onClick={() => setSetup('agents')}>
+                        {t('onboarding:welcome.setUpAgents')}
+                      </Button>
                     ) : null
                   }
                 />
@@ -427,7 +477,7 @@ export function Welcome({
                 onClick={() => void finish(project)}
                 data-autofocus
               >
-                {project ? 'Open the project' : 'Finish'}
+                {project ? t('onboarding:welcome.openProject') : t('onboarding:welcome.finish')}
               </Button>
             </footer>
           </section>

@@ -3,6 +3,7 @@ import { dependencyCandidates } from '@shared/planning/dependencies'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Combobox, IconButton, StatusBadge } from '../../ui'
 import { X } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 /**
  * What this task waits on: a picker to add one, and the list with each one's
@@ -25,16 +26,17 @@ export function TaskDependencies({
     .map((candidate) => ({
       value: candidate.id,
       label: candidate.title,
-      description: ws.projectedStatus(candidate) === 'done' ? 'Done' : undefined
+      description:
+        ws.projectedStatus(candidate) === 'done' ? t('tasks:taskDependencies.done') : undefined
     }))
 
   return (
     <div className="task-dependencies">
       {chosen.length > 0 && (
-        <ul className="task-dependencies__list" aria-label="Waits on">
+        <ul className="task-dependencies__list" aria-label={t('tasks:taskDependencies.waits')}>
           {chosen.map((id) => {
             const dependency = ws.workItemsById.get(id)
-            const title = dependency?.title ?? 'A task that no longer exists'
+            const title = dependency?.title ?? t('tasks:taskDependencies.taskNoLongerExists')
             return (
               <li key={id} className="task-dependencies__row">
                 {dependency && <StatusBadge status={ws.projectedStatus(dependency)} iconOnly />}
@@ -42,7 +44,7 @@ export function TaskDependencies({
                   <button
                     type="button"
                     className="task-dependencies__open"
-                    title="Open this task"
+                    title={t('tasks:taskDependencies.openTask')}
                     onClick={() => openTask(dependency)}
                   >
                     {title}
@@ -53,7 +55,7 @@ export function TaskDependencies({
                 <IconButton
                   size="sm"
                   icon={X}
-                  label={`Remove ${title} from dependencies`}
+                  label={t('tasks:taskDependencies.removeDependencies', { title })}
                   onClick={() =>
                     ws.setEditDependencyIds((current) => current.filter((other) => other !== id))
                   }
@@ -64,15 +66,17 @@ export function TaskDependencies({
         </ul>
       )}
       <Combobox
-        label="Add a dependency"
+        label={t('tasks:taskDependencies.addDependency')}
         hideLabel
         placeholder={
-          item.parentWorkItemId ? 'Add a task in this phase it waits on' : 'Add a task it waits on'
+          item.parentWorkItemId
+            ? t('tasks:taskDependencies.addTaskPhaseWaits')
+            : t('tasks:taskDependencies.addTaskWaits')
         }
         emptyText={
           ws.workItems.length === 1
-            ? 'Add another task to set up a dependency'
-            : 'No matching tasks'
+            ? t('tasks:taskDependencies.addAnotherTaskSet')
+            : t('tasks:taskDependencies.noMatchingTasks')
         }
         options={options}
         value={null}

@@ -7,7 +7,6 @@ import type {
   RendererConfigUpdate
 } from '@shared/nexus-api'
 import { AI_PRESETS, aiPreset, presetForSettings, type AiPreset } from '@shared/ai-presets'
-import { BRAND } from '@shared/brand'
 import {
   Button,
   Combobox,
@@ -20,20 +19,36 @@ import {
 } from '../../ui'
 import { getModelOptions } from './model-options'
 import './AiSetupDialog.css'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 type Step = 1 | 2 | 3 | 4
 
 const STEP_TITLES: Record<Step, string> = {
-  1: 'Choose a provider',
-  2: 'Connect',
-  3: 'Choose a model',
-  4: 'Test'
+  get 1() {
+    return t('ai:aiSetupDialog.chooseProvider')
+  },
+  get 2() {
+    return t('ai:aiSetupDialog.stepConnect')
+  },
+  get 3() {
+    return t('ai:aiSetupDialog.chooseModel')
+  },
+  get 4() {
+    return t('ai:aiSetupDialog.stepTest')
+  }
 }
 
 const KIND_LEGENDS = {
-  local: 'On this PC: free, and nothing leaves the computer',
-  cloud: 'Cloud',
-  other: 'Something else'
+  get local() {
+    return t('ai:aiSetupDialog.pcFreeNothingLeaves')
+  },
+  get cloud() {
+    return t('ai:aiSetupDialog.cloud')
+  },
+  get other() {
+    return t('ai:aiSetupDialog.somethingElse')
+  }
 } as const
 
 interface AiSetupDialogProps {
@@ -151,7 +166,13 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
       setTesting(false)
       setTest(
         result.ok
-          ? { ok: true, text: `${result.value.model} answered in ${result.value.responseMs} ms.` }
+          ? {
+              ok: true,
+              text: t('ai:aiSetupDialog.answeredMs', {
+                model: result.value.model,
+                responseMs: result.value.responseMs
+              })
+            }
           : { ok: false, text: result.error }
       )
     })
@@ -168,7 +189,9 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
         ? getModelOptions(preset.provider, address)
         : []
     const withRecommended = options.map((option) =>
-      option.value === preset.recommendedModel ? { ...option, description: 'Recommended' } : option
+      option.value === preset.recommendedModel
+        ? { ...option, description: t('ai:aiSetupDialog.recommended') }
+        : option
     )
     if (model && !withRecommended.some((option) => option.value === model)) {
       withRecommended.unshift({ value: model, label: model })
@@ -213,8 +236,8 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
     <Dialog
       open
       size="md"
-      title={`Set up ${BRAND.aiName}`}
-      description={`Step ${step} of 4: ${STEP_TITLES[step]}`}
+      title={t('ai:aiSetupDialog.setUp')}
+      description={t('ai:aiSetupDialog.step4', { step, STEP_TITLES: STEP_TITLES[step] })}
       onClose={onClose}
       canDismiss={!saving}
       closeOnBackdrop={false}
@@ -222,7 +245,7 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
         <>
           {step > 1 && (
             <Button onClick={() => setStep((step - 1) as Step)} disabled={saving}>
-              Back
+              {t('ai:aiSetupDialog.back')}
             </Button>
           )}
           {step < 4 ? (
@@ -237,7 +260,7 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
                 setStep((step + 1) as Step)
               }}
             >
-              Next
+              {t('ai:aiSetupDialog.next')}
             </Button>
           ) : (
             <Button
@@ -246,7 +269,7 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
               loading={saving}
               onClick={() => void finish()}
             >
-              Done
+              {t('ai:aiSetupDialog.done')}
             </Button>
           )}
         </>
@@ -275,19 +298,25 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
         {step === 2 && preset.kind === 'local' && (
           <>
             <p className="nexus-ai-setup__text">
-              {BRAND.name} looks for {preset.label} at <code>{preset.defaultBaseUrl}</code>, on this
-              computer only.
+              <Trans
+                i18nKey="ai:aiSetupDialog.looksForAt"
+                values={{ provider: preset.label, url: preset.defaultBaseUrl }}
+                components={{ code: <code /> }}
+              />
             </p>
             <div>
               <Button variant="primary" loading={finding} onClick={() => void findIt()}>
-                Find it
+                {t('ai:aiSetupDialog.find')}
               </Button>
             </div>
             {detection?.status === 'found' && (
-              <InlineAlert tone="success" title={`Found ${preset.label}`}>
+              <InlineAlert
+                tone="success"
+                title={t('ai:aiSetupDialog.found', { presetLabel: preset.label })}
+              >
                 {detection.models.length === 0
-                  ? `It has no models yet. Download one in ${preset.label}, then press Find it again.`
-                  : `It has ${detection.models.length} model${detection.models.length === 1 ? '' : 's'}.`}
+                  ? t('ai:aiSetupDialog.hasNoModelsYet', { presetLabel: preset.label })
+                  : t('ai:aiSetupDialog.hasModels', { count: detection.models.length })}
               </InlineAlert>
             )}
             {detection && detection.status !== 'found' && (
@@ -295,13 +324,13 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
                 tone="warning"
                 title={
                   detection.status === 'not-found'
-                    ? `${preset.label} isn't answering`
-                    : `That isn't ${preset.label}`
+                    ? t('ai:aiSetupDialog.isntAnswering', { presetLabel: preset.label })
+                    : t('ai:aiSetupDialog.isnt', { presetLabel: preset.label })
                 }
                 action={
                   detection.status === 'not-found'
                     ? {
-                        label: `Download ${preset.label}`,
+                        label: t('ai:aiSetupDialog.download', { presetLabel: preset.label }),
                         onClick: () => void window.nexusAPI.openAIProviderPage(preset.id)
                       }
                     : undefined
@@ -317,22 +346,28 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
           <>
             {preset.kind === 'other' && (
               <TextField
-                label="Address"
+                label={t('ai:aiSetupDialog.address')}
                 value={baseUrl}
-                placeholder="For example http://localhost:8080/v1"
-                hint="The OpenAI-compatible address of the server, usually ending in /v1."
+                placeholder={t('ai:aiSetupDialog.exampleHttpLocalhost8080')}
+                hint={t('ai:aiSetupDialog.openaiCompatibleAddressServer')}
                 onChange={(event) => setBaseUrl(event.target.value)}
               />
             )}
             <TextField
-              label={preset.needsKey ? 'API key' : 'API key (if the server needs one)'}
+              label={
+                preset.needsKey
+                  ? t('ai:aiSetupDialog.apiKey')
+                  : t('ai:aiSetupDialog.apiKeyIfServer')
+              }
               type="password"
               autoComplete="off"
               value={apiKey}
               placeholder={
-                canKeepKey ? `Keep the saved key ••••${config.ai.apiKeyHint}` : 'Paste your key'
+                canKeepKey
+                  ? t('ai:aiSetupDialog.keepSavedKey', { apiKeyHint: config.ai.apiKeyHint })
+                  : t('ai:aiSetupDialog.pasteKey')
               }
-              hint={`Stored encrypted for your Windows user. ${BRAND.name} never shows it again.`}
+              hint={t('ai:aiSetupDialog.storedEncryptedWindowsUser')}
               onChange={(event) => setApiKey(event.target.value)}
             />
             {preset.docsUrl && (
@@ -342,7 +377,7 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
                   size="sm"
                   onClick={() => void window.nexusAPI.openAIProviderPage(preset.id)}
                 >
-                  Get a key from {preset.label}
+                  {t('ai:aiSetupDialog.getKey', { presetLabel: preset.label })}
                 </Button>
               </div>
             )}
@@ -352,25 +387,27 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
         {step === 3 && (
           <>
             {loadingModels ? (
-              <Spinner label="Asking for the models" />
+              <Spinner label={t('ai:aiSetupDialog.askingModels')} />
             ) : (
               <Combobox
-                label="Model"
+                label={t('ai:aiSetupDialog.model')}
                 options={modelOptions}
                 value={model}
                 onChange={setModel}
                 onCreate={(text) => setModel(text.trim())}
-                createLabel={(text) => `Use “${text}”`}
-                placeholder="Search models"
+                createLabel={(text) => t('ai:aiSetupDialog.use', { text })}
+                placeholder={t('ai:aiSetupDialog.searchModels')}
                 hint={
                   preset.recommendedModel
-                    ? `${preset.recommendedModel} is a good place to start.`
-                    : 'Type to search, or enter a model ID.'
+                    ? t('ai:aiSetupDialog.goodPlaceStart', {
+                        recommendedModel: preset.recommendedModel
+                      })
+                    : t('ai:aiSetupDialog.typeSearchEnterModel')
                 }
               />
             )}
             {modelsError && (
-              <InlineAlert tone="warning" title="Couldn't list the models">
+              <InlineAlert tone="warning" title={t('ai:aiSetupDialog.couldntListModels')}>
                 {modelsError}
               </InlineAlert>
             )}
@@ -381,17 +418,20 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
           <>
             <p className="nexus-ai-setup__text">
               {preset.label}, {model}
-              {preset.kind === 'local' ? '. Everything stays on this PC.' : '.'}
+              {preset.kind === 'local' ? t('ai:aiSetupDialog.everythingStaysPc') : '.'}
             </p>
-            {testing && <Spinner label="Testing the connection" />}
+            {testing && <Spinner label={t('ai:aiSetupDialog.testingConnection')} />}
             {test && (
               <InlineAlert
                 tone={test.ok ? 'success' : 'danger'}
-                title={test.ok ? 'It works' : "It didn't work"}
+                title={test.ok ? t('ai:aiSetupDialog.works') : t('ai:aiSetupDialog.didntWork')}
                 action={
                   test.ok
                     ? undefined
-                    : { label: 'Try again', onClick: () => setTestRun((run) => run + 1) }
+                    : {
+                        label: t('ai:aiSetupDialog.tryAgain'),
+                        onClick: () => setTestRun((run) => run + 1)
+                      }
                 }
               >
                 {test.text}

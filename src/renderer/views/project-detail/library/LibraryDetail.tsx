@@ -23,6 +23,8 @@ import {
 import { Archive, ExternalLink, Pencil, Trash2 } from '../../../ui/icons'
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
+import { t } from '@shared/i18n'
+import { formatNumber } from '@shared/format'
 
 const PREVIEW_CHARS = 4000
 
@@ -127,13 +129,13 @@ export function LibraryDetail({
   const canEdit = item.kind !== 'image' && item.kind !== 'document'
 
   return (
-    <aside className="nexus-library-detail" aria-label="Library item">
+    <aside className="nexus-library-detail" aria-label={t('library:libraryDetail.libraryItem')}>
       <div className="nexus-library-kicker">{KIND_LABEL[item.kind]}</div>
       <h2 className="nexus-library-detail-title">{item.title}</h2>
       {item.archivedAt && (
         <div>
           <Badge tone="warning" icon={Archive}>
-            Archived
+            {t('library:libraryDetail.archived')}
           </Badge>
         </div>
       )}
@@ -162,17 +164,17 @@ export function LibraryDetail({
             {documentText
               ? documentText.slice(0, PREVIEW_CHARS) +
                 (documentText.length > PREVIEW_CHARS ? '…' : '')
-              : 'No readable text. Open the file to view it.'}
+              : t('library:libraryDetail.noReadableTextOpen')}
           </pre>
         )}
       </div>
 
       <div className="nexus-library-field">
         <span className="nexus-library-field-label" aria-hidden="true">
-          Nexus AI access
+          {t('library:libraryDetail.nexusAiAccess')}
         </span>
         <SegmentedControl
-          label="Nexus AI access"
+          label={t('library:libraryDetail.nexusAiAccess')}
           size="sm"
           value={item.aiAccess}
           onChange={setAccess}
@@ -186,7 +188,7 @@ export function LibraryDetail({
 
       {item.kind === 'brief' && (
         <Checkbox
-          label="Primary brief for this project"
+          label={t('library:libraryDetail.primaryBriefProject')}
           checked={item.isPrimaryBrief}
           disabled={busy || Boolean(item.archivedAt)}
           onChange={(event) => void run(() => onSetPrimary(event.target.checked))}
@@ -194,12 +196,12 @@ export function LibraryDetail({
       )}
 
       <TextArea
-        label="What should Nexus AI take from this?"
+        label={t('library:libraryDetail.whatShouldNexusAi')}
         ref={summaryRef}
         rows={2}
         value={summary}
         maxLength={500}
-        placeholder="One line, e.g. “Match this layout for the settings screen”"
+        placeholder={t('library:libraryDetail.oneLineEG')}
         onChange={(event) => setSummary(event.target.value)}
         onBlur={saveSummary}
         onKeyDown={(event) => {
@@ -211,9 +213,9 @@ export function LibraryDetail({
       />
 
       <TextField
-        label="Tags"
+        label={t('library:libraryDetail.tags')}
         value={tags}
-        placeholder="Comma separated"
+        placeholder={t('library:libraryDetail.commaSeparated')}
         onChange={(event) => setTags(event.target.value)}
         onBlur={saveTags}
         onKeyDown={(event) => {
@@ -221,7 +223,7 @@ export function LibraryDetail({
         }}
       />
       {item.tags.length > 0 && (
-        <div className="nexus-library-chips" aria-label="Tags on this item">
+        <div className="nexus-library-chips" aria-label={t('library:libraryDetail.tagsItem')}>
           {item.tags.map((name) => (
             <Chip key={name}>#{name}</Chip>
           ))}
@@ -229,9 +231,9 @@ export function LibraryDetail({
       )}
 
       <div className="nexus-library-field">
-        <span className="nexus-library-field-label">Source of</span>
+        <span className="nexus-library-field-label">{t('library:libraryDetail.source')}</span>
         {sourceOf.length === 0 ? (
-          <span className="nexus-library-muted">No tasks yet</span>
+          <span className="nexus-library-muted">{t('library:libraryDetail.noTasksYet')}</span>
         ) : (
           <ul className="nexus-library-links">
             {sourceOf.map((link) => (
@@ -239,14 +241,17 @@ export function LibraryDetail({
                 <button
                   type="button"
                   className="nexus-library-link-button"
-                  title="Open this task"
+                  title={t('library:libraryDetail.openTask')}
                   onClick={() => onOpenWorkItem(link.workItemId)}
                 >
-                  {link.workItemTitle || 'Untitled task'}
+                  {link.workItemTitle || t('library:libraryDetail.untitledTask')}
                 </button>
                 {link.changedSince && (
                   <Badge tone="warning">
-                    r{link.revisionAtLink} → r{link.currentRevision}
+                    {t('library:libraryDetail.rR', {
+                      revisionAtLink: link.revisionAtLink,
+                      currentRevision: link.currentRevision
+                    })}
                   </Badge>
                 )}
               </li>
@@ -256,9 +261,11 @@ export function LibraryDetail({
       </div>
 
       <div className="nexus-library-field">
-        <span className="nexus-library-field-label">Attached to</span>
+        <span className="nexus-library-field-label">{t('library:libraryDetail.attached')}</span>
         {attachedTo.length === 0 ? (
-          <span className="nexus-library-muted">Not attached to any task</span>
+          <span className="nexus-library-muted">
+            {t('library:libraryDetail.notAttachedAnyTask')}
+          </span>
         ) : (
           <ul className="nexus-library-links">
             {attachedTo.map((link) => (
@@ -266,19 +273,26 @@ export function LibraryDetail({
                 <button
                   type="button"
                   className="nexus-library-link-button"
-                  title="Open this task"
+                  title={t('library:libraryDetail.openTask')}
                   onClick={() => onOpenWorkItem(link.workItemId)}
                 >
                   {link.workItemCode && (
                     <span className="nexus-library-muted">{link.workItemCode} </span>
                   )}
-                  {link.workItemTitle || 'Untitled task'}
+                  {link.workItemTitle || t('library:libraryDetail.untitledTask')}
                 </button>
                 <span className="nexus-library-muted">
-                  {ATTACHED_BY_LABEL[link.attachedBy]} · r{link.revisionAtAttach}
+                  {t('library:libraryDetail.r', {
+                    ATTACHED_BY_LABEL: ATTACHED_BY_LABEL[link.attachedBy],
+                    revisionAtAttach: link.revisionAtAttach
+                  })}
                 </span>
                 {link.changedSince && (
-                  <Badge tone="warning">changed since · r{link.currentRevision}</Badge>
+                  <Badge tone="warning">
+                    {t('library:libraryDetail.changedSinceR', {
+                      currentRevision: link.currentRevision
+                    })}
+                  </Badge>
                 )}
               </li>
             ))}
@@ -289,15 +303,15 @@ export function LibraryDetail({
       <dl className="nexus-library-info">
         {item.file && (
           <>
-            <dt>File</dt>
+            <dt>{t('library:libraryDetail.file')}</dt>
             <dd title={item.file.fileName}>{item.file.fileName}</dd>
-            <dt>Type</dt>
+            <dt>{t('library:libraryDetail.type')}</dt>
             <dd>
               {item.file.mimeType} · {formatBytes(item.file.sizeBytes)}
             </dd>
             {item.file.width && item.file.height && (
               <>
-                <dt>Size</dt>
+                <dt>{t('library:libraryDetail.size')}</dt>
                 <dd>
                   {item.file.width} × {item.file.height}
                 </dd>
@@ -305,33 +319,39 @@ export function LibraryDetail({
             )}
             {item.file.pageCount !== undefined && (
               <>
-                <dt>Pages</dt>
+                <dt>{t('library:libraryDetail.pages')}</dt>
                 <dd>{item.file.pageCount}</dd>
               </>
             )}
             {item.file.extractedChars !== undefined && (
               <>
-                <dt>Text</dt>
-                <dd>{item.file.extractedChars.toLocaleString()} chars</dd>
+                <dt>{t('library:libraryDetail.text')}</dt>
+                <dd>
+                  {t('library:libraryDetail.chars', {
+                    localeString: formatNumber(item.file.extractedChars)
+                  })}
+                </dd>
               </>
             )}
           </>
         )}
-        <dt>Revision</dt>
-        <dd>r{item.revision}</dd>
-        <dt>Updated</dt>
+        <dt>{t('library:libraryDetail.revision')}</dt>
+        <dd>{t('library:libraryDetail.r2', { revision: item.revision })}</dd>
+        <dt>{t('library:libraryDetail.updated')}</dt>
         <dd title={item.updatedAt}>{relativeTime(item.updatedAt)}</dd>
       </dl>
 
       <div className="nexus-library-actions">
         {canEdit && (
           <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>
-            Edit
+            {t('library:libraryDetail.edit')}
           </Button>
         )}
         {canOpen && (
           <Button variant="secondary" size="sm" icon={ExternalLink} onClick={onOpen}>
-            {item.kind === 'link' ? 'Open link' : 'Open'}
+            {item.kind === 'link'
+              ? t('library:libraryDetail.openLink')
+              : t('library:libraryDetail.open')}
           </Button>
         )}
         <Button
@@ -341,7 +361,9 @@ export function LibraryDetail({
           disabled={busy}
           onClick={() => void run(onArchive)}
         >
-          {item.archivedAt ? 'Unarchive' : 'Archive'}
+          {item.archivedAt
+            ? t('library:libraryDetail.unarchive')
+            : t('library:libraryDetail.archive')}
         </Button>
         <Button
           variant="ghost"
@@ -351,15 +373,15 @@ export function LibraryDetail({
           disabled={busy}
           onClick={async () => {
             const ok = await confirm({
-              title: `Delete "${item.title}"?`,
-              body: 'This permanently removes the item, its revisions, its links and its stored files. Archive it instead to keep it.',
-              confirmLabel: 'Delete item',
+              title: t('library:libraryDetail.delete2', { itemTitle: item.title }),
+              body: t('library:libraryDetail.permanentlyRemovesItemRevisions'),
+              confirmLabel: t('library:libraryDetail.deleteItem'),
               tone: 'danger'
             })
             if (ok) void run(onDelete)
           }}
         >
-          Delete
+          {t('library:libraryDetail.delete')}
         </Button>
       </div>
     </aside>

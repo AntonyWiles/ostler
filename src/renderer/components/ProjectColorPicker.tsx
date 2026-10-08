@@ -1,17 +1,38 @@
 import './NewProjectWizard.css'
+import { t } from '@shared/i18n'
 
 /** Names for the project palette, so a colour swatch has an accessible name. */
 const COLOR_NAMES: Record<string, string> = {
-  '#3b82f6': 'Blue',
-  '#8b5cf6': 'Violet',
-  '#ec4899': 'Pink',
-  '#f59e0b': 'Amber',
-  '#10b981': 'Emerald',
-  '#ef4444': 'Red',
-  '#06b6d4': 'Cyan',
-  '#f97316': 'Orange',
-  '#84cc16': 'Lime',
-  '#6366f1': 'Indigo'
+  get '#3b82f6'() {
+    return t('projects:projectColorPicker.blue')
+  },
+  get '#8b5cf6'() {
+    return t('projects:projectColorPicker.violet')
+  },
+  get '#ec4899'() {
+    return t('projects:projectColorPicker.pink')
+  },
+  get '#f59e0b'() {
+    return t('projects:projectColorPicker.amber')
+  },
+  get '#10b981'() {
+    return t('projects:projectColorPicker.emerald')
+  },
+  get '#ef4444'() {
+    return t('projects:projectColorPicker.red')
+  },
+  get '#06b6d4'() {
+    return t('projects:projectColorPicker.cyan')
+  },
+  get '#f97316'() {
+    return t('projects:projectColorPicker.orange')
+  },
+  get '#84cc16'() {
+    return t('projects:projectColorPicker.lime')
+  },
+  get '#6366f1'() {
+    return t('projects:projectColorPicker.indigo')
+  }
 }
 
 export function projectColorName(color: string): string {
@@ -35,7 +56,7 @@ interface ProjectColorPickerProps {
 export function ProjectColorPicker({ colors, value, onChange, name }: ProjectColorPickerProps) {
   return (
     <fieldset className="nexus-newproject-colors">
-      <legend>Colour</legend>
+      <legend>{t('projects:projectColorPicker.colour')}</legend>
       {colors.map((option) => (
         <label key={option} className="nexus-newproject-color">
           <input

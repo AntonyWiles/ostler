@@ -3,6 +3,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useActivityFeed } from '../../hooks/planning/useActivityFeed'
 import { Button, InlineAlert, Section, Skeleton } from '../../ui'
 import { ActivityList } from './ActivityList'
+import { t } from '@shared/i18n'
 
 const PAGE_SIZE = 15
 
@@ -16,18 +17,16 @@ export function RecentActivity({ ws }: { ws: PlanningWorkspace }) {
   const findTask = (workItemId: string) => ws.workItems.find((item) => item.id === workItemId)
 
   return (
-    <Section title="Recent activity" className="recent-activity">
+    <Section title={t('tasks:recentActivity.recentActivity')} className="recent-activity">
       {(error ?? feed.error) && (
         <InlineAlert tone="danger">
-          {error ?? `Couldn't load recent activity. ${feed.error}`}
+          {error ?? t('tasks:recentActivity.couldntLoadRecentActivity', { error: feed.error })}
         </InlineAlert>
       )}
       {feed.loading ? (
         <Skeleton lines={4} />
       ) : feed.entries.length === 0 ? (
-        <p className="overview-muted">
-          Nothing has happened yet. Changes and comments on tasks show here.
-        </p>
+        <p className="overview-muted">{t('tasks:recentActivity.nothingHasHappenedYet')}</p>
       ) : (
         <ActivityList
           entries={feed.entries}
@@ -48,7 +47,7 @@ export function RecentActivity({ ws }: { ws: PlanningWorkspace }) {
           loading={feed.loadingMore}
           onClick={() => void feed.loadMore()}
         >
-          Show more
+          {t('tasks:recentActivity.showMore')}
         </Button>
       )}
     </Section>

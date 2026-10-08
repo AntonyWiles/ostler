@@ -6,6 +6,7 @@ import { X } from './icons'
 import { useModalLayer } from './overlay/layer'
 import { cx } from './cx'
 import './Dialog.css'
+import { t } from '@shared/i18n'
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'full'
 
@@ -93,7 +94,7 @@ function DialogLayer({
                 )}
               </div>
               <IconButton
-                label="Close"
+                label={t('common:dialog.close')}
                 icon={X}
                 size="sm"
                 onClick={onClose}

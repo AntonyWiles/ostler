@@ -5,7 +5,7 @@ import type {
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
-import { parseIsoDate } from '@shared/dates'
+import { formatIsoDate } from '@shared/dates'
 import { listComparers, type ListTreeRow } from '@shared/planning/list'
 import {
   ESTIMATE_UNIT_SHORT,
@@ -39,6 +39,7 @@ import { AssigneeField, PersonAvatar } from '../AssigneeField'
 import { TaskLabelsField } from '../TaskLabelsField'
 import { cardDue } from '../card-due'
 import type { ListColumnId } from './list-settings'
+import { t } from '@shared/i18n'
 
 /** The most an estimate may be (data-model.md). */
 const MAX_ESTIMATE = 1000
@@ -82,7 +83,7 @@ function dateText(value: string, done: boolean, due: boolean) {
   if (!shown) return null
   const title = due
     ? shown.title
-    : `Starts ${parseIsoDate(value)!.toLocaleDateString(undefined, { dateStyle: 'full' })}`
+    : t('views:listCells.starts', { date: formatIsoDate(value, { dateStyle: 'full' }) })
   return (
     <span
       className={shown.tone !== 'plain' ? `list-cell__due is-${shown.tone}` : undefined}
@@ -91,7 +92,7 @@ function dateText(value: string, done: boolean, due: boolean) {
       {/* Overdue has its own icon and words, not only its colour (P9.2, WCAG 1.4.1). */}
       {shown.tone === 'overdue' && <Icon icon={CalendarX2} />}
       {shown.text}
-      {shown.tone === 'overdue' && <VisuallyHidden> (overdue)</VisuallyHidden>}
+      {shown.tone === 'overdue' && <VisuallyHidden> {t('views:listCells.overdue')}</VisuallyHidden>}
     </span>
   )
 }
@@ -147,7 +148,7 @@ function TitleEditor({
   }
   return (
     <TextField
-      label="Title"
+      label={t('views:listCells.title')}
       hideLabel
       autoFocus
       className="list-cell__title-editor"
@@ -199,10 +200,10 @@ function DateEditor({
         <DateField label={label} value={draft} onChange={setDraft} due={due} />
         <div className="list-editor__actions">
           <Button size="sm" variant="ghost" onClick={() => onSave(null)} disabled={!initial}>
-            Clear
+            {t('views:listCells.clear')}
           </Button>
           <Button size="sm" variant="primary" type="submit">
-            Save
+            {t('views:listCells.save')}
           </Button>
         </div>
       </form>
@@ -225,7 +226,13 @@ function EstimateEditor({
 }) {
   const [draft, setDraft] = useState<number | null>(initial)
   return (
-    <Popover open onClose={onClose} anchorRef={anchor} label="Estimate" className="list-editor">
+    <Popover
+      open
+      onClose={onClose}
+      anchorRef={anchor}
+      label={t('views:listCells.estimate')}
+      className="list-editor"
+    >
       <form
         className="list-editor__form"
         onSubmit={(event) => {
@@ -234,12 +241,12 @@ function EstimateEditor({
         }}
       >
         <NumberField
-          label="Estimate"
+          label={t('views:listCells.estimate')}
           min={0}
           max={MAX_ESTIMATE}
           step={unit === 'hours' ? 0.5 : 1}
           unit={ESTIMATE_UNIT_SHORT[unit]}
-          placeholder="None"
+          placeholder={t('views:listCells.none')}
           value={draft}
           onChange={setDraft}
         />
@@ -250,10 +257,10 @@ function EstimateEditor({
             onClick={() => onSave(null)}
             disabled={initial === null}
           >
-            Clear
+            {t('views:listCells.clear')}
           </Button>
           <Button size="sm" variant="primary" type="submit">
-            Save
+            {t('views:listCells.save')}
           </Button>
         </div>
       </form>
@@ -321,7 +328,7 @@ export function listColumns(
   return {
     title: {
       id: 'title',
-      header: 'Title',
+      header: t('views:listCells.title'),
       width: 360,
       minWidth: 160,
       ...sortBy('title'),
@@ -330,7 +337,9 @@ export function listColumns(
         return (
           <span
             className="list-cell__title"
-            style={{ paddingInlineStart: `calc(var(--space-500) * ${row.depth})` }}
+            style={{
+              paddingInlineStart: `calc(var(--space-500) * ${row.depth})`
+            }}
           >
             {row.childCount > 0 ? (
               <IconButton
@@ -338,7 +347,17 @@ export function listColumns(
                 tabIndex={-1}
                 icon={collapsed ? ChevronRight : ChevronDown}
                 aria-expanded={!collapsed}
-                label={`${collapsed ? 'Show' : 'Hide'} ${row.childCount} subtask${row.childCount === 1 ? '' : 's'} of ${row.item.title}`}
+                label={
+                  collapsed
+                    ? t('views:listCells.showSubtasks', {
+                        count: row.childCount,
+                        title: row.item.title
+                      })
+                    : t('views:listCells.hideSubtasks', {
+                        count: row.childCount,
+                        title: row.item.title
+                      })
+                }
                 onClick={(event) => {
                   event.stopPropagation()
                   context.toggleParent(row.item.id)
@@ -364,7 +383,7 @@ export function listColumns(
     },
     status: {
       id: 'status',
-      header: 'Status',
+      header: t('views:listCells.status'),
       width: 140,
       ...sortBy('status'),
       cell: (row) => (
@@ -373,7 +392,7 @@ export function listColumns(
           display={<StatusBadge status={ws.projectedStatus(row.item)} />}
           editor={menu(
             row,
-            `Status of ${row.item.title}`,
+            t('views:listCells.status2', { itemTitle: row.item.title }),
             TASK_STATUSES.map((status: PlanningWorkItemStatus) => ({
               label: taskStatusLabel(status),
               icon: STATUS_ICONS[status],
@@ -387,7 +406,7 @@ export function listColumns(
     },
     priority: {
       id: 'priority',
-      header: 'Priority',
+      header: t('views:listCells.priority'),
       width: 120,
       ...sortBy('priority'),
       cell: (row) => (
@@ -396,7 +415,7 @@ export function listColumns(
           display={<PriorityIcon priority={row.item.priority} showLabel />}
           editor={menu(
             row,
-            `Priority of ${row.item.title}`,
+            t('views:listCells.priority2', { itemTitle: row.item.title }),
             [...TASK_PRIORITIES].reverse().map((priority: PlanningPriority) => ({
               label: taskPriorityLabel(priority),
               icon: PRIORITY_ICONS[priority],
@@ -410,7 +429,7 @@ export function listColumns(
     },
     assignee: {
       id: 'assignee',
-      header: 'Assignee',
+      header: t('views:listCells.assignee2'),
       width: 170,
       ...sortBy('assignee'),
       cell: (row) => {
@@ -423,11 +442,13 @@ export function listColumns(
                 <span className="list-cell__person">
                   <PersonAvatar person={person} />
                   <span className="list-cell__text">
-                    {person.isMe ? `${person.name} (you)` : person.name}
+                    {person.isMe
+                      ? t('views:listCells.you', { personName: person.name })
+                      : person.name}
                   </span>
                 </span>
               ) : (
-                muted('Unassigned')
+                muted(t('views:listCells.unassigned'))
               )
             }
             editor={(anchor) => (
@@ -435,7 +456,7 @@ export function listColumns(
                 open
                 onClose={() => close(row)}
                 anchorRef={anchor}
-                label={`Assignee of ${row.item.title}`}
+                label={t('views:listCells.assignee', { itemTitle: row.item.title })}
                 className="list-editor"
               >
                 <AssigneeField
@@ -452,7 +473,7 @@ export function listColumns(
     },
     start: {
       id: 'start',
-      header: 'Start',
+      header: t('views:listCells.start'),
       width: 110,
       ...sortBy('start'),
       cell: (row) => (
@@ -466,7 +487,7 @@ export function listColumns(
           editor={(anchor) => (
             <DateEditor
               anchor={anchor}
-              label="Start date"
+              label={t('views:listCells.startDate')}
               initial={row.item.startDate}
               due={false}
               onClose={() => close(row)}
@@ -481,7 +502,7 @@ export function listColumns(
     },
     due: {
       id: 'due',
-      header: 'Due',
+      header: t('views:listCells.due'),
       width: 110,
       ...sortBy('due'),
       cell: (row) => {
@@ -493,7 +514,7 @@ export function listColumns(
             editor={(anchor) => (
               <DateEditor
                 anchor={anchor}
-                label="Due date"
+                label={t('views:listCells.dueDate')}
                 initial={row.item.targetDate}
                 due={!done}
                 onClose={() => close(row)}
@@ -509,7 +530,7 @@ export function listColumns(
     },
     estimate: {
       id: 'estimate',
-      header: 'Estimate',
+      header: t('views:listCells.estimate'),
       width: 100,
       align: 'end',
       ...sortBy('estimate'),
@@ -540,7 +561,7 @@ export function listColumns(
     },
     milestone: {
       id: 'milestone',
-      header: 'Milestone',
+      header: t('views:listCells.milestone'),
       width: 170,
       ...sortBy('milestone'),
       cell: (row) => (
@@ -553,9 +574,9 @@ export function listColumns(
               </span>
             ) : null
           }
-          editor={menu(row, `Milestone of ${row.item.title}`, [
+          editor={menu(row, t('views:listCells.milestone2', { itemTitle: row.item.title }), [
             {
-              label: 'No milestone',
+              label: t('views:listCells.noMilestone'),
               onSelect: () => {
                 if (row.item.milestoneId) save(row, { milestoneId: null })
               }
@@ -572,7 +593,7 @@ export function listColumns(
     },
     labels: {
       id: 'labels',
-      header: 'Labels',
+      header: t('views:listCells.labels2'),
       width: 200,
       ...sortBy('labels'),
       cell: (row) => (
@@ -595,7 +616,7 @@ export function listColumns(
               open
               onClose={() => close(row)}
               anchorRef={anchor}
-              label={`Labels of ${row.item.title}`}
+              label={t('views:listCells.labels', { itemTitle: row.item.title })}
               className="list-editor"
             >
               <TaskLabelsField
@@ -611,14 +632,14 @@ export function listColumns(
     },
     checklist: {
       id: 'checklist',
-      header: 'Checklist',
+      header: t('views:listCells.checklist'),
       width: 100,
       align: 'end',
       ...sortBy('checklist'),
       cell: (row) => {
         const { total, ticked } = checklist(row)
         return total === 0 ? null : (
-          <span className="tabular-nums" title={`${ticked} of ${total} done`}>
+          <span className="tabular-nums" title={t('views:listCells.done', { ticked, total })}>
             {ticked}/{total}
           </span>
         )
@@ -626,7 +647,7 @@ export function listColumns(
     },
     comments: {
       id: 'comments',
-      header: 'Comments',
+      header: t('views:listCells.comments'),
       width: 100,
       align: 'end',
       ...sortBy('comments'),
@@ -635,14 +656,14 @@ export function listColumns(
     },
     updated: {
       id: 'updated',
-      header: 'Updated',
+      header: t('views:listCells.updated'),
       width: 130,
       ...sortBy('updated'),
       cell: (row) => timeText(row.item.updatedAt)
     },
     created: {
       id: 'created',
-      header: 'Created',
+      header: t('views:listCells.created'),
       width: 130,
       ...sortBy('created'),
       cell: (row) => timeText(row.item.createdAt)

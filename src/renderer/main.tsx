@@ -1,5 +1,6 @@
 // First: sets the theme on <html> before anything renders (no flash).
 import './ui/theme/bootstrap'
+import { applyInitialLocale } from './i18n/LocaleProvider'
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { parsePrintHash } from '@shared/print-route'
@@ -9,6 +10,9 @@ import './styles/global.css'
 import { forwardRendererErrors } from './lib/report-renderer-errors'
 
 forwardRendererErrors()
+
+// Before anything renders: the language the window opened in (P11.1).
+applyInitialLocale()
 
 // Main's offscreen print window (P6.1) opens the same page on the print
 // route: the view alone, without the app around it.

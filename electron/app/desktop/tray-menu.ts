@@ -1,4 +1,4 @@
-import { BRAND } from '@shared/brand'
+import { t } from '@shared/i18n'
 
 /**
  * The tray's menu (P8.2), as data, so it is testable: Open, Quick add, Inbox
@@ -26,18 +26,26 @@ export const PAUSE_REMINDERS_MS = 60 * 60 * 1000
 export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
   const separator = { type: 'separator' } as const
   return [
-    { label: `Open ${BRAND.name}`, action: 'open' },
-    { label: 'Quick add', action: 'quick-add' },
-    { label: state.unread > 0 ? `Inbox (${state.unread})` : 'Inbox', action: 'inbox' },
+    { label: t('desktop:trayMenu.open'), action: 'open' },
+    { label: t('desktop:trayMenu.quickAdd'), action: 'quick-add' },
+    {
+      label:
+        state.unread > 0
+          ? t('desktop:trayMenu.inbox', { unread: state.unread })
+          : t('desktop:trayMenu.inbox2'),
+      action: 'inbox'
+    },
     separator,
     state.remindersPausedUntil === null
-      ? { label: 'Pause reminders for 1 hour', action: 'pause-reminders' }
+      ? { label: t('desktop:trayMenu.pauseReminders1Hour'), action: 'pause-reminders' }
       : {
-          label: `Resume reminders (paused until ${state.time(state.remindersPausedUntil)})`,
+          label: t('desktop:trayMenu.resumeRemindersPausedUntil', {
+            time: state.time(state.remindersPausedUntil)
+          }),
           action: 'resume-reminders'
         },
-    ...(state.aiOn ? [{ label: 'Stop all AI', action: 'stop-ai' as const }] : []),
+    ...(state.aiOn ? [{ label: t('desktop:trayMenu.stopAllAi'), action: 'stop-ai' as const }] : []),
     separator,
-    { label: `Quit ${BRAND.name}`, action: 'quit' }
+    { label: t('desktop:trayMenu.quit'), action: 'quit' }
   ]
 }

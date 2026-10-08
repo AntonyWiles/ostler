@@ -1,12 +1,12 @@
 import { Suspense, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ImportResult } from '@shared/nexus-api'
-import { plural } from '@shared/plural'
 import { useNexus } from '../../context/NexusContext'
 import { projectPath } from '../../navigation/paths'
 import { useToast } from '../../ui'
 import { lazyNamed } from '../../lib/lazy-named'
 import type { ImportDialogTarget } from './ImportDialog'
+import { t } from '@shared/i18n'
 
 // The importer (and its CSV parser) loads the first time it opens (P9.1).
 const ImportDialog = lazyNamed(() => import('./ImportDialog'), 'ImportDialog')
@@ -35,12 +35,17 @@ export function ImportFlow({
     await refreshProjects()
     navigate(projectPath(result.projectId, 'list'))
     const notes = [
-      result.skipped > 0 ? `${plural(result.skipped, 'row')} with errors skipped.` : '',
+      result.skipped > 0
+        ? t('data:useImportDialog.rowsErrorsSkipped', { count: result.skipped })
+        : '',
       ...result.warnings
     ].filter(Boolean)
     toast({
-      title: `Imported ${plural(result.batch.itemCount, 'task')} into ${result.projectName}`,
-      body: notes.length > 0 ? notes.join(' ') : 'Undo it from the Inbox or Settings › Data.',
+      title: t('data:useImportDialog.importedTasksInto', {
+        count: result.batch.itemCount,
+        projectName: result.projectName
+      }),
+      body: notes.length > 0 ? notes.join(' ') : t('data:useImportDialog.undoInboxSettingsData'),
       tone: notes.length > 0 ? 'warning' : 'success'
     })
   }

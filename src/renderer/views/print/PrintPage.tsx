@@ -13,17 +13,27 @@ import { groupTasks, listComparers, nestSubtasks, type ListTreeRow } from '@shar
 import { timelineBarSpan } from '@shared/planning/timeline'
 import { describeCondition, EMPTY_TASK_FILTER, normalizeTaskFilter } from '@shared/task-filter'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
-import { plural } from '@shared/plural'
+import { formatDate } from '@shared/format'
 import type { PrintRoute } from '@shared/print-route'
-import { BRAND } from '@shared/brand'
 import { applyTaskFilters } from '../../hooks/useTaskFilters'
 import { sortRows, type RowComparer } from '../../ui/data-table-sort'
 import { normalizeListSettings } from '../planning/list/list-settings'
 import { normalizeTimelineSettings } from '../planning/timeline/timeline-settings'
 import { buildTimelineRows } from '../planning/timeline/timeline-rows'
 import './PrintPage.css'
+import { t } from '@shared/i18n'
 
-const VIEW_NAMES = { list: 'List', overview: 'Overview', timeline: 'Timeline' } as const
+const VIEW_NAMES = {
+  get list() {
+    return t('navigation:views.list.label')
+  },
+  get overview() {
+    return t('navigation:views.overview.label')
+  },
+  get timeline() {
+    return t('navigation:views.timeline.label')
+  }
+}
 
 interface PrintData {
   project: RendererProject
@@ -62,7 +72,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         const api = window.nexusAPI
         const projects = await unwrap(api.getProjects())
         const project = projects.find((entry) => entry.id === route.projectId)
-        if (!project) throw new Error('Project not found')
+        if (!project) throw new Error(t('views:printPage.projectNotFound'))
         const [items, milestones, goals, people, commentCounts, saved] = await Promise.all([
           unwrap(api.getPlanningWorkItems(project.id)),
           unwrap(api.getPlanningMilestones(project.id)),
@@ -118,8 +128,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         goal: (id) => data.goals.find((goal) => goal.id === id)?.title
       })
     ),
-    ...(query ? [`Matching “${query}”`] : []),
-    ...(hideDone ? ['Done hidden'] : [])
+    ...(query ? [t('views:printPage.matching', { query })] : []),
+    ...(hideDone ? [t('views:printPage.doneHidden')] : [])
   ]
   const me = data.people.find((person) => person.isMe)?.id ?? null
   const shown =
@@ -143,13 +153,19 @@ export function PrintPage({ route }: { route: PrintRoute }) {
       <header className="print-page__header">
         <h1>{data.project.name}</h1>
         <p>
-          {`${VIEW_NAMES[route.view]} · ${plural(shown.length, 'task')} · ${new Date().toLocaleDateString()}`}
+          {t('views:printPage.subtitle', {
+            view: VIEW_NAMES[route.view],
+            count: shown.length,
+            date: formatDate(Date.now())
+          })}
         </p>
         {route.view !== 'overview' && (
           <p className="print-page__filter">
             {filterWords.length > 0
-              ? `${filter.match === 'any' && filter.conditions.length > 1 ? 'Any of: ' : ''}${filterWords.join('; ')}`
-              : 'All tasks'}
+              ? filter.match === 'any' && filter.conditions.length > 1
+                ? t('views:printPage.anyOf', { conditions: filterWords.join('; ') })
+                : filterWords.join('; ')
+              : t('views:printPage.allTasks')}
           </p>
         )}
       </header>
@@ -165,7 +181,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
       {route.view === 'overview' && (
         <PrintOverview data={data} personName={personName} milestoneName={milestoneName} />
       )}
-      <footer className="print-page__footer">{`Printed from ${BRAND.name}`}</footer>
+      <footer className="print-page__footer">{t('views:printPage.printed')}</footer>
     </div>
   )
 }
@@ -240,7 +256,9 @@ function PrintList({
                     key={column}
                     style={
                       column === 'title' && row.depth > 0
-                        ? { paddingInlineStart: `calc(var(--space-400) * ${row.depth + 0.5})` }
+                        ? {
+                            paddingInlineStart: `calc(var(--space-400) * ${row.depth + 0.5})`
+                          }
                         : undefined
                     }
                   >
@@ -281,14 +299,14 @@ function PrintTimeline({ data, items }: { data: PrintData; items: PlanningWorkIt
   const percent = (iso: string) => ((dayOf(iso) - dayOf(first)) / total) * 100
   return (
     <>
-      <p className="print-page__range">{`${first} to ${last}`}</p>
+      <p className="print-page__range">{t('views:printPage.to', { first, last })}</p>
       <table className="print-table print-timeline">
         <thead>
           <tr>
-            <th scope="col">Task</th>
-            <th scope="col">Dates</th>
+            <th scope="col">{t('views:printPage.task')}</th>
+            <th scope="col">{t('views:printPage.dates')}</th>
             <th scope="col" className="print-timeline__track-head">
-              Schedule
+              {t('views:printPage.schedule')}
             </th>
           </tr>
         </thead>
@@ -307,7 +325,7 @@ function PrintTimeline({ data, items }: { data: PrintData; items: PlanningWorkIt
                         const span = timelineBarSpan(row.bar)
                         return span.start === span.end ? span.start : `${span.start} – ${span.end}`
                       })()
-                    : 'No dates'}
+                    : t('views:printPage.noDates')}
                 </td>
                 <td className="print-timeline__track">
                   {row.bar &&
@@ -350,31 +368,31 @@ function PrintOverview({
     <>
       <dl className="print-stats">
         <div>
-          <dt>Open</dt>
+          <dt>{t('views:printPage.open')}</dt>
           <dd>{open.length}</dd>
         </div>
         <div>
-          <dt>Done</dt>
+          <dt>{t('views:printPage.done')}</dt>
           <dd>{done}</dd>
         </div>
         <div>
-          <dt>Overdue</dt>
+          <dt>{t('views:printPage.overdue')}</dt>
           <dd>{overdue.length}</dd>
         </div>
         <div>
-          <dt>Milestones</dt>
+          <dt>{t('views:printPage.milestones')}</dt>
           <dd>{data.milestones.length}</dd>
         </div>
       </dl>
       {data.milestones.length > 0 && (
         <section>
-          <h2>Milestones</h2>
+          <h2>{t('views:printPage.milestones')}</h2>
           <table className="print-table">
             <thead>
               <tr>
-                <th scope="col">Milestone</th>
-                <th scope="col">Target</th>
-                <th scope="col">Progress</th>
+                <th scope="col">{t('views:printPage.milestone')}</th>
+                <th scope="col">{t('views:printPage.target')}</th>
+                <th scope="col">{t('views:printPage.progress')}</th>
               </tr>
             </thead>
             <tbody>
@@ -385,7 +403,7 @@ function PrintOverview({
                   <tr key={milestone.id}>
                     <td>{milestone.name}</td>
                     <td>{milestone.targetDate ?? ''}</td>
-                    <td>{`${finished} of ${plural(tasks.length, 'task')} done`}</td>
+                    <td>{t('views:printPage.tasksDone', { count: tasks.length, finished })}</td>
                   </tr>
                 )
               })}
@@ -402,10 +420,10 @@ function PrintOverview({
             <table className="print-table">
               <thead>
                 <tr>
-                  <th scope="col">Task</th>
-                  <th scope="col">Assignee</th>
-                  <th scope="col">Due</th>
-                  <th scope="col">Milestone</th>
+                  <th scope="col">{t('views:printPage.task')}</th>
+                  <th scope="col">{t('views:printPage.assignee')}</th>
+                  <th scope="col">{t('views:printPage.due')}</th>
+                  <th scope="col">{t('views:printPage.milestone')}</th>
                 </tr>
               </thead>
               <tbody>

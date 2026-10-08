@@ -287,6 +287,17 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       }
       config.updates = updates
     }
+  },
+  {
+    // The interface language (P11.1): everyone starts on "Match Windows",
+    // which is English until Nexus has the Windows language.
+    version: 14,
+    name: 'language',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      if (typeof ui.language !== 'string' || ui.language === '') ui.language = 'system'
+      config.ui = ui
+    }
   }
 ]
 

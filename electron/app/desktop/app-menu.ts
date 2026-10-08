@@ -1,8 +1,8 @@
 import type { MenuItemConstructorOptions } from 'electron'
-import { BRAND } from '@shared/brand'
 import { SHORTCUTS, menuAccelerator, type ShortcutId } from '@shared/shortcuts'
 import type { AppCommand, MenuContext, ThemeSetting } from '@shared/nexus-api'
 import type { ZoomStep } from '@shared/zoom'
+import { t } from '@shared/i18n'
 
 /**
  * The application menu (P8.2), built from the shared shortcut table so a key
@@ -57,18 +57,61 @@ function zoomItem(zoom: ZoomStep, label: string, id: ShortcutId): MenuTemplateIt
  * =) and the number pad. Hidden, so the menu shows one key per item.
  */
 const ZOOM_ALTERNATIVES: MenuTemplateItem[] = [
-  { label: 'Zoom in', zoom: 'in', accelerator: 'CmdOrCtrl+Plus', visible: false },
-  { label: 'Zoom in', zoom: 'in', accelerator: 'CmdOrCtrl+numadd', visible: false },
-  { label: 'Zoom out', zoom: 'out', accelerator: 'CmdOrCtrl+numsub', visible: false },
-  { label: 'Reset zoom', zoom: 'reset', accelerator: 'CmdOrCtrl+num0', visible: false }
+  {
+    get label() {
+      return t('desktop:appMenu.zoomIn')
+    },
+    zoom: 'in',
+    accelerator: 'CmdOrCtrl+Plus',
+    visible: false
+  },
+  {
+    get label() {
+      return t('desktop:appMenu.zoomIn')
+    },
+    zoom: 'in',
+    accelerator: 'CmdOrCtrl+numadd',
+    visible: false
+  },
+  {
+    get label() {
+      return t('desktop:appMenu.zoomOut')
+    },
+    zoom: 'out',
+    accelerator: 'CmdOrCtrl+numsub',
+    visible: false
+  },
+  {
+    get label() {
+      return t('desktop:appMenu.resetZoom')
+    },
+    zoom: 'reset',
+    accelerator: 'CmdOrCtrl+num0',
+    visible: false
+  }
 ]
 
 const separator: MenuTemplateItem = { type: 'separator' }
 
 const THEMES: { value: ThemeSetting; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' }
+  {
+    value: 'system',
+    get label() {
+      return t('desktop:appMenu.system')
+    }
+  },
+  {
+    value: 'light',
+    get label() {
+      return t('desktop:appMenu.light')
+    }
+  },
+  {
+    value: 'dark',
+    get label() {
+      return t('desktop:appMenu.dark')
+    }
+  }
 ]
 
 export function buildMenuTemplate({
@@ -78,44 +121,44 @@ export function buildMenuTemplate({
 }: MenuTemplateOptions): MenuTemplateItem[] {
   const inProject = context.project !== null
   const file: MenuTemplateItem = {
-    label: '&File',
+    label: t('desktop:appMenu.menu.file'),
     submenu: [
-      shortcutItem('new-task', 'New task'),
-      shortcutItem('quick-add', 'Quick add'),
-      { label: 'New project…', command: { kind: 'new-project' } },
+      shortcutItem('new-task', t('desktop:appMenu.newTask')),
+      shortcutItem('quick-add', t('desktop:appMenu.quickAdd')),
+      { label: t('desktop:appMenu.newProject'), command: { kind: 'new-project' } },
       separator,
-      { label: 'Import…', command: { kind: 'import' } },
-      { label: 'Export…', command: { kind: 'export' }, enabled: inProject },
-      { label: 'Print…', command: { kind: 'print' }, enabled: context.printable },
+      { label: t('desktop:appMenu.import'), command: { kind: 'import' } },
+      { label: t('desktop:appMenu.export'), command: { kind: 'export' }, enabled: inProject },
+      { label: t('desktop:appMenu.print'), command: { kind: 'print' }, enabled: context.printable },
       separator,
-      shortcutItem('settings', 'Settings'),
+      shortcutItem('settings', t('desktop:appMenu.settings')),
       separator,
-      { role: 'quit', label: 'Exit' }
+      { role: 'quit', label: t('desktop:appMenu.exit') }
     ]
   }
   const edit: MenuTemplateItem = {
-    label: '&Edit',
+    label: t('desktop:appMenu.menu.edit'),
     submenu: [
-      { role: 'undo' },
-      { role: 'redo' },
+      { role: 'undo', label: t('desktop:appMenu.edit.undo') },
+      { role: 'redo', label: t('desktop:appMenu.edit.redo') },
       separator,
-      { role: 'cut' },
-      { role: 'copy' },
-      { role: 'paste' },
-      { role: 'delete' },
+      { role: 'cut', label: t('desktop:appMenu.edit.cut') },
+      { role: 'copy', label: t('desktop:appMenu.edit.copy') },
+      { role: 'paste', label: t('desktop:appMenu.edit.paste') },
+      { role: 'delete', label: t('desktop:appMenu.edit.delete') },
       separator,
-      { role: 'selectAll' }
+      { role: 'selectAll', label: t('desktop:appMenu.edit.selectAll') }
     ]
   }
   const view: MenuTemplateItem = {
-    label: '&View',
+    label: t('desktop:appMenu.menu.view'),
     submenu: [
-      shortcutItem('go-home', 'Home'),
-      shortcutItem('go-inbox', 'Inbox'),
-      shortcutItem('sidebar', 'Toggle sidebar'),
+      shortcutItem('go-home', t('desktop:appMenu.home')),
+      shortcutItem('go-inbox', t('desktop:appMenu.inbox')),
+      shortcutItem('sidebar', t('desktop:appMenu.toggleSidebar')),
       separator,
       {
-        label: 'Theme',
+        label: t('desktop:appMenu.theme'),
         submenu: THEMES.map((choice) => ({
           label: choice.label,
           type: 'radio' as const,
@@ -124,25 +167,25 @@ export function buildMenuTemplate({
         }))
       },
       separator,
-      zoomItem('in', 'Zoom in', 'zoom-in'),
-      zoomItem('out', 'Zoom out', 'zoom-out'),
-      zoomItem('reset', 'Reset zoom', 'zoom-reset'),
+      zoomItem('in', t('desktop:appMenu.zoomIn'), 'zoom-in'),
+      zoomItem('out', t('desktop:appMenu.zoomOut'), 'zoom-out'),
+      zoomItem('reset', t('desktop:appMenu.resetZoom'), 'zoom-reset'),
       ...ZOOM_ALTERNATIVES,
       separator,
-      { role: 'togglefullscreen', label: 'Full screen' },
+      { role: 'togglefullscreen', label: t('desktop:appMenu.fullScreen') },
       ...(isDev
         ? [
             separator,
-            { role: 'reload' as const, label: 'Reload' },
-            { role: 'toggleDevTools' as const, label: 'Developer tools' }
+            { role: 'reload' as const, label: t('desktop:appMenu.reload') },
+            { role: 'toggleDevTools' as const, label: t('desktop:appMenu.developerTools') }
           ]
         : [])
     ]
   }
   const go: MenuTemplateItem = {
-    label: '&Go',
+    label: t('desktop:appMenu.menu.go'),
     submenu: [
-      shortcutItem('palette', 'Search…'),
+      shortcutItem('palette', t('desktop:appMenu.search')),
       separator,
       ...(inProject
         ? context.views.map((entry) => {
@@ -153,20 +196,20 @@ export function buildMenuTemplate({
               ...(accelerator ? { accelerator, registerAccelerator: false } : {})
             }
           })
-        : [{ label: 'Open a project to go to its views', enabled: false }])
+        : [{ label: t('desktop:appMenu.openProjectGoViews'), enabled: false }])
     ]
   }
   const help: MenuTemplateItem = {
-    label: '&Help',
+    label: t('desktop:appMenu.menu.help'),
     submenu: [
-      { label: 'User guide', command: { kind: 'user-guide' } },
-      shortcutItem('shortcut-help', 'Keyboard shortcuts'),
-      { label: "What's new", command: { kind: 'whats-new' } },
+      { label: t('desktop:appMenu.userGuide'), command: { kind: 'user-guide' } },
+      shortcutItem('shortcut-help', t('desktop:appMenu.keyboardShortcuts')),
+      { label: t('desktop:appMenu.whatsNew'), command: { kind: 'whats-new' } },
       separator,
-      { label: 'Report a problem…', command: { kind: 'report-problem' } },
-      { label: 'Copy diagnostics', command: { kind: 'copy-diagnostics' } },
+      { label: t('desktop:appMenu.reportProblem'), command: { kind: 'report-problem' } },
+      { label: t('desktop:appMenu.copyDiagnostics'), command: { kind: 'copy-diagnostics' } },
       separator,
-      { label: `About ${BRAND.name}`, command: { kind: 'about' } }
+      { label: t('desktop:appMenu.about'), command: { kind: 'about' } }
     ]
   }
   return [file, edit, view, go, help]

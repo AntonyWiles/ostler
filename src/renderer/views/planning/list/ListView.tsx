@@ -45,6 +45,7 @@ import { EDITABLE_COLUMNS, LIST_COLUMN_LABELS, listColumns, type ListEditing } f
 import { LIST_VIEW_SPEC, type ListColumnId, type ListViewSettings } from './list-settings'
 import '../TaskToolbar.css'
 import './ListView.css'
+import { t } from '@shared/i18n'
 
 /** A row of the table: a task with its place in the subtask tree. */
 type Row = ListTreeRow
@@ -86,7 +87,7 @@ function QuickAddRow({
       label={label}
       hideLabel
       autoFocus
-      placeholder="Task title, then Enter"
+      placeholder={t('views:listView.taskTitleThenEnter')}
       className="list-quick-add__field"
       value={title}
       maxLength={200}
@@ -137,13 +138,13 @@ function ColumnPicker({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        Columns
+        {t('views:listView.columns')}
       </Button>
       <Popover
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        label="Columns"
+        label={t('views:listView.columns')}
         placement="bottom-end"
         className="list-columns"
       >
@@ -170,14 +171,14 @@ function ColumnPicker({
                   <IconButton
                     size="sm"
                     icon={ArrowUp}
-                    label={`Move ${name} up`}
+                    label={t('views:listView.moveUp', { name })}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
                   />
                   <IconButton
                     size="sm"
                     icon={ArrowDown}
-                    label={`Move ${name} down`}
+                    label={t('views:listView.moveDown', { name })}
                     disabled={index === settings.columns.length - 1}
                     onClick={() => move(index, 1)}
                   />
@@ -216,34 +217,29 @@ function ListViewOptions({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        View options
+        {t('views:listView.viewOptions')}
       </Button>
       <Popover
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        label="View options"
+        label={t('views:listView.viewOptions')}
         placement="bottom-end"
         className="task-view-options"
       >
         <Select
-          label="Group by"
+          label={t('views:listView.group')}
           size="sm"
           value={groupBy}
           onChange={(event) => onGroupBy(event.target.value as ListGroupBy)}
           options={LIST_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
         />
         <Checkbox
-          label="Hide done"
+          label={t('views:listView.hideDone')}
           checked={hideDone}
           onChange={(event) => onHideDone(event.target.checked)}
         />
-        <p className="task-view-options__hint">
-          Arrow keys move between cells. E edits the title; Enter edits the cell, or opens the task
-          where there is nothing to edit; Ctrl+Enter always opens it. Space or X selects, Ctrl+A
-          selects all, Delete moves to the recycle bin. Alt with Left or Right moves a column, and
-          Shift with them resizes it.
-        </p>
+        <p className="task-view-options__hint">{t('views:listView.arrowKeysMoveBetween')}</p>
       </Popover>
     </>
   )
@@ -388,7 +384,9 @@ export function ListView({
     )
     const prefill = group.quickAdd
     const addKey = `add:${group.key}`
-    const addLabel = grouped ? `Add task to ${group.label}` : 'Add task'
+    const addLabel = grouped
+      ? t('views:listView.addTask', { groupLabel: group.label })
+      : t('views:listView.addTask2')
     const add: DataTableEntry<Row>[] =
       prefill === null
         ? []
@@ -460,12 +458,15 @@ export function ListView({
       <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
     ) : (
       <Toolbar
-        label="List filters"
+        label={t('views:listView.listFilters')}
         className="task-toolbar"
         end={
           <>
             <span className="task-toolbar__count" aria-live="polite">
-              {filtered.length} of {ws.workItems.length} tasks
+              {t('views:listView.tasks', {
+                filteredCount: filtered.length,
+                workItemCount: ws.workItems.length
+              })}
             </span>
             <ColumnPicker settings={settings} onChange={(columns) => update({ columns })} />
             <ListViewOptions
@@ -485,7 +486,11 @@ export function ListView({
   let body: ReactNode
   if (ws.loading && ws.workItems.length === 0) {
     body = (
-      <div className="list-view__loading" aria-busy="true" aria-label="Loading tasks">
+      <div
+        className="list-view__loading"
+        aria-busy="true"
+        aria-label={t('views:listView.loadingTasks')}
+      >
         <Skeleton lines={8} />
       </div>
     )
@@ -493,11 +498,11 @@ export function ListView({
     body = (
       <EmptyState
         icon={List}
-        title="No tasks yet"
-        description={`Tasks are the steps of your project. Add the first one, or press ${shortcut('new-task').keys} from anywhere in the project.`}
+        title={t('views:listView.noTasksYet')}
+        description={t('views:listView.tasksStepsProjectAdd', { keys: shortcut('new-task').keys })}
         action={
           <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
-            New task
+            {t('views:listView.newTask')}
           </Button>
         }
       />
@@ -506,19 +511,21 @@ export function ListView({
     body = (
       <EmptyState
         icon={List}
-        title="No tasks match"
+        title={t('views:listView.noTasksMatch')}
         description={
           filters.isFiltered
-            ? 'Nothing here matches these filters. Clear them to see every task.'
-            : 'Every task is done. Show done tasks to see them.'
+            ? t('views:listView.nothingHereMatchesThese')
+            : t('views:listView.everyTaskDoneShow')
         }
         action={
           filters.isFiltered ? (
             <Button icon={X} onClick={filters.clear}>
-              Clear filters
+              {t('views:listView.clearFilters')}
             </Button>
           ) : (
-            <Button onClick={() => filters.setHideDone(false)}>Show done tasks</Button>
+            <Button onClick={() => filters.setHideDone(false)}>
+              {t('views:listView.showDoneTasks')}
+            </Button>
           )
         }
       />
@@ -526,7 +533,7 @@ export function ListView({
   } else {
     body = (
       <DataTable
-        label="Tasks"
+        label={t('views:listView.tasks2')}
         className="list-view__table"
         columns={visibleColumns}
         entries={entries}

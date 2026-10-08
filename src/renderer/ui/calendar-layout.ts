@@ -1,4 +1,5 @@
 import { isoDaysBetween, isoWeekday, shiftIsoDate } from '@shared/dates'
+import { formatLocale } from '@shared/i18n'
 
 /**
  * The calendar's arithmetic (CalendarGrid, P5.4): which days a month or week
@@ -17,15 +18,16 @@ interface WeekInfo {
 }
 
 /**
- * The first day of the week in the OS locale, from `Intl.Locale` week info
- * (`getWeekInfo()` or the older `weekInfo`), falling back to Monday where the
- * runtime does not say.
+ * The first day of the week in the formatting locale (the Windows region,
+ * P11.1), from `Intl.Locale` week info (`getWeekInfo()` or the older
+ * `weekInfo`), falling back to Monday where the runtime does not say.
  */
-export function localeWeekStart(locale?: string): Weekday {
+export function localeWeekStart(locale: string = formatLocale()): Weekday {
   try {
-    const value = new Intl.Locale(
-      locale ?? Intl.DateTimeFormat().resolvedOptions().locale
-    ) as Intl.Locale & { getWeekInfo?: () => WeekInfo; weekInfo?: WeekInfo }
+    const value = new Intl.Locale(locale) as Intl.Locale & {
+      getWeekInfo?: () => WeekInfo
+      weekInfo?: WeekInfo
+    }
     const info = value.getWeekInfo?.() ?? value.weekInfo
     const first = info?.firstDay
     // Week info counts 1 (Monday) to 7 (Sunday).

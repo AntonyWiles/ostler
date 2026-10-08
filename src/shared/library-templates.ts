@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 /**
  * Starting text for new Library briefs and guides. Section lists come from
  * docs/plans/project-library.md.
@@ -7,23 +9,26 @@ function template(sections: string[]): string {
   return sections.map((section) => `## ${section}\n\n`).join('\n')
 }
 
-export const LIBRARY_BRIEF_TEMPLATE = template([
-  'Purpose',
-  'Audience',
-  'Goals and success measures',
-  'Scope',
-  'Out of scope',
-  'Constraints',
-  'Look and feel',
-  'Deliverables',
-  'Open questions'
-])
+const BRIEF_SECTIONS = [
+  'purpose',
+  'audience',
+  'goals',
+  'scope',
+  'outOfScope',
+  'constraints',
+  'lookAndFeel',
+  'deliverables',
+  'openQuestions'
+] as const
 
-export const LIBRARY_GUIDE_TEMPLATE = template([
-  'Purpose',
-  'Applies to',
-  'Rules',
-  'Do',
-  "Don't",
-  'Examples'
-])
+const GUIDE_SECTIONS = ['purpose', 'appliesTo', 'rules', 'do', 'dont', 'examples'] as const
+
+/** A new brief's headings, in the interface language. */
+export function libraryBriefTemplate(): string {
+  return template(BRIEF_SECTIONS.map((id) => t(`library:templates.brief.${id}`)))
+}
+
+/** A new guide's headings, in the interface language. */
+export function libraryGuideTemplate(): string {
+  return template(GUIDE_SECTIONS.map((id) => t(`library:templates.guide.${id}`)))
+}

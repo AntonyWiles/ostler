@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import { RECYCLE_BIN_RETENTION_DAYS, type PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
@@ -16,6 +15,8 @@ import {
 } from '../../ui'
 import { Archive, RotateCcw, Trash2 } from '../../ui/icons'
 import './ArchiveView.css'
+import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -85,7 +86,10 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
       for (const item of targets) {
         const result = await action(item)
         if (result.ok) done.push(item)
-        else setError(result.error || `Couldn't change "${item.title}". Try again.`)
+        else
+          setError(
+            result.error || t('tasks:archiveView.couldntChangeTryAgain', { itemTitle: item.title })
+          )
       }
       const doneIds = new Set(done.map((item) => item.id))
       setItems((current) => current.filter((item) => !doneIds.has(item.id)))
@@ -110,7 +114,9 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
     )
     if (done.length === 0) return
     toastUndo(
-      done.length === 1 ? `Restored "${done[0].title}"` : `Restored ${plural(done.length, 'task')}`,
+      done.length === 1
+        ? t('tasks:archiveView.restored', { title: done[0].title })
+        : t('tasks:archiveView.restoredTasks', { count: done.length }),
       async () => {
         for (const item of done)
           await (isBin
@@ -126,8 +132,8 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
     if (done.length === 0) return
     toastUndo(
       done.length === 1
-        ? `Moved "${done[0].title}" to the recycle bin`
-        : `Moved ${plural(done.length, 'task')} to the recycle bin`,
+        ? t('tasks:archiveView.movedRecycleBin', { title: done[0].title })
+        : t('tasks:archiveView.movedTasksRecycleBin', { count: done.length }),
       async () => {
         for (const item of done) await window.nexusAPI.restorePlanningWorkItem(item.id)
         await after()
@@ -139,14 +145,14 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
     const ok = await confirm({
       title:
         targets.length === 1
-          ? `Delete "${targets[0].title}" forever?`
-          : `Delete ${plural(targets.length, 'task')} forever?`,
-      body: `${targets.length === 1 ? 'It is' : 'They are'} removed from the recycle bin and can't be restored.`,
+          ? t('tasks:archiveView.deleteForever3', { title: targets[0].title })
+          : t('tasks:archiveView.deleteTasksForever', { count: targets.length }),
+      body: t('tasks:archiveView.theyRemovedRecycleBin', { count: targets.length }),
       confirmLabel:
         targets.length === 1
-          ? 'Delete forever'
-          : `Delete ${plural(targets.length, 'task')} forever`,
-      cancelLabel: 'Keep',
+          ? t('tasks:archiveView.deleteForever4')
+          : t('tasks:archiveView.deleteTasksForever2', { count: targets.length }),
+      cancelLabel: t('tasks:archiveView.keep'),
       tone: 'danger'
     })
     if (ok) await run(targets, (item) => window.nexusAPI.deletePlanningWorkItemForever(item.id))
@@ -180,21 +186,30 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
     })
 
   return (
-    <section className="archive-view" aria-label={isBin ? 'Recycle bin' : 'Archive'}>
+    <section
+      className="archive-view"
+      aria-label={isBin ? t('tasks:archiveView.recycleBin') : t('tasks:archiveView.archive')}
+    >
       <header className="archive-view__header">
         <p className="archive-view__intro">
           {isBin
-            ? `Deleted tasks. Each is kept for ${RECYCLE_BIN_RETENTION_DAYS} days, then deleted for good.`
-            : 'Finished tasks moved off the Board. They keep their agent report and history; restore one to put it back on the Board.'}
+            ? t('tasks:archiveView.deletedTasksEachKept', { RECYCLE_BIN_RETENTION_DAYS })
+            : t('tasks:archiveView.finishedTasksMovedOff')}
         </p>
       </header>
 
-      <Toolbar label={isBin ? 'Recycle bin actions' : 'Archive actions'}>
+      <Toolbar
+        label={
+          isBin ? t('tasks:archiveView.recycleBinActions') : t('tasks:archiveView.archiveActions')
+        }
+      >
         {chosen.length > 0 ? (
           <>
-            <span className="archive-view__count">{chosen.length} selected</span>
+            <span className="archive-view__count">
+              {t('tasks:archiveView.selected', { chosenCount: chosen.length })}
+            </span>
             <Button icon={RotateCcw} disabled={busy} onClick={() => void restore(chosen)}>
-              Restore {chosen.length}
+              {t('tasks:archiveView.restore', { chosenCount: chosen.length })}
             </Button>
             {isBin ? (
               <Button
@@ -203,22 +218,24 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 disabled={busy}
                 onClick={() => void deleteForever(chosen)}
               >
-                Delete {chosen.length} forever…
+                {t('tasks:archiveView.deleteForever', { chosenCount: chosen.length })}
               </Button>
             ) : (
               <Button icon={Trash2} disabled={busy} onClick={() => void moveToBin(chosen)}>
-                Move {chosen.length} to recycle bin
+                {t('tasks:archiveView.moveRecycleBin', { chosenCount: chosen.length })}
               </Button>
             )}
             <Button variant="ghost" onClick={() => setSelected(new Set())}>
-              Clear selection
+              {t('tasks:archiveView.clearSelection')}
             </Button>
           </>
         ) : (
           <SearchField
-            label={isBin ? 'Search the recycle bin' : 'Search the archive'}
+            label={
+              isBin ? t('tasks:archiveView.searchRecycleBin') : t('tasks:archiveView.searchArchive')
+            }
             hideLabel
-            placeholder="Search"
+            placeholder={t('tasks:archiveView.search')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onClear={() => setQuery('')}
@@ -237,30 +254,32 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
           icon={isBin ? Trash2 : Archive}
           title={
             needle
-              ? 'Nothing matches that search'
+              ? t('tasks:archiveView.nothingMatchesSearch')
               : isBin
-                ? 'The recycle bin is empty'
-                : 'Nothing archived yet'
+                ? t('tasks:archiveView.recycleBinEmpty')
+                : t('tasks:archiveView.nothingArchivedYet')
           }
           description={
             needle
-              ? 'Try fewer or different words.'
+              ? t('tasks:archiveView.tryFewerDifferentWords')
               : isBin
-                ? 'Tasks you delete wait here for a while, so you can restore them.'
-                : 'Archive a finished task from its card menu to keep the Board short.'
+                ? t('tasks:archiveView.tasksDeleteWaitHere')
+                : t('tasks:archiveView.archiveFinishedTaskCard')
           }
         />
       ) : (
         <div
           className="archive-table"
           role="table"
-          aria-label={isBin ? 'Deleted tasks' : 'Archived tasks'}
+          aria-label={
+            isBin ? t('tasks:archiveView.deletedTasks') : t('tasks:archiveView.archivedTasks')
+          }
         >
           <div className="archive-table__row archive-table__row--head" role="row">
             <span role="columnheader">
               <Checkbox
                 label={null}
-                aria-label="Select all"
+                aria-label={t('tasks:archiveView.selectAll')}
                 checked={allChosen}
                 indeterminate={chosen.length > 0 && !allChosen}
                 onChange={(event) =>
@@ -270,12 +289,14 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 }
               />
             </span>
-            <span role="columnheader">Title</span>
-            <span role="columnheader">Status</span>
-            <span role="columnheader">{isBin ? 'Deleted' : 'Archived'}</span>
-            {isBin && <span role="columnheader">Purge</span>}
+            <span role="columnheader">{t('tasks:archiveView.title')}</span>
+            <span role="columnheader">{t('tasks:archiveView.status')}</span>
             <span role="columnheader">
-              <VisuallyHidden>Actions</VisuallyHidden>
+              {isBin ? t('tasks:archiveView.deleted') : t('tasks:archiveView.archived')}
+            </span>
+            {isBin && <span role="columnheader">{t('tasks:archiveView.purge')}</span>}
+            <span role="columnheader">
+              <VisuallyHidden>{t('tasks:archiveView.actions')}</VisuallyHidden>
             </span>
           </div>
           {visible.map((item) => {
@@ -285,7 +306,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 <span role="cell">
                   <Checkbox
                     label={null}
-                    aria-label={`Select ${item.title}`}
+                    aria-label={t('tasks:archiveView.select', { itemTitle: item.title })}
                     checked={selected.has(item.id)}
                     onChange={(event) => toggle(item.id, event.target.checked)}
                   />
@@ -294,7 +315,8 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                   <span title={item.title}>{item.title}</span>
                   <span className="archive-table__muted">
                     {item.taskCode ? `${item.taskCode} · ` : ''}
-                    {ws.milestoneNames.get(item.milestoneId ?? '') ?? 'No milestone'}
+                    {ws.milestoneNames.get(item.milestoneId ?? '') ??
+                      t('tasks:archiveView.noMilestone')}
                   </span>
                 </span>
                 <span role="cell">
@@ -302,18 +324,18 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 </span>
                 <span role="cell" className="archive-table__muted">
                   <span className="archive-table__when-label">
-                    {isBin ? 'Deleted' : 'Archived'}{' '}
+                    {isBin ? t('tasks:archiveView.deleted') : t('tasks:archiveView.archived')}{' '}
                   </span>
-                  {when ? new Date(when).toLocaleDateString() : ''}
+                  {when ? formatDate(new Date(when), {}) : ''}
                 </span>
                 {isBin && (
                   <span role="cell" className="archive-table__muted">
-                    Purges in {plural(purgeDaysLeft(item.deletedAt), 'day')}
+                    {t('tasks:archiveView.purgesDays', { count: purgeDaysLeft(item.deletedAt) })}
                   </span>
                 )}
                 <span role="cell" className="archive-table__actions">
                   <Button size="sm" disabled={busy} onClick={() => void restore([item])}>
-                    Restore
+                    {t('tasks:archiveView.restore2')}
                   </Button>
                   {isBin ? (
                     <Button
@@ -322,7 +344,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                       disabled={busy}
                       onClick={() => void deleteForever([item])}
                     >
-                      Delete forever…
+                      {t('tasks:archiveView.deleteForever2')}
                     </Button>
                   ) : (
                     <Button
@@ -331,7 +353,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                       disabled={busy}
                       onClick={() => void moveToBin([item])}
                     >
-                      Move to recycle bin
+                      {t('tasks:archiveView.moveRecycleBin2')}
                     </Button>
                   )}
                 </span>

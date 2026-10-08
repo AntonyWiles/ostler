@@ -5,6 +5,7 @@ import { TEMPLATE_ICON_GLYPHS } from '../../../components/template-icons'
 import { Button, Dialog, EmptyState, Icon, TextField, useToast } from '../../../ui'
 import { LayoutTemplate } from '../../../ui/icons'
 import { SettingsGroup } from '../settings-form'
+import { t } from '@shared/i18n'
 
 /**
  * Settings › Projects › Templates (P5.8): the templates saved from projects,
@@ -28,49 +29,78 @@ export function TemplatesGroup() {
   const remove = async (template: ProjectTemplateSummary) => {
     const result = await window.nexusAPI.deleteProjectTemplate(template.id)
     if (!result.ok) {
-      toast({ title: `Couldn't delete ${template.name}`, body: result.error, tone: 'danger' })
+      toast({
+        title: t('settings:templatesGroup.couldntDelete', { templateName: template.name }),
+        body: result.error,
+        tone: 'danger'
+      })
       return
     }
     await load()
-    toastUndo(`Deleted the template ${template.name}`, async () => {
-      await window.nexusAPI.restoreProjectTemplate(template.id, result.value)
-      await load()
-    })
+    toastUndo(
+      t('settings:templatesGroup.deletedTemplate', { templateName: template.name }),
+      async () => {
+        await window.nexusAPI.restoreProjectTemplate(template.id, result.value)
+        await load()
+      }
+    )
   }
 
   const importFile = async () => {
     const result = await window.nexusAPI.importTemplateFile()
     if (!result.ok) {
-      toast({ title: "Couldn't import the template", body: result.error, tone: 'danger' })
+      toast({
+        title: t('settings:templatesGroup.couldntImportTemplate'),
+        body: result.error,
+        tone: 'danger'
+      })
     } else if (result.value) {
       await load()
-      toast({ title: `Imported the template ${result.value.name}`, tone: 'success' })
+      toast({
+        title: t('settings:templatesGroup.importedTemplate', { valueName: result.value.name }),
+        tone: 'success'
+      })
     }
   }
 
   const exportFile = async (template: ProjectTemplateSummary) => {
     const result = await window.nexusAPI.exportProjectTemplateFile(template.id)
     if (!result.ok) {
-      toast({ title: `Couldn't export ${template.name}`, body: result.error, tone: 'danger' })
+      toast({
+        title: t('settings:templatesGroup.couldntExport', { templateName: template.name }),
+        body: result.error,
+        tone: 'danger'
+      })
     } else if (result.value) {
-      toast({ title: `Exported ${template.name}`, body: result.value, tone: 'success' })
+      toast({
+        title: t('settings:templatesGroup.exported', { templateName: template.name }),
+        body: result.value,
+        tone: 'success'
+      })
     }
   }
 
   return (
     <SettingsGroup
-      title="Templates"
-      description="Templates you saved from a project. Save one from a project's More menu; start a project from one in New project."
-      actions={<Button onClick={() => void importFile()}>Import template…</Button>}
+      title={t('settings:templatesGroup.templates')}
+      description={t('settings:templatesGroup.templatesSavedProjectSave')}
+      actions={
+        <Button onClick={() => void importFile()}>
+          {t('settings:templatesGroup.importTemplate')}
+        </Button>
+      }
     >
       {templates.length === 0 ? (
         <EmptyState
           icon={LayoutTemplate}
-          title="No saved templates"
-          description="Open a project's More menu and choose Save as template… to reuse its plan."
+          title={t('settings:templatesGroup.noSavedTemplates')}
+          description={t('settings:templatesGroup.openProjectsMoreMenu')}
         />
       ) : (
-        <ul className="nexus-settings-project-list" aria-label="Templates">
+        <ul
+          className="nexus-settings-project-list"
+          aria-label={t('settings:templatesGroup.templates')}
+        >
           {templates.map((template) => (
             <li key={template.id} className="nexus-settings-project">
               <Icon icon={TEMPLATE_ICON_GLYPHS[template.icon]} />
@@ -86,24 +116,26 @@ export function TemplatesGroup() {
                   size="sm"
                   variant="ghost"
                   onClick={() => setRenaming(template)}
-                  aria-label={`Rename ${template.name}`}
+                  aria-label={t('settings:templatesGroup.rename2', { templateName: template.name })}
                 >
-                  Rename…
+                  {t('settings:templatesGroup.rename')}
                 </Button>
                 <Button
                   size="sm"
                   onClick={() => void exportFile(template)}
-                  aria-label={`Export ${template.name} to a file`}
+                  aria-label={t('settings:templatesGroup.exportFile2', {
+                    templateName: template.name
+                  })}
                 >
-                  Export file…
+                  {t('settings:templatesGroup.exportFile')}
                 </Button>
                 <Button
                   size="sm"
                   variant="danger"
                   onClick={() => void remove(template)}
-                  aria-label={`Delete ${template.name}`}
+                  aria-label={t('settings:templatesGroup.delete2', { templateName: template.name })}
                 >
-                  Delete
+                  {t('settings:templatesGroup.delete')}
                 </Button>
               </div>
             </li>
@@ -147,15 +179,15 @@ function RenameTemplateDialog({
     <Dialog
       open
       size="sm"
-      title={`Rename ${template.name}`}
+      title={t('settings:templatesGroup.rename2', { templateName: template.name })}
       onClose={onClose}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('settings:templatesGroup.cancel')}
           </Button>
           <Button variant="primary" onClick={() => void save()}>
-            Rename template
+            {t('settings:templatesGroup.renameTemplate')}
           </Button>
         </>
       }
@@ -167,7 +199,7 @@ function RenameTemplateDialog({
         }}
       >
         <TextField
-          label="Template name"
+          label={t('settings:templatesGroup.templateName')}
           value={name}
           maxLength={80}
           error={error ?? undefined}

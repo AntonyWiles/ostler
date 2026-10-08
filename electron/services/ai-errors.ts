@@ -1,6 +1,7 @@
 import { isLoopbackUrl, presetForSettings } from '@shared/ai-presets'
 import type { AIProvider } from '@shared/nexus-api'
 import { withErrorDetails } from '@shared/error-details'
+import { t } from '@shared/i18n'
 
 /**
  * The one place a failed AI request becomes plain advice (P7.1). Every model
@@ -56,28 +57,28 @@ export function friendlyAiMessage(error: unknown, context: AiErrorContext): stri
   const status = /API error: (\d{3})/.exec(text)?.[1]
 
   if (status === '401' || status === '403') {
-    return 'The key was refused. Check it in Settings › AI, or create a new one with the provider.'
+    return t('errors:aiErrors.keyWasRefusedCheck')
   }
   if (status === '404') {
     return /model/i.test(text)
-      ? "That model isn't available. Choose another model in Settings › AI."
-      : `Nothing at ${url} understands these requests. Check the address in Settings › AI.`
+      ? t('errors:aiErrors.modelIsntAvailableChoose')
+      : t('errors:aiErrors.nothingUnderstandsTheseRequests', { url })
   }
   if (status === '429') {
-    return 'The provider is limiting requests right now, or the account is out of credit. Wait a minute and try again, or check your plan with the provider.'
+    return t('errors:aiErrors.providerLimitingRequestsRight')
   }
   if (status && status.startsWith('5')) {
-    return 'The provider had a problem on its side. Try again in a few minutes.'
+    return t('errors:aiErrors.providerHadProblemSide')
   }
   if (code === 'ECONNREFUSED' || /ECONNREFUSED/.test(text)) {
     return preset.kind === 'local'
-      ? `Nothing is answering at ${url}. Is ${preset.label} running?`
+      ? t('errors:aiErrors.nothingAnsweringRunning', { url, presetLabel: preset.label })
       : isLoopbackUrl(url)
-        ? `Nothing is answering at ${url}. Is the server running?`
-        : `Nothing is answering at ${url}. Check the address and your internet connection.`
+        ? t('errors:aiErrors.nothingAnsweringServerRunning', { url })
+        : t('errors:aiErrors.nothingAnsweringCheckAddress', { url })
   }
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || /ENOTFOUND|EAI_AGAIN/.test(text)) {
-    return `Couldn't find ${url}. Check the address and your internet connection.`
+    return t('errors:aiErrors.couldntFindCheckAddress', { url })
   }
   if (
     code === 'UND_ERR_CONNECT_TIMEOUT' ||
@@ -86,11 +87,11 @@ export function friendlyAiMessage(error: unknown, context: AiErrorContext): stri
     )
   ) {
     return preset.kind === 'local'
-      ? 'The model took too long to answer. Try again, or pick a smaller model: a large one can be slow on this computer.'
-      : 'The provider took too long to answer. Try again, or pick a faster model.'
+      ? t('errors:aiErrors.modelTookTooLong')
+      : t('errors:aiErrors.providerTookTooLong')
   }
   if (/fetch failed|ECONNRESET|socket hang up|network/i.test(text)) {
-    return `The connection to ${url} failed. Check the address and your internet connection, then try again.`
+    return t('errors:aiErrors.connectionFailedCheckAddress', { url })
   }
   return null
 }

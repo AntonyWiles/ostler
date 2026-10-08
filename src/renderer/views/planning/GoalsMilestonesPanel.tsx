@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type {
   AIMilestoneAdvisory,
   PlanningGoal,
@@ -31,11 +29,27 @@ import { MilestoneCard } from './MilestoneCard'
 import { milestoneProgress } from './milestone-progress'
 import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 const GOAL_STATUS_OPTIONS: { value: PlanningGoalStatus; label: string }[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'achieved', label: 'Achieved' },
-  { value: 'archived', label: 'Archived' }
+  {
+    value: 'active',
+    get label() {
+      return t('tasks:goalsMilestonesPanel.active')
+    }
+  },
+  {
+    value: 'achieved',
+    get label() {
+      return t('tasks:goalsMilestonesPanel.achieved')
+    }
+  },
+  {
+    value: 'archived',
+    get label() {
+      return t('tasks:goalsMilestonesPanel.archived2')
+    }
+  }
 ]
 
 /**
@@ -76,9 +90,12 @@ function useActiveSplitJobs(goals: PlanningGoal[]): Map<string, TaskSplitJob> {
 }
 
 function splitBadgeLabel(job: TaskSplitJob): string {
-  if (job.status === 'failed') return 'Task split failed: open it'
+  if (job.status === 'failed') return t('tasks:goalsMilestonesPanel.taskSplitFailedOpen')
   const done = job.phases.filter((phase) => phase.status === 'done').length
-  return `Splitting into tasks, ${done} of ${job.phases.length} phases`
+  return t('tasks:goalsMilestonesPanel.splittingIntoTasksPhases', {
+    done,
+    phaseCount: job.phases.length
+  })
 }
 
 /**
@@ -118,7 +135,11 @@ function useMilestoneAdvisories(ws: PlanningWorkspace) {
       if (!result.ok) throw new Error(result.error)
       setAdvisories((current) => ({ ...current, [milestone.id]: result.value }))
     } catch (error) {
-      setReviewError(error instanceof Error ? error.message : "Couldn't review the milestone.")
+      setReviewError(
+        error instanceof Error
+          ? error.message
+          : t('tasks:goalsMilestonesPanel.couldntReviewMilestone')
+      )
     } finally {
       setReviewingId(null)
     }
@@ -194,9 +215,9 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   // this view, so the toast says where it went, and Undo puts it back.
   const archivedToast = (kind: 'goal' | 'milestone', name: string, undo: () => void) =>
     toastUndo(
-      `Archived the ${kind} "${name}"`,
+      t('tasks:goalsMilestonesPanel.archived3', { kind, name }),
       undo,
-      'It is under Archived, where you can restore or delete it.'
+      t('tasks:goalsMilestonesPanel.underArchivedWhereCan')
     )
 
   const changeGoalStatus = async (goal: PlanningGoal, status: PlanningGoalStatus) => {
@@ -222,9 +243,9 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
 
   const confirmDelete = (kind: 'goal' | 'milestone', name: string, contains: string) =>
     confirm({
-      title: `Delete the ${kind} "${name}"?`,
-      body: `This can't be undone. Its ${contains} are not deleted with it; if ${BRAND.name} won't delete the ${kind}, reassign or delete those first.`,
-      confirmLabel: `Delete ${kind}`,
+      title: t('tasks:goalsMilestonesPanel.delete2', { kind, name }),
+      body: t('tasks:goalsMilestonesPanel.cantUndoneNotDeleted', { contains, kind }),
+      confirmLabel: t('tasks:goalsMilestonesPanel.delete3', { kind }),
       tone: 'danger'
     })
 
@@ -267,23 +288,25 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const empty = goals.length === 0 && visibleMilestones.length === 0
 
   return (
-    <section className="milestones-view" aria-label="Goals and milestones">
+    <section
+      className="milestones-view"
+      aria-label={t('tasks:goalsMilestonesPanel.goalsMilestones')}
+    >
       <header className="milestones-view__header">
         <p className="milestones-view__intro">
-          Goals are the outcomes you are after. Milestones are the points you deliver by, measured
-          by their linked tasks.
+          {t('tasks:goalsMilestonesPanel.goalsOutcomesAfterMilestones')}
         </p>
         <div className="milestones-view__actions">
           {archivedCount > 0 && (
             <Button variant="ghost" icon={Archive} onClick={() => setArchiveOpen(true)}>
-              Archived ({archivedCount})
+              {t('tasks:goalsMilestonesPanel.archived', { archivedCount })}
             </Button>
           )}
           <Button icon={Plus} onClick={() => ws.setCreateMode('goal')}>
-            Goal
+            {t('tasks:goalsMilestonesPanel.goal')}
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => newMilestone()}>
-            Milestone
+            {t('tasks:goalsMilestonesPanel.milestone')}
           </Button>
         </div>
       </header>
@@ -297,16 +320,16 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
       {empty && (
         <EmptyState
           icon={Target}
-          title="No goals or milestones yet"
-          description="Start with a goal, the outcome you are after, then add the milestones that deliver it."
+          title={t('tasks:goalsMilestonesPanel.noGoalsMilestonesYet')}
+          description={t('tasks:goalsMilestonesPanel.startGoalOutcomeAfter')}
           action={
             <Button variant="primary" onClick={() => ws.setCreateMode('goal')}>
-              Create goal
+              {t('tasks:goalsMilestonesPanel.createGoal')}
             </Button>
           }
           secondaryAction={
             <Button variant="ghost" onClick={() => newMilestone()}>
-              Create milestone
+              {t('tasks:goalsMilestonesPanel.createMilestone')}
             </Button>
           }
         />
@@ -319,7 +342,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           <section
             key={goal.id}
             className="milestones-view__group"
-            aria-label={`Goal: ${goal.title}`}
+            aria-label={t('tasks:goalsMilestonesPanel.goal2', { goalTitle: goal.title })}
           >
             <header className="goal-header">
               <div className="goal-header__titles">
@@ -335,7 +358,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   <Button
                     size="sm"
                     variant={job.status === 'failed' ? 'danger' : 'ghost'}
-                    title="Reopen the plan and task split"
+                    title={t('tasks:goalsMilestonesPanel.reopenPlanTaskSplit')}
                     onClick={() => ws.openAgentPlanWizard(goal)}
                   >
                     {splitBadgeLabel(job)}
@@ -349,16 +372,16 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                     disabled={ws.busy}
                     onClick={() => void ws.breakDownGoal(goal)}
                   >
-                    Break down with AI…
+                    {t('tasks:goalsMilestonesPanel.breakDownAi')}
                   </Button>
                 )}
                 {canPlanAndSplit(features) && (
                   <Button size="sm" disabled={ws.busy} onClick={() => ws.openAgentPlanWizard(goal)}>
-                    Plan and split…
+                    {t('tasks:goalsMilestonesPanel.planSplit')}
                   </Button>
                 )}
                 <Select
-                  label={`Goal status ${goal.title}`}
+                  label={t('tasks:goalsMilestonesPanel.goalStatus', { goalTitle: goal.title })}
                   hideLabel
                   size="sm"
                   value={goal.status}
@@ -369,17 +392,21 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   }
                 />
                 <Menu
-                  label={`More actions for ${goal.title}`}
+                  label={t('tasks:goalsMilestonesPanel.moreActions', { goalTitle: goal.title })}
                   placement="bottom-end"
                   items={[
-                    { label: 'Add milestone', icon: Plus, onSelect: () => newMilestone(goal.id) },
                     {
-                      label: 'Edit…',
+                      label: t('tasks:goalsMilestonesPanel.addMilestone'),
+                      icon: Plus,
+                      onSelect: () => newMilestone(goal.id)
+                    },
+                    {
+                      label: t('tasks:goalsMilestonesPanel.edit'),
                       icon: Pencil,
                       onSelect: () => setEditing({ kind: 'goal', record: goal })
                     },
                     {
-                      label: 'Delete…',
+                      label: t('tasks:goalsMilestonesPanel.delete'),
                       icon: Trash2,
                       tone: 'danger',
                       onSelect: () => void removeGoal(goal)
@@ -388,7 +415,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   renderTrigger={(trigger) => (
                     <IconButton
                       {...trigger}
-                      label={`More actions for ${goal.title}`}
+                      label={t('tasks:goalsMilestonesPanel.moreActions', { goalTitle: goal.title })}
                       icon={Ellipsis}
                       size="sm"
                     />
@@ -400,9 +427,9 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               milestoneCards(milestones)
             ) : (
               <p className="milestones-view__quiet">
-                No milestones for this goal yet.{' '}
+                {t('tasks:goalsMilestonesPanel.noMilestonesGoalYet')}{' '}
                 <Button size="sm" variant="ghost" icon={Plus} onClick={() => newMilestone(goal.id)}>
-                  Add milestone
+                  {t('tasks:goalsMilestonesPanel.addMilestone')}
                 </Button>
               </p>
             )}
@@ -411,12 +438,17 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
       })}
 
       {ungrouped.length > 0 && (
-        <section className="milestones-view__group" aria-label="No goal">
+        <section
+          className="milestones-view__group"
+          aria-label={t('tasks:goalsMilestonesPanel.noGoal')}
+        >
           <header className="goal-header">
             <div className="goal-header__titles">
-              <h2 className="goal-header__title">No goal</h2>
+              <h2 className="goal-header__title">{t('tasks:goalsMilestonesPanel.noGoal')}</h2>
               <p className="goal-header__outcome">
-                {plural(ungrouped.length, 'milestone')} not linked to a goal.
+                {t('tasks:goalsMilestonesPanel.milestonesNotLinkedGoal', {
+                  count: ungrouped.length
+                })}
               </p>
             </div>
           </header>
@@ -428,9 +460,13 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
         <EmptyState
           headingLevel={3}
           icon={Milestone}
-          title="No milestones yet"
-          description="Create a milestone and link tasks to it to start measuring delivery progress."
-          action={<Button onClick={() => newMilestone()}>Create milestone</Button>}
+          title={t('tasks:goalsMilestonesPanel.noMilestonesYet')}
+          description={t('tasks:goalsMilestonesPanel.createMilestoneLinkTasks')}
+          action={
+            <Button onClick={() => newMilestone()}>
+              {t('tasks:goalsMilestonesPanel.createMilestone')}
+            </Button>
+          }
         />
       )}
 
@@ -485,14 +521,20 @@ function RecordEditDialog({
       onClose={onClose}
       canDismiss={!busy}
       closeOnBackdrop={false}
-      title={isGoal ? 'Edit goal' : 'Edit milestone'}
+      title={
+        isGoal
+          ? t('tasks:goalsMilestonesPanel.editGoal')
+          : t('tasks:goalsMilestonesPanel.editMilestone')
+      }
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
-            Cancel
+            {t('tasks:goalsMilestonesPanel.cancel')}
           </Button>
           <Button variant="primary" type="submit" form={formId} loading={busy}>
-            {isGoal ? 'Save goal' : 'Save milestone'}
+            {isGoal
+              ? t('tasks:goalsMilestonesPanel.saveGoal')
+              : t('tasks:goalsMilestonesPanel.saveMilestone')}
           </Button>
         </>
       }
@@ -508,14 +550,18 @@ function RecordEditDialog({
         }}
       >
         <TextField
-          label={isGoal ? 'Goal title' : 'Milestone name'}
+          label={
+            isGoal
+              ? t('tasks:goalsMilestonesPanel.goalTitle')
+              : t('tasks:goalsMilestonesPanel.milestoneName')
+          }
           data-autofocus
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
         />
         <TextArea
-          label="Outcome"
+          label={t('tasks:goalsMilestonesPanel.outcome')}
           rows={3}
           value={outcome}
           onChange={(event) => setOutcome(event.target.value)}
@@ -546,12 +592,15 @@ function ArchivedDialog({
   const { toastUndo } = useToast()
   const restoreGoal = async (goal: PlanningGoal) => {
     await ws.setGoalStatus(goal, 'active')
-    toastUndo(`Restored the goal "${goal.title}"`, () => void ws.setGoalStatus(goal, 'archived'))
+    toastUndo(
+      t('tasks:goalsMilestonesPanel.restoredGoal', { goalTitle: goal.title }),
+      () => void ws.setGoalStatus(goal, 'archived')
+    )
   }
   const restoreMilestone = async (milestone: PlanningMilestone) => {
     await ws.setMilestoneStatus(milestone, 'planned')
     toastUndo(
-      `Restored the milestone "${milestone.name}"`,
+      t('tasks:goalsMilestonesPanel.restoredMilestone', { milestoneName: milestone.name }),
       () => void ws.setMilestoneStatus(milestone, 'archived')
     )
   }
@@ -560,21 +609,23 @@ function ArchivedDialog({
       open={open}
       onClose={onClose}
       size="md"
-      title="Archived goals and milestones"
-      description="Restore one to bring it back to the Milestones view, or delete it for good."
-      footer={<Button onClick={onClose}>Close</Button>}
+      title={t('tasks:goalsMilestonesPanel.archivedGoalsMilestones')}
+      description={t('tasks:goalsMilestonesPanel.restoreOneBringBack')}
+      footer={<Button onClick={onClose}>{t('tasks:goalsMilestonesPanel.close')}</Button>}
     >
       <div className="archived-records">
-        <h3>Goals</h3>
+        <h3>{t('tasks:goalsMilestonesPanel.goals')}</h3>
         {goals.length === 0 ? (
-          <p className="milestones-view__quiet">No archived goals.</p>
+          <p className="milestones-view__quiet">
+            {t('tasks:goalsMilestonesPanel.noArchivedGoals')}
+          </p>
         ) : (
           <ul>
             {goals.map((goal) => (
               <li key={goal.id}>
                 <span title={goal.outcome || goal.title}>{goal.title}</span>
                 <Button size="sm" disabled={ws.busy} onClick={() => void restoreGoal(goal)}>
-                  Restore
+                  {t('tasks:goalsMilestonesPanel.restore')}
                 </Button>
                 <Button
                   size="sm"
@@ -582,15 +633,17 @@ function ArchivedDialog({
                   disabled={ws.busy}
                   onClick={() => void onDeleteGoal(goal)}
                 >
-                  Delete…
+                  {t('tasks:goalsMilestonesPanel.delete')}
                 </Button>
               </li>
             ))}
           </ul>
         )}
-        <h3>Milestones</h3>
+        <h3>{t('tasks:goalsMilestonesPanel.milestones')}</h3>
         {milestones.length === 0 ? (
-          <p className="milestones-view__quiet">No archived milestones.</p>
+          <p className="milestones-view__quiet">
+            {t('tasks:goalsMilestonesPanel.noArchivedMilestones')}
+          </p>
         ) : (
           <ul>
             {milestones.map((milestone) => (
@@ -601,7 +654,7 @@ function ArchivedDialog({
                   disabled={ws.busy}
                   onClick={() => void restoreMilestone(milestone)}
                 >
-                  Restore
+                  {t('tasks:goalsMilestonesPanel.restore')}
                 </Button>
                 <Button
                   size="sm"
@@ -609,7 +662,7 @@ function ArchivedDialog({
                   disabled={ws.busy}
                   onClick={() => void onDeleteMilestone(milestone)}
                 >
-                  Delete…
+                  {t('tasks:goalsMilestonesPanel.delete')}
                 </Button>
               </li>
             ))}

@@ -16,6 +16,8 @@ import {
   useToast
 } from '../../ui'
 import { Check, Circle, X } from '../../ui/icons'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 /**
  * Home's getting-started checklist (P8.1). Main works out which steps are
@@ -44,7 +46,12 @@ export function GettingStartedCard() {
   const dismiss = async () => {
     const result = await window.nexusAPI.dismissGettingStarted()
     if (result.ok) feed.setValue(result.value)
-    else toast({ title: "Couldn't hide the checklist", body: result.error, tone: 'danger' })
+    else
+      toast({
+        title: t('views:gettingStartedCard.couldntHideChecklist'),
+        body: result.error,
+        tone: 'danger'
+      })
   }
 
   return (
@@ -55,21 +62,21 @@ export function GettingStartedCard() {
     >
       <header className="nexus-getting-started__header">
         <div>
-          <h2 id="nexus-getting-started-title">Getting started</h2>
-          <p>Each step ticks itself off when you do it.</p>
+          <h2 id="nexus-getting-started-title">{t('views:gettingStartedCard.gettingStarted')}</h2>
+          <p>{t('views:gettingStartedCard.eachStepTicksItself')}</p>
         </div>
         <IconButton
-          label="Hide getting started"
+          label={t('views:gettingStartedCard.hideGettingStarted')}
           icon={X}
           size="sm"
           onClick={() => void dismiss()}
         />
       </header>
       <ProgressBar
-        label="Steps done"
+        label={t('views:gettingStartedCard.stepsDone')}
         value={done}
         max={required.length}
-        valueText={`${done} of ${required.length}`}
+        valueText={t('views:gettingStartedCard.of', { done, requiredCount: required.length })}
         showLabel
         tone="success"
       />
@@ -80,9 +87,16 @@ export function GettingStartedCard() {
             <span className="nexus-getting-started__label">
               <StepLabel step={step} />
               {step.optional && (
-                <span className="nexus-getting-started__optional"> (optional)</span>
+                <span className="nexus-getting-started__optional">
+                  {' '}
+                  {t('views:gettingStartedCard.optional')}
+                </span>
               )}
-              <VisuallyHidden>{step.done ? ', done' : ', not done yet'}</VisuallyHidden>
+              <VisuallyHidden>
+                {step.done
+                  ? t('views:gettingStartedCard.done')
+                  : t('views:gettingStartedCard.notDoneYet')}
+              </VisuallyHidden>
             </span>
             {!step.done && <StepAction id={step.id} />}
           </li>
@@ -96,7 +110,10 @@ function StepLabel({ step }: { step: GettingStartedStep }) {
   if (step.id === 'search')
     return (
       <>
-        Find something with <Kbd shortcut={shortcut('palette').keys} />
+        <Trans
+          i18nKey="views:gettingStartedCard.findSomethingWith"
+          components={{ kbd: <Kbd shortcut={shortcut('palette').keys} /> }}
+        />
       </>
     )
   return <>{step.label}</>
@@ -109,20 +126,26 @@ function StepAction({ id }: { id: GettingStartedStepId }) {
     case 'createTask':
       return (
         <Button size="sm" variant="ghost" onClick={() => quickAdd.open()}>
-          Add a task
+          {t('views:gettingStartedCard.addTask')}
         </Button>
       )
     case 'dueDate':
-      return <span className="nexus-getting-started__how">Open a task and set its due date</span>
+      return (
+        <span className="nexus-getting-started__how">
+          {t('views:gettingStartedCard.openTaskSetDue')}
+        </span>
+      )
     case 'tryView':
       return (
-        <span className="nexus-getting-started__how">Use the tabs at the top of a project</span>
+        <span className="nexus-getting-started__how">
+          {t('views:gettingStartedCard.useTabsTopProject')}
+        </span>
       )
     case 'search':
       return null
     case 'backups':
-      return <Link to={settingsPath('data')}>Settings › Data</Link>
+      return <Link to={settingsPath('data')}>{t('views:gettingStartedCard.settingsData')}</Link>
     case 'ai':
-      return <Link to={settingsPath('ai')}>Settings › AI</Link>
+      return <Link to={settingsPath('ai')}>{t('views:gettingStartedCard.settingsAi')}</Link>
   }
 }

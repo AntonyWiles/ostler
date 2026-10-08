@@ -1,0 +1,233 @@
+{
+  "time": {
+    "justNow": "just now"
+  },
+  "date": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "overdueBy_one": "Overdue by {{count}} day",
+    "overdueBy_other": "Overdue by {{count}} days",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "inDays_one": "In {{count}} day",
+    "inDays_other": "In {{count}} days"
+  },
+  "count": {
+    "task_one": "{{count}} task",
+    "task_other": "{{count}} tasks",
+    "record_one": "{{count}} record",
+    "record_other": "{{count}} records",
+    "folder_one": "{{count}} folder",
+    "folder_other": "{{count}} folders",
+    "agent_one": "{{count}} agent",
+    "agent_other": "{{count}} agents",
+    "run_one": "{{count}} run",
+    "run_other": "{{count}} runs",
+    "goal_one": "{{count}} goal",
+    "goal_other": "{{count}} goals",
+    "milestone_one": "{{count}} milestone",
+    "milestone_other": "{{count}} milestones",
+    "fileEvent_one": "{{count}} file event",
+    "fileEvent_other": "{{count}} file events",
+    "commit_one": "{{count}} commit",
+    "commit_other": "{{count}} commits",
+    "agentEvent_one": "{{count}} agent event",
+    "agentEvent_other": "{{count}} agent events",
+    "day_one": "{{count}} day",
+    "day_other": "{{count}} days",
+    "libraryFile_one": "{{count}} Library file",
+    "libraryFile_other": "{{count}} Library files",
+    "list_one": "{{count}} list",
+    "list_other": "{{count}} lists",
+    "label_one": "{{count}} label",
+    "label_other": "{{count}} labels",
+    "member_one": "{{count}} member",
+    "member_other": "{{count}} members",
+    "file_one": "{{count}} file",
+    "file_other": "{{count}} files",
+    "phase_one": "{{count}} phase",
+    "phase_other": "{{count}} phases"
+  },
+  "keys": {
+    "plus": "plus",
+    "then": "then",
+    "or": "or",
+    "then_comment": "Between two keys pressed one after the other: “G then H”.",
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Esc": "Esc",
+    "Enter": "Enter",
+    "Delete": "Delete",
+    "Tab": "Tab",
+    "Space": "Space",
+    "Backspace": "Backspace",
+    "Left": "Left",
+    "Right": "Right",
+    "Up": "Up",
+    "Down": "Down",
+    "ArrowKeys": "Arrow keys",
+    "Home": "Home",
+    "End": "End",
+    "PageUp": "Page Up",
+    "PageDown": "Page Down",
+    "Ctrl_comment": "Key names as printed on keyboards in this language; German keyboards print Strg for Ctrl."
+  },
+  "chip": {
+    "item": "item",
+    "remove": "Remove {{name}}"
+  },
+  "sentenceSeparator": ". ",
+  "sentenceSeparator_comment": "Joins short sentences read out together, such as a search result's name, excerpt and project: “Task: Draft brief. Needs a summary. Website”.",
+  "errorBoundary": {
+    "detailsLogCopyDiagnostics": "The details are in the log. Copy diagnostics to include them in a bug report.",
+    "viewCrashed": "View crashed: {{message}}",
+    "appCrashed": "App crashed: {{message}}",
+    "somethingWentWrongView": "Something went wrong in this view",
+    "somethingWentWrong": "Something went wrong",
+    "reloadView": "Reload view",
+    "reload": "Reload"
+  },
+  "nexusContext": {
+    "unknownError": "Unknown error"
+  },
+  "useConfig": {
+    "unknownError": "Unknown error"
+  },
+  "avatarGroup": {
+    "people": "{{peopleCount}} people",
+    "more_one": "{{count}} more: {{names}}",
+    "more_other": "{{count}} more: {{names}}"
+  },
+  "calendarGrid": {
+    "more": "+{{moreCount}} more",
+    "more2": "{{moreCount}} more on {{longDate}}",
+    "n1Item": "1 item",
+    "items": "{{total}} items"
+  },
+  "combobox": {
+    "create": "Create “{{text}}”",
+    "noMatches": "No matches"
+  },
+  "confirm": {
+    "cancel": "Cancel",
+    "useconfirmNeedsAboveApp": "useConfirm needs a <ConfirmProvider> above it (App.tsx)."
+  },
+  "dataTable": {
+    "deselectAllRows": "Deselect all rows",
+    "selectAllRows": "Select all rows",
+    "sortShiftClickAdds": "Sort by {{header}}. Shift+click adds it as another sort.",
+    "select": "Select {{entryLabel}}",
+    "sortedAscending": "Sorted by {{header}}, ascending",
+    "sortedDescending": "Sorted by {{header}}, descending",
+    "noLongerSorted": "{{header}} is no longer sorted",
+    "movedColumn": "{{header}} moved to column {{to}} of {{columnCount}}",
+    "pixelsWide": "{{header}} is {{width}} pixels wide",
+    "selected": "{{rowIdCount}} selected",
+    "movedColumn2": "{{header}} moved to column {{number}} of {{columnCount}}",
+    "sortRankAscending": "sort {{rank}}, ascending",
+    "sortRankDescending": "sort {{rank}}, descending",
+    "sortRankAscending_comment": "Read after a column name when the table is sorted by several columns: “Due, sort 2, ascending”."
+  },
+  "dateField": {
+    "quickDates": "Quick dates",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "nextWeek": "Next week",
+    "clear": "Clear"
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "drawer": {
+    "close": "Close",
+    "resizePanel": "Resize panel"
+  },
+  "errorText": {
+    "details": "Details"
+  },
+  "filterBuilder": {
+    "filters": "Filters",
+    "match": "Match",
+    "editFilter": "Edit filter: {{words}}",
+    "removeFilter": "Remove filter: {{words}}",
+    "removeFilter2": "Remove filter",
+    "addFilter": "Add filter",
+    "clear": "Clear",
+    "remove": "Remove",
+    "done": "Done",
+    "words": "Words",
+    "noTaskProjectHas": "No task in this project has a label yet.",
+    "when": "When",
+    "date": "Date",
+    "estimate": "Estimate",
+    "checklist": "Checklist",
+    "allFilters": "All filters",
+    "anyFilter": "Any filter",
+    "me": "Me",
+    "nobody": "Nobody",
+    "noMilestone": "No milestone",
+    "noGoal": "No goal",
+    "editFilterField": "Edit filter: {{field}}"
+  },
+  "inlineAlert": {
+    "dismiss": "Dismiss"
+  },
+  "priorityIcon": {
+    "priority": "{{taskPriorityLabel}} priority"
+  },
+  "textField": {
+    "clear": "Clear"
+  },
+  "toast": {
+    "notifications": "Notifications",
+    "dismissNotification": "Dismiss notification",
+    "undo": "Undo",
+    "available": "{{actionLabel}} is available."
+  },
+  "toolbar": {
+    "moreActions": "More actions"
+  },
+  "chartFrame": {
+    "table": "{{title}} as a table",
+    "legend": "Legend",
+    "showChart": "Show as chart",
+    "showTable": "Show as table"
+  },
+  "chartCore": {
+    "total": "Total",
+    "noData": "{{kind}} with no data.",
+    "noValues": "{{series}}: no values",
+    "kind": {
+      "bar": "Bar chart",
+      "line": "Line chart",
+      "stackedArea": "Stacked area chart"
+    },
+    "bars_one": "{{count}} bar",
+    "bars_other": "{{count}} bars",
+    "points_one": "{{count}} point from {{first}} to {{last}}",
+    "points_other": "{{count}} points from {{first}} to {{last}}",
+    "barValues": "{{series}}: {{values}}",
+    "categoryValue": "{{category}} {{value}}",
+    "categoryNoValue": "{{category}} no value",
+    "staysAt": "{{series}} stays at {{value}}",
+    "staysAtPeaking": "{{series}} stays at {{value}}, peaking at {{peak}}",
+    "goesFrom": "{{series}} goes from {{from}} to {{to}}",
+    "goesFromPeaking": "{{series}} goes from {{from}} to {{to}}, peaking at {{peak}}",
+    "summary": "{{kind}}, {{span}}. {{details}}."
+  },
+  "timelineScale": {
+    "week": "Week of {{format}}"
+  },
+  "unit": {
+    "files": "files",
+    "days": "days",
+    "seconds": "seconds",
+    "ms": "ms",
+    "MB": "MB",
+    "minutes": "minutes",
+    "ms_comment": "Milliseconds, after a number field.",
+    "tokens": "tokens"
+  }
+}

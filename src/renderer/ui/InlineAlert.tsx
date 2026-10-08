@@ -5,6 +5,7 @@ import { IconButton } from './IconButton'
 import { CircleAlert, CircleCheck, Icon, Info, TriangleAlert, X } from './icons'
 import { cx } from './cx'
 import './InlineAlert.css'
+import { t } from '@shared/i18n'
 
 export type InlineAlertTone = 'info' | 'success' | 'warning' | 'danger'
 
@@ -54,7 +55,14 @@ export function InlineAlert({
           {action.label}
         </Button>
       )}
-      {onDismiss && <IconButton label="Dismiss" icon={X} size="sm" onClick={onDismiss} />}
+      {onDismiss && (
+        <IconButton
+          label={t('common:inlineAlert.dismiss')}
+          icon={X}
+          size="sm"
+          onClick={onDismiss}
+        />
+      )}
     </div>
   )
 }

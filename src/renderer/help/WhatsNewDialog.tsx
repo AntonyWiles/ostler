@@ -1,8 +1,8 @@
-import { BRAND } from '@shared/brand'
 import { Button, Dialog } from '../ui'
 import { GuideMarkdown } from './GuideMarkdown'
 import { whatsNew } from './guide'
 import './WhatsNewDialog.css'
+import { t } from '@shared/i18n'
 
 /** What's new (P8.1): this version's section of the bundled CHANGELOG.md. */
 export function WhatsNewDialog({
@@ -19,12 +19,14 @@ export function WhatsNewDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`What's new in ${BRAND.name}`}
-      description={section?.heading ?? (version ? `Version ${version}` : undefined)}
+      title={t('help:whatsNewDialog.whatsNew')}
+      description={
+        section?.heading ?? (version ? t('help:whatsNewDialog.version', { version }) : undefined)
+      }
       size="lg"
       footer={
         <Button variant="primary" onClick={onClose}>
-          Close
+          {t('help:whatsNewDialog.close')}
         </Button>
       }
     >
@@ -32,7 +34,7 @@ export function WhatsNewDialog({
         {section ? (
           <GuideMarkdown>{section.body}</GuideMarkdown>
         ) : (
-          <p>There are no notes for this version.</p>
+          <p>{t('help:whatsNewDialog.thereNoNotesVersion')}</p>
         )}
       </div>
     </Dialog>

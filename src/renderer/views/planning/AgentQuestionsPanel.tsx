@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Badge, Button, Card, InlineAlert, TextField } from '../../ui'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 /**
  * Pending agent questions, answerable in place. These used to live only in the
@@ -31,16 +33,24 @@ export function AgentQuestionsPanel({ ws }: { ws: PlanningWorkspace }) {
   }
 
   return (
-    <Card as="section" aria-label="Agent questions" className="overview-panel">
+    <Card
+      as="section"
+      aria-label={t('agents:agentQuestionsPanel.agentQuestions')}
+      className="overview-panel"
+    >
       <h3 className="overview-panel__title">
-        Agent questions <Badge>{questions.length}</Badge>
+        {t('agents:agentQuestionsPanel.agentQuestions')} <Badge>{questions.length}</Badge>
       </h3>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       <ul className="overview-panel__list">
         {questions.map((question) => (
           <li key={question.id} className="overview-question">
             <p>
-              <strong>{question.sessionTitle}</strong> asked: {question.question}
+              <Trans
+                i18nKey="agents:agentQuestionsPanel.sessionAsked"
+                values={{ session: question.sessionTitle, question: question.question }}
+                components={{ strong: <strong /> }}
+              />
             </p>
             <form
               className="overview-question__form"
@@ -50,23 +60,25 @@ export function AgentQuestionsPanel({ ws }: { ws: PlanningWorkspace }) {
               }}
             >
               <TextField
-                label={`Answer for ${question.sessionTitle}`}
+                label={t('agents:agentQuestionsPanel.answer', {
+                  sessionTitle: question.sessionTitle
+                })}
                 hideLabel
                 className="overview-question__field"
                 value={drafts[question.id] || ''}
                 onChange={(event) =>
                   setDrafts((prev) => ({ ...prev, [question.id]: event.target.value }))
                 }
-                placeholder="Your answer"
+                placeholder={t('agents:agentQuestionsPanel.answer2')}
               />
               <Button
                 type="submit"
                 variant="primary"
                 loading={busyId === question.id}
                 disabled={!(drafts[question.id] || '').trim()}
-                disabledReason="Write an answer first"
+                disabledReason={t('agents:agentQuestionsPanel.writeAnswerFirst')}
               >
-                Answer
+                {t('agents:agentQuestionsPanel.answer3')}
               </Button>
             </form>
           </li>

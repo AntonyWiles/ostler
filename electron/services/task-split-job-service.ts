@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AIPlanTaskNode, AITaskSplitDraft, TaskSplitJob } from '@shared/nexus-api'
 import type { AIPlanningService } from './ai-planning-service'
+import { t } from '@shared/i18n'
 
 interface PhasePlan {
   code: string
@@ -83,11 +84,12 @@ export class TaskSplitJobService {
     phases: PhasePlan[]
     selectedItemIds?: string[]
   }): TaskSplitJob {
-    if (input.phases.length === 0) throw new Error('Approve at least one phase before splitting')
+    if (input.phases.length === 0)
+      throw new Error(t('errors:taskSplitJobService.approveLeastOnePhase'))
     this.deps.aiPlanningService.assertAiAvailable(input.projectId)
     const existing = this.getJob(input.projectId, input.goalId)
     if (existing && existing.status === 'running') {
-      throw new Error('A task split is already running for this goal')
+      throw new Error(t('errors:taskSplitJobService.taskSplitAlreadyRunning'))
     }
     const now = new Date().toISOString()
     const job: TaskSplitJob = {
@@ -158,7 +160,7 @@ export class TaskSplitJobService {
     if (context.running) throw new Error('The split is still running; wait for it to stop')
     this.deps.aiPlanningService.assertAiAvailable(context.job.projectId)
     const phase = context.job.phases.find((entry) => entry.code === phaseCode)
-    if (!phase) throw new Error('That phase is not part of this split')
+    if (!phase) throw new Error(t('errors:taskSplitJobService.phaseNotPartSplit'))
     context.cancelled = false
     phase.status = 'pending'
     phase.error = null
@@ -214,16 +216,22 @@ export class TaskSplitJobService {
           progress.taskCount = countNodes(result.tasks)
           this.update(context, {})
           this.deps.notify(
-            `Phase ${plan.code} planned`,
-            `${plan.name} — ${progress.taskCount} task${progress.taskCount === 1 ? '' : 's'} ready to review.`,
+            t('errors:taskSplitJobService.phasePlanned', { code: plan.code }),
+            t('errors:taskSplitJobService.tasksReadyReview', {
+              count: progress.taskCount,
+              planName: plan.name
+            }),
             context.job.projectId
           )
         } catch (error) {
           progress.status = 'failed'
-          progress.error = error instanceof Error ? error.message : 'Failed to split this phase'
+          progress.error =
+            error instanceof Error
+              ? error.message
+              : t('errors:taskSplitJobService.failedSplitPhase')
           this.update(context, { status: 'failed', error: progress.error })
           this.deps.notify(
-            `Phase ${plan.code} failed`,
+            t('errors:taskSplitJobService.phaseFailed', { code: plan.code }),
             `${plan.name} — ${progress.error} Other phases are kept; retry just this one.`,
             context.job.projectId
           )
@@ -252,12 +260,16 @@ export class TaskSplitJobService {
       )
       this.update(context, { status: 'done', draftId: draft.draftId, error: null })
       this.deps.notify(
-        'Task split ready',
-        `${countNodes(phases.flatMap((phase) => phase.tasks))} tasks across ${phases.length} phase${phases.length === 1 ? '' : 's'} are ready to review.`,
+        t('errors:taskSplitJobService.taskSplitReady'),
+        t('errors:taskSplitJobService.tasksAcrossPhases', {
+          count: countNodes(phases.flatMap((phase) => phase.tasks)),
+          phases: t('common:count.phase', { count: phases.length })
+        }),
         context.job.projectId
       )
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The task split failed'
+      const message =
+        error instanceof Error ? error.message : t('errors:taskSplitJobService.taskSplitFailed')
       this.update(context, { status: 'failed', error: message })
     } finally {
       context.running = false

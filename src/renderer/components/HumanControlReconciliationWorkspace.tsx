@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
@@ -7,6 +6,7 @@ import { defineNexusMonacoThemes } from '../lib/monaco-themes'
 import { Badge, Button, EmptyState, InlineAlert, Spinner, useConfirm } from '../ui'
 import { CircleCheck, CircleDot, FileCode } from '../ui/icons'
 import type { HumanControlConflict, HumanControlReconciliation } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 interface Props {
   projectId: string
@@ -100,14 +100,14 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       await loadConflict(selectedPath)
       setNotice(
         side === 'human' && conflict?.human === null
-          ? 'Keep deleted selected. This file is resolved and ready to apply.'
+          ? t('agents:humanControlReconciliationWorkspace.keepDeletedSelectedFile')
           : side === 'nexus' && conflict?.nexus === null
-            ? 'Keep deleted selected. This file is resolved and ready to apply.'
+            ? t('agents:humanControlReconciliationWorkspace.keepDeletedSelectedFile')
             : side === 'human'
-              ? 'Your version selected. This file is resolved and ready to apply.'
+              ? t('agents:humanControlReconciliationWorkspace.versionSelectedFileResolved')
               : side === 'nexus'
-                ? `${BRAND.name} version selected. This file is resolved and ready to apply.`
-                : 'Both versions selected. This file is resolved and ready to apply.'
+                ? t('agents:humanControlReconciliationWorkspace.versionSelectedFileResolved2')
+                : t('agents:humanControlReconciliationWorkspace.bothVersionsSelectedFile')
       )
     } finally {
       setBusy(false)
@@ -123,7 +123,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
     }
     setState(result.value)
     setSavedDraft(draft)
-    setNotice('Result saved. Your folder is unchanged.')
+    setNotice(t('agents:humanControlReconciliationWorkspace.resultSavedFolderUnchanged'))
     return true
   }
 
@@ -136,7 +136,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       const result = await window.nexusAPI.markHumanControlConflictResolved(projectId, selectedPath)
       if (!result.ok) return setError(result.error)
       setState(result.value)
-      setNotice(`${selectedPath} is marked resolved.`)
+      setNotice(t('agents:humanControlReconciliationWorkspace.markedResolved', { selectedPath }))
     } finally {
       setBusy(false)
     }
@@ -144,9 +144,9 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   const apply = async () => {
     const ok = await confirm({
-      title: `Apply this resolution to the ${BRAND.name} copy of your project?`,
-      body: 'Your folder stays as it is.',
-      confirmLabel: 'Apply resolution'
+      title: t('agents:humanControlReconciliationWorkspace.applyResolutionCopyProject'),
+      body: t('agents:humanControlReconciliationWorkspace.folderStays'),
+      confirmLabel: t('agents:humanControlReconciliationWorkspace.applyResolution')
     })
     if (!ok) return
     setBusy(true)
@@ -156,9 +156,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       if (!result.ok) return setError(result.error)
       setState(null)
       setConflict(null)
-      setNotice(
-        `Resolution applied. The ${BRAND.name} copy of your project now has both sets of committed work.`
-      )
+      setNotice(t('agents:humanControlReconciliationWorkspace.resolutionAppliedCopyProject'))
       onComplete()
     } finally {
       setBusy(false)
@@ -167,9 +165,9 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   const discard = async () => {
     const ok = await confirm({
-      title: 'Discard this resolution?',
-      body: `The choices you made here are lost. Your folder and the ${BRAND.name} copy of your project stay as they are.`,
-      confirmLabel: 'Discard resolution',
+      title: t('agents:humanControlReconciliationWorkspace.discardResolution2'),
+      body: t('agents:humanControlReconciliationWorkspace.choicesMadeHereLost'),
+      confirmLabel: t('agents:humanControlReconciliationWorkspace.discardResolution'),
       tone: 'danger'
     })
     if (!ok) return
@@ -180,7 +178,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       if (!result.ok) return setError(result.error)
       setState(null)
       setConflict(null)
-      setNotice('The resolution was discarded.')
+      setNotice(t('agents:humanControlReconciliationWorkspace.resolutionWasDiscarded'))
       onComplete()
     } finally {
       setBusy(false)
@@ -189,9 +187,12 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   const versions = useMemo(
     () => [
-      { label: 'Common base', value: conflict?.base },
-      { label: `${BRAND.name} copy`, value: conflict?.nexus },
-      { label: 'Committed in your folder', value: conflict?.human }
+      { label: t('agents:humanControlReconciliationWorkspace.commonBase'), value: conflict?.base },
+      { label: t('agents:humanControlReconciliationWorkspace.copy'), value: conflict?.nexus },
+      {
+        label: t('agents:humanControlReconciliationWorkspace.committedFolder'),
+        value: conflict?.human
+      }
     ],
     [conflict]
   )
@@ -201,42 +202,48 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
     const name = selectedPath.split('/').pop() ?? selectedPath
     if (conflict.human === null && conflict.nexus !== null) {
       return {
-        title: `You deleted ${name}; ${BRAND.name} changed it.`,
-        explanation: `${BRAND.name} can't safely guess whether the deletion or the edited file should win. Your folder hasn't been changed.`,
-        human: { label: 'Keep it deleted', detail: 'The file stays deleted, as in your folder.' },
+        title: t('agents:humanControlReconciliationWorkspace.deletedChanged', { name }),
+        explanation: t('agents:humanControlReconciliationWorkspace.cantSafelyGuessWhether'),
+        human: {
+          label: t('agents:humanControlReconciliationWorkspace.keepDeleted'),
+          detail: t('agents:humanControlReconciliationWorkspace.fileStaysDeletedFolder')
+        },
         nexus: {
-          label: `Keep the ${BRAND.name} version`,
-          detail: `Restore the file with ${BRAND.name}’s changes.`
+          label: t('agents:humanControlReconciliationWorkspace.keepVersion'),
+          detail: t('agents:humanControlReconciliationWorkspace.restoreFileSChanges')
         },
         both: null
       }
     }
     if (conflict.nexus === null && conflict.human !== null) {
       return {
-        title: `${BRAND.name} deleted ${name}; you changed it in your folder.`,
-        explanation: `${BRAND.name} can't safely guess whether the deletion or your edited file should win. Your folder hasn't been changed.`,
+        title: t('agents:humanControlReconciliationWorkspace.deletedChangedFolder', { name }),
+        explanation: t('agents:humanControlReconciliationWorkspace.cantSafelyGuessWhether2'),
         human: {
-          label: 'Keep your version',
-          detail: 'Restore the file with the version from your folder.'
+          label: t('agents:humanControlReconciliationWorkspace.keepVersion2'),
+          detail: t('agents:humanControlReconciliationWorkspace.restoreFileVersionFolder')
         },
         nexus: {
-          label: 'Keep it deleted',
-          detail: `The file stays deleted, as in the ${BRAND.name} copy.`
+          label: t('agents:humanControlReconciliationWorkspace.keepDeleted'),
+          detail: t('agents:humanControlReconciliationWorkspace.fileStaysDeletedCopy')
         },
         both: null
       }
     }
     return {
-      title: `Both versions changed ${name}.`,
-      explanation: `Choose the version the ${BRAND.name} copy should keep, or open the editor to combine them. Your folder hasn't been changed.`,
-      human: { label: 'Keep your version', detail: 'Use the version from your folder.' },
+      title: t('agents:humanControlReconciliationWorkspace.bothVersionsChanged', { name }),
+      explanation: t('agents:humanControlReconciliationWorkspace.chooseVersionCopyShould'),
+      human: {
+        label: t('agents:humanControlReconciliationWorkspace.keepVersion2'),
+        detail: t('agents:humanControlReconciliationWorkspace.useVersionFolder')
+      },
       nexus: {
-        label: `Keep the ${BRAND.name} version`,
-        detail: `Use the version already in the ${BRAND.name} copy.`
+        label: t('agents:humanControlReconciliationWorkspace.keepVersion'),
+        detail: t('agents:humanControlReconciliationWorkspace.useVersionAlreadyCopy')
       },
       both: {
-        label: 'Start with both versions',
-        detail: 'Combine both versions, then review the result.'
+        label: t('agents:humanControlReconciliationWorkspace.startBothVersions'),
+        detail: t('agents:humanControlReconciliationWorkspace.combineBothVersionsThen')
       }
     }
   }, [conflict, selectedPath])
@@ -245,8 +252,8 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
     return (
       <div className="reconcile__empty" role="status">
         <Spinner />
-        <strong>Loading…</strong>
-        <span>Checking your committed work and the {BRAND.name} copy.</span>
+        <strong>{t('agents:humanControlReconciliationWorkspace.loading')}</strong>
+        <span>{t('agents:humanControlReconciliationWorkspace.checkingCommittedWorkCopy')}</span>
       </div>
     )
   }
@@ -254,10 +261,10 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   if (!state?.active) {
     return (
       <div className="reconcile__empty">
-        <strong>{notice ?? 'Nothing to resolve.'}</strong>
-        <span>Returning to Agents → Workspace.</span>
+        <strong>{notice ?? t('agents:humanControlReconciliationWorkspace.nothingResolve')}</strong>
+        <span>{t('agents:humanControlReconciliationWorkspace.returningAgentsWorkspace')}</span>
         <Button variant="primary" onClick={onComplete}>
-          Return to Agents
+          {t('agents:humanControlReconciliationWorkspace.returnAgents')}
         </Button>
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       </div>
@@ -271,18 +278,29 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   ]
 
   return (
-    <section className="reconcile" aria-label={`Resolve your folder and the ${BRAND.name} copy`}>
+    <section
+      className="reconcile"
+      aria-label={t('agents:humanControlReconciliationWorkspace.resolveFolderCopy')}
+    >
       <header className="reconcile__header">
         <div>
-          <span className="reconcile__eyebrow">Resolve conflicts</span>
-          <h3>Choose how {BRAND.name} should resolve this change</h3>
-          <p>This changes only the {BRAND.name} copy of your project. Your folder is unchanged.</p>
+          <span className="reconcile__eyebrow">
+            {t('agents:humanControlReconciliationWorkspace.resolveConflicts')}
+          </span>
+          <h3>{t('agents:humanControlReconciliationWorkspace.chooseHowShouldResolve')}</h3>
+          <p>{t('agents:humanControlReconciliationWorkspace.changesOnlyCopyProject')}</p>
         </div>
         <div className="reconcile__progress">
           <strong>
-            {unresolvedCount} {unresolvedCount === 1 ? 'conflict' : 'conflicts'} remaining
+            {t('agents:humanControlReconciliationWorkspace.conflictsRemaining', {
+              count: unresolvedCount
+            })}
           </strong>
-          <span>{unresolvedCount ? 'Choose or edit the final version' : 'Ready to apply'}</span>
+          <span>
+            {unresolvedCount
+              ? t('agents:humanControlReconciliationWorkspace.chooseEditFinalVersion')
+              : t('agents:humanControlReconciliationWorkspace.readyApply')}
+          </span>
         </div>
       </header>
 
@@ -291,8 +309,11 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       {notice && <InlineAlert tone="info">{notice}</InlineAlert>}
 
       <div className="reconcile__body">
-        <nav className="reconcile__files" aria-label="Conflicting files">
-          <strong>Step 1: select a file</strong>
+        <nav
+          className="reconcile__files"
+          aria-label={t('agents:humanControlReconciliationWorkspace.conflictingFiles')}
+        >
+          <strong>{t('agents:humanControlReconciliationWorkspace.step1SelectFile')}</strong>
           <ul>
             {state.conflictFiles.map((file) => (
               <li key={file.path}>
@@ -322,7 +343,9 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
           {conflict && decision ? (
             <>
               <section className="reconcile__decision">
-                <span className="reconcile__eyebrow">Step 2: choose the result</span>
+                <span className="reconcile__eyebrow">
+                  {t('agents:humanControlReconciliationWorkspace.step2ChooseResult')}
+                </span>
                 <h4>{decision.title}</h4>
                 <p>{decision.explanation}</p>
                 <div className="reconcile__choices">
@@ -350,8 +373,8 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                     onClick={() => setShowTechnicalDetails((visible) => !visible)}
                   >
                     {showTechnicalDetails
-                      ? 'Hide the full comparison'
-                      : 'Review or edit the full comparison'}
+                      ? t('agents:humanControlReconciliationWorkspace.hideFullComparison')
+                      : t('agents:humanControlReconciliationWorkspace.reviewEditFullComparison')}
                   </Button>
                 </div>
               </section>
@@ -362,14 +385,21 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                     {versions.map((version) => (
                       <article key={version.label}>
                         <strong>{version.label}</strong>
-                        <pre>{version.value ?? 'This side deleted the file.'}</pre>
+                        <pre>
+                          {version.value ??
+                            t('agents:humanControlReconciliationWorkspace.sideDeletedFile')}
+                        </pre>
                       </article>
                     ))}
                   </div>
                   <div className="reconcile__result-header">
                     <div>
-                      <strong>Manual result</strong>
-                      <span>Edit the result, then mark it resolved.</span>
+                      <strong>
+                        {t('agents:humanControlReconciliationWorkspace.manualResult')}
+                      </strong>
+                      <span>
+                        {t('agents:humanControlReconciliationWorkspace.editResultThenMark')}
+                      </span>
                     </div>
                     <div className="reconcile__actions">
                       <Button
@@ -378,7 +408,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                         disabled={busy || !dirty}
                         onClick={() => void save()}
                       >
-                        Save draft
+                        {t('agents:humanControlReconciliationWorkspace.saveDraft')}
                       </Button>
                       <Button
                         variant="primary"
@@ -386,7 +416,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                         disabled={busy || state.stale || selectedState !== 'unresolved'}
                         onClick={() => void markResolved()}
                       >
-                        Use this result
+                        {t('agents:humanControlReconciliationWorkspace.useResult')}
                       </Button>
                     </div>
                   </div>
@@ -405,19 +435,21 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
               <div className="reconcile__next">
                 <span>
                   {selectedState === 'unresolved'
-                    ? 'Choose one of the options above, or edit the result manually.'
-                    : 'Step 3: this file is resolved. Apply the resolution when you are ready.'}
+                    ? t('agents:humanControlReconciliationWorkspace.chooseOneOptionsAbove')
+                    : t('agents:humanControlReconciliationWorkspace.step3FileResolved')}
                 </span>
                 <Badge tone={selectedState === 'unresolved' ? 'warning' : 'success'}>
-                  {selectedState === 'unresolved' ? 'Needs decision' : 'Resolved'}
+                  {selectedState === 'unresolved'
+                    ? t('agents:humanControlReconciliationWorkspace.needsDecision')
+                    : t('agents:humanControlReconciliationWorkspace.resolved')}
                 </Badge>
               </div>
             </>
           ) : (
             <EmptyState
               icon={FileCode}
-              title="Select a conflicting file"
-              description="Choose a file in the list to compare both versions and decide which to keep."
+              title={t('agents:humanControlReconciliationWorkspace.selectConflictingFile')}
+              description={t('agents:humanControlReconciliationWorkspace.chooseFileListCompare')}
             />
           )}
         </div>
@@ -430,14 +462,14 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
           disabled={busy}
           onClick={() => void discard()}
         >
-          Discard resolution
+          {t('agents:humanControlReconciliationWorkspace.discardResolution')}
         </Button>
         <Button
           variant="primary"
           disabled={busy || state.stale || unresolvedCount > 0}
           onClick={() => void apply()}
         >
-          Apply resolution
+          {t('agents:humanControlReconciliationWorkspace.applyResolution')}
         </Button>
       </footer>
     </section>

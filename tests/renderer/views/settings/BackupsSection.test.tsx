@@ -30,7 +30,7 @@ describe('BackupsSection', () => {
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     expect(await screen.findByText('Manual')).toBeInTheDocument()
-    expect(screen.getByText('2 KB')).toBeInTheDocument()
+    expect(screen.getByText('2 kB')).toBeInTheDocument()
     expect(screen.getByText(/Agent workspaces are\s+not included/)).toBeInTheDocument()
     expect(screen.getByText(/only works for this Windows user on this PC/)).toBeInTheDocument()
   })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Person } from '@shared/nexus-api'
 import { Avatar, Button, Combobox, type ComboboxOption } from '../../ui'
 import { usePeople } from '../../context/PeopleContext'
+import { t } from '@shared/i18n'
 
 const UNASSIGNED = ''
 
@@ -19,7 +20,7 @@ export function PersonAvatar({ person, size = 'sm' }: { person: Person; size?: '
 export function AssigneeField({
   value,
   onChange,
-  label = 'Assignee',
+  label = t('tasks:assigneeField.assignee'),
   className
 }: {
   value: string | null
@@ -33,11 +34,11 @@ export function AssigneeField({
   const offered = current?.archivedAt ? [...people.active, current] : people.active
 
   const options: ComboboxOption[] = [
-    { value: UNASSIGNED, label: 'Unassigned' },
+    { value: UNASSIGNED, label: t('tasks:assigneeField.unassigned') },
     ...offered.map((person) => ({
       value: person.id,
-      label: person.isMe ? `${person.name} (you)` : person.name,
-      description: person.archivedAt ? 'Archived' : undefined,
+      label: person.isMe ? t('tasks:assigneeField.you', { personName: person.name }) : person.name,
+      description: person.archivedAt ? t('tasks:assigneeField.archived') : undefined,
       prefix: <PersonAvatar person={person} />
     }))
   ]
@@ -48,7 +49,9 @@ export function AssigneeField({
       const person = await people.createPerson({ name })
       onChange(person.id)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not add that person')
+      setError(
+        reason instanceof Error ? reason.message : t('tasks:assigneeField.couldNotAddPerson')
+      )
     }
   }
 
@@ -63,9 +66,9 @@ export function AssigneeField({
           onChange(next ? next : null)
         }}
         onCreate={(name) => void addPerson(name)}
-        createLabel={(name) => `Add person “${name}”`}
-        placeholder="Unassigned"
-        emptyText="Type a name to add a person"
+        createLabel={(name) => t('tasks:assigneeField.addPerson', { name })}
+        placeholder={t('tasks:assigneeField.unassigned')}
+        emptyText={t('tasks:assigneeField.typeNameAddPerson')}
         error={error ?? undefined}
       />
       {people.me && value !== people.me.id && (
@@ -75,7 +78,7 @@ export function AssigneeField({
           className="assignee-field__me"
           onClick={() => onChange(people.me!.id)}
         >
-          Assign to me
+          {t('tasks:assigneeField.assignMe')}
         </Button>
       )}
     </div>

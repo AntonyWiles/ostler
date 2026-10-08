@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { LibraryAttachedBy, Result, WorkItemAttachment } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 export const ATTACHED_BY_LABEL: Record<LibraryAttachedBy, string> = {
   human: 'you',
-  'nexus-ai': 'Nexus AI',
+  get 'nexus-ai'() {
+    return t('tasks:useWorkItemAttachments.nexusAi')
+  },
   automation: 'automation'
 }
 

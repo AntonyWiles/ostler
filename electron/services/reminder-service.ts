@@ -1,8 +1,7 @@
 import type { NavigateRequest, NotificationType, WatchedProject } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type { PlanningReminders } from './planning-reminders'
 import { reminderText } from './inbox-sources'
+import { t } from '@shared/i18n'
 
 /** The timer never waits longer than this, and the hourly check runs this often. */
 export const REMINDER_CHECK_MS = 60 * 60 * 1000
@@ -167,8 +166,8 @@ export class ReminderService {
     const task = due.length === 1 ? this.deps.getTask(first.workItemId) : null
     this.deps.notify(
       'reminder',
-      `${plural(due.length, 'reminder')} while ${BRAND.name} was closed`,
-      task ? task.title : 'Open the Inbox to see them.',
+      t('desktop:reminderService.missedWhileClosed', { count: due.length }),
+      task ? task.title : t('desktop:reminderService.openInboxSeeThem'),
       task ? first.projectId : null,
       task
         ? { kind: 'task', projectId: first.projectId, taskId: first.workItemId }

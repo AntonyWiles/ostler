@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 import './Confirm.css'
+import { t } from '@shared/i18n'
 
 export interface ConfirmOptions {
   title: string
@@ -66,7 +67,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           footer={
             <>
               <Button ref={cancelRef} variant="secondary" onClick={() => settle(false)}>
-                {current.cancelLabel ?? 'Cancel'}
+                {current.cancelLabel ?? t('common:confirm.cancel')}
               </Button>
               <Button
                 ref={confirmRef}
@@ -88,8 +89,5 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 /** `await confirm({ title, body, confirmLabel, tone })` resolves true or false. */
 export function useConfirm(): ConfirmFunction {
   const confirm = useContext(ConfirmContext)
-  return (
-    confirm ??
-    (() => Promise.reject(new Error('useConfirm needs a <ConfirmProvider> above it (App.tsx).')))
-  )
+  return confirm ?? (() => Promise.reject(new Error(t('common:confirm.useconfirmNeedsAboveApp'))))
 }

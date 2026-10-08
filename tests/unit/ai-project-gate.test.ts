@@ -35,7 +35,7 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
 }))
 
 const { IPC_CHANNELS, DEFAULT_CONFIG } = await import('../../src/shared/nexus-api')
-const { AI_PROJECT_REFUSED } = await import('../../src/shared/ai-profile')
+const { aiProjectRefused } = await import('../../src/shared/ai-profile')
 const { registerAiHandlers } = await import('../../electron/ipc/ai-handlers')
 const { registerPlanningHandlers } = await import('../../electron/ipc/planning-handlers')
 const { registerPlanningWorkflowHandlers } =
@@ -271,7 +271,7 @@ describe('the per-project AI gate', () => {
   it.each(Object.entries(GATED))('%s refuses a project kept out of AI', async (key, args) => {
     const handler = handlers.get(IPC_CHANNELS[key as ChannelKey])!
     const result = (await handler({}, ...(args as unknown[]))) as Result<unknown>
-    expect(result).toEqual({ ok: false, error: AI_PROJECT_REFUSED })
+    expect(result).toEqual({ ok: false, error: aiProjectRefused() })
     expect(providerCreated).not.toHaveBeenCalled()
   })
 

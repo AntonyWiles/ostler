@@ -13,6 +13,7 @@ import {
   Sparkles,
   Trash2
 } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 /**
  * A task's actions, for its card's right-click menu and its More menu: one
@@ -33,52 +34,56 @@ export function taskMenuItems(
   if (features.agents) {
     if (item.status === 'ready' && !linked) {
       agentItems.push({
-        label: 'Queue for agent',
+        label: t('tasks:taskMenu.queueAgent'),
         icon: Bot,
         disabled: ws.busy,
         hint: ws.dependenciesComplete(item)
-          ? 'Add this task to the agent queue'
-          : 'It waits in the queue and starts on its own once its dependencies are done',
+          ? t('tasks:taskMenu.addTaskAgentQueue')
+          : t('tasks:taskMenu.waitsQueueStartsOwn'),
         onSelect: () => void ws.queueWorkItem(item)
       })
     }
     const position = ws.queuePositionOf(item)
     if (position === 0) {
       agentItems.push({
-        label: 'Run now',
+        label: t('tasks:taskMenu.runNow'),
         icon: Play,
         disabled: !ws.canStartAgent(item),
         hint: ws.workspaceSlotsFull
-          ? 'All agent workspaces are in use. Review or discard one first.'
-          : 'Run this task now with the built-in agent',
+          ? t('tasks:taskMenu.allAgentWorkspacesUse')
+          : t('tasks:taskMenu.runTaskNowBuilt'),
         onSelect: () => void ws.startWorkItemAgent(item)
       })
     }
     if (position >= 0) {
       agentItems.push({
-        label: 'Copy agent prompt',
+        label: t('tasks:taskMenu.copyAgentPrompt'),
         icon: Copy,
-        hint: 'Copy what a connected agent needs to take this task',
+        hint: t('tasks:taskMenu.copyWhatConnectedAgent'),
         onSelect: () => void ws.copyAgentHandoff(item)
       })
     }
     const session = ws.sessionForWorkItem(item)
     if (session) {
       agentItems.push({
-        label: 'Watch agent run',
+        label: t('tasks:taskMenu.watchAgentRun'),
         icon: Eye,
-        hint: 'Every message, tool call and command the agent runs',
+        hint: t('tasks:taskMenu.everyMessageToolCall'),
         onSelect: () => ws.setTranscriptSessionId(session.id)
       })
     }
   }
 
   return [
-    { label: 'Open', icon: PanelRightOpen, onSelect: () => ws.openWorkItem(item) },
+    {
+      label: t('tasks:taskMenu.open'),
+      icon: PanelRightOpen,
+      onSelect: () => ws.openWorkItem(item)
+    },
     ...(features.ai
       ? [
           {
-            label: 'Edit with AI',
+            label: t('tasks:taskMenu.editAi'),
             icon: Sparkles,
             onSelect: () => void ws.improveSpecificWorkItem(item)
           }
@@ -86,21 +91,21 @@ export function taskMenuItems(
       : []),
     {
       type: 'group',
-      label: 'Move to',
+      label: t('tasks:taskMenu.move'),
       items: COLUMNS.map((column) => ({
         label: column.label,
         icon: STATUS_ICONS[column.status],
         disabled: ws.busy || linked || current === column.status,
-        hint: linked ? 'Queued for an agent: drag it to Blocked to hold it' : undefined,
+        hint: linked ? t('tasks:taskMenu.queuedAgentDragBlocked') : undefined,
         onSelect: () => void ws.moveWorkItem(item, column.status)
       }))
     },
     {
       type: 'group',
-      label: 'Milestone',
+      label: t('tasks:taskMenu.milestone'),
       items: [
         {
-          label: 'No milestone',
+          label: t('tasks:taskMenu.noMilestone'),
           icon: Flag,
           disabled: ws.busy || item.milestoneId === null,
           onSelect: () => void ws.assignWorkItemMilestone(item, null)
@@ -116,19 +121,20 @@ export function taskMenuItems(
     ...(agentItems.length > 0 ? [{ type: 'separator' as const }, ...agentItems] : []),
     { type: 'separator' },
     {
-      label: 'Archive',
+      label: t('tasks:taskMenu.archive'),
       icon: Archive,
       disabled: ws.busy || deletionBlocker !== null,
       hint:
-        deletionBlocker?.replace('deleted', 'archived') ?? 'Move this task to the project archive',
+        deletionBlocker?.replace('deleted', 'archived') ??
+        t('tasks:taskMenu.moveTaskProjectArchive'),
       onSelect: () => void ws.archiveWorkItem(item)
     },
     {
-      label: 'Move to recycle bin',
+      label: t('tasks:taskMenu.moveRecycleBin'),
       icon: Trash2,
       tone: 'danger',
       disabled: ws.busy || deletionBlocker !== null,
-      hint: deletionBlocker ?? 'Restorable for 30 days',
+      hint: deletionBlocker ?? t('tasks:taskMenu.restorable30Days'),
       onSelect: () => void ws.deleteWorkItem(item)
     }
   ]

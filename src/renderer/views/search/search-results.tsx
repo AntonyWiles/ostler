@@ -10,18 +10,67 @@ import {
   Scale,
   type LucideIcon
 } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 /** Each kind of result: its group heading, one-word name and icon. */
 export const SEARCH_TYPES: Record<
   SearchEntityType,
   { group: string; label: string; icon: LucideIcon }
 > = {
-  task: { group: 'Tasks', label: 'Task', icon: ListChecks },
-  comment: { group: 'Comments', label: 'Comment', icon: MessageSquare },
-  decision: { group: 'Decisions', label: 'Decision', icon: Scale },
-  library: { group: 'Library', label: 'Library item', icon: FileText },
-  milestone: { group: 'Milestones', label: 'Milestone', icon: Milestone },
-  goal: { group: 'Goals', label: 'Goal', icon: Flag }
+  task: {
+    get group() {
+      return t('views:searchResults.tasks')
+    },
+    get label() {
+      return t('views:searchResults.task')
+    },
+    icon: ListChecks
+  },
+  comment: {
+    get group() {
+      return t('views:searchResults.comments')
+    },
+    get label() {
+      return t('views:searchResults.comment')
+    },
+    icon: MessageSquare
+  },
+  decision: {
+    get group() {
+      return t('views:searchResults.decisions')
+    },
+    get label() {
+      return t('views:searchResults.decision')
+    },
+    icon: Scale
+  },
+  library: {
+    get group() {
+      return t('views:searchResults.library')
+    },
+    get label() {
+      return t('views:searchResults.libraryItem')
+    },
+    icon: FileText
+  },
+  milestone: {
+    get group() {
+      return t('views:searchResults.milestones')
+    },
+    get label() {
+      return t('views:searchResults.milestone')
+    },
+    icon: Milestone
+  },
+  goal: {
+    get group() {
+      return t('views:searchResults.goals')
+    },
+    get label() {
+      return t('views:searchResults.goal')
+    },
+    icon: Flag
+  }
 }
 
 /**

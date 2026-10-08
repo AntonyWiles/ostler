@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import type { GitGraphCommit } from '@shared/nexus-api'
 import { Badge, InlineAlert, Skeleton } from '../../ui'
 import './BranchGraphView.css'
+import { t } from '@shared/i18n'
 
 interface BranchGraphViewProps {
   projectId: string
@@ -127,7 +128,7 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
   if (loading) return <Skeleton lines={4} />
   if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
   if (!commits || commits.length === 0) {
-    return <p className="branch-graph__empty">No commits to graph.</p>
+    return <p className="branch-graph__empty">{t('projects:branchGraphView.noCommitsGraph')}</p>
   }
 
   return (
@@ -137,7 +138,7 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
         width={width}
         height={height}
         role="img"
-        aria-label="Branch and commit graph"
+        aria-label={t('projects:branchGraphView.branchCommitGraph')}
       >
         {edges.map((edge, i) => {
           const [x1, y1] = pointFor(edge.x1, edge.y1)

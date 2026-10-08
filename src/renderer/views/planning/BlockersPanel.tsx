@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import type { PlanningBlockerWithWorkItem } from '@shared/nexus-api'
 import { assertResult } from '../../utils/unwrap-result'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Badge, Button, Card, InlineAlert } from '../../ui'
+import { t } from '@shared/i18n'
 
 /**
  * Every open `planning_blockers` row for the project, so agent-reported blockers
@@ -41,7 +41,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
       setError(
         resolveError instanceof Error
           ? resolveError.message
-          : "Couldn't resolve blocker. Try again."
+          : t('tasks:blockersPanel.couldntResolveBlockerTry')
       )
     } finally {
       setBusyId(null)
@@ -51,9 +51,9 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
   if (blockers.length === 0 && !error) return null
 
   return (
-    <Card as="section" aria-label="Blockers" className="overview-panel">
+    <Card as="section" aria-label={t('tasks:blockersPanel.blockers')} className="overview-panel">
       <h3 className="overview-panel__title">
-        Blockers reported by agents <Badge>{blockers.length}</Badge>
+        {t('tasks:blockersPanel.blockersReportedAgents')} <Badge>{blockers.length}</Badge>
       </h3>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       <ul className="overview-panel__list">
@@ -92,7 +92,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
                   disabled={busyId === blocker.id}
                   onClick={() => void resolve(blocker.id, 'resolved')}
                 >
-                  Mark resolved
+                  {t('tasks:blockersPanel.markResolved')}
                 </Button>
               )}
             </div>
@@ -105,8 +105,8 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
 
 function formatAge(milliseconds: number): string {
   const minutes = Math.floor(milliseconds / 60000)
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 60) return t('tasks:blockersPanel.minAgo', { minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} h ago`
-  return `${plural(Math.floor(hours / 24), 'day')} ago`
+  if (hours < 24) return t('tasks:blockersPanel.hAgo', { hours })
+  return t('tasks:blockersPanel.daysAgo', { count: Math.floor(hours / 24) })
 }

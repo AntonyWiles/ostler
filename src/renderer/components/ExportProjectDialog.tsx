@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { RendererProject } from '@shared/nexus-api'
 import { Button, Checkbox, Dialog, useToast } from '../ui'
 import './ExportProjectDialog.css'
+import { t } from '@shared/i18n'
 
 /**
  * "Export project…" (P6.1): a `<project>.nexus-project` folder holding
@@ -29,7 +30,11 @@ export function ExportProjectDialog({
       return
     }
     if (!result.value) return
-    toast({ title: `Exported ${project.name}`, body: result.value, tone: 'success' })
+    toast({
+      title: t('data:exportProjectDialog.exported', { projectName: project.name }),
+      body: result.value,
+      tone: 'success'
+    })
     onClose()
   }
 
@@ -37,28 +42,25 @@ export function ExportProjectDialog({
     <Dialog
       open
       size="sm"
-      title={`Export ${project.name}`}
-      description="A folder you can keep, share or import on another computer."
+      title={t('data:exportProjectDialog.export', { projectName: project.name })}
+      description={t('data:exportProjectDialog.folderCanKeepShare')}
       onClose={onClose}
       canDismiss={!busy}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('data:exportProjectDialog.cancel')}
           </Button>
           <Button variant="primary" loading={busy} onClick={() => void save()}>
-            Choose where…
+            {t('data:exportProjectDialog.chooseWhere')}
           </Button>
         </>
       }
     >
       <div className="nexus-export-project">
-        <p>
-          Tasks, milestones, goals, labels, people, decisions and the Library, with its files. Agent
-          history and settings stay here.
-        </p>
+        <p>{t('data:exportProjectDialog.tasksMilestonesGoalsLabels')}</p>
         <Checkbox
-          label="Include comments"
+          label={t('data:exportProjectDialog.includeComments')}
           checked={comments}
           onChange={(event) => setComments(event.target.checked)}
           data-autofocus

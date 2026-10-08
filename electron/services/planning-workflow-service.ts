@@ -8,6 +8,7 @@ import type {
 import type { PlanningService } from './planning-service'
 import { agentPlanTaskDescription } from '@shared/agent-plan-briefing'
 import { unmetDependencyIds } from '@shared/planning/dependencies'
+import { t } from '@shared/i18n'
 
 /** Multi-record planning workflows layered over the planning persistence service. */
 export class PlanningWorkflowService {
@@ -139,12 +140,13 @@ export class PlanningWorkflowService {
     if (item.projectId !== projectId)
       throw new Error('Planning work item belongs to another project')
     if (item.linkedHarnessTaskId) return item
-    if (item.status !== 'ready') throw new Error('Only Ready work can be queued for an agent')
+    if (item.status !== 'ready')
+      throw new Error(t('errors:planningWorkflowService.onlyReadyWorkCan'))
     if (
       !options.allowUnmetDependencies &&
       this.unsatisfiedDependencyIds(projectId, item).length > 0
     ) {
-      throw new Error('Complete all dependencies before queuing this work for an agent')
+      throw new Error(t('errors:planningWorkflowService.completeAllDependenciesBefore'))
     }
     return this.planning.compareAndSetHarnessTaskId(item.id, null, uuidv4())
   }
@@ -211,7 +213,7 @@ export class PlanningWorkflowService {
       }
       for (const task of phase.tasks) flatten(task, phase.code, phase.name)
     }
-    if (flat.length === 0) throw new Error('No tasks were selected for this plan')
+    if (flat.length === 0) throw new Error(t('errors:planningWorkflowService.noTasksWereSelected'))
     if (flat.length > 60) throw new Error('An agent plan may not exceed sixty total nodes')
 
     const codeToNode = new Map(flat.map((entry) => [entry.node.code, entry.node]))

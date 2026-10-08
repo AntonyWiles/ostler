@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban, CircleAlert, Eye, Icon, type LucideIcon } from '../ui/icons'
 import './NeedsYouList.css'
+import { t } from '@shared/i18n'
 
 /** One thing waiting for the human: a blocked task, an agent question or a review. */
 export interface NeedsYouItem {
@@ -18,9 +19,24 @@ export interface NeedsYouItem {
 }
 
 export const NEEDS_YOU_KIND: Record<NeedsYouItem['kind'], { label: string; icon: LucideIcon }> = {
-  blocked: { label: 'Blocked task', icon: Ban },
-  question: { label: 'Agent question', icon: CircleAlert },
-  review: { label: 'Waiting for review', icon: Eye }
+  blocked: {
+    get label() {
+      return t('views:needsYouList.blockedTask')
+    },
+    icon: Ban
+  },
+  question: {
+    get label() {
+      return t('views:needsYouList.agentQuestion')
+    },
+    icon: CircleAlert
+  },
+  review: {
+    get label() {
+      return t('views:needsYouList.waitingReview')
+    },
+    icon: Eye
+  }
 }
 
 /**
@@ -30,7 +46,7 @@ export const NEEDS_YOU_KIND: Record<NeedsYouItem['kind'], { label: string; icon:
  */
 export function NeedsYouList({
   items,
-  label = 'Needs you'
+  label = t('views:needsYouList.needs')
 }: {
   items: NeedsYouItem[]
   label?: string

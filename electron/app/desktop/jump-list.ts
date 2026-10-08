@@ -1,6 +1,7 @@
 import type { JumpListCategory, JumpListItem } from 'electron'
 import { deepLinkFor } from '@shared/deep-link'
 import type { NavigateRequest } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 /**
  * The taskbar jump list (P8.2): New task and Inbox as tasks, and the recent
@@ -56,8 +57,12 @@ export function buildJumpList(options: JumpListOptions): JumpListCategory[] {
     {
       type: 'tasks',
       items: [
-        linkTask(options, 'New task', 'Quick add a task', { kind: 'quick-add' }),
-        linkTask(options, 'Inbox', 'Open the Inbox', { kind: 'inbox' })
+        linkTask(options, t('desktop:jumpList.newTask'), t('desktop:jumpList.quickAddTask'), {
+          kind: 'quick-add'
+        }),
+        linkTask(options, t('desktop:jumpList.inbox'), t('desktop:jumpList.openInbox'), {
+          kind: 'inbox'
+        })
       ]
     }
   ]
@@ -65,13 +70,18 @@ export function buildJumpList(options: JumpListOptions): JumpListCategory[] {
   if (recent.length > 0) {
     categories.push({
       type: 'custom',
-      name: 'Recent projects',
+      name: t('desktop:jumpList.recentProjects'),
       items: recent.map((project) =>
-        linkTask(options, shortName(project.name), `Open ${shortName(project.name)}`, {
-          kind: 'project',
-          projectId: project.id,
-          view: 'overview'
-        })
+        linkTask(
+          options,
+          shortName(project.name),
+          t('desktop:jumpList.openProject', { project: shortName(project.name) }),
+          {
+            kind: 'project',
+            projectId: project.id,
+            view: 'overview'
+          }
+        )
       )
     })
   }

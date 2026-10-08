@@ -3,6 +3,7 @@ import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { RendererProject, WatchedProject } from './project-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
+import type { LanguageSetting } from './locale-types'
 import type { DueReminderMode } from './home-types'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
@@ -77,6 +78,8 @@ export interface NexusConfig {
      * Ctrl+0 change it; `src/shared/zoom.ts` holds the steps.
      */
     zoom: number
+    /** The interface language (P11.1): 'system' ("Match Windows") or a bundled language tag. */
+    language: LanguageSetting
   }
   notifications: {
     enabled: boolean
@@ -242,7 +245,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     lastSeenVersion: '',
     gettingStarted: { dismissed: false, triedView: false, usedSearch: false, sawBackups: false },
     // Config migration 12 writes this into every config (P9.2).
-    zoom: 0
+    zoom: 0,
+    // Config migration 14 writes this into every config (P11.1).
+    language: 'system'
   },
   notifications: {
     enabled: true,

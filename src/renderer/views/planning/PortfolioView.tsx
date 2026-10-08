@@ -5,7 +5,6 @@ import type {
   RendererProject
 } from '@shared/nexus-api'
 import { buildReadinessReport } from '@shared/planning-readiness'
-import { plural } from '@shared/plural'
 import { useFeatures } from '../../navigation/features'
 import { useNavigate } from 'react-router-dom'
 import { projectHealth } from '@shared/planning/health'
@@ -14,6 +13,7 @@ import { Card, InlineAlert, ProgressBar, Skeleton } from '../../ui'
 import { aggregatePortfolio, type PortfolioSummary } from './portfolio-aggregation'
 import { HealthBadge } from './HealthBadge'
 import './PortfolioView.css'
+import { t } from '@shared/i18n'
 
 /**
  * Home's project cards: the colour dot, health, progress across the project's
@@ -40,7 +40,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
               window.nexusAPI.getPlanningProjectWorkItemMetrics(project.id)
             ])
           if (!itemsRes.ok || !milestonesRes.ok || !metricsRes.ok)
-            throw new Error(`Couldn't load ${project.name}. Try again in a moment.`)
+            throw new Error(t('tasks:portfolioView.couldntLoadProject', { project: project.name }))
           const items = itemsRes.value
           const milestones = milestonesRes.value
           const metricsByItem = new Map<string, PlanningWorkItemMetrics>(
@@ -75,9 +75,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
     load().catch((reason: unknown) => {
       if (!cancelled)
         setError(
-          reason instanceof Error
-            ? reason.message
-            : "Couldn't load your projects. Try again in a moment."
+          reason instanceof Error ? reason.message : t('tasks:portfolioView.couldntLoadProjectsTry')
         )
     })
     return () => {
@@ -88,7 +86,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
   if (!summary) return <Skeleton lines={3} />
   const colorOf = new Map(projects.map((project) => [project.id, project.color]))
   return (
-    <ul className="portfolio" aria-label="Projects">
+    <ul className="portfolio" aria-label={t('tasks:portfolioView.projects')}>
       {summary.projects.map((project) => {
         const health = projectHealth({ blockedCount: project.blockedCount, risks: project.risks })
         const open = project.taskCount - project.doneCount
@@ -113,17 +111,32 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
                 <HealthBadge verdict={health} />
               </div>
               <ProgressBar
-                label={`${project.projectName} progress`}
+                label={t('tasks:portfolioView.progress', { projectName: project.projectName })}
                 value={project.doneCount}
                 max={Math.max(project.taskCount, 1)}
-                valueText={`${project.doneCount} of ${plural(project.taskCount, 'task')} done`}
+                valueText={t('tasks:portfolioView.tasksDone', {
+                  count: project.taskCount,
+                  doneCount: project.doneCount
+                })}
                 tone={health.health === 'on-track' ? 'success' : 'accent'}
               />
               <p className="portfolio__counts">
-                {plural(open, 'open task')} · {project.doneCount} done
-                {project.blockedCount > 0 && ` · ${project.blockedCount} blocked`}
-                {features.agents &&
-                  ` · ${plural(project.activeSessions, 'agent')} running, ${project.capacityUsed} of ${project.capacityMaximum} workspaces in use`}
+                {[
+                  t('tasks:portfolioView.openTasksDone', {
+                    count: open,
+                    doneCount: project.doneCount
+                  }),
+                  project.blockedCount > 0 &&
+                    t('tasks:portfolioView.blocked', { count: project.blockedCount }),
+                  features.agents &&
+                    t('tasks:portfolioView.agentsRunningWorkspacesUse', {
+                      count: project.activeSessions,
+                      used: project.capacityUsed,
+                      maximum: project.capacityMaximum
+                    })
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               {project.risks.length > 0 && (
                 <ul className="portfolio__risks">

@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import type { AIPrivacyStatement, RendererConfig } from '@shared/nexus-api'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
 import { presetForSettings } from '@shared/ai-presets'
-import { BRAND } from '@shared/brand'
 import { useFeatures } from '../../../navigation/features'
 import { Button, InlineAlert, Select, Switch, TextArea } from '../../../ui'
 import { Sparkles } from '../../../ui/icons'
 import { AiSetupDialog } from '../AiSetupDialog'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
+import { t } from '@shared/i18n'
 
 /** Settings › AI: the provider status first, then what is sent, then the options. */
 export function AiSection() {
@@ -27,15 +27,11 @@ export function AiSection() {
   if (!features.ai) {
     return (
       <>
-        <SettingsGroup title={`${BRAND.aiName} isn't set up`}>
-          <p className="nexus-settings-text">
-            {BRAND.aiName} can suggest tasks, break goals down, draft decisions and summarise your
-            projects. It's optional: everything else works without it. Use a free model that runs on
-            this PC, such as Ollama or LM Studio, or an account with an AI provider.
-          </p>
+        <SettingsGroup title={t('ai:aiSection.isntSetUp')}>
+          <p className="nexus-settings-text">{t('ai:aiSection.canSuggestTasksBreak')}</p>
           <div>
             <Button variant="primary" icon={Sparkles} onClick={() => setSettingUp(true)}>
-              Set up AI
+              {t('ai:aiSection.setUpAi')}
             </Button>
           </div>
         </SettingsGroup>
@@ -72,7 +68,10 @@ function ConnectionGroup({ config, onChange }: { config: RendererConfig; onChang
       result.ok
         ? {
             ok: true,
-            text: `Connected. ${result.value.model} answered in ${result.value.responseMs} ms.`
+            text: t('ai:aiSection.connectedAnsweredMs', {
+              model: result.value.model,
+              responseMs: result.value.responseMs
+            })
           }
         : { ok: false, text: result.error }
     )
@@ -87,47 +86,47 @@ function ConnectionGroup({ config, onChange }: { config: RendererConfig; onChang
 
   return (
     <SettingsGroup
-      title={`${BRAND.aiName} is set up`}
+      title={t('ai:aiSection.setUp')}
       actions={
         <Button size="sm" onClick={onChange}>
-          Change…
+          {t('ai:aiSection.change')}
         </Button>
       }
     >
       <dl className="nexus-settings-facts">
         <div>
-          <dt>Provider</dt>
+          <dt>{t('ai:aiSection.provider')}</dt>
           <dd>
             {preset.label}
-            {preset.kind === 'local' ? ', on this PC' : ''}
+            {preset.kind === 'local' ? t('ai:aiSection.pc') : ''}
           </dd>
         </div>
         <div>
-          <dt>Model</dt>
+          <dt>{t('ai:aiSection.model')}</dt>
           <dd>{config.ai.model}</dd>
         </div>
         <div>
-          <dt>Address</dt>
+          <dt>{t('ai:aiSection.address')}</dt>
           <dd>
             <code>{address}</code>
           </dd>
         </div>
         <div>
-          <dt>Key</dt>
+          <dt>{t('ai:aiSection.key')}</dt>
           <dd>
             {config.ai.hasApiKey
-              ? `Saved, ending ${config.ai.apiKeyHint || '••••'}`
-              : 'None needed'}
+              ? t('ai:aiSection.savedEnding', { hint: config.ai.apiKeyHint || '••••' })
+              : t('ai:aiSection.noneNeeded')}
           </dd>
         </div>
       </dl>
       <div className="nexus-settings-inline-actions">
         <Button loading={testing} onClick={() => void testConnection()}>
-          Test connection
+          {t('ai:aiSection.testConnection')}
         </Button>
         {config.ai.hasApiKey && (
           <Button variant="ghost" onClick={() => void removeKey()}>
-            Remove key
+            {t('ai:aiSection.removeKey')}
           </Button>
         )}
       </div>
@@ -158,21 +157,27 @@ function PrivacyGroup({ config }: { config: RendererConfig }) {
   const { destination } = statement
   return (
     <SettingsGroup
-      title={`What ${BRAND.aiName} sends`}
-      description={`${BRAND.aiName} sends something only when you ask it to, and only about the project you ask about.`}
+      title={t('ai:aiSection.whatSends')}
+      description={t('ai:aiSection.sendsSomethingOnlyWhen')}
     >
       <div className="nexus-settings-row">
-        <h4 className="nexus-settings-label">Where it goes</h4>
+        <h4 className="nexus-settings-label">{t('ai:aiSection.whereGoes')}</h4>
         <p className="nexus-settings-text">
           {!destination.configured
-            ? `Nowhere yet: ${BRAND.aiName} isn't set up.`
+            ? t('ai:aiSection.nowhereYetIsntSet')
             : destination.local
-              ? `To ${destination.providerName} at ${destination.url}, on this PC. Everything stays on this computer.`
-              : `To ${destination.providerName} at ${destination.url}, over the internet. The provider's own terms cover what it keeps.`}
+              ? t('ai:aiSection.pcEverythingStaysComputer', {
+                  providerName: destination.providerName,
+                  url: destination.url
+                })
+              : t('ai:aiSection.overInternetProvidersOwn', {
+                  providerName: destination.providerName,
+                  url: destination.url
+                })}
         </p>
       </div>
       <div className="nexus-settings-row">
-        <h4 className="nexus-settings-label">What can be sent</h4>
+        <h4 className="nexus-settings-label">{t('ai:aiSection.whatCanSent')}</h4>
         <ul className="nexus-settings-bullets">
           {statement.canSend.map((entry) => (
             <li key={entry.id}>
@@ -183,7 +188,7 @@ function PrivacyGroup({ config }: { config: RendererConfig }) {
         </ul>
       </div>
       <div className="nexus-settings-row">
-        <h4 className="nexus-settings-label">What is never sent</h4>
+        <h4 className="nexus-settings-label">{t('ai:aiSection.whatNeverSent')}</h4>
         <ul className="nexus-settings-bullets">
           {statement.neverSent.map((line) => (
             <li key={line} className="nexus-settings-text">
@@ -192,10 +197,7 @@ function PrivacyGroup({ config }: { config: RendererConfig }) {
           ))}
         </ul>
       </div>
-      <p className="nexus-settings-hint">
-        To keep one project out of {BRAND.aiName} entirely, open its settings and turn off "
-        {BRAND.aiName} can read this project".
-      </p>
+      <p className="nexus-settings-hint">{t('ai:aiSection.keepOneProjectOut')}</p>
     </SettingsGroup>
   )
 }
@@ -205,15 +207,15 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
   const ai = config.ai
   return (
     <>
-      <SettingsGroup title="Chat">
+      <SettingsGroup title={t('ai:aiSection.chat')}>
         <Select
-          label="Send a message with"
+          label={t('ai:aiSection.sendMessage')}
           value={config.ui.sendMessageOn}
           options={[
-            { value: 'enter', label: 'Enter (Shift+Enter for a new line)' },
-            { value: 'ctrlEnter', label: 'Ctrl+Enter' }
+            { value: 'enter', label: t('ai:aiSection.enterShiftEnterNew') },
+            { value: 'ctrlEnter', label: t('ai:aiSection.ctrlEnter') }
           ]}
-          hint={`Applies to ${BRAND.aiName} chat and the project notes chat.`}
+          hint={t('ai:aiSection.appliesChatProjectNotes')}
           onChange={(event) =>
             void saveConfig({
               ui: { sendMessageOn: event.target.value as RendererConfig['ui']['sendMessageOn'] }
@@ -221,25 +223,25 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
           }
         />
         <TextArea
-          label="Instructions"
+          label={t('ai:aiSection.instructions')}
           value={ai.systemPrompt}
           rows={4}
           placeholder={DEFAULT_NEXUS_AI_SYSTEM_PROMPT}
-          hint={`What ${BRAND.aiName} is told before every conversation.`}
+          hint={t('ai:aiSection.whatToldBeforeEvery')}
           onChange={(event) => void saveConfig({ ai: { systemPrompt: event.target.value } })}
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Privacy">
+      <SettingsGroup title={t('ai:aiSection.privacy')}>
         <Select
-          label="Model can read images"
+          label={t('ai:aiSection.modelCanReadImages')}
           value={ai.vision}
           options={[
-            { value: 'auto', label: 'Automatic (send images, fall back if refused)' },
-            { value: 'on', label: 'Yes' },
-            { value: 'off', label: 'No' }
+            { value: 'auto', label: t('ai:aiSection.automaticSendImagesFall') },
+            { value: 'on', label: t('ai:aiSection.yes') },
+            { value: 'off', label: t('ai:aiSection.no') }
           ]}
-          hint={`Library images go to the AI provider when the model can read them. Otherwise, or if the provider refuses an image, ${BRAND.name} sends each image's title, summary and caption instead and says so.`}
+          hint={t('ai:aiSection.libraryImagesGoAi')}
           onChange={(event) =>
             void saveConfig({
               ai: { vision: event.target.value as RendererConfig['ai']['vision'] }
@@ -247,8 +249,8 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
           }
         />
         <Switch
-          label="Scheduled improvement reviews"
-          hint={`When on, ${BRAND.name} sends each project's recent activity (changed file names, commit messages and authors, and tasks) to your AI provider on a timer, without asking each time. It's the only feature that contacts a provider by itself.`}
+          label={t('ai:aiSection.scheduledImprovementReviews')}
+          hint={t('ai:aiSection.whenSendsEachProjects')}
           checked={ai.improvementReviewEnabled}
           onChange={(event) =>
             void saveConfig({ ai: { improvementReviewEnabled: event.target.checked } })
@@ -256,8 +258,8 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         />
         {ai.improvementReviewEnabled && (
           <CommittedNumberField
-            label="Review every"
-            unit="minutes"
+            label={t('ai:aiSection.reviewEvery')}
+            unit={t('common:unit.minutes')}
             min={15}
             max={24 * 60}
             value={Math.round(ai.improvementReviewIntervalMs / 60000)}
@@ -268,19 +270,19 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         )}
       </SettingsGroup>
 
-      <SettingsGroup title="Response">
+      <SettingsGroup title={t('ai:aiSection.response')}>
         <CommittedNumberField
-          label="Creativity (temperature)"
+          label={t('ai:aiSection.creativityTemperature')}
           min={0}
           max={2}
           step={0.1}
           value={ai.temperature}
-          hint="Lower gives steadier answers; higher gives more varied ones. 0.7 suits most uses."
+          hint={t('ai:aiSection.lowerGivesSteadierAnswers')}
           onCommit={(temperature) => void saveConfig({ ai: { temperature } })}
         />
         <CommittedNumberField
-          label="Longest answer"
-          unit="tokens"
+          label={t('ai:aiSection.longestAnswer')}
+          unit={t('common:unit.tokens')}
           min={256}
           max={200000}
           step={256}

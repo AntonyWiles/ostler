@@ -1,6 +1,7 @@
 import { Button, Dialog, InlineAlert, Skeleton } from '../../ui'
 import { DiffPatch } from '../../components/DiffPatch'
 import '../planning/planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 interface GitDiffModalProps {
   filePath: string
@@ -26,10 +27,12 @@ export function GitDiffModal({
       size="lg"
       onClose={onClose}
       title={filePath}
-      description={`Changes in commit ${commitHash.substring(0, 7)}. Read-only.`}
+      description={t('projects:gitDiffModal.changesCommitReadOnly', {
+        substring: commitHash.substring(0, 7)
+      })}
       footer={
         <Button variant="primary" onClick={onClose}>
-          Close
+          {t('projects:gitDiffModal.close')}
         </Button>
       }
     >
@@ -37,7 +40,7 @@ export function GitDiffModal({
       {!loading && error && <InlineAlert tone="danger">{error}</InlineAlert>}
       {!loading && !error && diff && <DiffPatch patch={diff} />}
       {!loading && !error && !diff && (
-        <p className="dialog-muted">There are no changes to show for this file.</p>
+        <p className="dialog-muted">{t('projects:gitDiffModal.thereNoChangesShow')}</p>
       )}
     </Dialog>
   )

@@ -1,6 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import {
-  IPC_CHANNELS,
+// Values from the modules that hold them, never the '@shared/nexus-api' barrel:
+// the barrel also brings in modules that need i18next, which a sandboxed
+// preload cannot load (P11.1).
+import { IPC_CHANNELS } from '@shared/nexus-api/ipc-types'
+import { parseAppearanceArgument } from '@shared/nexus-api/appearance-types'
+import { parseLocaleArgument } from '@shared/nexus-api/locale-types'
+import type {
   NexusAPI,
   WatchEvent,
   AIStreamChunk,
@@ -11,7 +16,7 @@ import {
   NavigateRequest,
   AppCommand,
   UpdateState,
-  parseAppearanceArgument
+  LocaleInfo
 } from '@shared/nexus-api'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -531,6 +536,7 @@ const api: NexusAPI = {
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
   openExternalLink: (url) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_EXTERNAL_LINK, url),
+  getLocale: () => ipcRenderer.invoke(IPC_CHANNELS.GET_LOCALE),
   openCheckout: (path, mode) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_CHECKOUT, path, mode),
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.COPY_TEXT, text),
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
@@ -625,6 +631,7 @@ const api: NexusAPI = {
     subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
+  onLocaleChanged: (callback) => subscribe<LocaleInfo>(IPC_CHANNELS.ON_LOCALE_CHANGED, callback),
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
@@ -634,6 +641,10 @@ const api: NexusAPI = {
   initialAppearance: (() => {
     const appearance = parseAppearanceArgument(process.argv)
     return appearance ? Object.freeze(appearance) : null
+  })(),
+  initialLocale: (() => {
+    const locale = parseLocaleArgument(process.argv)
+    return locale ? Object.freeze(locale) : null
   })()
 }
 

@@ -1,6 +1,7 @@
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from './nexus-api'
 import { isIsoDate, isoWeekday, shiftIsoDate, toIsoDate } from './dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from './task-labels'
+import { t } from './i18n'
 
 /**
  * One filter model for every task view and the automation API (P5.7): a list
@@ -110,98 +111,226 @@ const RECORDED_RELATIVE: readonly RelativeDate[] = ['today', 'thisWeek', 'last7D
 
 const dateOps = (relative: readonly RelativeDate[]): FilterOpSpec[] => [
   { op: 'is', label: 'is', kind: 'relativeDate', relative },
-  { op: 'before', label: 'is before', kind: 'date' },
-  { op: 'after', label: 'is after', kind: 'date' }
+  { op: 'before', label: t('tasks:taskFilter.before'), kind: 'date' },
+  { op: 'after', label: t('tasks:taskFilter.after'), kind: 'date' }
 ]
 
 export const FIELD_SPECS: readonly FilterFieldSpec[] = [
   {
     field: 'text',
-    label: 'Text',
+    get label() {
+      return t('tasks:taskFilter.text')
+    },
     ops: [
       { op: 'contains', label: 'contains', kind: 'text' },
-      { op: 'notContains', label: 'does not contain', kind: 'text' }
+      {
+        op: 'notContains',
+        get label() {
+          return t('tasks:taskFilter.doesNotContain')
+        },
+        kind: 'text'
+      }
     ]
   },
   {
     field: 'status',
-    label: 'Status',
+    get label() {
+      return t('tasks:taskFilter.status')
+    },
     ops: [
       { op: 'is', label: 'is', kind: 'statuses' },
-      { op: 'isNot', label: 'is not', kind: 'statuses' }
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'statuses'
+      }
     ]
   },
   {
     field: 'priority',
-    label: 'Priority',
+    get label() {
+      return t('tasks:taskFilter.priority')
+    },
     ops: [
       { op: 'is', label: 'is', kind: 'priorities' },
-      { op: 'isNot', label: 'is not', kind: 'priorities' }
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'priorities'
+      }
     ]
   },
   {
     field: 'assignee',
-    label: 'Assignee',
+    get label() {
+      return t('tasks:taskFilter.assignee')
+    },
     ops: [
       { op: 'is', label: 'is', kind: 'people' },
-      { op: 'isNot', label: 'is not', kind: 'people' }
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'people'
+      }
     ]
   },
   {
     field: 'labels',
-    label: 'Labels',
+    get label() {
+      return t('tasks:taskFilter.labels')
+    },
     ops: [
-      { op: 'hasAny', label: 'include any of', kind: 'labels' },
-      { op: 'hasAll', label: 'include all of', kind: 'labels' },
-      { op: 'hasNone', label: 'include none of', kind: 'labels' }
+      {
+        op: 'hasAny',
+        get label() {
+          return t('tasks:taskFilter.includeAny')
+        },
+        kind: 'labels'
+      },
+      {
+        op: 'hasAll',
+        get label() {
+          return t('tasks:taskFilter.includeAll')
+        },
+        kind: 'labels'
+      },
+      {
+        op: 'hasNone',
+        get label() {
+          return t('tasks:taskFilter.includeNone')
+        },
+        kind: 'labels'
+      }
     ]
   },
   {
     field: 'milestone',
-    label: 'Milestone',
+    get label() {
+      return t('tasks:taskFilter.milestone')
+    },
     ops: [
       { op: 'is', label: 'is', kind: 'milestones' },
-      { op: 'isNot', label: 'is not', kind: 'milestones' }
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'milestones'
+      }
     ]
   },
   {
     field: 'goal',
-    label: 'Goal',
+    get label() {
+      return t('tasks:taskFilter.goal')
+    },
     ops: [
       { op: 'is', label: 'is', kind: 'goals' },
-      { op: 'isNot', label: 'is not', kind: 'goals' }
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'goals'
+      }
     ]
   },
-  { field: 'due', label: 'Due', ops: dateOps(DUE_RELATIVE) },
-  { field: 'start', label: 'Start', ops: dateOps(DUE_RELATIVE) },
+  {
+    field: 'due',
+    get label() {
+      return t('tasks:taskFilter.due')
+    },
+    ops: dateOps(DUE_RELATIVE)
+  },
+  {
+    field: 'start',
+    get label() {
+      return t('tasks:taskFilter.start')
+    },
+    ops: dateOps(DUE_RELATIVE)
+  },
   {
     field: 'estimate',
-    label: 'Estimate',
+    get label() {
+      return t('tasks:taskFilter.estimate')
+    },
     ops: [
       { op: 'is', label: 'is', kind: 'estimatePresence' },
       { op: 'equals', label: 'equals', kind: 'number' },
-      { op: 'lessThan', label: 'is less than', kind: 'number' },
-      { op: 'greaterThan', label: 'is more than', kind: 'number' }
+      {
+        op: 'lessThan',
+        get label() {
+          return t('tasks:taskFilter.lessThan')
+        },
+        kind: 'number'
+      },
+      {
+        op: 'greaterThan',
+        get label() {
+          return t('tasks:taskFilter.moreThan')
+        },
+        kind: 'number'
+      }
     ]
   },
-  { field: 'checklist', label: 'Checklist', ops: [{ op: 'is', label: 'is', kind: 'checklist' }] },
+  {
+    field: 'checklist',
+    get label() {
+      return t('tasks:taskFilter.checklist')
+    },
+    ops: [{ op: 'is', label: 'is', kind: 'checklist' }]
+  },
   {
     field: 'hasComments',
-    label: 'Has comments',
+    get label() {
+      return t('tasks:taskFilter.hasComments')
+    },
     ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
   },
-  { field: 'recurring', label: 'Repeats', ops: [{ op: 'is', label: 'is', kind: 'boolean' }] },
-  { field: 'created', label: 'Created', ops: dateOps(RECORDED_RELATIVE) },
-  { field: 'updated', label: 'Updated', ops: dateOps(RECORDED_RELATIVE) }
+  {
+    field: 'recurring',
+    get label() {
+      return t('tasks:taskFilter.repeats')
+    },
+    ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
+  },
+  {
+    field: 'created',
+    get label() {
+      return t('tasks:taskFilter.created')
+    },
+    ops: dateOps(RECORDED_RELATIVE)
+  },
+  {
+    field: 'updated',
+    get label() {
+      return t('tasks:taskFilter.updated')
+    },
+    ops: dateOps(RECORDED_RELATIVE)
+  }
 ]
 
 export const RELATIVE_DATE_LABELS: Record<RelativeDate, string> = {
   today: 'today',
   overdue: 'overdue',
-  thisWeek: 'this week',
-  next7Days: 'in the next 7 days',
-  last7Days: 'in the last 7 days',
-  none: 'not set',
+  get thisWeek() {
+    return t('tasks:taskFilter.week')
+  },
+  get next7Days() {
+    return t('tasks:taskFilter.next7Days')
+  },
+  get last7Days() {
+    return t('tasks:taskFilter.last7Days')
+  },
+  get none() {
+    return t('tasks:taskFilter.notSet')
+  },
   any: 'set'
 }
 
@@ -510,13 +639,15 @@ export function describeValue(
     case 'assignee':
       if (value === ASSIGNEE_ME) return 'me'
       if (value === ASSIGNEE_NOBODY) return 'nobody'
-      return names.person?.(value) ?? 'someone removed'
+      return names.person?.(value) ?? t('tasks:taskFilter.someoneRemoved')
     case 'milestone':
       return value === NO_RECORD
-        ? 'no milestone'
-        : (names.milestone?.(value) ?? 'a deleted milestone')
+        ? t('tasks:taskFilter.noMilestone')
+        : (names.milestone?.(value) ?? t('tasks:taskFilter.deletedMilestone'))
     case 'goal':
-      return value === NO_RECORD ? 'no goal' : (names.goal?.(value) ?? 'a deleted goal')
+      return value === NO_RECORD
+        ? t('tasks:taskFilter.noGoal')
+        : (names.goal?.(value) ?? t('tasks:taskFilter.deletedGoal'))
     default:
       return value
   }
@@ -524,15 +655,18 @@ export function describeValue(
 
 function joinWords(words: string[]): string {
   if (words.length <= 1) return words[0] ?? ''
-  if (words.length === 2) return `${words[0]} or ${words[1]}`
-  return `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`
+  if (words.length === 2) return t('tasks:taskFilter.or', { words: words[0], words2: words[1] })
+  return t('tasks:taskFilter.or2', {
+    join: words.slice(0, -1).join(', '),
+    words: words[words.length - 1]
+  })
 }
 
 /** A condition as a chip's words: "Due is this week", "Priority is High or Critical". */
 export function describeCondition(condition: TaskFilterCondition, names: FilterNames = {}): string {
   const spec = fieldSpec(condition.field)
   const operator = opSpec(condition.field, condition.op)
-  if (!spec || !operator) return 'Unknown filter'
+  if (!spec || !operator) return t('tasks:taskFilter.unknownFilter')
   const { value } = condition
   let words: string
   if (Array.isArray(value)) {

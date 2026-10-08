@@ -1,8 +1,8 @@
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { InlineAlert } from '../ui'
 import { Icon, Sparkles } from '../ui/icons'
 import './AiByline.css'
+import { t } from '@shared/i18n'
 
 /**
  * "Suggested by Nexus AI · model · 3 minutes ago": the one line every AI
@@ -11,25 +11,26 @@ import './AiByline.css'
 export function AiByline({
   model,
   at,
-  verb = 'Suggested'
+  verb = 'suggested'
 }: {
   model?: string
   /** When it was generated: a timestamp or an ISO string. */
   at?: number | string
-  verb?: string
+  /** What Nexus AI did: "Suggested by Nexus AI" or "Reviewed by Nexus AI". */
+  verb?: 'suggested' | 'reviewed'
 }) {
   const date = at === undefined ? null : new Date(at)
   return (
     <p className="ai-byline">
       <Icon icon={Sparkles} />
       <span>
-        {verb} by {BRAND.aiName}
+        {verb === 'reviewed' ? t('ai:aiByline.reviewedBy') : t('ai:aiByline.suggestedBy')}
         {model ? ` · ${model}` : ''}
         {date && !Number.isNaN(date.getTime()) && (
           <>
             {' · '}
-            <time dateTime={date.toISOString()} title={date.toLocaleString()}>
-              {formatDistanceToNow(date, { addSuffix: true })}
+            <time dateTime={date.toISOString()} title={formatDateTime(date)}>
+              {formatRelativeTime(date.getTime())}
             </time>
           </>
         )}
@@ -53,14 +54,14 @@ export function AiWarnings({
   return (
     <InlineAlert
       tone={warnings.length > 0 ? 'warning' : 'info'}
-      title={warnings.length > 0 ? 'Before you rely on this' : 'Assumptions'}
+      title={warnings.length > 0 ? t('ai:aiByline.beforeRely') : t('ai:aiByline.assumptions')}
     >
       <ul className="ai-warnings">
         {warnings.map((warning) => (
           <li key={`warning-${warning}`}>{warning}</li>
         ))}
         {assumptions.map((assumption) => (
-          <li key={`assumption-${assumption}`}>Assumed: {assumption}</li>
+          <li key={`assumption-${assumption}`}>{t('ai:aiByline.assumed', { assumption })}</li>
         ))}
       </ul>
     </InlineAlert>

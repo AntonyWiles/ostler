@@ -27,6 +27,7 @@ import {
 } from '@shared/activity-summary'
 import { BRAND } from '@shared/brand'
 import type { PeopleRepository } from './database/people-repository'
+import { t } from '@shared/i18n'
 
 /**
  * What the harness knows about a project's agent runs, so its events can be
@@ -345,7 +346,7 @@ export class PlanningActivity {
   updateComment(commentId: string, body: unknown, actor: PlanningActor): PlanningComment {
     this.commentAuthor(actor)
     const current = this.getComment(commentId)
-    if (current.deletedAt) throw new Error('That comment was deleted')
+    if (current.deletedAt) throw new Error(t('errors:planningActivity.commentWasDeleted'))
     const text = this.commentBody(body)
     if (text === current.body) return current
     const updatedAt = Math.max(Date.now(), current.createdAt + 1)
@@ -393,9 +394,10 @@ export class PlanningActivity {
   }
 
   private commentBody(value: unknown): string {
-    if (typeof value !== 'string' || !value.trim()) throw new Error('Write something first')
+    if (typeof value !== 'string' || !value.trim())
+      throw new Error(t('errors:planningActivity.writeSomethingFirst'))
     if (value.trim().length > MAX_COMMENT_LENGTH) {
-      throw new Error(`A comment can be at most ${MAX_COMMENT_LENGTH} characters`)
+      throw new Error(t('errors:planningActivity.commentCanMostCharacters', { MAX_COMMENT_LENGTH }))
     }
     return value.trim()
   }
@@ -655,7 +657,11 @@ export class PlanningActivity {
           workItemId: id,
           actorKind: action === 'queued' ? ('system' as const) : ('agent' as const),
           personId: null,
-          agentName: session ? (session.builtIn ? 'Built-in agent' : 'Connected agent') : undefined,
+          agentName: session
+            ? session.builtIn
+              ? t('errors:planningActivity.builtAgent')
+              : t('errors:planningActivity.connectedAgent')
+            : undefined,
           record: { kind: 'agent' as const, action }
         }))
       },
@@ -683,11 +689,11 @@ export class PlanningActivity {
       case 'human':
         return (personId && this.people.get(personId)?.name) || 'Someone'
       case 'agent':
-        return agentName ?? 'An agent'
+        return agentName ?? t('errors:planningActivity.agent')
       case 'nexus-ai':
         return BRAND.aiName
       case 'automation':
-        return 'Automation API'
+        return t('errors:planningActivity.automationApi')
       case 'system':
         return BRAND.name
       default:
@@ -712,8 +718,9 @@ export class PlanningActivity {
         (
           this.db.prepare('SELECT name FROM planning_milestones WHERE id = ?').get(id) as
             { name: string } | undefined
-        )?.name ?? 'a deleted milestone',
-      workItemTitle: (id) => titles.get(id) ?? this.titles([id]).get(id) ?? 'a deleted task'
+        )?.name ?? t('errors:planningActivity.deletedMilestone'),
+      workItemTitle: (id) =>
+        titles.get(id) ?? this.titles([id]).get(id) ?? t('errors:planningActivity.deletedTask')
     })
     const record = candidate.record
     return {

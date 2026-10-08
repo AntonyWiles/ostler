@@ -1,6 +1,3 @@
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type {
   AIMilestoneAdvisory,
   PlanningMilestone,
@@ -37,12 +34,34 @@ import { HealthBadge } from './HealthBadge'
 import { MilestoneDue } from './MilestoneDue'
 import type { MilestoneProgress } from './milestone-progress'
 import './MilestoneCard.css'
+import { t } from '@shared/i18n'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 
 export const MILESTONE_STATUS_OPTIONS: { value: PlanningMilestoneStatus; label: string }[] = [
-  { value: 'planned', label: 'Planned' },
-  { value: 'active', label: 'Active' },
-  { value: 'complete', label: 'Complete' },
-  { value: 'archived', label: 'Archived' }
+  {
+    value: 'planned',
+    get label() {
+      return t('tasks:milestoneCard.planned')
+    }
+  },
+  {
+    value: 'active',
+    get label() {
+      return t('tasks:milestoneCard.active')
+    }
+  },
+  {
+    value: 'complete',
+    get label() {
+      return t('tasks:milestoneCard.complete')
+    }
+  },
+  {
+    value: 'archived',
+    get label() {
+      return t('tasks:milestoneCard.archived')
+    }
+  }
 ]
 
 /**
@@ -65,89 +84,89 @@ export function nextStepFor(
   const { linked, byStatus, overdue } = progress
   if (linked.length === 0)
     return {
-      label: 'Link some work',
-      detail: 'This milestone has no linked tasks, so nothing can measure its progress.',
+      label: t('tasks:milestoneCard.linkSomeWork'),
+      detail: t('tasks:milestoneCard.milestoneHasNoLinked'),
       action: {
-        label: 'Add the first task…',
+        label: t('tasks:milestoneCard.addFirstTask'),
         run: () => ws.openWorkItemCreate('backlog', milestone.id)
       }
     }
 
   if (byStatus.blocked.length > 0)
     return {
-      label: `Unblock ${plural(byStatus.blocked.length, 'task')}`,
-      detail: 'Blocked work stops this milestone regardless of how the rest looks.',
+      label: t('tasks:milestoneCard.unblockTasks', { count: byStatus.blocked.length }),
+      detail: t('tasks:milestoneCard.blockedWorkStopsMilestone'),
       action: {
-        label: `Open "${byStatus.blocked[0].title}"`,
+        label: t('tasks:milestoneCard.open', { title: byStatus.blocked[0].title }),
         run: () => ws.openWorkItem(byStatus.blocked[0])
       }
     }
 
   if (overdue)
     return {
-      label: 'Past its due date',
-      detail: 'Move the date or cut scope: the date no longer describes the plan.'
+      label: t('tasks:milestoneCard.pastDueDate'),
+      detail: t('tasks:milestoneCard.moveDateCutScope')
     }
 
   if (byStatus.done.length === linked.length && milestone.status !== 'complete')
     return {
-      label: 'Every linked task is done',
-      detail: 'Nothing is left to deliver, but the milestone is still open.',
+      label: t('tasks:milestoneCard.everyLinkedTaskDone'),
+      detail: t('tasks:milestoneCard.nothingLeftDeliverBut'),
       action: {
-        label: 'Mark complete',
+        label: t('tasks:milestoneCard.markComplete'),
         run: () => void ws.setMilestoneStatus(milestone, 'complete')
       }
     }
 
   if (byStatus.done.length === linked.length)
     return {
-      label: 'Complete',
-      detail: 'Every linked item is done and the milestone is marked complete.'
+      label: t('tasks:milestoneCard.complete'),
+      detail: t('tasks:milestoneCard.everyLinkedItemDone')
     }
 
   if (byStatus.review.length > 0)
     return {
-      label: `Review ${plural(byStatus.review.length, 'task')}`,
-      detail: 'Finished work is waiting for you to check it.',
+      label: t('tasks:milestoneCard.reviewTasks', { count: byStatus.review.length }),
+      detail: t('tasks:milestoneCard.finishedWorkWaitingCheck'),
       action: {
-        label: `Open "${byStatus.review[0].title}"`,
+        label: t('tasks:milestoneCard.open', { title: byStatus.review[0].title }),
         run: () => ws.openWorkItem(byStatus.review[0])
       }
     }
 
   if (byStatus.active.length === 0 && byStatus.ready.length > 0)
     return {
-      label: 'Nothing is in progress',
-      detail: `${plural(byStatus.ready.length, 'task')} ${byStatus.ready.length === 1 ? 'is' : 'are'} ready to start.`,
+      label: t('tasks:milestoneCard.nothingProgress'),
+      detail: t('tasks:milestoneCard.tasksReadyStart', { count: byStatus.ready.length }),
       action: {
-        label: `Start "${byStatus.ready[0].title}"`,
+        label: t('tasks:milestoneCard.start', { title: byStatus.ready[0].title }),
         run: () => ws.openWorkItem(byStatus.ready[0])
       }
     }
 
   if (byStatus.active.length === 0)
     return {
-      label: 'Nothing is in progress',
-      detail: `${byStatus.backlog.length === 1 ? 'The 1 remaining task is' : `All ${byStatus.backlog.length} remaining tasks are`} still in the backlog. Refine one until it is ready to start.`,
+      label: t('tasks:milestoneCard.nothingProgress'),
+      detail: t('tasks:milestoneCard.allRemainingTasksStill', { count: byStatus.backlog.length }),
       action: {
-        label: `Refine "${byStatus.backlog[0].title}"`,
+        label: t('tasks:milestoneCard.refine', { title: byStatus.backlog[0].title }),
         run: () => ws.openWorkItem(byStatus.backlog[0])
       }
     }
 
   if (milestone.status === 'planned')
     return {
-      label: 'Work has started',
-      detail: 'The milestone still reads as Planned.',
+      label: t('tasks:milestoneCard.workHasStarted'),
+      detail: t('tasks:milestoneCard.milestoneStillReadsPlanned'),
       action: {
-        label: 'Mark as active',
+        label: t('tasks:milestoneCard.markActive'),
         run: () => void ws.setMilestoneStatus(milestone, 'active')
       }
     }
 
   return {
-    label: `${byStatus.active.length} in progress`,
-    detail: 'Nothing needs a decision right now.'
+    label: t('tasks:milestoneCard.progress2', { activeCount: byStatus.active.length }),
+    detail: t('tasks:milestoneCard.nothingNeedsDecisionRight')
   }
 }
 
@@ -155,9 +174,27 @@ const VERDICT: Record<
   PlanningReadinessReport['verdict'],
   { tone: BadgeTone; label: string; icon: typeof CircleCheck }
 > = {
-  ready: { tone: 'success', label: 'Ready to release', icon: CircleCheck },
-  attention: { tone: 'warning', label: 'Needs a look', icon: TriangleAlert },
-  'not-ready': { tone: 'danger', label: 'Not ready', icon: CircleAlert }
+  ready: {
+    tone: 'success',
+    get label() {
+      return t('tasks:milestoneCard.readyRelease')
+    },
+    icon: CircleCheck
+  },
+  attention: {
+    tone: 'warning',
+    get label() {
+      return t('tasks:milestoneCard.needsLook')
+    },
+    icon: TriangleAlert
+  },
+  'not-ready': {
+    tone: 'danger',
+    get label() {
+      return t('tasks:milestoneCard.notReady')
+    },
+    icon: CircleAlert
+  }
 }
 
 const CHECK_ICON = { pass: CircleCheck, warning: TriangleAlert, fail: CircleAlert } as const
@@ -220,16 +257,21 @@ export function MilestoneCard({
         </h3>
         <HealthBadge verdict={progress.health} />
         <Menu
-          label={`More actions for ${milestone.name}`}
+          label={t('tasks:milestoneCard.moreActions', { milestoneName: milestone.name })}
           placement="bottom-end"
           items={[
-            { label: 'Edit…', icon: Pencil, onSelect: onEdit },
-            { label: 'Delete…', icon: Trash2, tone: 'danger', onSelect: onDelete }
+            { label: t('tasks:milestoneCard.edit'), icon: Pencil, onSelect: onEdit },
+            {
+              label: t('tasks:milestoneCard.delete'),
+              icon: Trash2,
+              tone: 'danger',
+              onSelect: onDelete
+            }
           ]}
           renderTrigger={(trigger) => (
             <IconButton
               {...trigger}
-              label={`More actions for ${milestone.name}`}
+              label={t('tasks:milestoneCard.moreActions', { milestoneName: milestone.name })}
               icon={Ellipsis}
               size="sm"
             />
@@ -239,18 +281,18 @@ export function MilestoneCard({
       {milestone.outcome && <p className="milestone-card__outcome">{milestone.outcome}</p>}
 
       <ProgressBar
-        label="Progress"
+        label={t('tasks:milestoneCard.progress')}
         showLabel
         value={done}
         max={Math.max(progress.linked.length, 1)}
-        valueText={`${done} of ${plural(progress.linked.length, 'task')} done`}
+        valueText={t('tasks:milestoneCard.tasksDone', { count: progress.linked.length, done })}
         tone={progress.health.health === 'on-track' ? 'success' : 'accent'}
       />
 
       <div className="milestone-card__meta">
         <MilestoneDue milestone={milestone} />
         <Select
-          label={`Milestone status ${milestone.name}`}
+          label={t('tasks:milestoneCard.milestoneStatus', { milestoneName: milestone.name })}
           hideLabel
           size="sm"
           value={milestone.status}
@@ -260,7 +302,7 @@ export function MilestoneCard({
         />
       </div>
 
-      <div className="milestone-card__next" aria-label="Next step">
+      <div className="milestone-card__next" aria-label={t('tasks:milestoneCard.nextStep')}>
         <p>
           <strong>{nextStep.label}.</strong> {nextStep.detail}
         </p>
@@ -277,9 +319,12 @@ export function MilestoneCard({
           <Badge tone={verdict.tone} icon={verdict.icon}>
             {verdict.label}
           </Badge>
-          <span>Readiness checks</span>
+          <span>{t('tasks:milestoneCard.readinessChecks')}</span>
         </summary>
-        <ul className="milestone-card__checks" aria-label="Release readiness">
+        <ul
+          className="milestone-card__checks"
+          aria-label={t('tasks:milestoneCard.releaseReadiness')}
+        >
           {readiness.checks.map((check) => (
             <li key={check.id} data-state={check.state}>
               <Icon icon={CHECK_ICON[check.state]} />
@@ -296,7 +341,7 @@ export function MilestoneCard({
         <details className="milestone-card__disclosure">
           <summary>
             <Icon icon={ChevronRight} className="milestone-card__chevron" />
-            Tasks ({progress.linked.length})
+            {t('tasks:milestoneCard.tasks', { linkedCount: progress.linked.length })}
           </summary>
           <ul className="milestone-card__tasks">
             {progress.linked.map((item) => (
@@ -312,9 +357,12 @@ export function MilestoneCard({
       )}
 
       {features.ai && (
-        <section className="milestone-card__advisory" aria-label="AI review">
+        <section
+          className="milestone-card__advisory"
+          aria-label={t('tasks:milestoneCard.aiReview')}
+        >
           <div className="milestone-card__advisory-head">
-            <h4>AI review</h4>
+            <h4>{t('tasks:milestoneCard.aiReview')}</h4>
             <Button
               size="sm"
               variant="ai"
@@ -322,24 +370,21 @@ export function MilestoneCard({
               disabled={reviewDisabled}
               onClick={onReview}
             >
-              {advisory ? 'Review again' : 'Review with AI'}
+              {advisory ? t('tasks:milestoneCard.reviewAgain') : t('tasks:milestoneCard.reviewAi')}
             </Button>
           </div>
           {!advisory ? (
-            <p className="milestone-card__muted">
-              Not reviewed yet. {BRAND.aiName} reads only this milestone and its linked tasks, and
-              suggests nothing it cannot point at.
-            </p>
+            <p className="milestone-card__muted">{t('tasks:milestoneCard.notReviewedYetReads')}</p>
           ) : (
             <>
               {advisoryStale && (
                 <InlineAlert tone="warning">
-                  Work has changed since this review. Review again before relying on it.
+                  {t('tasks:milestoneCard.workHasChangedSince')}
                 </InlineAlert>
               )}
               <div className="milestone-card__advisory-headline">
                 <HealthBadge
-                  verdict={{ health: advisory.health, reason: `${BRAND.aiName}'s view` }}
+                  verdict={{ health: advisory.health, reason: t('tasks:milestoneCard.sView') }}
                 />
                 <strong>{advisory.headline}</strong>
               </div>
@@ -363,10 +408,15 @@ export function MilestoneCard({
               <AiWarnings warnings={advisory.warnings} />
               <p
                 className="milestone-card__muted"
-                title={new Date(advisory.generatedAt).toLocaleString()}
+                title={formatDateTime(new Date(advisory.generatedAt), {
+                  dateStyle: 'short',
+                  timeStyle: 'medium'
+                })}
               >
-                Reviewed {formatDistanceToNow(new Date(advisory.generatedAt), { addSuffix: true })}{' '}
-                · {advisory.model}
+                {t('tasks:milestoneCard.reviewed', {
+                  when: formatRelativeTime(new Date(advisory.generatedAt).getTime()),
+                  model: advisory.model
+                })}
               </p>
             </>
           )}

@@ -1,6 +1,7 @@
 import type { HarnessProjectState, WatchedProject } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import { pathsEqual } from '../paths'
+import { t } from '@shared/i18n'
 
 export interface ProjectFolderDependencies {
   getProject(projectId: string): WatchedProject
@@ -30,9 +31,7 @@ export class ProjectFolderService {
       this.dependencies
     const project = getProject(projectId)
     if (projectFolder(project) !== null) {
-      throw new Error(
-        `"${project.name}" already has a folder linked. Unlink it first, then link the new one.`
-      )
+      throw new Error(t('errors:projectFolder.alreadyLinked', { project: project.name }))
     }
     const folder = validateProjectFolder(folderPath, projectId)
 
@@ -42,10 +41,9 @@ export class ProjectFolderService {
     const history = harness.agentHistory(projectId)
     if (history.exists && (history.folder === null || !pathsEqual(history.folder, folder))) {
       throw new Error(
-        `"${project.name}" has agent history from ${history.folder ?? 'another folder'}, ` +
-          'so it can only be linked to that folder again. To use a different folder, remove ' +
-          'the project (Settings › Projects › Remove, which can archive its records first) and ' +
-          'create a new one.'
+        history.folder
+          ? t('errors:projectFolder.historyFrom', { project: project.name, folder: history.folder })
+          : t('errors:projectFolder.historyFromAnother', { project: project.name })
       )
     }
 
@@ -62,10 +60,7 @@ export class ProjectFolderService {
 
     const openWork = describeOpenAgentWork(harness.getState(project))
     if (openWork) {
-      throw new Error(
-        `Finish the agent work first: ${openWork}. Cancel the queued runs, and stop, accept ` +
-          'or discard the others, then unlink the folder.'
-      )
+      throw new Error(t('errors:projectFolder.finishAgentWork', { work: openWork }))
     }
 
     harness.rememberAgentHistoryFolder(project)
@@ -82,14 +77,9 @@ export function describeOpenAgentWork(state: HarnessProjectState): string | null
   const open = state.activeSessions.length
   const review = state.reviewSessions.length
   const parts = [
-    count(queued, 'agent run queued', 'agent runs queued'),
-    count(open, 'agent run in progress', 'agent runs in progress'),
-    count(review, 'agent run waiting for review', 'agent runs waiting for review')
+    queued > 0 ? t('errors:openAgentWork.queued', { count: queued }) : null,
+    open > 0 ? t('errors:openAgentWork.inProgress', { count: open }) : null,
+    review > 0 ? t('errors:openAgentWork.review', { count: review }) : null
   ].filter((part): part is string => part !== null)
   return parts.length > 0 ? parts.join(', ') : null
-}
-
-function count(value: number, singular: string, plural = `${singular}s`): string | null {
-  if (value === 0) return null
-  return `${value} ${value === 1 ? singular : plural}`
 }

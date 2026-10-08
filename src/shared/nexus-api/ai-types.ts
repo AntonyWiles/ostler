@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // ─── AI Types ───────────────────────────────────────────────────────────────
 
 export type AIProvider = 'openai' | 'anthropic' | 'google' | 'custom'
@@ -7,9 +8,10 @@ export type AIVisionSetting = 'auto' | 'on' | 'off'
 
 export const AI_VISION_SETTINGS: readonly AIVisionSetting[] = ['auto', 'on', 'off']
 
-/** Shown when image parts were replaced by text descriptions. */
-export const IMAGES_AS_DESCRIPTIONS_WARNING =
-  "Images were sent as descriptions: this model can't read images."
+/** Shown when image parts were replaced by text descriptions, in the interface language. */
+export function imagesAsDescriptionsWarning(): string {
+  return t('ai:imagesAsDescriptions')
+}
 
 /**
  * The one rule for whether a request may carry image parts. "auto" sends

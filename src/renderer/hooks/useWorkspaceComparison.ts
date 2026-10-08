@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { BRAND } from '@shared/brand'
 import type { NexusWorkspaceComparison } from '@shared/nexus-api'
 import { useConfirm } from '../ui'
+import { t } from '@shared/i18n'
 
 /**
  * Nexus private control vs the human checkout, plus the one-way import that
@@ -43,14 +43,14 @@ export function useWorkspaceComparison(projectId: string | undefined) {
     const ok = await confirm(
       canNormalizeLegacyImport
         ? {
-            title: `Line up the ${BRAND.name} copy of your project with your latest commit?`,
-            body: `This removes only an extra import commit that changes nothing from the ${BRAND.name} copy. It never touches your folder.`,
-            confirmLabel: `Line up the ${BRAND.name} copy`
+            title: t('navigation:useWorkspaceComparison.lineUpCopyProject'),
+            body: t('navigation:useWorkspaceComparison.removesOnlyExtraImport'),
+            confirmLabel: t('navigation:useWorkspaceComparison.lineUpCopy')
           }
         : {
-            title: `Bring your committed work into the ${BRAND.name} copy of your project?`,
-            body: `This reads only committed changes and never touches your folder. It stops if your work conflicts with the ${BRAND.name} copy.`,
-            confirmLabel: 'Bring in committed work'
+            title: t('navigation:useWorkspaceComparison.bringCommittedWorkInto'),
+            body: t('navigation:useWorkspaceComparison.readsOnlyCommittedChanges'),
+            confirmLabel: t('navigation:useWorkspaceComparison.bringCommittedWork')
           }
     )
     if (!ok) return

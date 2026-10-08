@@ -1,0 +1,423 @@
+{
+  "projectTypes": {
+    "commitRulesMustArray": "Commit rules must be an array.",
+    "projectCanHaveMost": "A project can have at most 100 commit rules.",
+    "commitRuleMustObject": "Commit rule {{number}} must be an object.",
+    "commitRuleNeedsId": "Commit rule {{number}} needs an id using letters, numbers, \"_\", or \"-\".",
+    "commitRuleIdDuplicated": "Commit rule id \"{{id}}\" is duplicated.",
+    "commitRuleHasUnsupported": "Commit rule \"{{id}}\" has an unsupported kind.",
+    "commitRuleNeedsPathpattern": "Commit rule \"{{id}}\" needs a pathPattern of up to 250 characters.",
+    "commitRuleNeedsErrormessage": "Commit rule \"{{id}}\" needs an errorMessage of up to 500 characters.",
+    "commitRuleNeedsContentpattern": "Commit rule \"{{id}}\" needs a contentPattern.",
+    "commitRuleCannotUse": "Commit rule \"{{id}}\" cannot use contentPattern.",
+    "commitRuleHasInvalid": "Commit rule \"{{id}}\" has an invalid contentPattern regular expression."
+  },
+  "desktopTypes": {
+    "eitherOff": "{{key}} is either on or off",
+    "useCtrlAltShift": "Use Ctrl or Alt (and Shift if you like) with a letter, a number or a function key, such as Ctrl+Alt+N."
+  },
+  "aiProjectRefused": "{{aiName}} can't read this project. Turn on \"{{aiName}} can read this project\" in its settings to use AI here.",
+  "folderRequired": "{{purpose}} needs a linked folder. Link one in the project's settings.",
+  "folderRequired_comment": "{{purpose}} names what was tried, such as “Starting an agent session”.",
+  "agentPromptHandlers": {
+    "generateAutomationTokenFirst": "Generate an automation token first",
+    "agentNoLongerRunning": "That agent is no longer running.",
+    "taskAgentCouldNot": "The task for this agent could not be found."
+  },
+  "aiHandlers": {
+    "thereNoStatusText": "There is no status text to save.",
+    "chooseLocalProvider": "Choose a local provider"
+  },
+  "harnessHandlers": {
+    "agentStartedButTask": "The agent started, but its task could not be found.",
+    "exportAgentReport": "Export agent report",
+    "agentNotRunningBuilt": "That agent is not a running built-in agent.",
+    "resolvedFileNotValid": "The resolved file is not valid or is too large."
+  },
+  "importHandlers": {
+    "chooseProjectExportFolder": "Choose a project export folder",
+    "chooseFileImport": "Choose a file to import",
+    "spreadsheetsTrelloBoardsProjects": "Spreadsheets, Trello boards and {{brand}} projects",
+    "allFiles": "All files",
+    "export": "Export {{projectName}}",
+    "exportTasksCsv": "Export tasks to CSV",
+    "savePdf": "Save as PDF",
+    "importTemplate": "Import a template",
+    "templateProject": "{{brand}} template or project",
+    "fileLargerThan50": "That file is larger than 50 MB, the most an import can read",
+    "fileNotValidJson": "The file is not valid JSON"
+  },
+  "libraryHandlers": {
+    "importIntoLibrary": "Import into library",
+    "libraryItemHasNothing": "This library item has nothing to open"
+  },
+  "planningHandlers": {
+    "milestoneWasNotFound": "Milestone was not found",
+    "couldNotQueued": "Could not be queued",
+    "onlyReadyWorkCan": "Only Ready work can be queued for an agent",
+    "queueTaskAgentBefore": "Queue this task for an agent before copying its handoff.",
+    "agentRunTaskNo": "The agent run for this task is no longer available.",
+    "linkedTaskHasAlready": "The linked task has already been assigned to an agent",
+    "selectLeastOneAi": "Select at least one AI suggestion",
+    "selectLeastOneAi2": "Select at least one AI next-task suggestion",
+    "aiNextTasksMust": "AI next tasks must be approved to Backlog or Ready",
+    "createdPlanningRecordWas": "Created planning record was not found",
+    "recommendationHasNotBeen": "This recommendation has not been created",
+    "createdGoalWasNot": "Created goal was not found",
+    "createdMilestoneWasNot": "Created milestone was not found",
+    "createdTaskWasNot": "Created task was not found"
+  },
+  "planningWorkflowHandlers": {
+    "approveLeastOnePhase": "Approve at least one phase",
+    "chooseLeastOneTask": "Choose at least one task to review."
+  },
+  "projectHandlers": {
+    "exportTemplate": "Export the template \"{{name}}\"",
+    "projectNotFound": "Project not found",
+    "chooseWhereSaveArchive": "Choose where to save the archive of \"{{projectName}}\"",
+    "saveArchiveHere": "Save archive here",
+    "chooseProjectFolder": "Choose project folder",
+    "exportEvents": "Export events"
+  },
+  "systemHandlers": {
+    "pathNotInsideOne": "That path is not inside one of your projects.",
+    "visualStudioCodeNot": "Visual Studio Code is not installed",
+    "appPickerOnlyAvailable": "The app picker is only available on Windows"
+  },
+  "security": {
+    "onlyHttpHttpsLinks": "Only http and https links can be opened"
+  },
+  "planningService": {
+    "goalStillHasMilestones": "This goal still has milestones. Delete or reassign them before deleting the goal.",
+    "milestoneStillHasWork": "This milestone still has work items (archived ones count). Delete or reassign them before deleting the milestone.",
+    "restoreItemRecycleBin": "Restore this item from the recycle bin first",
+    "blockerWasNotFound": "Blocker was not found",
+    "blockerAlreadyResolved": "Blocker is already resolved",
+    "wipLimitMustWhole": "WIP limit must be a whole number between 1 and 9999",
+    "itemNotTasksChecklist": "That item is not on this task’s checklist",
+    "colourMustLookLike": "A colour must look like #3b82f6",
+    "noTaskHasLabel": "No task has the label \"{{oldName}}\"",
+    "reminderNotFound": "Reminder not found",
+    "subtasksMayOnlyNest": "Subtasks may only nest three levels deep",
+    "subtaskPhaseNumberMust": "Subtask phase number must be a whole number between 1 and 20",
+    "phaseUnderParentAlready": "Phase {{number}} under this parent is already named \"{{subtask_phase_name}}\" — use that name or a different phase number",
+    "phaseUnderParentHas": "Phase {{number}} under this parent has no name yet — clear this field or rename it there first",
+    "workItemCannotDepend": "A work item cannot depend on itself",
+    "subtaskCanOnlyDepend": "A subtask can only depend on sibling tasks in the same phase",
+    "planningDependenciesCannotContain": "Planning dependencies cannot contain a cycle",
+    "startDateAfterDue": "The start date is after the due date",
+    "personDoesNotExist": "That person does not exist",
+    "estimateMustNumber": "The estimate must be a number",
+    "estimateMust0": "The estimate must be from 0 to {{MAX_ESTIMATE}}"
+  },
+  "libraryService": {
+    "onlyBriefsGuidesNotes": "Only briefs, guides, notes and links can be created directly",
+    "onlyDesignBriefCan": "Only a design brief can be the primary brief",
+    "archivedBriefCannotPrimary": "An archived brief cannot be the primary brief",
+    "revisionNoLongerKept": "Revision {{revision}} is no longer kept",
+    "noFilesImport": "No files to import",
+    "importMost50Files": "Import at most 50 files at a time",
+    "libraryItemHasNo": "This library item has no stored file",
+    "storedFileMissing": "The stored file is missing",
+    "onlyLiveLibraryItems": "Only live library items {{aiName}} may read can be attached to a work item",
+    "workItemCanCarry": "A work item can carry at most {{LIBRARY_MAX_TASK_ATTACHMENTS}} library attachments",
+    "libraryItemNeedsTitle": "A library item needs a title",
+    "titleLongerThanCharacters": "Title is longer than {{MAX_TITLE_CHARS}} characters",
+    "mostTags": "At most {{MAX_TAGS}} tags",
+    "tagLongerThanCharacters": "A tag is longer than {{MAX_TAG_CHARS}} characters",
+    "linkNeedsUrl": "A link needs a URL",
+    "notValidUrl": "That is not a valid URL",
+    "onlyHttpHttpsLinks": "Only http and https links can be added",
+    "largerThanMbLibrary": "{{fileName}} is larger than the {{LIBRARY_MAX_FILE_BYTES}} MB library limit",
+    "notValidImage": "{{fileName}} is not a valid {{upperCase}} image",
+    "notValidPdf": "{{fileName}} is not a valid PDF",
+    "notValidSvgImage": "{{fileName}} is not a valid SVG image"
+  },
+  "importService": {
+    "chooseFile": "Choose a file",
+    "fileLargerThan50": "That file is larger than 50 MB, the most an import can read",
+    "jsonFileNeitherTrello": "This JSON file is neither a Trello board export nor a {{brand}} project. Choose another file.",
+    "chooseProjectExportFolder": "Choose a project export folder",
+    "folderHasNoProject": "That folder has no project.json. Choose a folder exported from {{brand}}.",
+    "projectJsonNotFile": "project.json is not a file {{brand}} can read",
+    "projectJsonNotNexus": "project.json is not a {{brand}} project",
+    "fileNoLongerOpen": "That file is no longer open. Choose it again.",
+    "largerThanLibraryTakes": "{{file}} is larger than the Library takes (25 MB)",
+    "csvLargerThan50": "The CSV is larger than 50 MB, the most an import can read",
+    "thereNothingImportNo": "There is nothing to import: no row has a title",
+    "fileWasNotBeside": "{{title}}: its file was not beside the package",
+    "libraryNotAvailable": "The Library is not available",
+    "importWasAlreadyUndone": "This import was already undone",
+    "fileNotValidJson": "The file is not valid JSON",
+    "projectFileCantImported": "This project file can't be imported: {{error}}"
+  },
+  "projectScaffoldService": {
+    "enterFolderName": "Enter a folder name.",
+    "folderNamesLimitedCharacters": "Folder names are limited to {{MAX_FOLDER_NAME_LENGTH}} characters.",
+    "notUsableFolderName": "That is not a usable folder name.",
+    "folderNamesCannotEnd": "Folder names cannot end with a dot or a space.",
+    "reservedWindows": "\"{{folderName}}\" is reserved by Windows.",
+    "chooseWhereProjectFolder": "Choose where the project folder should be created.",
+    "locationMustAbsolutePath": "The location must be an absolute path.",
+    "notFolder": "{{resolvedParent}} is not a folder.",
+    "doesNotExist": "{{resolvedParent}} does not exist.",
+    "alreadyExistsFile": "{{projectPath}} already exists and is a file.",
+    "alreadyExistsNotEmpty": "{{projectPath}} already exists and is not empty. To use an existing folder, choose \"A folder on this PC\".",
+    "projectNameRequired": "A project name is required.",
+    "projectNamesLimitedCharacters": "Project names are limited to {{MAX_NAME_LENGTH}} characters.",
+    "chooseWhereProjectLives": "Choose where the project lives.",
+    "gitCouldNotInitialize": "Git could not initialize the folder: {{message}}",
+    "repositoryWasCreatedBut": "The repository was created but the initial commit failed, so agent sessions cannot start until it has one. {{message}}"
+  },
+  "projectPackageService": {
+    "folderNotEmptyChoose": "That folder is not empty. Choose a new name for the export.",
+    "templateCantUsed": "This template can't be used: {{error}}",
+    "templateNotFound": "Template not found",
+    "templateAlreadyExists": "That template already exists",
+    "giveTemplateName": "Give the template a name",
+    "templateNameCanMost": "A template name can be at most {{MAX_TEMPLATE_NAME}} characters",
+    "descriptionCanMostCharacters": "A description can be at most {{MAX_TEMPLATE_DESCRIPTION}} characters"
+  },
+  "aiErrors": {
+    "keyWasRefusedCheck": "The key was refused. Check it in Settings › AI, or create a new one with the provider.",
+    "modelIsntAvailableChoose": "That model isn't available. Choose another model in Settings › AI.",
+    "nothingUnderstandsTheseRequests": "Nothing at {{url}} understands these requests. Check the address in Settings › AI.",
+    "providerLimitingRequestsRight": "The provider is limiting requests right now, or the account is out of credit. Wait a minute and try again, or check your plan with the provider.",
+    "providerHadProblemSide": "The provider had a problem on its side. Try again in a few minutes.",
+    "nothingAnsweringRunning": "Nothing is answering at {{url}}. Is {{presetLabel}} running?",
+    "nothingAnsweringServerRunning": "Nothing is answering at {{url}}. Is the server running?",
+    "nothingAnsweringCheckAddress": "Nothing is answering at {{url}}. Check the address and your internet connection.",
+    "couldntFindCheckAddress": "Couldn't find {{url}}. Check the address and your internet connection.",
+    "modelTookTooLong": "The model took too long to answer. Try again, or pick a smaller model: a large one can be slow on this computer.",
+    "providerTookTooLong": "The provider took too long to answer. Try again, or pick a faster model.",
+    "connectionFailedCheckAddress": "The connection to {{url}} failed. Check the address and your internet connection, then try again."
+  },
+  "updateService": {
+    "couldntReachUpdateServer": "Couldn't reach the update server. Check your internet connection, then try again.",
+    "downloadedUpdateWasDamaged": "The downloaded update was damaged, so it was not installed. Try again.",
+    "noUpdateInformationWas": "No update information was found. Try again later.",
+    "updateServerBusyTry": "The update server is busy. Try again in an hour.",
+    "thereNotEnoughDisk": "There is not enough disk space to download the update.",
+    "couldntUpdateTryAgain": "Couldn't update. Try again later.",
+    "noUpdateReadyInstall": "No update is ready to install",
+    "updateReadyRestartUpdate": "Update ready. Restart to update",
+    "downloadedInstallsWhenRestart": "{{brand}} {{version}} is downloaded and installs when you restart.",
+    "updatingFailed": "Updating failed: {{detail}}"
+  },
+  "planningWorkflowService": {
+    "onlyReadyWorkCan": "Only Ready work can be queued for an agent",
+    "completeAllDependenciesBefore": "Complete all dependencies before queuing this work for an agent",
+    "noTasksWereSelected": "No tasks were selected for this plan"
+  },
+  "backupService": {
+    "backupNotFound": "Backup not found",
+    "backupHasNoReadable": "This backup has no readable manifest and cannot be restored.",
+    "backupWasWrittenNewer": "This backup was written by a newer version of {{brand}}. Install that version or newer to restore it.",
+    "backupMissingDatabaseFile": "This backup is missing its database file.",
+    "backupCouldNotRestored": "The backup could not be restored: {{message}}",
+    "nothingWasRestoredBecause": "Nothing was restored, because the current data could not be saved first: {{message}}",
+    "backupCouldNotRestored2": "The backup could not be restored, so your data was put back as it was: {{message}}"
+  },
+  "taskSplitJobService": {
+    "approveLeastOnePhase": "Approve at least one phase before splitting",
+    "taskSplitAlreadyRunning": "A task split is already running for this goal",
+    "phaseNotPartSplit": "That phase is not part of this split",
+    "phasePlanned": "Phase {{code}} planned",
+    "tasksReadyReview_one": "{{planName}} — {{count}} task ready to review.",
+    "tasksReadyReview_other": "{{planName}} — {{count}} tasks ready to review.",
+    "failedSplitPhase": "Failed to split this phase",
+    "phaseFailed": "Phase {{code}} failed",
+    "taskSplitReady": "Task split ready",
+    "taskSplitFailed": "The task split failed",
+    "tasksAcrossPhases_one": "{{count}} task across {{phases}} is ready to review.",
+    "tasksAcrossPhases_other": "{{count}} tasks across {{phases}} are ready to review."
+  },
+  "projectFolder": {
+    "alreadyLinked": "“{{project}}” already has a folder linked. Unlink it first, then link the new one.",
+    "historyFrom": "“{{project}}” has agent history from {{folder}}, so it can only be linked to that folder again. To use a different folder, remove the project (Settings › Projects › Remove, which can archive its records first) and create a new one.",
+    "historyFromAnother": "“{{project}}” has agent history from another folder, so it can only be linked to that folder again. To use a different folder, remove the project (Settings › Projects › Remove, which can archive its records first) and create a new one.",
+    "finishAgentWork": "Finish the agent work first: {{work}}. Cancel the queued runs, and stop, accept or discard the others, then unlink the folder."
+  },
+  "openAgentWork": {
+    "queued_one": "{{count}} agent run queued",
+    "queued_other": "{{count}} agent runs queued",
+    "inProgress_one": "{{count}} agent run in progress",
+    "inProgress_other": "{{count}} agent runs in progress",
+    "review_one": "{{count}} agent run waiting for review",
+    "review_other": "{{count}} agent runs waiting for review"
+  },
+  "peopleService": {
+    "chooseSomeoneElseBefore": "Choose someone else as you before archiving yourself",
+    "unarchivePersonFirst": "Unarchive this person first",
+    "personNotFound": "Person not found",
+    "personNeedsName": "A person needs a name",
+    "nameCanMostCharacters": "A name can be at most {{MAX_NAME}} characters",
+    "initialsCanMostLetters": "Initials can be at most {{MAX_INITIALS}} letters",
+    "colourMustLookLike": "A colour must look like #3b82f6"
+  },
+  "savedViewsService": {
+    "defaultViewKeepsName": "The default view keeps its name",
+    "nothingRestore": "Nothing to restore"
+  },
+  "searchService": {
+    "searchCouldntReadTry": "Search couldn't read that. Try other words."
+  },
+  "codeWorkspaceService": {
+    "folderNoLongerExists": "This folder no longer exists in the workspace.",
+    "workspaceNoLongerExists": "This workspace no longer exists on disk. It may have been cleaned up or removed.",
+    "fileNoLongerExists": "This file no longer exists in the workspace.",
+    "cannotOpenDirectoryFile": "Cannot open a directory as a file",
+    "fileTooLargeOpen": "File is too large to open (over 2 MB)",
+    "cannotOpenBinaryFile": "Cannot open a binary file",
+    "cannotWriteDirectory": "Cannot write to a directory"
+  },
+  "planningActivity": {
+    "commentWasDeleted": "That comment was deleted",
+    "writeSomethingFirst": "Write something first",
+    "commentCanMostCharacters": "A comment can be at most {{MAX_COMMENT_LENGTH}} characters",
+    "builtAgent": "Built-in agent",
+    "connectedAgent": "Connected agent",
+    "agent": "An agent",
+    "automationApi": "Automation API",
+    "deletedMilestone": "a deleted milestone",
+    "deletedTask": "a deleted task"
+  },
+  "taskReviewService": {
+    "taskReviewAlreadyRunning": "A task review is already running for this task",
+    "reviewHasNoProposal": "This review has no proposal to accept",
+    "nexusCouldNotGenerate": "{{brand}} could not generate a task review."
+  },
+  "planningDeletion": {
+    "onlyItemsRecycleBin": "Only items in the recycle bin can be deleted forever"
+  },
+  "aiAccess": {
+    "addressMustStartHttp": "The address must start with http:// or https://",
+    "chooseModelFirst": "Choose a model first."
+  },
+  "aiPlanningService": {
+    "planSplitWritesTasks": "Plan and split writes tasks for coding agents, so it is for software projects. Use \"Break down with AI\" instead.",
+    "selectLeastOneLibrary": "Select at least one library item",
+    "goalProposalHadNo": "The goal proposal had no title.",
+    "tellNexusWhatShould": "Tell {{brand}} what should change first",
+    "aiReturnedNoRevised": "AI returned no revised content",
+    "projectBriefWasNot": "The project brief was not valid JSON.",
+    "projectBriefHadNo": "The project brief had no headline or summary.",
+    "generateProjectBriefFirst": "Generate a project brief first",
+    "briefRecommendationWasNot": "Brief recommendation was not found",
+    "approveRecommendationFirst": "Approve the recommendation first",
+    "recommendationHasAlreadyBeen": "This recommendation has already been created",
+    "recommendationWasNotValid": "The recommendation was not valid JSON.",
+    "recommendationHadNoTitle": "The recommendation had no title or rationale.",
+    "taskImprovementWasNot": "The task improvement was not valid JSON.",
+    "taskImprovementHadNo": "The task improvement had no title, description or rationale.",
+    "noPhasesWereSplit": "No phases were split",
+    "chooseLeastOneTask": "Choose at least one task to review.",
+    "planningDraftWasMissing": "The planning draft was missing required fields.",
+    "milestoneAdvisoryWasMissing": "The milestone advisory was missing required fields.",
+    "nextTaskDraftWas": "The next-task draft was missing required fields.",
+    "draftDidNotHave": "The draft did not have exactly five complete tasks.",
+    "decisionDraftWasMissing": "The decision draft was missing required fields.",
+    "masterPlanWasMissing": "The master plan was missing required fields.",
+    "masterPlanHadNo": "The master plan had no usable phases.",
+    "taskSplitWasMissing": "The task split was missing required fields.",
+    "taskSplitHadNo": "The task split had no usable tasks.",
+    "taskStatusReviewWas": "The task status review was missing required fields."
+  },
+  "aiLocalDetect": {
+    "onlyLocalProviderCan": "Only a local provider can be found.",
+    "somethingAnsweringButIsnt": "Something is answering at {{baseUrl}}, but it isn't {{presetLabel}}. Close the other program using that address, or choose \"Other OpenAI-compatible server\" and enter {{presetLabel}}'s address.",
+    "nothingAnswering": "Nothing is answering at {{url}}. Is {{provider}} running?"
+  },
+  "aiService": {
+    "newConversation": "New Conversation"
+  },
+  "aiProvider": {
+    "stoppedEmergencyStop": "Stopped by the emergency stop.",
+    "didNotStartResponding": "{{provider}} did not start responding within {{REQUEST_START_TIMEOUT_MS}}s.",
+    "customOpenaiCompatible": "Custom OpenAI-compatible",
+    "enterBaseUrlBefore": "Enter a base URL before refreshing the model list.",
+    "customProvider": "Custom provider",
+    "providerReturnedNoModels": "The provider returned no models."
+  },
+  "aiNotSetUp": "{{aiName}} isn't set up. Set it up in Settings › AI.",
+  "aiDraft": {
+    "cutOff": {
+      "goalProposal": "The AI's goal proposal was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "planningDraft": "The AI's planning draft was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "milestoneAdvisory": "The AI's milestone advisory was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "nextTaskDraft": "The AI's next-task draft was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "decisionDraft": "The AI's decision draft was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "masterPlan": "The AI's master plan was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "taskSplit": "The AI's task split was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "taskStatusReview": "The AI's task status review was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
+    },
+    "notJson": {
+      "goalProposal": "The goal proposal was not valid JSON.",
+      "planningDraft": "The planning draft was not valid JSON.",
+      "milestoneAdvisory": "The milestone advisory was not valid JSON.",
+      "nextTaskDraft": "The next-task draft was not valid JSON.",
+      "decisionDraft": "The decision draft was not valid JSON.",
+      "masterPlan": "The master plan was not valid JSON.",
+      "taskSplit": "The task split was not valid JSON.",
+      "taskStatusReview": "The task status review was not valid JSON."
+    }
+  },
+  "planningReminders": {
+    "reminderNeedsTime": "A reminder needs a time",
+    "chooseTimeFuture": "Choose a time in the future",
+    "chooseTimeWithinTen": "Choose a time within ten years",
+    "finishedArchivedDeletedTask": "A finished, archived or deleted task cannot have reminders"
+  },
+  "gitWorktree": {
+    "nexusCopy": "{{brand}} copy of your project",
+    "folderHasUncommittedChanges": "Your folder has uncommitted changes. Commit or stash them first; agents never get work you have not committed.",
+    "onlyBranchNexusExported": "Only a branch {{brand}} exported (nexus/export/...) can be merged this way.",
+    "commitDiscardWorkspaceChanges": "Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.",
+    "sessionBranchHasCommitted": "The session branch has committed changes ready to merge.",
+    "couldNotCreateAgent": "Could not create an agent workspace: {{message}}",
+    "failedInstallAgentCommit": "Failed to install the agent commit policy: {{message}}",
+    "folderNotBranchCheck": "Your folder is not on a branch. Check out a branch, then start the agent again.",
+    "folderHasCommitsDoes": "Your folder has commits the {{nexusCopy}} does not have yet. Bring them into the {{nexusCopy}} before starting an agent.",
+    "importFailedNeedsRepair": "The import failed and the {{nexusCopy}} needs repair. Your folder was not changed. Do not try again until it is repaired.",
+    "committedHistoriesConflictFiles_one": "Committed histories conflict in {{count}} file ({{join}}). Your folder was not changed.",
+    "committedHistoriesConflictFiles_other": "Committed histories conflict in {{count}} files ({{join}}). Your folder was not changed.",
+    "importCouldNotStart": "The import could not start: {{reason}}. Your folder was not changed.",
+    "importFinishedButFailed": "The import finished but failed a safety check. Your folder was not changed.",
+    "hasUnrelatedUncommittedChanges": "The {{nexusCopy}} has unrelated uncommitted changes. Open it to check them, then try again.",
+    "couldNotCleanUp": "Could not clean up the interrupted import: {{boundedGitError}}. Your folder was not changed.",
+    "couldNotCheckAfter": "Could not check the {{nexusCopy}} after cleaning up the interrupted import. Your folder was not changed.",
+    "projectNotGitRepository": "This project is not a Git repository, so agent work cannot be brought into your folder.",
+    "folderNotBranchCheck2": "Your folder is not on a branch. Check out a branch, then try again.",
+    "folderAlreadyHasAll": "Your folder already has all the agent work. There is nothing to bring in.",
+    "mergingConflictsSoWas": "Merging {{exportBranch}} conflicts with {{humanBranch}}, so it was stopped and your folder was not changed. Merge it yourself to resolve the conflicts. ({{boundedGitError}})",
+    "projectHasNoOrigin": "This project has no origin remote to compare.",
+    "sessionHasNoGit": "This session has no Git workspace to compare (the project is not a Git repo).",
+    "comparisonUnavailable": "Comparison unavailable.",
+    "agentHasNoAgent": "This agent has no agent workspace to compare, because the project is not a Git repository.",
+    "sessionBranchHasNo": "The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.",
+    "agentHasNoAgent2": "This agent has no agent workspace to review.",
+    "reconciliationOnlyNeededWhen": "Reconciliation is only needed when committed human and {{brand}} histories diverge.",
+    "failedCreateNexusReconciliation": "Failed to create {{brand}} reconciliation workspace: {{boundedGitError}}",
+    "nexusCouldNotCreate": "{{brand}} could not create the isolated reconciliation workspace.",
+    "importCouldNotStart2": "Import could not start in the isolated workspace: {{boundedGitError}}. Your checkout was not changed.",
+    "fileNotPartReconciliation": "That file is not part of this reconciliation.",
+    "removeConflictMarkersBefore": "Remove conflict markers before marking this file resolved.",
+    "resolveExplicitlyMarkEvery": "Resolve and explicitly mark every conflict before applying.",
+    "saveExplicitlyMarkEvery": "Save and explicitly mark every reconciliation edit resolved before applying.",
+    "noActiveHumanControl": "No active human/control reconciliation exists.",
+    "agentHasNoAgent3": "This agent has no agent workspace to accept, because the project is not a Git repository.",
+    "cannotAcceptChangesHas": "Cannot accept changes: the {{nexusCopy}} has uncommitted changes.",
+    "cannotAcceptChangesNot": "Cannot accept changes: the {{nexusCopy}} is on \"{{currentBranch}}\", not \"{{baseBranch}}\".",
+    "cannotAcceptChangesAgent": "Cannot accept changes: the agent workspace \"{{branchName}}\" has uncommitted workspace changes. Commit them first so no work is lost.",
+    "agentHasNoAgent4": "This agent has no agent workspace to commit, because the project is not a Git repository.",
+    "commitMessageRequired": "A commit message is required.",
+    "thereNoChangesAgent": "There are no changes in the agent workspace to commit.",
+    "nexusRuntimeFilesCannot": "{{brand}} runtime files cannot be committed. Remove them from the workspace before accepting changes: {{join}}",
+    "agentHasNoAgent5": "This agent has no agent workspace to discard, because the project is not a Git repository.",
+    "reasonRequiredRejectAgents": "A reason is required to reject an agent’s work.",
+    "couldNotRemoveAgent": "Could not remove the agent workspace: {{message}}",
+    "folderOnOtherBranch": "Your folder is on \"{{branch}}\", not \"{{expected}}\". Switch back, or merge {{exportBranch}} yourself.",
+    "folderOnNoBranch": "Your folder is on no branch, not \"{{expected}}\". Switch back, or merge {{exportBranch}} yourself.",
+    "folderHasUncommittedFiles": "Your folder has uncommitted changes ({{files}}). Commit or stash them, then try again."
+  }
+}

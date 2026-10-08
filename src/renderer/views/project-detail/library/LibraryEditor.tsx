@@ -1,13 +1,13 @@
-import { plural } from '@shared/plural'
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
-import { LIBRARY_BRIEF_TEMPLATE, LIBRARY_GUIDE_TEMPLATE } from '@shared/library-templates'
+import { libraryBriefTemplate, libraryGuideTemplate } from '@shared/library-templates'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { KIND_LABEL, relativeTime } from './libraryUi'
 import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
 import { RotateCcw } from '../../../ui/icons'
+import { t } from '@shared/i18n'
 
 export type WrittenKind = 'brief' | 'guide' | 'note'
 
@@ -28,8 +28,12 @@ interface LibraryEditorProps {
 }
 
 const TEMPLATES: Record<WrittenKind, string> = {
-  brief: LIBRARY_BRIEF_TEMPLATE,
-  guide: LIBRARY_GUIDE_TEMPLATE,
+  get brief() {
+    return libraryBriefTemplate()
+  },
+  get guide() {
+    return libraryGuideTemplate()
+  },
   note: ''
 }
 
@@ -90,10 +94,12 @@ export function LibraryEditor({
     }
     let cancelled = false
     void confirm({
-      title: `Discard your unsaved changes and start a new ${KIND_LABEL[replaceWithNew].toLowerCase()}?`,
-      body: 'Your edits to this one are lost.',
-      confirmLabel: 'Discard and start new',
-      cancelLabel: 'Keep editing',
+      title: t('library:libraryEditor.discardUnsavedChangesStart', {
+        lowerCase: KIND_LABEL[replaceWithNew].toLowerCase()
+      }),
+      body: t('library:libraryEditor.editsOneLost'),
+      confirmLabel: t('library:libraryEditor.discardStartNew'),
+      cancelLabel: t('library:libraryEditor.keepEditing'),
       tone: 'danger'
     }).then((ok) => {
       if (cancelled) return
@@ -109,10 +115,10 @@ export function LibraryEditor({
     if (saving) return
     if (dirty) {
       const ok = await confirm({
-        title: 'Discard changes?',
-        body: 'Your unsaved edits are lost.',
-        confirmLabel: 'Discard changes',
-        cancelLabel: 'Keep editing',
+        title: t('library:libraryEditor.discardChanges'),
+        body: t('library:libraryEditor.unsavedEditsLost'),
+        confirmLabel: t('library:libraryEditor.discardChanges2'),
+        cancelLabel: t('library:libraryEditor.keepEditing'),
         tone: 'danger'
       })
       if (!ok) return
@@ -127,7 +133,7 @@ export function LibraryEditor({
 
   const save = async () => {
     if (!title.trim()) {
-      setError('Give it a title.')
+      setError(t('library:libraryEditor.giveTitle'))
       titleRef.current?.focus()
       return
     }
@@ -171,7 +177,11 @@ export function LibraryEditor({
     <div
       className="nexus-library-editor"
       role="dialog"
-      aria-label={item ? `Edit ${item.title}` : `New ${KIND_LABEL[kind].toLowerCase()}`}
+      aria-label={
+        item
+          ? t('library:libraryEditor.edit', { itemTitle: item.title })
+          : t('library:libraryEditor.new', { lowerCase: KIND_LABEL[kind].toLowerCase() })
+      }
       {...dismissProps}
       onKeyDown={(event) => {
         if (event.key === 's' && (event.ctrlKey || event.metaKey)) {
@@ -183,27 +193,27 @@ export function LibraryEditor({
       <header className="nexus-library-editor-header">
         <div className="nexus-library-kicker">
           {item
-            ? `Edit ${KIND_LABEL[kind].toLowerCase()}`
-            : `New ${KIND_LABEL[kind].toLowerCase()}`}
+            ? t('library:libraryEditor.edit2', { lowerCase: KIND_LABEL[kind].toLowerCase() })
+            : t('library:libraryEditor.new', { lowerCase: KIND_LABEL[kind].toLowerCase() })}
         </div>
         <TextField
           ref={titleRef}
-          label="Title"
+          label={t('library:libraryEditor.title')}
           hideLabel
           inputClassName="nexus-library-editor-title"
           value={title}
           maxLength={200}
-          placeholder="Title"
+          placeholder={t('library:libraryEditor.title')}
           onChange={(event) => setTitle(event.target.value)}
         />
         <SegmentedControl
-          label="Editor mode"
+          label={t('library:libraryEditor.editorMode')}
           size="sm"
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'write', label: 'Write' },
-            { value: 'preview', label: 'Preview' }
+            { value: 'write', label: t('library:libraryEditor.write') },
+            { value: 'preview', label: t('library:libraryEditor.preview') }
           ]}
         />
       </header>
@@ -214,10 +224,10 @@ export function LibraryEditor({
         {mode === 'write' ? (
           <textarea
             className="nexus-library-editor-text"
-            aria-label="Text, in Markdown"
+            aria-label={t('library:libraryEditor.textMarkdown')}
             value={body}
             spellCheck
-            placeholder="Write here. Markdown works."
+            placeholder={t('library:libraryEditor.writeHereMarkdownWorks')}
             onChange={(event) => setBody(event.target.value)}
           />
         ) : (
@@ -225,33 +235,42 @@ export function LibraryEditor({
             {body.trim() ? (
               <Markdown rehypePlugins={[rehypeSanitize]}>{body}</Markdown>
             ) : (
-              <span className="nexus-library-muted">Nothing to preview.</span>
+              <span className="nexus-library-muted">
+                {t('library:libraryEditor.nothingPreview')}
+              </span>
             )}
           </div>
         )}
 
         {item && (
-          <aside className="nexus-library-revisions" aria-label="Revisions">
-            <div className="nexus-library-kicker">Revisions</div>
-            {revisions.length === 0 && <span className="nexus-library-muted">None yet</span>}
+          <aside
+            className="nexus-library-revisions"
+            aria-label={t('library:libraryEditor.revisions')}
+          >
+            <div className="nexus-library-kicker">{t('library:libraryEditor.revisions')}</div>
+            {revisions.length === 0 && (
+              <span className="nexus-library-muted">{t('library:libraryEditor.noneYet')}</span>
+            )}
             {revisions.map((revision) => (
               <div key={revision.revision} className="nexus-library-revision">
                 <span>
-                  r{revision.revision}
+                  {t('library:libraryEditor.r', { revision: revision.revision })}
                   <span className="nexus-library-muted"> · {relativeTime(revision.createdAt)}</span>
                 </span>
                 {revision.revision === item.revision ? (
-                  <span className="nexus-library-muted">Current</span>
+                  <span className="nexus-library-muted">{t('library:libraryEditor.current')}</span>
                 ) : (
                   <Button
                     variant="ghost"
                     size="sm"
                     icon={RotateCcw}
                     disabled={saving || dirty}
-                    disabledReason={dirty ? 'Save or discard your edits first' : undefined}
+                    disabledReason={
+                      dirty ? t('library:libraryEditor.saveDiscardEditsFirst') : undefined
+                    }
                     onClick={() => void restore(revision.revision)}
                   >
-                    Restore
+                    {t('library:libraryEditor.restore')}
                   </Button>
                 )}
               </div>
@@ -263,13 +282,13 @@ export function LibraryEditor({
       <footer className="nexus-library-editor-footer">
         <span className="nexus-library-muted">
           {sourceCount > 0
-            ? `Saving marks ${plural(sourceCount, 'task')} as changed.`
+            ? t('library:libraryEditor.savingMarksTasksChanged', { count: sourceCount })
             : dirty
-              ? 'Unsaved changes'
+              ? t('library:libraryEditor.unsavedChanges')
               : ''}
         </span>
         <Button variant="ghost" onClick={() => void requestClose()}>
-          Close
+          {t('library:libraryEditor.close')}
         </Button>
         <Button
           variant="primary"
@@ -277,7 +296,7 @@ export function LibraryEditor({
           disabled={saving || (!dirty && Boolean(item))}
           onClick={() => void save()}
         >
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t('library:libraryEditor.saving') : t('library:libraryEditor.save')}
         </Button>
       </footer>
     </div>

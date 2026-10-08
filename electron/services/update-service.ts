@@ -5,7 +5,7 @@ import type {
   UpdateState,
   UpdatesOffReason
 } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
+import { t } from '@shared/i18n'
 
 /**
  * The parts of electron-updater's `autoUpdater` Nexus uses. Tests pass a fake;
@@ -72,21 +72,21 @@ export function updateErrorMessage(error: unknown): string {
   if (
     /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|net::ERR_|socket hang up/i.test(text)
   ) {
-    return "Couldn't reach the update server. Check your internet connection, then try again."
+    return t('errors:updateService.couldntReachUpdateServer')
   }
   if (/sha512 checksum mismatch|checksum|blockmap/i.test(text)) {
-    return 'The downloaded update was damaged, so it was not installed. Try again.'
+    return t('errors:updateService.downloadedUpdateWasDamaged')
   }
   if (/\b404\b|latest\.yml|No published versions|Unable to find latest version/i.test(text)) {
-    return 'No update information was found. Try again later.'
+    return t('errors:updateService.noUpdateInformationWas')
   }
   if (/\b403\b|rate limit/i.test(text)) {
-    return 'The update server is busy. Try again in an hour.'
+    return t('errors:updateService.updateServerBusyTry')
   }
   if (/ENOSPC|disk full/i.test(text)) {
-    return 'There is not enough disk space to download the update.'
+    return t('errors:updateService.thereNotEnoughDisk')
   }
-  return "Couldn't update. Try again later."
+  return t('errors:updateService.couldntUpdateTryAgain')
 }
 
 /**
@@ -183,7 +183,8 @@ export class UpdateService {
    * Only ever called because the person chose it.
    */
   restart(mode: RestartToUpdateMode): UpdateState {
-    if (this.current.status !== 'ready') throw new Error('No update is ready to install')
+    if (this.current.status !== 'ready')
+      throw new Error(t('errors:updateService.noUpdateReadyInstall'))
     if (mode === 'now' || this.deps.agentsRunning() === 0) {
       this.install()
       return this.state()
@@ -209,8 +210,10 @@ export class UpdateService {
     return {
       key: `update:${this.current.version}`,
       kind: 'update',
-      title: 'Update ready. Restart to update',
-      body: `${BRAND.name} ${this.current.version} is downloaded and installs when you restart.`,
+      title: t('errors:updateService.updateReadyRestartUpdate'),
+      body: t('errors:updateService.downloadedInstallsWhenRestart', {
+        version: this.current.version
+      }),
       projectId: null,
       taskId: null,
       createdAt: this.readyAt
@@ -276,7 +279,7 @@ export class UpdateService {
     this.lastError = error
     // The first line only: an HTTP error's message carries every response header.
     const detail = error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)
-    this.deps.log(`Updating failed: ${detail}`)
+    this.deps.log(t('errors:updateService.updatingFailed', { detail }))
     // A failed check after a finished download keeps the download.
     if (this.current.status === 'ready') return
     this.set({ status: 'error', message: updateErrorMessage(error) })

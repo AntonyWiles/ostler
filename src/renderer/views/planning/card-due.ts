@@ -1,4 +1,14 @@
 import { daysFromToday, parseIsoDate } from '@shared/dates'
+import { formatDate, formatShortDate } from '@shared/format'
+import { t } from '@shared/i18n'
+
+/** "Monday 12 October 2026", in the active locale's order. */
+const FULL_DATE: Intl.DateTimeFormatOptions = {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric'
+}
 
 /** How a card's due date reads: overdue (danger), soon (warning, within 2 days) or plain. */
 export type DueTone = 'overdue' | 'soon' | 'plain'
@@ -17,32 +27,23 @@ export function cardDue(
   const date = parseIsoDate(value)
   const days = daysFromToday(value, today)
   if (!date || days === null) return null
-  const full = date.toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  })
+  const full = formatDate(date, FULL_DATE)
   const text =
     days === 0
-      ? 'Today'
+      ? t('common:date.today')
       : days === 1
-        ? 'Tomorrow'
+        ? t('common:date.tomorrow')
         : days === -1
-          ? 'Yesterday'
+          ? t('common:date.yesterday')
           : days > 1 && days < 7
-            ? date.toLocaleDateString(undefined, { weekday: 'short' })
-            : date.toLocaleDateString(undefined, {
-                day: 'numeric',
-                month: 'short',
-                ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' })
-              })
+            ? formatDate(date, { weekday: 'short' })
+            : formatShortDate(date, today)
   const tone: DueTone = done ? 'plain' : days < 0 ? 'overdue' : days <= 2 ? 'soon' : 'plain'
   const late = -days
   const title =
     tone === 'overdue'
-      ? `Overdue by ${late} day${late === 1 ? '' : 's'}: due ${full}`
-      : `Due ${full}`
+      ? t('tasks:cardDue.overdueDaysDue', { count: late, full })
+      : t('tasks:cardDue.due', { full })
   return { text, tone, title }
 }
 
@@ -59,12 +60,7 @@ export function cardDateRangeTitle(
 ): string | null {
   const start = startDate ? parseIsoDate(startDate) : null
   if (!start) return null
-  const starts = `Starts ${start.toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  })}`
+  const starts = t('tasks:cardDue.starts', { date: formatDate(start, FULL_DATE) })
   const due = dueDate ? cardDue(dueDate, done, today) : null
   return due ? `${starts} · ${due.title}` : starts
 }

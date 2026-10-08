@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type { CreatePersonInput, Person, UpdatePersonInput } from '@shared/nexus-api'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
+import { t } from '@shared/i18n'
 
 const MAX_NAME = 80
 const MAX_INITIALS = 3
@@ -73,7 +74,7 @@ export class PeopleService {
   /** Hides a person from pickers. Their tasks stay assigned to them. */
   archive(id: string): Person {
     const current = this.require(id)
-    if (current.isMe) throw new Error('Choose someone else as you before archiving yourself')
+    if (current.isMe) throw new Error(t('errors:peopleService.chooseSomeoneElseBefore'))
     if (current.archivedAt === null) this.repository.setArchivedAt(id, Date.now(), Date.now())
     return this.require(id)
   }
@@ -87,7 +88,7 @@ export class PeopleService {
   /** Makes this person Me; whoever was Me before no longer is. */
   setMe(id: string): Person {
     const current = this.require(id)
-    if (current.archivedAt !== null) throw new Error('Unarchive this person first')
+    if (current.archivedAt !== null) throw new Error(t('errors:peopleService.unarchivePersonFirst'))
     this.repository.setMe(id, Date.now())
     return this.require(id)
   }
@@ -110,16 +111,17 @@ export class PeopleService {
   }
 
   private require(id: string): Person {
-    if (typeof id !== 'string' || !id) throw new Error('Person not found')
+    if (typeof id !== 'string' || !id) throw new Error(t('errors:peopleService.personNotFound'))
     const person = this.repository.get(id)
-    if (!person) throw new Error('Person not found')
+    if (!person) throw new Error(t('errors:peopleService.personNotFound'))
     return person
   }
 
   private name(value: unknown): string {
-    if (typeof value !== 'string' || !value.trim()) throw new Error('A person needs a name')
+    if (typeof value !== 'string' || !value.trim())
+      throw new Error(t('errors:peopleService.personNeedsName'))
     if (value.trim().length > MAX_NAME) {
-      throw new Error(`A name can be at most ${MAX_NAME} characters`)
+      throw new Error(t('errors:peopleService.nameCanMostCharacters', { MAX_NAME }))
     }
     return value.trim()
   }
@@ -130,13 +132,13 @@ export class PeopleService {
     if (typeof value !== 'string') throw new Error('Initials must be text')
     const trimmed = value.trim().toUpperCase()
     if ([...trimmed].length > MAX_INITIALS) {
-      throw new Error(`Initials can be at most ${MAX_INITIALS} letters`)
+      throw new Error(t('errors:peopleService.initialsCanMostLetters', { MAX_INITIALS }))
     }
     return trimmed
   }
 
   private color(value: unknown): string {
-    if (!isHexColor(value)) throw new Error('A colour must look like #3b82f6')
+    if (!isHexColor(value)) throw new Error(t('errors:peopleService.colourMustLookLike'))
     return value.toLowerCase()
   }
 }

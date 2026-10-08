@@ -11,6 +11,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { cleanUrl, type LibraryService } from '../services/library-service'
+import { t } from '@shared/i18n'
 
 export interface LibraryHandlerDependencies {
   libraryService: LibraryService
@@ -80,7 +81,7 @@ export function registerLibraryHandlers({
     // The picker runs here so no path ever crosses IPC.
     const window = getMainWindow()
     const options: OpenDialogOptions = {
-      title: 'Import into library',
+      title: t('errors:libraryHandlers.importIntoLibrary'),
       properties: ['openFile', 'multiSelections']
     }
     const result = window
@@ -96,7 +97,7 @@ export function registerLibraryHandlers({
       await openExternalUrl(cleanUrl(item.url))
       return undefined
     }
-    if (!item.file) throw new Error('This library item has nothing to open')
+    if (!item.file) throw new Error(t('errors:libraryHandlers.libraryItemHasNothing'))
     const error = await shell.openPath(libraryService.originalFilePath(project.id, itemId))
     if (error) throw new Error(error)
     return undefined

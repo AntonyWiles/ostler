@@ -9,6 +9,7 @@ import {
   type DataTableColumn
 } from '../../../ui'
 import { FLOW_ORDER, shortDate, unitWord } from './report-format'
+import { t } from '@shared/i18n'
 
 export type Measure = 'count' | 'estimate'
 
@@ -46,7 +47,7 @@ export function BurnUpChart({
 }) {
   const burn = burnUps.find((candidate) => candidate.milestoneId === selectedId) ?? burnUps[0]
   const useEstimates = measure === 'estimate' && burn?.defaultMeasure === 'estimate'
-  const units = useEstimates ? unitWord(unit) : 'tasks'
+  const units = useEstimates ? unitWord(unit) : t('views:insightCharts.unit.tasks')
   const scope =
     burn?.points.map((point) => (useEstimates ? point.scopeEstimate : point.scopeCount)) ?? []
   const done =
@@ -54,23 +55,23 @@ export function BurnUpChart({
   // Estimates only where every task has one; otherwise counts, and the
   // summary says why.
   const summary = !burn
-    ? 'No milestone has tasks yet, so there is nothing to burn up.'
+    ? t('views:insightCharts.noMilestoneHasTasks')
     : useEstimates
       ? (burn.estimateSummary ?? burn.summary)
       : burn.summary
   return (
     <ChartFrame
-      title="Burn-up"
+      title={t('views:insightCharts.burnUp')}
       summary={summary}
-      empty={!burn ? 'Link tasks to a milestone to see its scope and progress here.' : undefined}
+      empty={!burn ? t('views:insightCharts.linkTasksMilestoneSee') : undefined}
       legend={[
-        { label: `Scope (${units})`, color: 2, dashed: true },
-        { label: `Done (${units})`, color: 3 }
+        { label: t('views:insightCharts.scope', { units }), color: 2, dashed: true },
+        { label: t('views:insightCharts.done', { units }), color: 3 }
       ]}
       actions={
         pickable && burnUps.length > 1 ? (
           <Select
-            label="Milestone"
+            label={t('views:insightCharts.milestone')}
             hideLabel
             size="sm"
             value={burn?.milestoneId ?? ''}
@@ -84,15 +85,25 @@ export function BurnUpChart({
       }
       table={{
         columns: [
-          column<BurnRow>('date', 'Day', (row) => row.date, { width: 120 }),
-          column<BurnRow>('scope', `Scope (${units})`, (row) => row.scope ?? '—', {
-            numeric: true,
-            width: 130
-          }),
-          column<BurnRow>('done', `Done (${units})`, (row) => row.done ?? '—', {
-            numeric: true,
-            width: 130
-          })
+          column<BurnRow>('date', t('views:insightCharts.day'), (row) => row.date, { width: 120 }),
+          column<BurnRow>(
+            'scope',
+            t('views:insightCharts.scope', { units }),
+            (row) => row.scope ?? '—',
+            {
+              numeric: true,
+              width: 130
+            }
+          ),
+          column<BurnRow>(
+            'done',
+            t('views:insightCharts.done', { units }),
+            (row) => row.done ?? '—',
+            {
+              numeric: true,
+              width: 130
+            }
+          )
         ],
         rows: (burn?.points ?? []).map((point, index) => ({
           id: point.date,
@@ -106,8 +117,20 @@ export function BurnUpChart({
           categories={burn.points.map((point) => point.date)}
           formatCategory={shortDate}
           series={[
-            { id: 'scope', label: 'Scope', color: 2, values: scope, dashed: true },
-            { id: 'done', label: 'Done', color: 3, values: done, area: true }
+            {
+              id: 'scope',
+              label: t('views:insightCharts.scope2'),
+              color: 2,
+              values: scope,
+              dashed: true
+            },
+            {
+              id: 'done',
+              label: t('views:insightCharts.done2'),
+              color: 3,
+              values: done,
+              area: true
+            }
           ]}
         />
       )}
@@ -121,18 +144,16 @@ export function CumulativeFlowChart({ report }: { report: ProjectReport }) {
   const { points, summary } = report.cumulativeFlow
   return (
     <ChartFrame
-      title="Cumulative flow"
+      title={t('views:insightCharts.cumulativeFlow')}
       summary={summary}
-      empty={
-        points.length === 0 ? 'Add tasks to see how work moves through each status.' : undefined
-      }
+      empty={points.length === 0 ? t('views:insightCharts.addTasksSeeHow') : undefined}
       legend={[...FLOW_ORDER].reverse().map(({ status, color }) => ({
         label: TASK_STATUS_LABELS[status],
         color
       }))}
       table={{
         columns: [
-          column<FlowRow>('date', 'Day', (row) => row.date, { width: 120 }),
+          column<FlowRow>('date', t('views:insightCharts.day'), (row) => row.date, { width: 120 }),
           ...FLOW_ORDER.map(({ status }) =>
             column<FlowRow>(status, TASK_STATUS_LABELS[status], (row) => row[status], {
               numeric: true,
@@ -165,20 +186,28 @@ export function ThroughputChart({ report }: { report: ProjectReport }) {
   const { weeks, summary } = report.throughput
   return (
     <ChartFrame
-      title="Throughput"
+      title={t('views:insightCharts.throughput')}
       summary={summary}
-      empty={
-        weeks.length === 0 ? 'Finish a task to start counting tasks done per week.' : undefined
-      }
-      legend={[{ label: 'Tasks finished per week', color: 1 }]}
+      empty={weeks.length === 0 ? t('views:insightCharts.finishTaskStartCounting') : undefined}
+      legend={[{ label: t('views:insightCharts.tasksFinishedPerWeek'), color: 1 }]}
       table={{
         columns: [
-          column<{ week: string; count: number }>('week', 'Week starting', (row) => row.week, {
-            width: 140
-          }),
-          column<{ week: string; count: number }>('count', 'Finished', (row) => row.count, {
-            numeric: true
-          })
+          column<{ week: string; count: number }>(
+            'week',
+            t('views:insightCharts.weekStarting'),
+            (row) => row.week,
+            {
+              width: 140
+            }
+          ),
+          column<{ week: string; count: number }>(
+            'count',
+            t('views:insightCharts.finished'),
+            (row) => row.count,
+            {
+              numeric: true
+            }
+          )
         ],
         rows: weeks.map((week) => ({
           id: week.weekStart,
@@ -191,7 +220,12 @@ export function ThroughputChart({ report }: { report: ProjectReport }) {
         categories={weeks.map((week) => week.weekStart)}
         formatCategory={shortDate}
         series={[
-          { id: 'finished', label: 'Finished', color: 1, values: weeks.map((week) => week.count) }
+          {
+            id: 'finished',
+            label: t('views:insightCharts.finished'),
+            color: 1,
+            values: weeks.map((week) => week.count)
+          }
         ]}
       />
     </ChartFrame>
@@ -202,18 +236,25 @@ export function CycleTimeChart({ report }: { report: ProjectReport }) {
   const { buckets, sampleSize, summary } = report.cycleTime
   return (
     <ChartFrame
-      title="Cycle time"
+      title={t('views:insightCharts.cycleTime')}
       summary={summary}
-      empty={
-        sampleSize === 0 ? 'Cycle time appears once tasks go from In progress to Done.' : undefined
-      }
-      legend={[{ label: 'Tasks by days from start to done', color: 5 }]}
+      empty={sampleSize === 0 ? t('views:insightCharts.cycleTimeAppearsOnce') : undefined}
+      legend={[{ label: t('views:insightCharts.tasksDaysStartDone'), color: 5 }]}
       table={{
         columns: [
-          column<{ label: string; count: number }>('bucket', 'Start to done', (row) => row.label),
-          column<{ label: string; count: number }>('count', 'Tasks', (row) => row.count, {
-            numeric: true
-          })
+          column<{ label: string; count: number }>(
+            'bucket',
+            t('views:insightCharts.startDone'),
+            (row) => row.label
+          ),
+          column<{ label: string; count: number }>(
+            'count',
+            t('views:insightCharts.tasksColumn'),
+            (row) => row.count,
+            {
+              numeric: true
+            }
+          )
         ],
         rows: buckets.map((bucket) => ({
           id: bucket.label,
@@ -225,7 +266,12 @@ export function CycleTimeChart({ report }: { report: ProjectReport }) {
       <BarChart
         categories={buckets.map((bucket) => bucket.label)}
         series={[
-          { id: 'tasks', label: 'Tasks', color: 5, values: buckets.map((bucket) => bucket.count) }
+          {
+            id: 'tasks',
+            label: t('views:insightCharts.tasks'),
+            color: 5,
+            values: buckets.map((bucket) => bucket.count)
+          }
         ]}
       />
     </ChartFrame>
@@ -236,51 +282,79 @@ type WorkloadRowView = ProjectReport['workload']['rows'][number]
 
 export function WorkloadChart({ report, measure }: { report: ProjectReport; measure: Measure }) {
   const { rows, summary } = report.workload
-  const units = unitWord(report.estimateUnit)
   const missing = rows.reduce((sum, row) => sum + row.unestimatedCount, 0)
   const byEstimate = measure === 'estimate'
   const series = byEstimate
     ? [
         {
           id: 'estimate',
-          label: `Open ${units}`,
+          label: t('views:insightCharts.openUnits', { context: report.estimateUnit }),
           color: 1,
           values: rows.map((row) => row.estimateSum)
         }
       ]
     : [
-        { id: 'open', label: 'Open tasks', color: 1, values: rows.map((row) => row.openCount) },
-        { id: 'overdue', label: 'Overdue', color: 4, values: rows.map((row) => row.overdueCount) }
+        {
+          id: 'open',
+          label: t('views:insightCharts.openTasks'),
+          color: 1,
+          values: rows.map((row) => row.openCount)
+        },
+        {
+          id: 'overdue',
+          label: t('views:insightCharts.overdue'),
+          color: 4,
+          values: rows.map((row) => row.overdueCount)
+        }
       ]
   return (
     <ChartFrame
-      title="Workload"
+      title={t('views:insightCharts.workload')}
       summary={
         byEstimate && missing > 0
-          ? `${summary} The ${units} leave out ${missing} open ${missing === 1 ? 'task' : 'tasks'} with no estimate.`
+          ? t('views:insightCharts.leaveOutOpenTasks', {
+              count: missing,
+              summary,
+              context: report.estimateUnit
+            })
           : summary
       }
-      empty={rows.length === 0 ? 'No open tasks, so there is no workload to show.' : undefined}
+      empty={rows.length === 0 ? t('views:insightCharts.noOpenTasksSo') : undefined}
       legend={series.map((item) => ({ label: item.label, color: item.color }))}
       table={{
         columns: [
-          column<WorkloadRowView>('name', 'Person', (row) => row.name),
-          column<WorkloadRowView>('open', 'Open tasks', (row) => row.openCount, { numeric: true }),
-          column<WorkloadRowView>('estimate', `Open ${units}`, (row) => row.estimateSum, {
-            numeric: true
-          }),
+          column<WorkloadRowView>('name', t('views:insightCharts.person'), (row) => row.name),
+          column<WorkloadRowView>(
+            'open',
+            t('views:insightCharts.openTasks'),
+            (row) => row.openCount,
+            { numeric: true }
+          ),
+          column<WorkloadRowView>(
+            'estimate',
+            t('views:insightCharts.openUnits', { context: report.estimateUnit }),
+            (row) => row.estimateSum,
+            {
+              numeric: true
+            }
+          ),
           column<WorkloadRowView>(
             'unestimated',
-            'Without estimate',
+            t('views:insightCharts.withoutEstimate'),
             (row) => row.unestimatedCount,
             {
               numeric: true,
               width: 140
             }
           ),
-          column<WorkloadRowView>('overdue', 'Overdue', (row) => row.overdueCount, {
-            numeric: true
-          })
+          column<WorkloadRowView>(
+            'overdue',
+            t('views:insightCharts.overdue'),
+            (row) => row.overdueCount,
+            {
+              numeric: true
+            }
+          )
         ],
         rows: rows.map((row) => ({ id: row.personId ?? 'unassigned', label: row.name, row }))
       }}

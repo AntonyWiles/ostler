@@ -20,6 +20,7 @@ import type { CodeDirEntry } from '@shared/nexus-api'
 import { useStickToBottom } from '../hooks/useStickToBottom'
 import { HumanControlReconciliationWorkspace } from './HumanControlReconciliationWorkspace'
 import './CodeWorkspace.css'
+import { t } from '@shared/i18n'
 
 export interface CodeWorkspaceRoot {
   label: string
@@ -160,7 +161,9 @@ export function CodeWorkspace({
       window.nexusAPI.onCodeCommandOutput((event) => {
         if (event.runId !== runIdRef.current) return
         if (event.stream === 'exit') {
-          setCommandOutput((prev) => prev + `\n[exited with code ${event.exitCode}]\n`)
+          setCommandOutput(
+            (prev) => prev + t('projects:codeWorkspace.exitedCode', { exitCode: event.exitCode })
+          )
           setRunning(false)
           runIdRef.current = null
         } else {
@@ -243,7 +246,7 @@ export function CodeWorkspace({
     <div className="code-workspace">
       <div className="code-workspace__toolbar">
         <Select
-          label="Code workspace root"
+          label={t('projects:codeWorkspace.codeWorkspaceRoot')}
           hideLabel
           size="sm"
           value={rootPath ?? ''}
@@ -258,32 +261,35 @@ export function CodeWorkspace({
             <IconButton
               size="sm"
               icon={ArrowLeft}
-              label="Back"
+              label={t('projects:codeWorkspace.back')}
               onClick={goBack}
               disabled={historyIndex === 0}
             />
             <IconButton
               size="sm"
               icon={ArrowRight}
-              label="Forward"
+              label={t('projects:codeWorkspace.forward')}
               onClick={goForward}
               disabled={historyIndex >= pathHistory.length - 1}
             />
             <IconButton
               size="sm"
               icon={House}
-              label="Go to top-level directory"
+              label={t('projects:codeWorkspace.goTopLevelDirectory')}
               onClick={() => navigateTo('')}
               disabled={!rootPath}
             />
             <IconButton
               size="sm"
               icon={RefreshCw}
-              label="Refresh"
+              label={t('projects:codeWorkspace.refresh')}
               onClick={refresh}
               disabled={!rootPath}
             />
-            <nav className="code-workspace__breadcrumb" aria-label="Folder path">
+            <nav
+              className="code-workspace__breadcrumb"
+              aria-label={t('projects:codeWorkspace.folderPath')}
+            >
               <button type="button" onClick={() => navigateTo('')} disabled={!currentPath}>
                 {selectedRoot?.label ?? 'root'}
               </button>
@@ -315,13 +321,16 @@ export function CodeWorkspace({
       ) : !rootPath ? (
         <EmptyState
           icon={Folder}
-          title="No folder to show"
-          description="Files shows the folder linked to this project. Link one in the project's settings to browse and edit its files here."
+          title={t('projects:codeWorkspace.noFolderShow')}
+          description={t('projects:codeWorkspace.filesShowsFolderLinked')}
         />
       ) : (
         <>
           <div className="code-workspace__body">
-            <nav className="code-workspace__tree" aria-label="Workspace files">
+            <nav
+              className="code-workspace__tree"
+              aria-label={t('projects:codeWorkspace.workspaceFiles')}
+            >
               {browseError && <InlineAlert tone="warning">{browseError}</InlineAlert>}
               <ul>
                 {entries.map((entry) => (
@@ -346,16 +355,25 @@ export function CodeWorkspace({
                 ))}
               </ul>
               {!entries.length && !browseError && (
-                <p className="code-workspace__muted">Empty directory.</p>
+                <p className="code-workspace__muted">
+                  {t('projects:codeWorkspace.emptyDirectory')}
+                </p>
               )}
             </nav>
-            <section className="code-workspace__editor" aria-label="Editor">
+            <section
+              className="code-workspace__editor"
+              aria-label={t('projects:codeWorkspace.editor')}
+            >
               {selectedFile ? (
                 <>
                   <header className="code-workspace__editor-header">
                     <span title={selectedFile}>
                       {selectedFile}
-                      {dirty && <span className="code-workspace__dirty"> • unsaved</span>}
+                      {dirty && (
+                        <span className="code-workspace__dirty">
+                          {t('projects:codeWorkspace.unsaved')}
+                        </span>
+                      )}
                     </span>
                     <Button
                       variant="primary"
@@ -364,7 +382,9 @@ export function CodeWorkspace({
                       loading={saving}
                       onClick={() => void saveFile()}
                     >
-                      {saving ? 'Saving…' : 'Save'}
+                      {saving
+                        ? t('projects:codeWorkspace.saving')
+                        : t('projects:codeWorkspace.save')}
                     </Button>
                   </header>
                   {fileError && <InlineAlert tone="danger">{fileError}</InlineAlert>}
@@ -387,14 +407,17 @@ export function CodeWorkspace({
               ) : (
                 <EmptyState
                   icon={FileCode}
-                  title="Select a file to edit it"
-                  description="Choose a file in the list on the left. It opens here, and saving writes it back to your folder."
+                  title={t('projects:codeWorkspace.selectFileEdit')}
+                  description={t('projects:codeWorkspace.chooseFileListLeft')}
                 />
               )}
             </section>
           </div>
 
-          <section className="code-workspace__runner" aria-label="Command runner">
+          <section
+            className="code-workspace__runner"
+            aria-label={t('projects:codeWorkspace.commandRunner')}
+          >
             <form
               onSubmit={(event) => {
                 event.preventDefault()
@@ -402,12 +425,14 @@ export function CodeWorkspace({
               }}
             >
               <TextField
-                label="Command"
+                label={t('projects:codeWorkspace.command')}
                 hideLabel
                 prefix={<Icon icon={SquareTerminal} />}
                 value={command}
                 onChange={(event) => setCommand(event.target.value)}
-                placeholder={`Run a command in ${selectedRoot?.label ?? ''}`}
+                placeholder={t('projects:codeWorkspace.runCommandIn', {
+                  folder: selectedRoot?.label ?? ''
+                })}
                 disabled={running}
                 className="code-workspace__command"
               />
@@ -418,11 +443,11 @@ export function CodeWorkspace({
                 icon={Play}
                 disabled={running || !command.trim()}
               >
-                {running ? 'Running…' : 'Run'}
+                {running ? t('projects:codeWorkspace.running') : t('projects:codeWorkspace.run')}
               </Button>
               {running && (
                 <Button variant="ghost" size="sm" onClick={() => void cancelCommand()}>
-                  Cancel
+                  {t('projects:codeWorkspace.cancel')}
                 </Button>
               )}
               <Button
@@ -431,11 +456,11 @@ export function CodeWorkspace({
                 onClick={() => setCommandOutput('')}
                 disabled={!commandOutput}
               >
-                Clear
+                {t('projects:codeWorkspace.clear')}
               </Button>
             </form>
             <pre ref={outputRef} onScroll={onOutputScroll} className="code-workspace__output">
-              {commandOutput || 'Output streams here — not an interactive shell.'}
+              {commandOutput || t('projects:codeWorkspace.outputStreamsHereNot')}
             </pre>
           </section>
         </>

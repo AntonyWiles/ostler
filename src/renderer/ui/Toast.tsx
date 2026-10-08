@@ -16,6 +16,7 @@ import { Portal } from './Portal'
 import { CircleAlert, CircleCheck, Icon, Info, TriangleAlert, Undo2, X } from './icons'
 import { cx } from './cx'
 import './Toast.css'
+import { t } from '@shared/i18n'
 
 /** How long a toast stays before it goes on its own. Hover or focus pauses it. */
 export const TOAST_DURATION_MS = 6000
@@ -94,7 +95,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toastUndo = useCallback(
     (title: string, undo: () => void | Promise<unknown>, body?: ReactNode) =>
-      show({ title, body, tone: 'success', undo, action: { label: 'Undo', onClick: undo } }),
+      show({
+        title,
+        body,
+        tone: 'success',
+        undo,
+        action: { label: t('common:toast.undo'), onClick: undo }
+      }),
     [show]
   )
 
@@ -125,7 +132,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <Portal>
-        <section className="ui-toaster" aria-label="Notifications">
+        <section className="ui-toaster" aria-label={t('common:toast.notifications')}>
           <ol className="ui-toaster__list">
             {toasts.map((entry) => (
               <ToastItem key={entry.id} entry={entry} onDismiss={() => dismiss(entry.id)} />
@@ -140,7 +147,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /** What a toast says aloud: its title, its body when that is text, and its action. */
 export function toastWords(options: Pick<ToastOptions, 'title' | 'body' | 'action'>): string {
   const body = typeof options.body === 'string' ? options.body : ''
-  const action = options.action ? `${options.action.label} is available.` : ''
+  const action = options.action
+    ? t('common:toast.available', { actionLabel: options.action.label })
+    : ''
   return [options.title, body, action]
     .map((part) => part.trim())
     .filter(Boolean)
@@ -202,7 +211,12 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => v
           {action.label}
         </Button>
       )}
-      <IconButton label="Dismiss notification" icon={X} size="sm" onClick={onDismiss} />
+      <IconButton
+        label={t('common:toast.dismissNotification')}
+        icon={X}
+        size="sm"
+        onClick={onDismiss}
+      />
     </li>
   )
 }

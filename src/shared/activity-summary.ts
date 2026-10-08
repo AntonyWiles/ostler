@@ -5,11 +5,10 @@ import type {
   PlanningVerificationStatus,
   PlanningWorkItemStatus
 } from './nexus-api'
-import { BRAND } from './brand'
 import { parseIsoDate } from './dates'
-import { plural } from './plural'
 import { describeRecurrence, type RecurrenceRule } from './recurrence'
 import { taskPriorityLabel, taskStatusLabel } from './task-labels'
+import { currentLanguage, t } from './i18n'
 
 /** What an agent run did, as the activity feed tells it (P5.2). */
 export type AgentActivityAction =
@@ -45,11 +44,21 @@ export interface ActivitySummaryContext {
 }
 
 const VERIFICATION_LABELS: Record<PlanningVerificationStatus, string> = {
-  unverified: 'Not checked',
-  pending: 'Checking',
-  passed: 'Passed',
-  failed: 'Failed',
-  'needs-rework': 'Needs rework'
+  get unverified() {
+    return t('tasks:activitySummary.notChecked')
+  },
+  get pending() {
+    return t('tasks:activitySummary.checking')
+  },
+  get passed() {
+    return t('tasks:activitySummary.passed')
+  },
+  get failed() {
+    return t('tasks:activitySummary.failed')
+  },
+  get 'needs-rework'() {
+    return t('tasks:activitySummary.needsRework')
+  }
 }
 
 /** "3 Oct", in the computer's locale. */
@@ -82,12 +91,23 @@ function removed(from: unknown, to: unknown): string[] {
   return added(to, from)
 }
 
-function dateChange(who: string, what: string, from: unknown, to: unknown): string {
+/** A start or due date set, changed or removed: `field` picks the sentences. */
+function dateChange(
+  who: string,
+  field: 'startDate' | 'dueDate',
+  from: unknown,
+  to: unknown
+): string {
   const before = textOrNull(from)
   const after = textOrNull(to)
-  if (!after) return `${who} removed the ${what}`
-  if (!before) return `${who} set the ${what} to ${formatActivityDate(after)}`
-  return `${who} changed the ${what} from ${formatActivityDate(before)} to ${formatActivityDate(after)}`
+  if (!after) return t(`tasks:activitySummary.${field}.removed`, { who })
+  if (!before)
+    return t(`tasks:activitySummary.${field}.set`, { who, date: formatActivityDate(after) })
+  return t(`tasks:activitySummary.${field}.changed`, {
+    who,
+    from: formatActivityDate(before),
+    to: formatActivityDate(after)
+  })
 }
 
 function listChange(
@@ -100,9 +120,10 @@ function listChange(
   const addText = addedItems.length === 1 ? one(addedItems[0]).add : many(addedItems.length).add
   const removeText =
     removedItems.length === 1 ? one(removedItems[0]).remove : many(removedItems.length).remove
-  if (addedItems.length > 0 && removedItems.length > 0) return `${who} ${addText} and ${removeText}`
-  if (addedItems.length > 0) return `${who} ${addText}`
-  return `${who} ${removeText}`
+  if (addedItems.length > 0 && removedItems.length > 0)
+    return t('tasks:activitySummary.and', { who, addText, removeText })
+  if (addedItems.length > 0) return t('tasks:activitySummary.actorDid', { who, change: addText })
+  return t('tasks:activitySummary.actorDid', { who, change: removeText })
 }
 
 function changeSummary(
@@ -113,50 +134,86 @@ function changeSummary(
   const { from, to } = record
   switch (record.field) {
     case 'created':
-      if (record.metadata?.draftId)
-        return `${who} created the task from a ${BRAND.aiName} suggestion`
+      if (record.metadata?.draftId) return t('tasks:activitySummary.createdTaskSuggestion', { who })
       if (record.metadata?.template)
-        return `${who} created the task from template ${quoted(record.metadata.template)}`
-      return `${who} created the task`
+        return t('tasks:activitySummary.createdTaskTemplate', {
+          who,
+          quoted: quoted(record.metadata.template)
+        })
+      return t('tasks:activitySummary.createdTask', { who })
     case 'title':
-      return `${who} renamed the task from ${quoted(String(from ?? ''))} to ${quoted(String(to ?? ''))}`
+      return t('tasks:activitySummary.renamedTask', {
+        who,
+        quoted: quoted(String(from ?? '')),
+        quoted2: quoted(String(to ?? ''))
+      })
     case 'description':
-      return `${who} edited the description`
+      return t('tasks:activitySummary.editedDescription', { who })
     case 'priority':
-      return `${who} changed the priority from ${taskPriorityLabel(from as PlanningPriority)} to ${taskPriorityLabel(to as PlanningPriority)}`
+      return t('tasks:activitySummary.changedPriority', {
+        who,
+        taskPriorityLabel: taskPriorityLabel(from as PlanningPriority),
+        taskPriorityLabel2: taskPriorityLabel(to as PlanningPriority)
+      })
     case 'assignee': {
       const before = textOrNull(from)
       const after = textOrNull(to)
-      if (!after) return `${who} unassigned ${context.personName(before ?? '')}`
-      if (!before) return `${who} assigned the task to ${context.personName(after)}`
-      return `${who} reassigned the task from ${context.personName(before)} to ${context.personName(after)}`
+      if (!after)
+        return t('tasks:activitySummary.unassigned', {
+          who,
+          personName: context.personName(before ?? '')
+        })
+      if (!before)
+        return t('tasks:activitySummary.assignedTask', {
+          who,
+          personName: context.personName(after)
+        })
+      return t('tasks:activitySummary.reassignedTask', {
+        who,
+        personName: context.personName(before),
+        personName2: context.personName(after)
+      })
     }
     case 'startDate':
-      return dateChange(who, 'start date', from, to)
+      return dateChange(who, 'startDate', from, to)
     case 'dueDate':
-      return dateChange(who, 'due date', from, to)
+      return dateChange(who, 'dueDate', from, to)
     case 'estimate': {
-      if (typeof to !== 'number') return `${who} removed the estimate`
-      if (typeof from !== 'number') return `${who} set the estimate to ${to}`
-      return `${who} changed the estimate from ${from} to ${to}`
+      if (typeof to !== 'number') return t('tasks:activitySummary.removedEstimate', { who })
+      if (typeof from !== 'number') return t('tasks:activitySummary.setEstimate', { who, to })
+      return t('tasks:activitySummary.changedEstimate', { who, from, to })
     }
     case 'milestone': {
       const before = textOrNull(from)
       const after = textOrNull(to)
       if (!after)
-        return `${who} took the task out of ${quoted(context.milestoneName(before ?? ''))}`
-      if (!before) return `${who} added the task to ${quoted(context.milestoneName(after))}`
-      return `${who} moved the task from ${quoted(context.milestoneName(before))} to ${quoted(context.milestoneName(after))}`
+        return t('tasks:activitySummary.tookTaskOut', {
+          who,
+          quoted: quoted(context.milestoneName(before ?? ''))
+        })
+      if (!before)
+        return t('tasks:activitySummary.addedTask', {
+          who,
+          quoted: quoted(context.milestoneName(after))
+        })
+      return t('tasks:activitySummary.movedTask', {
+        who,
+        quoted: quoted(context.milestoneName(before)),
+        quoted2: quoted(context.milestoneName(after))
+      })
     }
     case 'labels':
       return listChange(
         who,
         added(from, to),
         removed(from, to),
-        (label) => ({ add: `added the label ${label}`, remove: `removed the label ${label}` }),
+        (label) => ({
+          add: t('tasks:activitySummary.addedLabel', { label }),
+          remove: t('tasks:activitySummary.removedLabel', { label })
+        }),
         (count) => ({
-          add: `added ${plural(count, 'label')}`,
-          remove: `removed ${plural(count, 'label')}`
+          add: t('tasks:activitySummary.addedLabels', { count }),
+          remove: t('tasks:activitySummary.removedLabels', { count })
         })
       )
     case 'dependencies':
@@ -165,12 +222,16 @@ function changeSummary(
         added(from, to),
         removed(from, to),
         (id) => ({
-          add: `made the task wait for ${quoted(context.workItemTitle(id))}`,
-          remove: `stopped the task waiting for ${quoted(context.workItemTitle(id))}`
+          add: t('tasks:activitySummary.madeTaskWait', {
+            quoted: quoted(context.workItemTitle(id))
+          }),
+          remove: t('tasks:activitySummary.stoppedTaskWaiting', {
+            quoted: quoted(context.workItemTitle(id))
+          })
         }),
         (count) => ({
-          add: `added ${plural(count, 'dependency', 'dependencies')}`,
-          remove: `removed ${plural(count, 'dependency', 'dependencies')}`
+          add: t('tasks:activitySummary.addedDependencies', { count }),
+          remove: t('tasks:activitySummary.removedDependencies', { count })
         })
       )
     case 'checklist':
@@ -179,38 +240,50 @@ function changeSummary(
         added(from, to),
         removed(from, to),
         (text) => ({
-          add: `added ${quoted(text)} to the checklist`,
-          remove: `removed ${quoted(text)} from the checklist`
+          add: t('tasks:activitySummary.addedChecklist', { quoted: quoted(text) }),
+          remove: t('tasks:activitySummary.removedChecklist', { quoted: quoted(text) })
         }),
         (count) => ({
-          add: `added ${plural(count, 'checklist item')}`,
-          remove: `removed ${plural(count, 'checklist item')}`
+          add: t('tasks:activitySummary.addedChecklistItems', { count }),
+          remove: t('tasks:activitySummary.removedChecklistItems', { count })
         })
       )
     case 'checklistTick': {
       const value = (to ?? {}) as { text?: unknown; checked?: unknown }
       const text = quoted(String(value.text ?? ''))
-      return value.checked ? `${who} ticked ${text}` : `${who} unticked ${text}`
+      return value.checked
+        ? t('tasks:activitySummary.ticked', { who, text })
+        : t('tasks:activitySummary.unticked', { who, text })
     }
     case 'verification':
-      return `${who} marked the check as ${VERIFICATION_LABELS[to as PlanningVerificationStatus] ?? String(to)}`
+      return t('tasks:activitySummary.markedCheck', {
+        who,
+        status: VERIFICATION_LABELS[to as PlanningVerificationStatus] ?? String(to)
+      })
     case 'archived':
-      return `${who} archived the task`
+      return t('tasks:activitySummary.archivedTask', { who })
     case 'unarchived':
-      return `${who} took the task out of the archive`
+      return t('tasks:activitySummary.tookTaskOutArchive', { who })
     case 'deleted':
-      return `${who} moved the task to the recycle bin`
+      return t('tasks:activitySummary.movedTaskRecycleBin', { who })
     case 'restored':
-      return `${who} restored the task from the recycle bin`
+      return t('tasks:activitySummary.restoredTaskRecycleBin', { who })
     case 'repeat': {
-      if (!to) return `${who} stopped the task repeating`
+      if (!to) return t('tasks:activitySummary.stoppedTaskRepeating', { who })
       const text = describeRecurrence(to as RecurrenceRule)
-      return `${who} set the task to repeat: ${text[0].toLowerCase()}${text.slice(1)}`
+      // Mid-sentence, so its first letter is lower case.
+      return t('tasks:activitySummary.setTaskRepeat', {
+        who,
+        rule: text.charAt(0).toLocaleLowerCase(currentLanguage()) + text.slice(1)
+      })
     }
     case 'repeated': {
       const next = (to ?? {}) as { title?: unknown; dueDate?: unknown }
       const due = typeof next.dueDate === 'string' ? formatActivityDate(next.dueDate) : ''
-      return `Repeated as ${quoted(String(next.title ?? ''))}, due ${due}`
+      return t('tasks:activitySummary.repeatedDue', {
+        quoted: quoted(String(next.title ?? '')),
+        due
+      })
     }
   }
 }
@@ -218,21 +291,21 @@ function changeSummary(
 function agentSummary(action: AgentActivityAction, who: string): string {
   switch (action) {
     case 'queued':
-      return 'The task was queued for an agent'
+      return t('tasks:activitySummary.taskWasQueuedAgent')
     case 'started':
-      return `${who} started work`
+      return t('tasks:activitySummary.startedWork', { who })
     case 'question-asked':
-      return `${who} asked a question`
+      return t('tasks:activitySummary.askedQuestion', { who })
     case 'question-answered':
-      return `${who} got an answer to its question`
+      return t('tasks:activitySummary.gotAnswerQuestion', { who })
     case 'report-submitted':
-      return `${who} submitted its report`
+      return t('tasks:activitySummary.submittedReport', { who })
     case 'accepted':
-      return `${who}’s changes were accepted`
+      return t('tasks:activitySummary.sChangesWereAccepted', { who })
     case 'discarded':
-      return `${who}’s changes were discarded`
+      return t('tasks:activitySummary.sChangesWereDiscarded', { who })
     case 'rejected':
-      return `${who}’s work was sent back`
+      return t('tasks:activitySummary.sWorkWasSent', { who })
   }
 }
 
@@ -245,14 +318,18 @@ export function summarizeActivity(record: ActivityRecord, context: ActivitySumma
   switch (record.kind) {
     case 'status':
       return record.from === null
-        ? `${who} created the task`
-        : `${who} moved the task from ${taskStatusLabel(record.from)} to ${taskStatusLabel(record.to)}`
+        ? t('tasks:activitySummary.createdTask', { who })
+        : t('tasks:activitySummary.movedTask2', {
+            who,
+            taskStatusLabel: taskStatusLabel(record.from),
+            taskStatusLabel2: taskStatusLabel(record.to)
+          })
     case 'change':
       return changeSummary(record, context)
     case 'comment':
       return record.comment.updatedAt > record.comment.createdAt
-        ? `${who} commented (edited)`
-        : `${who} commented`
+        ? t('tasks:activitySummary.commentedEdited', { who })
+        : t('tasks:activitySummary.commented', { who })
     case 'agent':
       return agentSummary(record.action, who)
   }

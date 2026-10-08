@@ -1,5 +1,6 @@
 import type { ProjectAutoDispatchConfig } from './harness-types'
 import type { EstimateUnit } from './people-types'
+import { t } from '../i18n'
 
 // ─── Project Types ──────────────────────────────────────────────────────────
 
@@ -80,13 +81,13 @@ const HARNESS_COMMIT_RULE_KINDS: HarnessCommitRuleKind[] = [
 
 /** Validates and normalizes rule data before it is persisted or installed in a hook. */
 export function normalizeHarnessCommitRules(value: unknown): HarnessCommitRule[] {
-  if (!Array.isArray(value)) throw new Error('Commit rules must be an array.')
-  if (value.length > 100) throw new Error('A project can have at most 100 commit rules.')
+  if (!Array.isArray(value)) throw new Error(t('errors:projectTypes.commitRulesMustArray'))
+  if (value.length > 100) throw new Error(t('errors:projectTypes.projectCanHaveMost'))
 
   const ids = new Set<string>()
   return value.map((candidate, index) => {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
-      throw new Error(`Commit rule ${index + 1} must be an object.`)
+      throw new Error(t('errors:projectTypes.commitRuleMustObject', { number: index + 1 }))
     }
     const rule = candidate as Record<string, unknown>
     const id = typeof rule.id === 'string' ? rule.id.trim() : ''
@@ -96,31 +97,31 @@ export function normalizeHarnessCommitRules(value: unknown): HarnessCommitRule[]
     const contentPattern =
       typeof rule.contentPattern === 'string' ? rule.contentPattern.trim() : undefined
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id)) {
-      throw new Error(`Commit rule ${index + 1} needs an id using letters, numbers, "_", or "-".`)
+      throw new Error(t('errors:projectTypes.commitRuleNeedsId', { number: index + 1 }))
     }
-    if (ids.has(id)) throw new Error(`Commit rule id "${id}" is duplicated.`)
+    if (ids.has(id)) throw new Error(t('errors:projectTypes.commitRuleIdDuplicated', { id }))
     ids.add(id)
     if (!HARNESS_COMMIT_RULE_KINDS.includes(kind as HarnessCommitRuleKind)) {
-      throw new Error(`Commit rule "${id}" has an unsupported kind.`)
+      throw new Error(t('errors:projectTypes.commitRuleHasUnsupported', { id }))
     }
     if (!pathPattern || pathPattern.length > 250) {
-      throw new Error(`Commit rule "${id}" needs a pathPattern of up to 250 characters.`)
+      throw new Error(t('errors:projectTypes.commitRuleNeedsPathpattern', { id }))
     }
     if (!errorMessage || errorMessage.length > 500) {
-      throw new Error(`Commit rule "${id}" needs an errorMessage of up to 500 characters.`)
+      throw new Error(t('errors:projectTypes.commitRuleNeedsErrormessage', { id }))
     }
     const needsContent = kind === 'forbid-content' || kind === 'require-content'
     if (needsContent && !contentPattern) {
-      throw new Error(`Commit rule "${id}" needs a contentPattern.`)
+      throw new Error(t('errors:projectTypes.commitRuleNeedsContentpattern', { id }))
     }
     if (!needsContent && contentPattern) {
-      throw new Error(`Commit rule "${id}" cannot use contentPattern.`)
+      throw new Error(t('errors:projectTypes.commitRuleCannotUse', { id }))
     }
     if (contentPattern) {
       try {
         new RegExp(contentPattern)
       } catch {
-        throw new Error(`Commit rule "${id}" has an invalid contentPattern regular expression.`)
+        throw new Error(t('errors:projectTypes.commitRuleHasInvalid', { id }))
       }
     }
     return {

@@ -5,34 +5,42 @@ import { CopyDiagnosticsButton } from '../../../components/CopyDiagnosticsButton
 import { useUpdateState } from '../../../hooks/useUpdateState'
 import { Button, Dialog, ErrorText, ProgressBar, Switch, useConfirm } from '../../../ui'
 import { absoluteTimeText } from '../../../ui/date-text'
-import { plural } from '@shared/plural'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { t } from '@shared/i18n'
 
 /** One plain sentence for where updating stands. */
 export function updateStatusText(state: UpdateState | null): string {
-  if (!state) return 'Looking…'
+  if (!state) return t('settings:aboutSection.looking')
   switch (state.status) {
     case 'off':
       return state.reason === 'portable'
-        ? `This is the portable ${BRAND.name}, which does not update itself. Download the new version when you want it.`
-        : 'Updates are off in development builds.'
+        ? t('settings:aboutSection.portableWhichDoesNot')
+        : t('settings:aboutSection.updatesOffDevelopmentBuilds')
     case 'idle':
-      return 'Not checked yet.'
+      return t('settings:aboutSection.notCheckedYet')
     case 'checking':
-      return 'Checking for updates…'
+      return t('settings:aboutSection.checkingUpdates')
     case 'up-to-date':
-      return `${BRAND.name} is up to date. Checked ${absoluteTimeText(state.checkedAt)}.`
+      return t('settings:aboutSection.upDateChecked', {
+        absoluteTimeText: absoluteTimeText(state.checkedAt)
+      })
     case 'available':
-      return `Version ${state.version} is available.`
+      return t('settings:aboutSection.versionAvailable', { version: state.version })
     case 'downloading':
-      return `Downloading version ${state.version}…`
+      return t('settings:aboutSection.downloadingVersion', { version: state.version })
     case 'ready':
       if (state.restartWhenAgentsFinish) {
-        return `Version ${state.version} installs when the agents finish (${plural(state.agentsRunning, 'agent')} working).`
+        return t('settings:aboutSection.versionInstallsWhenAgents', {
+          count: state.agentsRunning,
+          version: state.version
+        })
       }
       return state.agentsRunning > 0
-        ? `Version ${state.version} is ready. ${plural(state.agentsRunning, 'agent')} working: restarting now stops them.`
-        : `Version ${state.version} is ready. Restart to update.`
+        ? t('settings:aboutSection.versionReadyAgentsWorking', {
+            count: state.agentsRunning,
+            version: state.version
+          })
+        : t('settings:aboutSection.versionReadyRestartUpdate', { version: state.version })
     case 'error':
       return state.message
   }
@@ -49,9 +57,9 @@ function UpdatesGroup() {
   const restartNow = async () => {
     if (state?.status === 'ready' && state.agentsRunning > 0) {
       const ok = await confirm({
-        title: 'Restart now?',
-        body: `${plural(state.agentsRunning, 'agent')} working will stop. Their work so far is kept on their branches.`,
-        confirmLabel: 'Restart now',
+        title: t('settings:aboutSection.restartNow2'),
+        body: t('settings:aboutSection.agentsWorkingWillStop', { count: state.agentsRunning }),
+        confirmLabel: t('settings:aboutSection.restartNow'),
         tone: 'danger'
       })
       if (!ok) return
@@ -60,12 +68,12 @@ function UpdatesGroup() {
   }
 
   return (
-    <SettingsGroup title="Updates">
+    <SettingsGroup title={t('settings:aboutSection.updates')}>
       <p className="nexus-settings-text" role="status">
         {updateStatusText(state)}
       </p>
       {state?.status === 'downloading' && (
-        <ProgressBar label="Download" value={state.percent} showLabel />
+        <ProgressBar label={t('settings:aboutSection.download')} value={state.percent} showLabel />
       )}
       {error && <ErrorText>{error}</ErrorText>}
       {!off && (
@@ -76,19 +84,19 @@ function UpdatesGroup() {
                 <Button
                   onClick={() => void run(window.nexusAPI.restartToUpdate('when-agents-finish'))}
                 >
-                  Restart when agents finish
+                  {t('settings:aboutSection.restartWhenAgentsFinish')}
                 </Button>
               )}
               <Button
                 variant={state.agentsRunning > 0 ? 'secondary' : 'primary'}
                 onClick={() => void restartNow()}
               >
-                Restart now
+                {t('settings:aboutSection.restartNow')}
               </Button>
             </>
           ) : state?.status === 'available' ? (
             <Button onClick={() => void run(window.nexusAPI.downloadUpdate())}>
-              Download version {state.version}
+              {t('settings:aboutSection.downloadVersion', { version: state.version })}
             </Button>
           ) : (
             <Button
@@ -96,38 +104,38 @@ function UpdatesGroup() {
               disabled={state?.status === 'checking' || state?.status === 'downloading'}
               onClick={() => void run(window.nexusAPI.checkForUpdates())}
             >
-              Check for updates
+              {t('settings:aboutSection.checkUpdates')}
             </Button>
           )}
         </div>
       )}
       {state && 'notes' in state && state.notes && (
         <details className="nexus-settings-details">
-          <summary>What&apos;s new in {state.version}</summary>
+          <summary>{t('settings:aboutSection.whatsNew', { version: state.version })}</summary>
           <p className="nexus-settings-text nexus-settings-notes">{state.notes}</p>
         </details>
       )}
       {!off && (
         <>
           <Switch
-            label="Check for updates automatically"
-            hint={`${BRAND.name} looks for a new version each time it starts.`}
+            label={t('settings:aboutSection.checkUpdatesAutomatically')}
+            hint={t('settings:aboutSection.looksNewVersionEach')}
             checked={updates.checkAutomatically}
             onChange={(event) =>
               void saveConfig({ updates: { checkAutomatically: event.target.checked } })
             }
           />
           <Switch
-            label="Download updates automatically"
-            hint={`A new version downloads in the background. ${BRAND.name} never restarts without asking.`}
+            label={t('settings:aboutSection.downloadUpdatesAutomatically')}
+            hint={t('settings:aboutSection.newVersionDownloadsBackground')}
             checked={updates.downloadAutomatically}
             onChange={(event) =>
               void saveConfig({ updates: { downloadAutomatically: event.target.checked } })
             }
           />
           <Switch
-            label="Receive beta updates"
-            hint="Try new versions before everyone else. They may have more problems."
+            label={t('settings:aboutSection.receiveBetaUpdates')}
+            hint={t('settings:aboutSection.tryNewVersionsBefore')}
             checked={updates.receiveBeta}
             onChange={(event) =>
               void saveConfig({ updates: { receiveBeta: event.target.checked } })
@@ -152,25 +160,34 @@ function LicencesGroup() {
     if (result.ok) {
       setText(result.value)
       setError(null)
-    } else setError(`The licences could not be read: ${result.error}`)
+    } else setError(t('settings:aboutSection.licencesCouldNotRead', { error: result.error }))
   }
 
   return (
     <SettingsGroup
-      title="Open source licences"
-      description={`${BRAND.name} is built with open source packages. Each is listed with its licence.`}
+      title={t('settings:aboutSection.openSourceLicences')}
+      description={t('settings:aboutSection.builtOpenSourcePackages')}
     >
       <div>
         <Button variant="secondary" onClick={() => void show()}>
-          Open source licences
+          {t('settings:aboutSection.openSourceLicences')}
         </Button>
       </div>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Open source licences" size="lg">
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('settings:aboutSection.openSourceLicences')}
+        size="lg"
+      >
         {error ? (
           <ErrorText>{error}</ErrorText>
         ) : (
-          <pre className="nexus-settings-licences" tabIndex={0} aria-label="Licence texts">
-            {text ?? 'Loading…'}
+          <pre
+            className="nexus-settings-licences"
+            tabIndex={0}
+            aria-label={t('settings:aboutSection.licenceTexts')}
+          >
+            {text ?? t('settings:aboutSection.loading')}
           </pre>
         )}
       </Dialog>
@@ -192,15 +209,11 @@ export function AboutSection() {
       <SettingsGroup title={BRAND.fullName}>
         <dl className="nexus-settings-stats">
           <div className="nexus-settings-stat">
-            <dt>Version</dt>
+            <dt>{t('settings:aboutSection.version')}</dt>
             <dd className="tabular-nums">{version || '…'}</dd>
           </div>
         </dl>
-        <p className="nexus-settings-text">
-          A project manager that keeps your data on this computer: no account, no cloud and no
-          tracking. {BRAND.name} only reads your project folders. It changes one only when you
-          accept an agent&apos;s changes or ask it to create a new project folder.
-        </p>
+        <p className="nexus-settings-text">{t('settings:aboutSection.projectManagerKeepsData')}</p>
       </SettingsGroup>
 
       <UpdatesGroup />
@@ -208,8 +221,8 @@ export function AboutSection() {
       <LicencesGroup />
 
       <SettingsGroup
-        title="Diagnostics"
-        description="Copies versions, counts and the end of the log for a bug report. Your name, keys and tokens are removed, and project names are never included. Nothing is sent anywhere."
+        title={t('settings:aboutSection.diagnostics')}
+        description={t('settings:aboutSection.copiesVersionsCountsEnd')}
       >
         <div>
           <CopyDiagnosticsButton />

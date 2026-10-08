@@ -1,7 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { isTypingTarget } from '../utils/dom'
 
-import { SHORTCUTS, type ShortcutDefinition, type ShortcutId } from '@shared/shortcuts'
+import { t } from '@shared/i18n'
+import {
+  SHORTCUTS,
+  shortcutGroupLabelKey,
+  shortcutLabelKey,
+  type ShortcutDefinition,
+  type ShortcutId
+} from '@shared/shortcuts'
 
 /**
  * The shortcut table's behaviour: lookups and the one keyboard handler. The
@@ -17,6 +24,16 @@ export {
   type ShortcutGroupId,
   type ShortcutId
 } from '@shared/shortcuts'
+
+/** What a shortcut does, in the interface language. */
+export function shortcutLabel(id: string): string {
+  return t(shortcutLabelKey(id))
+}
+
+/** Where a group of shortcuts works, in the interface language. */
+export function shortcutGroupLabel(id: string): string {
+  return t(shortcutGroupLabelKey(id))
+}
 
 export function shortcut(id: ShortcutId): ShortcutDefinition {
   return SHORTCUTS.find((entry) => entry.id === id)!

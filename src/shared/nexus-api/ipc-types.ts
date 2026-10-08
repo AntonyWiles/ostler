@@ -42,6 +42,7 @@ import type {
 } from './import-types'
 import type { ProjectPackage } from '../project-package'
 import type { InitialAppearance } from './appearance-types'
+import type { LocaleInfo } from './locale-types'
 import type {
   CreateLibraryItemInput,
   ImportLibraryFileInput,
@@ -443,6 +444,7 @@ export const IPC_CHANNELS = {
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
   OPEN_EXTERNAL_LINK: 'nexus:open-external-link',
+  GET_LOCALE: 'nexus:get-locale',
   OPEN_CHECKOUT: 'nexus:open-checkout',
   COPY_TEXT: 'nexus:copy-text',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
@@ -497,6 +499,7 @@ export const IPC_CHANNELS = {
   ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
   ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
   ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed',
+  ON_LOCALE_CHANGED: 'nexus:on-locale-changed',
   ON_NAVIGATE: 'nexus:on-navigate',
   ON_APP_COMMAND: 'nexus:on-app-command',
   ON_UPDATE_STATE: 'nexus:on-update-state',
@@ -1228,6 +1231,8 @@ export interface NexusAPI {
   openInExplorer(path: string): Promise<Result<void>>
   /** Opens an http or https link in the browser (a user guide link); anything else is refused. */
   openExternalLink(url: string): Promise<Result<void>>
+  /** The interface language and formatting locale now (P11.1): a reloaded window checks its own. */
+  getLocale(): Promise<Result<LocaleInfo>>
   openCheckout(path: string, mode: 'vscode' | 'other'): Promise<Result<void>>
   copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>
@@ -1346,6 +1351,8 @@ export interface NexusAPI {
   onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
   /** Windows' accent colour (`#RRGGBB`) whenever the user changes it. */
   onWindowsAccentChanged(callback: (color: string | null) => void): () => void
+  /** The interface language or formatting locale changed (P11.1). */
+  onLocaleChanged(callback: (locale: LocaleInfo) => void): () => void
   /** Main asks the window to open something: a clicked notification (P5.6). */
   onNavigate(callback: (request: NavigateRequest) => void): () => void
   /** A command from the application menu, the title bar's menu button or the tray (P8.2). */
@@ -1360,4 +1367,6 @@ export interface NexusAPI {
    * wrong theme. Null if the window was opened without it.
    */
   readonly initialAppearance: Readonly<InitialAppearance> | null
+  /** The language and formatting locale the window opened in (P11.1). */
+  readonly initialLocale: Readonly<LocaleInfo> | null
 }

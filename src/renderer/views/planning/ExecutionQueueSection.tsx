@@ -15,7 +15,6 @@ import {
   HarnessTaskStage
 } from '../project-detail/types'
 import { sessionOwnsTask } from '../../hooks/usePlanningWorkspace'
-import { plural } from '@shared/plural'
 import {
   Badge,
   Button,
@@ -46,12 +45,33 @@ import {
 } from '../../ui/icons'
 import { AgentRunBadge } from './AgentRunBadge'
 import './AgentsView.css'
+import { t } from '@shared/i18n'
 
 const PRIORITY_OPTIONS = [
-  { value: 'critical', label: 'Critical' },
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' }
+  {
+    value: 'critical',
+    get label() {
+      return t('agents:executionQueueSection.critical')
+    }
+  },
+  {
+    value: 'high',
+    get label() {
+      return t('agents:executionQueueSection.high')
+    }
+  },
+  {
+    value: 'medium',
+    get label() {
+      return t('agents:executionQueueSection.medium')
+    }
+  },
+  {
+    value: 'low',
+    get label() {
+      return t('agents:executionQueueSection.low')
+    }
+  }
 ]
 
 interface ExecutionQueueSectionProps {
@@ -151,10 +171,12 @@ export function ExecutionQueueSection({
   const cancelAllQueued = async () => {
     if (runnableHarnessTasks.length === 0) return
     const ok = await confirm({
-      title: `Cancel all ${plural(runnableHarnessTasks.length, 'queued agent run')}?`,
-      body: 'Their history is kept and their tasks go back to Ready, so you can queue each one again later.',
-      confirmLabel: 'Cancel all queued runs',
-      cancelLabel: 'Keep queued',
+      title: t('agents:executionQueueSection.cancelAllQueuedAgent', {
+        count: runnableHarnessTasks.length
+      }),
+      body: t('agents:executionQueueSection.theirHistoryKeptTheir'),
+      confirmLabel: t('agents:executionQueueSection.cancelAllQueuedRuns'),
+      cancelLabel: t('agents:executionQueueSection.keepQueued'),
       tone: 'danger'
     })
     if (!ok) return
@@ -250,28 +272,34 @@ export function ExecutionQueueSection({
 
   const forceRelease = async (task: HarnessTask) => {
     const ok = await confirm({
-      title: `Force release "${task.title}"?`,
-      body: 'Its agent stops owning it and the task can be run again. Use this only if the agent is stuck or gone.',
-      confirmLabel: 'Force release',
+      title: t('agents:executionQueueSection.forceRelease', { taskTitle: task.title }),
+      body: t('agents:executionQueueSection.agentStopsOwningTask'),
+      confirmLabel: t('agents:executionQueueSection.forceRelease2'),
       tone: 'danger'
     })
     if (!ok) return
     void runHarnessAction(() => window.nexusAPI.forceReleaseHarnessTask(id, task.id))
   }
 
-  const slotsFullReason =
-    'Accept or discard the changes in a finished agent workspace before you start another task.'
+  const slotsFullReason = t('agents:executionQueueSection.acceptDiscardChangesFinished')
 
   return (
-    <section className="agents-section agents-queue" aria-label="Agent execution queue">
+    <section
+      className="agents-section agents-queue"
+      aria-label={t('agents:executionQueueSection.agentExecutionQueue')}
+    >
       <header className="agents-section__header">
-        <h3>Queue</h3>
+        <h3>{t('agents:executionQueueSection.queue')}</h3>
         <span className="agents-section__meta">
-          {plural(harnessState.taskQueue.length, 'task')}
+          {t('common:count.task', { count: harnessState.taskQueue.length })}
         </span>
       </header>
 
-      <div className="agents-stats" role="group" aria-label="Agent run status">
+      <div
+        className="agents-stats"
+        role="group"
+        aria-label={t('agents:executionQueueSection.agentRunStatus')}
+      >
         {HARNESS_TASK_FILTERS.map((filter) => (
           <button
             type="button"
@@ -288,36 +316,46 @@ export function ExecutionQueueSection({
 
       <div className="agents-queue__toolbar">
         <SearchField
-          label="Search agent runs"
+          label={t('agents:executionQueueSection.searchAgentRuns')}
           hideLabel
-          placeholder="Search agent runs"
+          placeholder={t('agents:executionQueueSection.searchAgentRuns')}
           value={harnessTaskQuery}
           onChange={(event) => setHarnessTaskQuery(event.target.value)}
           className="agents-queue__search"
         />
         <Select
-          label="Filter agent runs by priority"
+          label={t('agents:executionQueueSection.filterAgentRunsPriority')}
           hideLabel
           size="sm"
           value={harnessTaskPriorityFilter}
           onChange={(event) =>
             setHarnessTaskPriorityFilter(event.target.value as PlanningPriority | 'all')
           }
-          options={[{ value: 'all', label: 'All priorities' }, ...PRIORITY_OPTIONS]}
+          options={[
+            { value: 'all', label: t('agents:executionQueueSection.allPriorities') },
+            ...PRIORITY_OPTIONS
+          ]}
         />
-        <span title="Completed tasks are hidden by default so the queue shows work you can still act on.">
+        <span title={t('agents:executionQueueSection.completedTasksHiddenDefault')}>
           <Checkbox
-            label={`Include completed${completedTaskCount > 0 ? ` (${completedTaskCount})` : ''}`}
+            label={
+              completedTaskCount > 0
+                ? t('agents:executionQueueSection.includeCompleted', { completedTaskCount })
+                : t('agents:executionQueueSection.includeCompleted2')
+            }
             checked={includeCompleted}
             onChange={(event) => setIncludeCompleted(event.target.checked)}
           />
         </span>
         <span className="agents-queue__count">
-          Showing {filteredHarnessTasks.length} of {harnessState.taskQueue.length}
+          {t('agents:executionQueueSection.showing', {
+            filteredHarnessTaskCount: filteredHarnessTasks.length,
+            taskQueueCount: harnessState.taskQueue.length
+          })}
         </span>
         {executionFilter.isFiltered && (
           <Button variant="ghost" size="sm" onClick={executionFilter.clearAll}>
-            Clear filters
+            {t('agents:executionQueueSection.clearFilters')}
           </Button>
         )}
         <span className="agents-queue__spacer" />
@@ -326,14 +364,15 @@ export function ExecutionQueueSection({
           icon={autoDispatchConfig?.enabled ? Play : Pause}
           title={
             autoDispatchConfig?.enabled
-              ? 'Queued tasks run automatically'
-              : "Queued tasks don't run automatically"
+              ? t('agents:executionQueueSection.queuedTasksRunAutomatically')
+              : t('agents:executionQueueSection.queuedTasksDontRun')
           }
         >
-          Run queued tasks automatically:{' '}
           {autoDispatchConfig?.enabled
-            ? `On (up to ${autoDispatchConfig.maxConcurrentEmbeddedSessions} at once)`
-            : 'Off'}
+            ? t('agents:executionQueueSection.autoRunOn', {
+                count: autoDispatchConfig.maxConcurrentEmbeddedSessions
+              })
+            : t('agents:executionQueueSection.autoRunOff')}
         </Badge>
         <Button
           variant="secondary"
@@ -341,22 +380,25 @@ export function ExecutionQueueSection({
           disabled={harnessBusy || runnableHarnessTasks.length < 2}
           onClick={() => void sortHarnessQueueByPriority()}
         >
-          Sort queue by priority
+          {t('agents:executionQueueSection.sortQueuePriority')}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           className="agents-danger-text"
           disabled={harnessBusy || runnableHarnessTasks.length === 0}
-          title="Cancel every queued agent run. Their tasks go back to Ready."
+          title={t('agents:executionQueueSection.cancelEveryQueuedAgent')}
           onClick={() => void cancelAllQueued()}
         >
-          Clear queue
+          {t('agents:executionQueueSection.clearQueue')}
         </Button>
       </div>
 
       {filteredHarnessTasks.length > 0 ? (
-        <ol className="agents-queue__list nexus-execution-task-list" aria-label="Agent run list">
+        <ol
+          className="agents-queue__list nexus-execution-task-list"
+          aria-label={t('agents:executionQueueSection.agentRunList')}
+        >
           {orderedHarnessTasks.map((task) => {
             const stage = getHarnessTaskStage(task)
             const linkedWork = planningWorkItems.find(
@@ -379,17 +421,17 @@ export function ExecutionQueueSection({
             const menuEntries: MenuEntry[] = []
             if (first) {
               menuEntries.push({
-                label: 'Run with the built-in agent',
+                label: t('agents:executionQueueSection.runBuiltAgent'),
                 hint: workspaceSlotsFull
                   ? slotsFullReason
-                  : 'Runs this task with the built-in agent, instead of a connected agent you paste a prompt into.',
+                  : t('agents:executionQueueSection.runsTaskBuiltAgent'),
                 disabled: harnessBusy || workspaceSlotsFull,
                 onSelect: () => void startEmbeddedSession(task.id)
               })
             }
             if (linkedWork && queued) {
               menuEntries.push({
-                label: 'Copy prompt and token',
+                label: t('agents:executionQueueSection.copyPromptToken'),
                 onSelect: () => void copyPlanningTaskHandoff(linkedWork)
               })
             }
@@ -397,13 +439,15 @@ export function ExecutionQueueSection({
               menuEntries.push(
                 {
                   label: task.autoContinue
-                    ? 'Stop handing this on to the same agent'
-                    : 'Hand this on to the same agent',
+                    ? t('agents:executionQueueSection.stopHandingSameAgent')
+                    : t('agents:executionQueueSection.handSameAgent'),
                   icon: Repeat,
                   onSelect: () => void toggleHarnessTaskAutoContinue(task)
                 },
                 {
-                  label: task.hold ? 'Take off hold' : 'Put on hold',
+                  label: task.hold
+                    ? t('agents:executionQueueSection.takeOffHold')
+                    : t('agents:executionQueueSection.putHold'),
                   icon: task.hold ? Play : Pause,
                   onSelect: () =>
                     void runHarnessAction(() =>
@@ -412,7 +456,7 @@ export function ExecutionQueueSection({
                 },
                 { type: 'separator' },
                 {
-                  label: 'Cancel task',
+                  label: t('agents:executionQueueSection.cancelTask'),
                   tone: 'danger',
                   disabled: harnessBusy,
                   onSelect: () => void cancelHarnessTask(task)
@@ -422,12 +466,12 @@ export function ExecutionQueueSection({
             if (running) {
               menuEntries.push({
                 type: 'group',
-                label: 'Emergency',
+                label: t('agents:executionQueueSection.emergency'),
                 items: [
                   {
-                    label: 'Force release',
+                    label: t('agents:executionQueueSection.forceRelease2'),
                     tone: 'danger',
-                    hint: 'Only if the agent is stuck or gone.',
+                    hint: t('agents:executionQueueSection.onlyIfAgentStuck'),
                     disabled: harnessBusy,
                     onSelect: () => void forceRelease(task)
                   }
@@ -463,7 +507,10 @@ export function ExecutionQueueSection({
                 }}
                 onDragEnd={() => setDraggedHarnessTaskId(null)}
               >
-                <span className="agents-run__grip" title="Drag to reorder the queue">
+                <span
+                  className="agents-run__grip"
+                  title={t('agents:executionQueueSection.dragReorderQueue')}
+                >
                   {queued && <Icon icon={GripVertical} />}
                 </span>
 
@@ -473,12 +520,12 @@ export function ExecutionQueueSection({
                     <AgentRunBadge stage={stage} queuePosition={queuePosition} />
                     {task.autoContinue && (
                       <Badge icon={Repeat} tone="neutral">
-                        Auto-continue
+                        {t('agents:executionQueueSection.autoContinue')}
                       </Badge>
                     )}
                     {task.hold && (
                       <Badge icon={Pause} tone="warning">
-                        On hold
+                        {t('agents:executionQueueSection.hold')}
                       </Badge>
                     )}
                     {/* Distinct from a hold: nobody paused this and nobody has
@@ -488,14 +535,17 @@ export function ExecutionQueueSection({
                       <Badge
                         icon={Hourglass}
                         tone="neutral"
-                        title="Queued. It starts on its own once the tasks it depends on are done; you don't need to do anything."
+                        title={t('agents:executionQueueSection.queuedStartsOwnOnce')}
                       >
-                        Waiting on {task.waitingOnDependencies}{' '}
-                        {task.waitingOnDependencies === 1 ? 'dependency' : 'dependencies'}
+                        {t('agents:executionQueueSection.waitingOnDependencies', {
+                          count: task.waitingOnDependencies
+                        })}
                       </Badge>
                     )}
                   </div>
-                  <p className="agents-run__details">{task.details || 'No details were given.'}</p>
+                  <p className="agents-run__details">
+                    {task.details || t('agents:executionQueueSection.noDetailsWereGiven')}
+                  </p>
                   <div className="agents-run__context">
                     {linkedWork ? (
                       <Button
@@ -503,24 +553,42 @@ export function ExecutionQueueSection({
                         size="sm"
                         onClick={() => openPlanningTask(linkedWork)}
                       >
-                        {stage === 'cancelled' ? 'Returned to project planning' : 'Open task'}
-                        {linkedMilestone ? ` · ${linkedMilestone.name}` : ''}
+                        {stage === 'cancelled'
+                          ? t('agents:executionQueueSection.returnedProjectPlanning')
+                          : t('agents:executionQueueSection.openTask')}
+                        {linkedMilestone ? ` · ${linkedMilestone.name}` : null}
                       </Button>
                     ) : (
-                      <span>One-off agent run</span>
+                      <span>{t('agents:executionQueueSection.oneOffAgentRun')}</span>
                     )}
                     {stage === 'starting' && (
-                      <span>{session?.title || 'The agent'} is waiting to connect</span>
+                      <span>
+                        {session?.title
+                          ? t('agents:executionQueueSection.namedWaitingToConnect', {
+                              agent: session.title
+                            })
+                          : t('agents:executionQueueSection.agentWaitingToConnect')}
+                      </span>
                     )}
                     {stage === 'claimed' && (
-                      <span>{session?.title || 'An agent'} is working on this task</span>
+                      <span>
+                        {session?.title
+                          ? t('agents:executionQueueSection.namedWorking', { agent: session.title })
+                          : t('agents:executionQueueSection.agentWorking')}
+                      </span>
                     )}
                     {stage === 'complete' && task.claimedBy && (
-                      <span>Completed by {session?.title || 'an agent'}</span>
+                      <span>
+                        {session?.title
+                          ? t('agents:executionQueueSection.completedByNamed', {
+                              agent: session.title
+                            })
+                          : t('agents:executionQueueSection.completedByAgent')}
+                      </span>
                     )}
                     {queued && queuePosition > 0 && (
                       <span>
-                        {queuePosition} task{queuePosition === 1 ? '' : 's'} ahead
+                        {t('agents:executionQueueSection.tasksAhead', { count: queuePosition })}
                       </span>
                     )}
                   </div>
@@ -528,7 +596,7 @@ export function ExecutionQueueSection({
 
                 <div className="agents-run__priority">
                   <Select
-                    label={`Priority for ${task.title}`}
+                    label={t('agents:executionQueueSection.priority', { taskTitle: task.title })}
                     hideLabel
                     size="sm"
                     value={linkedWork?.priority ?? task.priority}
@@ -538,7 +606,9 @@ export function ExecutionQueueSection({
                     }
                     options={PRIORITY_OPTIONS}
                   />
-                  {linkedWork && stage !== 'cancelled' && <small>Kept in step with its task</small>}
+                  {linkedWork && stage !== 'cancelled' && (
+                    <small>{t('agents:executionQueueSection.keptStepTask')}</small>
+                  )}
                 </div>
 
                 <div className="agents-run__actions">
@@ -546,33 +616,43 @@ export function ExecutionQueueSection({
                     <div
                       className="agents-run__order"
                       role="group"
-                      aria-label={`Order of ${task.title}`}
+                      aria-label={t('agents:executionQueueSection.order', {
+                        taskTitle: task.title
+                      })}
                     >
                       <IconButton
                         size="sm"
                         icon={ArrowUpToLine}
-                        label={`Move ${task.title} to the front of the queue`}
+                        label={t('agents:executionQueueSection.moveFrontQueue', {
+                          taskTitle: task.title
+                        })}
                         disabled={harnessBusy || queuePosition === 0}
                         onClick={() => void moveHarnessTaskToEdge(task.id, 'top')}
                       />
                       <IconButton
                         size="sm"
                         icon={ArrowUp}
-                        label={`Move ${task.title} earlier`}
+                        label={t('agents:executionQueueSection.moveEarlier', {
+                          taskTitle: task.title
+                        })}
                         disabled={harnessBusy || queuePosition === 0}
                         onClick={() => void nudgeHarnessTask(task.id, -1)}
                       />
                       <IconButton
                         size="sm"
                         icon={ArrowDown}
-                        label={`Move ${task.title} later`}
+                        label={t('agents:executionQueueSection.moveLater', {
+                          taskTitle: task.title
+                        })}
                         disabled={harnessBusy || last}
                         onClick={() => void nudgeHarnessTask(task.id, 1)}
                       />
                       <IconButton
                         size="sm"
                         icon={ArrowDownToLine}
-                        label={`Move ${task.title} to the back of the queue`}
+                        label={t('agents:executionQueueSection.moveBackQueue', {
+                          taskTitle: task.title
+                        })}
                         disabled={harnessBusy || last}
                         onClick={() => void moveHarnessTaskToEdge(task.id, 'bottom')}
                       />
@@ -587,11 +667,11 @@ export function ExecutionQueueSection({
                       title={
                         workspaceSlotsFull
                           ? slotsFullReason
-                          : 'Starts a connected agent run for this task.'
+                          : t('agents:executionQueueSection.startsConnectedAgentRun')
                       }
                       onClick={() => void startSandboxedSession()}
                     >
-                      Start this task
+                      {t('agents:executionQueueSection.startTask')}
                     </Button>
                   )}
                   {stage === 'starting' && session && (
@@ -600,7 +680,7 @@ export function ExecutionQueueSection({
                       size="sm"
                       onClick={() => void resumeSessionPrompt(session)}
                     >
-                      Show prompt again
+                      {t('agents:executionQueueSection.showPromptAgain')}
                     </Button>
                   )}
                   {/* Reviewing a finished run was the only way in; the reader
@@ -610,10 +690,12 @@ export function ExecutionQueueSection({
                       variant={running ? 'secondary' : 'ghost'}
                       size="sm"
                       icon={Eye}
-                      title="Open the live transcript: every message, tool call and command from this agent."
+                      title={t('agents:executionQueueSection.openLiveTranscriptEvery')}
                       onClick={() => openSessionTranscript(session.id)}
                     >
-                      {running ? 'Watch live' : 'View transcript'}
+                      {running
+                        ? t('agents:executionQueueSection.watchLive')
+                        : t('agents:executionQueueSection.viewTranscript')}
                     </Button>
                   )}
                   {stage === 'complete' && session?.workspace && openSessionReview && (
@@ -622,12 +704,14 @@ export function ExecutionQueueSection({
                       size="sm"
                       onClick={() => openSessionReview(session.id)}
                     >
-                      Review changes
+                      {t('agents:executionQueueSection.reviewChanges')}
                     </Button>
                   )}
                   {menuEntries.length > 0 && (
                     <Menu
-                      label={`More actions for ${task.title}`}
+                      label={t('agents:executionQueueSection.moreActions', {
+                        taskTitle: task.title
+                      })}
                       items={menuEntries}
                       placement="bottom-end"
                     />
@@ -643,46 +727,44 @@ export function ExecutionQueueSection({
           headingLevel={3}
           title={
             harnessState.taskQueue.length === 0
-              ? 'The agent queue is empty'
+              ? t('agents:executionQueueSection.agentQueueEmpty')
               : hideCompleted && completedTaskCount === harnessState.taskQueue.length
-                ? 'Nothing left to run'
-                : 'No agent runs match your filters'
+                ? t('agents:executionQueueSection.nothingLeftRun')
+                : t('agents:executionQueueSection.noAgentRunsMatch')
           }
           description={
             harnessState.taskQueue.length === 0
-              ? 'Queue a Ready task from the Board, or add a one-off agent run below.'
+              ? t('agents:executionQueueSection.queueReadyTaskBoard')
               : hideCompleted && completedTaskCount === harnessState.taskQueue.length
                 ? // Otherwise "nothing matches your filters" reads as a bug when
                   // the user set no filters and the queue is simply all done.
-                  `${plural(completedTaskCount, 'completed agent run')} ` +
-                  `${completedTaskCount === 1 ? 'is' : 'are'} hidden; ` +
-                  'tick "Include completed" to see them.'
+                  t('agents:executionQueueSection.completedRunsHidden', {
+                    count: completedTaskCount
+                  })
                 : undefined
           }
         />
       )}
 
       <details className="agents-disclosure">
-        <summary>Queue a one-off agent run</summary>
-        <p>
-          For unplanned work only. Create and prioritise project work as tasks on the board instead.
-        </p>
+        <summary>{t('agents:executionQueueSection.queueOneOffAgent')}</summary>
+        <p>{t('agents:executionQueueSection.unplannedWorkOnlyCreate')}</p>
         <div className="agents-form">
           <TextField
-            label="Agent run title"
+            label={t('agents:executionQueueSection.agentRunTitle')}
             value={taskTitle}
             onChange={(event) => setTaskTitle(event.target.value)}
-            placeholder="What should the agent do?"
+            placeholder={t('agents:executionQueueSection.whatShouldAgentDo')}
           />
           <TextArea
-            label="Agent run details"
+            label={t('agents:executionQueueSection.agentRunDetails')}
             rows={2}
             value={taskDetails}
             onChange={(event) => setTaskDetails(event.target.value)}
-            placeholder="Scope, constraints, and expected result"
+            placeholder={t('agents:executionQueueSection.scopeConstraintsExpectedResult')}
           />
           <Select
-            label="Agent run priority"
+            label={t('agents:executionQueueSection.agentRunPriority')}
             value={taskPriority}
             onChange={(event) => setTaskPriority(event.target.value as PlanningPriority)}
             options={PRIORITY_OPTIONS}
@@ -701,7 +783,7 @@ export function ExecutionQueueSection({
               }
             }}
           >
-            Add to queue
+            {t('agents:executionQueueSection.addQueue')}
           </Button>
         </div>
       </details>

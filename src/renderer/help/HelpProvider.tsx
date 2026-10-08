@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BRAND } from '@shared/brand'
 import { useShortcuts } from '../navigation/shortcuts'
 import { helpPath, settingsPath } from '../navigation/paths'
 import { useToast } from '../ui'
 import { ShortcutOverlay } from '../components/help/ShortcutOverlay'
 import { WhatsNewDialog } from './WhatsNewDialog'
 import { whatsNew } from './guide'
+import { t } from '@shared/i18n'
 
 /** The Help menu's actions, shared by the sidebar, the command palette and `?`. */
 export interface HelpApi {
@@ -60,10 +60,14 @@ export function HelpProvider({ children }: { children: ReactNode }) {
     toast(
       result.ok
         ? {
-            title: 'Diagnostics copied',
-            body: 'Versions, counts and the end of the log, with names, keys and tokens removed.'
+            title: t('help:helpProvider.diagnosticsCopied'),
+            body: t('help:helpProvider.versionsCountsEndLog')
           }
-        : { title: "Couldn't copy diagnostics", body: result.error, tone: 'danger' }
+        : {
+            title: t('help:helpProvider.couldntCopyDiagnostics'),
+            body: result.error,
+            tone: 'danger'
+          }
     )
   }, [toast])
 
@@ -72,10 +76,10 @@ export function HelpProvider({ children }: { children: ReactNode }) {
     toast(
       result.ok
         ? {
-            title: 'Diagnostics copied',
-            body: `The ${BRAND.name} issue page is open in your browser, and diagnostics are on your clipboard: paste them into the report only if you want to.`
+            title: t('help:helpProvider.diagnosticsCopied'),
+            body: t('help:helpProvider.issuePageOpenBrowser')
           }
-        : { title: "Couldn't open the issue page", body: result.error, tone: 'danger' }
+        : { title: t('help:helpProvider.couldntOpenIssuePage'), body: result.error, tone: 'danger' }
     )
   }, [toast])
 

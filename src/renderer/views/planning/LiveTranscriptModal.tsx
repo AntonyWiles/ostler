@@ -15,6 +15,8 @@ import { ChevronRight, Icon, RefreshCw } from '../../ui/icons'
 import { transcriptEntryKind, TRANSCRIPT_KIND_LABEL } from './transcript-entry'
 import './LiveTranscriptModal.css'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
+import { t } from '@shared/i18n'
+import { formatNumber, formatTime } from '@shared/format'
 
 export interface LiveTranscriptModalProps {
   projectId: string
@@ -77,7 +79,11 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
       }
     } catch (err) {
       if (requestedSessionId !== shownSessionId.current) return
-      setError(err instanceof Error ? err.message : "Couldn't load the transcript. Try again.")
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('agents:liveTranscriptModal.couldntLoadTranscriptTry')
+      )
     } finally {
       fetchInFlight.current = false
       if (requestedSessionId === shownSessionId.current) setLoading(false)
@@ -116,24 +122,33 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
       size="lg"
       onClose={onClose}
       className="transcript"
-      title={isEmbedded ? 'Live agent transcript' : 'Agent transcript'}
+      title={
+        isEmbedded
+          ? t('agents:liveTranscriptModal.liveAgentTranscript')
+          : t('agents:liveTranscriptModal.agentTranscript')
+      }
       description={
         <span className="transcript__heading">
           <ProvenanceBadge
             provenance={session.provenance ?? 'external'}
             embeddedRuntime={runtime}
           />
-          {session.status !== 'done' && <Badge tone="success">Live</Badge>}
+          {session.status !== 'done' && (
+            <Badge tone="success">{t('agents:liveTranscriptModal.live')}</Badge>
+          )}
           {!(sessions && sessions.length > 1 && onSelectSession) && <span>{session.title}</span>}
         </span>
       }
       footer={
         <>
           <span className="transcript__count">
-            Showing {filteredEntries.length} of {entries.length} entries
+            {t('agents:liveTranscriptModal.showingEntries', {
+              filteredEntrieCount: filteredEntries.length,
+              entrieCount: entries.length
+            })}
           </span>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            {t('agents:liveTranscriptModal.close')}
           </Button>
         </>
       }
@@ -141,13 +156,15 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
       <div className="transcript__body">
         {sessions && sessions.length > 1 && onSelectSession && (
           <Select
-            label="Agent run"
+            label={t('agents:liveTranscriptModal.agentRun')}
             size="sm"
             value={session.id}
             onChange={(event) => onSelectSession(event.target.value)}
             options={sessions.map((candidate) => ({
               value: candidate.id,
-              label: `${candidate.title}${candidate.blocked ? ' (waiting on you)' : ''}`
+              label: candidate.blocked
+                ? t('agents:agentsTab.sessionWaitingOnYou', { title: candidate.title })
+                : candidate.title
             }))}
           />
         )}
@@ -155,58 +172,63 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
         {runtime && (
           <dl className="transcript__stats">
             <div>
-              <dt>Port</dt>
+              <dt>{t('agents:liveTranscriptModal.port')}</dt>
               <dd>{runtime.processPort}</dd>
             </div>
             <div>
-              <dt>Tool calls</dt>
+              <dt>{t('agents:liveTranscriptModal.toolCalls')}</dt>
               <dd>{runtime.toolCallCount ?? 0}</dd>
             </div>
             {runtime.maxToolCallsPerMinute && (
               <div>
-                <dt>Rate</dt>
+                <dt>{t('agents:liveTranscriptModal.rate')}</dt>
                 <dd>
-                  {runtime.toolCallsInLastMinute ?? 0} / {runtime.maxToolCallsPerMinute} per minute
+                  {t('agents:liveTranscriptModal.ratePerMinute', {
+                    count: runtime.toolCallsInLastMinute ?? 0,
+                    limit: runtime.maxToolCallsPerMinute
+                  })}
                 </dd>
               </div>
             )}
             <div>
-              <dt>Turns</dt>
+              <dt>{t('agents:liveTranscriptModal.turns')}</dt>
               <dd>{runtime.turnCount ?? 0}</dd>
             </div>
             {runtime.usage?.totalTokens && (
               <div>
-                <dt>Tokens</dt>
-                <dd>{runtime.usage.totalTokens.toLocaleString()}</dd>
+                <dt>{t('agents:liveTranscriptModal.tokens')}</dt>
+                <dd>{formatNumber(runtime.usage.totalTokens)}</dd>
               </div>
             )}
-            {runtime.stoppedForReview && <Badge tone="warning">Stopped for review</Badge>}
+            {runtime.stoppedForReview && (
+              <Badge tone="warning">{t('agents:liveTranscriptModal.stoppedReview')}</Badge>
+            )}
           </dl>
         )}
 
         <div className="transcript__toolbar">
           <SegmentedControl
-            label="Show"
+            label={t('agents:liveTranscriptModal.show')}
             size="sm"
             value={filterRole}
             onChange={setFilterRole}
             options={[
-              { value: 'all', label: 'All' },
-              { value: 'user', label: 'User' },
-              { value: 'assistant', label: 'Assistant' },
-              { value: 'tool', label: 'Tool' },
-              { value: 'system', label: 'System' }
+              { value: 'all', label: t('agents:liveTranscriptModal.all') },
+              { value: 'user', label: t('agents:liveTranscriptModal.user') },
+              { value: 'assistant', label: t('agents:liveTranscriptModal.assistant') },
+              { value: 'tool', label: t('agents:liveTranscriptModal.tool') },
+              { value: 'system', label: t('agents:liveTranscriptModal.system') }
             ]}
           />
           <span className="transcript__spacer" />
           <Checkbox
-            label="Auto-scroll"
+            label={t('agents:liveTranscriptModal.autoScroll')}
             checked={autoScroll}
             onChange={(e) => (e.target.checked ? followFeed() : setAutoScroll(false))}
           />
           {session.status !== 'done' && (
             <Checkbox
-              label="Live stream"
+              label={t('agents:liveTranscriptModal.liveStream')}
               checked={liveStreaming}
               onChange={(e) => setLiveStreaming(e.target.checked)}
             />
@@ -215,10 +237,10 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
             variant="ghost"
             size="sm"
             icon={RefreshCw}
-            title="Refresh transcript"
+            title={t('agents:liveTranscriptModal.refreshTranscript')}
             onClick={() => void fetchTranscript()}
           >
-            Refresh
+            {t('agents:liveTranscriptModal.refresh')}
           </Button>
         </div>
 
@@ -229,12 +251,14 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
           onScroll={onFeedScroll}
           className="transcript__feed"
           role="log"
-          aria-label="Transcript"
+          aria-label={t('agents:liveTranscriptModal.transcript')}
         >
           {loading && entries.length === 0 ? (
             <Skeleton lines={4} />
           ) : filteredEntries.length === 0 ? (
-            <p className="transcript__empty">No transcript activity recorded yet.</p>
+            <p className="transcript__empty">
+              {t('agents:liveTranscriptModal.noTranscriptActivityRecorded')}
+            </p>
           ) : (
             filteredEntries.map((entry, index) => (
               <TranscriptEntry key={`${entry.timestamp}-${index}`} entry={entry} />
@@ -254,7 +278,7 @@ const NEWLINE = '\n'
 
 function TranscriptEntry({ entry }: { entry: SessionTranscriptEntry }) {
   const kind = transcriptEntryKind(entry)
-  const time = new Date(entry.timestamp).toLocaleTimeString()
+  const time = formatTime(new Date(entry.timestamp), { timeStyle: 'medium' })
   if (kind === 'tool-call' || kind === 'tool-result') {
     const [firstLine, ...rest] = entry.content.split(NEWLINE)
     const body = (

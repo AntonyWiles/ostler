@@ -1,5 +1,4 @@
 import React from 'react'
-import { plural } from '@shared/plural'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { NextTaskReviewItem } from '../project-detail/types'
@@ -7,6 +6,7 @@ import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { AiByline, AiWarnings } from '../../components/AiByline'
 import { Button, Dialog, InlineAlert, Select, TextArea, TextField } from '../../ui'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 interface AINextTasksModalProps {
   nextTasksDraft: AINextTasksDraft
@@ -23,7 +23,9 @@ interface AINextTasksModalProps {
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
-  label: taskPriorityLabel(priority)
+  get label() {
+    return taskPriorityLabel(priority)
+  }
 }))
 
 /** Review Nexus AI's next five tasks; approving creates tasks and never queues an agent. */
@@ -43,7 +45,7 @@ export function AINextTasksModal({
   const missingTitle = nextTaskReviews.some((item) => item.included && !item.title.trim())
   const evidence = nextTasksDraft.evidenceSummary
   const milestoneOptions = [
-    { value: '', label: 'No milestone' },
+    { value: '', label: t('ai:aINextTasksModal.noMilestone') },
     ...planningMilestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
   ]
 
@@ -54,26 +56,28 @@ export function AINextTasksModal({
       onClose={closeNextTasksDraft}
       canDismiss={!nextTasksBusy}
       closeOnBackdrop={false}
-      title="Review the suggested tasks"
-      description="Edit, keep or reject each one. Adding them creates tasks only; nothing is queued for an agent."
+      title={t('ai:aINextTasksModal.reviewSuggestedTasks')}
+      description={t('ai:aINextTasksModal.editKeepRejectEach')}
       footer={
         <>
           <Button onClick={closeNextTasksDraft} disabled={nextTasksBusy}>
-            Cancel
+            {t('ai:aINextTasksModal.cancel')}
           </Button>
           <Button variant="ai" disabled={nextTasksBusy} onClick={() => void generateNextTasks()}>
-            Suggest again
+            {t('ai:aINextTasksModal.suggestAgain')}
           </Button>
           <Button
             variant="primary"
             loading={nextTasksBusy}
             disabled={included === 0 || missingTitle}
             disabledReason={
-              included === 0 ? 'Keep at least one task' : 'Every kept task needs a title'
+              included === 0
+                ? t('ai:aINextTasksModal.keepLeastOneTask')
+                : t('ai:aINextTasksModal.everyKeptTaskNeeds')
             }
             onClick={() => void approveNextTasks()}
           >
-            {`Add ${plural(included, 'task')}`}
+            {t('ai:aINextTasksModal.addTasks', { count: included })}
           </Button>
         </>
       }
@@ -82,18 +86,25 @@ export function AINextTasksModal({
         <AiByline model={nextTasksDraft.model} at={nextTasksDraft.generatedAt} />
         {nextTasksDraft.summary && <p>{nextTasksDraft.summary}</p>}
         <p className="dialog-muted">
-          Read {plural(evidence.goals, 'goal')}, {plural(evidence.milestones, 'milestone')},{' '}
-          {plural(evidence.workItems, 'task')}, {plural(evidence.watchEvents, 'file event')},{' '}
-          {plural(evidence.gitCommits, 'commit')} and{' '}
-          {plural(evidence.harnessEvents, 'agent event')} from the last{' '}
-          {plural(evidence.windowDays, 'day')}.
+          {t('ai:aINextTasksModal.readLast', {
+            goalCount: evidence.goals,
+            milestoneCount: evidence.milestones,
+            taskCount: evidence.workItems,
+            fileEventCount: evidence.watchEvents,
+            commitCount: evidence.gitCommits,
+            agentEventCount: evidence.harnessEvents,
+            dayCount: evidence.windowDays
+          })}
         </p>
         <AiWarnings warnings={nextTasksDraft.warnings} assumptions={nextTasksDraft.assumptions} />
         {nextTasksError && <InlineAlert tone="danger">{nextTasksError}</InlineAlert>}
 
         <div className="suggestion__head">
           <p className="dialog-muted">
-            {included} of {nextTaskReviews.length} kept
+            {t('ai:aINextTasksModal.kept', {
+              included,
+              nextTaskReviewCount: nextTaskReviews.length
+            })}
           </p>
           <div>
             <Button
@@ -106,7 +117,7 @@ export function AINextTasksModal({
                 )
               }
             >
-              Reject all
+              {t('ai:aINextTasksModal.rejectAll')}
             </Button>
             <Button
               size="sm"
@@ -118,7 +129,7 @@ export function AINextTasksModal({
                 )
               }
             >
-              Keep all
+              {t('ai:aINextTasksModal.keepAll')}
             </Button>
           </div>
         </div>
@@ -131,11 +142,15 @@ export function AINextTasksModal({
               <li
                 key={review.suggestionIndex}
                 className={`suggestion${review.included ? '' : ' is-excluded'}`}
-                aria-label={`Suggested task ${review.suggestionIndex + 1}`}
+                aria-label={t('ai:aINextTasksModal.suggestedTask', {
+                  number: review.suggestionIndex + 1
+                })}
               >
                 <div className="suggestion__head">
                   <p className="dialog-muted">
-                    {review.included ? 'Kept' : 'Rejected'}
+                    {review.included
+                      ? t('ai:aINextTasksModal.kept2')
+                      : t('ai:aINextTasksModal.rejected')}
                     {source.rationale ? `: ${source.rationale}` : ''}
                   </p>
                   <Button
@@ -145,11 +160,13 @@ export function AINextTasksModal({
                       updateNextTaskReview(review.suggestionIndex, { included: !review.included })
                     }
                   >
-                    {review.included ? 'Reject' : 'Keep'}
+                    {review.included
+                      ? t('ai:aINextTasksModal.reject')
+                      : t('ai:aINextTasksModal.keep')}
                   </Button>
                 </div>
                 <TextField
-                  label="Task title"
+                  label={t('ai:aINextTasksModal.taskTitle')}
                   value={review.title}
                   disabled={locked}
                   onChange={(event) =>
@@ -158,7 +175,7 @@ export function AINextTasksModal({
                 />
                 <div className="dialog-form__row">
                   <Select
-                    label="Priority"
+                    label={t('ai:aINextTasksModal.priority')}
                     value={review.priority}
                     disabled={locked}
                     options={PRIORITY_OPTIONS}
@@ -169,12 +186,12 @@ export function AINextTasksModal({
                     }
                   />
                   <Select
-                    label="Initial status"
+                    label={t('ai:aINextTasksModal.initialStatus')}
                     value={review.status}
                     disabled={locked}
                     options={[
-                      { value: 'backlog', label: 'Backlog' },
-                      { value: 'ready', label: 'Ready' }
+                      { value: 'backlog', label: t('ai:aINextTasksModal.backlog') },
+                      { value: 'ready', label: t('ai:aINextTasksModal.ready') }
                     ]}
                     onChange={(event) =>
                       updateNextTaskReview(review.suggestionIndex, {
@@ -183,7 +200,7 @@ export function AINextTasksModal({
                     }
                   />
                   <Select
-                    label="Milestone"
+                    label={t('ai:aINextTasksModal.milestone')}
                     value={review.milestoneId}
                     disabled={locked}
                     options={milestoneOptions}
@@ -195,7 +212,7 @@ export function AINextTasksModal({
                   />
                 </div>
                 <TextArea
-                  label="Description"
+                  label={t('ai:aINextTasksModal.description')}
                   rows={4}
                   value={review.description}
                   disabled={locked}
@@ -206,8 +223,8 @@ export function AINextTasksModal({
                   }
                 />
                 <TextArea
-                  label="Checklist"
-                  hint="One observable condition per line."
+                  label={t('ai:aINextTasksModal.checklist')}
+                  hint={t('ai:aINextTasksModal.oneObservableConditionPer')}
                   rows={3}
                   value={review.acceptanceCriteria}
                   disabled={locked}
@@ -228,7 +245,7 @@ export function AINextTasksModal({
                 />
                 {source.evidence.length > 0 && (
                   <details className="dialog-disclosure">
-                    <summary>Why Nexus AI suggested this</summary>
+                    <summary>{t('ai:aINextTasksModal.whyNexusAiSuggested')}</summary>
                     <ul className="dialog-list">
                       {source.evidence.map((item) => (
                         <li key={item}>{item}</li>

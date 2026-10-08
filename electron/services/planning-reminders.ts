@@ -7,6 +7,7 @@ import type {
   ReminderKind
 } from '@shared/nexus-api'
 import { dueReminderInstants } from '@shared/reminder-settings'
+import { t } from '@shared/i18n'
 
 interface ReminderRow {
   id: string
@@ -71,12 +72,13 @@ export class PlanningReminders {
 
   addCustom(item: PlanningWorkItem, remindAt: number, now: number): PlanningReminder {
     if (!Number.isFinite(remindAt) || !Number.isInteger(remindAt)) {
-      throw new Error('A reminder needs a time')
+      throw new Error(t('errors:planningReminders.reminderNeedsTime'))
     }
-    if (remindAt <= now) throw new Error('Choose a time in the future')
-    if (remindAt > now + MAX_AHEAD_MS) throw new Error('Choose a time within ten years')
+    if (remindAt <= now) throw new Error(t('errors:planningReminders.chooseTimeFuture'))
+    if (remindAt > now + MAX_AHEAD_MS)
+      throw new Error(t('errors:planningReminders.chooseTimeWithinTen'))
     if (item.status === 'done' || item.archivedAt || item.deletedAt) {
-      throw new Error('A finished, archived or deleted task cannot have reminders')
+      throw new Error(t('errors:planningReminders.finishedArchivedDeletedTask'))
     }
     return this.insert(item, remindAt, 'custom')
   }

@@ -13,6 +13,7 @@ import { Check, ChevronDown, Icon, Plus } from './icons'
 import { useAnchoredLayer } from './overlay/layer'
 import { cx } from './cx'
 import './Combobox.css'
+import { t } from '@shared/i18n'
 
 export interface ComboboxOption {
   value: string
@@ -62,10 +63,10 @@ export function Combobox({
   value,
   onChange,
   onCreate,
-  createLabel = (text) => `Create “${text}”`,
+  createLabel = (text) => t('common:combobox.create', { text }),
   placeholder,
   disabled,
-  emptyText = 'No matches',
+  emptyText = t('common:combobox.noMatches'),
   id
 }: ComboboxProps) {
   const ids = useFieldIds(id, { hint, error })

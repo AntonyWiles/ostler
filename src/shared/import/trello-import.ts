@@ -20,6 +20,7 @@ import {
   type ImportPlan,
   type ImportTaskDraft
 } from './import-plan'
+import { t } from '../i18n'
 
 /**
  * Trello import (P6.1) from a board's JSON export (Menu › Print, export and
@@ -137,19 +138,18 @@ export function isTrelloBoard(json: unknown): boolean {
 
 /** Reads a board export, keeping only what the import uses. Throws on anything else. */
 export function readTrelloBoard(json: unknown): TrelloBoard {
-  if (!isTrelloBoard(json))
-    throw new Error('This is not a Trello board export: it has no lists and cards')
+  if (!isTrelloBoard(json)) throw new Error(t('data:trelloImport.notTrelloBoardExport'))
   const root = object(json)
   const cards = array(root.cards)
   if (cards.length > MAX_IMPORT_ROWS)
     throw new Error(
-      `The board has ${cards.length} cards; an import may hold at most ${MAX_IMPORT_ROWS}`
+      t('data:trelloImport.boardHasCardsImport', { cardCount: cards.length, MAX_IMPORT_ROWS })
     )
   return {
-    name: string(root.name).trim() || 'Trello board',
+    name: string(root.name).trim() || t('data:trelloImport.trelloBoard'),
     lists: array(root.lists).map((list, index) => ({
       id: string(list.id),
-      name: string(list.name).trim() || 'Untitled list',
+      name: string(list.name).trim() || t('data:trelloImport.untitledList'),
       closed: list.closed === true,
       pos: number(list.pos, index)
     })),
@@ -249,11 +249,14 @@ export function analyzeTrello(
     const errors: ImportRowIssue[] = []
     const warnings: ImportRowIssue[] = []
     let title = card.name.replace(/\s+/g, ' ').trim()
-    if (!title) errors.push({ field: 'title', message: 'The card has no name' })
+    if (!title) errors.push({ field: 'title', message: t('data:trelloImport.cardHasNoName') })
     let cut: boolean
     ;[title, cut] = clip(title, LIMITS.title)
     if (cut)
-      warnings.push({ field: 'title', message: `The name is cut to ${LIMITS.title} characters` })
+      warnings.push({
+        field: 'title',
+        message: t('data:trelloImport.nameCutCharacters', { LIMITSTitle: LIMITS.title })
+      })
 
     const links = card.attachments.map((attachment) =>
       attachment.name === attachment.url
@@ -267,7 +270,9 @@ export function analyzeTrello(
     if (cut)
       warnings.push({
         field: 'description',
-        message: `The description is cut to ${LIMITS.description} characters`
+        message: t('data:trelloImport.descriptionCutCharacters', {
+          description: LIMITS.description
+        })
       })
 
     let labels: string[] = []
@@ -280,7 +285,10 @@ export function analyzeTrello(
       if (color && !labelColors.has(name)) labelColors.set(name, color)
     }
     if (labels.length > LIMITS.labels) {
-      warnings.push({ field: 'labels', message: `Only the first ${LIMITS.labels} labels are kept` })
+      warnings.push({
+        field: 'labels',
+        message: t('data:trelloImport.onlyFirstLabelsKept', { labels: LIMITS.labels })
+      })
       labels = labels.slice(0, LIMITS.labels)
     }
 
@@ -291,7 +299,7 @@ export function analyzeTrello(
     if (members.length > 1)
       warnings.push({
         field: 'assignee',
-        message: `A task has one assignee, so only ${members[0]} is assigned`
+        message: t('data:trelloImport.taskHasOneAssignee', { members: members[0] })
       })
 
     const checklist: ImportChecklistItem[] = []
@@ -305,7 +313,7 @@ export function analyzeTrello(
     if (checklist.length > LIMITS.checklist) {
       warnings.push({
         field: 'checklist',
-        message: `Only the first ${LIMITS.checklist} checklist items are kept`
+        message: t('data:trelloImport.onlyFirstChecklistItems', { checklist: LIMITS.checklist })
       })
       checklist.length = LIMITS.checklist
     }
@@ -326,7 +334,10 @@ export function analyzeTrello(
         labels: labels.join(', '),
         assignee: members[0] ?? '',
         due: dueDate ?? '',
-        checklist: checklist.length > 0 ? `${checklist.length} items` : ''
+        checklist:
+          checklist.length > 0
+            ? t('data:trelloImport.items', { checklistCount: checklist.length })
+            : ''
       },
       errors,
       warnings

@@ -28,6 +28,7 @@ import {
   type ImportPlan,
   type ImportTaskDraft
 } from './import-plan'
+import { t } from '../i18n'
 
 /**
  * CSV import (P6.1): decoding, delimiter detection, parsing (papaparse),
@@ -51,17 +52,39 @@ export const CSV_FIELDS: readonly CsvField[] = [
 ]
 
 export const CSV_FIELD_LABELS: Record<CsvField, string> = {
-  title: 'Title',
-  description: 'Description',
-  status: 'Status',
-  priority: 'Priority',
-  assignee: 'Assignee',
-  labels: 'Labels',
-  start: 'Start',
-  due: 'Due',
-  estimate: 'Estimate',
-  milestone: 'Milestone',
-  checklist: 'Checklist'
+  get title() {
+    return t('data:csvImport.title')
+  },
+  get description() {
+    return t('data:csvImport.description')
+  },
+  get status() {
+    return t('data:csvImport.status')
+  },
+  get priority() {
+    return t('data:csvImport.priority')
+  },
+  get assignee() {
+    return t('data:csvImport.assignee')
+  },
+  get labels() {
+    return t('data:csvImport.labels')
+  },
+  get start() {
+    return t('data:csvImport.start')
+  },
+  get due() {
+    return t('data:csvImport.due')
+  },
+  get estimate() {
+    return t('data:csvImport.estimate')
+  },
+  get milestone() {
+    return t('data:csvImport.milestone')
+  },
+  get checklist() {
+    return t('data:csvImport.checklist')
+  }
 }
 
 export const CSV_DELIMITERS: readonly CsvDelimiter[] = [',', ';', '\t']
@@ -340,12 +363,17 @@ export function analyzeCsv(
       ? options.delimiter
       : detectDelimiter(file.text)
   const table = parseCsv(cleanImportedText(file.text), delimiter)
-  if (table.length === 0) throw new Error('The file is empty')
-  const headers = table[0].map((header, index) => header.trim() || `Column ${index + 1}`)
+  if (table.length === 0) throw new Error(t('data:csvImport.fileEmpty'))
+  const headers = table[0].map(
+    (header, index) => header.trim() || t('data:csvImport.column', { number: index + 1 })
+  )
   const body = table.slice(1)
   if (body.length > MAX_IMPORT_ROWS)
     throw new Error(
-      `The file has ${body.length.toLocaleString('en')} rows; an import may hold at most ${MAX_IMPORT_ROWS.toLocaleString('en')}`
+      t('data:csvImport.fileHasRowsImport', {
+        localeString: body.length.toLocaleString('en'),
+        localeString2: MAX_IMPORT_ROWS.toLocaleString('en')
+      })
     )
 
   const guessed = guessColumns(headers)
@@ -400,15 +428,20 @@ export function analyzeCsv(
     const warn = (field: CsvField | null, message: string) => warnings.push({ field, message })
 
     let title = cell('title').replace(/\s+/g, ' ').trim()
-    if (columns.title === null) errors.push({ field: 'title', message: 'No column is the title' })
-    else if (!title) errors.push({ field: 'title', message: 'The title is empty' })
+    if (columns.title === null)
+      errors.push({ field: 'title', message: t('data:csvImport.noColumnTitle') })
+    else if (!title) errors.push({ field: 'title', message: t('data:csvImport.titleEmpty') })
     let cut: boolean
     ;[title, cut] = clip(title, LIMITS.title)
-    if (cut) warn('title', `The title is cut to ${LIMITS.title} characters`)
+    if (cut) warn('title', t('data:csvImport.titleCutCharacters', { LIMITSTitle: LIMITS.title }))
 
     let description = cell('description').trim()
     ;[description, cut] = clip(description, LIMITS.description)
-    if (cut) warn('description', `The description is cut to ${LIMITS.description} characters`)
+    if (cut)
+      warn(
+        'description',
+        t('data:csvImport.descriptionCutCharacters', { description: LIMITS.description })
+      )
 
     const statusText = cell('status').trim()
     const priorityText = cell('priority').trim()
@@ -419,13 +452,20 @@ export function analyzeCsv(
           .flatMap((column) => splitList(raw[column] ?? '', /[;,]/))
           .map((label) => {
             const [text, longer] = clip(label, LIMITS.label)
-            if (longer) warn('labels', `A label is cut to ${LIMITS.label} characters`)
+            if (longer)
+              warn('labels', t('data:csvImport.labelCutCharacters', { LIMITSLabel: LIMITS.label }))
             return text
           })
       )
     ]
     if (labels.length > LIMITS.labels) {
-      warn('labels', `Only the first ${LIMITS.labels} of ${labels.length} labels are kept`)
+      warn(
+        'labels',
+        t('data:csvImport.onlyFirstLabelsKept', {
+          labels: LIMITS.labels,
+          labelCount: labels.length
+        })
+      )
       labels = labels.slice(0, LIMITS.labels)
     }
 
@@ -433,28 +473,28 @@ export function analyzeCsv(
       const text = cell(field).trim()
       if (!text) return null
       const parsed = parseImportDate(text, dateFormat)
-      if (!parsed) warn(field, `“${text}” is not a date in the chosen format, so it is left empty`)
+      if (!parsed) warn(field, t('data:csvImport.notDateChosenFormat', { text }))
       return parsed
     }
     let startDate = date('start')
     const dueDate = date('due')
     if (startDate && dueDate && startDate > dueDate) {
-      warn('start', 'The start is after the due date, so it is left empty')
+      warn('start', t('data:csvImport.startAfterDueDate'))
       startDate = null
     }
 
     let estimate: number | null = null
     const estimateValue = parseEstimate(cell('estimate'))
     if (estimateValue === 'invalid')
-      warn('estimate', `“${cell('estimate').trim()}” is not a number, so it is left empty`)
+      warn('estimate', t('data:csvImport.notNumberSoLeft', { trim: cell('estimate').trim() }))
     else if (estimateValue !== null && (estimateValue < 0 || estimateValue > LIMITS.estimate))
-      warn('estimate', `The estimate must be from 0 to ${LIMITS.estimate}, so it is left empty`)
+      warn('estimate', t('data:csvImport.estimateMust0So', { estimate: LIMITS.estimate }))
     else estimate = estimateValue
 
     let assigneeName: string | null = cell('assignee').trim() || null
     if (assigneeName && /[;,]/.test(assigneeName)) {
       const [first] = splitList(assigneeName, /[;,]/)
-      warn('assignee', `A task has one assignee, so only ${first} is assigned`)
+      warn('assignee', t('data:csvImport.taskHasOneAssignee', { first }))
       assigneeName = first ?? null
     }
     if (assigneeName) [assigneeName] = clip(assigneeName, LIMITS.name)
@@ -470,7 +510,10 @@ export function analyzeCsv(
         checklist.push({ text, checked: ticked })
     }
     if (checklist.length > LIMITS.checklist) {
-      warn('checklist', `Only the first ${LIMITS.checklist} checklist items are kept`)
+      warn(
+        'checklist',
+        t('data:csvImport.onlyFirstChecklistItems', { checklist: LIMITS.checklist })
+      )
       checklist.length = LIMITS.checklist
     }
 

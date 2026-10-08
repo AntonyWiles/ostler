@@ -7,6 +7,9 @@
  * compared as text.
  */
 
+import { dateTimeFormat, formatShortDate } from './format'
+import { t } from './i18n'
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /** `YYYY-MM-DD` for a local date. */
@@ -98,4 +101,43 @@ export function isoWeekday(value: string): number {
 /** Today's date where the user is, as `YYYY-MM-DD`. */
 export function todayIsoDate(now: Date = new Date()): string {
   return toIsoDate(now)
+}
+
+/**
+ * A calendar date in the active locale (P11.1): "8 Oct 2026" by default. The
+ * day is built from its parts in local time, so it never shifts. Returns
+ * `value` unchanged when it is not a real day.
+ */
+export function formatIsoDate(
+  value: string,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }
+): string {
+  const date = parseIsoDate(value)
+  return date ? dateTimeFormat(options).format(date) : value
+}
+
+/** A calendar date without the year when it is this year: "8 Oct", or "8 Oct 2025". */
+export function formatIsoDateShort(value: string, today: Date = new Date()): string {
+  const date = parseIsoDate(value)
+  if (!date) return value
+  return formatShortDate(date, today)
+}
+
+/**
+ * A date relative to today in words: "Today", "Tomorrow", "In 3 days",
+ * "Overdue by 2 days" (for due dates) or "2 days ago". Empty beyond a week
+ * ahead, where the date itself says enough.
+ */
+export function relativeDateText(
+  value: string,
+  { today = new Date(), due = true }: { today?: Date; due?: boolean } = {}
+): string {
+  const days = daysFromToday(value, today)
+  if (days === null) return ''
+  if (days === 0) return t('common:date.today')
+  if (days === 1) return t('common:date.tomorrow')
+  if (days === -1 && !due) return t('common:date.yesterday')
+  if (days < 0) return t(due ? 'common:date.overdueBy' : 'common:date.daysAgo', { count: -days })
+  if (days <= 7) return t('common:date.inDays', { count: days })
+  return ''
 }

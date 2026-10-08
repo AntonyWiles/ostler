@@ -1,5 +1,6 @@
-import { compareIsoDates, isoDaysBetween, parseIsoDate, shiftIsoDate } from '@shared/dates'
+import { compareIsoDates, formatIsoDate, isoDaysBetween, shiftIsoDate } from '@shared/dates'
 import { isWeekend, localeWeekStart, startOfWeek, type Weekday } from './calendar-layout'
+import { t } from '@shared/i18n'
 
 /**
  * The timeline's arithmetic (TimelineGrid, P5.5): how wide a day is at each
@@ -87,7 +88,7 @@ export interface TimelineTick {
 }
 
 function format(date: string, options: Intl.DateTimeFormatOptions): string {
-  return parseIsoDate(date)?.toLocaleDateString(undefined, options) ?? date
+  return formatIsoDate(date, options)
 }
 
 /** Cuts `start`..`end` into pieces beginning where `next` says, each kept within the range. */
@@ -147,7 +148,9 @@ export function timelineTicks(
       (date) => shiftIsoDate(date, 7),
       (date) => ({
         label: format(date, { day: 'numeric' }),
-        title: `Week of ${format(date, { day: 'numeric', month: 'long', year: 'numeric' })}`
+        title: t('common:timelineScale.week', {
+          format: format(date, { day: 'numeric', month: 'long', year: 'numeric' })
+        })
       })
     )
     return { major: months, minor: weeks }

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import { useFeatures } from '../navigation/features'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'
 import './StatusBar.css'
+import { t } from '@shared/i18n'
 
 /**
  * The app's footer: background activity only (information-architecture.md,
@@ -50,9 +50,9 @@ export function StatusBar() {
       if (result.ok) {
         setHalted(true)
         const sessions = result.value.stoppedSessions ?? 0
-        setStopNotice(`Stopped all AI requests and ${plural(sessions, 'agent run')}.`)
+        setStopNotice(t('navigation:statusBar.stoppedAllAiRequests', { count: sessions }))
       } else {
-        setStopNotice(`Couldn't stop all AI: ${result.error}. Try again.`)
+        setStopNotice(t('navigation:statusBar.couldnTStopAll', { error: result.error }))
       }
     } finally {
       setStopping(false)
@@ -65,7 +65,7 @@ export function StatusBar() {
       setHalted(result.value.halted)
       setStopNotice(null)
     } else {
-      setStopNotice(`Could not resume: ${result.error}`)
+      setStopNotice(t('navigation:statusBar.couldNotResume', { error: result.error }))
     }
   }
 
@@ -77,13 +77,13 @@ export function StatusBar() {
         {features.agents && activity.running > 0 && (
           <span className="statusbar-item">
             <Icon icon={Bot} />
-            {activity.running} agent{activity.running === 1 ? '' : 's'} running
+            {t('navigation:statusBar.agentsRunning', { count: activity.running })}
           </span>
         )}
         {activeRequests > 0 && (
           <span className="statusbar-item">
             <Icon icon={Sparkles} />
-            AI busy
+            {t('navigation:statusBar.aiBusy')}
           </span>
         )}
       </div>
@@ -98,10 +98,10 @@ export function StatusBar() {
             type="button"
             className="statusbar-stop statusbar-stop--halted"
             onClick={() => void resumeAi()}
-            title="AI is stopped: no agent runs start automatically. Click to resume."
+            title={t('navigation:statusBar.aiStoppedNoAgent')}
           >
             <Icon icon={OctagonX} />
-            AI stopped · Resume
+            {t('navigation:statusBar.aiStoppedResume')}
           </button>
         ) : (
           showStop && (
@@ -110,10 +110,10 @@ export function StatusBar() {
               className="statusbar-stop"
               disabled={stopping}
               onClick={() => void emergencyStop()}
-              title="Cancel every AI request, stop all running agents, and hold queued tasks until you resume"
+              title={t('navigation:statusBar.cancelEveryAiRequest')}
             >
               <Icon icon={OctagonX} className="statusbar-stop-sign" />
-              {stopping ? 'Stopping…' : 'Stop all AI'}
+              {stopping ? t('navigation:statusBar.stopping') : t('navigation:statusBar.stopAllAi')}
             </button>
           )
         )}

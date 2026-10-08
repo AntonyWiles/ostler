@@ -3,6 +3,7 @@ import type { LibraryItem } from '@shared/nexus-api'
 import { KIND_LABEL } from '../views/project-detail/library/libraryUi'
 import { Badge, Button } from '../ui'
 import './LibraryAttachPicker.css'
+import { t } from '@shared/i18n'
 
 interface LibraryAttachPickerProps {
   /** Every library item of the project; the picker offers only the AI-visible ones. */
@@ -25,7 +26,7 @@ export function LibraryAttachPicker({
   onToggle,
   onClose,
   includeHumanOnly = false,
-  label = 'Attach from Library'
+  label = t('library:libraryAttachPicker.attachLibrary')
 }: LibraryAttachPickerProps) {
   const [query, setQuery] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -73,17 +74,17 @@ export function LibraryAttachPicker({
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.preventDefault()
         }}
-        placeholder="Search the library…"
-        aria-label="Search the library"
+        placeholder={t('library:libraryAttachPicker.searchLibrary')}
+        aria-label={t('library:libraryAttachPicker.searchLibrary2')}
       />
       <ul>
         {offered.length === 0 && (
           <li className="nexus-library-attach-empty">
             {items.length === 0
-              ? 'The library is empty.'
+              ? t('library:libraryAttachPicker.libraryEmpty')
               : includeHumanOnly
-                ? 'No library items match.'
-                : 'No items Nexus AI can read match. Human-only items cannot be attached.'}
+                ? t('library:libraryAttachPicker.noLibraryItemsMatch')
+                : t('library:libraryAttachPicker.noItemsNexusAi')}
           </li>
         )}
         {offered.map((item) => {
@@ -94,7 +95,9 @@ export function LibraryAttachPicker({
                 <input type="checkbox" checked={checked} onChange={() => onToggle(item)} />
                 <span className="nexus-library-attach-kind">{KIND_LABEL[item.kind]}</span>
                 <span className="nexus-library-attach-title">{item.title}</span>
-                {item.aiAccess === 'human-only' && <Badge tone="warning">Not read by AI</Badge>}
+                {item.aiAccess === 'human-only' && (
+                  <Badge tone="warning">{t('library:libraryAttachPicker.notReadAi')}</Badge>
+                )}
                 {item.summary && (
                   <span className="nexus-library-attach-summary">{item.summary}</span>
                 )}
@@ -105,7 +108,7 @@ export function LibraryAttachPicker({
       </ul>
       <div className="nexus-library-attach-footer">
         <Button size="sm" onClick={onClose}>
-          Done
+          {t('library:libraryAttachPicker.done')}
         </Button>
       </div>
     </div>

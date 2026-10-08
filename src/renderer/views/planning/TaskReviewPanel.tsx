@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { PlanningWorkItem, TaskReview } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { taskPriorityLabel } from '@shared/task-labels'
 import { AiByline } from '../../components/AiByline'
 import { Button, Checkbox, Dialog, InlineAlert, PriorityIcon, Skeleton, TextArea } from '../../ui'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 interface TaskReviewPanelProps {
   task: PlanningWorkItem
@@ -189,7 +189,7 @@ export function TaskReviewPanel({
         onClose={onClose}
         canDismiss={!busy}
         title={task.title}
-        description={`${BRAND.aiName}'s review of how this task went and what it affects.`}
+        description={t('tasks:taskReviewPanel.sReviewHowTask')}
         footer={
           <>
             <Button
@@ -198,10 +198,12 @@ export function TaskReviewPanel({
               disabled={busy}
               onClick={() => void runReview()}
             >
-              {latest ? 'Review again' : 'Review with AI'}
+              {latest
+                ? t('tasks:taskReviewPanel.reviewAgain')
+                : t('tasks:taskReviewPanel.reviewAi')}
             </Button>
             <Button variant="primary" onClick={onClose} disabled={busy}>
-              Close
+              {t('tasks:taskReviewPanel.close')}
             </Button>
           </>
         }
@@ -212,14 +214,13 @@ export function TaskReviewPanel({
           {loading ? (
             <Skeleton lines={3} />
           ) : !latest ? (
-            <p className="dialog-muted">
-              No review yet. {BRAND.aiName} can look at what happened while this task was worked and
-              what it affects downstream.
-            </p>
+            <p className="dialog-muted">{t('tasks:taskReviewPanel.noReviewYetCan')}</p>
           ) : (
             <>
-              <AiByline verb="Reviewed" at={latest.generatedAt} />
-              <p className="dialog-muted">Status: {REVIEW_STATUS[latest.status]}</p>
+              <AiByline verb="reviewed" at={latest.generatedAt} />
+              <p className="dialog-muted">
+                {t('tasks:taskReviewPanel.status', { status: REVIEW_STATUS[latest.status] })}
+              </p>
               {latest.error ? (
                 <InlineAlert tone="danger">{latest.error}</InlineAlert>
               ) : (
@@ -228,12 +229,14 @@ export function TaskReviewPanel({
 
                   {proposal && (
                     <section className="dialog-section">
-                      <h3 className="dialog-section__title">Proposed task</h3>
+                      <h3 className="dialog-section__title">
+                        {t('tasks:taskReviewPanel.proposedTask')}
+                      </h3>
                       {proposalBlock}
                       {latest.status === 'open' && !createdWorkItemId && (
                         <div>
                           <Button disabled={busy} onClick={() => setConfirmingAccept(true)}>
-                            Accept proposal…
+                            {t('tasks:taskReviewPanel.acceptProposal')}
                           </Button>
                         </div>
                       )}
@@ -243,29 +246,29 @@ export function TaskReviewPanel({
                           <InlineAlert
                             tone="success"
                             action={{
-                              label: 'Open it',
+                              label: t('tasks:taskReviewPanel.open'),
                               onClick: () => onOpenWorkItem(latest.createdWorkItemId!)
                             }}
                           >
-                            Accepted: a new task was created.
+                            {t('tasks:taskReviewPanel.acceptedNewTaskWas')}
                           </InlineAlert>
                         )}
                       {createdWorkItemId && (
                         <InlineAlert
                           tone="success"
                           action={{
-                            label: 'Open it',
+                            label: t('tasks:taskReviewPanel.open'),
                             onClick: () => onOpenWorkItem(createdWorkItemId)
                           }}
                         >
-                          Created a new task from this proposal.{' '}
+                          {t('tasks:taskReviewPanel.createdNewTaskProposal')}{' '}
                           <Button
                             size="sm"
                             variant="ghost"
                             disabled={busy}
                             onClick={() => void undoCreate()}
                           >
-                            Undo (move it to the recycle bin)
+                            {t('tasks:taskReviewPanel.undoMoveRecycleBin')}
                           </Button>
                         </InlineAlert>
                       )}
@@ -274,7 +277,9 @@ export function TaskReviewPanel({
 
                   {latest.downstreamEffects.length > 0 && (
                     <section className="dialog-section">
-                      <h3 className="dialog-section__title">Downstream effects</h3>
+                      <h3 className="dialog-section__title">
+                        {t('tasks:taskReviewPanel.downstreamEffects')}
+                      </h3>
                       <ul className="dialog-list">
                         {latest.downstreamEffects.map((effect) => {
                           const known = planningWorkItems.some(
@@ -302,15 +307,15 @@ export function TaskReviewPanel({
                   )}
 
                   <TextArea
-                    label="Comment"
-                    hint="Notes for later. Saving one doesn't change the review's status."
+                    label={t('tasks:taskReviewPanel.comment')}
+                    hint={t('tasks:taskReviewPanel.notesLaterSavingOne')}
                     rows={2}
                     value={comment}
                     onChange={(event) => setComment(event.target.value)}
                   />
                   <div className="dialog-actions">
                     <Button size="sm" disabled={busy} onClick={() => void saveComment()}>
-                      Save comment
+                      {t('tasks:taskReviewPanel.saveComment')}
                     </Button>
                     {latest.status === 'open' && (
                       <Button
@@ -319,16 +324,18 @@ export function TaskReviewPanel({
                         disabled={busy}
                         onClick={() => void dismiss()}
                       >
-                        Dismiss review
+                        {t('tasks:taskReviewPanel.dismissReview')}
                       </Button>
                     )}
                   </div>
 
                   {latest.status === 'open' && !createdWorkItemId && (
                     <section className="dialog-section">
-                      <h3 className="dialog-section__title">Fix it with a new task</h3>
+                      <h3 className="dialog-section__title">
+                        {t('tasks:taskReviewPanel.fixNewTask')}
+                      </h3>
                       <Checkbox
-                        label="Include my notes in the new task"
+                        label={t('tasks:taskReviewPanel.includeMyNotesNew')}
                         checked={includeNotesInResolution}
                         onChange={(event) => setIncludeNotesInResolution(event.target.checked)}
                       />
@@ -339,7 +346,7 @@ export function TaskReviewPanel({
                           disabled={busy}
                           onClick={() => void generateResolutionTask()}
                         >
-                          Write and queue a task to resolve this…
+                          {t('tasks:taskReviewPanel.writeQueueTaskResolve')}
                         </Button>
                       </div>
                     </section>
@@ -355,15 +362,15 @@ export function TaskReviewPanel({
         open={confirmingAccept && Boolean(proposal)}
         onClose={() => setConfirmingAccept(false)}
         canDismiss={!busy}
-        title="Create this task?"
-        description="It is created exactly as shown. Nothing happens until you confirm."
+        title={t('tasks:taskReviewPanel.createTask')}
+        description={t('tasks:taskReviewPanel.createdExactlyShownNothing')}
         footer={
           <>
             <Button disabled={busy} onClick={() => setConfirmingAccept(false)}>
-              Cancel
+              {t('tasks:taskReviewPanel.cancel')}
             </Button>
             <Button variant="primary" loading={busy} onClick={() => void confirmAccept()}>
-              Create task
+              {t('tasks:taskReviewPanel.createTask2')}
             </Button>
           </>
         }
@@ -375,7 +382,13 @@ export function TaskReviewPanel({
 }
 
 const REVIEW_STATUS: Record<TaskReview['status'], string> = {
-  open: 'Open',
-  accepted: 'Accepted',
-  dismissed: 'Dismissed'
+  get open() {
+    return t('tasks:taskReviewPanel.reviewStatus.open')
+  },
+  get accepted() {
+    return t('tasks:taskReviewPanel.reviewStatus.accepted')
+  },
+  get dismissed() {
+    return t('tasks:taskReviewPanel.reviewStatus.dismissed')
+  }
 }

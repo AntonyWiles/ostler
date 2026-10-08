@@ -217,7 +217,7 @@ describe('SettingsView', () => {
   it('Data shows the database size and backups', async () => {
     renderSettings('data')
     await heading('Data')
-    expect(await screen.findByText('4 KB')).toBeInTheDocument()
+    expect(await screen.findByText('4 kB')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Backups' })).toBeInTheDocument()
   })
 

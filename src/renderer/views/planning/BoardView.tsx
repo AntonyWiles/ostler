@@ -12,6 +12,8 @@ import { Badge, Button, Dialog, EmptyState, IconButton, NumberField, StatusBadge
 import { ChevronDown, ChevronRight, ListChecks, Plus, SquareKanban } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 /** The column's count, and its WIP limit as "3 / 5" (warning colour when over). */
 function ColumnCount({
@@ -41,11 +43,11 @@ function ColumnCount({
         }}
       >
         <NumberField
-          label={`WIP limit for ${word}`}
+          label={t('tasks:boardView.wipLimit', { word })}
           hideLabel
           autoFocus
           min={1}
-          placeholder="No limit"
+          placeholder={t('tasks:boardView.noLimit')}
           value={draft}
           onChange={setDraft}
           onBlur={() => setEditing(false)}
@@ -67,10 +69,16 @@ function ColumnCount({
       className={`board-column__count${overLimit ? ' is-over' : ''}`}
       title={
         limit === undefined
-          ? 'Set a WIP limit for this column'
-          : `${count} of ${limit}: click to change or clear the limit`
+          ? t('tasks:boardView.setWipLimitColumn')
+          : t('tasks:boardView.clickChangeClearLimit', { count, limit })
       }
-      aria-label={`${count}${limit !== undefined ? ` of ${limit}` : ''} tasks${overLimit ? ', over WIP limit' : ''}; click to edit WIP limit`}
+      aria-label={
+        limit === undefined
+          ? t('tasks:boardView.countEdit', { count })
+          : overLimit
+            ? t('tasks:boardView.countOverLimitEdit', { count, limit })
+            : t('tasks:boardView.countLimitEdit', { count, limit })
+      }
       onClick={() => {
         setDraft(limit ?? null)
         setEditing(true)
@@ -136,14 +144,17 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       id: milestone.id,
       title: milestone.name,
       subtitle:
-        milestone.outcome || (milestone.targetDate ? `Due ${milestone.targetDate}` : undefined),
+        milestone.outcome ||
+        (milestone.targetDate
+          ? t('tasks:boardView.due', { targetDate: milestone.targetDate })
+          : undefined),
       milestoneId: milestone.id,
       items: ws.filteredWorkItems.filter((item) => item.milestoneId === milestone.id)
     })),
     {
       id: 'unassigned',
-      title: 'No milestone',
-      subtitle: 'Tasks not in any milestone',
+      title: t('tasks:boardView.noMilestone'),
+      subtitle: t('tasks:boardView.tasksNotAnyMilestone'),
       milestoneId: null,
       items: ws.filteredWorkItems.filter((item) => !item.milestoneId)
     }
@@ -158,8 +169,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     })),
     {
       id: 'no-goal',
-      title: 'No goal',
-      subtitle: 'Tasks whose milestone has no goal',
+      title: t('tasks:boardView.noGoal'),
+      subtitle: t('tasks:boardView.tasksWhoseMilestoneHas'),
       items: ws.filteredWorkItems.filter((item) => !ws.goalIdForItem(item))
     }
   ]
@@ -167,20 +178,20 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   const originLanes = (): Swimlane[] => [
     {
       id: 'origin-human',
-      title: 'Human-authored',
-      subtitle: 'Created directly by team members',
+      title: t('tasks:boardView.humanAuthored'),
+      subtitle: t('tasks:boardView.createdDirectlyTeamMembers'),
       items: ws.filteredWorkItems.filter((item) => item.origin === 'human')
     },
     {
       id: 'origin-ai-approved',
-      title: 'AI-approved',
-      subtitle: 'Proposed by AI and approved by a person',
+      title: t('tasks:boardView.aiApproved'),
+      subtitle: t('tasks:boardView.proposedAiApprovedPerson'),
       items: ws.filteredWorkItems.filter((item) => item.origin === 'ai-approved')
     },
     {
       id: 'origin-imported',
-      title: 'Imported',
-      subtitle: 'Imported from other tools or by agents',
+      title: t('tasks:boardView.imported'),
+      subtitle: t('tasks:boardView.importedOtherToolsAgents'),
       items: ws.filteredWorkItems.filter((item) => item.origin === 'imported')
     }
   ]
@@ -209,14 +220,14 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       )
       .map((person) => ({
         id: `assignee-${person.id}`,
-        title: person.isMe ? `${person.name} (you)` : person.name,
-        subtitle: person.archivedAt ? 'Archived' : undefined,
+        title: person.isMe ? t('tasks:boardView.you', { personName: person.name }) : person.name,
+        subtitle: person.archivedAt ? t('tasks:boardView.archived') : undefined,
         items: ws.filteredWorkItems.filter((item) => item.assigneeId === person.id)
       })),
     {
       id: 'assignee-none',
-      title: 'Unassigned',
-      subtitle: 'Tasks nobody is doing yet',
+      title: t('tasks:boardView.unassigned'),
+      subtitle: t('tasks:boardView.tasksNobodyDoingYet'),
       items: ws.filteredWorkItems.filter(
         (item) => !item.assigneeId || !people.byId.has(item.assigneeId)
       )
@@ -241,12 +252,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     lane?: Swimlane
   ) => {
     const word = taskStatusLabel(status)
+    // "Ready", or "Ready in Website launch" inside a swimlane.
+    const column = lane
+      ? t('tasks:boardView.columnInLane', { column: word, lane: lane.title })
+      : word
     const laneId = lane?.id ?? null
     const isDropTarget = ws.dragOverStatus === status && ws.dragOverLaneId === laneId
     const insertAt =
       isDropTarget && dragged ? dropIndex(items, dragged, ws.boardSortBy, ws.boardSortDir) : null
     const allSelected = items.length > 0 && items.every((item) => selectedSet.has(item.id))
-    const where = lane ? ` in ${lane.title}` : ''
     const onDragOver = (event: DragEvent<HTMLElement>) => {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
@@ -258,7 +272,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       <section
         key={status}
         className={`board-column nexus-planning-column nexus-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
-        aria-label={`${word}${where}`}
+        aria-label={column}
         onDragOver={onDragOver}
         onDragLeave={(event) => {
           // Leaving for one of the column's own cards is not leaving it.
@@ -293,7 +307,9 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 icon={ListChecks}
                 className={selecting ? 'is-visible' : undefined}
                 label={
-                  allSelected ? `Deselect all in ${word}${where}` : `Select all in ${word}${where}`
+                  allSelected
+                    ? t('tasks:boardView.deselectAll', { column })
+                    : t('tasks:boardView.selectAll', { column })
                 }
                 pressed={allSelected}
                 onClick={() => toggleColumnSelected(items, !allSelected)}
@@ -302,7 +318,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
             <IconButton
               size="sm"
               icon={Plus}
-              label={`New task in ${word}${where}`}
+              label={t('tasks:boardView.newTask', { column })}
               onClick={() =>
                 ws.openWorkItemCreate(
                   status,
@@ -336,7 +352,9 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           />
           {/* Kept while a card is dragged over: removing the node under the
               pointer mid-drag makes Chromium drop the drop. */}
-          {!ws.loading && items.length === 0 && <p className="board-column__empty">No tasks</p>}
+          {!ws.loading && items.length === 0 && (
+            <p className="board-column__empty">{t('tasks:boardView.noTasks')}</p>
+          )}
         </div>
       </section>
     )
@@ -354,11 +372,11 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         <EmptyState
           className="board__empty"
           icon={SquareKanban}
-          title="No tasks yet"
-          description="Tasks are the steps of your project. Each column is a stage: drag a task to the next one as work moves on."
+          title={t('tasks:boardView.noTasksYet')}
+          description={t('tasks:boardView.tasksStepsProjectEach')}
           action={
             <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
-              New task
+              {t('tasks:boardView.newTask2')}
             </Button>
           }
         />
@@ -367,7 +385,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       {ws.boardGroupBy === 'none' ? (
         <div
           className="board__columns nexus-planning-board"
-          aria-label="Planning board"
+          aria-label={t('tasks:boardView.planningBoard')}
           aria-busy={ws.loading}
         >
           {boardColumns.map((column) => renderColumn(column.status, column.items))}
@@ -375,7 +393,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       ) : (
         <div
           className="board__lanes nexus-planning-swimlanes"
-          aria-label="Planning swimlanes"
+          aria-label={t('tasks:boardView.planningSwimlanes')}
           aria-busy={ws.loading}
         >
           {lanes.map((lane) => {
@@ -384,23 +402,25 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
               <section
                 className={`board-lane nexus-planning-swimlane${collapsed ? ' is-collapsed' : ''}`}
                 key={lane.id}
-                aria-label={`Swimlane: ${lane.title}`}
+                aria-label={t('tasks:boardView.swimlane', { laneTitle: lane.title })}
               >
                 <header className="board-lane__header">
                   <IconButton
                     size="sm"
                     icon={collapsed ? ChevronRight : ChevronDown}
                     aria-expanded={!collapsed}
-                    label={collapsed ? `Expand ${lane.title}` : `Collapse ${lane.title}`}
+                    label={
+                      collapsed
+                        ? t('tasks:boardView.expand', { laneTitle: lane.title })
+                        : t('tasks:boardView.collapse', { laneTitle: lane.title })
+                    }
                     onClick={() => ws.toggleLaneCollapsed(lane.id)}
                   />
                   <div className="board-lane__titles">
                     <h3>{lane.title}</h3>
                     {lane.subtitle && <p>{lane.subtitle}</p>}
                   </div>
-                  <Badge>
-                    {lane.items.length} task{lane.items.length === 1 ? '' : 's'}
-                  </Badge>
+                  <Badge>{t('tasks:boardView.tasks', { count: lane.items.length })}</Badge>
                 </header>
                 {!collapsed && (
                   <div className="board-lane__grid">
@@ -428,32 +448,42 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 function MilestoneMoveDialog({ ws }: { ws: PlanningWorkspace }) {
   const move = ws.pendingMilestoneMove
   const milestoneName = (id: string | null) =>
-    id ? (ws.milestoneNames.get(id) ?? 'Milestone') : 'No milestone'
+    id
+      ? (ws.milestoneNames.get(id) ?? t('tasks:boardView.milestone'))
+      : t('tasks:boardView.noMilestone')
   return (
     <Dialog
       open={move !== null}
       onClose={() => ws.cancelMilestoneMove()}
       size="sm"
-      title="Move task to milestone"
+      title={t('tasks:boardView.moveTaskMilestone')}
       footer={
         <>
           <Button variant="secondary" onClick={() => ws.cancelMilestoneMove()}>
-            Cancel
+            {t('tasks:boardView.cancel')}
           </Button>
           <Button variant="primary" onClick={() => void ws.confirmMilestoneMove()}>
-            Move task
+            {t('tasks:boardView.moveTask')}
           </Button>
         </>
       }
     >
       {move && (
         <p>
-          Move <strong>{move.item.title}</strong> from {milestoneName(move.item.milestoneId)} to{' '}
-          {milestoneName(move.targetMilestoneId)}
-          {move.targetStatus !== ws.projectedStatus(move.item) && (
-            <> and set its status to {taskStatusLabel(move.targetStatus)}</>
-          )}
-          ?
+          <Trans
+            i18nKey={
+              move.targetStatus !== ws.projectedStatus(move.item)
+                ? 'tasks:boardView.moveMilestoneAndStatus'
+                : 'tasks:boardView.moveMilestone'
+            }
+            values={{
+              title: move.item.title,
+              from: milestoneName(move.item.milestoneId),
+              to: milestoneName(move.targetMilestoneId),
+              status: taskStatusLabel(move.targetStatus)
+            }}
+            components={{ strong: <strong /> }}
+          />
         </p>
       )}
     </Dialog>

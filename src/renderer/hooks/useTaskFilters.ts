@@ -19,6 +19,7 @@ import { todayIsoDate } from '@shared/dates'
 import { unwrapResult } from '../utils/unwrap-result'
 import { useToast } from '../ui'
 import type { TaskViewSpec } from './task-view-spec'
+import { t } from '@shared/i18n'
 
 /**
  * A task view's state (P5.7): its filter, the search box, Hide done and its
@@ -331,7 +332,7 @@ export function useTaskView<O extends object>(
             ? fromConfig(previous.defaultConfig ?? undefined, specRef.current.normalize)
             : previous.working
       }))
-      toastUndo(`Deleted the view "${deleted.name}"`, async () => {
+      toastUndo(t('tasks:useTaskFilters.deletedView', { deletedName: deleted.name }), async () => {
         replaceView(unwrapResult(await window.nexusAPI.restoreSavedView(deleted)))
       })
     },

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
 import type { GitCommit, GitProjectState } from '@shared/nexus-api'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
 import { DriftOverview } from './DriftOverview'
 import { Button, Card, EmptyState, Section } from '../../ui'
 import { ChevronDown, ChevronRight, GitBranch, Icon } from '../../ui/icons'
+import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
 
 interface FolderOverviewProps {
   id: string
@@ -45,10 +46,10 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
   const isRepo = Boolean(gitState?.isGitRepo)
   const counts = gitState
     ? ([
-        ['Modified', gitState.workingTreeStatus.modified],
-        ['Untracked', gitState.workingTreeStatus.untracked],
-        ['Staged', gitState.workingTreeStatus.staged],
-        ['Conflicted', gitState.workingTreeStatus.conflicted]
+        [t('projects:folderOverview.status.modified'), gitState.workingTreeStatus.modified],
+        [t('projects:folderOverview.status.untracked'), gitState.workingTreeStatus.untracked],
+        [t('projects:folderOverview.status.staged'), gitState.workingTreeStatus.staged],
+        [t('projects:folderOverview.status.conflicted'), gitState.workingTreeStatus.conflicted]
       ] as const)
     : []
 
@@ -57,7 +58,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
       <DriftOverview projectId={id} />
 
       <Section
-        title="Git"
+        title={t('projects:folderOverview.git')}
         actions={
           isRepo ? (
             <Button
@@ -66,7 +67,9 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
               aria-pressed={showBranchGraph}
               onClick={() => setShowBranchGraph((value) => !value)}
             >
-              {showBranchGraph ? 'Hide branch graph' : 'Show branch graph'}
+              {showBranchGraph
+                ? t('projects:folderOverview.hideBranchGraph')
+                : t('projects:folderOverview.showBranchGraph')}
             </Button>
           ) : undefined
         }
@@ -75,7 +78,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
           <Card className="overview-git">
             <p className="overview-git__branch">
               <Icon icon={GitBranch} />
-              {gitState.currentBranch || 'No branch'}
+              {gitState.currentBranch || t('projects:folderOverview.noBranch')}
             </p>
             {showBranchGraph && <BranchGraphView projectId={id} />}
             <dl className="overview-git__counts">
@@ -91,7 +94,9 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
             </dl>
             {recentCommits.length > 0 && (
               <div>
-                <h3 className="overview-summary__label">Recent commits</h3>
+                <h3 className="overview-summary__label">
+                  {t('projects:folderOverview.recentCommits')}
+                </h3>
                 <ul className="overview-commits">
                   {recentCommits.map((commit) => {
                     const open = expandedCommit === commit.hash
@@ -109,15 +114,15 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
                             {commit.message}
                           </span>
                           <span className="overview-muted">
-                            {commit.date
-                              ? formatDistanceToNow(new Date(commit.date), { addSuffix: true })
-                              : ''}
+                            {commit.date ? formatRelativeTime(new Date(commit.date).getTime()) : ''}
                           </span>
                         </button>
                         {open && (
                           <ul className="overview-commit__files">
                             {!commit.changedFiles || commit.changedFiles.length === 0 ? (
-                              <li className="overview-muted">No file list available.</li>
+                              <li className="overview-muted">
+                                {t('projects:folderOverview.noFileListAvailable')}
+                              </li>
                             ) : (
                               commit.changedFiles.map((file) => (
                                 <li key={file}>
@@ -144,8 +149,8 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
           <EmptyState
             headingLevel={3}
             icon={GitBranch}
-            title="No Git repository"
-            description="This folder is not a Git repository, so there is no branch or commit history to show."
+            title={t('projects:folderOverview.noGitRepository')}
+            description={t('projects:folderOverview.folderNotGitRepository')}
           />
         )}
       </Section>

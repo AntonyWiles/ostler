@@ -1,7 +1,6 @@
 import { isAiConfigured } from '@shared/ai-configured'
 import { aiPreset } from '@shared/ai-presets'
-import { AI_PROJECT_REFUSED, projectAiAccess } from '@shared/ai-profile'
-import { BRAND } from '@shared/brand'
+import { aiProjectRefused, projectAiAccess } from '@shared/ai-profile'
 import type {
   AIConnectionDraft,
   AIConnectionTest,
@@ -18,6 +17,7 @@ import {
 } from './ai-provider'
 import { toFriendlyAiError, type AiErrorContext } from './ai-errors'
 import { getRuntimeApiKey } from './runtime-credentials'
+import { t } from '@shared/i18n'
 
 /**
  * The one gate every Nexus AI request passes through (P7.1). Chat, every
@@ -27,13 +27,16 @@ import { getRuntimeApiKey } from './runtime-credentials'
  * - Nexus AI must be set up (`isAiConfigured`: a model, and a key or a keyless
  *   local provider).
  * - A project kept out of AI ("Nexus AI can read this project" off) is refused
- *   with `AI_PROJECT_REFUSED`, before anything is read or sent.
+ *   with `aiProjectRefused()`, before anything is read or sent.
  * - Failures come back as plain advice (`ai-errors.ts`).
  *
  * Built-in coding agents are not Nexus AI and do not come through here.
  */
 
-export const AI_NOT_SET_UP = `${BRAND.aiName} isn't set up. Set it up in Settings › AI.`
+/** What Nexus AI says before it is set up, in the interface language. */
+export function aiNotSetUp(): string {
+  return t('errors:aiNotSetUp')
+}
 
 export interface AiConnection {
   provider: AIProviderInterface
@@ -45,7 +48,7 @@ export interface AiConnection {
 export function assertProjectAiAccess(config: NexusConfig, projectId: string): WatchedProject {
   const project = config.projects.find((candidate) => candidate.id === projectId)
   if (!project) throw new Error('Project not found')
-  if (!projectAiAccess(project)) throw new Error(AI_PROJECT_REFUSED)
+  if (!projectAiAccess(project)) throw new Error(aiProjectRefused())
   return project
 }
 
@@ -67,7 +70,7 @@ export function requireAi(
   const apiKey = getRuntimeApiKey(config)
   const { provider, baseUrl, model } = config.ai
   if (!isAiConfigured({ provider, baseUrl, model, hasApiKey: apiKey.length > 0 })) {
-    throw new Error(AI_NOT_SET_UP)
+    throw new Error(aiNotSetUp())
   }
   return {
     provider: friendlyProvider(
@@ -151,7 +154,7 @@ export function normalizeConnectionDraft(value: unknown): AIConnectionDraft | un
   }
   const baseUrl = text('baseUrl', 2000)
   if (baseUrl && !/^https?:\/\//i.test(baseUrl.trim())) {
-    throw new Error('The address must start with http:// or https://')
+    throw new Error(t('errors:aiAccess.addressMustStartHttp'))
   }
   return {
     presetId,
@@ -181,7 +184,7 @@ export async function testAiConnection(
   draft?: AIConnectionDraft
 ): Promise<AIConnectionTest> {
   const connection = settingsConnection(config, draft)
-  if (!connection.model) throw new Error('Choose a model first.')
+  if (!connection.model) throw new Error(t('errors:aiAccess.chooseModelFirst'))
   const provider = friendlyProvider(
     createProvider(connection.provider, connection.baseUrl, connection.apiKey, connection.model),
     connection
