@@ -21,8 +21,18 @@ import { useHomeFeed } from '../hooks/useHomeFeed'
 import { useProjectActions } from './ProjectActions'
 import { HelpMenu } from './help/HelpMenu'
 import { dropProject, moveProject } from './sidebar-order'
-import { ContextMenu, IconButton, Kbd, Tooltip, VisuallyHidden, useToast } from '../ui'
 import {
+  ContextMenu,
+  IconButton,
+  Kbd,
+  Tooltip,
+  VisuallyHidden,
+  useToast,
+  type MenuEntry
+} from '../ui'
+import {
+  ArrowDown,
+  ArrowUp,
   Hexagon,
   Icon,
   PanelLeftClose,
@@ -263,6 +273,27 @@ function ProjectList({
     void save(moveProject(ids, id, event.key === 'ArrowUp' ? -1 : 1), id)
   }
 
+  // The pointer's way to reorder without dragging (P9.2, WCAG 2.5.7), as
+  // Alt+Up and Alt+Down are the keyboard's.
+  const orderItems = (id: string): MenuEntry[] => {
+    const index = ids.indexOf(id)
+    return [
+      { type: 'separator' },
+      {
+        label: 'Move up',
+        icon: ArrowUp,
+        disabled: index <= 0,
+        onSelect: () => void save(moveProject(ids, id, -1), id)
+      },
+      {
+        label: 'Move down',
+        icon: ArrowDown,
+        disabled: index === -1 || index >= ids.length - 1,
+        onSelect: () => void save(moveProject(ids, id, 1), id)
+      }
+    ]
+  }
+
   const onDrop = (event: DragEvent, targetId: string) => {
     event.preventDefault()
     const draggedId = event.dataTransfer.getData('text/x-nexus-project') || dragging
@@ -296,7 +327,10 @@ function ProjectList({
               }}
               onDrop={(event) => onDrop(event, project.id)}
             >
-              <ContextMenu label={`${project.name} actions`} items={actions.items(project)}>
+              <ContextMenu
+                label={`${project.name} actions`}
+                items={[...actions.items(project), ...orderItems(project.id)]}
+              >
                 <Link
                   ref={(node) => {
                     if (node) linkRefs.current.set(project.id, node)

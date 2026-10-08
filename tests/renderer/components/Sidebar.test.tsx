@@ -89,6 +89,19 @@ describe('Sidebar', () => {
     await waitFor(() => expect(reorderProjects).toHaveBeenCalledWith(['b', 'a', 'c']))
   })
 
+  it('moves a project from its menu, without dragging (WCAG 2.5.7)', async () => {
+    const reorderProjects = vi.fn(async () => ({ ok: true as const, value: projects }))
+    installNexusApi({ reorderProjects })
+    renderSidebar()
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'Gamma' }))
+    expect(screen.getByRole('menuitem', { name: /Move down/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: /Move up/ }))
+    await waitFor(() => expect(reorderProjects).toHaveBeenCalledWith(['a', 'c', 'b']))
+  })
+
   it('puts the order back when saving fails', async () => {
     installNexusApi({ reorderProjects: async () => ({ ok: false, error: 'disk full' }) })
     renderSidebar()

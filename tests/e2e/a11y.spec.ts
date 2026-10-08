@@ -24,8 +24,9 @@ import {
  * without touching this file.
  */
 
-type Mode = 'light' | 'dark' | 'forced'
-const MODES: Mode[] = ['light', 'dark', 'forced']
+/** Light, dark and forced colours, plus Compact, where targets are smallest (WCAG 2.5.8). */
+type Mode = 'light' | 'dark' | 'forced' | 'compact'
+const MODES: Mode[] = ['light', 'dark', 'forced', 'compact']
 
 let target: A11yApp | null = null
 
@@ -35,7 +36,11 @@ test.afterEach(async () => {
 })
 
 async function start(mode: Mode, options: { fresh?: boolean; agents?: boolean } = {}) {
-  target = await launchForAudit({ theme: mode === 'dark' ? 'dark' : 'light', ...options })
+  target = await launchForAudit({
+    theme: mode === 'dark' ? 'dark' : 'light',
+    density: mode === 'compact' ? 'compact' : 'comfortable',
+    ...options
+  })
   if (mode === 'forced') await target.page.emulateMedia({ forcedColors: 'active' })
   return target.page
 }

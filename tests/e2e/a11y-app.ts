@@ -9,6 +9,7 @@ import {
   DEFAULT_CONFIG,
   SAMPLE_TEMPLATE_ID,
   type NexusAPI,
+  type DensitySetting,
   type ThemeSetting
 } from '../../src/shared/nexus-api'
 
@@ -48,6 +49,7 @@ function freePort(): Promise<number> {
 
 export async function launchForAudit(options: {
   theme: ThemeSetting
+  density?: DensitySetting
   /** A new install: the welcome fills the window. */
   fresh?: boolean
   agents?: boolean
@@ -65,6 +67,7 @@ export async function launchForAudit(options: {
         ui: {
           ...DEFAULT_CONFIG.ui,
           theme: options.theme,
+          density: options.density ?? 'comfortable',
           firstRunCompleted: !options.fresh,
           lastSeenVersion: options.fresh ? '' : APP_VERSION
         },
