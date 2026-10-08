@@ -57,6 +57,8 @@ export interface DrawerProps {
   footer?: ReactNode
   /** Header actions beside the close button. */
   actions?: ReactNode
+  /** Header content before the title: a status, a type mark. */
+  headerStart?: ReactNode
   defaultWidth?: number
   canDismiss?: boolean
   closeOnBackdrop?: boolean
@@ -82,6 +84,7 @@ function DrawerLayer({
   children,
   footer,
   actions,
+  headerStart,
   defaultWidth = DRAWER_DEFAULT_WIDTH,
   canDismiss = true,
   closeOnBackdrop = true,
@@ -159,6 +162,7 @@ function DrawerLayer({
             onKeyDown={onPanelKeyDown}
           >
             <header className="ui-drawer__header">
+              {headerStart && <div className="ui-drawer__start">{headerStart}</div>}
               <div className="ui-drawer__titles">
                 <h2 id={titleId} className="ui-drawer__title">
                   {title}

@@ -13,7 +13,7 @@ function setup() {
   const items: MenuEntry[] = [
     { label: 'Edit', onSelect: edit, shortcut: 'E' },
     { label: 'Duplicate', onSelect: duplicate },
-    { label: 'Disabled thing', onSelect: vi.fn(), disabled: true },
+    { label: 'Disabled thing', onSelect: vi.fn(), disabled: true, hint: 'Not now' },
     { type: 'separator' },
     {
       type: 'group',
@@ -107,5 +107,12 @@ describe('Menu', () => {
     const { trigger } = setup()
     fireEvent.keyDown(trigger, { key: 'ArrowUp' })
     expect(focusedName()).toBe('Delete')
+  })
+  it('shows the hint of an item on hover, such as why it is disabled', () => {
+    const { trigger } = setup()
+    fireEvent.click(trigger)
+    expect(screen.getByRole('menuitem', { name: 'Disabled thing' }).getAttribute('title')).toBe(
+      'Not now'
+    )
   })
 })
