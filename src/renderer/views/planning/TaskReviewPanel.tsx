@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
+import { useEffect, useState } from 'react'
 import { PlanningWorkItem, TaskReview } from '@shared/nexus-api'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { BRAND } from '@shared/brand'
+import { taskPriorityLabel } from '@shared/task-labels'
+import { AiByline } from '../../components/AiByline'
+import { Button, Checkbox, Dialog, InlineAlert, PriorityIcon, Skeleton, TextArea } from '../../ui'
+import './planning-dialogs.css'
 
 interface TaskReviewPanelProps {
   task: PlanningWorkItem
@@ -157,240 +160,212 @@ export function TaskReviewPanel({
     }
   }
 
+  const proposal = latest?.proposal ?? null
+  const proposalBlock = proposal && (
+    <div className="suggestion">
+      <div className="suggestion__head">
+        <strong>{proposal.title}</strong>
+        <span className="task-review__priority">
+          <PriorityIcon priority={proposal.priority} />
+          {taskPriorityLabel(proposal.priority)}
+        </span>
+      </div>
+      <p className="dialog-report">{proposal.description}</p>
+      {proposal.acceptanceCriteria.length > 0 && (
+        <ul className="dialog-list">
+          {proposal.acceptanceCriteria.map((criterion, index) => (
+            <li key={index}>{criterion}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+
   return (
-    <ModalBackdrop
-      className="nexus-project-detail-modal-backdrop"
-      onClose={onClose}
-      canDismiss={!busy}
-    >
-      <section
-        className="nexus-project-detail-modal nexus-task-review-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="task-review-title"
-      >
-        <header className="nexus-harness-automation-header">
-          <div>
-            <span className="nexus-project-task-kicker">AI task review</span>
-            <h2 id="task-review-title" className="overlay-ellipsis">
-              {task.title}
-            </h2>
-          </div>
-          <button type="button" className="btn-ai" disabled={busy} onClick={() => void runReview()}>
-            {busy && !latest ? 'Reviewing…' : latest ? 'Review again…' : 'Review…'}
-          </button>
-        </header>
-
-        {error && <p className="nexus-project-detail-harness-error">{error}</p>}
-
-        {loading ? (
-          <p className="nexus-project-detail-empty">Loading review history…</p>
-        ) : !latest ? (
-          <p className="nexus-project-detail-empty">
-            No review has been generated for this task yet. Click "Review…" to have Nexus AI analyze
-            what happened while it was worked and what it affects downstream.
-          </p>
-        ) : (
+    <>
+      <Dialog
+        open
+        size="lg"
+        onClose={onClose}
+        canDismiss={!busy}
+        title={task.title}
+        description={`${BRAND.aiName}'s review of how this task went and what it affects.`}
+        footer={
           <>
-            <p className="nexus-improvement-review-meta">
-              Generated {formatDistanceToNow(new Date(latest.generatedAt))} ago · status:{' '}
-              {latest.status}
+            <Button variant="ai" loading={busy && !latest} disabled={busy} onClick={() => void runReview()}>
+              {latest ? 'Review again' : 'Review with AI'}
+            </Button>
+            <Button variant="primary" onClick={onClose} disabled={busy}>
+              Close
+            </Button>
+          </>
+        }
+      >
+        <div className="dialog-form">
+          {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+
+          {loading ? (
+            <Skeleton lines={3} />
+          ) : !latest ? (
+            <p className="dialog-muted">
+              No review yet. {BRAND.aiName} can look at what happened while this task was worked
+              and what it affects downstream.
             </p>
-            {latest.error ? (
-              <p className="nexus-project-detail-harness-error">{latest.error}</p>
-            ) : (
-              <>
-                <p className="nexus-harness-report-summary">{latest.diagnosis}</p>
+          ) : (
+            <>
+              <AiByline verb="Reviewed" at={latest.generatedAt} />
+              <p className="dialog-muted">Status: {REVIEW_STATUS[latest.status]}</p>
+              {latest.error ? (
+                <InlineAlert tone="danger">{latest.error}</InlineAlert>
+              ) : (
+                <>
+                  <p className="dialog-report">{latest.diagnosis}</p>
 
-                {latest.proposal && (
-                  <div className="nexus-improvement-review-list">
-                    <div className="nexus-improvement-review-title">
-                      <strong>{latest.proposal.title}</strong>
-                      <span className={`nexus-improvement-priority ${latest.proposal.priority}`}>
-                        {latest.proposal.priority}
-                      </span>
-                    </div>
-                    <p>{latest.proposal.description}</p>
-                    {latest.proposal.acceptanceCriteria.length > 0 && (
-                      <ul className="nexus-improvement-evidence">
-                        {latest.proposal.acceptanceCriteria.map((criterion, index) => (
-                          <li key={index}>{criterion}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {latest.status === 'open' && !createdWorkItemId && (
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        disabled={busy}
-                        onClick={() => setConfirmingAccept(true)}
-                      >
-                        Accept proposal…
-                      </button>
-                    )}
-                    {latest.status === 'accepted' &&
-                      latest.createdWorkItemId &&
-                      !createdWorkItemId && (
-                        <p className="nexus-improvement-review-meta">
-                          Accepted — created a new task.{' '}
-                          <button
-                            type="button"
-                            onClick={() => onOpenWorkItem(latest.createdWorkItemId!)}
-                          >
-                            Open it
-                          </button>
-                        </p>
+                  {proposal && (
+                    <section className="dialog-section">
+                      <h3 className="dialog-section__title">Proposed task</h3>
+                      {proposalBlock}
+                      {latest.status === 'open' && !createdWorkItemId && (
+                        <div>
+                          <Button disabled={busy} onClick={() => setConfirmingAccept(true)}>
+                            Accept proposal…
+                          </Button>
+                        </div>
                       )}
-                    {createdWorkItemId && (
-                      <p className="nexus-improvement-review-meta">
-                        Created a new task from this proposal.{' '}
-                        <button type="button" onClick={() => onOpenWorkItem(createdWorkItemId)}>
-                          Open it
-                        </button>{' '}
-                        <button
-                          type="button"
-                          className="danger"
-                          disabled={busy}
-                          onClick={() => void undoCreate()}
+                      {latest.status === 'accepted' &&
+                        latest.createdWorkItemId &&
+                        !createdWorkItemId && (
+                          <InlineAlert
+                            tone="success"
+                            action={{
+                              label: 'Open it',
+                              onClick: () => onOpenWorkItem(latest.createdWorkItemId!)
+                            }}
+                          >
+                            Accepted: a new task was created.
+                          </InlineAlert>
+                        )}
+                      {createdWorkItemId && (
+                        <InlineAlert
+                          tone="success"
+                          action={{
+                            label: 'Open it',
+                            onClick: () => onOpenWorkItem(createdWorkItemId)
+                          }}
                         >
-                          Undo (delete it)
-                        </button>
-                      </p>
-                    )}
-                  </div>
-                )}
+                          Created a new task from this proposal.{' '}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => void undoCreate()}
+                          >
+                            Undo (move it to the recycle bin)
+                          </Button>
+                        </InlineAlert>
+                      )}
+                    </section>
+                  )}
 
-                {latest.downstreamEffects.length > 0 && (
-                  <>
-                    <h3>Downstream effects</h3>
-                    <ul className="nexus-improvement-evidence">
-                      {latest.downstreamEffects.map((effect) => {
-                        const known = planningWorkItems.some(
-                          (item) => item.id === effect.workItemId
-                        )
-                        return (
-                          <li key={effect.workItemId}>
-                            {known ? (
-                              <button
-                                type="button"
-                                onClick={() => onOpenWorkItem(effect.workItemId)}
-                              >
-                                {effect.workItemTitle}
-                              </button>
-                            ) : (
-                              <strong>{effect.workItemTitle}</strong>
-                            )}
-                            {' — '}
-                            {effect.impact}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </>
-                )}
+                  {latest.downstreamEffects.length > 0 && (
+                    <section className="dialog-section">
+                      <h3 className="dialog-section__title">Downstream effects</h3>
+                      <ul className="dialog-list">
+                        {latest.downstreamEffects.map((effect) => {
+                          const known = planningWorkItems.some(
+                            (item) => item.id === effect.workItemId
+                          )
+                          return (
+                            <li key={effect.workItemId}>
+                              {known ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => onOpenWorkItem(effect.workItemId)}
+                                >
+                                  {effect.workItemTitle}
+                                </Button>
+                              ) : (
+                                <strong>{effect.workItemTitle}</strong>
+                              )}
+                              : {effect.impact}
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </section>
+                  )}
 
-                <div className="nexus-settings-form-group">
-                  <label htmlFor="task-review-comment">Comment</label>
-                  <textarea
-                    id="task-review-comment"
+                  <TextArea
+                    label="Comment"
+                    hint="Notes for later. Saving one doesn't change the review's status."
                     rows={2}
                     value={comment}
                     onChange={(event) => setComment(event.target.value)}
-                    placeholder="Notes for later, without changing the review's status"
                   />
-                </div>
-                <div className="nexus-improvement-review-actions">
-                  <button type="button" disabled={busy} onClick={() => void saveComment()}>
-                    Save comment
-                  </button>
-                  {latest.status === 'open' && (
-                    <button type="button" disabled={busy} onClick={() => void dismiss()}>
-                      Dismiss
-                    </button>
-                  )}
-                </div>
+                  <div className="dialog-actions">
+                    <Button size="sm" disabled={busy} onClick={() => void saveComment()}>
+                      Save comment
+                    </Button>
+                    {latest.status === 'open' && (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void dismiss()}>
+                        Dismiss review
+                      </Button>
+                    )}
+                  </div>
 
-                {latest.status === 'open' && !createdWorkItemId && (
-                  <div className="nexus-task-review-resolve">
-                    <label className="nexus-task-review-resolve-checkbox">
-                      <input
-                        type="checkbox"
+                  {latest.status === 'open' && !createdWorkItemId && (
+                    <section className="dialog-section">
+                      <h3 className="dialog-section__title">Fix it with a new task</h3>
+                      <Checkbox
+                        label="Include my notes in the new task"
                         checked={includeNotesInResolution}
                         onChange={(event) => setIncludeNotesInResolution(event.target.checked)}
                       />
-                      Include my notes in the generated task
-                    </label>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={busy}
-                      onClick={() => void generateResolutionTask()}
-                    >
-                      {resolving ? 'Generating & queuing…' : 'Generate task to resolve this…'}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-
-        <div className="nexus-project-detail-modal-actions">
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </section>
-
-      {confirmingAccept && latest?.proposal && (
-        <ModalBackdrop
-          className="nexus-project-detail-modal-backdrop"
-          onClose={() => setConfirmingAccept(false)}
-          canDismiss={!busy}
-        >
-          <div
-            className="nexus-project-detail-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="accept-proposal-title"
-          >
-            <h2 id="accept-proposal-title">Create this task?</h2>
-            <p>
-              This will create a new project task exactly as shown below. Nothing happens until you
-              confirm.
-            </p>
-            <div className="nexus-improvement-review-list">
-              <div className="nexus-improvement-review-title">
-                <strong>{latest.proposal.title}</strong>
-                <span className={`nexus-improvement-priority ${latest.proposal.priority}`}>
-                  {latest.proposal.priority}
-                </span>
-              </div>
-              <p>{latest.proposal.description}</p>
-              {latest.proposal.acceptanceCriteria.length > 0 && (
-                <ul className="nexus-improvement-evidence">
-                  {latest.proposal.acceptanceCriteria.map((criterion, index) => (
-                    <li key={index}>{criterion}</li>
-                  ))}
-                </ul>
+                      <div>
+                        <Button
+                          variant="ai"
+                          loading={resolving}
+                          disabled={busy}
+                          onClick={() => void generateResolutionTask()}
+                        >
+                          Write and queue a task to resolve this…
+                        </Button>
+                      </div>
+                    </section>
+                  )}
+                </>
               )}
-            </div>
-            <div className="nexus-project-detail-modal-actions">
-              <button type="button" disabled={busy} onClick={() => setConfirmingAccept(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => void confirmAccept()}
-              >
-                {busy ? 'Creating…' : 'Create task'}
-              </button>
-            </div>
-          </div>
-        </ModalBackdrop>
-      )}
-    </ModalBackdrop>
+            </>
+          )}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={confirmingAccept && Boolean(proposal)}
+        onClose={() => setConfirmingAccept(false)}
+        canDismiss={!busy}
+        title="Create this task?"
+        description="It is created exactly as shown. Nothing happens until you confirm."
+        footer={
+          <>
+            <Button disabled={busy} onClick={() => setConfirmingAccept(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={busy} onClick={() => void confirmAccept()}>
+              Create task
+            </Button>
+          </>
+        }
+      >
+        {proposalBlock}
+      </Dialog>
+    </>
   )
+}
+
+const REVIEW_STATUS: Record<TaskReview['status'], string> = {
+  open: 'Open',
+  accepted: 'Accepted',
+  dismissed: 'Dismissed'
 }

@@ -129,3 +129,44 @@
     border-color: CanvasText;
   }
 }
+
+.dialog-report {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.dialog-list--code {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.dialog-list--code code {
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-200);
+}
+
+.task-review__priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+.dialog-code {
+  margin: 0;
+  padding: var(--space-300);
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+  white-space: pre;
+}

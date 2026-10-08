@@ -1,10 +1,12 @@
 import React from 'react'
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
+import { plural } from '@shared/plural'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
+import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { NextTaskReviewItem } from '../project-detail/types'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
+import { AiByline, AiWarnings } from '../../components/AiByline'
+import { Button, Dialog, InlineAlert, Select, TextArea, TextField } from '../../ui'
+import './planning-dialogs.css'
 
 interface AINextTasksModalProps {
   nextTasksDraft: AINextTasksDraft
@@ -19,6 +21,12 @@ interface AINextTasksModalProps {
   setNextTaskReviews: React.Dispatch<React.SetStateAction<NextTaskReviewItem[]>>
 }
 
+const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
+  value: priority,
+  label: taskPriorityLabel(priority)
+}))
+
+/** Review Nexus AI's next five tasks; approving creates tasks and never queues an agent. */
 export function AINextTasksModal({
   nextTasksDraft,
   nextTaskReviews,
@@ -31,289 +39,210 @@ export function AINextTasksModal({
   approveNextTasks,
   setNextTaskReviews
 }: AINextTasksModalProps) {
+  const included = nextTaskReviews.filter((item) => item.included).length
+  const missingTitle = nextTaskReviews.some((item) => item.included && !item.title.trim())
+  const evidence = nextTasksDraft.evidenceSummary
+  const milestoneOptions = [
+    { value: '', label: 'No milestone' },
+    ...planningMilestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
+  ]
+
   return (
-    <ModalBackdrop
-      className="nexus-project-task-editor-backdrop"
+    <Dialog
+      open
+      size="lg"
       onClose={closeNextTasksDraft}
       canDismiss={!nextTasksBusy}
-    >
-      <section
-        className="nexus-ai-next-tasks-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ai-next-tasks-title"
-      >
-        <header>
-          <div>
-            <span className="nexus-project-task-kicker">
-              {BRAND.aiName} suggestions for you to review
-            </span>
-            <h2 id="ai-next-tasks-title">Review the next five tasks</h2>
-            <p>
-              Edit, prioritize, assign, or reject each proposal. Approval creates project work only
-              - it does not queue or start an agent.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Cancel AI next-task draft"
+      closeOnBackdrop={false}
+      title="Review the suggested tasks"
+      description="Edit, keep or reject each one. Adding them creates tasks only; nothing is queued for an agent."
+      footer={
+        <>
+          <Button onClick={closeNextTasksDraft} disabled={nextTasksBusy}>
+            Cancel
+          </Button>
+          <Button
+            variant="ai"
             disabled={nextTasksBusy}
-            onClick={closeNextTasksDraft}
+            onClick={() => void generateNextTasks()}
           >
-            Close
-          </button>
-        </header>
+            Suggest again
+          </Button>
+          <Button
+            variant="primary"
+            loading={nextTasksBusy}
+            disabled={included === 0 || missingTitle}
+            disabledReason={
+              included === 0 ? 'Keep at least one task' : 'Every kept task needs a title'
+            }
+            onClick={() => void approveNextTasks()}
+          >
+            {`Add ${plural(included, 'task')}`}
+          </Button>
+        </>
+      }
+    >
+      <div className="dialog-form">
+        <AiByline model={nextTasksDraft.model} at={nextTasksDraft.generatedAt} />
+        {nextTasksDraft.summary && <p>{nextTasksDraft.summary}</p>}
+        <p className="dialog-muted">
+          Read {plural(evidence.goals, 'goal')}, {plural(evidence.milestones, 'milestone')},{' '}
+          {plural(evidence.workItems, 'task')}, {plural(evidence.watchEvents, 'file event')},{' '}
+          {plural(evidence.gitCommits, 'commit')} and {plural(evidence.harnessEvents, 'agent event')}{' '}
+          from the last {plural(evidence.windowDays, 'day')}.
+        </p>
+        <AiWarnings
+          warnings={nextTasksDraft.warnings}
+          assumptions={nextTasksDraft.assumptions}
+        />
+        {nextTasksError && <InlineAlert tone="danger">{nextTasksError}</InlineAlert>}
 
-        <div className="nexus-ai-next-tasks-body">
-          <section className="nexus-ai-next-tasks-summary">
-            <div>
-              <strong>{nextTasksDraft.summary}</strong>
-              <span>
-                Generated {formatDistanceToNow(new Date(nextTasksDraft.generatedAt))} ago with{' '}
-                {nextTasksDraft.provider} / {nextTasksDraft.model}
-              </span>
-            </div>
-            <div className="nexus-ai-next-tasks-evidence" aria-label="Database evidence">
-              {[
-                ['Goals', nextTasksDraft.evidenceSummary.goals],
-                ['Milestones', nextTasksDraft.evidenceSummary.milestones],
-                ['Project tasks', nextTasksDraft.evidenceSummary.workItems],
-                ['File events', nextTasksDraft.evidenceSummary.watchEvents],
-                ['Git commits', nextTasksDraft.evidenceSummary.gitCommits],
-                ['Agent events', nextTasksDraft.evidenceSummary.harnessEvents]
-              ].map(([label, count]) => (
-                <span key={label}>
-                  <strong>{count}</strong>
-                  {label}
-                </span>
-              ))}
-            </div>
-            <small>
-              Database evidence is bounded to the most recent{' '}
-              {nextTasksDraft.evidenceSummary.windowDays} days for activity records.
-            </small>
-            {(nextTasksDraft.assumptions.length > 0 || nextTasksDraft.warnings.length > 0) && (
-              <details>
-                <summary>
-                  Review caveats (
-                  {nextTasksDraft.assumptions.length + nextTasksDraft.warnings.length})
-                </summary>
-                {nextTasksDraft.warnings.map((warning) => (
-                  <p key={`warning-${warning}`}>Warning: {warning}</p>
-                ))}
-                {nextTasksDraft.assumptions.map((assumption) => (
-                  <p key={`assumption-${assumption}`}>Assumption: {assumption}</p>
-                ))}
-              </details>
-            )}
-          </section>
-
-          {nextTasksError && (
-            <div className="nexus-project-tasks-error" role="alert">
-              {nextTasksError}
-            </div>
-          )}
-
-          <div className="nexus-ai-next-tasks-selection">
-            <span>
-              <strong>{nextTaskReviews.filter((item) => item.included).length}</strong> of 5
-              selected
-            </span>
-            <button
-              type="button"
+        <div className="suggestion__head">
+          <p className="dialog-muted">
+            {included} of {nextTaskReviews.length} kept
+          </p>
+          <div>
+            <Button
+              size="sm"
+              variant="ghost"
               disabled={nextTasksBusy}
               onClick={() =>
-                setNextTaskReviews((current) =>
-                  current.map((item) => ({ ...item, included: false }))
-                )
+                setNextTaskReviews((current) => current.map((item) => ({ ...item, included: false })))
               }
             >
               Reject all
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
               disabled={nextTasksBusy}
               onClick={() =>
-                setNextTaskReviews((current) =>
-                  current.map((item) => ({ ...item, included: true }))
-                )
+                setNextTaskReviews((current) => current.map((item) => ({ ...item, included: true })))
               }
             >
-              Restore all
-            </button>
-          </div>
-
-          <div className="nexus-ai-next-tasks-list">
-            {nextTaskReviews.map((review) => {
-              const source = nextTasksDraft.suggestions[review.suggestionIndex]
-              return (
-                <article key={review.suggestionIndex} className={review.included ? '' : 'rejected'}>
-                  <header>
-                    <span className="nexus-ai-next-task-number">{review.suggestionIndex + 1}</span>
-                    <div>
-                      <strong>{review.included ? 'Included in approval' : 'Rejected'}</strong>
-                      <small>{source.rationale || 'AI-proposed project work'}</small>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={nextTasksBusy}
-                      onClick={() =>
-                        updateNextTaskReview(review.suggestionIndex, {
-                          included: !review.included
-                        })
-                      }
-                    >
-                      {review.included ? 'Reject task' : 'Restore task'}
-                    </button>
-                  </header>
-                  <div className="nexus-ai-next-task-fields">
-                    <label className="wide">
-                      Task title
-                      <input
-                        value={review.title}
-                        disabled={nextTasksBusy || !review.included}
-                        onChange={(event) =>
-                          updateNextTaskReview(review.suggestionIndex, {
-                            title: event.target.value
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Priority
-                      <select
-                        value={review.priority}
-                        disabled={nextTasksBusy || !review.included}
-                        onChange={(event) =>
-                          updateNextTaskReview(review.suggestionIndex, {
-                            priority: event.target.value as PlanningPriority
-                          })
-                        }
-                      >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="critical">Critical</option>
-                      </select>
-                    </label>
-                    <label>
-                      Initial status
-                      <select
-                        value={review.status}
-                        disabled={nextTasksBusy || !review.included}
-                        onChange={(event) =>
-                          updateNextTaskReview(review.suggestionIndex, {
-                            status: event.target.value as 'backlog' | 'ready'
-                          })
-                        }
-                      >
-                        <option value="backlog">Backlog</option>
-                        <option value="ready">Ready</option>
-                      </select>
-                    </label>
-                    <label>
-                      Milestone
-                      <select
-                        value={review.milestoneId}
-                        disabled={nextTasksBusy || !review.included}
-                        onChange={(event) =>
-                          updateNextTaskReview(review.suggestionIndex, {
-                            milestoneId: event.target.value
-                          })
-                        }
-                      >
-                        <option value="">No milestone</option>
-                        {planningMilestones.map((milestone) => (
-                          <option key={milestone.id} value={milestone.id}>
-                            {milestone.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="wide">
-                      Description
-                      <textarea
-                        rows={4}
-                        value={review.description}
-                        disabled={nextTasksBusy || !review.included}
-                        onChange={(event) =>
-                          updateNextTaskReview(review.suggestionIndex, {
-                            description: event.target.value
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="wide">
-                      Checklist
-                      <textarea
-                        rows={3}
-                        value={review.acceptanceCriteria}
-                        disabled={nextTasksBusy || !review.included}
-                        placeholder="One observable condition per line"
-                        onChange={(event) =>
-                          updateNextTaskReview(review.suggestionIndex, {
-                            acceptanceCriteria: event.target.value
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
-                  <ProposedAttachments
-                    projectId={nextTasksDraft.projectId}
-                    proposed={source.attachments}
-                    selected={review.attachments}
-                    disabled={nextTasksBusy || !review.included}
-                    onChange={(ids) =>
-                      updateNextTaskReview(review.suggestionIndex, { attachments: ids })
-                    }
-                  />
-                  {source.evidence.length > 0 && (
-                    <details className="nexus-ai-next-task-evidence">
-                      <summary>Why Nexus suggested this</summary>
-                      <ul>
-                        {source.evidence.map((evidence) => (
-                          <li key={evidence}>{evidence}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </article>
-              )
-            })}
+              Keep all
+            </Button>
           </div>
         </div>
 
-        <footer>
-          <p>Rejected tasks are ignored. Nothing reaches the agent queue from here.</p>
-          <div>
-            <button type="button" disabled={nextTasksBusy} onClick={closeNextTasksDraft}>
-              Cancel draft
-            </button>
-            <button
-              type="button"
-              className="btn-ai"
-              disabled={nextTasksBusy}
-              onClick={() => void generateNextTasks()}
-            >
-              {nextTasksBusy ? 'Generating...' : 'Regenerate 5'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={
-                nextTasksBusy ||
-                nextTaskReviews.every((item) => !item.included) ||
-                nextTaskReviews.some((item) => item.included && !item.title.trim())
-              }
-              onClick={() => void approveNextTasks()}
-            >
-              {nextTasksBusy
-                ? 'Approving...'
-                : `Approve ${nextTaskReviews.filter((item) => item.included).length} tasks`}
-            </button>
-          </div>
-        </footer>
-      </section>
-    </ModalBackdrop>
+        <ol className="suggestion__list">
+          {nextTaskReviews.map((review) => {
+            const source = nextTasksDraft.suggestions[review.suggestionIndex]
+            const locked = nextTasksBusy || !review.included
+            return (
+              <li
+                key={review.suggestionIndex}
+                className={`suggestion${review.included ? '' : ' is-excluded'}`}
+                aria-label={`Suggested task ${review.suggestionIndex + 1}`}
+              >
+                <div className="suggestion__head">
+                  <p className="dialog-muted">
+                    {review.included ? 'Kept' : 'Rejected'}
+                    {source.rationale ? `: ${source.rationale}` : ''}
+                  </p>
+                  <Button
+                    size="sm"
+                    disabled={nextTasksBusy}
+                    onClick={() =>
+                      updateNextTaskReview(review.suggestionIndex, { included: !review.included })
+                    }
+                  >
+                    {review.included ? 'Reject' : 'Keep'}
+                  </Button>
+                </div>
+                <TextField
+                  label="Task title"
+                  value={review.title}
+                  disabled={locked}
+                  onChange={(event) =>
+                    updateNextTaskReview(review.suggestionIndex, { title: event.target.value })
+                  }
+                />
+                <div className="dialog-form__row">
+                  <Select
+                    label="Priority"
+                    value={review.priority}
+                    disabled={locked}
+                    options={PRIORITY_OPTIONS}
+                    onChange={(event) =>
+                      updateNextTaskReview(review.suggestionIndex, {
+                        priority: event.target.value as PlanningPriority
+                      })
+                    }
+                  />
+                  <Select
+                    label="Initial status"
+                    value={review.status}
+                    disabled={locked}
+                    options={[
+                      { value: 'backlog', label: 'Backlog' },
+                      { value: 'ready', label: 'Ready' }
+                    ]}
+                    onChange={(event) =>
+                      updateNextTaskReview(review.suggestionIndex, {
+                        status: event.target.value as 'backlog' | 'ready'
+                      })
+                    }
+                  />
+                  <Select
+                    label="Milestone"
+                    value={review.milestoneId}
+                    disabled={locked}
+                    options={milestoneOptions}
+                    onChange={(event) =>
+                      updateNextTaskReview(review.suggestionIndex, {
+                        milestoneId: event.target.value
+                      })
+                    }
+                  />
+                </div>
+                <TextArea
+                  label="Description"
+                  rows={4}
+                  value={review.description}
+                  disabled={locked}
+                  onChange={(event) =>
+                    updateNextTaskReview(review.suggestionIndex, {
+                      description: event.target.value
+                    })
+                  }
+                />
+                <TextArea
+                  label="Checklist"
+                  hint="One observable condition per line."
+                  rows={3}
+                  value={review.acceptanceCriteria}
+                  disabled={locked}
+                  onChange={(event) =>
+                    updateNextTaskReview(review.suggestionIndex, {
+                      acceptanceCriteria: event.target.value
+                    })
+                  }
+                />
+                <ProposedAttachments
+                  projectId={nextTasksDraft.projectId}
+                  proposed={source.attachments}
+                  selected={review.attachments}
+                  disabled={locked}
+                  onChange={(ids) =>
+                    updateNextTaskReview(review.suggestionIndex, { attachments: ids })
+                  }
+                />
+                {source.evidence.length > 0 && (
+                  <details className="dialog-disclosure">
+                    <summary>Why Nexus AI suggested this</summary>
+                    <ul className="dialog-list">
+                      {source.evidence.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </Dialog>
   )
 }

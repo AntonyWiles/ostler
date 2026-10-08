@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
+import { plural } from '@shared/plural'
 import type { PlanningPriority } from '@shared/nexus-api'
+import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
+import { AiByline, AiWarnings } from '../../components/AiByline'
+import { Button, Checkbox, Dialog, InlineAlert, Select, TextArea, TextField } from '../../ui'
+import './planning-dialogs.css'
 
+const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
+  value: priority,
+  label: taskPriorityLabel(priority)
+}))
+
+/** Review Nexus AI's breakdown of a goal; only the ticked suggestions become backlog tasks. */
 export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
   // Per suggestion index, the proposed attachments the human left ticked.
   const [attachments, setAttachments] = useState<Record<number, string[]>>({})
@@ -11,91 +21,87 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
   useEffect(() => setAttachments({}), [draftKey])
   if (!ws.aiDraft) return null
   const aiDraft = ws.aiDraft
+  const count = ws.selectedSuggestions.length
+
   return (
-    <ModalBackdrop
-      className="nexus-planning-modal-backdrop"
+    <Dialog
+      open
+      size="lg"
       onClose={ws.closeAiDraft}
       canDismiss={!ws.busy}
+      closeOnBackdrop={false}
+      title={`Break down "${ws.aiGoalTitle}"`}
+      description="Only the tasks you tick are added to the backlog. Nothing is queued for an agent."
+      footer={
+        <>
+          <Button onClick={ws.closeAiDraft} disabled={ws.busy}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            loading={ws.busy}
+            disabled={count === 0}
+            disabledReason="Tick at least one task"
+            onClick={() => void ws.addAiSuggestions(attachments)}
+          >
+            {`Add ${plural(count, 'task')}`}
+          </Button>
+        </>
+      }
     >
-      <section
-        className="nexus-planning-modal nexus-planning-ai-review"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="planning-ai-title"
-      >
-        <header>
-          <div>
-            <span className="nexus-planning-eyebrow">AI planning draft</span>
-            <h2 id="planning-ai-title">Break down “{ws.aiGoalTitle}”</h2>
-          </div>
-          <button aria-label="Close AI draft" onClick={ws.closeAiDraft} disabled={ws.busy}>
-            ×
-          </button>
-        </header>
-        <div className="nexus-planning-ai-review-body">
-          {ws.error && (
-            <div className="nexus-planning-error" role="alert">
-              {ws.error}
-            </div>
-          )}
-          <p className="nexus-planning-ai-summary">{aiDraft.summary}</p>
-          <div className="nexus-planning-ai-notice">
-            Review the suggestions below. Only selected items are added to the backlog; nothing is
-            queued for an agent.
-          </div>
-          {(aiDraft.assumptions.length > 0 || aiDraft.warnings.length > 0) && (
-            <div className="nexus-planning-ai-caveats">
-              {aiDraft.assumptions.map((assumption) => (
-                <span key={`assumption-${assumption}`}>Assumption: {assumption}</span>
-              ))}
-              {aiDraft.warnings.map((warning) => (
-                <span key={`warning-${warning}`}>Warning: {warning}</span>
-              ))}
-            </div>
-          )}
-          <div className="nexus-planning-ai-suggestions">
-            {aiDraft.suggestions.map((suggestion, index) => (
-              <label key={`${suggestion.title}-${index}`}>
-                <input
-                  type="checkbox"
-                  checked={ws.selectedSuggestions.includes(index)}
-                  disabled={ws.busy}
-                  onChange={(event) =>
-                    ws.setSelectedSuggestions((current) =>
-                      event.target.checked
-                        ? [...current, index]
-                        : current.filter((value) => value !== index)
-                    )
-                  }
-                />
-                <span>
-                  <span className="nexus-planning-ai-suggestion-heading">
-                    <input
-                      aria-label={`Suggestion ${index + 1} title`}
+      <div className="dialog-form">
+        <AiByline model={aiDraft.model} at={aiDraft.generatedAt} />
+        {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
+        {aiDraft.summary && <p>{aiDraft.summary}</p>}
+        <AiWarnings warnings={aiDraft.warnings} assumptions={aiDraft.assumptions} />
+        {aiDraft.suggestions.length === 0 ? (
+          <p className="dialog-muted">Nexus AI did not suggest any more work for this goal.</p>
+        ) : (
+          <ol className="suggestion__list">
+            {aiDraft.suggestions.map((suggestion, index) => {
+              const included = ws.selectedSuggestions.includes(index)
+              return (
+                <li
+                  key={`${index}`}
+                  className={`suggestion${included ? '' : ' is-excluded'}`}
+                >
+                  <div className="suggestion__head">
+                    <Checkbox
+                      label={`Add suggestion ${index + 1}`}
+                      checked={included}
+                      disabled={ws.busy}
+                      onChange={(event) =>
+                        ws.setSelectedSuggestions((current) =>
+                          event.target.checked
+                            ? [...current, index]
+                            : current.filter((value) => value !== index)
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="dialog-form__row">
+                    <TextField
+                      label={`Suggestion ${index + 1} title`}
                       value={suggestion.title}
                       disabled={ws.busy}
                       onChange={(event) =>
                         ws.updateAiSuggestion(index, { title: event.target.value })
                       }
                     />
-                    <select
-                      aria-label={`Suggestion ${index + 1} priority`}
+                    <Select
+                      label={`Suggestion ${index + 1} priority`}
                       value={suggestion.priority}
                       disabled={ws.busy}
+                      options={PRIORITY_OPTIONS}
                       onChange={(event) =>
                         ws.updateAiSuggestion(index, {
                           priority: event.target.value as PlanningPriority
                         })
                       }
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="critical">Critical</option>
-                    </select>
-                  </span>
-                  <textarea
-                    aria-label={`Suggestion ${index + 1} description`}
+                    />
+                  </div>
+                  <TextArea
+                    label={`Suggestion ${index + 1} description`}
                     value={suggestion.description}
                     disabled={ws.busy}
                     rows={3}
@@ -103,21 +109,21 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                       ws.updateAiSuggestion(index, { description: event.target.value })
                     }
                   />
-                  <textarea
-                    aria-label={`Suggestion ${index + 1} checklist`}
+                  <TextArea
+                    label={`Suggestion ${index + 1} checklist`}
+                    hint="One thing to check per line."
                     value={suggestion.acceptanceCriteria.join('\n')}
                     disabled={ws.busy}
                     rows={2}
-                    placeholder="One acceptance criterion per line"
                     onChange={(event) =>
                       ws.updateAiSuggestion(index, {
                         acceptanceCriteria: event.target.value.split('\n')
                       })
                     }
                   />
-                  {suggestion.rationale && <small>{suggestion.rationale}</small>}
+                  {suggestion.rationale && <p className="dialog-muted">{suggestion.rationale}</p>}
                   {suggestion.evidence.length > 0 && (
-                    <small>Evidence: {suggestion.evidence.join(' · ')}</small>
+                    <p className="dialog-muted">Evidence: {suggestion.evidence.join(' · ')}</p>
                   )}
                   <ProposedAttachments
                     projectId={aiDraft.projectId}
@@ -126,32 +132,12 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                     disabled={ws.busy}
                     onChange={(ids) => setAttachments((current) => ({ ...current, [index]: ids }))}
                   />
-                </span>
-              </label>
-            ))}
-            {aiDraft.suggestions.length === 0 && (
-              <div className="nexus-planning-dependencies-empty">
-                The AI did not suggest any additional work for this goal.
-              </div>
-            )}
-          </div>
-        </div>
-        <footer>
-          <span className="nexus-planning-ai-model">
-            {aiDraft.provider} · {aiDraft.model} · schema v{aiDraft.schemaVersion}
-          </span>
-          <button className="btn btn-secondary" onClick={ws.closeAiDraft} disabled={ws.busy}>
-            Cancel
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={() => void ws.addAiSuggestions(attachments)}
-            disabled={ws.busy || ws.selectedSuggestions.length === 0}
-          >
-            {ws.busy ? 'Adding…' : `Add ${ws.selectedSuggestions.length} to backlog`}
-          </button>
-        </footer>
-      </section>
-    </ModalBackdrop>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </div>
+    </Dialog>
   )
 }

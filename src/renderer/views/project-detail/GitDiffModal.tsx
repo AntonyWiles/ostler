@@ -1,5 +1,5 @@
-import React from 'react'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { Button, Dialog, InlineAlert, Skeleton } from '../../ui'
+import '../planning/planning-dialogs.css'
 
 interface GitDiffModalProps {
   filePath: string
@@ -10,6 +10,7 @@ interface GitDiffModalProps {
   onClose: () => void
 }
 
+/** One file's changes in one commit, read-only. */
 export function GitDiffModal({
   filePath,
   commitHash,
@@ -19,33 +20,24 @@ export function GitDiffModal({
   onClose
 }: GitDiffModalProps) {
   return (
-    <ModalBackdrop className="nexus-project-task-editor-backdrop" onClose={onClose}>
-      <section
-        className="nexus-git-diff-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="git-diff-title"
-      >
-        <header>
-          <div>
-            <span className="nexus-project-task-kicker">Read-only changes</span>
-            <h2 id="git-diff-title">{filePath}</h2>
-            <p>{commitHash.substring(0, 7)}</p>
-          </div>
-          <button type="button" aria-label="Close diff view" onClick={onClose}>
-            Close
-          </button>
-        </header>
-
-        <div className="nexus-git-diff-body">
-          {loading && <p className="nexus-project-detail-empty">Loading diff…</p>}
-          {!loading && error && <p className="nexus-project-detail-empty">{error}</p>}
-          {!loading && !error && diff && <pre className="nexus-git-diff-content">{diff}</pre>}
-          {!loading && !error && !diff && (
-            <p className="nexus-project-detail-empty">No diff available for this file.</p>
-          )}
-        </div>
-      </section>
-    </ModalBackdrop>
+    <Dialog
+      open
+      size="lg"
+      onClose={onClose}
+      title={filePath}
+      description={`Changes in commit ${commitHash.substring(0, 7)}. Read-only.`}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      {loading && <Skeleton lines={6} />}
+      {!loading && error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      {!loading && !error && diff && <pre className="dialog-code">{diff}</pre>}
+      {!loading && !error && !diff && (
+        <p className="dialog-muted">There are no changes to show for this file.</p>
+      )}
+    </Dialog>
   )
 }
