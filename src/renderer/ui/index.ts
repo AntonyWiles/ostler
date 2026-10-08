@@ -64,6 +64,12 @@ export { Badge, type BadgeProps, type BadgeTone } from './Badge'
 export { StatusBadge, STATUS_ICONS, type StatusBadgeProps } from './StatusBadge'
 export { PriorityIcon, PRIORITY_ICONS, type PriorityIconProps } from './PriorityIcon'
 export { Chip, type ChipProps } from './Chip'
+export {
+  FilterBuilder,
+  type FilterBuilderProps,
+  type FilterChoice,
+  type FilterChoices
+} from './FilterBuilder'
 export { Avatar, initials, type AvatarProps } from './Avatar'
 export { AvatarGroup, type AvatarGroupProps } from './AvatarGroup'
 export { Card, type CardProps } from './Card'

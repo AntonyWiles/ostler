@@ -14,7 +14,6 @@ async function workspaceWith(
     getPlanningWorkItems: async () => ({ ok: true, value: items }),
     getPlanningDecisions: async () => ({ ok: true, value: [] }),
     getPlanningWipLimits: async () => ({ ok: true, value: {} }),
-    getPlanningBoardPresets: async () => ({ ok: true, value: [] }),
     getPlanningLatestStatusChanges: async () => ({ ok: true, value: {} }),
     listOpenBlockers: async () => ({ ok: true, value: [] }),
     getAIProjectBrief: async () => ({ ok: true, value: null }),

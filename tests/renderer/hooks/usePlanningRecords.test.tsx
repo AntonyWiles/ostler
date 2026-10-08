@@ -23,7 +23,6 @@ function setup() {
     })),
     getPlanningDecisions: vi.fn(async () => ({ ok: true as const, value: [] })),
     getPlanningWipLimits: vi.fn(async () => ({ ok: true as const, value: {} })),
-    getPlanningBoardPresets: vi.fn(async () => ({ ok: true as const, value: [] })),
     getPlanningLatestStatusChanges: vi.fn(async () => ({ ok: true as const, value: {} })),
     listOpenBlockers: vi.fn(async () => ({ ok: true as const, value: [] })),
     getHarnessState: vi.fn(async () => ({ ok: true as const, value: makeHarnessState() })),

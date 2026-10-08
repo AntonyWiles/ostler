@@ -9,7 +9,6 @@ import type {
 } from '@shared/nexus-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { CalendarView } from '@renderer/views/planning/calendar/CalendarView'
-import { CALENDAR_SETTINGS_KEY } from '@renderer/views/planning/calendar/calendar-settings'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
@@ -17,6 +16,7 @@ import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
 import { installNexusApi } from '../../fixtures/nexus-api'
+import { fakeSavedViews } from '../../fixtures/saved-views'
 
 const ORIGINAL_TZ = process.env.TZ
 
@@ -46,8 +46,10 @@ function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
     current = current.map((candidate) => (candidate.id === id ? updated : candidate))
     return { ok: true as const, value: updated }
   })
+  const saved = fakeSavedViews()
   installNexusApi({
     ...emptyPlanningReads(),
+    ...saved.api,
     getPlanningWorkItems: async () => ({ ok: true, value: current }),
     getPlanningMilestones: async () => ({ ok: true, value: [milestone] }),
     updatePlanningWorkItem,
@@ -64,7 +66,7 @@ function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
       </ConfirmProvider>
     </ToastProvider>
   )
-  return { updatePlanningWorkItem }
+  return { updatePlanningWorkItem, saved }
 }
 
 const day = (date: string) =>
@@ -166,7 +168,7 @@ describe.each([
   })
 
   it('drags a task to the next day, and an unscheduled one onto a day', async () => {
-    const { updatePlanningWorkItem } = renderView([
+    const { updatePlanningWorkItem, saved } = renderView([
       makeWorkItem('a', { title: 'Book venue', targetDate: '2026-10-15', status: 'ready' }),
       makeWorkItem('e', { title: 'Someday', status: 'backlog' })
     ])
@@ -188,11 +190,13 @@ describe.each([
       fireEvent.drop(day('2026-10-21'), { dataTransfer: second })
     })
     expect(updatePlanningWorkItem).toHaveBeenLastCalledWith('e', { targetDate: '2026-10-21' })
-    // The panel stays open next time.
-    expect(JSON.parse(localStorage.getItem(CALENDAR_SETTINGS_KEY)!).projects.p1).toEqual({
-      mode: 'month',
-      unscheduledOpen: true
-    })
+    // The panel stays open next time: the project's default Calendar view keeps it.
+    await waitFor(() =>
+      expect(saved.defaultOf('p1', 'calendar')?.config.options).toMatchObject({
+        mode: 'month',
+        unscheduledOpen: true
+      })
+    )
   })
 
   it('adds a task due on a day from its "+"', async () => {
@@ -219,7 +223,7 @@ describe.each([
   })
 
   it('remembers week mode per project, and T goes back to today', async () => {
-    renderView([])
+    const { saved } = renderView([])
     await screen.findByRole('grid', { name: 'Calendar' })
     act(() => screen.getByRole('radio', { name: 'Week' }).click())
     expect(screen.getAllByRole('gridcell')).toHaveLength(7)
@@ -229,6 +233,6 @@ describe.each([
       fireEvent.keyDown(document.body, { key: 't' })
     })
     expect(day('2026-10-08')).not.toBeNull()
-    expect(JSON.parse(localStorage.getItem(CALENDAR_SETTINGS_KEY)!).projects.p1.mode).toBe('week')
+    await waitFor(() => expect(saved.defaultOf('p1', 'calendar')?.config.options.mode).toBe('week'))
   })
 })

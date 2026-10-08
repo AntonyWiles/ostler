@@ -5,7 +5,6 @@ import type {
   HarnessProjectState,
   PlanningAggregateMetrics,
   PlanningBlockerWithWorkItem,
-  PlanningBoardPreset,
   PlanningDecision,
   PlanningGoal,
   PlanningMilestone,
@@ -42,7 +41,7 @@ export function harnessOutpacesBoard(
 
 /**
  * Loads and refreshes everything the planning workspace reads from main:
- * goals, milestones, work items, decisions, presets, WIP limits, metrics,
+ * goals, milestones, work items, decisions, WIP limits, metrics,
  * the harness state, open blockers, and the library markers on cards.
  *
  * Refreshes are targeted: a push for another project is ignored, a push
@@ -62,7 +61,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
   const [lastStatusChangeAt, setLastStatusChangeAt] = useState<Map<string, number>>(new Map())
   const [decisions, setDecisions] = useState<PlanningDecision[]>([])
   const [wipLimits, setWipLimits] = useState<PlanningWipLimits>({})
-  const [boardPresets, setBoardPresets] = useState<PlanningBoardPreset[]>([])
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   /** Open agent-reported blockers for the project, so a board card can say it. */
   const [openBlockers, setOpenBlockers] = useState<PlanningBlockerWithWorkItem[]>([])
@@ -102,7 +100,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
         setProjectMetrics(null)
         setDecisions([])
         setWipLimits({})
-        setBoardPresets([])
         setHarnessState(null)
         setOpenBlockers([])
         return
@@ -126,7 +123,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           workItemResult,
           decisionResult,
           wipLimitResult,
-          boardPresetResult,
           harnessResult,
           blockerResult,
           labelResult,
@@ -137,7 +133,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           window.nexusAPI.getPlanningWorkItems(projectId),
           window.nexusAPI.getPlanningDecisions(projectId),
           window.nexusAPI.getPlanningWipLimits(projectId),
-          window.nexusAPI.getPlanningBoardPresets(projectId),
           harness ? window.nexusAPI.getHarnessState(projectId) : null,
           window.nexusAPI.listOpenBlockers(projectId),
           typeof window.nexusAPI.getPlanningLabels === 'function'
@@ -169,7 +164,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           setProjectMetrics(metricsResult.ok ? metricsResult.value : null)
         }
         setDecisions(decisionResult.value)
-        setBoardPresets(boardPresetResult.ok ? boardPresetResult.value : [])
         setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
         if (harnessResult) setHarnessState(harnessResult.ok ? harnessResult.value : null)
         setOpenBlockers(blockerResult.ok ? blockerResult.value : [])
@@ -290,7 +284,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
     lastStatusChangeAt,
     projectMetrics,
     wipLimits,
-    boardPresets,
     harnessState,
     decisions,
     changedSourceWorkItemIds,
@@ -304,7 +297,6 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
       setWorkItems,
       setDecisions,
       setWipLimits,
-      setBoardPresets,
       setHarnessState,
       openBlockers
     }

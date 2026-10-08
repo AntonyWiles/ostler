@@ -1,19 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  Menu,
-  Popover,
-  SegmentedControl,
-  Select,
-  TextField,
-  Toolbar,
-  useConfirm,
-  type MenuEntry
-} from '../../ui'
-import { Bookmark, Pencil, Plus, SlidersHorizontal, Trash2 } from '../../ui/icons'
+import { Button, Checkbox, Popover, SegmentedControl, Select, Toolbar } from '../../ui'
+import { SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
 import './TaskToolbar.css'
 
@@ -21,67 +9,13 @@ type GroupBy = PlanningWorkspace['boardGroupBy']
 type SortBy = PlanningWorkspace['boardSortBy']
 
 /**
- * The Board's one toolbar row: search, the priority, milestone and goal
- * filters, saved filters, and grouping and sorting under "View options".
+ * The Board's one toolbar row: its views, search and filters, and grouping
+ * and sorting under "View options".
  * `end` holds the view's own action (Suggest tasks, when AI is set up).
  */
 export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: ReactNode }) {
-  const confirm = useConfirm()
   const viewButtonRef = useRef<HTMLButtonElement | null>(null)
   const [viewOpen, setViewOpen] = useState(false)
-  // Named in a small dialog: Electron implements no window.prompt().
-  const [naming, setNaming] = useState<null | 'save' | 'rename'>(null)
-  const [presetName, setPresetName] = useState('')
-  const selectedPreset = ws.boardPresets.find(
-    (candidate) => candidate.id === ws.selectedBoardPresetId
-  )
-
-  const submitPresetName = () => {
-    const name = presetName.trim()
-    if (!name) return
-    if (naming === 'save') void ws.saveBoardPreset(name)
-    else if (naming === 'rename' && selectedPreset)
-      void ws.renameBoardPreset(selectedPreset.id, name)
-    setNaming(null)
-  }
-
-  const deleteSelectedPreset = async () => {
-    if (!selectedPreset) return
-    const ok = await confirm({
-      title: `Delete the saved filter "${selectedPreset.name}"?`,
-      body: 'The saved filter is removed. The tasks it matched are not changed.',
-      confirmLabel: 'Delete saved filter',
-      tone: 'danger'
-    })
-    if (ok) void ws.deleteBoardPreset(selectedPreset.id)
-  }
-
-  const presetActions: MenuEntry[] = [
-    {
-      label: 'Save current filters…',
-      icon: Plus,
-      onSelect: () => {
-        setPresetName('')
-        setNaming('save')
-      }
-    },
-    {
-      label: 'Rename saved filter…',
-      icon: Pencil,
-      disabled: !selectedPreset,
-      onSelect: () => {
-        setPresetName(selectedPreset?.name ?? '')
-        setNaming('rename')
-      }
-    },
-    {
-      label: 'Delete saved filter',
-      icon: Trash2,
-      tone: 'danger',
-      disabled: !selectedPreset,
-      onSelect: () => void deleteSelectedPreset()
-    }
-  ]
 
   return (
     <>
@@ -108,47 +42,7 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           </>
         }
       >
-        <TaskFilterFields
-          ws={ws}
-          workItems={ws.workItems}
-          filters={{
-            query: ws.boardQuery,
-            setQuery: ws.setBoardQuery,
-            priority: ws.boardPriority,
-            setPriority: ws.setBoardPriority,
-            milestoneId: ws.boardMilestoneId,
-            setMilestoneId: ws.setBoardMilestoneId,
-            goalId: ws.boardGoalId,
-            setGoalId: ws.setBoardGoalId,
-            assigneeId: ws.boardAssigneeId,
-            setAssigneeId: ws.setBoardAssigneeId,
-            isFiltered: ws.boardFiltersActive,
-            clear: ws.clearBoardFilters
-          }}
-        >
-          <div className="task-toolbar__presets">
-            <Select
-              label="Saved filters"
-              hideLabel
-              size="sm"
-              value={ws.selectedBoardPresetId}
-              onChange={(event) => ws.applyBoardPreset(event.target.value)}
-              options={[
-                { value: '', label: 'Saved filters' },
-                ...ws.boardPresets.map((preset) => ({ value: preset.id, label: preset.name }))
-              ]}
-            />
-            <Menu
-              label="Saved filter actions"
-              items={presetActions}
-              renderTrigger={(trigger) => (
-                <Button {...trigger} size="sm" variant="ghost" icon={Bookmark}>
-                  Save…
-                </Button>
-              )}
-            />
-          </div>
-        </TaskFilterFields>
+        <TaskFilterFields ws={ws} workItems={ws.workItems} filters={ws.boardView} />
       </Toolbar>
 
       <Popover
@@ -209,38 +103,6 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           </p>
         )}
       </Popover>
-
-      <Dialog
-        open={naming !== null}
-        onClose={() => setNaming(null)}
-        size="sm"
-        title={naming === 'rename' ? 'Rename saved filter' : 'Save current filters'}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setNaming(null)}>
-              Cancel
-            </Button>
-            <Button variant="primary" disabled={!presetName.trim()} onClick={submitPresetName}>
-              {naming === 'rename' ? 'Rename' : 'Save'}
-            </Button>
-          </>
-        }
-      >
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            submitPresetName()
-          }}
-        >
-          <TextField
-            label="Name"
-            data-autofocus
-            maxLength={80}
-            value={presetName}
-            onChange={(event) => setPresetName(event.target.value)}
-          />
-        </form>
-      </Dialog>
     </>
   )
 }

@@ -12,7 +12,7 @@ import {
 } from '@shared/planning/timeline'
 import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
-import { applyTaskFilters, useTaskFilters } from '../../../hooks/useTaskFilters'
+import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
 import {
@@ -47,8 +47,7 @@ import {
 import { TaskFilterFields } from '../TaskFilterFields'
 import { buildTimelineRows, UNSCHEDULED_GROUP, type TimelineRow } from './timeline-rows'
 import {
-  readTimelineSettings,
-  writeTimelineSettings,
+  TIMELINE_VIEW_SPEC,
   type TimelineGroupBy,
   type TimelineViewSettings
 } from './timeline-settings'
@@ -114,8 +113,8 @@ export function TimelineView({
   toolbarEnd?: ReactNode
 }) {
   const people = usePeople()
-  const filters = useTaskFilters(ws.projectId, 'timeline')
-  const [settings, setSettings] = useState(() => readTimelineSettings(ws.projectId))
+  const filters = useTaskView(ws.projectId, 'timeline', TIMELINE_VIEW_SPEC)
+  const settings = filters.options
   const [showDone, setShowDone] = useState(false)
   const [showTable, setShowTable] = useState(false)
   const [refocusId, setRefocusId] = useState<string | null>(null)
@@ -123,12 +122,7 @@ export function TimelineView({
   const gridRef = useRef<TimelineGridHandle | null>(null)
   const today = todayIsoDate()
 
-  const update = (next: Partial<TimelineViewSettings>) =>
-    setSettings((current) => {
-      const merged = { ...current, ...next }
-      writeTimelineSettings(ws.projectId, merged)
-      return merged
-    })
+  const update = (next: Partial<TimelineViewSettings>) => filters.setOptions(next)
   const toggleGroup = (key: string) =>
     update({
       collapsed: settings.collapsed.includes(key)
@@ -142,8 +136,12 @@ export function TimelineView({
   const filtered = applyTaskFilters(
     ws.workItems,
     { ...filters, hideDone: !showDone },
-    ws.projectedStatus,
-    ws.goalIdForItem
+    {
+      projectedStatus: ws.projectedStatus,
+      goalIdForItem: ws.goalIdForItem,
+      commentCounts: ws.commentCounts,
+      meId: people.me?.id ?? null
+    }
   )
   const collapsed = useMemo(() => new Set(settings.collapsed), [settings.collapsed])
   const rows = buildTimelineRows(filtered, {

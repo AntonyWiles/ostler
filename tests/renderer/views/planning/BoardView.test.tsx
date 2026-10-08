@@ -1,18 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { useState, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { BoardView } from '@renderer/views/planning/BoardView'
-import { COLUMNS, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
+import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider } from '@renderer/ui'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
-import type {
-  PlanningBoardPreset,
-  PlanningPriority,
-  PlanningWorkItem,
-  PlanningWorkItemStatus
-} from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 
 function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkItem {
   return {
@@ -183,86 +178,6 @@ describe('BoardView columns', () => {
 })
 
 describe('BoardView toolbar', () => {
-  it('saves filters, clears them, and reapplies the saved preset to reproduce the result set', async () => {
-    const items = [
-      { ...makeWorkItem('release', 'ready'), title: 'Release review', priority: 'high' as const },
-      { ...makeWorkItem('other', 'ready'), title: 'Other task', priority: 'low' as const }
-    ]
-    const base = await createMockWorkspace(items)
-    const PresetHarness = () => {
-      const [query, setQuery] = useState('release')
-      const [priority, setPriority] = useState<PlanningPriority | 'all'>('high')
-      const [presets, setPresets] = useState<PlanningBoardPreset[]>([])
-      const [selectedPresetId, setSelectedPresetId] = useState('')
-      const filtered = items.filter(
-        (item) =>
-          (!query || item.title.toLowerCase().includes(query)) &&
-          (priority === 'all' || item.priority === priority)
-      )
-      const saveBoardPreset = async (name: string) => {
-        const preset: PlanningBoardPreset = {
-          id: 'release-review',
-          projectId: 'proj-1',
-          name,
-          criteria: { query, priority, milestoneId: 'all' },
-          createdAt: 1,
-          updatedAt: 1
-        }
-        setPresets([preset])
-        setSelectedPresetId(preset.id)
-      }
-      const applyBoardPreset = (presetId: string) => {
-        setSelectedPresetId(presetId)
-        const preset = presets.find((candidate) => candidate.id === presetId)
-        if (preset) {
-          setQuery(preset.criteria.query)
-          setPriority(preset.criteria.priority)
-        }
-      }
-      const ws = withWorkspace(base, {
-        filteredWorkItems: filtered,
-        itemsByStatus: new Map(
-          COLUMNS.map((column) => [
-            column.status,
-            filtered.filter((item) => item.status === column.status)
-          ])
-        ),
-        boardQuery: query,
-        setBoardQuery: setQuery,
-        boardPriority: priority,
-        setBoardPriority: setPriority,
-        boardPresets: presets,
-        selectedBoardPresetId: selectedPresetId,
-        saveBoardPreset,
-        applyBoardPreset,
-        boardFiltersActive: query !== '' || priority !== 'all',
-        clearBoardFilters: () => {
-          setQuery('')
-          setPriority('all')
-        }
-      })
-      return <BoardView ws={ws} />
-    }
-
-    render(withFeatures(<PresetHarness />))
-
-    expect(screen.getByText('1 of 2 tasks')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save…' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Save current filters…' }))
-    // Named in a small dialog: Electron has no window.prompt().
-    const dialog = screen.getByRole('dialog', { name: 'Save current filters' })
-    fireEvent.change(within(dialog).getByLabelText('Name'), {
-      target: { value: 'Release review' }
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(screen.getByText('2 of 2 tasks')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Saved filters'), {
-      target: { value: 'release-review' }
-    })
-    expect(screen.getByText('1 of 2 tasks')).toBeInTheDocument()
-  })
-
   it('keeps grouping, sorting and Hide done under View options', async () => {
     const setBoardGroupBy = vi.fn()
     const setBoardHideDone = vi.fn()

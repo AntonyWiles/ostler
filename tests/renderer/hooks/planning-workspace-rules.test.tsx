@@ -5,6 +5,8 @@ import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { renderPlanningWorkspace } from '../fixtures/planning-workspace'
 import { installNexusApi } from '../fixtures/nexus-api'
 import { planningScenario, SCENARIO_EXPECTED } from '../fixtures/planning-records'
+import { fakeSavedViews } from '../fixtures/saved-views'
+import type { TaskFilterField } from '@shared/task-filter'
 import { PLANNING_WORKSPACE_KEYS } from '../fixtures/planning-workspace-keys'
 
 /**
@@ -131,13 +133,13 @@ describe('planning workspace filtering and sorting', () => {
       getPlanningWorkItems: async () => ({ ok: true, value: items }),
       getPlanningDecisions: async () => ({ ok: true, value: [] }),
       getPlanningWipLimits: async () => ({ ok: true, value: {} }),
-      getPlanningBoardPresets: async () => ({ ok: true, value: [] }),
       getPlanningLatestStatusChanges: async () => ({ ok: true, value: {} }),
       listOpenBlockers: async () => ({ ok: true, value: [] }),
       getAIProjectBrief: async () => ({ ok: true, value: null }),
       listWorkItemsWithChangedSources: async () => ({ ok: true, value: [] }),
       countWorkItemAttachments: async () => ({ ok: true, value: {} }),
-      getHarnessState: async () => ({ ok: true, value: harness })
+      getHarnessState: async () => ({ ok: true, value: harness }),
+      ...fakeSavedViews().api
     })
     return renderHook(() => usePlanningWorkspace('p1', () => {}))
   }
@@ -155,21 +157,26 @@ describe('planning workspace filtering and sorting', () => {
 
   it('matches the query against title, description and labels', async () => {
     const { result } = await loaded()
-    act(() => result.current.setBoardQuery('ui'))
+    act(() => result.current.boardView.setQuery('ui'))
     await waitFor(() => expect(ids(result.current.filteredWorkItems)).toEqual(['a', 'p']))
   })
 
   it('filters by priority, milestone and goal', async () => {
     const { result } = await loaded()
-    act(() => result.current.setBoardPriority('high'))
+    const only = (field: TaskFilterField, value: string[]) =>
+      act(() =>
+        result.current.boardView.setFilter({
+          match: 'all',
+          conditions: [{ field, op: 'is', value }]
+        })
+      )
+    only('priority', ['high'])
     await waitFor(() => expect(ids(result.current.filteredWorkItems)).toEqual(['b']))
-    act(() => result.current.setBoardPriority('all'))
-    act(() => result.current.setBoardMilestoneId('m1'))
+    only('milestone', ['m1'])
     await waitFor(() => expect(ids(result.current.filteredWorkItems)).toEqual(['d', 'o']))
-    act(() => result.current.setBoardMilestoneId('all'))
-    act(() => result.current.setBoardGoalId('g1'))
+    only('goal', ['g1'])
     await waitFor(() => expect(ids(result.current.filteredWorkItems)).toEqual(['d', 'o']))
-    act(() => result.current.setBoardGoalId('none'))
+    only('goal', ['none'])
     await waitFor(() => expect(result.current.filteredWorkItems).toHaveLength(16))
   })
 

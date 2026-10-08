@@ -4,7 +4,7 @@ import { compareIsoDates, parseIsoDate, shiftIsoDate, todayIsoDate } from '@shar
 import { dropTaskOnDate, shiftTaskDates, taskCalendarRange } from '@shared/planning/calendar'
 import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
-import { applyTaskFilters, useTaskFilters } from '../../../hooks/useTaskFilters'
+import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
 import {
@@ -39,11 +39,7 @@ import {
 } from '../../../ui/icons'
 import { PersonAvatar } from '../AssigneeField'
 import { TaskFilterFields } from '../TaskFilterFields'
-import {
-  readCalendarSettings,
-  writeCalendarSettings,
-  type CalendarViewSettings
-} from './calendar-settings'
+import { CALENDAR_VIEW_SPEC, type CalendarViewSettings } from './calendar-settings'
 import '../TaskToolbar.css'
 import './CalendarView.css'
 
@@ -108,8 +104,8 @@ export function CalendarView({
   toolbarEnd?: ReactNode
 }) {
   const people = usePeople()
-  const filters = useTaskFilters(ws.projectId, 'calendar')
-  const [settings, setSettings] = useState(() => readCalendarSettings(ws.projectId))
+  const filters = useTaskView(ws.projectId, 'calendar', CALENDAR_VIEW_SPEC)
+  const settings = filters.options
   const today = todayIsoDate()
   const [focusedDate, setFocusedDate] = useState(today)
   const [showDone, setShowDone] = useState(false)
@@ -118,12 +114,7 @@ export function CalendarView({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const addRefs = useRef(new Map<string, HTMLElement | null>())
 
-  const update = (next: Partial<CalendarViewSettings>) =>
-    setSettings((current) => {
-      const merged = { ...current, ...next }
-      writeCalendarSettings(ws.projectId, merged)
-      return merged
-    })
+  const update = (next: Partial<CalendarViewSettings>) => filters.setOptions(next)
 
   const goToday = () => {
     setFocusedDate(today)
@@ -136,8 +127,12 @@ export function CalendarView({
   const filtered = applyTaskFilters(
     ws.workItems,
     { ...filters, hideDone: !showDone },
-    ws.projectedStatus,
-    ws.goalIdForItem
+    {
+      projectedStatus: ws.projectedStatus,
+      goalIdForItem: ws.goalIdForItem,
+      commentCounts: ws.commentCounts,
+      meId: people.me?.id ?? null
+    }
   )
   const unscheduled = filtered.filter((item) => taskCalendarRange(item) === null)
   const dated = filtered.filter((item) => taskCalendarRange(item) !== null)

@@ -13,6 +13,7 @@ import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
 import { installNexusApi } from '../../fixtures/nexus-api'
+import { fakeSavedViews } from '../../fixtures/saved-views'
 import { withElementSize } from '../../fixtures/layout'
 
 const PEOPLE: Person[] = [
@@ -266,18 +267,46 @@ describe('ListView', () => {
     expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull()
   })
 
-  it('remembers columns, sort and grouping per project', async () => {
-    renderView([makeWorkItem('a', { title: 'Write brief' })])
+  it("remembers columns, sort and grouping per project in the project's default view", async () => {
+    const saved = fakeSavedViews()
+    renderView([makeWorkItem('a', { title: 'Write brief' })], saved.api)
     await screen.findByRole('grid', { name: 'Tasks' })
+    // Let the default view load before changing it.
+    await screen.findByRole('button', { name: /^Views: Default view/ })
     fireEvent.click(screen.getByRole('columnheader', { name: /^Title/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Priority' }))
-    const stored = JSON.parse(localStorage.getItem(LIST_SETTINGS_KEY)!)
-    expect(stored.version).toBe(1)
-    expect(stored.projects.p1.sort).toEqual([{ columnId: 'title', direction: 'asc' }])
-    expect(
-      stored.projects.p1.columns.find((column: { id: string }) => column.id === 'priority')
-    ).toEqual({ id: 'priority', visible: true, width: null })
+    await waitFor(() => {
+      const options = saved.defaultOf('p1', 'list')?.config.options as {
+        sort: unknown
+        columns: { id: string }[]
+      }
+      expect(options.sort).toEqual([{ columnId: 'title', direction: 'asc' }])
+      expect(options.columns.find((column) => column.id === 'priority')).toEqual({
+        id: 'priority',
+        visible: true,
+        width: null
+      })
+    })
+  })
+
+  it('moves settings kept in localStorage before saved views into the default view, once', async () => {
+    localStorage.setItem(
+      LIST_SETTINGS_KEY,
+      JSON.stringify({
+        version: 1,
+        projects: { p1: { groupBy: 'status' }, p2: { groupBy: 'due' } }
+      })
+    )
+    const saved = fakeSavedViews()
+    renderView([makeWorkItem('a', { title: 'Write brief', status: 'ready' })], saved.api)
+    await waitFor(() =>
+      expect(saved.defaultOf('p1', 'list')?.config.options).toMatchObject({ groupBy: 'status' })
+    )
+    // Only this project's entry leaves; another project's waits for its own first load.
+    expect(JSON.parse(localStorage.getItem(LIST_SETTINGS_KEY)!).projects).toEqual({
+      p2: { groupBy: 'due' }
+    })
   })
 
   it('says there are no tasks yet, with a way to add one', async () => {
