@@ -1,3 +1,4 @@
+import { plural } from '@shared/plural'
 import type {
   HarnessProjectState,
   PlanningAggregateMetrics,
@@ -52,8 +53,8 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
   if (!active && input.workItems.some((item) => item.status !== 'done')) {
     risks.push({
       code: 'no-active-work',
-      label: 'No active work',
-      evidence: 'There is unfinished work, but no item is ready or active.'
+      label: 'Nothing in progress',
+      evidence: 'There are unfinished tasks, but none is Ready or In progress.'
     })
   }
   const overdue = input.milestones.filter(
@@ -67,7 +68,7 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
     risks.push({
       code: 'overdue-milestones',
       label: 'Overdue milestones',
-      evidence: `${overdue.length} milestone(s) are past their target date.`
+      evidence: `${plural(overdue.length, 'milestone')} ${overdue.length === 1 ? 'is' : 'are'} past ${overdue.length === 1 ? 'its' : 'their'} due date.`
     })
   const staleReview = input.workItems.filter(
     (item) => item.status === 'review' && now - item.updatedAt >= 7 * 86_400_000
@@ -75,8 +76,8 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
   if (staleReview.length)
     risks.push({
       code: 'stale-review-backlog',
-      label: 'Stale review backlog',
-      evidence: `${staleReview.length} review item(s) have been waiting at least seven days.`
+      label: 'Tasks waiting long for review',
+      evidence: `${plural(staleReview.length, 'task')} in review ${staleReview.length === 1 ? 'has' : 'have'} been waiting at least seven days.`
     })
   return risks
 }

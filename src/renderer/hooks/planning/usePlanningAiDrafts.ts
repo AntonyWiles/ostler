@@ -79,7 +79,7 @@ export function usePlanningAiDrafts(
 
   const breakDownGoal = async (goal: PlanningGoal) => {
     await runBusy(
-      'Failed to break down goal',
+      "Couldn't break down goal. Try again.",
       async () => {
         const result = await window.nexusAPI.breakDownPlanningGoal(goal.projectId, goal.id)
         assertResult(result)
@@ -101,7 +101,7 @@ export function usePlanningAiDrafts(
   /** `attachments`: per suggestion index, the proposed attachments the human left ticked. */
   const addAiSuggestions = async (attachments: Record<number, string[]> = {}) => {
     if (!aiDraft || selectedSuggestions.length === 0) return
-    await runBusy('Failed to add AI suggestions', async () => {
+    await runBusy("Couldn't add AI suggestions. Try again.", async () => {
       const result = await window.nexusAPI.approveAIPlanningDraft(
         aiDraft.projectId,
         aiDraft.goalId,
@@ -142,7 +142,7 @@ export function usePlanningAiDrafts(
 
   const generateProjectBrief = async () => {
     if (!projectId) return
-    await runBusy('Failed to generate project brief', async () => {
+    await runBusy("Couldn't generate the project brief. Try again.", async () => {
       const result = await window.nexusAPI.generateAIProjectBrief(projectId)
       assertResult(result)
       setProjectBrief(result.value)
@@ -153,7 +153,7 @@ export function usePlanningAiDrafts(
 
   const reviewBriefAction = async (action: BriefAction, reviewStatus: 'approved' | 'rejected') => {
     if (!projectId) return
-    await runBusy('Failed to save recommendation review', async () => {
+    await runBusy("Couldn't save recommendation review. Try again.", async () => {
       const result = await window.nexusAPI.reviewAIProjectBriefAction(
         projectId,
         action.id,
@@ -167,7 +167,7 @@ export function usePlanningAiDrafts(
 
   const regenerateBriefAction = async (action: BriefAction) => {
     if (!projectId) return
-    await runBusy('Failed to regenerate recommendation', async () => {
+    await runBusy("Couldn't regenerate recommendation. Try again.", async () => {
       const result = await window.nexusAPI.regenerateAIProjectBriefAction(
         projectId,
         action.id,
@@ -198,7 +198,7 @@ export function usePlanningAiDrafts(
       createForm.setCreateMode('milestone')
       return
     }
-    await runBusy('Failed to create agent task', async () => {
+    await runBusy("Couldn't create and queue the task. Try again.", async () => {
       const createResult = await window.nexusAPI.createPlanningWorkItem(projectId, {
         title: action.title,
         description: action.rationale,
@@ -234,7 +234,7 @@ export function usePlanningAiDrafts(
 
   const undoBriefActionCreation = async (action: BriefAction) => {
     if (!projectId || !action.creation) return
-    await runBusy('Failed to undo created item', async () => {
+    await runBusy("Couldn't undo created item. Try again.", async () => {
       const result = await window.nexusAPI.undoAIProjectBriefActionCreation(projectId, action.id)
       assertResult(result)
       setProjectBrief(result.value)
@@ -245,7 +245,7 @@ export function usePlanningAiDrafts(
 
   const draftAIDecision = async (workItemId?: string) => {
     if (!projectId) return
-    await runBusy('Failed to draft decision with AI', async () => {
+    await runBusy("Couldn't draft decision with AI. Try again.", async () => {
       const result = await window.nexusAPI.draftAIDecision(projectId, workItemId)
       assertResult(result)
       setAiDecisionDraft(result.value)
@@ -254,7 +254,7 @@ export function usePlanningAiDrafts(
 
   const approveAIDecision = async (approval: AIDecisionApproval) => {
     if (!projectId || !aiDecisionDraft) return
-    await runBusy('Failed to approve AI decision draft', async () => {
+    await runBusy("Couldn't approve the AI decision draft. Try again.", async () => {
       const result = await window.nexusAPI.approveAIDecision(
         projectId,
         aiDecisionDraft.draftId,

@@ -70,7 +70,7 @@ export function useWorkItemActions(
     event.preventDefault()
     const { createMode } = createForm
     if (!projectId || !createMode) return
-    await runBusy('Failed to create planning record', async () => {
+    await runBusy("Couldn't create it. Try again.", async () => {
       if (createMode === 'goal') {
         const result = await window.nexusAPI.createPlanningGoal(projectId, {
           title: createForm.goalTitle,
@@ -138,8 +138,8 @@ export function useWorkItemActions(
     if (task.status === 'claimed') {
       setError(
         status === 'blocked'
-          ? `An agent is working on "${item.title}". Stop the agent from its session first, then block it.`
-          : `An agent is working on "${item.title}". Stop or finish the session before moving it.`
+          ? `An agent is working on "${item.title}". Stop the agent run first, then block it.`
+          : `An agent is working on "${item.title}". Stop or finish the agent run before you move it.`
       )
       return true
     }
@@ -155,7 +155,9 @@ export function useWorkItemActions(
     // Pending: hold and release are exactly Blocked and un-Blocked.
     if (status === 'blocked' || current === 'blocked') {
       await runBusy(
-        status === 'blocked' ? 'Failed to hold this queued task' : 'Failed to release this task',
+        status === 'blocked'
+          ? "Couldn't hold this queued task. Try again."
+          : "Couldn't release this task. Try again.",
         async () => {
           const result = await window.nexusAPI.setHarnessTaskHold(
             projectId,
@@ -185,7 +187,7 @@ export function useWorkItemActions(
     if (item.status === status) return
     const previous = item.status
     await runBusy(
-      'Failed to move work item',
+      "Couldn't move task. Try again.",
       async () => {
         patchItem(item.id, { status })
         const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
@@ -205,7 +207,7 @@ export function useWorkItemActions(
   ) => {
     const previous = { milestoneId: item.milestoneId, status: item.status }
     await runBusy(
-      'Failed to move work item',
+      "Couldn't move task. Try again.",
       async () => {
         patchItem(item.id, { milestoneId: targetMilestoneId, status: targetStatus })
         beforeSave()
@@ -226,7 +228,7 @@ export function useWorkItemActions(
       (BulkUpdate & { status?: PlanningWorkItemStatus }) | ((item: PlanningWorkItem) => BulkUpdate)
   ) => {
     if (itemIds.length === 0) return
-    await runBusy('Failed to update the selected work items', async () => {
+    await runBusy("Couldn't update the selected tasks. Try again.", async () => {
       const succeeded: string[] = []
       const failed: string[] = []
       for (const itemId of itemIds) {
@@ -265,7 +267,7 @@ export function useWorkItemActions(
     subtaskPhaseNumber: number,
     subtaskPhaseName: string
   ): Promise<PlanningWorkItem | null> =>
-    (await runBusy('Failed to add subtask', async () => {
+    (await runBusy("Couldn't add subtask. Try again.", async () => {
       const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
         title,
         parentWorkItemId: parent.id,
@@ -305,12 +307,12 @@ export function useWorkItemActions(
     }
     // No confirmation: deleting only moves the item to the recycle bin, where it
     // can be restored for 30 days, and the toast offers to undo it at once.
-    await runBusy('Failed to delete work item', async () => {
+    await runBusy("Couldn't delete task. Try again.", async () => {
       const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
       toastUndo(`Moved "${item.title}" to the recycle bin`, () =>
-        putBack('Failed to restore work item', () =>
+        putBack("Couldn't restore task. Try again.", () =>
           window.nexusAPI.restorePlanningWorkItem(item.id)
         )
       )
@@ -324,12 +326,12 @@ export function useWorkItemActions(
       setError(blocker.replace('deleted', 'archived'))
       return
     }
-    await runBusy('Failed to archive work item', async () => {
+    await runBusy("Couldn't archive task. Try again.", async () => {
       const result = await window.nexusAPI.archivePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
       toastUndo(`Archived "${item.title}"`, () =>
-        putBack('Failed to unarchive work item', () =>
+        putBack("Couldn't unarchive task. Try again.", () =>
           window.nexusAPI.unarchivePlanningWorkItem(item.id)
         )
       )
@@ -337,7 +339,7 @@ export function useWorkItemActions(
   }
 
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
-    await runBusy('Failed to assign milestone', async () => {
+    await runBusy("Couldn't assign milestone. Try again.", async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
       assertResult(result)
       replaceItem(result.value)

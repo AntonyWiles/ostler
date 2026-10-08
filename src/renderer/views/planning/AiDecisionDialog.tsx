@@ -1,3 +1,4 @@
+import { TASK_STATUS_LABELS } from '@shared/task-labels'
 import { useEffect, useState } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
@@ -54,7 +55,7 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
       >
         <header>
           <div>
-            <span className="nexus-planning-eyebrow">AI DECISION DRAFT</span>
+            <span className="nexus-planning-eyebrow">AI decision draft</span>
             <h2 id="planning-ai-decision-title">Review AI decision draft</h2>
           </div>
           <button aria-label="Close AI draft" onClick={ws.closeAiDecisionDraft} disabled={ws.busy}>
@@ -72,8 +73,8 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
           {draft.rationale && <p className="nexus-planning-ai-summary">{draft.rationale}</p>}
 
           <div className="nexus-planning-ai-notice">
-            Review and edit the drafted decision record below. Explicit human approval is required
-            before it is saved to the decision log.
+            Review and edit the drafted decision below. Nothing is saved to the decision log until
+            you approve it.
           </div>
 
           {(draft.assumptions.length > 0 || draft.warnings.length > 0) && (
@@ -154,7 +155,7 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
 
             {ws.workItems.length > 0 && (
               <fieldset className="nexus-planning-dependencies">
-                <legend>Linked work items</legend>
+                <legend>Linked tasks</legend>
                 <div>
                   {ws.workItems.map((item) => (
                     <label key={item.id}>
@@ -172,7 +173,7 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
                       />
                       <span>
                         <strong>{item.title}</strong>
-                        <small>{item.status}</small>
+                        <small>{TASK_STATUS_LABELS[item.status]}</small>
                       </span>
                     </label>
                   ))}

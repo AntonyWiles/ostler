@@ -1,6 +1,7 @@
 import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { HarnessTask } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 
 interface AgentReportModalProps {
@@ -28,12 +29,12 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
           <div>
             <span className="nexus-project-task-kicker">
               {report.missing
-                ? 'EMBEDDED COMPLETION REPORT MISSING — REVIEW REQUIRED'
+                ? 'Built-in agent sent no report: review needed'
                 : report.inconsistent
-                  ? "AGENT'S REPORT CONTRADICTS ITS WORKSPACE — REVIEW REQUIRED"
+                  ? "The agent's report doesn't match its changes: review needed"
                   : task.report?.toolsRun
-                    ? 'EMBEDDED AGENT COMPLETION REPORT'
-                    : "AGENT'S OWN REPORT — NOT WRITTEN BY NEXUS"}
+                    ? 'Built-in agent report'
+                    : `The agent's own report, not written by ${BRAND.name}`}
             </span>
             <h2 id="agent-report-title" className="overlay-ellipsis">
               {task.title}
@@ -49,7 +50,7 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
         {report.inconsistent && (
           <p className="nexus-project-tasks-error" role="alert">
             {report.inconsistentReason ??
-              'This report does not match what Nexus observed in the workspace.'}
+              `This report doesn't match what ${BRAND.name} saw in the agent workspace.`}
           </p>
         )}
 
@@ -65,8 +66,8 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
 
         {report.filesChangedSource === 'nexus' && (
           <p className="nexus-project-detail-empty">
-            The agent named no files. This list was reconstructed by Nexus from the workspace diff,
-            so it is evidence of what changed — not the agent&apos;s account of what it did.
+            The agent named no files. {BRAND.name} rebuilt this list from the agent workspace&apos;s
+            changes, so it shows what changed, not the agent&apos;s account of what it did.
           </p>
         )}
 

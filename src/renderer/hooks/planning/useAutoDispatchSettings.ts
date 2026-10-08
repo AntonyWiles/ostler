@@ -57,7 +57,7 @@ export function useAutoDispatchSettings(
    */
   const setAutoDispatchEnabled = (enabled: boolean) =>
     update(
-      'Failed to update auto-dispatch',
+      "Couldn't change Run queued tasks automatically. Try again.",
       {
         enabled,
         maxConcurrentEmbeddedSessions: enabled
@@ -74,7 +74,7 @@ export function useAutoDispatchSettings(
    */
   const setAutoDispatchConcurrency = (maxConcurrentEmbeddedSessions: number) =>
     update(
-      'Failed to update agent concurrency',
+      "Couldn't change how many agents run at once. Try again.",
       {
         maxConcurrentEmbeddedSessions: Math.max(
           1,
@@ -86,7 +86,11 @@ export function useAutoDispatchSettings(
 
   /** Queue Ready work automatically, so nothing waits on a human pressing Queue. */
   const setAutoQueueReadyWork = (enabled: boolean) =>
-    update('Failed to update auto-queue', { autoQueueReadyWork: enabled }, false)
+    update(
+      "Couldn't change Queue Ready tasks automatically. Try again.",
+      { autoQueueReadyWork: enabled },
+      false
+    )
 
   return {
     autoDispatch,

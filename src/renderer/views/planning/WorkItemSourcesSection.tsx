@@ -81,7 +81,7 @@ export function WorkItemSourcesSection({
       <header className="nexus-planning-linked-decisions-header">
         <div>
           <strong>Sources</strong>
-          <p>Library items this work item was written from.</p>
+          <p>Library items this task was written from.</p>
         </div>
         <div className="nexus-planning-linked-decisions-actions nexus-planning-sources-add">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openPicker()}>

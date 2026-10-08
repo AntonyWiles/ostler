@@ -72,8 +72,8 @@ export function OverviewPanel({
           <div className="nexus-knowledge-toolbar">
             <div>
               <span className="nexus-project-task-kicker">
-                LATEST AI SUMMARY
-                {briefStale && <span className="nexus-brief-stale-badge">OUT OF DATE</span>}
+                Latest AI summary
+                {briefStale && <span className="nexus-brief-stale-badge">Out of date</span>}
               </span>
               <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
             </div>
@@ -135,7 +135,7 @@ export function OverviewPanel({
       {hasFolder && (
         <div className="nexus-project-detail-card">
           <div className="nexus-knowledge-toolbar">
-            <h2>Git Status</h2>
+            <h2>Git status</h2>
             {gitState && gitState.isGitRepo && (
               <button
                 className="btn btn-secondary"
@@ -192,7 +192,7 @@ export function OverviewPanel({
 
               {recentCommits.length > 0 && (
                 <div className="nexus-project-detail-commits">
-                  <h3>Recent Commits</h3>
+                  <h3>Recent commits</h3>
                   <ul className="nexus-project-detail-commit-list">
                     {recentCommits.map((c) => (
                       <li key={c.hash} className="nexus-project-detail-commit-item">

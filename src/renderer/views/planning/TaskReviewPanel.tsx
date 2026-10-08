@@ -171,7 +171,7 @@ export function TaskReviewPanel({
       >
         <header className="nexus-harness-automation-header">
           <div>
-            <span className="nexus-project-task-kicker">AI TASK REVIEW</span>
+            <span className="nexus-project-task-kicker">AI task review</span>
             <h2 id="task-review-title" className="overlay-ellipsis">
               {task.title}
             </h2>

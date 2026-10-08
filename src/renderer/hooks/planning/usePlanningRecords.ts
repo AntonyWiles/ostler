@@ -163,7 +163,11 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
         loadedProjectId.current = projectId
       } catch (loadError) {
         if (isCurrent()) {
-          setError(loadError instanceof Error ? loadError.message : 'Failed to load planning data')
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Couldn't load this project. Try again."
+          )
         }
       } finally {
         // A load that has already been superseded must not clear the flag out

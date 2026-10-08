@@ -116,7 +116,7 @@ describe('GoalsMilestonesPanel', async () => {
     render(<GoalsMilestonesPanel ws={ws} />)
 
     expect(screen.getByText('Sprint 1 - Core UI')).toBeInTheDocument()
-    expect(screen.getByText(/Target 2026-09-01/)).toBeInTheDocument()
+    expect(screen.getByText(/Due 2026-09-01/)).toBeInTheDocument()
     expect(screen.getAllByText(/Launch v1/)).toHaveLength(2)
 
     // Test milestone status change

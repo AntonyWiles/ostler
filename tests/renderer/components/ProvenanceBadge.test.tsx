@@ -6,22 +6,22 @@ import { ProvenanceBadge } from '@renderer/components/ProvenanceBadge'
 describe('ProvenanceBadge', () => {
   it('renders external provenance badge with proper label and default tooltip', () => {
     const { container } = render(<ProvenanceBadge provenance="external" />)
-    const badge = screen.getByText('External')
+    const badge = screen.getByText('Connected')
     expect(badge).toBeInTheDocument()
     expect(container.firstChild).toHaveClass('badge', 'badge-external')
     expect(container.firstChild).toHaveAttribute(
       'title',
-      'External CLI session connected via loopback HTTP'
+      'Connected agent, linked through the Agent API'
     )
     expect(container.firstChild).toHaveAttribute('data-provenance', 'external')
   })
 
   it('renders embedded provenance badge without runtime metadata', () => {
     const { container } = render(<ProvenanceBadge provenance="embedded" />)
-    const badge = screen.getByText('Embedded')
+    const badge = screen.getByText('Built-in')
     expect(badge).toBeInTheDocument()
     expect(container.firstChild).toHaveClass('badge', 'badge-embedded')
-    expect(container.firstChild).toHaveAttribute('title', 'Nexus-managed embedded agent session')
+    expect(container.firstChild).toHaveAttribute('title', 'Built-in agent')
     expect(container.firstChild).toHaveAttribute('data-provenance', 'embedded')
   })
 
@@ -42,11 +42,11 @@ describe('ProvenanceBadge', () => {
         }}
       />
     )
-    const badge = screen.getByText('Embedded')
+    const badge = screen.getByText('Built-in')
     expect(badge).toBeInTheDocument()
     expect(container.firstChild).toHaveAttribute(
       'title',
-      'Nexus-managed opencode 1.18.23 process on port 4096 · Tool calls: 12 · Rate: 5/50 per minute · Turns: 4 · Tokens: 15,400'
+      'Built-in agent (version 1.18.23, port 4096) · Tool calls: 12 · Rate: 5/50 per minute · Turns: 4 · Tokens: 15,400'
     )
   })
 
@@ -67,7 +67,7 @@ describe('ProvenanceBadge', () => {
     )
     expect(container.firstChild).toHaveAttribute(
       'title',
-      'Nexus-managed opencode 1.18.23 process on port 4096 · Tool calls: 50 · Rate: limit 50/minute · Stopped for review'
+      'Built-in agent (version 1.18.23, port 4096) · Tool calls: 50 · Rate: limit 50/minute · Stopped for review'
     )
   })
 })

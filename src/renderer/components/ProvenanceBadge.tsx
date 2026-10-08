@@ -14,11 +14,11 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
 }) => {
   const isEmbedded = provenance === 'embedded'
 
-  let tooltip = 'External CLI session connected via loopback HTTP'
+  let tooltip = 'Connected agent, linked through the Agent API'
   if (isEmbedded) {
     if (embeddedRuntime) {
       const parts = [
-        `Nexus-managed opencode ${embeddedRuntime.version} process on port ${embeddedRuntime.processPort}`
+        `Built-in agent (version ${embeddedRuntime.version}, port ${embeddedRuntime.processPort})`
       ]
       if (typeof embeddedRuntime.toolCallCount === 'number') {
         parts.push(`Tool calls: ${embeddedRuntime.toolCallCount}`)
@@ -48,7 +48,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       }
       tooltip = parts.join(' · ')
     } else {
-      tooltip = 'Nexus-managed embedded agent session'
+      tooltip = 'Built-in agent'
     }
   }
 
@@ -70,7 +70,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
         className={badgeClass}
         title={`${tooltip} · The AI never responded: no assistant output and no tool calls. Nothing ran.`}
         data-provenance={provenance}
-        aria-label="Provenance: Embedded, AI never responded"
+        aria-label="Built-in agent: the AI never responded"
       >
         AI never responded
       </span>
@@ -82,9 +82,9 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       className={badgeClass}
       title={tooltip}
       data-provenance={provenance}
-      aria-label={`Provenance: ${isEmbedded ? 'Embedded' : 'External'}`}
+      aria-label={isEmbedded ? 'Built-in agent' : 'Connected agent'}
     >
-      {isEmbedded ? (embeddedRuntime?.stall ? 'Embedded · stalled' : 'Embedded') : 'External'}
+      {isEmbedded ? (embeddedRuntime?.stall ? 'Built-in · stalled' : 'Built-in') : 'Connected'}
     </span>
   )
 }

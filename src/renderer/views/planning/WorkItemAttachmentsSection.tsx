@@ -95,7 +95,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                 {unavailable && (
                   <span
                     className="badge badge-warning"
-                    title="Human-only and archived items are skipped when a session starts"
+                    title="Human-only and archived items are skipped when an agent run starts"
                   >
                     not given to agents
                   </span>

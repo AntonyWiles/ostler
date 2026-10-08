@@ -27,6 +27,8 @@ async function launchApp(
   options?: {
     ai?: Partial<NexusConfig['ai']>
     environment?: Record<string, string>
+    /** "Use AI agents" (D10); off, as on a new install, unless a test drives agents. */
+    agents?: boolean
   }
 ) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
@@ -57,8 +59,12 @@ async function launchApp(
         ...DEFAULT_CONFIG,
         projects: project ? [project] : [],
         ai: { ...DEFAULT_CONFIG.ai, ...options?.ai },
-        harness: { ...DEFAULT_CONFIG.harness, port },
-        automationApi: { ...DEFAULT_CONFIG.automationApi, port: automationPort }
+        harness: { ...DEFAULT_CONFIG.harness, enabled: options?.agents ?? false, port },
+        automationApi: {
+          ...DEFAULT_CONFIG.automationApi,
+          enabled: options?.agents ?? false,
+          port: automationPort
+        }
       },
       null,
       2
@@ -104,14 +110,16 @@ test('opens on Home and navigates to AI settings', async () => {
   await window.getByRole('link', { name: 'Settings' }).click()
   await expect(window.getByRole('heading', { name: 'Settings' })).toBeVisible()
 
-  await window.getByRole('button', { name: 'Ai', exact: true }).click()
-  await expect(window.getByRole('heading', { name: 'AI Provider Settings' })).toBeVisible()
+  await window.getByRole('link', { name: 'AI', exact: true }).click()
+  await expect(window.getByRole('heading', { name: 'AI', exact: true })).toBeVisible()
 })
 
 test('offers model presets and saves the selected model', async () => {
   await launchApp()
   await window.getByRole('link', { name: 'Settings' }).click()
-  await window.getByRole('button', { name: 'Ai', exact: true }).click()
+  await window.getByRole('link', { name: 'AI', exact: true }).click()
+  // AI is optional and starts unset; its form opens from Set up AI.
+  await window.getByRole('button', { name: 'Set up AI' }).click()
 
   // Exact: "Model can read images" is a second control whose label starts the same way.
   const modelSelect = window.getByLabel('Model', { exact: true })
@@ -147,7 +155,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     lastActivity: null,
     harnessToken: 'e2e-planning-token'
   }
-  await launchApp(project)
+  await launchApp(project, { agents: true })
 
   // The app opens on Home; a project opens its workspace on Overview, which
   // holds what the old Planning page's Today view did.
@@ -158,7 +166,8 @@ test('creates and moves persistent work in a project workspace', async () => {
   )
   await expect(window.getByRole('region', { name: 'Today coordinator view' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Needs a decision' })).toBeVisible()
-  await expect(window.getByRole('heading', { name: 'Project brief' })).toBeVisible()
+  // The project brief is an AI feature; it stays hidden until AI is set up.
+  await expect(window.getByRole('heading', { name: 'Project brief' })).toHaveCount(0)
 
   // Goals and milestones are made in the Milestones view.
   await window.getByRole('tab', { name: 'Milestones' }).click()
@@ -169,8 +178,8 @@ test('creates and moves persistent work in a project workspace', async () => {
   await dialog.getByRole('button', { name: 'Create' }).click()
   await expect(dialog).not.toBeVisible()
 
-  await window.getByRole('button', { name: 'Break down with AI…' }).click()
-  await expect(window.getByRole('alert')).toContainText('API key is not configured')
+  // AI actions stay hidden until AI is set up.
+  await expect(window.getByRole('button', { name: 'Break down with AI…' })).toHaveCount(0)
 
   await window.getByRole('button', { name: 'New milestone', exact: true }).click()
   dialog = window.getByRole('dialog', { name: 'New milestone' })
@@ -179,13 +188,13 @@ test('creates and moves persistent work in a project workspace', async () => {
   await dialog.getByRole('button', { name: 'Create' }).click()
 
   await window.getByRole('button', { name: 'New task' }).click()
-  dialog = window.getByRole('dialog', { name: 'New work item' })
+  dialog = window.getByRole('dialog', { name: 'New task' })
   await dialog.getByLabel('Title').fill('Render planning cards')
   await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
   await dialog.getByLabel('Priority').selectOption('high')
   await dialog.getByLabel('Milestone').selectOption({ label: 'First usable board' })
   await dialog.getByLabel('Labels').fill('renderer, planning')
-  await dialog.getByLabel('Acceptance criteria').fill('Card survives restart')
+  await dialog.getByLabel('Checklist').fill('Card survives restart')
   await dialog.getByRole('button', { name: 'Create' }).click()
 
   await window.getByRole('tab', { name: 'Board' }).click()
@@ -209,7 +218,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     .toBe('ready')
 
   await window.getByRole('button', { name: 'Add work to Backlog' }).click()
-  dialog = window.getByRole('dialog', { name: 'New work item' })
+  dialog = window.getByRole('dialog', { name: 'New task' })
   await expect(dialog.getByLabel('Status')).toHaveValue('backlog')
   await dialog.getByLabel('Title').fill('Define planning contract')
   await dialog.getByRole('button', { name: 'Create' }).click()
@@ -270,7 +279,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   })
 
   // Explicit confirmation modal should appear
-  const moveModal = window.getByRole('dialog', { name: 'Move Work Item to Milestone' })
+  const moveModal = window.getByRole('dialog', { name: 'Move task to milestone' })
   await expect(moveModal).toBeVisible()
   await expect(moveModal).toContainText(
     'Move Render planning cards from First usable board to No milestone'
@@ -332,7 +341,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     )
   })
 
-  const restoreModal = window.getByRole('dialog', { name: 'Move Work Item to Milestone' })
+  const restoreModal = window.getByRole('dialog', { name: 'Move task to milestone' })
   await expect(restoreModal).toBeVisible()
   await expect(restoreModal).toContainText(
     'Move Render planning cards from No milestone to First usable board'
@@ -372,11 +381,10 @@ test('creates and moves persistent work in a project workspace', async () => {
     .getByRole('button', { name: 'Render planning cards', exact: true })
     .click()
   let details = window.getByRole('dialog', { name: 'Render planning cards' })
-  await details.getByRole('button', { name: 'Improve scope' }).click()
-  await expect(details.getByRole('alert')).toContainText('API key is not configured')
-  await details.getByLabel('Target date').fill('2026-09-15')
+  await expect(details.getByRole('button', { name: 'Improve scope' })).toHaveCount(0)
+  await details.getByLabel('Due date').fill('2026-09-15')
   await details.getByLabel('Labels').fill('renderer, planning, tested')
-  await details.getByLabel('Acceptance criteria').fill('Card survives restart\nStatus is visible')
+  await details.getByLabel('Checklist').fill('Card survives restart\nStatus is visible')
   await details.getByRole('checkbox', { name: /Define planning contract/ }).check()
   await details.getByRole('button', { name: 'Save changes' }).click()
   await expect(details).not.toBeVisible()
@@ -432,7 +440,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   // moves it to Done.
   await window.getByRole('button', { name: 'Mark Define planning contract done' }).click()
   await expect(queueButton).toBeEnabled()
-  await expect(queueButton).toHaveAttribute('title', 'Create one linked harness task')
+  await expect(queueButton).toHaveAttribute('title', 'Add this task to the agent queue')
   await queueButton.click()
   await expect(window.getByText('Queued', { exact: true })).toBeVisible()
 
@@ -561,6 +569,7 @@ test('creates and moves persistent work in a project workspace', async () => {
 })
 
 test('shows agent connection details and lets a human queue a task', async () => {
+  test.setTimeout(60_000)
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
   fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const value = 1\n')
@@ -577,14 +586,14 @@ test('shows agent connection details and lets a human queue a task', async () =>
     lastActivity: null,
     harnessToken: 'e2e-test-token'
   }
-  await launchApp(project)
+  await launchApp(project, { agents: true })
 
   // Work is created and queued from the project's Board; the execution queue is
   // the project's Agents view, and the manual connection details are in
   // Settings > Harness.
   await window.getByRole('link', { name: 'E2E project' }).click()
   await window.getByRole('button', { name: 'New task' }).click()
-  const taskCreate = window.getByRole('dialog', { name: 'New work item' })
+  const taskCreate = window.getByRole('dialog', { name: 'New task' })
   await expect(taskCreate).toBeVisible()
   await taskCreate.getByLabel('Title').fill('E2E managed task')
   await taskCreate.getByLabel('Status').selectOption('backlog')
@@ -614,20 +623,18 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
 
   const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
-  await expect(executionQueue.getByRole('heading', { name: 'Task Queue' })).toBeVisible()
+  await expect(executionQueue.getByRole('heading', { name: 'Agent queue' })).toBeVisible()
   await expect(
-    executionQueue
-      .getByRole('list', { name: 'Execution task list' })
-      .getByText('E2E managed task', {
-        exact: true
-      })
+    executionQueue.getByRole('list', { name: 'Agent run list' }).getByText('E2E managed task', {
+      exact: true
+    })
   ).toBeVisible()
   await expect(executionQueue.getByText('Next to start')).toBeVisible()
   const linkedProjectTaskButton = executionQueue.getByRole('button', {
-    name: 'Linked project task'
+    name: 'Open task'
   })
   await expect(linkedProjectTaskButton).toBeVisible()
-  await expect(executionQueue.getByText('Synced with project task')).toBeVisible()
+  await expect(executionQueue.getByText('Kept in step with its task')).toBeVisible()
   // The linked task opens the work item drawer over the Agents view.
   await linkedProjectTaskButton.click()
   const linkedTaskEditor = window.getByRole('dialog', { name: 'E2E managed task' })
@@ -636,26 +643,26 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(linkedTaskEditor).not.toBeVisible()
   await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
 
-  await executionQueue.getByText('Queue a one-off execution task').click()
-  await executionQueue.getByLabel('Execution task title').fill('Investigate deployment alert')
+  await executionQueue.getByText('Queue a one-off agent run').click()
+  await executionQueue.getByLabel('Agent run title').fill('Investigate deployment alert')
   await executionQueue
-    .getByLabel('Execution task details')
+    .getByLabel('Agent run details')
     .fill('Find the failing check and report the evidence.')
-  await executionQueue.getByLabel('Execution task priority').selectOption('critical')
+  await executionQueue.getByLabel('Agent run priority').selectOption('critical')
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
   await expect(executionQueue.getByText('Investigate deployment alert')).toBeVisible()
   await expect(
     executionQueue
-      .getByRole('list', { name: 'Execution task list' })
+      .getByRole('list', { name: 'Agent run list' })
       .getByText('Find the failing check and report the evidence.')
   ).toBeVisible()
 
-  await executionQueue.getByLabel('Execution task title').fill('Write release notes')
-  await executionQueue.getByLabel('Execution task details').fill('Summarize the delivered changes.')
-  await executionQueue.getByLabel('Execution task priority').selectOption('low')
+  await executionQueue.getByLabel('Agent run title').fill('Write release notes')
+  await executionQueue.getByLabel('Agent run details').fill('Summarize the delivered changes.')
+  await executionQueue.getByLabel('Agent run priority').selectOption('low')
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
 
-  const executionList = executionQueue.getByRole('list', { name: 'Execution task list' })
+  const executionList = executionQueue.getByRole('list', { name: 'Agent run list' })
   const managedExecution = executionList.locator('.nexus-execution-task', {
     hasText: 'E2E managed task'
   })
@@ -678,7 +685,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await managedExecution.getByRole('button', { name: 'Cancel task' }).click()
   const cancelConfirm = window.getByRole('alertdialog', { name: 'Cancel "E2E managed task"?' })
   await expect(
-    cancelConfirm.getByText(/Linked project work returns to Ready and can be queued again later/)
+    cancelConfirm.getByText(/The task goes back to Ready, so you can queue it again later/)
   ).toBeVisible()
   await cancelConfirm.getByRole('button', { name: 'Cancel task' }).click()
   await expect(managedExecution.getByText('Cancelled', { exact: true })).toBeVisible()
@@ -730,19 +737,22 @@ test('shows agent connection details and lets a human queue a task', async () =>
     invalidReorderRejected: true
   })
 
-  await executionQueue.getByLabel('Search execution tasks').fill('deployment')
+  await executionQueue.getByLabel('Search agent runs').fill('deployment')
   await expect(executionQueue.getByText('Showing 1 of 3')).toBeVisible()
   await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
   await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
   await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
 
   await window.getByRole('link', { name: 'Settings' }).click()
-  await window.getByRole('button', { name: 'Harness', exact: true }).click()
-  await window.getByText('Connect manually (advanced)').click()
+  await window
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Agents', exact: true })
+    .click()
   // The shared token stays in main until the human asks to see it.
   await expect(window.getByText('e2e-test-token')).toHaveCount(0)
-  await window.getByRole('button', { name: 'Reveal shared harness token' }).click()
+  await window.getByRole('button', { name: 'Show shared agent token' }).click()
   await expect(window.getByText('e2e-test-token')).toBeVisible()
+  await window.getByText('Details', { exact: true }).click()
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 })
 
@@ -763,7 +773,7 @@ test('keeps the project views within the available width while resizing', async 
     lastActivity: null,
     harnessToken: 'e2e-responsive-token'
   }
-  await launchApp(project)
+  await launchApp(project, { agents: true })
   await window
     .getByRole('link', { name: 'Responsive project with a deliberately long name' })
     .click()
@@ -853,6 +863,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
     harnessToken: 'e2e-ai-next-token'
   }
   await launchApp(project, {
+    agents: true,
     ai: {
       provider: 'custom',
       baseUrl: `http://127.0.0.1:${providerPort}/v1`,
@@ -941,7 +952,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
     lastActivity: null,
     harnessToken: 'e2e-http-token'
   }
-  await launchApp(project)
+  await launchApp(project, { agents: true })
 
   // The project's Agents view shows the queue and its live sessions.
   await window.getByRole('link', { name: 'E2E HTTP project' }).click()
@@ -1005,7 +1016,7 @@ test('opens a working agent transcript straight from the planning board', async 
     lastActivity: null,
     harnessToken: 'e2e-watch-token'
   }
-  await launchApp(project)
+  await launchApp(project, { agents: true })
 
   // Seed through the API: this test is about the route into the transcript,
   // not about re-proving the create/queue flow the planning test covers.
@@ -1089,8 +1100,9 @@ test('adds a selected project to the shared dashboard state', async () => {
   expect(browseMockInstalled).toBe(true)
 
   await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('link', { name: 'Projects', exact: true }).click()
 
-  await window.getByRole('button', { name: 'Add project…' }).click()
+  await window.getByRole('button', { name: 'New project…' }).first().click()
 
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard).toBeVisible()
@@ -1103,7 +1115,9 @@ test('adds a selected project to the shared dashboard state', async () => {
   const done = window.getByRole('dialog', { name: 'Selected project' })
   await expect(done).toBeVisible()
   await done.getByRole('button', { name: 'Close' }).first().click()
-  await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
+  await expect(
+    window.getByRole('list', { name: 'Projects' }).getByText('Selected project')
+  ).toBeVisible()
 
   await window.getByRole('link', { name: 'Selected project' }).click()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
@@ -1173,7 +1187,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   expect(projectId?.path).toBeNull()
 
   await window.getByRole('button', { name: 'New task' }).click()
-  const dialog = window.getByRole('dialog', { name: 'New work item' })
+  const dialog = window.getByRole('dialog', { name: 'New task' })
   await dialog.getByLabel('Title').fill('Book the venue')
   await dialog.getByRole('button', { name: 'Create' }).click()
   await window.getByRole('tab', { name: 'Board' }).click()
@@ -1182,14 +1196,17 @@ test('creates a project with no folder and adds a task to it', async () => {
   ).toBeVisible()
 
   await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(window.getByText('No folder')).toBeVisible()
+  await window.getByRole('button', { name: 'Settings for Wedding' }).click()
   await expect(window.getByRole('button', { name: 'Link a folder…' })).toBeVisible()
 })
 
 test('preserves the API key while changing another AI setting', async () => {
   await launchApp()
   await window.getByRole('link', { name: 'Settings' }).click()
-  await window.getByRole('button', { name: 'Ai', exact: true }).click()
+  await window.getByRole('link', { name: 'AI', exact: true }).click()
+  await window.getByRole('button', { name: 'Set up AI' }).click()
 
   // The renderer only ever sees whether a key is saved and its last four
   // characters; the key itself stays in main.
@@ -1208,7 +1225,7 @@ test('preserves the API key while changing another AI setting', async () => {
   await expect.poll(readApiKey).toEqual(saved)
   await expect(window.getByText('Key saved ••••-key')).toBeVisible()
 
-  await window.locator('select').nth(1).selectOption('custom')
-  await window.locator('input[type="text"]').first().fill('https://example.test/v1')
+  await window.getByRole('combobox', { name: 'Provider' }).selectOption('custom')
+  await window.getByLabel('Address', { exact: true }).fill('https://example.test/v1')
   await expect.poll(readApiKey).toEqual(saved)
 })

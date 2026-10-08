@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
+import { BRAND } from '@shared/brand'
+import { plural } from '@shared/plural'
 import {
   HarnessControlExport,
   HarnessControlExportMerge,
@@ -59,9 +61,9 @@ export function WorkspaceBoundarySection({
   const mergeExport = async () => {
     if (!controlExport) return
     const ok = await confirm({
-      title: `Merge ${controlExport.branchName} into ${controlExport.humanBranch}?`,
-      body: `This adds ${controlExport.ahead} commit${controlExport.ahead === 1 ? '' : 's'} of agent work to your checked-out branch. Nothing is pushed.`,
-      confirmLabel: 'Merge into checkout'
+      title: `Add the agent work to ${controlExport.humanBranch} in your folder?`,
+      body: `This adds ${plural(controlExport.ahead, 'commit')} of agent work to the branch you have checked out in your folder. Nothing is pushed.`,
+      confirmLabel: 'Add to your folder'
     })
     if (!ok) return
     setHarnessError(null)
@@ -130,7 +132,7 @@ export function WorkspaceBoundarySection({
       await refreshWorkspaceComparison()
       if (result.value.worktreePath) {
         openCodeWorkspace({
-          label: 'Human/control reconciliation',
+          label: `Resolve your folder and the ${BRAND.name} copy`,
           path: result.value.worktreePath
         })
       }
@@ -140,9 +142,9 @@ export function WorkspaceBoundarySection({
   }
   const discardReconciliation = async () => {
     const ok = await confirm({
-      title: 'Discard this isolated reconciliation workspace?',
-      body: 'Your checkout and Nexus control will remain unchanged.',
-      confirmLabel: 'Discard reconciliation',
+      title: 'Discard this resolution?',
+      body: `The changes you made while resolving are lost. Your folder and the ${BRAND.name} copy of your project stay as they are.`,
+      confirmLabel: 'Discard resolution',
       tone: 'danger'
     })
     if (!ok) return
@@ -154,9 +156,9 @@ export function WorkspaceBoundarySection({
   }
   const applyReconciliation = async () => {
     const ok = await confirm({
-      title: 'Apply this validated reconciliation to Nexus private control?',
-      body: 'Your checkout will remain unchanged.',
-      confirmLabel: 'Apply reconciliation'
+      title: `Apply this resolution to the ${BRAND.name} copy of your project?`,
+      body: 'Your folder stays as it is.',
+      confirmLabel: 'Apply resolution'
     })
     if (!ok) return
     setReconciliationBusy(true)
@@ -171,7 +173,7 @@ export function WorkspaceBoundarySection({
     <>
       <details
         className="nexus-private-workspace"
-        aria-label="Private Nexus workspace"
+        aria-label={`${BRAND.name} copy of your project`}
         open={
           workspaceComparison !== null &&
           (!workspaceComparison.agentStartAllowed || waitingCommits > 0)
@@ -182,12 +184,11 @@ export function WorkspaceBoundarySection({
         <summary style={{ cursor: 'pointer' }}>
           <header>
             <div>
-              <span className="nexus-private-workspace-eyebrow">Workspace boundary</span>
-              <h3>Nexus owns agent Git work</h3>
+              <span className="nexus-private-workspace-eyebrow">Where agent work goes</span>
+              <h3>Agents work in the {BRAND.name} copy of your project</h3>
               {waitingCommits > 0 && (
                 <span className="nexus-private-workspace-waiting">
-                  {waitingCommits} commit{waitingCommits === 1 ? '' : 's'} of agent work not in your
-                  checkout yet
+                  {plural(waitingCommits, 'commit')} of agent work not in your folder yet
                 </span>
               )}
             </div>
@@ -195,8 +196,8 @@ export function WorkspaceBoundarySection({
               {workspaceComparison?.available
                 ? `${workspaceComparison.relationship} · ${workspaceComparison.ahead} ahead · ${workspaceComparison.behind} behind`
                 : workspaceComparison
-                  ? 'origin comparison unavailable'
-                  : 'not checked yet'}
+                  ? "Couldn't compare with origin"
+                  : 'Not checked yet'}
             </span>
           </header>
         </summary>
@@ -212,18 +213,27 @@ export function WorkspaceBoundarySection({
         </div>
         <div className="nexus-private-workspace-flow">
           <div>
-            <strong>Your checkout</strong>
-            <span>Read-only to Nexus</span>
+            <strong>Your folder</strong>
+            <span>{BRAND.name} only reads it</span>
           </div>
           <i aria-hidden="true">→</i>
           <div>
-            <strong>Private Nexus control</strong>
-            <span>{workspaceComparison?.controlBranch ?? 'Created on first use'}</span>
+            <strong>{BRAND.name} copy of your project</strong>
+            <span>
+              {workspaceComparison?.controlBranch ? (
+                <details>
+                  <summary>Details</summary>
+                  {workspaceComparison.controlBranch}
+                </details>
+              ) : (
+                'Created on first use'
+              )}
+            </span>
           </div>
           <i aria-hidden="true">→</i>
           <div>
-            <strong>Agent sessions</strong>
-            <span>Own branches · no origin remote</span>
+            <strong>Agent workspaces</strong>
+            <span>One per agent run · never pushed</span>
           </div>
         </div>
         <div className="nexus-private-workspace-summary">
@@ -235,9 +245,9 @@ export function WorkspaceBoundarySection({
               <span>origin/{workspaceComparison.originBranch}</span>
               <span>{workspaceComparison.ahead} ahead</span>
               <span>{workspaceComparison.behind} behind</span>
-              <span>{workspaceComparison.changedFiles} changed files</span>
+              <span>{plural(workspaceComparison.changedFiles, 'changed file')}</span>
               <span>
-                Equal{' '}
+                Last matched{' '}
                 {workspaceComparison.lastEqualAt
                   ? formatDistanceToNow(new Date(workspaceComparison.lastEqualAt), {
                       addSuffix: true
@@ -247,14 +257,14 @@ export function WorkspaceBoundarySection({
             </>
           ) : (
             <span>
-              Origin comparison unavailable: {workspaceComparison?.message ?? 'not checked yet'}
+              Couldn't compare with origin: {workspaceComparison?.message ?? 'not checked yet'}
             </span>
           )}
         </div>
         {workspaceComparison && !workspaceComparison.agentStartAllowed && (
           <div className="nexus-private-workspace-warning">
             <div className="nexus-private-workspace-warning-copy">
-              <strong>Agents paused: workspace is not fresh</strong>
+              <strong>Agents paused: the {BRAND.name} copy is out of date</strong>
               <span>{workspaceComparison.agentStartMessage}</span>
             </div>
             <div className="nexus-private-workspace-actions">
@@ -266,7 +276,7 @@ export function WorkspaceBoundarySection({
                     disabled={workspaceComparisonBusy}
                     onClick={() => void importHumanCheckoutIntoControl()}
                   >
-                    Import committed human work
+                    Bring in your committed work
                   </button>
                 )}
               {workspaceComparison.humanRelationship === 'diverged' && (
@@ -286,18 +296,21 @@ export function WorkspaceBoundarySection({
           <div className="nexus-private-workspace-warning">
             <strong>
               {reconciliation.stale
-                ? 'Reconciliation is stale'
-                : 'Human/control reconciliation in progress'}
+                ? 'This resolution is out of date'
+                : `Resolving your folder and the ${BRAND.name} copy`}
             </strong>
             <span>
-              {reconciliation.conflictFiles.filter((file) => file.state === 'unresolved').length}{' '}
-              {reconciliation.conflictFiles.filter((file) => file.state === 'unresolved').length ===
-              1
-                ? 'conflict'
-                : 'conflicts'}{' '}
-              remaining. Human {reconciliation.humanCommit?.slice(0, 8)} · Nexus{' '}
-              {reconciliation.originalControlCommit?.slice(0, 8)}
+              {plural(
+                reconciliation.conflictFiles.filter((file) => file.state === 'unresolved').length,
+                'conflict'
+              )}{' '}
+              left.
               {reconciliation.message ? ` ${reconciliation.message}` : ''}
+              <details>
+                <summary>Details</summary>
+                Your folder {reconciliation.humanCommit?.slice(0, 8)} · {BRAND.name} copy{' '}
+                {reconciliation.originalControlCommit?.slice(0, 8)}
+              </details>
             </span>
             <button
               type="button"
@@ -306,7 +319,7 @@ export function WorkspaceBoundarySection({
               onClick={() =>
                 reconciliation.worktreePath &&
                 openCodeWorkspace({
-                  label: 'Human/control reconciliation',
+                  label: `Resolve your folder and the ${BRAND.name} copy`,
                   path: reconciliation.worktreePath
                 })
               }
@@ -341,10 +354,10 @@ export function WorkspaceBoundarySection({
           workspaceComparison.changedFiles === 0 &&
           workspaceComparison.humanRelationship === 'control-ahead' && (
             <div className="nexus-private-workspace-warning">
-              <strong>Private control has a redundant import commit</strong>
+              <strong>The {BRAND.name} copy has an extra, empty import commit</strong>
               <span>
-                Its files already match your checkout. Aligning it makes the control branch point at
-                the latest commit exactly.
+                Its files already match your folder. Lining it up makes the {BRAND.name} copy point
+                at your latest commit exactly.
               </span>
               <button
                 type="button"
@@ -352,24 +365,24 @@ export function WorkspaceBoundarySection({
                 disabled={workspaceComparisonBusy}
                 onClick={() => void importHumanCheckoutIntoControl()}
               >
-                Align private control
+                Line up the {BRAND.name} copy
               </button>
             </div>
           )}
         {workspaceComparison?.controlPath && (
           <div className="nexus-control-export">
             <div>
-              <strong>Get the agent work into your checkout</strong>
+              <strong>Bring agent work into your folder</strong>
               <p>
-                Merged agent work lives in Nexus's private repository, not in your project folder.
-                This copies it there as a new branch — your files, your current branch, and your
-                uncommitted changes are untouched, and nothing is pushed. Then merge it yourself, or
-                let Nexus merge it for you.
+                Accepted agent work lives in the {BRAND.name} copy of your project, not in your
+                folder. This copies it into your folder as a new branch. Your files, your current
+                branch and your uncommitted changes are untouched, and nothing is pushed. Then merge
+                it yourself, or let {BRAND.name} merge it for you.
               </p>
               <p>
                 {waitingCommits > 0
-                  ? `${waitingCommits} commit${waitingCommits === 1 ? '' : 's'} of agent work ${waitingCommits === 1 ? 'is' : 'are'} not in your checkout yet.`
-                  : 'Your checkout already has all the agent work Nexus holds.'}
+                  ? `${plural(waitingCommits, 'commit')} of agent work ${waitingCommits === 1 ? 'is' : 'are'} not in your folder yet.`
+                  : `Your folder already has all the agent work ${BRAND.name} holds.`}
               </p>
             </div>
             <button
@@ -378,13 +391,13 @@ export function WorkspaceBoundarySection({
               disabled={exportBusy || workspaceComparisonBusy}
               onClick={() => void exportToCheckout()}
             >
-              {exportBusy ? 'Copying…' : 'Copy into my checkout…'}
+              {exportBusy ? 'Copying…' : 'Bring agent work into your folder'}
             </button>
             {controlExport && (
               <div className="nexus-control-export-result">
                 <p>
-                  Created <code>{controlExport.branchName}</code> in your checkout,{' '}
-                  {controlExport.ahead} commit{controlExport.ahead === 1 ? '' : 's'} ahead of{' '}
+                  Created <code>{controlExport.branchName}</code> in your folder,{' '}
+                  {plural(controlExport.ahead, 'commit')} ahead of{' '}
                   <code>{controlExport.humanBranch}</code>. Review it, then merge:
                 </p>
                 <code className="nexus-control-export-command">{controlExport.diffCommand}</code>
@@ -403,9 +416,12 @@ ${controlExport.mergeCommand}`
                 </button>
                 {exportMerge ? (
                   <p>
-                    Merged into <code>{exportMerge.humanBranch}</code> as{' '}
-                    <code>{exportMerge.commit.slice(0, 8)}</code>. To undo it:{' '}
-                    <code>git reset --hard {exportMerge.previousCommit.slice(0, 8)}</code>
+                    Added to <code>{exportMerge.humanBranch}</code> in your folder.
+                    <details>
+                      <summary>Details</summary>
+                      Merge commit <code>{exportMerge.commit.slice(0, 8)}</code>. To undo it:{' '}
+                      <code>git reset --hard {exportMerge.previousCommit.slice(0, 8)}</code>
+                    </details>
                   </p>
                 ) : (
                   <button
@@ -414,7 +430,7 @@ ${controlExport.mergeCommand}`
                     disabled={exportBusy}
                     onClick={() => void mergeExport()}
                   >
-                    Merge into {controlExport.humanBranch}…
+                    Add to {controlExport.humanBranch}…
                   </button>
                 )}
               </div>
@@ -423,18 +439,21 @@ ${controlExport.mergeCommand}`
         )}
         {workspaceComparison?.controlPath && (
           <footer>
-            <code title={workspaceComparison.controlPath}>{workspaceComparison.controlPath}</code>
+            <details>
+              <summary>Details</summary>
+              <code title={workspaceComparison.controlPath}>{workspaceComparison.controlPath}</code>
+            </details>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() =>
                 openCodeWorkspace({
-                  label: 'Nexus private control',
+                  label: `${BRAND.name} copy of your project`,
                   path: workspaceComparison.controlPath!
                 })
               }
             >
-              Open private control
+              Open the {BRAND.name} copy
             </button>
           </footer>
         )}
@@ -444,13 +463,13 @@ ${controlExport.mergeCommand}`
         className="nexus-project-detail-agent-section nexus-agent-launch-disclosure"
         open={startedSessionPrompt ? true : undefined}
       >
-        <summary>Start an isolated agent workspace</summary>
+        <summary>Start a connected agent</summary>
         <p className="nexus-project-detail-harness-help" style={{ margin: '-4px 0 10px' }}>
-          Starts only the next pending task; Nexus will not launch an idle agent. One click:
-          registers the session, switches to the Code tab already pointed at a fresh, isolated
-          worktree/branch labeled Low integrity (Windows only), and prepares a ready-to-paste prompt
-          with a token that belongs to this session alone. Paste it into a brand-new agent session —
-          nothing to name or describe first.
+          Starts only the next queued task; {BRAND.name} won't launch an idle agent. One click
+          starts the agent run, switches to the Code tab already pointed at a fresh agent workspace
+          (labelled Low integrity on Windows), and prepares a prompt with a token that belongs to
+          this run alone. Paste it into a new conversation with your agent; there's nothing to name
+          or describe first.
         </p>
         <div className="nexus-harness-form">
           <button
@@ -468,8 +487,8 @@ ${controlExport.mergeCommand}`
         </div>
         {workspaceSlotsFull && (
           <p className="nexus-project-detail-harness-help">
-            {workspaceCapacity.used}/{workspaceCapacity.maximum} workspaces are awaiting review.
-            Merge or discard a completed workspace below before starting another task.
+            {workspaceCapacity.used}/{workspaceCapacity.maximum} agent workspaces are waiting for
+            review. Accept or discard the changes in one below before you start another task.
           </p>
         )}
         {startedSessionPrompt && (

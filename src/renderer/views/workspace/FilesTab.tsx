@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { projectFolder } from '@shared/project-folder'
+import { BRAND } from '@shared/brand'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import { CodePanel } from '../project-detail/CodePanel'
@@ -68,7 +69,10 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
       list.push(selectedRoot)
     }
     if (workspaceComparison?.controlPath) {
-      list.push({ label: 'Nexus private control (default)', path: workspaceComparison.controlPath })
+      list.push({
+        label: `${BRAND.name} copy of your project (default)`,
+        path: workspaceComparison.controlPath
+      })
     }
     for (const session of harnessState?.activeSessions ?? []) {
       if (session.workspace?.worktreePath) {
@@ -81,13 +85,13 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
     for (const session of harnessState?.reviewSessions ?? []) {
       if (session.workspace?.worktreePath) {
         list.push({
-          label: `Agent: ${session.title} (${session.workspace.slotId} · review)`,
+          label: `Agent: ${session.title} (${session.workspace.slotId} · in review)`,
           path: session.workspace.worktreePath
         })
       }
     }
     const folder = projectFolder(project)
-    if (folder) list.push({ label: `Human checkout: ${project.name}`, path: folder })
+    if (folder) list.push({ label: `Your folder: ${project.name}`, path: folder })
     return list
   }, [
     selectedRoot,

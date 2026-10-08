@@ -28,7 +28,7 @@ export function GitDiffModal({
       >
         <header>
           <div>
-            <span className="nexus-project-task-kicker">READ-ONLY DIFF</span>
+            <span className="nexus-project-task-kicker">Read-only changes</span>
             <h2 id="git-diff-title">{filePath}</h2>
             <p>{commitHash.substring(0, 7)}</p>
           </div>

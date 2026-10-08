@@ -33,7 +33,7 @@ export function AgentQuestionsPanel({ ws }: { ws: PlanningWorkspace }) {
     <article className="nexus-planning-focus nexus-planning-questions" aria-label="Agent questions">
       <header>
         <div>
-          <span className="nexus-planning-eyebrow">AGENT WAITING</span>
+          <span className="nexus-planning-eyebrow">Agent waiting</span>
           <h2>Questions</h2>
         </div>
         <strong>{questions.length}</strong>

@@ -113,7 +113,7 @@ export function LibraryPlanWorkModal({
           void confirm()
         }}
       >
-        <div className="nexus-project-task-kicker">PLAN WORK FROM THESE</div>
+        <div className="nexus-project-task-kicker">Plan work from these</div>
         <ul className="nexus-library-links">
           {items.map((item) => (
             <li key={item.id}>

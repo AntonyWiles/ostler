@@ -117,7 +117,7 @@ export function useBoardInteraction(
 
   const saveBoardPreset = async (name: string) => {
     if (!projectId) return
-    await runPreset('Failed to save board preset', async () => {
+    await runPreset("Couldn't save board preset. Try again.", async () => {
       const preset = unwrapResult(
         await window.nexusAPI.createPlanningBoardPreset(projectId, {
           name,
@@ -130,7 +130,7 @@ export function useBoardInteraction(
   }
 
   const renameBoardPreset = (presetId: string, name: string) =>
-    runPreset('Failed to rename board preset', async () => {
+    runPreset("Couldn't rename board preset. Try again.", async () => {
       const preset = unwrapResult(
         await window.nexusAPI.updatePlanningBoardPreset(presetId, { name })
       )
@@ -140,7 +140,7 @@ export function useBoardInteraction(
     })
 
   const deleteBoardPreset = (presetId: string) =>
-    runPreset('Failed to delete board preset', async () => {
+    runPreset("Couldn't delete board preset. Try again.", async () => {
       unwrapResult(await window.nexusAPI.deletePlanningBoardPreset(presetId))
       setBoardPresets((current) => current.filter((preset) => preset.id !== presetId))
       if (selectedBoardPresetId === presetId) setSelectedBoardPresetId('')

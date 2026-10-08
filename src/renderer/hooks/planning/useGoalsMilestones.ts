@@ -27,7 +27,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
     )
 
   const setGoalStatus = async (goal: PlanningGoal, status: PlanningGoalStatus) => {
-    await runBusy('Failed to update goal', async () => {
+    await runBusy("Couldn't update goal. Try again.", async () => {
       const result = await window.nexusAPI.updatePlanningGoal(goal.id, { status })
       assertResult(result)
       replaceGoal(result.value)
@@ -44,7 +44,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
       return false
     }
     return (
-      (await runBusy('Failed to update goal', async () => {
+      (await runBusy("Couldn't update goal. Try again.", async () => {
         const result = await window.nexusAPI.updatePlanningGoal(goal.id, {
           title,
           outcome: updates.outcome.trim()
@@ -57,7 +57,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
   }
 
   const deleteGoal = async (goal: PlanningGoal) =>
-    (await runBusy('Failed to delete goal', async () => {
+    (await runBusy("Couldn't delete goal. Try again.", async () => {
       const result = await window.nexusAPI.deletePlanningGoal(goal.id)
       assertResult(result)
       setGoals((current) => current.filter((candidate) => candidate.id !== goal.id))
@@ -74,7 +74,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
       return false
     }
     return (
-      (await runBusy('Failed to update milestone', async () => {
+      (await runBusy("Couldn't update milestone. Try again.", async () => {
         const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
           name,
           outcome: updates.outcome.trim()
@@ -87,7 +87,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
   }
 
   const deleteMilestone = async (milestone: PlanningMilestone) =>
-    (await runBusy('Failed to delete milestone', async () => {
+    (await runBusy("Couldn't delete milestone. Try again.", async () => {
       const result = await window.nexusAPI.deletePlanningMilestone(milestone.id)
       assertResult(result)
       setMilestones((current) => current.filter((candidate) => candidate.id !== milestone.id))
@@ -98,7 +98,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
     milestone: PlanningMilestone,
     status: PlanningMilestoneStatus
   ) => {
-    await runBusy('Failed to update milestone', async () => {
+    await runBusy("Couldn't update milestone. Try again.", async () => {
       const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, { status })
       assertResult(result)
       replaceMilestone(result.value)

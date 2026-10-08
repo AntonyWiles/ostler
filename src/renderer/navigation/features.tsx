@@ -58,7 +58,9 @@ export function StaticFeaturesProvider({
   children: ReactNode
 }) {
   return (
-    <FeaturesContext.Provider value={{ ...value, loaded: true }}>{children}</FeaturesContext.Provider>
+    <FeaturesContext.Provider value={{ ...value, loaded: true }}>
+      {children}
+    </FeaturesContext.Provider>
   )
 }
 

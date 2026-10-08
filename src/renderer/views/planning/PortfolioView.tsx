@@ -5,9 +5,12 @@ import type {
   RendererProject
 } from '@shared/nexus-api'
 import { buildReadinessReport } from '@shared/planning-readiness'
+import { plural } from '@shared/plural'
+import { useFeatures } from '../../navigation/features'
 import { aggregatePortfolio, type PortfolioSummary } from './portfolio-aggregation'
 
 export function PortfolioView({ projects }: { projects: RendererProject[] }) {
+  const features = useFeatures()
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -22,7 +25,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
             window.nexusAPI.getHarnessState(project.id)
           ])
           if (!itemsRes.ok || !milestonesRes.ok || !metricsRes.ok)
-            throw new Error(`Could not load ${project.name}`)
+            throw new Error(`Couldn't load ${project.name}. Try again in a moment.`)
           const items = itemsRes.value
           const milestones = milestonesRes.value
           const metricsByItem = new Map<string, PlanningWorkItemMetrics>()
@@ -60,7 +63,11 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
     }
     load().catch((reason: unknown) => {
       if (!cancelled)
-        setError(reason instanceof Error ? reason.message : 'Portfolio data failed to load')
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "Couldn't load your projects. Try again in a moment."
+        )
     })
     return () => {
       cancelled = true
@@ -76,7 +83,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
     return (
       <section className="nexus-planning-milestones-view">
         <h2>Portfolio</h2>
-        <p>Loading portfolio evidence…</p>
+        <p>Loading your projects…</p>
       </section>
     )
   return (
@@ -88,16 +95,20 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
           <span>Projects</span>
           <strong>{summary.projects.length}</strong>
         </div>
-        <div>
-          <span>Active sessions</span>
-          <strong>{summary.activeSessions}</strong>
-        </div>
-        <div>
-          <span>Workspace capacity</span>
-          <strong>
-            {summary.capacityUsed}/{summary.capacityMaximum}
-          </strong>
-        </div>
+        {features.agents && (
+          <>
+            <div>
+              <span>Agents running</span>
+              <strong>{summary.activeSessions}</strong>
+            </div>
+            <div>
+              <span>Agent workspaces in use</span>
+              <strong>
+                {summary.capacityUsed}/{summary.capacityMaximum}
+              </strong>
+            </div>
+          </>
+        )}
         <div>
           <span>Risk flags</span>
           <strong>{summary.risks}</strong>
@@ -110,9 +121,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
               <div>
                 <h3>{project.projectName}</h3>
                 <span className="nexus-planning-milestone-risk nexus-planning-milestone-risk--risk">
-                  {project.risks.length
-                    ? `${project.risks.length} risk flag${project.risks.length === 1 ? '' : 's'}`
-                    : 'On track'}
+                  {project.risks.length ? plural(project.risks.length, 'risk flag') : 'On track'}
                 </span>
               </div>
             </header>
@@ -121,15 +130,18 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
                 <strong>{project.metrics.completedCount}</strong> completed
               </span>
               <span>
-                <strong>{project.metrics.itemCount}</strong> work items
+                <strong>{project.metrics.itemCount}</strong> tasks
               </span>
-              <span>
-                <strong>{project.activeSessions}</strong> active agents
-              </span>
+              {features.agents && (
+                <span>
+                  <strong>{project.activeSessions}</strong> agents running
+                </span>
+              )}
             </div>
             <p>
-              Capacity {project.capacityUsed}/{project.capacityMaximum} · Readiness{' '}
-              {project.readiness.fail} fail, {project.readiness.warning} warning
+              {features.agents &&
+                `Agent workspaces ${project.capacityUsed}/${project.capacityMaximum} · `}
+              Readiness {project.readiness.fail} fail, {project.readiness.warning} warning
             </p>
             {project.risks.map((risk) => (
               <p key={risk.code} title={risk.evidence}>

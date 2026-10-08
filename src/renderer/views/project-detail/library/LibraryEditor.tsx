@@ -1,3 +1,4 @@
+import { plural } from '@shared/plural'
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
@@ -240,7 +241,7 @@ export function LibraryEditor({
 
         {item && (
           <aside className="nexus-library-revisions" aria-label="Revisions">
-            <div className="nexus-project-task-kicker">REVISIONS</div>
+            <div className="nexus-project-task-kicker">Revisions</div>
             {revisions.length === 0 && <span className="nexus-library-muted">None yet</span>}
             {revisions.map((revision) => (
               <div key={revision.revision} className="nexus-library-revision">
@@ -272,7 +273,7 @@ export function LibraryEditor({
           {error ? (
             <span className="nexus-library-error">{error}</span>
           ) : sourceCount > 0 ? (
-            `Saving flags ${sourceCount} work item${sourceCount === 1 ? '' : 's'} as changed.`
+            `Saving marks ${plural(sourceCount, 'task')} as changed.`
           ) : dirty ? (
             'Unsaved changes'
           ) : (

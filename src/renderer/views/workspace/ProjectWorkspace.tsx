@@ -286,7 +286,7 @@ function Workspace({
               runHarnessAction={async (action) => {
                 const result = await action()
                 if (!result.ok) {
-                  ws.setError(result.error || 'Harness action failed')
+                  ws.setError(result.error || "That didn't work. Try again.")
                   return false
                 }
                 await ws.loadPlanning()

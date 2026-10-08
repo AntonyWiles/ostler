@@ -51,7 +51,7 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
       )
     } catch (error) {
       setNextTasksError(
-        error instanceof Error ? error.message : 'Failed to generate the next five tasks'
+        error instanceof Error ? error.message : "Couldn't generate the next five tasks. Try again."
       )
     } finally {
       setNextTasksBusy(false)
@@ -91,7 +91,7 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
       setNextTaskReviews([])
     } catch (error) {
       setNextTasksError(
-        error instanceof Error ? error.message : 'Failed to approve the selected tasks'
+        error instanceof Error ? error.message : "Couldn't approve the selected tasks. Try again."
       )
     } finally {
       setNextTasksBusy(false)

@@ -16,6 +16,7 @@ import {
   HarnessTaskStage
 } from '../project-detail/types'
 import { sessionOwnsTask } from '../../hooks/usePlanningWorkspace'
+import { plural } from '@shared/plural'
 import { useConfirm } from '../../ui'
 
 interface ExecutionQueueSectionProps {
@@ -117,9 +118,9 @@ export function ExecutionQueueSection({
   const cancelAllQueued = async () => {
     if (runnableHarnessTasks.length === 0) return
     const ok = await confirm({
-      title: `Cancel all ${runnableHarnessTasks.length} queued tasks?`,
-      body: 'Execution records stay in history and linked project work returns to Ready, so each can be queued again later.',
-      confirmLabel: 'Cancel all queued tasks',
+      title: `Cancel all ${plural(runnableHarnessTasks.length, 'queued agent run')}?`,
+      body: 'Their history is kept and their tasks go back to Ready, so you can queue each one again later.',
+      confirmLabel: 'Cancel all queued runs',
       cancelLabel: 'Keep queued',
       tone: 'danger'
     })
@@ -220,14 +221,14 @@ export function ExecutionQueueSection({
       aria-label="Agent execution queue"
     >
       <header className="nexus-execution-queue-header">
-        <h3>Task Queue</h3>
+        <h3>Agent queue</h3>
         <span className="nexus-execution-queue-total">
           <strong>{harnessState.taskQueue.length}</strong>
           {harnessState.taskQueue.length === 1 ? ' task' : ' tasks'}
         </span>
       </header>
 
-      <div className="nexus-execution-queue-stats" aria-label="Execution task status">
+      <div className="nexus-execution-queue-stats" aria-label="Agent run status">
         {HARNESS_TASK_FILTERS.map((filter) => (
           <button
             type="button"
@@ -246,15 +247,15 @@ export function ExecutionQueueSection({
         <input
           value={harnessTaskQuery}
           onChange={(event) => setHarnessTaskQuery(event.target.value)}
-          placeholder="Search execution tasks"
-          aria-label="Search execution tasks"
+          placeholder="Search agent runs"
+          aria-label="Search agent runs"
         />
         <select
           value={harnessTaskPriorityFilter}
           onChange={(event) =>
             setHarnessTaskPriorityFilter(event.target.value as PlanningPriority | 'all')
           }
-          aria-label="Filter execution tasks by priority"
+          aria-label="Filter agent runs by priority"
         >
           <option value="all">All priorities</option>
           <option value="critical">Critical</option>
@@ -287,7 +288,7 @@ export function ExecutionQueueSection({
           type="button"
           className="nexus-execution-queue-cancel-all"
           disabled={harnessBusy || runnableHarnessTasks.length === 0}
-          title="Cancel every queued task. Linked project work returns to Ready."
+          title="Cancel every queued agent run. Their tasks go back to Ready."
           onClick={() => void cancelAllQueued()}
         >
           Clear queue
@@ -309,7 +310,9 @@ export function ExecutionQueueSection({
                 : 'status-dot status-dot-inactive'
             }
             title={
-              autoDispatchConfig?.enabled ? 'Auto-dispatch is active' : 'Auto-dispatch is disabled'
+              autoDispatchConfig?.enabled
+                ? 'Queued tasks run automatically'
+                : "Queued tasks don't run automatically"
             }
           />
           <span
@@ -317,11 +320,11 @@ export function ExecutionQueueSection({
               color: autoDispatchConfig?.enabled ? '#93c5fd' : 'var(--text-secondary, #a0a0a0)'
             }}
           >
-            Auto-dispatch:{' '}
+            Run queued tasks automatically:{' '}
             <strong>
               {autoDispatchConfig?.enabled
-                ? `Active (${autoDispatchConfig.maxConcurrentEmbeddedSessions} max)`
-                : 'Disabled'}
+                ? `On (up to ${autoDispatchConfig.maxConcurrentEmbeddedSessions} at once)`
+                : 'Off'}
             </strong>
           </span>
         </div>
@@ -333,7 +336,7 @@ export function ExecutionQueueSection({
       </div>
 
       {filteredHarnessTasks.length > 0 ? (
-        <ol className="nexus-execution-task-list" aria-label="Execution task list">
+        <ol className="nexus-execution-task-list" aria-label="Agent run list">
           {orderedHarnessTasks.map((task) => {
             const stage = getHarnessTaskStage(task)
             const linkedWork = planningWorkItems.find(
@@ -389,7 +392,7 @@ export function ExecutionQueueSection({
                   {stage === 'queued' && (
                     <span
                       className="nexus-execution-task-drag-handle"
-                      title="Drag to reorder queued work"
+                      title="Drag to reorder the queue"
                       aria-hidden="true"
                     >
                       ⋮⋮
@@ -429,26 +432,24 @@ export function ExecutionQueueSection({
                     {(task.waitingOnDependencies ?? 0) > 0 && (
                       <span
                         className="nexus-auto-queue-badge"
-                        title="Queued. It starts on its own once the work it depends on is finished — no action needed."
+                        title="Queued. It starts on its own once the tasks it depends on are done; you don't need to do anything."
                       >
                         ⏳ Waiting on {task.waitingOnDependencies}{' '}
                         {task.waitingOnDependencies === 1 ? 'dependency' : 'dependencies'}
                       </span>
                     )}
-                    <p>{task.details || 'No execution details were provided.'}</p>
+                    <p>{task.details || 'No details were given.'}</p>
                   </div>
                 </div>
 
                 <div className="nexus-execution-task-context">
                   {linkedWork ? (
                     <button type="button" onClick={() => openPlanningTask(linkedWork)}>
-                      {stage === 'cancelled'
-                        ? 'Returned to project planning'
-                        : 'Linked project task'}
+                      {stage === 'cancelled' ? 'Returned to project planning' : 'Open task'}
                       {linkedMilestone ? ` · ${linkedMilestone.name}` : ''}
                     </button>
                   ) : (
-                    <span>One-off execution task</span>
+                    <span>One-off agent run</span>
                   )}
                   <label className="nexus-execution-task-priority">
                     Priority
@@ -465,13 +466,15 @@ export function ExecutionQueueSection({
                       <option value="medium">Medium</option>
                       <option value="low">Low</option>
                     </select>
-                    {linkedWork && stage !== 'cancelled' && <small>Synced with project task</small>}
+                    {linkedWork && stage !== 'cancelled' && (
+                      <small>Kept in step with its task</small>
+                    )}
                   </label>
                   {stage === 'starting' && (
-                    <span>{session?.title || 'Agent session'} is waiting to connect</span>
+                    <span>{session?.title || 'The agent'} is waiting to connect</span>
                   )}
                   {stage === 'claimed' && (
-                    <span>{session?.title || 'Agent session'} owns this task</span>
+                    <span>{session?.title || 'An agent'} is working on this task</span>
                   )}
                   {/* Reviewing a finished run was the only way in; the reader
                       needs it most while the agent is still working. */}
@@ -492,7 +495,7 @@ export function ExecutionQueueSection({
                     </button>
                   )}
                   {stage === 'complete' && task.claimedBy && (
-                    <span>Completed by {session?.title || 'agent session'}</span>
+                    <span>Completed by {session?.title || 'an agent'}</span>
                   )}
                 </div>
 
@@ -500,8 +503,8 @@ export function ExecutionQueueSection({
                   <div className="nexus-agent-task-glyphs">
                     {stage === 'queued' && queuePosition === 0 && (
                       <button
-                        title="Start task"
-                        aria-label={`Start ${task.title}`}
+                        title="Run"
+                        aria-label={`Run ${task.title}`}
                         disabled={harnessBusy || workspaceSlotsFull}
                         onClick={startSandboxedSession}
                       >
@@ -519,8 +522,12 @@ export function ExecutionQueueSection({
                     )}
                     {stage === 'queued' && (
                       <button
-                        title={task.autoContinue ? 'Disable auto-continue' : 'Enable auto-continue'}
-                        aria-label={`Toggle auto-continue for ${task.title}`}
+                        title={
+                          task.autoContinue
+                            ? 'Stop handing this on to the same agent'
+                            : 'Hand this on to the same agent'
+                        }
+                        aria-label={`Hand ${task.title} on to the same agent`}
                         onClick={() => void toggleHarnessTaskAutoContinue(task)}
                       >
                         ↻
@@ -528,7 +535,7 @@ export function ExecutionQueueSection({
                     )}
                     {stage === 'queued' && (
                       <button
-                        title={task.hold ? 'Resume dispatch' : 'Put on hold'}
+                        title={task.hold ? 'Take off hold' : 'Put on hold'}
                         aria-label={`Toggle hold for ${task.title}`}
                         onClick={() =>
                           void runHarnessAction(() =>
@@ -559,7 +566,7 @@ export function ExecutionQueueSection({
                     {stage === 'queued' && (
                       <button
                         className="danger"
-                        title="Cancel task"
+                        title="Cancel agent run"
                         aria-label={`Cancel ${task.title}`}
                         onClick={() => void cancelHarnessTask(task)}
                       >
@@ -613,8 +620,8 @@ export function ExecutionQueueSection({
                       disabled={harnessBusy || workspaceSlotsFull}
                       title={
                         workspaceSlotsFull
-                          ? 'Review a completed workspace before starting another task.'
-                          : 'Creates a new agent session for this task.'
+                          ? 'Accept or discard the changes in a finished agent workspace before you start another task.'
+                          : 'Starts a connected agent run for this task.'
                       }
                       onClick={startSandboxedSession}
                     >
@@ -627,12 +634,12 @@ export function ExecutionQueueSection({
                       disabled={harnessBusy || workspaceSlotsFull}
                       title={
                         workspaceSlotsFull
-                          ? 'Review a completed workspace before starting another task.'
-                          : 'Runs this task with a Nexus-managed opencode process instead of an external CLI you paste a prompt into.'
+                          ? 'Accept or discard the changes in a finished agent workspace before you start another task.'
+                          : `Runs this task with the built-in agent, instead of a connected agent you paste a prompt into.`
                       }
                       onClick={() => void startEmbeddedSession(task.id)}
                     >
-                      Start as embedded session
+                      Run with the built-in agent
                     </button>
                   )}
                   {stage === 'queued' && queuePosition > 0 && (
@@ -652,7 +659,7 @@ export function ExecutionQueueSection({
                   )}
                   {stage === 'starting' && (
                     <>
-                      <span>Waiting for first agent connection</span>
+                      <span>Waiting for the agent to connect</span>
                       {session && (
                         <button type="button" onClick={() => void resumeSessionPrompt(session)}>
                           Show prompt again
@@ -667,8 +674,8 @@ export function ExecutionQueueSection({
                       className="nexus-harness-danger"
                       onClick={async () => {
                         const ok = await confirm({
-                          title: `Force-release task "${task.title}"?`,
-                          body: 'Use this only if its agent is stuck or gone.',
+                          title: `Force release "${task.title}"?`,
+                          body: 'Its agent stops owning it and the task can be run again. Use this only if the agent is stuck or gone.',
                           confirmLabel: 'Force release',
                           tone: 'danger'
                         })
@@ -681,7 +688,7 @@ export function ExecutionQueueSection({
                   )}
                   {stage === 'complete' && session?.workspace && openSessionReview && (
                     <button type="button" onClick={() => openSessionReview(session.id)}>
-                      Review workspace
+                      Review changes
                     </button>
                   )}
                 </div>
@@ -692,41 +699,40 @@ export function ExecutionQueueSection({
       ) : (
         <div className="nexus-execution-queue-empty">
           {harnessState.taskQueue.length === 0
-            ? 'The execution queue is empty. Queue a Ready project task above or add a one-off task below.'
+            ? 'The agent queue is empty. Queue a Ready task above, or add a one-off agent run below.'
             : hideCompleted && completedTaskCount === harnessState.taskQueue.length
               ? // Otherwise "nothing matches your filters" reads as a bug when
                 // the user set no filters and the queue is simply all done.
-                `Nothing left to run. ${completedTaskCount} completed ` +
-                `${completedTaskCount === 1 ? 'task is' : 'tasks are'} hidden — ` +
+                `Nothing left to run. ${plural(completedTaskCount, 'completed agent run')} ` +
+                `${completedTaskCount === 1 ? 'is' : 'are'} hidden; ` +
                 'tick "Include completed" to see them.'
-              : 'No execution tasks match the current filters.'}
+              : 'No agent runs match your filters.'}
         </div>
       )}
 
       <details className="nexus-execution-task-add">
-        <summary>Queue a one-off execution task</summary>
+        <summary>Queue a one-off agent run</summary>
         <p>
-          For unplanned work only. Project work should be created and prioritized in the task
-          manager above.
+          For unplanned work only. Create and prioritise project work as tasks on the board instead.
         </p>
         <div className="nexus-harness-form">
           <input
             value={taskTitle}
             onChange={(event) => setTaskTitle(event.target.value)}
-            placeholder="Execution task title"
-            aria-label="Execution task title"
+            placeholder="What should the agent do?"
+            aria-label="Agent run title"
           />
           <textarea
             rows={2}
             value={taskDetails}
             onChange={(event) => setTaskDetails(event.target.value)}
             placeholder="Scope, constraints, and expected result"
-            aria-label="Execution task details"
+            aria-label="Agent run details"
           />
           <select
             value={taskPriority}
             onChange={(event) => setTaskPriority(event.target.value as PlanningPriority)}
-            aria-label="Execution task priority"
+            aria-label="Agent run priority"
           >
             <option value="critical">Critical priority</option>
             <option value="high">High priority</option>

@@ -130,7 +130,7 @@ describe('ExecutionQueueSection completed tasks', () => {
   it('explains an all-complete queue instead of blaming the filters', () => {
     renderQueue([task('t2', 'Finished work', 'complete')])
     expect(screen.getByText(/Nothing left to run/)).toBeTruthy()
-    expect(screen.getByText(/1 completed task is hidden/)).toBeTruthy()
+    expect(screen.getByText(/1 completed agent run is hidden/)).toBeTruthy()
   })
 
   it('leaves cancelled tasks visible', () => {

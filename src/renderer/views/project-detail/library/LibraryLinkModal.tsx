@@ -74,7 +74,7 @@ export function LibraryLinkModal({
           void save()
         }}
       >
-        <div className="nexus-project-task-kicker">{item ? 'EDIT LINK' : 'ADD LINK'}</div>
+        <div className="nexus-project-task-kicker">{item ? 'Edit link' : 'Add link'}</div>
         <label className="nexus-library-field">
           <span className="nexus-library-field-label">URL</span>
           <input

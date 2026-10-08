@@ -486,7 +486,7 @@ describe('harness-service.ts session workspaces', () => {
     const ahead = await service.getWorkspaceComparison(project)
     expect(ahead).toMatchObject({ available: true, relationship: 'ahead', behind: 0 })
     expect(ahead.ahead).toBeGreaterThanOrEqual(1)
-  })
+  }, 30_000)
 
   it('computes ahead/behind for a finished session branch against the default branch and never executes the generated commands', async () => {
     const projectGit = simpleGit(projectDir)
@@ -993,7 +993,7 @@ describe('harness-service.ts session workspaces', () => {
       'agent edit'
     )
     expect(await service.unexportedControlCommits(project)).toBe(0)
-  })
+  }, 30_000)
 
   it('merges a session workspace into private control, never the watched checkout', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')

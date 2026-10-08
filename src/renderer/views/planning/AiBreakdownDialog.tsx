@@ -25,7 +25,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
       >
         <header>
           <div>
-            <span className="nexus-planning-eyebrow">AI PLANNING DRAFT</span>
+            <span className="nexus-planning-eyebrow">AI planning draft</span>
             <h2 id="planning-ai-title">Break down “{ws.aiGoalTitle}”</h2>
           </div>
           <button aria-label="Close AI draft" onClick={ws.closeAiDraft} disabled={ws.busy}>
@@ -104,7 +104,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                     }
                   />
                   <textarea
-                    aria-label={`Suggestion ${index + 1} acceptance criteria`}
+                    aria-label={`Suggestion ${index + 1} checklist`}
                     value={suggestion.acceptanceCriteria.join('\n')}
                     disabled={ws.busy}
                     rows={2}

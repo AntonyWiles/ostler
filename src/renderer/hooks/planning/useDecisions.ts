@@ -59,7 +59,7 @@ export function useDecisions(
   const saveDecisionEdit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!editingDecision) return
-    await runBusy('Failed to save decision', async () => {
+    await runBusy("Couldn't save decision. Try again.", async () => {
       const result = await window.nexusAPI.updatePlanningDecision(editingDecision.id, {
         title: editDecisionTitle,
         context: editDecisionContext,
@@ -83,7 +83,7 @@ export function useDecisions(
       tone: 'danger'
     })
     if (!ok) return
-    await runBusy('Failed to delete decision', async () => {
+    await runBusy("Couldn't delete decision. Try again.", async () => {
       const result = await window.nexusAPI.deletePlanningDecision(decision.id)
       assertResult(result)
       setDecisions((current) => current.filter((d) => d.id !== decision.id))

@@ -1,3 +1,4 @@
+import { BRAND } from '@shared/brand'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
@@ -103,7 +104,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
             : side === 'human'
               ? 'Your version selected. This file is resolved and ready to apply.'
               : side === 'nexus'
-                ? 'Nexus version selected. This file is resolved and ready to apply.'
+                ? `${BRAND.name} version selected. This file is resolved and ready to apply.`
                 : 'Both versions selected. This file is resolved and ready to apply.'
       )
     } finally {
@@ -120,7 +121,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
     }
     setState(result.value)
     setSavedDraft(draft)
-    setNotice('Result saved in the isolated Nexus workspace.')
+    setNotice('Result saved. Your folder is unchanged.')
     return true
   }
 
@@ -141,9 +142,9 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   const apply = async () => {
     const ok = await confirm({
-      title: 'Apply this reconciliation to Nexus private control?',
-      body: 'Your checkout will remain unchanged.',
-      confirmLabel: 'Apply reconciliation'
+      title: `Apply this resolution to the ${BRAND.name} copy of your project?`,
+      body: 'Your folder stays as it is.',
+      confirmLabel: 'Apply resolution'
     })
     if (!ok) return
     setBusy(true)
@@ -153,7 +154,9 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       if (!result.ok) return setError(result.error)
       setState(null)
       setConflict(null)
-      setNotice('Resolution applied. Nexus control now contains both committed histories.')
+      setNotice(
+        `Resolution applied. The ${BRAND.name} copy of your project now has both sets of committed work.`
+      )
       onComplete()
     } finally {
       setBusy(false)
@@ -162,9 +165,9 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   const discard = async () => {
     const ok = await confirm({
-      title: 'Discard this isolated reconciliation?',
-      body: 'The resolutions made here are lost. Nexus control and your checkout will remain unchanged.',
-      confirmLabel: 'Discard reconciliation',
+      title: 'Discard this resolution?',
+      body: `The choices you made here are lost. Your folder and the ${BRAND.name} copy of your project stay as they are.`,
+      confirmLabel: 'Discard resolution',
       tone: 'danger'
     })
     if (!ok) return
@@ -175,7 +178,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
       if (!result.ok) return setError(result.error)
       setState(null)
       setConflict(null)
-      setNotice('The isolated reconciliation was discarded.')
+      setNotice('The resolution was discarded.')
       onComplete()
     } finally {
       setBusy(false)
@@ -185,8 +188,8 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   const versions = useMemo(
     () => [
       { label: 'Common base', value: conflict?.base },
-      { label: 'Nexus control', value: conflict?.nexus },
-      { label: 'Committed human checkout', value: conflict?.human }
+      { label: `${BRAND.name} copy`, value: conflict?.nexus },
+      { label: 'Committed in your folder', value: conflict?.human }
     ],
     [conflict]
   )
@@ -196,38 +199,38 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
     const name = selectedPath.split('/').pop() ?? selectedPath
     if (conflict.human === null && conflict.nexus !== null) {
       return {
-        title: `You deleted ${name}; Nexus changed it.`,
-        explanation:
-          'Nexus cannot safely guess whether the deletion or the edited file should win. Your checkout has not been changed.',
-        human: { label: 'Keep it deleted', detail: 'The file stays deleted, as in your checkout.' },
+        title: `You deleted ${name}; ${BRAND.name} changed it.`,
+        explanation: `${BRAND.name} can't safely guess whether the deletion or the edited file should win. Your folder hasn't been changed.`,
+        human: { label: 'Keep it deleted', detail: 'The file stays deleted, as in your folder.' },
         nexus: {
-          label: 'Keep the Nexus version',
-          detail: 'Restore the file with Nexus’s changes.'
+          label: `Keep the ${BRAND.name} version`,
+          detail: `Restore the file with ${BRAND.name}’s changes.`
         },
         both: null
       }
     }
     if (conflict.nexus === null && conflict.human !== null) {
       return {
-        title: `Nexus deleted ${name}; your checkout changed it.`,
-        explanation:
-          'Nexus cannot safely guess whether the deletion or your edited file should win. Your checkout has not been changed.',
+        title: `${BRAND.name} deleted ${name}; you changed it in your folder.`,
+        explanation: `${BRAND.name} can't safely guess whether the deletion or your edited file should win. Your folder hasn't been changed.`,
         human: {
           label: 'Keep your version',
-          detail: 'Restore the file with the version from your checkout.'
+          detail: 'Restore the file with the version from your folder.'
         },
-        nexus: { label: 'Keep it deleted', detail: 'The file stays deleted, as in Nexus control.' },
+        nexus: {
+          label: 'Keep it deleted',
+          detail: `The file stays deleted, as in the ${BRAND.name} copy.`
+        },
         both: null
       }
     }
     return {
       title: `Both versions changed ${name}.`,
-      explanation:
-        'Choose the version that should become Nexus control, or open the editor to combine them. Your checkout has not been changed.',
-      human: { label: 'Keep your version', detail: 'Use the version from your checkout.' },
+      explanation: `Choose the version the ${BRAND.name} copy should keep, or open the editor to combine them. Your folder hasn't been changed.`,
+      human: { label: 'Keep your version', detail: 'Use the version from your folder.' },
       nexus: {
-        label: 'Keep the Nexus version',
-        detail: 'Use the version already in Nexus control.'
+        label: `Keep the ${BRAND.name} version`,
+        detail: `Use the version already in the ${BRAND.name} copy.`
       },
       both: {
         label: 'Start with both versions',
@@ -239,8 +242,8 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   if (loading) {
     return (
       <div className="nexus-reconciliation-empty" role="status">
-        <strong>Loading reconciliation…</strong>
-        <span>Checking the captured human and Nexus commits.</span>
+        <strong>Loading…</strong>
+        <span>Checking your committed work and the {BRAND.name} copy.</span>
       </div>
     )
   }
@@ -248,7 +251,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   if (!state?.active) {
     return (
       <div className="nexus-reconciliation-empty">
-        <strong>{notice ?? 'No active human/control reconciliation.'}</strong>
+        <strong>{notice ?? 'Nothing to resolve.'}</strong>
         <span>Returning to Agents → Workspace.</span>
         <button type="button" className="btn btn-primary" onClick={onComplete}>
           Return to Agents
@@ -259,12 +262,15 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   }
 
   return (
-    <section className="nexus-reconciliation" aria-label="Human and Nexus reconciliation">
+    <section
+      className="nexus-reconciliation"
+      aria-label={`Resolve your folder and the ${BRAND.name} copy`}
+    >
       <header className="nexus-reconciliation-header">
         <div>
-          <span className="nexus-private-workspace-eyebrow">Isolated Nexus workspace</span>
-          <h3>Choose how Nexus should resolve this change</h3>
-          <p>This changes Nexus private control only. Your checkout is unchanged.</p>
+          <span className="nexus-private-workspace-eyebrow">Resolve conflicts</span>
+          <h3>Choose how {BRAND.name} should resolve this change</h3>
+          <p>This changes only the {BRAND.name} copy of your project. Your folder is unchanged.</p>
         </div>
         <div className="nexus-reconciliation-progress">
           <strong>
@@ -280,7 +286,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
       <div className="nexus-reconciliation-body">
         <aside className="nexus-reconciliation-files">
-          <strong>Step 1 — select a file</strong>
+          <strong>Step 1: select a file</strong>
           {state.conflictFiles.map((file) => (
             <button
               key={file.path}
@@ -301,7 +307,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
           {conflict && decision ? (
             <>
               <section className="nexus-reconciliation-decision">
-                <span className="nexus-private-workspace-eyebrow">Step 2 — choose the result</span>
+                <span className="nexus-private-workspace-eyebrow">Step 2: choose the result</span>
                 <h4>{decision.title}</h4>
                 <p>{decision.explanation}</p>
                 <div className="nexus-reconciliation-choice-grid">
@@ -341,8 +347,8 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                   onClick={() => setShowTechnicalDetails((visible) => !visible)}
                 >
                   {showTechnicalDetails
-                    ? 'Hide technical comparison'
-                    : 'Review or edit the technical details'}
+                    ? 'Hide the full comparison'
+                    : 'Review or edit the full comparison'}
                 </button>
               </section>
 
@@ -395,7 +401,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                 <span>
                   {selectedState === 'unresolved'
                     ? 'Choose one of the options above, or edit the result manually.'
-                    : 'Step 3 — this file is resolved. Apply the resolution when you are ready.'}
+                    : 'Step 3: this file is resolved. Apply the resolution when you are ready.'}
                 </span>
                 <span className={`nexus-reconciliation-file-state is-${selectedState}`}>
                   {selectedState === 'unresolved' ? 'Needs decision' : 'Resolved'}

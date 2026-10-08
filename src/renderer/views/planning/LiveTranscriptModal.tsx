@@ -65,7 +65,7 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
       }
     } catch (err) {
       if (requestedSessionId !== shownSessionId.current) return
-      setError(err instanceof Error ? err.message : 'Failed to load transcript')
+      setError(err instanceof Error ? err.message : "Couldn't load the transcript. Try again.")
     } finally {
       fetchInFlight.current = false
       if (requestedSessionId === shownSessionId.current) setLoading(false)
@@ -123,7 +123,7 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <h2 id="live-transcript-title" style={{ margin: 0, fontSize: '1.1rem' }}>
-              {isEmbedded ? 'Live Agent Transcript' : 'Session Transcript'}
+              {isEmbedded ? 'Live agent transcript' : 'Agent transcript'}
             </h2>
             <ProvenanceBadge
               provenance={session.provenance ?? 'external'}
@@ -149,7 +149,7 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
             )}
             {sessions && sessions.length > 1 && onSelectSession ? (
               <select
-                aria-label="Agent session"
+                aria-label="Agent run"
                 value={session.id}
                 onChange={(event) => onSelectSession(event.target.value)}
                 style={{ fontSize: '0.78rem', maxWidth: '260px' }}
@@ -371,11 +371,11 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
               } else if (isAssistant) {
                 roleBg = isQuestion ? 'rgba(234, 179, 8, 0.2)' : 'rgba(168, 85, 247, 0.2)'
                 roleColor = isQuestion ? '#fef08a' : '#c084fc'
-                roleLabel = isQuestion ? 'Agent Question' : 'Assistant'
+                roleLabel = isQuestion ? 'Agent question' : 'Assistant'
               } else if (isBlocked) {
                 roleBg = 'rgba(239, 68, 68, 0.2)'
                 roleColor = '#fca5a5'
-                roleLabel = 'Security Alert'
+                roleLabel = 'Security alert'
               }
 
               return (

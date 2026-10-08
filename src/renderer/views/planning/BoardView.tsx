@@ -168,7 +168,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     if (!preset) return
     const ok = await confirm({
       title: `Delete filter preset "${preset.name}"?`,
-      body: 'The saved filters are removed. The work items they matched are not changed.',
+      body: 'The saved filters are removed. The tasks they matched are not changed.',
       confirmLabel: 'Delete preset',
       tone: 'danger'
     })
@@ -186,7 +186,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     {
       id: 'unassigned',
       title: 'No milestone',
-      subtitle: 'Work items not assigned to any milestone',
+      subtitle: 'Tasks not assigned to any milestone',
       milestoneId: null,
       items: ws.filteredWorkItems.filter((item) => !item.milestoneId)
     }
@@ -202,7 +202,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     {
       id: 'no-goal',
       title: 'No goal',
-      subtitle: 'Work items whose milestone has no linked goal',
+      subtitle: 'Tasks whose milestone has no linked goal',
       items: ws.filteredWorkItems.filter((item) => !ws.goalIdForItem(item))
     }
   ]
@@ -223,7 +223,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     {
       id: 'origin-imported',
       title: 'Imported',
-      subtitle: 'Imported from external sources or sessions',
+      subtitle: 'Imported from other tools or by agents',
       items: ws.filteredWorkItems.filter((item) => item.origin === 'imported')
     }
   ]
@@ -773,12 +773,12 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
             className="nexus-planning-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Move Work Item to Milestone"
+            aria-label="Move task to milestone"
             aria-labelledby="confirm-milestone-move-title"
             onClick={(event) => event.stopPropagation()}
           >
             <header>
-              <h2 id="confirm-milestone-move-title">Move Work Item to Milestone</h2>
+              <h2 id="confirm-milestone-move-title">Move task to milestone</h2>
               <button
                 type="button"
                 className="nexus-modal-close"

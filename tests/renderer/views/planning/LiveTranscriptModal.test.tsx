@@ -79,7 +79,7 @@ describe('LiveTranscriptModal', () => {
     const onClose = vi.fn()
     render(<LiveTranscriptModal projectId="proj-1" session={mockSession} onClose={onClose} />)
 
-    expect(screen.getByText('Live Agent Transcript')).toBeInTheDocument()
+    expect(screen.getByText('Live agent transcript')).toBeInTheDocument()
     expect(screen.getByText('4200')).toBeInTheDocument()
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.getByText(/1 \/ 50 per minute/)).toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('LiveTranscriptModal', () => {
     render(<LiveTranscriptModal projectId="proj-1" session={mockSession} onClose={onClose} />)
 
     await waitFor(() => {
-      expect(screen.getByText('Live Agent Transcript')).toBeInTheDocument()
+      expect(screen.getByText('Live agent transcript')).toBeInTheDocument()
     })
 
     fireEvent.click(screen.getByLabelText('Close transcript modal'))

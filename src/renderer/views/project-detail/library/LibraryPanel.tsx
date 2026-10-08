@@ -556,7 +556,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     onClick={(event) => activate(primary, event)}
                     onDoubleClick={() => open(primary)}
                   >
-                    <span className="nexus-project-task-kicker">PRIMARY BRIEF</span>
+                    <span className="nexus-project-task-kicker">Primary brief</span>
                     <span className="nexus-library-banner-title">{primary.title}</span>
                     {primary.summary && (
                       <span className="nexus-library-banner-summary">{primary.summary}</span>
