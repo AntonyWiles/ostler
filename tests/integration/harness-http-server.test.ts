@@ -7,7 +7,8 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/nexus-api'
+import { syncHttpServers } from '../../electron/services/agents-switch'
 import { createMigratedDatabase } from '../helpers/database'
 
 const PORT = 18934
@@ -64,6 +65,22 @@ describe('harness-http-server.ts', () => {
       body: body ? JSON.stringify(body) : undefined
     })
   }
+
+  it('stops listening while harness.enabled is false, and listens again when it is on', async () => {
+    const config = (enabled: boolean) => ({
+      harness: { ...DEFAULT_CONFIG.harness, enabled, port: PORT },
+      automationApi: { enabled: false, port: PORT + 1 }
+    })
+    const automation = { start: () => {}, stop: () => {} }
+
+    syncHttpServers(config(true), config(false), { harness: server, automation })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await expect(call('GET', `/harness/${project.id}/status`)).rejects.toThrow()
+
+    syncHttpServers(config(false), config(true), { harness: server, automation })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect((await call('GET', `/harness/${project.id}/status`)).status).toBe(200)
+  })
 
   it('rejects requests with a missing or wrong token', async () => {
     const noAuth = await call('GET', `/harness/${project.id}/status`, undefined, '')

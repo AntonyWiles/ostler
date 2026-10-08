@@ -119,6 +119,24 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (!ACCENT_SETTINGS.includes(ui.accent as AccentSetting)) ui.accent = 'nexus'
       config.ui = ui
     }
+  },
+  {
+    // "Use AI agents" (D10): agents and both local HTTP servers are opt-in for
+    // new installs. Existing configs keep what they had, and both switches were
+    // on by default before.
+    version: 4,
+    name: 'agents-opt-in',
+    up: (config, { newInstall }) => {
+      for (const key of ['harness', 'automationApi'] as const) {
+        const section: Record<string, unknown> = isRecord(config[key]) ? config[key] : {}
+        section.enabled = newInstall
+          ? false
+          : typeof section.enabled === 'boolean'
+            ? section.enabled
+            : true
+        config[key] = section
+      }
+    }
   }
 ]
 

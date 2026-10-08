@@ -167,4 +167,42 @@ describe('config migrations', () => {
       expect(raw.ui).toEqual({ theme: 'light', density: 'compact', accent: 'windows' })
     })
   })
+
+  describe('agents opt-in (version 4)', () => {
+    it('starts a new install with agents and both HTTP servers off', () => {
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().harness.enabled).toBe(false)
+      expect(store.get().automationApi.enabled).toBe(false)
+      expect(onDisk().harness.enabled).toBe(false)
+      expect(onDisk().automationApi.enabled).toBe(false)
+    })
+
+    it('keeps agents on for an existing config that relied on the old default', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 3, projects: [] }))
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().harness.enabled).toBe(true)
+      expect(store.get().automationApi.enabled).toBe(true)
+      expect(onDisk().harness.enabled).toBe(true)
+      expect(onDisk().automationApi.enabled).toBe(true)
+    })
+
+    it('keeps the switches an existing config stored', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 3,
+          harness: { enabled: false, port: 9100 },
+          automationApi: { enabled: true, port: 9101 }
+        })
+      )
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().harness).toMatchObject({ enabled: false, port: 9100 })
+      expect(store.get().automationApi).toEqual({ enabled: true, port: 9101 })
+    })
+  })
 })

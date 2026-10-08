@@ -63,8 +63,8 @@ export class ProjectFolderService {
     const openWork = describeOpenAgentWork(harness.getState(project))
     if (openWork) {
       throw new Error(
-        `Finish the agent work first: ${openWork}. Cancel queued tasks and end, merge or ` +
-          'discard the sessions, then unlink the folder.'
+        `Finish the agent work first: ${openWork}. Cancel the queued runs, and stop, accept ` +
+          'or discard the others, then unlink the folder.'
       )
     }
 
@@ -74,7 +74,7 @@ export class ProjectFolderService {
   }
 }
 
-/** "2 queued tasks, 1 open session", or null when no agent work is open. */
+/** "2 agent runs queued, 1 agent run in progress", or null when no agent work is open. */
 export function describeOpenAgentWork(state: HarnessProjectState): string | null {
   const queued = state.taskQueue.filter(
     (task) => task.status === 'pending' || task.status === 'claimed'
@@ -82,9 +82,9 @@ export function describeOpenAgentWork(state: HarnessProjectState): string | null
   const open = state.activeSessions.length
   const review = state.reviewSessions.length
   const parts = [
-    count(queued, 'queued task'),
-    count(open, 'open session'),
-    count(review, 'session in review', 'sessions in review')
+    count(queued, 'agent run queued', 'agent runs queued'),
+    count(open, 'agent run in progress', 'agent runs in progress'),
+    count(review, 'agent run waiting for review', 'agent runs waiting for review')
   ].filter((part): part is string => part !== null)
   return parts.length > 0 ? parts.join(', ') : null
 }

@@ -29,6 +29,9 @@ const { IPC_CHANNELS } = await import('../../src/shared/nexus-api')
 describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   let tempDir: string
   let store: InstanceType<typeof ConfigStore>
+  let harnessServer: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }
+  let automationServer: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }
+  let harnessState: { taskQueue: unknown[]; activeSessions: unknown[]; reviewSessions: unknown[] }
 
   const invoke = async (channel: string, ...args: unknown[]) =>
     (await handlers.get(channel)!({}, ...args)) as Result<RendererConfig>
@@ -38,13 +41,17 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-config-ipc-'))
     store = new ConfigStore(path.join(tempDir, 'config.json'))
     const unused = {} as never
+    harnessServer = { start: vi.fn(), stop: vi.fn() }
+    automationServer = { start: vi.fn(), stop: vi.fn() }
+    harnessState = { taskQueue: [], activeSessions: [], reviewSessions: [] }
     registerProjectHandlers({
       configStore: store,
       database: unused,
       fileWatcher: unused,
       gitReader: unused,
-      harnessService: unused,
-      harnessHttpServer: { start: vi.fn(), stop: vi.fn() } as never,
+      harnessService: { getState: () => harnessState } as never,
+      harnessHttpServer: harnessServer as never,
+      automationHttpServer: automationServer as never,
       projectRemovalService: unused,
       projectScaffoldService: unused,
       runtimeController: { reconfigure: vi.fn(), start: vi.fn(), stop: vi.fn() } as never,
@@ -57,6 +64,35 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   })
 
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
+
+  it('turns agents on and off, starting and stopping both servers without a restart', async () => {
+    let result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
+      harness: { enabled: true },
+      automationApi: { enabled: true }
+    })
+    expect(result.ok).toBe(true)
+    expect(harnessServer.start).toHaveBeenCalledWith(store.get().harness.port)
+    expect(automationServer.start).toHaveBeenCalledWith(store.get().automationApi.port)
+
+    result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, { harness: { enabled: false } })
+    expect(result.ok).toBe(true)
+    expect(harnessServer.stop).toHaveBeenCalled()
+    expect(automationServer.stop).toHaveBeenCalled()
+  })
+
+  it('refuses to turn agents off while agent work is queued, and lists it', async () => {
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { harness: { enabled: true } })
+    store.registerProject({ name: 'Site', folder: null })
+    harnessState.taskQueue = [{ status: 'pending' }]
+
+    const result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, { harness: { enabled: false } })
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringContaining('Site: 1 agent run queued')
+    })
+    expect(store.get().harness.enabled).toBe(true)
+  })
 
   it('keeps the saved key when an update has no key or an empty one', async () => {
     await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ai: { apiKey: 'sk-original-1234' } })

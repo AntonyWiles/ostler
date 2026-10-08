@@ -53,6 +53,7 @@ import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { setAiActivityListener } from '../services/ai-provider'
+import { syncHttpServers } from '../services/agents-switch'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -117,10 +118,7 @@ function startServices(): void {
     projectRuntimeController.start(project)
   }
 
-  if (config.harness.enabled) {
-    harnessHttpServer.start(config.harness.port)
-  }
-  if (config.automationApi.enabled) automationHttpServer.start(config.automationApi.port)
+  syncHttpServers(null, config, { harness: harnessHttpServer, automation: automationHttpServer })
 
   // Forward file watcher events to renderer and database
   fileWatcher.on('watch-event', (event) => {
@@ -263,6 +261,7 @@ function registerHandlers(): void {
     gitReader,
     harnessService,
     harnessHttpServer,
+    automationHttpServer,
     projectRemovalService,
     projectScaffoldService,
     runtimeController: projectRuntimeController,

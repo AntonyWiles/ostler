@@ -181,7 +181,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     maxCommitsToFetch: 50
   },
   harness: {
-    enabled: true,
+    // Config migration 4 writes both switches into every config, so existing
+    // installs keep agents on and new ones start with them off (D10).
+    enabled: false,
     pollIntervalMs: 10000,
     reportIntervalMs: 60000,
     staleSessionThresholdMs: 30 * 60 * 1000,
@@ -189,6 +191,6 @@ export const DEFAULT_CONFIG: NexusConfig = {
     port: 8934,
     maxToolCallsPerMinute: 50
   },
-  automationApi: { enabled: true, port: 8935 },
+  automationApi: { enabled: false, port: 8935 },
   backups: { ...DEFAULT_BACKUP_SETTINGS }
 }
