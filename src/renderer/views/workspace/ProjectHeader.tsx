@@ -49,7 +49,10 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
         </Tooltip>
       )}
       <span className="nexus-workspace-header-spacer" />
-      <Tooltip content="For quick add, press" shortcut={shortcut('new-task').keys}>
+      <Tooltip
+        content={t('navigation:projectHeader.quickAddPress')}
+        shortcut={shortcut('new-task').keys}
+      >
         <Button variant="primary" icon={Plus} onClick={onNewTask}>
           {t('navigation:projectHeader.newTask')}
         </Button>
@@ -134,7 +137,7 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
 
   return (
     <h1 className="nexus-workspace-name">
-      <Tooltip content="Rename">
+      <Tooltip content={t('navigation:projectHeader.rename')}>
         <button
           type="button"
           className="nexus-workspace-name-button"

@@ -172,3 +172,12 @@ export function keywordList(key: string): string[] {
     .map((word) => word.trim())
     .filter(Boolean)
 }
+
+/**
+ * Short sentences read out together, such as a search result's kind and
+ * title, its excerpt and its project, joined the way the language joins
+ * sentences ("a. b. c"). Empty parts are left out.
+ */
+export function joinSentences(parts: readonly (string | false | null | undefined)[]): string {
+  return parts.filter(Boolean).join(t('common:sentenceSeparator'))
+}

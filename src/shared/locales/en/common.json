@@ -45,5 +45,7 @@
   "chip": {
     "item": "item",
     "remove": "Remove {{name}}"
-  }
+  },
+  "sentenceSeparator": ". ",
+  "sentenceSeparator_comment": "Joins short sentences read out together, such as a search result's name, excerpt and project: “Task: Draft brief. Needs a summary. Website”."
 }

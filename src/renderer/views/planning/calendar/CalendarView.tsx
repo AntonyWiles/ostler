@@ -43,6 +43,7 @@ import { TaskFilterFields } from '../TaskFilterFields'
 import { CALENDAR_VIEW_SPEC, type CalendarViewSettings } from './calendar-settings'
 import '../TaskToolbar.css'
 import './CalendarView.css'
+import { t } from '@shared/i18n'
 
 /** What the grid holds: a task over its days, or a milestone on its target date. */
 type CalendarEntry =
@@ -50,8 +51,18 @@ type CalendarEntry =
   | { kind: 'milestone'; id: string; start: string; end: string; milestone: PlanningMilestone }
 
 const MODES = [
-  { value: 'month', label: 'Month' },
-  { value: 'week', label: 'Week' }
+  {
+    value: 'month',
+    get label() {
+      return t('views:calendarView.month')
+    }
+  },
+  {
+    value: 'week',
+    get label() {
+      return t('views:calendarView.week')
+    }
+  }
 ] as const
 
 function longDate(date: string): string {
@@ -188,7 +199,10 @@ export function CalendarView({
 
   const renderEntry = (entry: CalendarEntry, place: CalendarItemPlace<CalendarEntry>) => {
     if (entry.kind === 'milestone') {
-      const label = `Milestone: ${entry.milestone.name}, ${longDate(entry.start)}`
+      const label = t('views:calendarView.milestone', {
+        milestoneName: entry.milestone.name,
+        longDate: longDate(entry.start)
+      })
       return (
         <span className="calendar-flag" role="img" aria-label={label} title={label}>
           <Icon icon={Flag} />
@@ -203,14 +217,17 @@ export function CalendarView({
     const person = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
     const range =
       entry.start === entry.end
-        ? `due ${longDate(entry.end)}`
-        : `${longDate(entry.start)} to ${longDate(entry.end)}`
+        ? t('views:calendarView.due', { longDate: longDate(entry.end) })
+        : t('views:calendarView.to', {
+            longDate: longDate(entry.start),
+            longDate2: longDate(entry.end)
+          })
     const name = [
       item.title,
       taskStatusLabel(status),
       range,
-      overdue ? 'overdue' : null,
-      person ? `assigned to ${person.name}` : null
+      overdue ? t('views:calendarView.overdue') : null,
+      person ? t('views:calendarView.assigned', { personName: person.name }) : null
     ]
       .filter(Boolean)
       .join(', ')
@@ -257,28 +274,39 @@ export function CalendarView({
 
   const nav = (
     <div className="calendar-view__nav">
-      <Tooltip content="Go to today" shortcut={shortcut('calendar-today').keys}>
+      <Tooltip
+        content={t('views:calendarView.goToToday')}
+        shortcut={shortcut('calendar-today').keys}
+      >
         <Button size="sm" onClick={goToday}>
-          Today
+          {t('views:calendarView.today')}
         </Button>
       </Tooltip>
       <IconButton
         size="sm"
         icon={ChevronLeft}
-        label={settings.mode === 'month' ? 'Previous month' : 'Previous week'}
+        label={
+          settings.mode === 'month'
+            ? t('views:calendarView.previousMonth')
+            : t('views:calendarView.previousWeek')
+        }
         onClick={() => setFocusedDate((date) => shiftPeriod(date, settings.mode, -1))}
       />
       <IconButton
         size="sm"
         icon={ChevronRight}
-        label={settings.mode === 'month' ? 'Next month' : 'Next week'}
+        label={
+          settings.mode === 'month'
+            ? t('views:calendarView.nextMonth')
+            : t('views:calendarView.nextWeek')
+        }
         onClick={() => setFocusedDate((date) => shiftPeriod(date, settings.mode, 1))}
       />
       <h2 className="calendar-view__title" aria-live="polite">
         {periodTitle(focusedDate, settings.mode)}
       </h2>
       <SegmentedControl
-        label="Calendar period"
+        label={t('views:calendarView.calendarPeriod')}
         size="sm"
         options={MODES}
         value={settings.mode}
@@ -290,12 +318,12 @@ export function CalendarView({
 
   const toolbar = (
     <Toolbar
-      label="Calendar filters"
+      label={t('views:calendarView.calendarFilters')}
       className="task-toolbar"
       end={
         <>
           <Checkbox
-            label="Show done"
+            label={t('views:calendarView.showDone')}
             checked={showDone}
             onChange={(event) => setShowDone(event.target.checked)}
           />
@@ -306,7 +334,7 @@ export function CalendarView({
             aria-pressed={settings.unscheduledOpen}
             onClick={() => update({ unscheduledOpen: !settings.unscheduledOpen })}
           >
-            Unscheduled ({unscheduled.length})
+            {t('views:calendarView.unscheduled', { unscheduledCount: unscheduled.length })}
           </Button>
           {toolbarEnd}
         </>
@@ -319,7 +347,11 @@ export function CalendarView({
   let body: ReactNode
   if (ws.loading && ws.workItems.length === 0) {
     body = (
-      <div className="calendar-view__loading" aria-busy="true" aria-label="Loading tasks">
+      <div
+        className="calendar-view__loading"
+        aria-busy="true"
+        aria-label={t('views:calendarView.loadingTasks')}
+      >
         <Skeleton lines={8} />
       </div>
     )
@@ -327,11 +359,11 @@ export function CalendarView({
     body = (
       <EmptyState
         icon={CalendarDays}
-        title="Couldn't load the calendar"
-        description="Nexus couldn't read this project's tasks. Try again in a moment."
+        title={t('views:calendarView.couldntLoadCalendar')}
+        description={t('views:calendarView.nexusCouldntReadProjects')}
         action={
           <Button icon={RefreshCw} onClick={() => void ws.loadPlanning()}>
-            Try again
+            {t('views:calendarView.tryAgain')}
           </Button>
         }
       />
@@ -343,19 +375,21 @@ export function CalendarView({
           {dated.length === 0 && (
             <InlineAlert
               tone="info"
-              title="No dated tasks here yet"
+              title={t('views:calendarView.noDatedTasksHere')}
               action={
                 settings.unscheduledOpen || unscheduled.length === 0
                   ? undefined
-                  : { label: 'Show unscheduled', onClick: () => update({ unscheduledOpen: true }) }
+                  : {
+                      label: t('views:calendarView.showUnscheduled'),
+                      onClick: () => update({ unscheduledOpen: true })
+                    }
               }
             >
-              Tasks show on their due dates. Drag tasks from the Unscheduled panel onto a day, or
-              use + on a day to add one.
+              {t('views:calendarView.tasksShowTheirDue')}
             </InlineAlert>
           )}
           <CalendarGrid<CalendarEntry>
-            label="Calendar"
+            label={t('views:calendarView.calendar')}
             className="calendar-view__grid"
             mode={settings.mode}
             focusedDate={focusedDate}
@@ -377,7 +411,7 @@ export function CalendarView({
                 size="sm"
                 icon={Plus}
                 tabIndex={tabbable ? 0 : -1}
-                label={`Add task on ${longDate(date)}`}
+                label={t('views:calendarView.addTask', { longDate: longDate(date) })}
                 className="calendar-view__add"
                 onClick={() => setAdding(date)}
               />
@@ -385,13 +419,18 @@ export function CalendarView({
           />
         </div>
         {settings.unscheduledOpen && (
-          <aside className="calendar-unscheduled" aria-label="Unscheduled tasks">
-            <h3 className="calendar-unscheduled__title">Unscheduled</h3>
+          <aside
+            className="calendar-unscheduled"
+            aria-label={t('views:calendarView.unscheduledTasks')}
+          >
+            <h3 className="calendar-unscheduled__title">{t('views:calendarView.unscheduled2')}</h3>
             <p className="calendar-unscheduled__hint">
-              Tasks without a due date. Drag one onto a day to schedule it.
+              {t('views:calendarView.tasksWithoutDueDate')}
             </p>
             {unscheduled.length === 0 ? (
-              <p className="calendar-unscheduled__empty">Every task here has a due date.</p>
+              <p className="calendar-unscheduled__empty">
+                {t('views:calendarView.everyTaskHereHas')}
+              </p>
             ) : (
               <ul className="calendar-unscheduled__list">
                 {unscheduled.map((item) => {
@@ -471,12 +510,12 @@ function QuickAddPopover({
       open
       onClose={onClose}
       anchorRef={{ current: anchor }}
-      label={`Add task on ${longDate(date)}`}
+      label={t('views:calendarView.addTask', { longDate: longDate(date) })}
       className="calendar-quick-add"
     >
       <TextField
-        label={`New task due ${longDate(date)}`}
-        placeholder="Task title, then Enter"
+        label={t('views:calendarView.newTaskDue', { longDate: longDate(date) })}
+        placeholder={t('views:calendarView.taskTitleThenEnter')}
         value={title}
         maxLength={200}
         disabled={saving}
@@ -490,10 +529,10 @@ function QuickAddPopover({
       />
       <div className="calendar-quick-add__actions">
         <Button size="sm" variant="ghost" onClick={onClose}>
-          Cancel
+          {t('views:calendarView.cancel')}
         </Button>
         <Button size="sm" variant="primary" loading={saving} onClick={() => void submit()}>
-          Add task
+          {t('views:calendarView.addTask2')}
         </Button>
       </div>
     </Popover>

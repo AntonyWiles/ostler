@@ -56,21 +56,52 @@ import {
 } from './timeline-settings'
 import '../TaskToolbar.css'
 import './TimelineView.css'
+import { t } from '@shared/i18n'
 
 /** A bar on the timeline: a task's dates, or a milestone's target date. */
 type TimelineEntryBar = TimelineBarSpec &
   ({ kind: 'task'; item: PlanningWorkItem } | { kind: 'milestone'; name: string })
 
 const ZOOMS = [
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-  { value: 'quarter', label: 'Quarter' }
+  {
+    value: 'week',
+    get label() {
+      return t('views:timelineView.week')
+    }
+  },
+  {
+    value: 'month',
+    get label() {
+      return t('views:timelineView.month')
+    }
+  },
+  {
+    value: 'quarter',
+    get label() {
+      return t('views:timelineView.quarter')
+    }
+  }
 ] as const
 
 const GROUPINGS = [
-  { value: 'milestone', label: 'Group by milestone' },
-  { value: 'assignee', label: 'Group by assignee' },
-  { value: 'none', label: 'No grouping' }
+  {
+    value: 'milestone',
+    get label() {
+      return t('views:timelineView.groupMilestone')
+    }
+  },
+  {
+    value: 'assignee',
+    get label() {
+      return t('views:timelineView.groupAssignee')
+    }
+  },
+  {
+    value: 'none',
+    get label() {
+      return t('views:timelineView.noGrouping')
+    }
+  }
 ]
 
 function longDate(date: string): string {
@@ -95,7 +126,7 @@ function progressOf(item: PlanningWorkItem, done: boolean): number {
 
 /** What a conflict says, in words: the tooltip, the bar's name and the table. */
 export function conflictText(dependencyTitle: string): string {
-  return `Starts before "${dependencyTitle}" is due`
+  return t('views:timelineView.startsBeforeDue', { dependencyTitle })
 }
 
 /**
@@ -181,7 +212,7 @@ export function TimelineView({
   }, [ws.workItems])
   const conflictWords = (item: PlanningWorkItem): string[] =>
     (conflicts.get(item.id) ?? []).map((conflict) =>
-      conflictText(byId.get(conflict.dependencyId)?.title ?? 'a dependency')
+      conflictText(byId.get(conflict.dependencyId)?.title ?? t('views:timelineView.dependency'))
     )
 
   const barsByRow = useMemo(() => {
@@ -242,7 +273,10 @@ export function TimelineView({
             tone: conflict ? ('warning' as const) : ('default' as const),
             title: conflict
               ? `${row.item.title}: ${conflictText(dependency.title)}`
-              : `${row.item.title} depends on "${dependency.title}"`
+              : t('views:timelineView.depends', {
+                  itemTitle: row.item.title,
+                  dependencyTitle: dependency.title
+                })
           }
         })
     })
@@ -284,20 +318,27 @@ export function TimelineView({
   }
 
   const barLabel = (bar: TimelineEntryBar): string => {
-    if (bar.kind === 'milestone') return `Milestone: ${bar.name}, ${longDate(bar.start)}`
+    if (bar.kind === 'milestone')
+      return t('views:timelineView.milestone', { barName: bar.name, longDate: longDate(bar.start) })
     const item = bar.item
     const status = ws.projectedStatus(item)
     const shape = taskTimelineBar(item)!
     const when =
       shape.kind === 'start'
-        ? `starts ${longDate(shape.start)}, no due date`
+        ? t('views:timelineView.startsNoDueDate', { longDate: longDate(shape.start) })
         : shape.hasStart
-          ? `${longDate(shape.start)} to ${longDate(shape.end)}`
-          : `due ${longDate(shape.end)}`
+          ? t('views:timelineView.to', {
+              longDate: longDate(shape.start),
+              longDate2: longDate(shape.end)
+            })
+          : t('views:timelineView.due', { longDate: longDate(shape.end) })
     const total = item.acceptanceCriteria.length
     const progress =
       total > 0 && status !== 'done'
-        ? `${Math.round(progressOf(item, false) * total)} of ${total} checklist items done`
+        ? t('views:timelineView.checklistItemsDone', {
+            round: Math.round(progressOf(item, false) * total),
+            total
+          })
         : null
     return [item.title, taskStatusLabel(status), when, progress, ...conflictWords(item)]
       .filter(Boolean)
@@ -389,14 +430,17 @@ export function TimelineView({
 
   const renderLabel = (row: TimelineRow): ReactNode => {
     if (row.kind === 'group') {
-      const action = row.collapsed ? 'Expand' : 'Collapse'
       return (
         <div className="timeline-group">
           <button
             type="button"
             className="timeline-group__toggle"
             aria-expanded={!row.collapsed}
-            aria-label={`${action} ${row.label}, ${row.count} ${row.count === 1 ? 'task' : 'tasks'}`}
+            aria-label={
+              row.collapsed
+                ? t('views:timelineView.expandGroup', { count: row.count, group: row.label })
+                : t('views:timelineView.collapseGroup', { count: row.count, group: row.label })
+            }
             onClick={() => toggleGroup(row.key)}
           >
             <Icon icon={row.collapsed ? ChevronRight : ChevronDown} />
@@ -447,13 +491,13 @@ export function TimelineView({
   const tableColumns: DataTableColumn<PlanningWorkItem>[] = [
     {
       id: 'title',
-      header: 'Title',
+      header: t('views:timelineView.title'),
       width: 220,
       cell: (item) => item.title
     },
     {
       id: 'start',
-      header: 'Start',
+      header: t('views:timelineView.start'),
       width: 140,
       cell: (item) => {
         const bar = taskTimelineBar(item)
@@ -462,13 +506,13 @@ export function TimelineView({
     },
     {
       id: 'due',
-      header: 'Due',
+      header: t('views:timelineView.due2'),
       width: 140,
       cell: (item) => (item.targetDate ? longDate(item.targetDate) : '—')
     },
     {
       id: 'duration',
-      header: 'Duration',
+      header: t('views:timelineView.duration'),
       width: 100,
       align: 'end',
       cell: (item) => {
@@ -480,7 +524,7 @@ export function TimelineView({
     },
     {
       id: 'dependencies',
-      header: 'Dependencies',
+      header: t('views:timelineView.dependencies'),
       width: 220,
       cell: (item) =>
         item.dependencyIds
@@ -490,7 +534,7 @@ export function TimelineView({
     },
     {
       id: 'conflicts',
-      header: 'Conflicts',
+      header: t('views:timelineView.conflicts'),
       width: 320,
       cell: (item) => conflictWords(item).join('; ') || '—'
     }
@@ -511,12 +555,12 @@ export function TimelineView({
 
   const toolbar = (
     <Toolbar
-      label="Timeline filters"
+      label={t('views:timelineView.timelineFilters')}
       className="task-toolbar"
       end={
         <>
           <Checkbox
-            label="Show done"
+            label={t('views:timelineView.showDone')}
             checked={showDone}
             onChange={(event) => setShowDone(event.target.checked)}
           />
@@ -527,7 +571,7 @@ export function TimelineView({
             aria-pressed={showTable}
             onClick={() => setShowTable((value) => !value)}
           >
-            Show as table
+            {t('views:timelineView.showTable')}
           </Button>
           {toolbarEnd}
         </>
@@ -539,20 +583,23 @@ export function TimelineView({
 
   const nav = (
     <div className="timeline-view__nav">
-      <Tooltip content="Go to today" shortcut={shortcut('calendar-today').keys}>
+      <Tooltip
+        content={t('views:calendarView.goToToday')}
+        shortcut={shortcut('calendar-today').keys}
+      >
         <Button size="sm" onClick={goToday} disabled={showTable}>
-          Today
+          {t('views:timelineView.today')}
         </Button>
       </Tooltip>
       <SegmentedControl
-        label="Timeline zoom"
+        label={t('views:timelineView.timelineZoom')}
         size="sm"
         options={ZOOMS}
         value={settings.zoom}
         onChange={(zoom: TimelineZoom) => update({ zoom })}
       />
       <Select
-        label="Group by"
+        label={t('views:timelineView.group')}
         hideLabel
         size="sm"
         className="timeline-view__group-by"
@@ -569,7 +616,11 @@ export function TimelineView({
   let body: ReactNode
   if (ws.loading && ws.workItems.length === 0) {
     body = (
-      <div className="timeline-view__loading" aria-busy="true" aria-label="Loading tasks">
+      <div
+        className="timeline-view__loading"
+        aria-busy="true"
+        aria-label={t('views:timelineView.loadingTasks')}
+      >
         <Skeleton lines={8} />
       </div>
     )
@@ -577,11 +628,11 @@ export function TimelineView({
     body = (
       <EmptyState
         icon={ChartGantt}
-        title="Couldn't load the timeline"
-        description="Nexus couldn't read this project's tasks. Try again in a moment."
+        title={t('views:timelineView.couldntLoadTimeline')}
+        description={t('views:timelineView.nexusCouldntReadProjects')}
         action={
           <Button icon={RefreshCw} onClick={() => void ws.loadPlanning()}>
-            Try again
+            {t('views:timelineView.tryAgain')}
           </Button>
         }
       />
@@ -590,11 +641,11 @@ export function TimelineView({
     body = (
       <EmptyState
         icon={ChartGantt}
-        title="No tasks yet"
-        description="The timeline shows each task as a bar from its start date to its due date, with milestones and what waits on what."
+        title={t('views:timelineView.noTasksYet')}
+        description={t('views:timelineView.timelineShowsEachTask')}
         action={
           <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
-            New task
+            {t('views:timelineView.newTask')}
           </Button>
         }
       />
@@ -602,7 +653,7 @@ export function TimelineView({
   } else if (showTable) {
     body = (
       <DataTable
-        label="Timeline as a table"
+        label={t('views:timelineView.timelineTable')}
         className="timeline-view__table"
         columns={tableColumns}
         entries={tableEntries}
@@ -615,15 +666,15 @@ export function TimelineView({
     body = (
       <>
         {datedCount === 0 && (
-          <InlineAlert tone="info" title="No dated tasks here yet">
+          <InlineAlert tone="info" title={t('views:timelineView.noDatedTasksHere')}>
             {unscheduledCount > 0
-              ? 'Drag a task from Unscheduled onto the timeline to give it a day, or set its dates in the task.'
-              : 'Tasks show here once they have a start or due date.'}
+              ? t('views:timelineView.dragTaskUnscheduledOnto')
+              : t('views:timelineView.tasksShowHereOnce')}
           </InlineAlert>
         )}
         <TimelineGrid<TimelineRow, TimelineEntryBar>
           ref={gridRef}
-          label="Timeline"
+          label={t('views:timelineView.timeline')}
           className="timeline-view__grid"
           labelHeader="Task"
           rows={rows}

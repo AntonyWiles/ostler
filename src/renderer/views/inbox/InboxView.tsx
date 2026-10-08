@@ -35,14 +35,45 @@ import {
   type LucideIcon
 } from '../../ui/icons'
 import './InboxView.css'
+import { joinSentences, t } from '@shared/i18n'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
-  reminder: { label: 'Reminder', icon: Bell },
-  question: { label: 'Agent question', icon: CircleAlert },
-  review: { label: 'Waiting for review', icon: Eye },
-  blocker: { label: 'Blocker reported', icon: Ban },
-  import: { label: 'Import', icon: FileInput },
-  update: { label: 'Update', icon: Download }
+  reminder: {
+    get label() {
+      return t('views:inboxView.reminder')
+    },
+    icon: Bell
+  },
+  question: {
+    get label() {
+      return t('views:inboxView.agentQuestion')
+    },
+    icon: CircleAlert
+  },
+  review: {
+    get label() {
+      return t('views:inboxView.waitingReview')
+    },
+    icon: Eye
+  },
+  blocker: {
+    get label() {
+      return t('views:inboxView.blockerReported')
+    },
+    icon: Ban
+  },
+  import: {
+    get label() {
+      return t('views:inboxView.import')
+    },
+    icon: FileInput
+  },
+  update: {
+    get label() {
+      return t('views:inboxView.update')
+    },
+    icon: Download
+  }
 }
 
 /**
@@ -71,7 +102,10 @@ export function InboxView() {
 
   const open = (item: InboxEntry) => {
     if (item.readAt === null)
-      void change(window.nexusAPI.setInboxRead([item.key], true), "Couldn't mark it read")
+      void change(
+        window.nexusAPI.setInboxRead([item.key], true),
+        t('views:inboxView.couldntMarkRead')
+      )
     if (item.kind === 'update') navigate(settingsPath('about'))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (item.projectId && (item.kind === 'question' || item.kind === 'review'))
@@ -81,21 +115,30 @@ export function InboxView() {
   }
 
   const archive = async (item: InboxEntry) => {
-    const ok = await change(window.nexusAPI.archiveInboxItems([item.key]), "Couldn't archive it")
+    const ok = await change(
+      window.nexusAPI.archiveInboxItems([item.key]),
+      t('views:inboxView.couldntArchive')
+    )
     if (ok)
-      toastUndo('Archived', () =>
-        change(window.nexusAPI.unarchiveInboxItems([item.key]), "Couldn't bring it back")
+      toastUndo(t('views:inboxView.archived'), () =>
+        change(
+          window.nexusAPI.unarchiveInboxItems([item.key]),
+          t('views:inboxView.couldntBringBack')
+        )
       )
   }
 
   const snooze = async (item: InboxEntry, until: 'hour' | 'tomorrow') => {
     const ok = await change(
       window.nexusAPI.snoozeInboxReminder(item.key, until),
-      "Couldn't snooze the reminder"
+      t('views:inboxView.couldntSnoozeReminder')
     )
     if (ok)
       toast({
-        title: until === 'hour' ? 'Snoozed for an hour' : 'Snoozed until tomorrow at 09:00',
+        title:
+          until === 'hour'
+            ? t('views:inboxView.snoozedHour')
+            : t('views:inboxView.snoozedUntilTomorrow09'),
         tone: 'success'
       })
   }
@@ -106,24 +149,24 @@ export function InboxView() {
   return (
     <div className="nexus-inbox">
       <PageHeader
-        title="Inbox"
+        title={t('views:inboxView.inbox')}
         subtitle={
           list
             ? list.unreadCount === 0
-              ? 'Everything is read.'
-              : `${list.unreadCount} unread`
+              ? t('views:inboxView.everythingRead')
+              : t('views:inboxView.unread', { unreadCount: list.unreadCount })
             : undefined
         }
         actions={
           <>
             <SegmentedControl
-              label="Show"
+              label={t('views:inboxView.show')}
               size="sm"
               value={show}
               onChange={setShow}
               options={[
-                { value: 'all', label: 'All' },
-                { value: 'unread', label: 'Unread' }
+                { value: 'all', label: t('views:inboxView.all') },
+                { value: 'unread', label: t('views:inboxView.unread2') }
               ]}
             />
             <Button
@@ -132,17 +175,22 @@ export function InboxView() {
               icon={CheckCheck}
               disabled={!list || list.unreadCount === 0}
               onClick={() =>
-                void change(window.nexusAPI.markAllInboxRead(), "Couldn't mark everything read")
+                void change(
+                  window.nexusAPI.markAllInboxRead(),
+                  t('views:inboxView.couldntMarkEverythingRead')
+                )
               }
             >
-              Mark all as read
+              {t('views:inboxView.markAllRead')}
             </Button>
           </>
         }
       />
       <div className="nexus-inbox__content">
         {feed.error && (
-          <InlineAlert tone="danger">{`Couldn't load the Inbox. ${feed.error}`}</InlineAlert>
+          <InlineAlert tone="danger">
+            {t('views:inboxView.couldntLoadInbox', { error: feed.error })}
+          </InlineAlert>
         )}
         {list === null ? (
           <Skeleton lines={4} />
@@ -150,12 +198,14 @@ export function InboxView() {
           <EmptyState
             icon={Inbox}
             title={
-              show === 'unread' && list.items.length > 0 ? 'Nothing unread' : "You're all caught up"
+              show === 'unread' && list.items.length > 0
+                ? t('views:inboxView.nothingUnread')
+                : t('views:inboxView.youreAllCaughtUp')
             }
-            description="Reminders that fire, blockers that are reported and, with agents on, their questions and work waiting for review show up here."
+            description={t('views:inboxView.remindersFireBlockersReported')}
           />
         ) : (
-          <ul className="nexus-inbox__list" aria-label="Inbox items">
+          <ul className="nexus-inbox__list" aria-label={t('views:inboxView.inboxItems')}>
             {items.map((item) => {
               const kind = KINDS[item.kind]
               const project = projectOf(item.projectId)
@@ -166,7 +216,11 @@ export function InboxView() {
                     type="button"
                     className="nexus-inbox__open"
                     onClick={() => open(item)}
-                    aria-label={`${unread ? 'Unread. ' : ''}${kind.label}: ${item.title}. ${item.body}`}
+                    aria-label={joinSentences([
+                      unread && t('views:inboxView.unreadSentence'),
+                      t('views:inboxView.itemName', { kind: kind.label, title: item.title }),
+                      item.body
+                    ])}
                   >
                     <span className={`nexus-inbox__icon nexus-inbox__icon--${item.kind}`}>
                       <Icon icon={kind.icon} />
@@ -197,15 +251,23 @@ export function InboxView() {
                   <span className="nexus-inbox__actions">
                     {item.kind === 'reminder' && (
                       <Menu
-                        label="Snooze"
+                        label={t('views:inboxView.snooze')}
                         placement="bottom-end"
                         renderTrigger={(trigger) => (
-                          <IconButton {...trigger} label="Snooze" icon={Clock} size="sm" />
+                          <IconButton
+                            {...trigger}
+                            label={t('views:inboxView.snooze')}
+                            icon={Clock}
+                            size="sm"
+                          />
                         )}
                         items={[
-                          { label: 'For an hour', onSelect: () => void snooze(item, 'hour') },
                           {
-                            label: 'Until tomorrow at 09:00',
+                            label: t('views:inboxView.hour'),
+                            onSelect: () => void snooze(item, 'hour')
+                          },
+                          {
+                            label: t('views:inboxView.untilTomorrow0900'),
                             onSelect: () => void snooze(item, 'tomorrow')
                           }
                         ]}
@@ -213,7 +275,7 @@ export function InboxView() {
                     )}
                     {item.kind === 'import' && (
                       <IconButton
-                        label="Undo import"
+                        label={t('views:inboxView.undoImport')}
                         icon={Undo2}
                         size="sm"
                         onClick={() =>
@@ -225,18 +287,20 @@ export function InboxView() {
                       />
                     )}
                     <IconButton
-                      label={unread ? 'Mark as read' : 'Mark as unread'}
+                      label={
+                        unread ? t('views:inboxView.markRead') : t('views:inboxView.markUnread')
+                      }
                       icon={unread ? MailOpen : Mail}
                       size="sm"
                       onClick={() =>
                         void change(
                           window.nexusAPI.setInboxRead([item.key], unread),
-                          "Couldn't change it"
+                          t('views:inboxView.couldntChange')
                         )
                       }
                     />
                     <IconButton
-                      label="Archive"
+                      label={t('views:inboxView.archive')}
                       icon={Archive}
                       size="sm"
                       onClick={() => void archive(item)}

@@ -1,14 +1,15 @@
 import type { EstimateUnit, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { parseIsoDate } from '../../../ui'
+import { formatIsoDate } from '@shared/dates'
+import { t } from '@shared/i18n'
 
 /** "8 Oct", from `YYYY-MM-DD`. */
 export function shortDate(iso: string): string {
-  const date = parseIsoDate(iso)
-  return date ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : iso
+  return formatIsoDate(iso, { day: 'numeric', month: 'short' })
 }
 
 /** "points" or "hours". */
-export const unitWord = (unit: EstimateUnit): string => (unit === 'hours' ? 'hours' : 'points')
+export const unitWord = (unit: EstimateUnit): string =>
+  unit === 'hours' ? t('views:insightCharts.unit.hours') : t('views:insightCharts.unit.points')
 
 /**
  * Cumulative flow, bottom first: Done on the axis so its growth reads as

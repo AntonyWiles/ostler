@@ -52,7 +52,8 @@ const TEXT_PROPS = new Set([
   'cancelLabel',
   'actionLabel',
   'valueText',
-  'tooltip'
+  'tooltip',
+  'content'
 ])
 
 /** Props named for text: `submitLabel`, `disabledReason`, `emptyTitle`. */
@@ -233,8 +234,9 @@ function loadLocales(root = LOCALES) {
 /** Whether English has `key`, directly or as plural forms. */
 function hasKey(english, key) {
   if (english.has(key)) return true
+  // Plural forms (`key_one`) and contexts (`key_hours`, `key_hours_one`).
   return [...english.keys()].some(
-    (candidate) => PLURAL_SUFFIX.test(candidate) && candidate.replace(PLURAL_SUFFIX, '') === key
+    (candidate) => candidate.startsWith(`${key}_`) && !candidate.endsWith('_comment')
   )
 }
 
@@ -292,6 +294,7 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
     const isUsed =
       used.has(key) ||
       used.has(base) ||
+      [...used].some((usedKey) => key.startsWith(`${usedKey}_`)) ||
       [...prefixes].some((prefix) => key.startsWith(`${prefix}.`))
     if (!isUsed) warnings.push(`en: unused key ${key}`)
   }

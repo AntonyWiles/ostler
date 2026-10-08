@@ -2,6 +2,7 @@ import type { PlanningMilestone, PlanningWorkItem, Person } from '@shared/nexus-
 import { compareIsoDates } from '@shared/dates'
 import { taskTimelineBar, timelineBarSpan, type TaskTimelineBar } from '@shared/planning/timeline'
 import type { TimelineGroupBy } from './timeline-settings'
+import { t } from '@shared/i18n'
 
 /**
  * The Timeline's rows (P5.5): tasks in groups by milestone, assignee or
@@ -87,7 +88,12 @@ export function buildTimelineRows(
     }
     const loose = scheduled.filter((item) => !item.milestoneId || !known.has(item.milestoneId))
     if (loose.length > 0)
-      groups.push({ key: 'milestone:none', label: 'No milestone', items: loose, milestone: null })
+      groups.push({
+        key: 'milestone:none',
+        label: t('views:timelineRows.noMilestone'),
+        items: loose,
+        milestone: null
+      })
   } else if (options.groupBy === 'assignee') {
     const byPerson = new Map<string, PlanningWorkItem[]>()
     const nobody: PlanningWorkItem[] = []
@@ -107,7 +113,12 @@ export function buildTimelineRows(
         milestone: null
       })
     if (nobody.length > 0)
-      groups.push({ key: 'assignee:none', label: 'Unassigned', items: nobody, milestone: null })
+      groups.push({
+        key: 'assignee:none',
+        label: t('views:timelineRows.unassigned'),
+        items: nobody,
+        milestone: null
+      })
   }
 
   const rows: TimelineRow[] = []
@@ -133,6 +144,11 @@ export function buildTimelineRows(
   if (options.groupBy === 'none') rows.push(...scheduled.map(task))
   else groups.forEach(pushGroup)
   if (unscheduled.length > 0)
-    pushGroup({ key: UNSCHEDULED_GROUP, label: 'Unscheduled', items: unscheduled, milestone: null })
+    pushGroup({
+      key: UNSCHEDULED_GROUP,
+      label: t('views:timelineRows.unscheduled'),
+      items: unscheduled,
+      milestone: null
+    })
   return rows
 }

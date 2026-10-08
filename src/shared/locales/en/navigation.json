@@ -252,7 +252,10 @@
     "branch": "Branch",
     "newTask": "New task",
     "moreProjectActions": "More project actions",
-    "projectName": "Project name"
+    "projectName": "Project name",
+    "quickAddPress": "For quick add, press",
+    "quickAddPress_comment": "Followed by the keys, shown as keycaps: “For quick add, press Ctrl+N”.",
+    "rename": "Rename"
   },
   "projectWorkspace": {
     "loadingProject": "Loading project",
