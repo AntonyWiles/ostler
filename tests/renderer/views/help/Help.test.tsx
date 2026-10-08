@@ -13,7 +13,12 @@ import {
 } from '@renderer/help/guide'
 import { ShortcutOverlay } from '@renderer/components/help/ShortcutOverlay'
 import { GettingStartedCard } from '@renderer/views/home/GettingStartedCard'
-import { SHORTCUTS, shortcutGroups } from '@renderer/navigation/shortcuts'
+import {
+  SHORTCUTS,
+  shortcutGroupLabel,
+  shortcutGroups,
+  shortcutLabel
+} from '@renderer/navigation/shortcuts'
 import { IconButton, ToastProvider } from '@renderer/ui'
 import { X } from '@renderer/ui/icons'
 import { gettingStarted } from '@shared/getting-started'
@@ -159,10 +164,12 @@ describe('the shortcut overlay (P8.1)', () => {
     render(<ShortcutOverlay open onClose={() => {}} />)
     const dialog = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
     for (const group of shortcutGroups()) {
-      expect(within(dialog).getByRole('heading', { name: group.label })).toBeTruthy()
+      expect(
+        within(dialog).getByRole('heading', { name: shortcutGroupLabel(group.id) })
+      ).toBeTruthy()
     }
     for (const entry of SHORTCUTS) {
-      const shown = within(dialog).queryByText(entry.label) !== null
+      const shown = within(dialog).queryByText(shortcutLabel(entry.id)) !== null
       expect(shown, entry.id).toBe(!('since' in entry))
     }
   })

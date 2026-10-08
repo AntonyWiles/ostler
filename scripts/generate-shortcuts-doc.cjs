@@ -10,17 +10,43 @@ const ts = require('typescript')
 
 const projectRoot = path.resolve(__dirname, '..')
 const TABLE = path.join(projectRoot, 'src', 'shared', 'shortcuts.ts')
+// The page is English: the labels come from the English strings (P11.1).
+const STRINGS = path.join(projectRoot, 'src', 'shared', 'locales', 'en', 'navigation.json')
 const PAGE = path.join(projectRoot, 'docs', 'user-guide', '16-keyboard-shortcuts.md')
 
-/** Loads the table module: it has no imports, so transpiling it is enough. */
-function loadTable(file = TABLE) {
+/**
+ * Loads the table module (it has no imports, so transpiling it is enough) and
+ * labels its groups and entries from the English strings.
+ */
+function loadTable(file = TABLE, stringsFile = STRINGS) {
   const source = fs.readFileSync(file, 'utf8')
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
   })
   const module = { exports: {} }
   new Function('module', 'exports', outputText)(module, module.exports)
-  return module.exports
+  const table = module.exports
+  const strings = JSON.parse(fs.readFileSync(stringsFile, 'utf8'))
+  const label = (key) => {
+    const value = key
+      .split(':')[1]
+      .split('.')
+      .reduce((node, part) => (node ? node[part] : undefined), strings)
+    if (typeof value !== 'string') throw new Error(`No English string for ${key}`)
+    return value
+  }
+  return {
+    ...table,
+    shortcutGroups: () =>
+      table.shortcutGroups().map((group) => ({
+        ...group,
+        label: label(table.shortcutGroupLabelKey(group.id)),
+        shortcuts: group.shortcuts.map((entry) => ({
+          ...entry,
+          label: label(table.shortcutLabelKey(entry.id))
+        }))
+      }))
+  }
 }
 
 /** "G then H" → "`G` then `H`"; "Ctrl+K" → "`Ctrl` + `K`". */

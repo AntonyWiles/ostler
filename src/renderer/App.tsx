@@ -15,6 +15,7 @@ import { LanguageBoundary, LocaleProvider } from './i18n/LocaleProvider'
 import { lazyNamed } from './lib/lazy-named'
 import { Spinner } from './ui'
 import './styles/nexus-theme.css'
+import { t } from '@shared/i18n'
 
 // The component gallery (/dev/ui) exists in development builds only: the
 // dynamic import sits behind import.meta.env.DEV, so production drops it.
@@ -35,7 +36,7 @@ function Page({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <div className="nexus-workspace-loading">
-          <Spinner label="Loading" />
+          <Spinner label={t('navigation:app.loading')} />
         </div>
       }
     >

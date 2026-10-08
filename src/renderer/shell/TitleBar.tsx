@@ -5,6 +5,7 @@ import { IconButton } from '../ui'
 import { AppMenu } from '../ui/icons'
 import type { WhereAmI } from './useWhereAmI'
 import './TitleBar.css'
+import { t } from '@shared/i18n'
 
 /**
  * Whether this window draws its own title bar (Settings › General: "Use the
@@ -50,7 +51,7 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
           ref={menuButton}
           className="nexus-titlebar-menu"
           icon={AppMenu}
-          label="Menu"
+          label={t('navigation:titleBar.menu')}
           size="sm"
           aria-haspopup="menu"
           onClick={openMenu}

@@ -19,6 +19,7 @@ import {
   Trash2,
   type LucideIcon
 } from '../ui/icons'
+import { keywordList, t } from '@shared/i18n'
 import type { ProjectViewProps } from './view-props'
 
 /**
@@ -104,23 +105,31 @@ export const GLOBAL_VIEWS = [
   {
     id: 'home',
     scope: 'global',
-    label: 'Home',
+    get label() {
+      return t('navigation:globalViews.home.label')
+    },
     icon: House,
     order: 10,
     placement: 'tab',
     shortcut: 'go-home',
-    keywords: ['start', 'portfolio', 'needs you'],
+    get keywords() {
+      return keywordList('navigation:globalViews.home.keywords')
+    },
     isAvailable: always
   },
   {
     id: 'inbox',
     scope: 'global',
-    label: 'Inbox',
+    get label() {
+      return t('navigation:globalViews.inbox.label')
+    },
     icon: Inbox,
     order: 20,
     placement: 'tab',
     shortcut: 'go-inbox',
-    keywords: ['notifications', 'updates', 'reminders', 'unread'],
+    get keywords() {
+      return keywordList('navigation:globalViews.inbox.keywords')
+    },
     isAvailable: always
   },
   {
@@ -128,11 +137,15 @@ export const GLOBAL_VIEWS = [
     // "Go to"; the sidebar's search box opens the palette instead.
     id: 'search',
     scope: 'global',
-    label: 'Search',
+    get label() {
+      return t('navigation:globalViews.search.label')
+    },
     icon: Search,
     order: 30,
     placement: 'more',
-    keywords: ['find', 'results', 'comments', 'decisions', 'library'],
+    get keywords() {
+      return keywordList('navigation:globalViews.search.keywords')
+    },
     isAvailable: always
   },
   {
@@ -140,11 +153,15 @@ export const GLOBAL_VIEWS = [
     // its own.
     id: 'agents',
     scope: 'global',
-    label: 'Agents',
+    get label() {
+      return t('navigation:globalViews.agents.label')
+    },
     icon: Bot,
     order: 80,
     placement: 'tab',
-    keywords: ['queue', 'sessions', 'harness'],
+    get keywords() {
+      return keywordList('navigation:globalViews.agents.keywords')
+    },
     isAvailable: (ctx: ViewContext) => ctx.agents
   },
   {
@@ -152,22 +169,30 @@ export const GLOBAL_VIEWS = [
     // command palette; it has no sidebar entry of its own.
     id: 'help',
     scope: 'global',
-    label: 'User guide',
+    get label() {
+      return t('navigation:globalViews.help.label')
+    },
     icon: BookOpen,
     order: 85,
     placement: 'more',
-    keywords: ['help', 'documentation', 'how to', 'manual', 'guide'],
+    get keywords() {
+      return keywordList('navigation:globalViews.help.keywords')
+    },
     isAvailable: always
   },
   {
     id: 'settings',
     scope: 'global',
-    label: 'Settings',
+    get label() {
+      return t('navigation:globalViews.settings.label')
+    },
     icon: Settings,
     order: 90,
     placement: 'tab',
     shortcut: 'settings',
-    keywords: ['preferences', 'options'],
+    get keywords() {
+      return keywordList('navigation:globalViews.settings.keywords')
+    },
     isAvailable: always
   }
 ] as const satisfies readonly ViewDefinition[]
@@ -176,132 +201,180 @@ export const PROJECT_VIEWS = [
   {
     id: 'overview',
     scope: 'project',
-    label: 'Overview',
+    get label() {
+      return t('navigation:views.overview.label')
+    },
     icon: LayoutDashboard,
     order: 1,
     placement: 'tab',
-    keywords: ['today', 'brief', 'summary', 'needs a decision'],
+    get keywords() {
+      return keywordList('navigation:views.overview.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/OverviewTab'), 'OverviewTab')
   },
   {
     id: 'board',
     scope: 'project',
-    label: 'Board',
+    get label() {
+      return t('navigation:views.board.label')
+    },
     icon: SquareKanban,
     order: 2,
     placement: 'tab',
-    keywords: ['kanban', 'tasks', 'columns'],
+    get keywords() {
+      return keywordList('navigation:views.board.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/BoardTab'), 'BoardTab')
   },
   {
     id: 'list',
     scope: 'project',
-    label: 'List',
+    get label() {
+      return t('navigation:views.list.label')
+    },
     icon: List,
     order: 3,
     placement: 'tab',
-    keywords: ['table', 'tasks', 'rows', 'spreadsheet'],
+    get keywords() {
+      return keywordList('navigation:views.list.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/ListTab'), 'ListTab')
   },
   {
     id: 'calendar',
     scope: 'project',
-    label: 'Calendar',
+    get label() {
+      return t('navigation:views.calendar.label')
+    },
     icon: CalendarDays,
     order: 4,
     placement: 'tab',
-    keywords: ['dates', 'due', 'month', 'week', 'schedule'],
+    get keywords() {
+      return keywordList('navigation:views.calendar.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/CalendarTab'), 'CalendarTab')
   },
   {
     id: 'timeline',
     scope: 'project',
-    label: 'Timeline',
+    get label() {
+      return t('navigation:views.timeline.label')
+    },
     icon: ChartGantt,
     order: 5,
     placement: 'tab',
-    keywords: ['gantt', 'schedule', 'dependencies', 'plan', 'dates'],
+    get keywords() {
+      return keywordList('navigation:views.timeline.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/TimelineTab'), 'TimelineTab')
   },
   {
     id: 'milestones',
     scope: 'project',
-    label: 'Milestones',
+    get label() {
+      return t('navigation:views.milestones.label')
+    },
     icon: Milestone,
     order: 6,
     placement: 'tab',
-    keywords: ['goals', 'readiness'],
+    get keywords() {
+      return keywordList('navigation:views.milestones.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/MilestonesTab'), 'MilestonesTab')
   },
   {
     id: 'library',
     scope: 'project',
-    label: 'Library',
+    get label() {
+      return t('navigation:views.library.label')
+    },
     icon: Library,
     order: 7,
     placement: 'tab',
-    keywords: ['briefs', 'documents', 'notes', 'links'],
+    get keywords() {
+      return keywordList('navigation:views.library.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/LibraryTab'), 'LibraryTab')
   },
   {
     id: 'decisions',
     scope: 'project',
-    label: 'Decisions',
+    get label() {
+      return t('navigation:views.decisions.label')
+    },
     icon: Scale,
     order: 8,
     placement: 'tab',
-    keywords: ['decision log'],
+    get keywords() {
+      return keywordList('navigation:views.decisions.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/DecisionsTab'), 'DecisionsTab')
   },
   {
     id: 'files',
     scope: 'project',
-    label: 'Files',
+    get label() {
+      return t('navigation:views.files.label')
+    },
     icon: FolderCode,
     order: 9,
     placement: 'tab',
-    keywords: ['code', 'editor', 'git'],
+    get keywords() {
+      return keywordList('navigation:views.files.keywords')
+    },
     isAvailable: (ctx: ViewContext) => ctx.hasFolder,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/FilesTab'), 'FilesTab')
   },
   {
     id: 'agents',
     scope: 'project',
-    label: 'Agents',
+    get label() {
+      return t('navigation:views.agents.label')
+    },
     icon: Bot,
     order: 10,
     placement: 'tab',
-    keywords: ['queue', 'sessions', 'harness', 'review'],
+    get keywords() {
+      return keywordList('navigation:views.agents.keywords')
+    },
     isAvailable: (ctx: ViewContext) => ctx.agents && ctx.hasFolder,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/AgentsTab'), 'AgentsTab')
   },
   {
     id: 'archive',
     scope: 'project',
-    label: 'Archive',
+    get label() {
+      return t('navigation:views.archive.label')
+    },
     icon: Archive,
     order: 20,
     placement: 'more',
-    keywords: ['archived tasks'],
+    get keywords() {
+      return keywordList('navigation:views.archive.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/ArchiveTab'), 'ArchiveTab')
   },
   {
     id: 'bin',
     scope: 'project',
-    label: 'Recycle bin',
+    get label() {
+      return t('navigation:views.bin.label')
+    },
     icon: Trash2,
     order: 21,
     placement: 'more',
-    keywords: ['deleted', 'trash', 'restore'],
+    get keywords() {
+      return keywordList('navigation:views.bin.keywords')
+    },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/ArchiveTab'), 'RecycleBinTab')
   }
@@ -313,32 +386,34 @@ export const PROJECT_VIEWS = [
  * order.
  */
 export const SETTINGS_SECTIONS = [
-  section('general', 'General', 10, ['appearance', 'theme', 'density', 'accent', 'start-up']),
-  section('projects', 'Projects', 20, ['folders', 'colour', 'archive', 'remove']),
-  section('people', 'People', 30, ['me', 'assignees', 'assign', 'team']),
-  section('notifications', 'Notifications', 40, ['alerts']),
-  section('ai', 'AI', 50, ['provider', 'model', 'key', 'set up AI']),
-  section('agents', 'Agents', 60, ['harness', 'automation API', 'connected agents', 'tokens']),
-  section('data', 'Data', 70, ['database', 'backups', 'restore', 'size']),
-  section('advanced', 'Advanced', 80, ['file activity', 'watcher', 'git', 'ports', 'developer']),
-  section('about', 'About', 90, ['version', 'updates', 'diagnostics'])
+  section('general', 10),
+  section('projects', 20),
+  section('people', 30),
+  section('notifications', 40),
+  section('ai', 50),
+  section('agents', 60),
+  section('data', 70),
+  section('advanced', 80),
+  section('about', 90)
 ] as const
 
 function section<Id extends string>(
   id: Id,
-  label: string,
   order: number,
-  keywords?: string[],
   isAvailable: (ctx: ViewContext) => boolean = always
 ) {
   return {
     id,
     scope: 'global',
-    label,
+    get label() {
+      return t(`navigation:settings.${id}.label`)
+    },
     icon: Settings,
     order,
     placement: 'tab',
-    keywords,
+    get keywords() {
+      return keywordList(`navigation:settings.${id}.keywords`)
+    },
     isAvailable
   } as const satisfies ViewDefinition
 }

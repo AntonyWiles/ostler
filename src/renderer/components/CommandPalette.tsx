@@ -46,6 +46,7 @@ import {
   type LucideIcon
 } from '../ui/icons'
 import './CommandPalette.css'
+import { keywordList, t } from '@shared/i18n'
 
 interface Command {
   id: string
@@ -174,20 +175,20 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       list.push({
         id: 'current:new-task',
         group: currentProject.name,
-        label: 'New task',
+        label: t('navigation:commandPalette.newTask'),
         icon: Plus,
-        keywords: ['add', 'create'],
+        keywords: keywordList('navigation:commandPalette.keywords.create'),
         run: go(projectPath(currentProject.id, undefined, { newTask: '1' }))
       })
     }
 
     list.push({
       id: 'quick-add',
-      group: 'Create',
-      label: 'Quick add task',
+      group: t('navigation:commandPalette.create'),
+      label: t('navigation:commandPalette.quickAddTask'),
       icon: Plus,
       keys: shortcut('quick-add').keys,
-      keywords: ['add', 'create', 'task', 'capture'],
+      keywords: keywordList('navigation:commandPalette.keywords.quickAdd'),
       run: () => {
         setOpen(false)
         quickAdd.open({ projectId: currentProject?.id ?? null })
@@ -195,10 +196,10 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     })
     list.push({
       id: 'new-project',
-      group: 'Create',
-      label: 'New project',
+      group: t('navigation:commandPalette.create'),
+      label: t('navigation:commandPalette.newProject'),
       icon: Plus,
-      keywords: ['add', 'create'],
+      keywords: keywordList('navigation:commandPalette.keywords.create'),
       run: () => {
         setOpen(false)
         onNewProject()
@@ -206,10 +207,10 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     })
     list.push({
       id: 'open-sample-project',
-      group: 'Create',
-      label: 'Open the sample project',
+      group: t('navigation:commandPalette.create'),
+      label: t('navigation:commandPalette.openSampleProject'),
       icon: Sparkles,
-      keywords: ['tour', 'welcome', 'learn', 'example', 'tutorial'],
+      keywords: keywordList('navigation:commandPalette.keywords.sampleProject'),
       run: () => {
         setOpen(false)
         void openSampleProject()
@@ -232,7 +233,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,
-        group: 'Go to',
+        group: t('navigation:commandPalette.go'),
         label: view.label,
         icon: view.icon,
         // A shortcut a later package builds is not offered yet.
@@ -246,38 +247,38 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       const helpCommands: [string, string, LucideIcon, string[], () => void, string?][] = [
         [
           'help:shortcuts',
-          'Keyboard shortcuts',
+          t('navigation:commandPalette.keyboardShortcuts'),
           Keyboard,
-          ['keys', 'hotkeys'],
+          keywordList('navigation:commandPalette.keywords.shortcuts'),
           help.showShortcuts,
           shortcut('shortcut-help').keys
         ],
         [
           'help:whats-new',
-          "What's new",
+          t('navigation:commandPalette.whatSNew'),
           Gift,
-          ['changelog', 'release notes', 'version'],
+          keywordList('navigation:commandPalette.keywords.whatsNew'),
           help.showWhatsNew
         ],
         [
           'help:report',
-          'Report a problem…',
+          t('navigation:commandPalette.reportProblem'),
           Bug,
-          ['bug', 'issue', 'feedback'],
+          keywordList('navigation:commandPalette.keywords.report'),
           () => void help.reportProblem()
         ],
         [
           'help:diagnostics',
-          'Copy diagnostics',
+          t('navigation:commandPalette.copyDiagnostics'),
           Copy,
-          ['log', 'support'],
+          keywordList('navigation:commandPalette.keywords.diagnostics'),
           () => void help.copyDiagnostics()
         ]
       ]
       for (const [id, label, icon, keywords, run, keys] of helpCommands) {
         list.push({
           id,
-          group: 'Help',
+          group: t('navigation:commandPalette.help'),
           label,
           icon,
           keys,
@@ -293,10 +294,10 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     for (const project of projects) {
       list.push({
         id: `project:${project.id}`,
-        group: 'Projects',
+        group: t('navigation:commandPalette.projects'),
         label: project.name,
         icon: FolderKanban,
-        hint: projectFolder(project) ?? 'No folder',
+        hint: projectFolder(project) ?? t('navigation:commandPalette.noFolder'),
         run: go(projectPath(project.id))
       })
     }
@@ -306,7 +307,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       for (const view of allProjectViews(viewContext(features, project))) {
         list.push({
           id: `view:${project.id}:${view.id}`,
-          group: 'Project views',
+          group: t('navigation:commandPalette.projectViews'),
           label: `${project.name}: ${view.label}`,
           icon: view.icon,
           keywords: view.keywords,
@@ -317,16 +318,16 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       list.push(
         {
           id: `new-task:${project.id}`,
-          group: 'Create',
-          label: `New task in ${project.name}`,
+          group: t('navigation:commandPalette.create'),
+          label: t('navigation:commandPalette.newTask2', { projectName: project.name }),
           icon: Plus,
           searchOnly: true,
           run: go(projectPath(project.id, undefined, { newTask: '1' }))
         },
         {
           id: `note:${project.id}`,
-          group: 'Create',
-          label: `New note in ${project.name}`,
+          group: t('navigation:commandPalette.create'),
+          label: t('navigation:commandPalette.newNote', { projectName: project.name }),
           icon: Plus,
           searchOnly: true,
           run: go(projectPath(project.id, 'library', { new: 'note' }))
@@ -337,8 +338,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     for (const section of settingsSections(viewContext(features))) {
       list.push({
         id: `settings:${section.id}`,
-        group: 'Settings',
-        label: `Settings: ${section.label}`,
+        group: t('navigation:commandPalette.settings'),
+        label: t('navigation:commandPalette.settings2', { sectionLabel: section.label }),
         icon: Settings,
         keywords: section.keywords,
         run: go(settingsPath(section.id))
@@ -349,8 +350,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     if (import.meta.env.DEV) {
       list.push({
         id: 'dev:ui',
-        group: 'Developer',
-        label: 'Developer: UI gallery',
+        group: t('navigation:commandPalette.developer'),
+        label: t('navigation:commandPalette.developerUiGallery'),
         icon: Settings,
         run: go('/dev/ui')
       })
@@ -361,11 +362,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       if (!project) continue
       list.push({
         id: `saved-view:${view.id}`,
-        group: 'Saved views',
-        label: `Open view: ${view.name} · ${project.name}`,
+        group: t('navigation:commandPalette.savedViews'),
+        label: t('navigation:commandPalette.openView', {
+          viewName: view.name,
+          projectName: project.name
+        }),
         icon: Layers,
         hint: SAVED_VIEW_TYPE_LABELS[view.viewType],
-        keywords: ['saved view', 'filter'],
+        keywords: keywordList('navigation:commandPalette.keywords.savedView'),
         searchOnly: true,
         run: go(projectPath(project.id, view.viewType, { view: view.id }))
       })
@@ -392,7 +396,10 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       const entry: Command = {
         id: `found:${result.type}:${result.id}`,
         group: kind.group,
-        label: result.type === 'comment' ? `Comment on ${result.title}` : result.title,
+        label:
+          result.type === 'comment'
+            ? t('navigation:commandPalette.comment', { resultTitle: result.title })
+            : result.title,
         icon: kind.icon,
         hint: project?.name,
         snippet: result.snippet,
@@ -407,8 +414,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       ...[...groups.values()].flat(),
       {
         id: 'see-all',
-        group: 'Search',
-        label: `See all results for "${trimmed}"`,
+        group: t('navigation:commandPalette.search'),
+        label: t('navigation:commandPalette.seeAllResults', { trimmed }),
         icon: Search,
         run: () => {
           navigate(searchPath(trimmed))
@@ -459,27 +466,27 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     <Dialog
       open={open}
       onClose={close}
-      title="Command palette"
+      title={t('navigation:commandPalette.commandPalette')}
       className="palette"
       initialFocusRef={inputRef}
       footer={
         <div className="palette__keys" aria-hidden="true">
           <span>
-            <Kbd shortcut="↑" /> <Kbd shortcut="↓" /> move
+            <Kbd shortcut="↑" /> <Kbd shortcut="↓" /> {t('navigation:commandPalette.move')}
           </span>
           <span>
-            <Kbd shortcut="Enter" /> open
+            <Kbd shortcut="Enter" /> {t('navigation:commandPalette.open')}
           </span>
           <span>
-            <Kbd shortcut="Esc" /> close
+            <Kbd shortcut="Esc" /> {t('navigation:commandPalette.close')}
           </span>
         </div>
       }
     >
       <SearchField
         ref={inputRef}
-        label="Command palette search"
-        placeholder="Go to a project, view or setting, or search everything…"
+        label={t('navigation:commandPalette.commandPaletteSearch')}
+        placeholder={t('navigation:commandPalette.goProjectViewSetting')}
         value={query}
         role="combobox"
         aria-expanded
@@ -491,10 +498,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         }}
         onKeyDown={onInputKeyDown}
       />
-      <ul id={listId} className="palette__results" role="listbox" aria-label="Results">
+      <ul
+        id={listId}
+        className="palette__results"
+        role="listbox"
+        aria-label={t('navigation:commandPalette.results')}
+      >
         {results.length === 0 && (
           <li className="palette__empty" role="presentation">
-            No matches
+            {t('navigation:commandPalette.noMatches')}
           </li>
         )}
         {results.map((command, index) => {

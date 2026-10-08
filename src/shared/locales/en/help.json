@@ -1,1 +1,8 @@
-{}
+{
+  "shortcutOverlay": {
+    "title": "Keyboard shortcuts",
+    "description": "Single-key shortcuts work when you aren't typing in a field.",
+    "search": "Search shortcuts",
+    "noMatch": "No shortcut matches “{{query}}”."
+  }
+}

@@ -28,6 +28,7 @@ import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
 import { lazyNamed, useLatch } from '../../lib/lazy-named'
 import './ProjectWorkspace.css'
+import { t } from '@shared/i18n'
 
 /**
  * A project's workspace at `/projects/:projectId/:view` (and
@@ -44,7 +45,7 @@ export function ProjectWorkspace() {
     if (loading) {
       return (
         <div className="nexus-workspace-loading">
-          <Spinner label="Loading project" />
+          <Spinner label={t('navigation:projectWorkspace.loadingProject')} />
         </div>
       )
     }
@@ -74,9 +75,13 @@ function ProjectNotFound() {
   return (
     <EmptyState
       icon={FolderKanban}
-      title="Project not found"
-      description="It may have been removed or archived. Archived projects are listed in Settings › Projects."
-      action={<Button onClick={() => navigate(homePath())}>Go to Home</Button>}
+      title={t('navigation:projectWorkspace.projectNotFound')}
+      description={t('navigation:projectWorkspace.mayHaveBeenRemoved')}
+      action={
+        <Button onClick={() => navigate(homePath())}>
+          {t('navigation:projectWorkspace.goHome')}
+        </Button>
+      }
     />
   )
 }
@@ -157,19 +162,38 @@ function Workspace({
       config: view === 'overview' ? undefined : viewOutput.current?.config,
       output
     })
-    if (!result.ok) toast({ title: "Couldn't print", body: result.error, tone: 'danger' })
-    else if (result.value) toast({ title: 'Saved as PDF', body: result.value, tone: 'success' })
+    if (!result.ok)
+      toast({
+        title: t('navigation:projectWorkspace.couldnTPrint'),
+        body: result.error,
+        tone: 'danger'
+      })
+    else if (result.value)
+      toast({
+        title: t('navigation:projectWorkspace.savedPdf'),
+        body: result.value,
+        tone: 'success'
+      })
   }
 
   const exportView = async () => {
     const result = await window.nexusAPI.exportTasksCsv(projectId, {
       taskIds: viewOutput.current?.taskIds,
       columns: viewOutput.current?.columns,
-      fileName: `${project.name} - List`
+      fileName: t('navigation:projectWorkspace.list', { projectName: project.name })
     })
-    if (!result.ok) toast({ title: "Couldn't export", body: result.error, tone: 'danger' })
+    if (!result.ok)
+      toast({
+        title: t('navigation:projectWorkspace.couldnTExport'),
+        body: result.error,
+        tone: 'danger'
+      })
     else if (result.value)
-      toast({ title: 'Exported the List', body: result.value, tone: 'success' })
+      toast({
+        title: t('navigation:projectWorkspace.exportedList'),
+        body: result.value,
+        tone: 'success'
+      })
   }
 
   const tabs = projectViews(ctx, 'tab')
@@ -281,7 +305,7 @@ function Workspace({
     ...(view === 'list'
       ? [
           {
-            label: 'Export this view to CSV…',
+            label: t('navigation:projectWorkspace.exportViewCsv'),
             icon: FileSpreadsheet,
             onSelect: () => void exportView()
           }
@@ -289,8 +313,16 @@ function Workspace({
       : []),
     ...(isPrintableView(view)
       ? [
-          { label: 'Print…', icon: Printer, onSelect: () => void print('printer') },
-          { label: 'Save as PDF…', icon: FileDown, onSelect: () => void print('pdf') }
+          {
+            label: t('navigation:projectWorkspace.print'),
+            icon: Printer,
+            onSelect: () => void print('printer')
+          },
+          {
+            label: t('navigation:projectWorkspace.savePdf'),
+            icon: FileDown,
+            onSelect: () => void print('pdf')
+          }
         ]
       : []),
     { type: 'separator' as const },
@@ -312,7 +344,7 @@ function Workspace({
         onRenamed={onRenamed}
       />
       <Tabs
-        label="Project views"
+        label={t('navigation:projectWorkspace.projectViews')}
         className="nexus-workspace-tabs"
         value={current.placement === 'tab' ? current.id : ('' as ProjectViewId)}
         onChange={setView}
@@ -322,7 +354,9 @@ function Workspace({
           icon: entry.icon,
           badge:
             entry.id === 'agents' && queueAttention > 0 ? (
-              <span aria-label={`${queueAttention} running or to review`}>{queueAttention}</span>
+              <span aria-label={t('navigation:projectWorkspace.runningReview', { queueAttention })}>
+                {queueAttention}
+              </span>
             ) : undefined,
           title: projectViewKeys(index)
         }))}
@@ -339,13 +373,17 @@ function Workspace({
         <ErrorBoundary key={current.id} scope="view">
           {!features.loaded ? (
             <div className="nexus-workspace-loading">
-              <Spinner label="Loading" />
+              <Spinner label={t('navigation:projectWorkspace.loading')} />
             </div>
           ) : (
             <Suspense
               fallback={
                 <div className="nexus-workspace-loading">
-                  <Spinner label={`Loading ${current.label}`} />
+                  <Spinner
+                    label={t('navigation:projectWorkspace.loading2', {
+                      currentLabel: current.label
+                    })}
+                  />
                 </div>
               }
             >
@@ -411,7 +449,7 @@ function Workspace({
                 runHarnessAction={async (action) => {
                   const result = await action()
                   if (!result.ok) {
-                    ws.setError(result.error || "That didn't work. Try again.")
+                    ws.setError(result.error || t('navigation:projectWorkspace.didnTWorkTry'))
                     return false
                   }
                   await ws.loadPlanning()

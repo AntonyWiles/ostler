@@ -1,4 +1,5 @@
 import { MAIN_CONTENT_ID, focusPageContent } from './route-focus'
+import { t } from '@shared/i18n'
 
 /**
  * "Skip to content" (P9.2, WCAG 2.4.1): the first stop for Tab, past the
@@ -15,7 +16,7 @@ export function SkipLink() {
         focusPageContent()
       }}
     >
-      Skip to content
+      {t('navigation:skipLink.skipContent')}
     </a>
   )
 }

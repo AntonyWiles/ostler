@@ -16,5 +16,30 @@
   "count": {
     "task_one": "{{count}} task",
     "task_other": "{{count}} tasks"
+  },
+  "keys": {
+    "plus": "plus",
+    "then": "then",
+    "or": "or",
+    "then_comment": "Between two keys pressed one after the other: “G then H”.",
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Esc": "Esc",
+    "Enter": "Enter",
+    "Delete": "Delete",
+    "Tab": "Tab",
+    "Space": "Space",
+    "Backspace": "Backspace",
+    "Left": "Left",
+    "Right": "Right",
+    "Up": "Up",
+    "Down": "Down",
+    "ArrowKeys": "Arrow keys",
+    "Home": "Home",
+    "End": "End",
+    "PageUp": "Page Up",
+    "PageDown": "Page Down",
+    "Ctrl_comment": "Key names as printed on keyboards in this language; German keyboards print Strg for Ctrl."
   }
 }

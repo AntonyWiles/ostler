@@ -160,3 +160,15 @@ export function languageName(language: string): string {
   }
   return language
 }
+
+/**
+ * Extra search words kept as one translated, comma-separated string ("add,
+ * create, capture"), so each language can offer its own (the command
+ * palette's keywords).
+ */
+export function keywordList(key: string): string[] {
+  return t(key)
+    .split(',')
+    .map((word) => word.trim())
+    .filter(Boolean)
+}

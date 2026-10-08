@@ -18,6 +18,7 @@ import { lazyNamed } from '../../lib/lazy-named'
 import { BRAND } from '@shared/brand'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../planning/Overview.css'
+import { t } from '@shared/i18n'
 
 // The reports and the AI notes chat load after the rest of the Overview
 // (P9.1): the charts and the Markdown renderer are most of its weight.
@@ -69,22 +70,28 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
       {!features.hasFolder && (
         <InlineAlert
           tone="info"
-          title="Software project?"
-          action={{ label: 'Link a folder…', onClick: () => setConfiguring(true) }}
+          title={t('navigation:overviewTab.softwareProject')}
+          action={{
+            label: t('navigation:overviewTab.linkFolder'),
+            onClick: () => setConfiguring(true)
+          }}
         >
           {features.agents
-            ? 'Link its folder to browse files and Git activity here, and to hand tasks to agents.'
-            : 'Link its folder to browse files and Git activity here.'}
+            ? t('navigation:overviewTab.linkFolderBrowseFiles')
+            : t('navigation:overviewTab.linkFolderBrowseFiles2')}
         </InlineAlert>
       )}
       {!features.ai && !aiKeptOut && !aiTipDismissed && (
         <InlineAlert
           tone="info"
-          title={`${BRAND.aiName} can help plan`}
-          action={{ label: 'Set up AI', onClick: () => navigate(settingsPath('ai')) }}
+          title={t('navigation:overviewTab.canHelpPlan')}
+          action={{
+            label: t('navigation:overviewTab.setUpAi'),
+            onClick: () => navigate(settingsPath('ai'))
+          }}
           onDismiss={dismissAiTip}
         >
-          It can suggest tasks, break goals down and summarise this project. It&apos;s optional.
+          {t('navigation:overviewTab.canSuggestTasksBreak')}
         </InlineAlert>
       )}
       {configuring && (
@@ -108,7 +115,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           <ProjectBriefCard projectId={project.id} />
           {features.ai && <AiSummarySection ws={ws} />}
           {features.ai && (
-            <Section title="Notes chat">
+            <Section title={t('navigation:overviewTab.notesChat')}>
               <Suspense fallback={<Skeleton lines={3} />}>
                 <ProjectNotesChat
                   projectId={project.id}

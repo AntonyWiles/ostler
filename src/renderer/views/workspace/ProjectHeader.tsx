@@ -6,6 +6,7 @@ import { Button, Chip, Menu, Tooltip } from '../../ui'
 import { Folder, GitBranch, Icon, Plus } from '../../ui/icons'
 import { renameProject } from '../../components/ProjectActions'
 import { shortcut } from '../../navigation/shortcuts'
+import { t } from '@shared/i18n'
 
 interface ProjectHeaderProps {
   project: RendererProject
@@ -39,7 +40,7 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
               <span className="nexus-workspace-folder-path">{folderName(folder)}</span>
               {gitState?.isGitRepo && (
                 <>
-                  <Icon icon={GitBranch} label="Branch" />
+                  <Icon icon={GitBranch} label={t('navigation:projectHeader.branch')} />
                   {gitState.currentBranch ?? 'detached'}
                 </>
               )}
@@ -50,10 +51,14 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
       <span className="nexus-workspace-header-spacer" />
       <Tooltip content="For quick add, press" shortcut={shortcut('new-task').keys}>
         <Button variant="primary" icon={Plus} onClick={onNewTask}>
-          New task
+          {t('navigation:projectHeader.newTask')}
         </Button>
       </Tooltip>
-      <Menu label="More project actions" items={moreItems} placement="bottom-end" />
+      <Menu
+        label={t('navigation:projectHeader.moreProjectActions')}
+        items={moreItems}
+        placement="bottom-end"
+      />
     </header>
   )
 }
@@ -96,7 +101,7 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
         <input
           ref={inputRef}
           className="nexus-workspace-name-input"
-          aria-label="Project name"
+          aria-label={t('navigation:projectHeader.projectName')}
           aria-invalid={error ? true : undefined}
           value={draft}
           maxLength={80}

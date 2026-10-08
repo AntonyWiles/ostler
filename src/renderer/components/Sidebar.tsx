@@ -42,6 +42,7 @@ import {
   type LucideIcon
 } from '../ui/icons'
 import './Sidebar.css'
+import { t } from '@shared/i18n'
 
 interface SidebarProps {
   collapsed: boolean
@@ -101,19 +102,30 @@ export function Sidebar({
             ? unread
             : undefined
       }
-      countLabel={view.id === 'inbox' ? `${unread} unread` : `${activity.running} running`}
+      countLabel={
+        view.id === 'inbox'
+          ? t('navigation:sidebar.unread', { unread })
+          : t('navigation:sidebar.running', { running: activity.running })
+      }
     />
   )
 
   return (
-    <aside className={`nexus-sidebar${collapsed ? ' collapsed' : ''}`} aria-label="Sidebar">
+    <aside
+      className={`nexus-sidebar${collapsed ? ' collapsed' : ''}`}
+      aria-label={t('navigation:sidebar.sidebar')}
+    >
       <div className="nexus-sidebar-header">
         <div className="nexus-sidebar-logo">
           <Icon icon={Hexagon} size="lg" className="logo-icon" />
           {!collapsed && <span>{BRAND.name}</span>}
         </div>
         <IconButton
-          label={`${collapsed ? 'Expand' : 'Collapse'} sidebar`}
+          label={
+            collapsed
+              ? t('navigation:sidebar.expandSidebar')
+              : t('navigation:sidebar.collapseSidebar')
+          }
           shortcut={shortcut('sidebar').keys}
           icon={collapsed ? PanelLeftOpen : PanelLeftClose}
           size="sm"
@@ -124,20 +136,20 @@ export function Sidebar({
 
       <div className="nexus-sidebar-search">
         <Tooltip
-          content={collapsed ? 'Search' : null}
+          content={collapsed ? t('navigation:sidebar.search') : null}
           shortcut={collapsed ? shortcut('palette').keys : undefined}
         >
           <button
             type="button"
             className="nexus-sidebar-link nexus-sidebar-search-button"
             onClick={onOpenPalette}
-            aria-label={collapsed ? 'Search' : undefined}
+            aria-label={collapsed ? t('navigation:sidebar.search') : undefined}
             aria-keyshortcuts="Control+K"
           >
             <Icon icon={Search} />
             {!collapsed && (
               <>
-                <span className="nexus-sidebar-label">Search…</span>
+                <span className="nexus-sidebar-label">{t('navigation:sidebar.search2')}</span>
                 <Kbd shortcut={shortcut('palette').keys} />
               </>
             )}
@@ -145,7 +157,7 @@ export function Sidebar({
         </Tooltip>
       </div>
 
-      <nav className="nexus-sidebar-nav" aria-label="Main">
+      <nav className="nexus-sidebar-nav" aria-label={t('navigation:sidebar.main')}>
         {views.filter((view) => view.order < SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
       </nav>
 
@@ -157,7 +169,10 @@ export function Sidebar({
         onReordered={() => void refreshProjects()}
       />
 
-      <nav className="nexus-sidebar-nav nexus-sidebar-nav--end" aria-label="More">
+      <nav
+        className="nexus-sidebar-nav nexus-sidebar-nav--end"
+        aria-label={t('navigation:sidebar.more')}
+      >
         {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
         <HelpMenu collapsed={collapsed} />
       </nav>
@@ -261,7 +276,11 @@ function ProjectList({
     const result = await window.nexusAPI.reorderProjects(next)
     if (!result.ok) {
       setPendingOrder(null)
-      toast({ title: "Couldn't save the project order", body: result.error, tone: 'danger' })
+      toast({
+        title: t('navigation:sidebar.couldnTSaveProject'),
+        body: result.error,
+        tone: 'danger'
+      })
       return
     }
     onReordered()
@@ -280,13 +299,13 @@ function ProjectList({
     return [
       { type: 'separator' },
       {
-        label: 'Move up',
+        label: t('navigation:sidebar.moveUp'),
         icon: ArrowUp,
         disabled: index <= 0,
         onSelect: () => void save(moveProject(ids, id, -1), id)
       },
       {
-        label: 'Move down',
+        label: t('navigation:sidebar.moveDown'),
         icon: ArrowDown,
         disabled: index === -1 || index >= ids.length - 1,
         onSelect: () => void save(moveProject(ids, id, 1), id)
@@ -306,14 +325,19 @@ function ProjectList({
       <div className="nexus-sidebar-projects-header">
         {collapsed ? (
           <VisuallyHidden>
-            <h2 id="nexus-sidebar-projects-title">Projects</h2>
+            <h2 id="nexus-sidebar-projects-title">{t('navigation:sidebar.projects')}</h2>
           </VisuallyHidden>
         ) : (
           <h2 id="nexus-sidebar-projects-title" className="projects-title">
-            Projects
+            {t('navigation:sidebar.projects')}
           </h2>
         )}
-        <IconButton label="New project" icon={Plus} size="sm" onClick={onNewProject} />
+        <IconButton
+          label={t('navigation:sidebar.newProject')}
+          icon={Plus}
+          size="sm"
+          onClick={onNewProject}
+        />
       </div>
       <ul className="projects-list">
         {ordered.map((project) => {
@@ -328,7 +352,7 @@ function ProjectList({
               onDrop={(event) => onDrop(event, project.id)}
             >
               <ContextMenu
-                label={`${project.name} actions`}
+                label={t('navigation:sidebar.actions', { projectName: project.name })}
                 items={[...actions.items(project), ...orderItems(project.id)]}
               >
                 <Link
