@@ -710,3 +710,47 @@ input:checked + .nexus-settings-slider:before {
 .nexus-removal-sessions small {
   color: var(--color-text-muted);
 }
+
+/* Backups (Settings › Database) */
+.nexus-settings-backups {
+  margin-top: var(--space-6, 32px);
+}
+
+.nexus-settings-backups-note,
+.nexus-settings-backups-empty {
+  color: var(--text-secondary, #a0a0a0);
+  font-size: 0.9rem;
+  margin: 0 0 var(--space-4, 16px);
+}
+
+.nexus-settings-backups-table {
+  width: 100%;
+  margin-top: var(--space-4, 16px);
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.nexus-settings-backups-table th,
+.nexus-settings-backups-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color, #333);
+  vertical-align: middle;
+}
+
+.nexus-settings-backups-table th {
+  color: var(--text-secondary, #a0a0a0);
+  font-weight: 600;
+}
+
+.nexus-settings-backups-actions,
+.nexus-settings-backups-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nexus-settings-backups-table .nexus-settings-btn-danger {
+  padding: var(--control-pad-y) var(--control-pad-x);
+}

@@ -26,6 +26,7 @@ import {
   NotificationSettingsPanel,
   WatcherSettingsPanel
 } from './settings/SettingsPanels'
+import { BackupsSection } from './settings/BackupsSection'
 import { ProjectHarnessSettings } from './settings/ProjectHarnessSettings'
 import { ModalBackdrop } from '../components/ModalBackdrop'
 
@@ -638,7 +639,10 @@ export function SettingsView() {
         {activeTab === 'git' && <GitSettingsPanel config={config} saveConfig={saveConfig} />}
 
         {activeTab === 'database' && (
-          <DatabaseSettingsPanel stats={dbStats} onReload={() => void loadData()} />
+          <>
+            <DatabaseSettingsPanel stats={dbStats} onReload={() => void loadData()} />
+            <BackupsSection config={config} saveConfig={saveConfig} />
+          </>
         )}
 
         {activeTab === 'about' && <AboutSettingsPanel />}
