@@ -398,6 +398,11 @@
   font-size: var(--text-body);
 }
 
+.nexus-library-markdown ul,
+.nexus-library-markdown ol {
+  padding-left: var(--space-500);
+}
+
 .nexus-library-markdown img {
   max-width: 100%;
 }
@@ -610,7 +615,7 @@
 
 .nexus-library-banner-wrap .nexus-library-banner {
   flex: 1;
-  padding-left: calc(var(--space-400) + var(--space-300));
+  padding-left: calc(var(--space-400) + var(--space-600));
 }
 
 .nexus-library-banner-wrap .nexus-library-tick {
@@ -638,7 +643,10 @@
 }
 
 .nexus-library-sections .ui-tabs__list {
+  /* Eight sections outgrow the centre pane: scroll sideways without a bar.
+     Arrow keys move the focus, and the focused tab scrolls into view. */
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .nexus-library-chips {

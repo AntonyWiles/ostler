@@ -11,7 +11,7 @@ import {
   Select,
   Skeleton
 } from '../../ui'
-import { RefreshCw } from '../../ui/icons'
+import { ChevronRight, Icon, RefreshCw } from '../../ui/icons'
 import { transcriptEntryKind, TRANSCRIPT_KIND_LABEL } from './transcript-entry'
 import './LiveTranscriptModal.css'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
@@ -270,7 +270,10 @@ function TranscriptEntry({ entry }: { entry: SessionTranscriptEntry }) {
       </div>
     ) : (
       <details className="transcript__entry" data-kind={kind}>
-        <summary className="transcript__tool-summary">{body}</summary>
+        <summary className="transcript__tool-summary">
+          <Icon icon={ChevronRight} className="transcript__chevron" />
+          {body}
+        </summary>
         <pre className="transcript__text">{rest.join(NEWLINE)}</pre>
       </details>
     )

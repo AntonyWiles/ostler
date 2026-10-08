@@ -123,6 +123,8 @@
 }
 
 .agents-stat {
+  /* A button: the count comes first in the markup. */
+  flex-direction: column;
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--ease-standard),

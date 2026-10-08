@@ -56,7 +56,8 @@
 
 .drift__row {
   display: grid;
-  grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr) minmax(6rem, 8rem) auto;
+  /* Fixed side columns, so the trunk line sits at the same x in every row. */
+  grid-template-columns: 10rem minmax(0, 1fr) 8rem 6.5rem;
   align-items: center;
   gap: var(--space-300);
   padding: var(--space-300);
