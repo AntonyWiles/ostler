@@ -203,6 +203,14 @@ export function useAnchoredLayer({
 }
 
 /**
+ * How a layer waits for its first position: unseen and unclickable, but not
+ * `visibility: hidden`, which would make it unfocusable. A menu focuses its
+ * first item in an effect that runs before the positioned render reaches the
+ * page, so a hidden menu never took focus from the keyboard (P9.2).
+ */
+const UNPLACED: CSSProperties = { opacity: 0, pointerEvents: 'none' }
+
+/**
  * Fixed-position coordinates for `floatingRef` beside `anchorRef` (or at
  * `point`), kept in the viewport and refreshed on resize and scroll.
  */
@@ -216,12 +224,12 @@ export function useAnchoredPosition(
     point = null
   }: Pick<AnchoredLayerOptions, 'placement' | 'matchWidth' | 'point'> = {}
 ): CSSProperties {
-  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+  const [style, setStyle] = useState<CSSProperties>(UNPLACED)
   const pointX = point?.x
   const pointY = point?.y
   useLayoutEffect(() => {
     if (!open) {
-      setStyle({ visibility: 'hidden' })
+      setStyle(UNPLACED)
       return
     }
     const update = () => {

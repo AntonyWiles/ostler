@@ -306,6 +306,10 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
         return
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      // The arrows, Space and Enter belong to a focused control (a button, a
+      // tab); the list takes them in itself, or when nothing has focus (P9.2).
+      if (target && target !== document.body && !(target as Element).matches?.('[role="listbox"]'))
+        return
 
       const ids = state.orderedIds
       if (ids.length === 0) return

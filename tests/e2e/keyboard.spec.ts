@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { NexusAPI } from '../../src/shared/nexus-api'
-import { closeAudit, launchForAudit, openPath, type A11yApp } from './a11y-app'
+import { closeAudit, createSampleProject, launchForAudit, openPath, type A11yApp } from './a11y-app'
 
 /**
  * The keyboard walkthroughs (P9.2, docs/accessibility.md): each flow done
@@ -214,4 +214,36 @@ test('creates a project, adds a task and edits every field in the drawer, by key
     description: 'Done by keyboard.'
   })
   expect(saved?.acceptanceCriteria).toContain('Checked by keyboard')
+})
+
+/** Presses `key` until the focused menu item's name matches `name`. */
+async function arrowToMenuItem(page: Page, name: RegExp, key = 'ArrowDown') {
+  for (let presses = 0; presses < 40; presses++) {
+    const focused = page.locator('[role="menuitem"]:focus')
+    if ((await focused.count()) > 0 && name.test((await focused.innerText()).trim())) return
+    await page.keyboard.press(key)
+  }
+  throw new Error(`No menu item matches ${name}`)
+}
+
+test('moves a card to another column from its menu, by keyboard', async () => {
+  test.setTimeout(120_000)
+  const page = await start()
+  const { projectId } = await createSampleProject(page)
+  await openPath(page, `/projects/${projectId}/board`)
+  await tabTo(page, page.getByRole('tab', { name: 'Board' }))
+  await page.keyboard.press('j')
+  const card = page.locator('.task-card.is-cursor')
+  await expect(card).toBeFocused()
+  const title = (await card.getAttribute('aria-label'))!
+
+  // Shift+F10 opens the card's menu; Move to › In progress.
+  await page.keyboard.press('Shift+F10')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await arrowToMenuItem(page, /^In progress/)
+  await page.keyboard.press('Enter')
+  const column = page.getByRole('region', { name: 'In progress' })
+  await expect(column.getByRole('article', { name: title })).toBeVisible()
+  // Focus stays with the card, in its new column.
+  await expect(column.getByRole('article', { name: title })).toBeFocused()
 })
