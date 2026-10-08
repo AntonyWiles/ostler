@@ -62,6 +62,14 @@ describe('package.json build', () => {
     else expect(build.nsis.license).toBeUndefined()
   })
 
+  it('ships the licence and the third-party notices beside the app (P10.2)', () => {
+    const shipped = build.extraResources.map((entry: { from: string; to: string }) => entry.to)
+    expect(shipped).toEqual(expect.arrayContaining(['THIRD_PARTY_NOTICES.md', 'LICENSE']))
+    for (const file of ['THIRD_PARTY_NOTICES.md', 'LICENSE']) {
+      expect(existsSync(join(root, file))).toBe(true)
+    }
+  })
+
   it('adds the uninstaller’s data checkbox and the optional desktop shortcut', () => {
     const nsh = readFileSync(join(root, build.nsis.include), 'utf8')
     expect(nsh).toContain('Also remove my Nexus data')

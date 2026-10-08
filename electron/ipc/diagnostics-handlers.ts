@@ -1,4 +1,6 @@
 import { app, clipboard } from 'electron'
+import { readFile } from 'fs/promises'
+import { join } from 'path'
 import * as os from 'os'
 import { IPC_CHANNELS, type RendererErrorReport } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
@@ -100,4 +102,12 @@ export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerD
     await openExternalUrl(`${BRAND.issuesUrl}/new`)
   })
   handleIpc(IPC_CHANNELS.GET_APP_VERSION, () => app.getVersion())
+  // The installer ships the notices beside the app (extraResources); a
+  // development run reads the committed copy in the repository.
+  handleIpc(IPC_CHANNELS.GET_THIRD_PARTY_NOTICES, () =>
+    readFile(
+      join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'THIRD_PARTY_NOTICES.md'),
+      'utf8'
+    )
+  )
 }
