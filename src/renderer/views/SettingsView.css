@@ -459,3 +459,14 @@
   white-space: pre-wrap;
   margin-top: var(--space-100);
 }
+
+/* Settings › About › Open source licences: the generated notices, as written. */
+.nexus-settings-licences {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+}

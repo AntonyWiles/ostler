@@ -432,6 +432,7 @@ export const IPC_CHANNELS = {
   COPY_DIAGNOSTICS: 'nexus:copy-diagnostics',
   REPORT_PROBLEM: 'nexus:report-problem',
   GET_APP_VERSION: 'nexus:get-app-version',
+  GET_THIRD_PARTY_NOTICES: 'nexus:get-third-party-notices',
 
   // Updates (P10.1)
   GET_UPDATE_STATE: 'nexus:get-update-state',
@@ -1198,6 +1199,8 @@ export interface NexusAPI {
   reportProblem(): Promise<Result<void>>
   /** The running version, for About and What's new. */
   getAppVersion(): Promise<Result<string>>
+  /** Settings › About › Open source licences (P10.2): THIRD_PARTY_NOTICES.md as text. */
+  getThirdPartyNotices(): Promise<Result<string>>
 
   // --- Updates (P10.1) ---
   /** Where updating stands; `off` in development and portable builds. */

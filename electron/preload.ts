@@ -518,6 +518,7 @@ const api: NexusAPI = {
   copyDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.COPY_DIAGNOSTICS),
   reportProblem: () => ipcRenderer.invoke(IPC_CHANNELS.REPORT_PROBLEM),
   getAppVersion: () => ipcRenderer.invoke(IPC_CHANNELS.GET_APP_VERSION),
+  getThirdPartyNotices: () => ipcRenderer.invoke(IPC_CHANNELS.GET_THIRD_PARTY_NOTICES),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.GET_UPDATE_STATE),
   checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.CHECK_FOR_UPDATES),
   downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOAD_UPDATE),

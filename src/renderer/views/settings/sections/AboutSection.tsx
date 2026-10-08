@@ -3,7 +3,7 @@ import { BRAND } from '@shared/brand'
 import type { UpdateState } from '@shared/nexus-api'
 import { CopyDiagnosticsButton } from '../../../components/CopyDiagnosticsButton'
 import { useUpdateState } from '../../../hooks/useUpdateState'
-import { Button, ErrorText, ProgressBar, Switch, useConfirm } from '../../../ui'
+import { Button, Dialog, ErrorText, ProgressBar, Switch, useConfirm } from '../../../ui'
 import { absoluteTimeText } from '../../../ui/date-text'
 import { plural } from '@shared/plural'
 import { SettingsGroup, useSettings } from '../settings-form'
@@ -139,6 +139,45 @@ function UpdatesGroup() {
   )
 }
 
+/** Settings › About › Open source licences (P10.2): the notices the installer ships. */
+function LicencesGroup() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const show = async () => {
+    setOpen(true)
+    if (text !== null) return
+    const result = await window.nexusAPI.getThirdPartyNotices()
+    if (result.ok) {
+      setText(result.value)
+      setError(null)
+    } else setError(`The licences could not be read: ${result.error}`)
+  }
+
+  return (
+    <SettingsGroup
+      title="Open source licences"
+      description={`${BRAND.name} is built with open source packages. Each is listed with its licence.`}
+    >
+      <div>
+        <Button variant="secondary" onClick={() => void show()}>
+          Open source licences
+        </Button>
+      </div>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Open source licences" size="lg">
+        {error ? (
+          <ErrorText>{error}</ErrorText>
+        ) : (
+          <pre className="nexus-settings-licences" tabIndex={0} aria-label="Licence texts">
+            {text ?? 'Loading…'}
+          </pre>
+        )}
+      </Dialog>
+    </SettingsGroup>
+  )
+}
+
 /** Settings › About: version, updates (P10.1), what the app promises, and Copy diagnostics (P1.2). */
 export function AboutSection() {
   const [version, setVersion] = useState('')
@@ -165,6 +204,8 @@ export function AboutSection() {
       </SettingsGroup>
 
       <UpdatesGroup />
+
+      <LicencesGroup />
 
       <SettingsGroup
         title="Diagnostics"

@@ -240,6 +240,19 @@ describe('SettingsView', () => {
     expect(screen.getByRole('button', { name: 'Copy diagnostics' })).toBeInTheDocument()
   })
 
+  it('About shows the open source licences in a dialog', async () => {
+    const getThirdPartyNotices = vi.fn(async () => ({
+      ok: true as const,
+      value: '# Third-party notices\n\n## react 19.1.0\n\nLicence: MIT'
+    }))
+    install({ getThirdPartyNotices })
+    renderSettings('about')
+    fireEvent.click(await screen.findByRole('button', { name: 'Open source licences' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Open source licences' })
+    expect(await within(dialog).findByText(/## react 19.1.0/)).toBeInTheDocument()
+    expect(getThirdPartyNotices).toHaveBeenCalledTimes(1)
+  })
+
   it('About says updates are off in development, without the update switches', async () => {
     install({
       getUpdateState: async () => ({ ok: true, value: { status: 'off', reason: 'development' } })
