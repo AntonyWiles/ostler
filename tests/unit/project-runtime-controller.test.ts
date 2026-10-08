@@ -92,4 +92,38 @@ describe('ProjectRuntimeController', () => {
     expect(gitReader.stopMonitoring).toHaveBeenCalledWith(project.id)
     expect(gitReader.startMonitoring).toHaveBeenCalledWith(project, 5_000, expect.any(Function))
   })
+
+  it('starts no folder services for a project without a folder, now or on reconfigure', () => {
+    const folderless: WatchedProject = { ...project, id: 'folderless', path: null }
+    const previous = config({ projects: [folderless] })
+    const current = config({
+      projects: [folderless],
+      watcher: { ...previous.watcher, debounceMs: 250 },
+      git: { ...previous.git, pollIntervalMs: 5_000 },
+      harness: { ...previous.harness, pollIntervalMs: 9_000 }
+    })
+    const fileWatcher = { startWatching: vi.fn(), stopWatching: vi.fn() }
+    const gitReader = {
+      startMonitoring: vi.fn().mockResolvedValue(undefined),
+      stopMonitoring: vi.fn()
+    }
+    const startHarnessMonitoring = vi.fn()
+    const controller = new ProjectRuntimeController({
+      getConfig: () => current,
+      fileWatcher,
+      gitReader,
+      harnessService: { stopMonitoring: vi.fn() },
+      startHarnessMonitoring,
+      clearTrackedHarnessSessions: vi.fn(),
+      handleNewGitCommits: vi.fn(),
+      syncProjectGitHistory: vi.fn().mockResolvedValue(undefined),
+      logError: vi.fn()
+    })
+
+    controller.start(folderless)
+    controller.reconfigure(previous, current)
+    expect(fileWatcher.startWatching).not.toHaveBeenCalled()
+    expect(gitReader.startMonitoring).not.toHaveBeenCalled()
+    expect(startHarnessMonitoring).not.toHaveBeenCalled()
+  })
 })

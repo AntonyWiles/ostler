@@ -446,4 +446,28 @@ describe('harness-http-server.ts', () => {
       expect(unlinked.status).toBe(400)
     })
   })
+
+  it('answers folder routes with 409 for a project without a folder, and the rest as usual', async () => {
+    project.path = null
+    const start = await call('POST', `/harness/${project.id}/session/start`, {
+      title: 'Agent',
+      overview: ''
+    })
+    expect(start.status).toBe(409)
+    expect(((await start.json()) as { error: string }).error).toBe(
+      "Starting an agent session needs a linked folder. Link one in the project's settings."
+    )
+    const snapshot = await call('POST', `/harness/${project.id}/snapshot`, { path: 'a.txt' })
+    expect(snapshot.status).toBe(409)
+    const lock = await call('POST', `/harness/${project.id}/files/lock`, { path: 'a.txt' })
+    expect(lock.status).toBe(409)
+    expect(harnessService.getState(project).activeSessions).toEqual([])
+
+    expect((await call('GET', `/harness/${project.id}/status`)).status).toBe(200)
+    expect((await call('GET', `/harness/${project.id}/tasks`)).status).toBe(200)
+    const help = (await (await call('GET', `/harness/${project.id}/help`)).json()) as {
+      value: { instructions: string }
+    }
+    expect(help.value.instructions).toContain('HTTP 409')
+  })
 })
