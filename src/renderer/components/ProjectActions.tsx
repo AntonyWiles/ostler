@@ -7,10 +7,31 @@ import { ProjectRemovalWizard } from '../views/settings/ProjectRemovalWizard'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import { SaveTemplateDialog } from './SaveTemplateDialog'
+import { useImportDialog } from './import/useImportDialog'
+import { ExportProjectDialog } from './ExportProjectDialog'
 import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
-import { Archive, LayoutTemplate, Palette, Pencil, Settings, Trash2 } from '../ui/icons'
+import {
+  Archive,
+  Download,
+  FileInput,
+  FolderOutput,
+  LayoutTemplate,
+  Palette,
+  Pencil,
+  Settings,
+  Trash2
+} from '../ui/icons'
 
-export type ProjectAction = 'rename' | 'colour' | 'settings' | 'template' | 'archive' | 'remove'
+export type ProjectAction =
+  | 'rename'
+  | 'colour'
+  | 'settings'
+  | 'template'
+  | 'import'
+  | 'exportProject'
+  | 'exportTasks'
+  | 'archive'
+  | 'remove'
 
 /**
  * The project actions the sidebar's context menu and the workspace's More
@@ -29,6 +50,8 @@ export function useProjectActions(): {
   const [removing, setRemoving] = useState<RendererProject | null>(null)
   const [configuring, setConfiguring] = useState<RendererProject | null>(null)
   const [templating, setTemplating] = useState<RendererProject | null>(null)
+  const [exporting, setExporting] = useState<RendererProject | null>(null)
+  const importer = useImportDialog()
 
   const leaveIfOpen = (project: RendererProject) => {
     const here = parseAppPath(location.pathname)
@@ -51,6 +74,17 @@ export function useProjectActions(): {
     })
   }
 
+  // Every task, every column, as CSV (P6.1); the List exports its own view.
+  const exportTasks = async (project: RendererProject) => {
+    const result = await window.nexusAPI.exportTasksCsv(project.id, {
+      fileName: `${project.name} tasks`
+    })
+    if (!result.ok)
+      toast({ title: "Couldn't export the tasks", body: result.error, tone: 'danger' })
+    else if (result.value)
+      toast({ title: `Exported the tasks of ${project.name}`, body: result.value, tone: 'success' })
+  }
+
   const all: Record<ProjectAction, (project: RendererProject) => MenuItem> = {
     rename: (project) => ({ label: 'Rename…', icon: Pencil, onSelect: () => setRenaming(project) }),
     colour: (project) => ({
@@ -67,6 +101,21 @@ export function useProjectActions(): {
       label: 'Save as template…',
       icon: LayoutTemplate,
       onSelect: () => setTemplating(project)
+    }),
+    import: (project) => ({
+      label: 'Import tasks…',
+      icon: FileInput,
+      onSelect: () => importer.open({ kind: 'project', projectId: project.id })
+    }),
+    exportProject: (project) => ({
+      label: 'Export project…',
+      icon: FolderOutput,
+      onSelect: () => setExporting(project)
+    }),
+    exportTasks: (project) => ({
+      label: 'Export all tasks',
+      icon: Download,
+      onSelect: () => void exportTasks(project)
     }),
     archive: (project) => ({
       label: 'Archive project',
@@ -105,6 +154,8 @@ export function useProjectActions(): {
       {templating && (
         <SaveTemplateDialog project={templating} onClose={() => setTemplating(null)} />
       )}
+      {exporting && <ExportProjectDialog project={exporting} onClose={() => setExporting(null)} />}
+      {importer.dialog}
       {renaming && (
         <RenameProjectDialog
           project={renaming}

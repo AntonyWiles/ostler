@@ -36,6 +36,27 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PROJECT_TEMPLATE, templateId, pkg),
   exportProjectTemplateFile: (templateId) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_PROJECT_TEMPLATE_FILE, templateId),
+  importTemplateFile: () => ipcRenderer.invoke(IPC_CHANNELS.IMPORT_TEMPLATE_FILE),
+  pickImportFile: (mode) => ipcRenderer.invoke(IPC_CHANNELS.PICK_IMPORT_FILE, mode),
+  forgetImportFile: (fileId) => ipcRenderer.invoke(IPC_CHANNELS.FORGET_IMPORT_FILE, fileId),
+  previewCsvImport: (fileId, options, projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_CSV_IMPORT, fileId, options, projectId),
+  previewTrelloImport: (fileId, options, projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_TRELLO_IMPORT, fileId, options, projectId),
+  runImport: (fileId, request, target) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RUN_IMPORT, fileId, request, target),
+  listImportBatches: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_IMPORT_BATCHES),
+  checkUndoImport: (batchId) => ipcRenderer.invoke(IPC_CHANNELS.CHECK_UNDO_IMPORT, batchId),
+  undoImport: (batchId, includeChanged) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_IMPORT, batchId, includeChanged),
+  restoreImport: (batchId, taskIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_IMPORT, batchId, taskIds),
+  exportProject: (projectId, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_PROJECT, projectId, options),
+  exportTasksCsv: (projectId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_TASKS_CSV, projectId, request),
+  printProjectView: (projectId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PRINT_PROJECT_VIEW, projectId, request),
   linkProjectFolder: (id, path) => ipcRenderer.invoke(IPC_CHANNELS.LINK_PROJECT_FOLDER, id, path),
   unlinkProjectFolder: (id) => ipcRenderer.invoke(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, id),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),

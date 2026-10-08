@@ -5,8 +5,8 @@ import type {
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
-import { compareIsoDates, parseIsoDate } from '@shared/dates'
-import type { ListTreeRow } from '@shared/planning/list'
+import { parseIsoDate } from '@shared/dates'
+import { listComparers, type ListTreeRow } from '@shared/planning/list'
 import {
   ESTIMATE_UNIT_SHORT,
   TASK_PRIORITIES,
@@ -74,9 +74,6 @@ export const EDITABLE_COLUMNS: readonly ListColumnId[] = [
   'milestone',
   'labels'
 ]
-
-const STATUS_ORDER = new Map(TASK_STATUSES.map((status, index) => [status, index]))
-const PRIORITY_ORDER = new Map(TASK_PRIORITIES.map((priority, index) => [priority, index]))
 
 /** A date as the card shows it ("Today", "Fri", "3 Nov"); a due date in its warning colours. */
 function dateText(value: string, done: boolean, due: boolean) {
@@ -302,6 +299,20 @@ export function listColumns(
   }
   const comments = (row: ListTreeRow) => ws.commentCounts[row.item.id] ?? 0
   const unit = ESTIMATE_UNIT_SHORT[context.estimateUnit]
+  // The one sort rule per column, shared with the printed List (P6.1).
+  const sorting = listComparers({
+    status: ws.projectedStatus,
+    personName,
+    milestoneName,
+    commentCount: (id) => ws.commentCounts[id] ?? 0
+  })
+  const sortBy = (id: ListColumnId): Pick<DataTableColumn<ListTreeRow>, 'compare' | 'isEmpty'> => {
+    const { compare, isEmpty } = sorting[id]
+    return {
+      compare: (a, b) => compare(a.item, b.item),
+      ...(isEmpty ? { isEmpty: (row: ListTreeRow) => isEmpty(row.item) } : {})
+    }
+  }
 
   return {
     title: {
@@ -309,7 +320,7 @@ export function listColumns(
       header: 'Title',
       width: 360,
       minWidth: 160,
-      compare: (a, b) => a.item.title.localeCompare(b.item.title),
+      ...sortBy('title'),
       cell: (row) => {
         const collapsed = context.collapsedParents.has(row.item.id)
         return (
@@ -351,9 +362,7 @@ export function listColumns(
       id: 'status',
       header: 'Status',
       width: 140,
-      compare: (a, b) =>
-        (STATUS_ORDER.get(ws.projectedStatus(a.item)) ?? 0) -
-        (STATUS_ORDER.get(ws.projectedStatus(b.item)) ?? 0),
+      ...sortBy('status'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'status')}
@@ -376,8 +385,7 @@ export function listColumns(
       id: 'priority',
       header: 'Priority',
       width: 120,
-      compare: (a, b) =>
-        (PRIORITY_ORDER.get(a.item.priority) ?? 0) - (PRIORITY_ORDER.get(b.item.priority) ?? 0),
+      ...sortBy('priority'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'priority')}
@@ -400,8 +408,7 @@ export function listColumns(
       id: 'assignee',
       header: 'Assignee',
       width: 170,
-      compare: (a, b) => personName(a.item.assigneeId).localeCompare(personName(b.item.assigneeId)),
-      isEmpty: (row) => !personName(row.item.assigneeId),
+      ...sortBy('assignee'),
       cell: (row) => {
         const person = row.item.assigneeId ? people.byId.get(row.item.assigneeId) : undefined
         return (
@@ -443,8 +450,7 @@ export function listColumns(
       id: 'start',
       header: 'Start',
       width: 110,
-      compare: (a, b) => compareIsoDates(a.item.startDate!, b.item.startDate!),
-      isEmpty: (row) => !row.item.startDate,
+      ...sortBy('start'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'start')}
@@ -473,8 +479,7 @@ export function listColumns(
       id: 'due',
       header: 'Due',
       width: 110,
-      compare: (a, b) => compareIsoDates(a.item.targetDate!, b.item.targetDate!),
-      isEmpty: (row) => !row.item.targetDate,
+      ...sortBy('due'),
       cell: (row) => {
         const done = ws.projectedStatus(row.item) === 'done'
         return (
@@ -503,8 +508,7 @@ export function listColumns(
       header: 'Estimate',
       width: 100,
       align: 'end',
-      compare: (a, b) => a.item.estimate! - b.item.estimate!,
-      isEmpty: (row) => row.item.estimate === null,
+      ...sortBy('estimate'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'estimate')}
@@ -534,9 +538,7 @@ export function listColumns(
       id: 'milestone',
       header: 'Milestone',
       width: 170,
-      compare: (a, b) =>
-        milestoneName(a.item.milestoneId).localeCompare(milestoneName(b.item.milestoneId)),
-      isEmpty: (row) => !milestoneName(row.item.milestoneId),
+      ...sortBy('milestone'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'milestone')}
@@ -568,8 +570,7 @@ export function listColumns(
       id: 'labels',
       header: 'Labels',
       width: 200,
-      compare: (a, b) => a.item.labels[0].localeCompare(b.item.labels[0]),
-      isEmpty: (row) => row.item.labels.length === 0,
+      ...sortBy('labels'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'labels')}
@@ -609,11 +610,7 @@ export function listColumns(
       header: 'Checklist',
       width: 100,
       align: 'end',
-      compare: (a, b) => {
-        const [x, y] = [checklist(a), checklist(b)]
-        return x.ticked / x.total - y.ticked / y.total || x.total - y.total
-      },
-      isEmpty: (row) => row.item.acceptanceCriteria.length === 0,
+      ...sortBy('checklist'),
       cell: (row) => {
         const { total, ticked } = checklist(row)
         return total === 0 ? null : (
@@ -628,8 +625,7 @@ export function listColumns(
       header: 'Comments',
       width: 100,
       align: 'end',
-      compare: (a, b) => comments(a) - comments(b),
-      isEmpty: (row) => comments(row) === 0,
+      ...sortBy('comments'),
       cell: (row) =>
         comments(row) === 0 ? null : <span className="tabular-nums">{comments(row)}</span>
     },
@@ -637,32 +633,18 @@ export function listColumns(
       id: 'updated',
       header: 'Updated',
       width: 130,
-      compare: (a, b) => a.item.updatedAt - b.item.updatedAt,
+      ...sortBy('updated'),
       cell: (row) => timeText(row.item.updatedAt)
     },
     created: {
       id: 'created',
       header: 'Created',
       width: 130,
-      compare: (a, b) => a.item.createdAt - b.item.createdAt,
+      ...sortBy('created'),
       cell: (row) => timeText(row.item.createdAt)
     }
   }
 }
 
 /** Column headers as words, for the column picker. */
-export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
-  title: 'Title',
-  status: 'Status',
-  priority: 'Priority',
-  assignee: 'Assignee',
-  start: 'Start',
-  due: 'Due',
-  estimate: 'Estimate',
-  milestone: 'Milestone',
-  labels: 'Labels',
-  checklist: 'Checklist',
-  comments: 'Comments',
-  updated: 'Updated',
-  created: 'Created'
-}
+export { LIST_COLUMN_LABELS } from '@shared/planning/list'

@@ -116,12 +116,14 @@ function setup() {
 }
 
 describe('NewProjectWizard', () => {
-  it('starts by asking how to start, with Blank chosen and Import still to come', async () => {
+  it('starts by asking how to start, with Blank chosen and Import offered', async () => {
     setup()
     expect(screen.getByRole('group', { name: 'How do you want to start?' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Blank' })).toHaveProperty('checked', true)
-    expect(screen.getByRole('radio', { name: 'Import' })).toHaveProperty('disabled', true)
-    expect(screen.getByText(/Coming soon/)).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Import into a new project' })).toHaveProperty(
+      'disabled',
+      false
+    )
     await startBlank()
   })
 

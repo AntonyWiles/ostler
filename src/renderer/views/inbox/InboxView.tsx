@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { InboxEntry, InboxItemKind, InboxList, Result } from '@shared/nexus-api'
 import { useNexus } from '../../context/NexusContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
+import { useUndoImport } from '../../hooks/useUndoImport'
 import { inboxPath, projectPath, taskPath } from '../../navigation/paths'
 import {
   Button,
@@ -24,10 +25,12 @@ import {
   CircleAlert,
   Clock,
   Eye,
+  FileInput,
   Icon,
   Inbox,
   Mail,
   MailOpen,
+  Undo2,
   type LucideIcon
 } from '../../ui/icons'
 import './InboxView.css'
@@ -36,21 +39,23 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
   reminder: { label: 'Reminder', icon: Bell },
   question: { label: 'Agent question', icon: CircleAlert },
   review: { label: 'Waiting for review', icon: Eye },
-  blocker: { label: 'Blocker reported', icon: Ban }
+  blocker: { label: 'Blocker reported', icon: Ban },
+  import: { label: 'Import', icon: FileInput }
 }
 
 /**
  * The Inbox (P5.6, information-architecture.md "Home and Inbox"): what
  * happened that wants attention, newest first, across every project.
  * Reminders that fired, agent questions, reviews waiting and blockers
- * reported. Items can be opened, marked read or unread, archived (with undo)
- * and, for reminders, snoozed.
+ * reported, and imports (P6.1). Items can be opened, marked read or unread,
+ * archived (with undo); reminders can be snoozed and imports undone.
  */
 export function InboxView() {
   const navigate = useNavigate()
   const { projects } = useNexus()
   const { toast, toastUndo } = useToast()
   const feed = useHomeFeed(() => window.nexusAPI.getInbox())
+  const undoImport = useUndoImport()
   const [show, setShow] = useState<'all' | 'unread'>('all')
   const list = feed.value
 
@@ -201,6 +206,19 @@ export function InboxView() {
                             onSelect: () => void snooze(item, 'tomorrow')
                           }
                         ]}
+                      />
+                    )}
+                    {item.kind === 'import' && (
+                      <IconButton
+                        label="Undo import"
+                        icon={Undo2}
+                        size="sm"
+                        onClick={() =>
+                          void undoImport(
+                            item.key.slice('import:'.length),
+                            () => void feed.reload()
+                          )
+                        }
                       />
                     )}
                     <IconButton

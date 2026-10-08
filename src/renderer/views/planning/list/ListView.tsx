@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { CreatePlanningWorkItemInput, PlanningWorkItem } from '@shared/nexus-api'
 import {
   groupTasks,
@@ -9,6 +9,7 @@ import {
 } from '@shared/planning/list'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
+import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { usePeople } from '../../../context/PeopleContext'
 import { useProjectEstimateUnit } from '../../../context/NexusContext'
@@ -262,7 +263,16 @@ function estimateTotal(items: readonly PlanningWorkItem[], unit: string): string
  * Board's own. Column set, widths, sort and grouping are remembered per
  * project.
  */
-export function ListView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
+export function ListView({
+  ws,
+  toolbarEnd,
+  onViewOutput
+}: {
+  ws: PlanningWorkspace
+  toolbarEnd?: ReactNode
+  /** What the List shows, for Print and Export to CSV (P6.1). */
+  onViewOutput?: (output: ViewOutput | null) => void
+}) {
   const people = usePeople()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
   const filters = useTaskView(ws.projectId, 'list', LIST_VIEW_SPEC)
@@ -331,6 +341,26 @@ export function ListView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
   const grouped = settings.groupBy !== 'none'
+
+  // Every row in the order shown, whatever is collapsed: what an export or a printout holds.
+  const output: ViewOutput = {
+    config: {
+      filter: filters.filter,
+      query: filters.query,
+      options: { ...settings, hideDone: filters.hideDone }
+    },
+    taskIds: groups.flatMap((group) =>
+      nestSubtasks(group.items, order, new Set()).map((row) => row.item.id)
+    ),
+    columns: settings.columns.filter((column) => column.visible).map((column) => column.id)
+  }
+  const outputKey = JSON.stringify(output)
+  const reportRef = useRef(onViewOutput)
+  reportRef.current = onViewOutput
+  useEffect(() => {
+    reportRef.current?.(JSON.parse(outputKey) as ViewOutput)
+  }, [outputKey])
+  useEffect(() => () => reportRef.current?.(null), [])
 
   const quickAdd = async (input: Partial<CreatePlanningWorkItemInput>, title: string) => {
     const created = await ws.quickAddWorkItem({ ...input, title })

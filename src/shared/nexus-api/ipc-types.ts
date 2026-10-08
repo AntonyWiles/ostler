@@ -17,6 +17,22 @@ import type {
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
 import type { ProjectTemplateSummary, SaveProjectTemplateInput } from './template-types'
+import type {
+  CsvImportOptions,
+  CsvImportPreview,
+  ImportBatch,
+  ImportFileInfo,
+  ImportRequest,
+  ImportResult,
+  ImportTarget,
+  ImportUndoCheck,
+  ImportUndoResult,
+  PrintRequest,
+  ProjectExportOptions,
+  TaskCsvExportRequest,
+  TrelloImportOptions,
+  TrelloImportPreview
+} from './import-types'
 import type { ProjectPackage } from '../project-package'
 import type { InitialAppearance } from './appearance-types'
 import type {
@@ -162,6 +178,20 @@ export const IPC_CHANNELS = {
   DELETE_PROJECT_TEMPLATE: 'nexus:delete-project-template',
   RESTORE_PROJECT_TEMPLATE: 'nexus:restore-project-template',
   EXPORT_PROJECT_TEMPLATE_FILE: 'nexus:export-project-template-file',
+  IMPORT_TEMPLATE_FILE: 'nexus:import-template-file',
+  // Import and export (P6.1)
+  PICK_IMPORT_FILE: 'nexus:pick-import-file',
+  FORGET_IMPORT_FILE: 'nexus:forget-import-file',
+  PREVIEW_CSV_IMPORT: 'nexus:preview-csv-import',
+  PREVIEW_TRELLO_IMPORT: 'nexus:preview-trello-import',
+  RUN_IMPORT: 'nexus:run-import',
+  LIST_IMPORT_BATCHES: 'nexus:list-import-batches',
+  CHECK_UNDO_IMPORT: 'nexus:check-undo-import',
+  UNDO_IMPORT: 'nexus:undo-import',
+  RESTORE_IMPORT: 'nexus:restore-import',
+  EXPORT_PROJECT: 'nexus:export-project',
+  EXPORT_TASKS_CSV: 'nexus:export-tasks-csv',
+  PRINT_PROJECT_VIEW: 'nexus:print-project-view',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
   UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
   REMOVE_PROJECT: 'nexus:remove-project',
@@ -474,6 +504,44 @@ export interface NexusAPI {
   ): Promise<Result<ProjectTemplateSummary>>
   /** Saves the template's package file where the person chooses; null when cancelled. */
   exportProjectTemplateFile(templateId: string): Promise<Result<string | null>>
+  /** "Import template…": a package file the person picks, kept as a saved template; null when cancelled. */
+  importTemplateFile(): Promise<Result<ProjectTemplateSummary | null>>
+  // --- Import and export (P6.1) ---
+  /** Main shows the picker and reads the file (or a project export's folder); null when cancelled. */
+  pickImportFile(mode: 'file' | 'folder'): Promise<Result<ImportFileInfo | null>>
+  /** Lets main drop a picked file it holds (the import dialog closed). */
+  forgetImportFile(fileId: string): Promise<Result<void>>
+  /** The dry run: mapping, the first 50 rows and every row's problems. Writes nothing. */
+  previewCsvImport(
+    fileId: string,
+    options: CsvImportOptions,
+    projectId: string | null
+  ): Promise<Result<CsvImportPreview>>
+  previewTrelloImport(
+    fileId: string,
+    options: TrelloImportOptions,
+    projectId: string | null
+  ): Promise<Result<TrelloImportPreview>>
+  /** Imports in one transaction; a package always lands as a new project. */
+  runImport(
+    fileId: string,
+    request: ImportRequest,
+    target: ImportTarget
+  ): Promise<Result<ImportResult>>
+  /** Every import into a registered project, newest first (Settings › Data). */
+  listImportBatches(): Promise<Result<ImportBatch[]>>
+  /** What Undo import would move, and which tasks changed since. */
+  checkUndoImport(batchId: string): Promise<Result<ImportUndoCheck>>
+  /** Moves the import's tasks to the recycle bin; changed ones only with `includeChanged`. */
+  undoImport(batchId: string, includeChanged: boolean): Promise<Result<ImportUndoResult>>
+  /** Undoes Undo import: those tasks come back from the recycle bin. */
+  restoreImport(batchId: string, taskIds: string[]): Promise<Result<ImportBatch>>
+  /** Exports to a `<project>.nexus-project` folder the person names; its path, or null. */
+  exportProject(projectId: string, options: ProjectExportOptions): Promise<Result<string | null>>
+  /** Tasks as CSV (UTF-8 with a BOM) to a file the person names; its path, or null. */
+  exportTasksCsv(projectId: string, request: TaskCsvExportRequest): Promise<Result<string | null>>
+  /** Prints List, Overview or Timeline in full, or saves it as a PDF; the PDF's path, or null. */
+  printProjectView(projectId: string, request: PrintRequest): Promise<Result<string | null>>
   /** Links a folder to a project without one; refused if agent history came from another folder. */
   linkProjectFolder(id: string, path: string): Promise<Result<RendererProject>>
   /** Unlinks the project's folder; refused while agent work is queued, open or in review. */

@@ -11,3 +11,6 @@
 *.webp binary
 *.woff binary
 *.woff2 binary
+
+# Import fixtures keep their exact bytes (CRLF, Windows-1252).
+tests/unit/fixtures/import/*.csv -text

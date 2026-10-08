@@ -4,7 +4,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus
 } from '../nexus-api'
-import { addDays, daysFromToday, toIsoDate } from '../dates'
+import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
 
 /**
@@ -12,6 +12,41 @@ import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } fr
  * in, and what a group's quick-add row fills in. Pure, so the view, its
  * tests and any later surface (Home, P5.6) answer the same way.
  */
+
+/** The List's columns, in their default order: the view and the CSV export share them. */
+export const LIST_COLUMN_IDS = [
+  'title',
+  'status',
+  'priority',
+  'assignee',
+  'start',
+  'due',
+  'estimate',
+  'milestone',
+  'labels',
+  'checklist',
+  'comments',
+  'updated',
+  'created'
+] as const
+
+export type ListColumnId = (typeof LIST_COLUMN_IDS)[number]
+
+export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
+  title: 'Title',
+  status: 'Status',
+  priority: 'Priority',
+  assignee: 'Assignee',
+  start: 'Start',
+  due: 'Due',
+  estimate: 'Estimate',
+  milestone: 'Milestone',
+  labels: 'Labels',
+  checklist: 'Checklist',
+  comments: 'Comments',
+  updated: 'Updated',
+  created: 'Created'
+}
 
 export type ListGroupBy =
   'none' | 'status' | 'assignee' | 'milestone' | 'priority' | 'label' | 'due'
@@ -277,4 +312,84 @@ export function nestSubtasks(
   // A parent loop has no root: show what is left at the top level.
   for (const item of order(items.filter((candidate) => !seen.has(candidate.id)))) visit(item, 0)
   return rows
+}
+
+/** What sorting the List's columns needs to know beyond the task itself. */
+export interface ListSortContext {
+  status: (item: PlanningWorkItem) => PlanningWorkItemStatus
+  personName: (id: string | null) => string
+  milestoneName: (id: string | null) => string
+  commentCount: (id: string) => number
+}
+
+export interface ListComparer {
+  compare: (a: PlanningWorkItem, b: PlanningWorkItem) => number
+  /** Empty values sort last whatever the direction. */
+  isEmpty?: (item: PlanningWorkItem) => boolean
+}
+
+const STATUS_RANK = new Map(TASK_STATUSES.map((status, index) => [status, index]))
+const PRIORITY_RANK = new Map(TASK_PRIORITIES.map((priority, index) => [priority, index]))
+
+function checklistShare(item: PlanningWorkItem): { total: number; ticked: number } {
+  const total = item.acceptanceCriteria.length
+  const ticked = item.acceptanceCriteria.filter((text) =>
+    item.checkedCriteria.includes(text)
+  ).length
+  return { total, ticked }
+}
+
+/**
+ * How each List column sorts: the view and its printout (P6.1) sort with
+ * these, so a printed List is in the order on screen.
+ */
+export function listComparers(context: ListSortContext): Record<ListColumnId, ListComparer> {
+  const { personName, milestoneName, commentCount } = context
+  return {
+    title: { compare: (a, b) => a.title.localeCompare(b.title) },
+    status: {
+      compare: (a, b) =>
+        (STATUS_RANK.get(context.status(a)) ?? 0) - (STATUS_RANK.get(context.status(b)) ?? 0)
+    },
+    priority: {
+      compare: (a, b) => (PRIORITY_RANK.get(a.priority) ?? 0) - (PRIORITY_RANK.get(b.priority) ?? 0)
+    },
+    assignee: {
+      compare: (a, b) => personName(a.assigneeId).localeCompare(personName(b.assigneeId)),
+      isEmpty: (item) => !personName(item.assigneeId)
+    },
+    start: {
+      compare: (a, b) => compareIsoDates(a.startDate!, b.startDate!),
+      isEmpty: (item) => !item.startDate
+    },
+    due: {
+      compare: (a, b) => compareIsoDates(a.targetDate!, b.targetDate!),
+      isEmpty: (item) => !item.targetDate
+    },
+    estimate: {
+      compare: (a, b) => a.estimate! - b.estimate!,
+      isEmpty: (item) => item.estimate === null
+    },
+    milestone: {
+      compare: (a, b) => milestoneName(a.milestoneId).localeCompare(milestoneName(b.milestoneId)),
+      isEmpty: (item) => !milestoneName(item.milestoneId)
+    },
+    labels: {
+      compare: (a, b) => a.labels[0].localeCompare(b.labels[0]),
+      isEmpty: (item) => item.labels.length === 0
+    },
+    checklist: {
+      compare: (a, b) => {
+        const [x, y] = [checklistShare(a), checklistShare(b)]
+        return x.ticked / x.total - y.ticked / y.total || x.total - y.total
+      },
+      isEmpty: (item) => item.acceptanceCriteria.length === 0
+    },
+    comments: {
+      compare: (a, b) => commentCount(a.id) - commentCount(b.id),
+      isEmpty: (item) => commentCount(item.id) === 0
+    },
+    updated: { compare: (a, b) => a.updatedAt - b.updatedAt },
+    created: { compare: (a, b) => a.createdAt - b.createdAt }
+  }
 }

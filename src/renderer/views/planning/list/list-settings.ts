@@ -1,5 +1,10 @@
 import type { TaskViewSpec } from '../../../hooks/task-view-spec'
-import { isListGroupBy, type ListGroupBy } from '@shared/planning/list'
+import {
+  isListGroupBy,
+  LIST_COLUMN_IDS,
+  type ListColumnId,
+  type ListGroupBy
+} from '@shared/planning/list'
 import type { SortKey } from '../../../ui'
 
 /**
@@ -9,23 +14,7 @@ import type { SortKey } from '../../../ui'
  * into saved views: the shape is versioned so it can be read and migrated.
  */
 
-export const LIST_COLUMN_IDS = [
-  'title',
-  'status',
-  'priority',
-  'assignee',
-  'start',
-  'due',
-  'estimate',
-  'milestone',
-  'labels',
-  'checklist',
-  'comments',
-  'updated',
-  'created'
-] as const
-
-export type ListColumnId = (typeof LIST_COLUMN_IDS)[number]
+export { LIST_COLUMN_IDS, type ListColumnId } from '@shared/planning/list'
 
 const DEFAULT_VISIBLE: readonly ListColumnId[] = ['title', 'status', 'assignee', 'due']
 

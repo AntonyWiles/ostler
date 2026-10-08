@@ -60,7 +60,14 @@ import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { InboxService } from '../services/inbox-service'
-import { agentSources, blockerSource, reminderSource } from '../services/inbox-sources'
+import {
+  agentSources,
+  blockerSource,
+  importSource,
+  reminderSource
+} from '../services/inbox-sources'
+import { ImportService } from '../services/import-service'
+import { registerImportHandlers } from '../ipc/import-handlers'
 import { ReminderService } from '../services/reminder-service'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
@@ -86,6 +93,7 @@ let projectRemovalService!: ProjectRemovalService
 let backupService!: BackupService
 let projectScaffoldService!: ProjectScaffoldService
 let projectPackageService!: ProjectPackageService
+let importService!: ImportService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
@@ -500,6 +508,23 @@ function registerHandlers(): void {
   })
 
   registerSearchHandlers({ planningService, getProject })
+  registerImportHandlers({
+    importService,
+    projectPackageService,
+    planningService,
+    runtimeController: projectRuntimeController,
+    getMainWindow: () => mainWindow,
+    getProject,
+    notifyPlanningChanged: (projectId) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'planning',
+        data: null
+      })
+      // An import may have added people as well as tasks.
+      notifyPeopleChanged()
+    }
+  })
 
   registerLibraryHandlers({
     libraryService,
@@ -821,6 +846,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'blockers',
     blockerSource(planningService.database, () => configStore.getProjects())
   )
+  inboxService.registerSource(
+    'imports',
+    importSource(planningService.database, () => configStore.getProjects())
+  )
   reminderService = new ReminderService({
     reminders: planningService.reminders,
     getProjects: () => configStore.getProjects(),
@@ -940,7 +969,19 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     registerProject: (request, fixed) => projectScaffoldService.createProject(request, fixed),
     getProject,
     dataDir,
-    appVersion: app.getVersion()
+    appVersion: app.getVersion(),
+    libraryFilePath: (projectId, itemId) => libraryService.originalFilePath(projectId, itemId)
+  })
+  importService = new ImportService({
+    planning: planningService,
+    packages: projectPackageService,
+    getProjects: () => configStore.getProjects(),
+    addLibraryFile: async (projectId, filePath) =>
+      (await libraryService.importPaths(projectId, [filePath]))[0].item.id,
+    updateLibraryItem: (projectId, itemId, updates) => {
+      libraryService.updateItem(projectId, itemId, updates)
+    },
+    locale: () => app.getLocale()
   })
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,
@@ -1087,6 +1128,17 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     {
       service: projectPackageService,
       projectCreated: (project) => projectRuntimeController.start(project)
+    },
+    {
+      service: importService,
+      changed: (project) => {
+        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+          projectId: project.id,
+          field: 'planning',
+          data: null
+        })
+        notifyPeopleChanged()
+      }
     }
   )
 

@@ -1,0 +1,74 @@
+import { useState } from 'react'
+import type { RendererProject } from '@shared/nexus-api'
+import { Button, Checkbox, Dialog, useToast } from '../ui'
+import './ExportProjectDialog.css'
+
+/**
+ * "Export project…" (P6.1): a `<project>.nexus-project` folder holding
+ * `project.json` and the Library's files, which imports back as a new
+ * project. Comments travel if chosen.
+ */
+export function ExportProjectDialog({
+  project,
+  onClose
+}: {
+  project: RendererProject
+  onClose: () => void
+}) {
+  const { toast } = useToast()
+  const [comments, setComments] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = async () => {
+    setBusy(true)
+    const result = await window.nexusAPI.exportProject(project.id, { comments })
+    setBusy(false)
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    if (!result.value) return
+    toast({ title: `Exported ${project.name}`, body: result.value, tone: 'success' })
+    onClose()
+  }
+
+  return (
+    <Dialog
+      open
+      size="sm"
+      title={`Export ${project.name}`}
+      description="A folder you can keep, share or import on another computer."
+      onClose={onClose}
+      canDismiss={!busy}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>
+            Choose where…
+          </Button>
+        </>
+      }
+    >
+      <div className="nexus-export-project">
+        <p>
+          Tasks, milestones, goals, labels, people, decisions and the Library, with its files. Agent
+          history and settings stay here.
+        </p>
+        <Checkbox
+          label="Include comments"
+          checked={comments}
+          onChange={(event) => setComments(event.target.checked)}
+          data-autofocus
+        />
+        {error && (
+          <p className="ui-field__error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Dialog>
+  )
+}

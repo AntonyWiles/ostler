@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { v4 as uuidv4 } from 'uuid'
 import type {
+  ImportSource,
   NewProjectFolder,
   NewProjectRequest,
   NewProjectResult,
@@ -16,8 +17,8 @@ import type {
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { todayIsoDate } from '@shared/dates'
-import { paletteColorFor } from '@shared/project-colors'
 import {
+  PACKAGE_TEXT_KINDS,
   PROJECT_PACKAGE_FORMAT,
   packageCreationOrder,
   relativePackageDate,
@@ -25,6 +26,7 @@ import {
   summarizeProjectPackage,
   validateProjectPackage,
   type PackageDate,
+  type PackageLibraryItem,
   type PackageTask,
   type ProjectPackage
 } from '@shared/project-package'
@@ -32,6 +34,8 @@ import { BUILT_IN_TEMPLATES } from '@shared/templates'
 import type { PlanningService } from './planning-service'
 import { PeopleRepository } from './database/people-repository'
 import { LibraryRepository } from './database/library-repository'
+import { ImportBatchRepository } from './database/import-batch-repository'
+import { PersonMatcher } from './person-matcher'
 import { insertLibraryTextItem } from './library-service'
 import { deleteProjectRows } from './project-removal-service'
 
@@ -48,6 +52,19 @@ export interface CreateFromPackageOptions {
   folder?: NewProjectFolder
   /** Shown in each task's activity: "Created from template '<name>'". */
   templateName?: string
+  /**
+   * Recorded as an import (P6.1): an `import_batches` row in the same
+   * transaction, and each task's origin `imported` with the batch's id.
+   */
+  importBatch?: { id: string; source: ImportSource; fileName: string }
+}
+
+/** A Library file a full export copies beside its package. */
+export interface ExportedLibraryFile {
+  /** `library/<name>`, as the package's item says. */
+  file: string
+  /** The stored original in the data folder. */
+  sourcePath: string
 }
 
 export interface ExportPackageOptions {
@@ -71,6 +88,8 @@ export interface ProjectPackageServiceDependencies {
   getProject(projectId: string): WatchedProject
   dataDir: string
   appVersion: string
+  /** The stored original of a Library item with a file (a full export copies it). */
+  libraryFilePath?(projectId: string, itemId: string): string
 }
 
 /**
@@ -101,25 +120,42 @@ export class ProjectPackageService {
     const checked = validateProjectPackage(pkg)
     if (!checked.ok) throw new Error(checked.error)
     const source = checked.value
+    const actor: PlanningActor = options.importBatch
+      ? this.deps.planning.humanActor()
+      : {
+          ...this.deps.planning.humanActor(),
+          template: options.templateName ?? source.project.name
+        }
+    return this.createProjectWithRecords(
+      {
+        name: options.name?.trim() || source.project.name,
+        color: options.color || source.project.color || '',
+        notes: options.notes ?? '',
+        tags: options.tags ?? [],
+        folder: options.folder ?? null
+      },
+      source.project.estimateUnit,
+      (projectId) => this.writeRecords(projectId, source, actor, today, options.importBatch)
+    )
+  }
+
+  /**
+   * A new project whose records `write` puts in, in one transaction, before
+   * its config entry; if the entry fails, the records and the people `write`
+   * created go again. Packages and imports into a new project (P6.1) share
+   * it. `write` returns the ids of the people it created.
+   */
+  async createProjectWithRecords(
+    request: NewProjectRequest,
+    estimateUnit: EstimateUnit,
+    write: (projectId: string) => string[]
+  ): Promise<NewProjectResult<WatchedProject>> {
     const projectId = uuidv4()
-    const actor: PlanningActor = {
-      ...this.deps.planning.humanActor(),
-      template: options.templateName ?? source.project.name
-    }
     const createdPeople = this.deps.planning.createRecordsForNewProject(projectId, () =>
-      this.writeRecords(projectId, source, actor, today)
+      write(projectId)
     )
     try {
-      return await this.deps.registerProject(
-        {
-          name: options.name?.trim() || source.project.name,
-          color: options.color || source.project.color || '',
-          notes: options.notes ?? '',
-          tags: options.tags ?? [],
-          folder: options.folder ?? null
-        },
-        { id: projectId, estimateUnit: source.project.estimateUnit }
-      )
+      return await this.deps.registerProject(request, { id: projectId, estimateUnit })
     } catch (error) {
       this.removeRecords(projectId, createdPeople)
       throw error
@@ -140,34 +176,29 @@ export class ProjectPackageService {
     projectId: string,
     pkg: ProjectPackage,
     actor: PlanningActor,
-    today: string
+    today: string,
+    importBatch?: CreateFromPackageOptions['importBatch']
   ): string[] {
     const planning = this.deps.planning
     const day = (value: PackageDate | null) => resolvePackageDate(value, today)
+    const batches = new ImportBatchRepository(planning.database)
+    if (importBatch) {
+      batches.insert({
+        id: importBatch.id,
+        projectId,
+        source: importBatch.source,
+        fileName: importBatch.fileName,
+        createdAt: Date.now(),
+        itemCount: 0,
+        undoneAt: null
+      })
+    }
 
     // People are matched to existing people by exact name, else created.
-    const peopleRepository = new PeopleRepository(planning.database)
-    const existing = peopleRepository.list(true)
+    const people = new PersonMatcher(planning.database, false)
     const personIds = new Map<string, string>()
-    const createdPeople: string[] = []
     for (const person of pkg.people) {
-      const match = existing.find((candidate) => candidate.name === person.name)
-      if (match) {
-        personIds.set(person.ref, match.id)
-        continue
-      }
-      const id = uuidv4()
-      peopleRepository.insert({
-        id,
-        name: person.name,
-        initials: person.initials,
-        color: person.color ?? paletteColorFor(id),
-        isMe: false,
-        at: Date.now()
-      })
-      existing.push({ ...peopleRepository.get(id)! })
-      personIds.set(person.ref, id)
-      createdPeople.push(id)
+      personIds.set(person.ref, people.resolve(person.name, person.initials, person.color))
     }
 
     const goalIds = new Map<string, string>()
@@ -211,7 +242,9 @@ export class ProjectPackageService {
           milestoneId: task.milestoneRef ? milestoneIds.get(task.milestoneRef)! : null,
           parentWorkItemId: task.parentRef ? taskIds.get(task.parentRef)! : null
         },
-        actor
+        actor,
+        importBatch ? 'imported' : 'human',
+        importBatch?.id ?? null
       )
       taskIds.set(task.ref, item.id)
       for (const entry of task.checklist) {
@@ -252,10 +285,11 @@ export class ProjectPackageService {
       )
     }
 
+    // Documents and images are files beside the package: the importer adds them afterwards.
     const libraryRepository = new LibraryRepository(planning.database)
-    for (const item of pkg.library) {
+    for (const item of pkg.library.filter((entry) => PACKAGE_TEXT_KINDS.includes(entry.kind))) {
       insertLibraryTextItem(libraryRepository, projectId, {
-        kind: item.kind,
+        kind: item.kind as 'brief' | 'guide' | 'note' | 'link',
         title: item.title,
         summary: item.summary,
         body: item.body,
@@ -264,7 +298,8 @@ export class ProjectPackageService {
         tags: item.tags
       })
     }
-    return createdPeople
+    if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
+    return people.created
   }
 
   /** Undoes a creation whose config entry failed: its rows, and the people it added. */
@@ -291,6 +326,46 @@ export class ProjectPackageService {
     options: ExportPackageOptions,
     today = todayIsoDate()
   ): ProjectPackage {
+    return this.buildPackage(projectId, options, today).pkg
+  }
+
+  /**
+   * A full export (P6.1): `<folder>/project.json` (the package, kind
+   * `export`) and `library/` (the original files). The folder must be new
+   * or empty; nothing is written anywhere else.
+   */
+  exportProjectFolder(
+    projectId: string,
+    folder: string,
+    options: { comments?: boolean } = {}
+  ): { folder: string; taskCount: number; fileCount: number } {
+    const { pkg, files } = this.buildPackage(projectId, {
+      kind: 'export',
+      relativeDates: false,
+      include: { comments: options.comments !== false }
+    })
+    if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0)
+      throw new Error('That folder is not empty. Choose a new name for the export.')
+    fs.mkdirSync(path.join(folder, 'library'), { recursive: true })
+    try {
+      for (const entry of files) fs.copyFileSync(entry.sourcePath, path.join(folder, entry.file))
+      fs.writeFileSync(
+        path.join(folder, 'project.json'),
+        `${JSON.stringify(pkg, null, 2)}\n`,
+        'utf8'
+      )
+    } catch (error) {
+      fs.rmSync(folder, { recursive: true, force: true })
+      throw error
+    }
+    return { folder, taskCount: pkg.tasks.length, fileCount: files.length }
+  }
+
+  private buildPackage(
+    projectId: string,
+    options: ExportPackageOptions,
+    today = todayIsoDate()
+  ): { pkg: ProjectPackage; files: ExportedLibraryFile[] } {
     const project = this.deps.getProject(projectId)
     const planning = this.deps.planning
     const db = planning.database
@@ -424,26 +499,44 @@ export class ProjectPackageService {
           }))
       : []
 
-    const library = include.library
+    // A template carries text items only; a full export also lists its files,
+    // which `exportProjectFolder` copies into `library/` beside the package.
+    const files: ExportedLibraryFile[] = []
+    const usedNames = new Set<string>()
+    const library: PackageLibraryItem[] = include.library
       ? new LibraryRepository(db)
           .listItems(projectId, { includeArchived: false }, null)
           .filter(
-            (item): item is typeof item & { kind: 'brief' | 'guide' | 'note' | 'link' } =>
-              item.kind === 'brief' ||
-              item.kind === 'guide' ||
-              item.kind === 'note' ||
-              item.kind === 'link'
+            (item) =>
+              PACKAGE_TEXT_KINDS.includes(item.kind) ||
+              (!template && item.file !== null && this.deps.libraryFilePath !== undefined)
           )
           .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title))
-          .map((item) => ({
-            kind: item.kind,
-            title: item.title,
-            summary: item.summary,
-            body: item.body,
-            url: item.url,
-            aiAccess: item.aiAccess,
-            tags: item.tags
-          }))
+          .flatMap((item): PackageLibraryItem[] => {
+            let file: string | null = null
+            if (!PACKAGE_TEXT_KINDS.includes(item.kind)) {
+              let sourcePath: string
+              try {
+                sourcePath = this.deps.libraryFilePath!(projectId, item.id)
+              } catch {
+                return [] // The stored file is missing: nothing to carry.
+              }
+              file = `library/${uniqueFileName(item.file!.fileName, usedNames)}`
+              files.push({ file, sourcePath })
+            }
+            return [
+              {
+                kind: item.kind,
+                title: item.title,
+                summary: item.summary,
+                body: item.body,
+                url: item.url,
+                aiAccess: item.aiAccess,
+                tags: item.tags,
+                file
+              }
+            ]
+          })
       : []
 
     const pkg: ProjectPackage = {
@@ -466,7 +559,7 @@ export class ProjectPackageService {
       comments,
       library
     }
-    return pkg
+    return { pkg, files }
   }
 
   private exportTask(
@@ -550,6 +643,25 @@ export class ProjectPackageService {
     )
     pkg.project.name = name
     pkg.template = { description, icon: 'file' }
+    const id = uuidv4()
+    this.writeSaved(id, pkg)
+    return summaryOf(id, 'saved', pkg)
+  }
+
+  /**
+   * "Import template…" (P6.1): a package file, checked in full, kept as a
+   * saved template. Like any template it carries text only: no comments and
+   * no Library files.
+   */
+  importTemplate(json: unknown): ProjectTemplateSummary {
+    const checked = validateProjectPackage(json)
+    if (!checked.ok) throw new Error(checked.error)
+    const pkg: ProjectPackage = {
+      ...checked.value,
+      comments: [],
+      library: checked.value.library.filter((item) => PACKAGE_TEXT_KINDS.includes(item.kind)),
+      template: checked.value.template ?? { description: 'Imported from a file.', icon: 'file' }
+    }
     const id = uuidv4()
     this.writeSaved(id, pkg)
     return summaryOf(id, 'saved', pkg)
@@ -669,4 +781,20 @@ function templateDescription(value: unknown): string {
   if (value.trim().length > MAX_TEMPLATE_DESCRIPTION)
     throw new Error(`A description can be at most ${MAX_TEMPLATE_DESCRIPTION} characters`)
   return value.trim() || 'Saved from a project.'
+}
+
+/** A Library file's name in an export's `library/`, unique within it. */
+function uniqueFileName(fileName: string, used: Set<string>): string {
+  const clean =
+    [...fileName]
+      .map((char) => (/[\\/:*?"<>|]/.test(char) || char.charCodeAt(0) < 32 ? '_' : char))
+      .join('')
+      .slice(0, 150) || 'file'
+  const dot = clean.lastIndexOf('.')
+  const stem = dot > 0 ? clean.slice(0, dot) : clean
+  const extension = dot > 0 ? clean.slice(dot) : ''
+  let name = clean
+  for (let index = 2; used.has(name.toLowerCase()); index++) name = `${stem} (${index})${extension}`
+  used.add(name.toLowerCase())
+  return name
 }

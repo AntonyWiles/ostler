@@ -1808,3 +1808,55 @@ test('finds a word in a comment, a decision and a Library note from the palette 
   )
   await expect(window.getByRole('dialog', { name: /Brand colours|Edit decision/ })).toBeVisible()
 })
+
+test('imports a small CSV into a new project, then undoes the import from the Inbox', async () => {
+  await launchApp()
+  const csvPath = path.join(dataDir, 'plan.csv')
+  fs.writeFileSync(
+    csvPath,
+    'Summary,Status,Due Date\r\nBook the venue,In Progress,2026-10-20\r\nSend invites,To Do,\r\nOrder the cake,Done,\r\n'
+  )
+  // The file picker is the operating system's; main is told which file was picked.
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [filePath]
+    })) as unknown as typeof dialog.showOpenDialog
+  }, csvPath)
+
+  await window.getByRole('button', { name: 'New project' }).click()
+  const wizard = window.getByRole('dialog', { name: 'New project' })
+  await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  const importer = window.getByRole('dialog', { name: 'Import' })
+  await importer.getByRole('button', { name: 'Choose a file…' }).click()
+  await expect(importer.getByText('plan.csv')).toBeVisible()
+  await importer.getByRole('button', { name: 'Next' }).click()
+  await expect(importer.getByLabel('Title (required)')).toHaveValue('0')
+  await importer.getByRole('button', { name: 'Next' }).click()
+  await expect(importer.getByText('3 tasks', { exact: true })).toBeVisible()
+  await importer.getByLabel('Project name').fill('Summer party')
+  await importer.getByRole('button', { name: 'Import 3 tasks' }).click()
+
+  await expect(window.getByRole('heading', { name: 'Summer party' })).toBeVisible()
+  const list = window.getByRole('grid', { name: 'Tasks' })
+  await expect(list.getByText('Book the venue')).toBeVisible()
+  await expect(list.getByText('Order the cake')).toBeVisible()
+
+  await window.getByRole('link', { name: /^Inbox/ }).click()
+  await expect(window.getByText('Imported 3 tasks into Summer party')).toBeVisible()
+  await window.getByRole('button', { name: 'Undo import' }).click()
+  await expect(window.getByText('Moved 3 imported tasks to the recycle bin')).toBeVisible()
+
+  const remaining = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const projects = await api.getProjects()
+    if (!projects.ok) throw new Error(projects.error)
+    const project = projects.value.find((entry) => entry.name === 'Summer party')!
+    const live = await api.getPlanningWorkItems(project.id)
+    const binned = await api.getPlanningWorkItems(project.id, 'deleted')
+    if (!live.ok || !binned.ok) throw new Error('Could not read the tasks')
+    return { live: live.value.length, binned: binned.value.length }
+  })
+  expect(remaining).toEqual({ live: 0, binned: 3 })
+})

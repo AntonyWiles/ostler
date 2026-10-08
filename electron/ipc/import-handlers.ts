@@ -1,0 +1,208 @@
+import { app, dialog, type BrowserWindow } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import { BRAND } from '@shared/brand'
+import { IPC_CHANNELS } from '@shared/nexus-api'
+import type {
+  CsvImportOptions,
+  ImportRequest,
+  ImportTarget,
+  PrintRequest,
+  ProjectExportOptions,
+  TaskCsvExportRequest,
+  TrelloImportOptions,
+  WatchedProject
+} from '@shared/nexus-api'
+import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
+import { isPrintableView } from '@shared/print-route'
+import type { ImportService } from '../services/import-service'
+import type { PlanningService } from '../services/planning-service'
+import type { ProjectPackageService } from '../services/project-package-service'
+import type { ProjectRuntimeController } from '../services/project-runtime-controller'
+import { buildTasksCsv } from '../services/export-service'
+import { pdfOf, printContents, renderPrintWindow } from '../app/print-window'
+import { safeFileName } from '../app/file-names'
+import { handleIpc } from './handle-ipc'
+
+export interface ImportHandlerDependencies {
+  importService: ImportService
+  projectPackageService: ProjectPackageService
+  planningService: PlanningService
+  runtimeController: ProjectRuntimeController
+  getMainWindow(): BrowserWindow | null
+  getProject(projectId: string): WatchedProject
+  /** After an import or an undo: Board, Home and the Inbox read again. */
+  notifyPlanningChanged(projectId: string): void
+}
+
+const VIEW_NAMES: Record<PrintRequest['view'], string> = {
+  list: 'List',
+  overview: 'Overview',
+  timeline: 'Timeline'
+}
+
+/**
+ * Import, export and print (P6.1). Main shows every file dialog and reads
+ * and writes every file itself; the renderer only ever holds a file id.
+ * Nothing is written anywhere but the place the person picks.
+ */
+export function registerImportHandlers(deps: ImportHandlerDependencies): void {
+  const { importService, planningService, getProject } = deps
+
+  const window = () => {
+    const main = deps.getMainWindow()
+    if (!main) throw new Error('Main window is not available')
+    return main
+  }
+
+  const saveTo = async (title: string, defaultName: string, filters: Electron.FileFilter[]) => {
+    const choice = await dialog.showSaveDialog(window(), {
+      title,
+      buttonLabel: 'Export',
+      defaultPath: path.join(app.getPath('documents'), defaultName),
+      filters,
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    })
+    return choice.canceled || !choice.filePath ? null : choice.filePath
+  }
+
+  handleIpc(IPC_CHANNELS.PICK_IMPORT_FILE, async (_event, mode: 'file' | 'folder') => {
+    const folder = mode === 'folder'
+    const choice = await dialog.showOpenDialog(window(), {
+      title: folder ? 'Choose a project export folder' : 'Choose a file to import',
+      buttonLabel: 'Choose',
+      properties: folder ? ['openDirectory'] : ['openFile'],
+      filters: folder
+        ? undefined
+        : [
+            {
+              name: `Spreadsheets, Trello boards and ${BRAND.name} projects`,
+              extensions: ['csv', 'tsv', 'txt', 'json']
+            },
+            { name: 'All files', extensions: ['*'] }
+          ]
+    })
+    const chosen = choice.filePaths[0]
+    if (choice.canceled || !chosen) return null
+    return folder ? importService.readFolder(chosen) : importService.readFile(chosen)
+  })
+  handleIpc(IPC_CHANNELS.FORGET_IMPORT_FILE, (_event, fileId: string) =>
+    importService.forgetFile(fileId)
+  )
+  handleIpc(
+    IPC_CHANNELS.PREVIEW_CSV_IMPORT,
+    (_event, fileId: string, options: CsvImportOptions, projectId: string | null) =>
+      importService.previewCsv(fileId, options, projectId)
+  )
+  handleIpc(
+    IPC_CHANNELS.PREVIEW_TRELLO_IMPORT,
+    (_event, fileId: string, options: TrelloImportOptions, projectId: string | null) =>
+      importService.previewTrello(fileId, options, projectId)
+  )
+  handleIpc(
+    IPC_CHANNELS.RUN_IMPORT,
+    async (_event, fileId: string, request: ImportRequest, target: ImportTarget) => {
+      if (target?.kind === 'project') getProject(target.projectId)
+      const result = await importService.runImport(fileId, request, target)
+      // A new project starts like one the wizard made.
+      if (target?.kind !== 'project') deps.runtimeController.start(getProject(result.projectId))
+      deps.notifyPlanningChanged(result.projectId)
+      return result
+    }
+  )
+  handleIpc(IPC_CHANNELS.LIST_IMPORT_BATCHES, () => importService.listBatches())
+  handleIpc(IPC_CHANNELS.CHECK_UNDO_IMPORT, (_event, batchId: string) =>
+    importService.checkUndo(batchId)
+  )
+  handleIpc(IPC_CHANNELS.UNDO_IMPORT, (_event, batchId: string, includeChanged: boolean) => {
+    const result = importService.undo(
+      batchId,
+      includeChanged === true,
+      planningService.humanActor()
+    )
+    deps.notifyPlanningChanged(result.batch.projectId)
+    return result
+  })
+  handleIpc(IPC_CHANNELS.RESTORE_IMPORT, (_event, batchId: string, taskIds: string[]) => {
+    const batch = importService.restore(batchId, taskIds, planningService.humanActor())
+    deps.notifyPlanningChanged(batch.projectId)
+    return batch
+  })
+
+  handleIpc(
+    IPC_CHANNELS.EXPORT_PROJECT,
+    async (_event, projectId: string, options: ProjectExportOptions) => {
+      const project = getProject(projectId)
+      const chosen = await saveTo(
+        `Export ${project.name}`,
+        `${safeFileName(project.name)}.nexus-project`,
+        [{ name: `${BRAND.name} project folder`, extensions: ['nexus-project'] }]
+      )
+      if (!chosen) return null
+      const folder = /\.nexus-project$/i.test(chosen) ? chosen : `${chosen}.nexus-project`
+      deps.projectPackageService.exportProjectFolder(projectId, folder, {
+        comments: options?.comments !== false
+      })
+      return folder
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.EXPORT_TASKS_CSV,
+    async (_event, projectId: string, request: TaskCsvExportRequest) => {
+      const project = getProject(projectId)
+      const { text } = buildTasksCsv(planningService, project, request)
+      const chosen = await saveTo(
+        'Export tasks to CSV',
+        `${safeFileName(request?.fileName || `${project.name} tasks`)}.csv`,
+        [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
+      )
+      if (!chosen) return null
+      fs.writeFileSync(chosen, text, 'utf8')
+      return chosen
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.PRINT_PROJECT_VIEW,
+    async (_event, projectId: string, request: PrintRequest) => {
+      const project = getProject(projectId)
+      if (!isPrintableView(request?.view)) throw new Error('Only List, Overview and Timeline print')
+      if (request.output === 'printer') {
+        await renderPrintWindow(projectId, request, printContents)
+        return null
+      }
+      const chosen = await saveTo(
+        'Save as PDF',
+        `${safeFileName(`${project.name} - ${VIEW_NAMES[request.view]}`)}.pdf`,
+        [{ name: 'PDF', extensions: ['pdf'] }]
+      )
+      if (!chosen) return null
+      const pdf = await renderPrintWindow(projectId, request, (contents) =>
+        pdfOf(contents, app.getLocale())
+      )
+      fs.writeFileSync(chosen, pdf)
+      return chosen
+    }
+  )
+
+  handleIpc(IPC_CHANNELS.IMPORT_TEMPLATE_FILE, async () => {
+    const choice = await dialog.showOpenDialog(window(), {
+      title: 'Import a template',
+      buttonLabel: 'Import',
+      properties: ['openFile'],
+      filters: [{ name: `${BRAND.name} template or project`, extensions: ['json'] }]
+    })
+    const chosen = choice.filePaths[0]
+    if (choice.canceled || !chosen) return null
+    if (fs.statSync(chosen).size > MAX_IMPORT_FILE_BYTES)
+      throw new Error('That file is larger than 50 MB, the most an import can read')
+    let json: unknown
+    try {
+      json = JSON.parse(fs.readFileSync(chosen, 'utf8').replace(/^\ufeff/, ''))
+    } catch {
+      throw new Error('The file is not valid JSON')
+    }
+    return deps.projectPackageService.importTemplate(json)
+  })
+}

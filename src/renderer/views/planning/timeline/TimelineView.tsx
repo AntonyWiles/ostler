@@ -12,6 +12,7 @@ import {
 } from '@shared/planning/timeline'
 import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
+import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
@@ -107,10 +108,13 @@ export function conflictText(dependencyTitle: string): string {
  */
 export function TimelineView({
   ws,
-  toolbarEnd
+  toolbarEnd,
+  onViewOutput
 }: {
   ws: PlanningWorkspace
   toolbarEnd?: ReactNode
+  /** What the Timeline shows, for Print (P6.1). */
+  onViewOutput?: (output: ViewOutput | null) => void
 }) {
   const people = usePeople()
   const filters = useTaskView(ws.projectId, 'timeline', TIMELINE_VIEW_SPEC)
@@ -131,6 +135,20 @@ export function TimelineView({
     })
 
   const goToday = () => gridRef.current?.scrollToDate(today)
+
+  const outputKey = JSON.stringify({
+    config: {
+      filter: filters.filter,
+      query: filters.query,
+      options: { ...settings, hideDone: !showDone }
+    }
+  })
+  const reportRef = useRef(onViewOutput)
+  reportRef.current = onViewOutput
+  useEffect(() => {
+    reportRef.current?.(JSON.parse(outputKey) as ViewOutput)
+  }, [outputKey])
+  useEffect(() => () => reportRef.current?.(null), [])
   useShortcuts({ 'calendar-today': goToday })
 
   const filtered = applyTaskFilters(

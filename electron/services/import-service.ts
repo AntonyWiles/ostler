@@ -1,0 +1,591 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { v4 as uuidv4 } from 'uuid'
+import type {
+  CsvImportOptions,
+  CsvImportPreview,
+  ImportBatch,
+  ImportFileInfo,
+  ImportRequest,
+  ImportResult,
+  ImportSource,
+  ImportTarget,
+  ImportUndoCheck,
+  ImportUndoResult,
+  PlanningActor,
+  TrelloImportOptions,
+  TrelloImportPreview,
+  UpdateLibraryItemInput,
+  WatchedProject
+} from '@shared/nexus-api'
+import { LIBRARY_MAX_FILE_BYTES } from '@shared/nexus-api'
+import { analyzeCsv, decodeCsv } from '@shared/import/csv-import'
+import {
+  MAX_IMPORT_FILE_BYTES,
+  type ImportKnownRecords,
+  type ImportPlan
+} from '@shared/import/import-plan'
+import {
+  analyzeTrello,
+  isTrelloBoard,
+  readTrelloBoard,
+  type TrelloBoard
+} from '@shared/import/trello-import'
+import {
+  PROJECT_PACKAGE_FORMAT,
+  validateProjectPackage,
+  type ProjectPackage
+} from '@shared/project-package'
+import type { PlanningService } from './planning-service'
+import type { ProjectPackageService } from './project-package-service'
+import { ImportBatchRepository } from './database/import-batch-repository'
+import { PeopleRepository } from './database/people-repository'
+import { PersonMatcher } from './person-matcher'
+
+/** A file main read for an import, kept until it is imported or forgotten. */
+interface LoadedFile {
+  fileName: string
+  kind: ImportSource
+  bytes?: Uint8Array
+  board?: TrelloBoard
+  pkg?: ProjectPackage
+  /** Where a package's `library/` files are. */
+  folder?: string
+  /** A folder was picked: every file it names must be there. */
+  strictFiles?: boolean
+}
+
+export interface ImportServiceDependencies {
+  planning: PlanningService
+  packages: ProjectPackageService
+  /** The registered projects. */
+  getProjects(): WatchedProject[]
+  /** Adds a file to a project's Library (as the Library's own import does); its item id. */
+  addLibraryFile?(projectId: string, filePath: string): Promise<string>
+  updateLibraryItem?(projectId: string, itemId: string, updates: UpdateLibraryItemInput): void
+  /** For the date format's default (month first in the US). */
+  locale(): string
+  now?: () => number
+}
+
+/** At most this many files are held between picking and importing. */
+const MAX_HELD_FILES = 8
+
+/**
+ * Import (P6.1): CSV with column and value mapping, Trello board exports and
+ * Nexus project packages, each checked in full (a dry run) before anything
+ * is written, then written in one transaction through `PlanningService`'s
+ * single write points, so search, activity, reminders and repeats all
+ * happen. Each import is an `import_batches` row its tasks point at, so it
+ * can be undone in one step: its tasks go to the recycle bin, except those
+ * changed since, which are kept unless the person says otherwise.
+ *
+ * A picked file is untrusted: at most 50 MB, never evaluated, control
+ * characters stripped, and its text is data, never instructions.
+ */
+export class ImportService {
+  private readonly files = new Map<string, LoadedFile>()
+  private readonly batches: ImportBatchRepository
+
+  constructor(private readonly deps: ImportServiceDependencies) {
+    this.batches = new ImportBatchRepository(deps.planning.database)
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now()
+  }
+
+  // ─── Reading files ────────────────────────────────────────────────────────
+
+  /** Reads a file the person picked (CSV, a Trello board or a project package). */
+  readFile(filePath: string): ImportFileInfo {
+    const stat = fs.lstatSync(filePath)
+    if (!stat.isFile()) throw new Error('Choose a file')
+    if (stat.size > MAX_IMPORT_FILE_BYTES)
+      throw new Error('That file is larger than 50 MB, the most an import can read')
+    const fileName = path.basename(filePath)
+    const bytes = new Uint8Array(fs.readFileSync(filePath))
+    if (/\.json$/i.test(fileName)) {
+      const json = parseJson(bytes)
+      if (isPackage(json)) {
+        return this.hold({
+          fileName,
+          kind: 'package',
+          pkg: requirePackage(json),
+          folder: path.dirname(filePath),
+          strictFiles: false
+        })
+      }
+      if (isTrelloBoard(json))
+        return this.hold({ fileName, kind: 'trello', board: readTrelloBoard(json) })
+      throw new Error(
+        'This JSON file is neither a Trello board export nor a Nexus project. Choose another file.'
+      )
+    }
+    if (bytes.byteLength === 0) throw new Error(`${fileName} is empty`)
+    return this.hold({ fileName, kind: 'csv', bytes })
+  }
+
+  /** Reads a project export's folder (`<project>.nexus-project/`). */
+  readFolder(folderPath: string): ImportFileInfo {
+    const stat = fs.lstatSync(folderPath)
+    if (!stat.isDirectory()) throw new Error('Choose a project export folder')
+    const packagePath = path.join(folderPath, 'project.json')
+    if (!fs.existsSync(packagePath))
+      throw new Error('That folder has no project.json. Choose a folder exported from Nexus.')
+    const packageStat = fs.lstatSync(packagePath)
+    if (!packageStat.isFile() || packageStat.size > MAX_IMPORT_FILE_BYTES)
+      throw new Error('project.json is not a file Nexus can read')
+    const json = parseJson(new Uint8Array(fs.readFileSync(packagePath)))
+    if (!isPackage(json)) throw new Error('project.json is not a Nexus project')
+    const pkg = requirePackage(json)
+    this.libraryFiles(pkg, folderPath, true)
+    return this.hold({
+      fileName: path.basename(folderPath),
+      kind: 'package',
+      pkg,
+      folder: folderPath,
+      strictFiles: true
+    })
+  }
+
+  /** Forgets a held file (the dialog closed). */
+  forgetFile(fileId: string): void {
+    this.files.delete(fileId)
+  }
+
+  private hold(file: LoadedFile): ImportFileInfo {
+    const fileId = uuidv4()
+    this.files.set(fileId, file)
+    while (this.files.size > MAX_HELD_FILES) this.files.delete(this.files.keys().next().value!)
+    const info: ImportFileInfo = {
+      fileId,
+      fileName: file.fileName,
+      kind: file.kind,
+      sizeBytes: file.bytes?.byteLength ?? 0
+    }
+    if (file.pkg) {
+      info.packageSummary = {
+        name: file.pkg.project.name,
+        milestoneCount: file.pkg.milestones.length,
+        taskCount: file.pkg.tasks.length,
+        fileCount: this.libraryFiles(file.pkg, file.folder ?? null, false).found.length,
+        isTemplate: file.pkg.template !== null
+      }
+    }
+    return info
+  }
+
+  private held(fileId: string, kind: ImportSource): LoadedFile {
+    const file = typeof fileId === 'string' ? this.files.get(fileId) : undefined
+    if (!file) throw new Error('That file is no longer open. Choose it again.')
+    if (file.kind !== kind) throw new Error(`That file is not a ${kind} file`)
+    return file
+  }
+
+  /**
+   * The package's documents and images, found beside it. Every file must be
+   * a plain file inside `library/` and no bigger than the Library takes;
+   * when `strict`, a missing one refuses the whole import.
+   */
+  private libraryFiles(
+    pkg: ProjectPackage,
+    folder: string | null,
+    strict: boolean
+  ): { found: { index: number; filePath: string }[]; missing: string[] } {
+    const found: { index: number; filePath: string }[] = []
+    const missing: string[] = []
+    const root = folder ? path.resolve(folder, 'library') : null
+    pkg.library.forEach((item, index) => {
+      if (!item.file) return
+      const filePath = root ? path.resolve(folder!, item.file) : null
+      const usable =
+        filePath !== null &&
+        root !== null &&
+        filePath.startsWith(root + path.sep) &&
+        fs.existsSync(filePath) &&
+        fs.lstatSync(filePath).isFile()
+      if (!usable) {
+        if (strict) throw new Error(`library[${index}].file '${item.file}' is not in the folder`)
+        missing.push(item.title)
+        return
+      }
+      if (fs.statSync(filePath).size > LIBRARY_MAX_FILE_BYTES)
+        throw new Error(`${item.file} is larger than the Library takes (25 MB)`)
+      found.push({ index, filePath })
+    })
+    return { found, missing }
+  }
+
+  // ─── Dry runs ─────────────────────────────────────────────────────────────
+
+  private known(projectId: string | null): ImportKnownRecords {
+    const people = new PeopleRepository(this.deps.planning.database)
+      .list(true)
+      .map((person) => person.name)
+    if (!projectId) return { milestones: [], people }
+    this.requireProject(projectId)
+    return {
+      milestones: this.deps.planning.listMilestones(projectId).map((milestone) => milestone.name),
+      people
+    }
+  }
+
+  previewCsv(
+    fileId: string,
+    options: CsvImportOptions = {},
+    projectId: string | null = null
+  ): CsvImportPreview {
+    return this.analyzeCsvFile(fileId, options, projectId).preview
+  }
+
+  private analyzeCsvFile(fileId: string, options: CsvImportOptions, projectId: string | null) {
+    const file = this.held(fileId, 'csv')
+    const decoded = decodeCsv(file.bytes!, options?.encoding)
+    return analyzeCsv(decoded, options ?? {}, this.known(projectId), this.deps.locale())
+  }
+
+  previewTrello(
+    fileId: string,
+    options: TrelloImportOptions = {},
+    projectId: string | null = null
+  ): TrelloImportPreview {
+    const file = this.held(fileId, 'trello')
+    return analyzeTrello(file.board!, options ?? {}, this.known(projectId)).preview
+  }
+
+  // ─── Importing ────────────────────────────────────────────────────────────
+
+  /** Runs an import the dialog prepared, into a project or a new one. */
+  async runImport(
+    fileId: string,
+    request: ImportRequest,
+    target: ImportTarget,
+    actor: PlanningActor = this.deps.planning.humanActor()
+  ): Promise<ImportResult> {
+    const kind = request?.kind
+    if (kind === 'package')
+      return this.importPackage(fileId, target?.kind === 'new' ? target.name : undefined)
+    const projectId = target?.kind === 'project' ? target.projectId : null
+    let plan: ImportPlan
+    let name: string
+    const file = this.held(fileId, kind)
+    if (kind === 'csv') {
+      plan = this.analyzeCsvFile(fileId, request.options ?? {}, projectId).plan
+      name = file.fileName.replace(/\.[^.]+$/, '')
+    } else if (kind === 'trello') {
+      plan = analyzeTrello(file.board!, request.options ?? {}, this.known(projectId)).plan
+      name = file.board!.name
+    } else {
+      throw new Error('Unknown import')
+    }
+    const result =
+      target?.kind === 'project'
+        ? this.importPlan(target.projectId, plan, kind, file.fileName, actor)
+        : await this.importPlanIntoNewProject(
+            target?.name?.trim() || name,
+            plan,
+            kind,
+            file.fileName,
+            actor
+          )
+    this.files.delete(fileId)
+    return result
+  }
+
+  /**
+   * CSV text from the automation API, with the same dry run and the same
+   * writer as the app. `dryRun` returns the preview and writes nothing.
+   */
+  importCsvText(
+    projectId: string,
+    text: string,
+    options: CsvImportOptions,
+    fileName: string,
+    dryRun: boolean,
+    actor: PlanningActor
+  ): CsvImportPreview | ImportResult {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('Send the CSV text as csv')
+    if (Buffer.byteLength(text, 'utf8') > MAX_IMPORT_FILE_BYTES)
+      throw new Error('The CSV is larger than 50 MB, the most an import can read')
+    const analysis = analyzeCsv(
+      { text: text.replace(/^\ufeff/, ''), encoding: 'utf-8' },
+      options,
+      this.known(projectId),
+      this.deps.locale()
+    )
+    if (dryRun) return analysis.preview
+    return this.importPlan(projectId, analysis.plan, 'csv', fileName, actor)
+  }
+
+  /** Into an existing project, in one transaction: all of it or none of it. */
+  importPlan(
+    projectId: string,
+    plan: ImportPlan,
+    source: ImportSource,
+    fileName: string,
+    actor: PlanningActor
+  ): ImportResult {
+    const project = this.requireProject(projectId)
+    if (plan.tasks.length === 0) throw new Error('There is nothing to import: no row has a title')
+    const batchId = uuidv4()
+    this.deps.planning.runInTransaction(() =>
+      this.writePlan(projectId, plan, { id: batchId, source, fileName }, actor)
+    )
+    return this.result(batchId, project.name, plan.skipped, [])
+  }
+
+  private async importPlanIntoNewProject(
+    name: string,
+    plan: ImportPlan,
+    source: ImportSource,
+    fileName: string,
+    actor: PlanningActor
+  ): Promise<ImportResult> {
+    if (plan.tasks.length === 0) throw new Error('There is nothing to import: no row has a title')
+    const batchId = uuidv4()
+    const created = await this.deps.packages.createProjectWithRecords(
+      { name: name.slice(0, 80), color: '', notes: '', tags: [], folder: null },
+      'points',
+      (projectId) => this.writePlan(projectId, plan, { id: batchId, source, fileName }, actor)
+    )
+    return this.result(batchId, created.project.name, plan.skipped, [])
+  }
+
+  /** A package or an export folder lands as a new project, with its Library files. */
+  private async importPackage(fileId: string, name?: string): Promise<ImportResult> {
+    const file = this.held(fileId, 'package')
+    const pkg = file.pkg!
+    const files = this.libraryFiles(pkg, file.folder ?? null, file.strictFiles === true)
+    const batchId = uuidv4()
+    const created = await this.deps.packages.createProjectFromPackage(pkg, {
+      name: name?.trim() || undefined,
+      importBatch: { id: batchId, source: 'package', fileName: file.fileName }
+    })
+    const projectId = created.project.id
+    const warnings = files.missing.map((title) => `${title}: its file was not beside the package`)
+    for (const { index, filePath } of files.found) {
+      const item = pkg.library[index]
+      try {
+        if (!this.deps.addLibraryFile) throw new Error('The Library is not available')
+        const itemId = await this.deps.addLibraryFile(projectId, filePath)
+        this.deps.updateLibraryItem?.(projectId, itemId, {
+          title: item.title,
+          summary: item.summary,
+          tags: item.tags,
+          ...(item.aiAccess ? { aiAccess: item.aiAccess } : {})
+        })
+      } catch (error) {
+        warnings.push(`${item.title}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    this.files.delete(fileId)
+    return this.result(batchId, created.project.name, 0, warnings)
+  }
+
+  /** Writes the batch and its tasks; returns the people it created. Call inside a transaction. */
+  private writePlan(
+    projectId: string,
+    plan: ImportPlan,
+    batch: { id: string; source: ImportSource; fileName: string },
+    actor: PlanningActor
+  ): string[] {
+    const planning = this.deps.planning
+    this.batches.insert({
+      id: batch.id,
+      projectId,
+      source: batch.source,
+      fileName: batch.fileName.slice(0, 260),
+      createdAt: this.now(),
+      itemCount: 0,
+      undoneAt: null
+    })
+    const people = new PersonMatcher(planning.database, true)
+    for (const name of plan.people) people.resolve(name)
+    const milestones = new Map(
+      planning
+        .listMilestones(projectId)
+        .map((milestone) => [milestone.name.toLowerCase(), milestone.id])
+    )
+    const milestoneId = (name: string) => {
+      const key = name.toLowerCase()
+      if (!milestones.has(key))
+        milestones.set(key, planning.createMilestone(projectId, { name }).id)
+      return milestones.get(key)!
+    }
+    for (const task of plan.tasks) {
+      const item = planning.createWorkItem(
+        projectId,
+        {
+          title: task.title,
+          description: task.description,
+          status: task.status,
+          priority: task.priority,
+          labels: task.labels,
+          acceptanceCriteria: task.checklist.map((entry) => entry.text),
+          targetDate: task.dueDate,
+          startDate: task.startDate,
+          assigneeId: task.assigneeName ? people.resolve(task.assigneeName) : null,
+          estimate: task.estimate,
+          milestoneId: task.milestoneName ? milestoneId(task.milestoneName) : null
+        },
+        actor,
+        'imported',
+        batch.id
+      )
+      for (const entry of task.checklist) {
+        if (entry.checked) planning.setChecklistItemChecked(item.id, entry.text, true, actor)
+      }
+    }
+    // A label's colour comes across only where the project has none for it yet.
+    const coloured = new Set(
+      planning
+        .listProjectLabels(projectId)
+        .filter((label) => label.hasColor)
+        .map((label) => label.name)
+    )
+    for (const label of plan.labelColors) {
+      if (!coloured.has(label.name)) planning.setLabelColor(projectId, label.name, label.color)
+    }
+    this.batches.finish(batch.id, plan.tasks.length, this.now())
+    return people.created
+  }
+
+  private result(
+    batchId: string,
+    projectName: string,
+    skipped: number,
+    warnings: string[]
+  ): ImportResult {
+    const batch = this.batches.get(batchId)!
+    return { batch, projectId: batch.projectId, projectName, skipped, warnings }
+  }
+
+  // ─── History and undo ─────────────────────────────────────────────────────
+
+  /** Every import into a registered project, newest first. */
+  listBatches(): ImportBatch[] {
+    return this.batches.list(this.deps.getProjects().map((project) => project.id))
+  }
+
+  private requireBatch(batchId: string): ImportBatch {
+    const batch = typeof batchId === 'string' ? this.batches.get(batchId) : null
+    if (!batch) throw new Error('Import not found')
+    this.requireProject(batch.projectId)
+    return batch
+  }
+
+  /** What "Undo import" would do: the tasks still there, and those changed since. */
+  checkUndo(batchId: string): ImportUndoCheck {
+    const batch = this.requireBatch(batchId)
+    const db = this.deps.planning.database
+    const tasks = db
+      .prepare(
+        `SELECT item.id, item.title, item.linked_harness_task_id,
+           (item.updated_at > @at
+             OR EXISTS (SELECT 1 FROM planning_field_changes change
+                        WHERE change.work_item_id = item.id AND change.at > @at
+                          AND change.field NOT IN ('deleted', 'restored'))
+             OR EXISTS (SELECT 1 FROM planning_status_history history
+                        WHERE history.work_item_id = item.id AND history.at > @at)
+             OR EXISTS (SELECT 1 FROM planning_comments comment
+                        WHERE comment.work_item_id = item.id AND comment.created_at > @at)
+           ) AS changed
+         FROM planning_work_items item
+         WHERE item.import_batch_id = @batch AND item.deleted_at IS NULL
+         ORDER BY item.created_at, item.rowid`
+      )
+      .all({ at: batch.createdAt, batch: batch.id }) as {
+      id: string
+      title: string
+      linked_harness_task_id: string | null
+      changed: number
+    }[]
+    return {
+      batch,
+      taskCount: tasks.length,
+      // Work an agent is linked to cannot go to the bin; it counts as changed.
+      changed: tasks
+        .filter((task) => task.changed || task.linked_harness_task_id)
+        .map(({ id, title }) => ({ id, title }))
+    }
+  }
+
+  /**
+   * "Undo import": the batch's tasks go to the recycle bin, in one
+   * transaction. Tasks changed since the import stay unless `includeChanged`.
+   */
+  undo(batchId: string, includeChanged: boolean, actor: PlanningActor): ImportUndoResult {
+    const check = this.checkUndo(batchId)
+    if (check.batch.undoneAt !== null) throw new Error('This import was already undone')
+    const db = this.deps.planning.database
+    const changed = new Set(check.changed.map((task) => task.id))
+    const ids = (
+      db
+        .prepare(
+          `SELECT id, linked_harness_task_id FROM planning_work_items
+           WHERE import_batch_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`
+        )
+        .all(batchId) as { id: string; linked_harness_task_id: string | null }[]
+    ).filter((task) => !task.linked_harness_task_id && (includeChanged || !changed.has(task.id)))
+    const movedIds = ids.map((task) => task.id)
+    this.deps.planning.runInTransaction(() => {
+      for (const id of movedIds) this.deps.planning.moveWorkItemToBin(id, actor)
+      this.batches.setUndoneAt(batchId, this.now())
+    })
+    const moved = new Set(movedIds)
+    return {
+      batch: this.batches.get(batchId)!,
+      movedIds,
+      kept: check.changed.filter((task) => !moved.has(task.id))
+    }
+  }
+
+  /** Undoes "Undo import": the tasks it moved come back from the recycle bin. */
+  restore(batchId: string, taskIds: string[], actor: PlanningActor): ImportBatch {
+    this.requireBatch(batchId)
+    if (!Array.isArray(taskIds)) throw new Error('taskIds must be a list')
+    const db = this.deps.planning.database
+    const ours = new Set(
+      (
+        db.prepare('SELECT id FROM planning_work_items WHERE import_batch_id = ?').all(batchId) as {
+          id: string
+        }[]
+      ).map((row) => row.id)
+    )
+    this.deps.planning.runInTransaction(() => {
+      for (const id of taskIds) if (ours.has(id)) this.deps.planning.restoreWorkItem(id, actor)
+      this.batches.setUndoneAt(batchId, null)
+    })
+    return this.batches.get(batchId)!
+  }
+
+  private requireProject(projectId: string): WatchedProject {
+    const project = this.deps.getProjects().find((entry) => entry.id === projectId)
+    if (!project) throw new Error('Project not found')
+    return project
+  }
+}
+
+function parseJson(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder('utf-8').decode(bytes).replace(/^\ufeff/, '')) as unknown
+  } catch {
+    throw new Error('The file is not valid JSON')
+  }
+}
+
+function isPackage(json: unknown): boolean {
+  return (
+    !!json &&
+    typeof json === 'object' &&
+    (json as Record<string, unknown>).format === PROJECT_PACKAGE_FORMAT
+  )
+}
+
+/** Checks a package in full before anything is written. */
+function requirePackage(json: unknown): ProjectPackage {
+  const checked = validateProjectPackage(json)
+  if (!checked.ok) throw new Error(`This project file can't be imported: ${checked.error}`)
+  return checked.value
+}

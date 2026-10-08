@@ -1,0 +1,518 @@
+import Papa from 'papaparse'
+import type {
+  CsvColumnMap,
+  CsvDateFormat,
+  CsvDelimiter,
+  CsvEncoding,
+  CsvField,
+  CsvImportOptions,
+  CsvImportPreview,
+  CsvValueMapping,
+  ImportPreviewRow,
+  ImportRowIssue,
+  PlanningPriority,
+  PlanningWorkItemStatus
+} from '../nexus-api'
+import { isIsoDate } from '../dates'
+import {
+  cleanImportedText,
+  clip,
+  guessPriority,
+  guessStatus,
+  LIMITS,
+  MAX_IMPORT_ROWS,
+  PREVIEW_ROWS,
+  previewTotals,
+  type ImportChecklistItem,
+  type ImportKnownRecords,
+  type ImportPlan,
+  type ImportTaskDraft
+} from './import-plan'
+
+/**
+ * CSV import (P6.1): decoding, delimiter detection, parsing (papaparse),
+ * column and value guessing, date reading, and the dry run that turns rows
+ * into task drafts with their problems. Pure, so main, the automation API
+ * and the tests share it.
+ */
+
+export const CSV_FIELDS: readonly CsvField[] = [
+  'title',
+  'description',
+  'status',
+  'priority',
+  'assignee',
+  'labels',
+  'start',
+  'due',
+  'estimate',
+  'milestone',
+  'checklist'
+]
+
+export const CSV_FIELD_LABELS: Record<CsvField, string> = {
+  title: 'Title',
+  description: 'Description',
+  status: 'Status',
+  priority: 'Priority',
+  assignee: 'Assignee',
+  labels: 'Labels',
+  start: 'Start',
+  due: 'Due',
+  estimate: 'Estimate',
+  milestone: 'Milestone',
+  checklist: 'Checklist'
+}
+
+export const CSV_DELIMITERS: readonly CsvDelimiter[] = [',', ';', '\t']
+
+// ─── Decoding ────────────────────────────────────────────────────────────────
+
+const UTF8_BOM = [0xef, 0xbb, 0xbf]
+
+function hasUtf8Bom(bytes: Uint8Array): boolean {
+  return UTF8_BOM.every((byte, index) => bytes[index] === byte)
+}
+
+/**
+ * The file's text. UTF-8, with or without a BOM, when it decodes as UTF-8;
+ * otherwise Windows-1252, which is what Excel writes by default. `encoding`
+ * overrides the guess.
+ */
+export function decodeCsv(
+  bytes: Uint8Array,
+  encoding?: CsvEncoding
+): { text: string; encoding: CsvEncoding } {
+  const bom = hasUtf8Bom(bytes)
+  const body = bom ? bytes.subarray(3) : bytes
+  let chosen: CsvEncoding = encoding ?? 'utf-8'
+  if (!encoding && !bom) {
+    try {
+      new TextDecoder('utf-8', { fatal: true }).decode(body)
+    } catch {
+      chosen = 'windows-1252'
+    }
+  }
+  const text = new TextDecoder(chosen).decode(body)
+  return { text: text.replace(/^\ufeff/, ''), encoding: chosen }
+}
+
+/** Comma, semicolon or tab: whichever splits the first lines most evenly. */
+export function detectDelimiter(text: string): CsvDelimiter {
+  const sample = text.slice(0, 64 * 1024)
+  let best: CsvDelimiter = ','
+  let bestScore = 0
+  for (const delimiter of CSV_DELIMITERS) {
+    const rows = Papa.parse<string[]>(sample, {
+      delimiter,
+      preview: 20,
+      skipEmptyLines: 'greedy'
+    }).data
+    const width = rows[0]?.length ?? 0
+    if (width < 2) continue
+    // Most rows as wide as the header wins; then the most columns.
+    const score = rows.filter((row) => row.length === width).length * 1000 + width
+    if (score > bestScore) {
+      best = delimiter
+      bestScore = score
+    }
+  }
+  return best
+}
+
+/** The rows of the file, the header first; blank lines are left out. */
+export function parseCsv(text: string, delimiter: CsvDelimiter): string[][] {
+  const parsed = Papa.parse<string[]>(text, { delimiter, skipEmptyLines: 'greedy' })
+  return parsed.data
+}
+
+// ─── Guessing columns ───────────────────────────────────────────────────────
+
+/**
+ * Header names other tools write, normalised (lower case, letters and
+ * digits only): Jira (Summary, Status, Priority, Assignee, Labels, Due Date,
+ * Story Points), Asana (Name, Section/Column, Assignee, Due Date, Notes,
+ * Tags) and Trello CSV (Card Name, List Name, Labels, Due Date).
+ */
+const HEADER_NAMES: Record<CsvField, string[]> = {
+  title: ['title', 'name', 'summary', 'task', 'taskname', 'cardname', 'subject', 'issue'],
+  description: ['description', 'notes', 'details', 'body', 'carddescription', 'note'],
+  status: [
+    'status',
+    'state',
+    'sectioncolumn',
+    'section',
+    'column',
+    'listname',
+    'list',
+    'stage',
+    'progress'
+  ],
+  priority: ['priority', 'importance', 'urgency'],
+  assignee: ['assignee', 'assignedto', 'owner', 'responsible', 'members', 'member', 'assigned'],
+  labels: ['labels', 'label', 'tags', 'tag', 'categories', 'category'],
+  start: ['start', 'startdate', 'starton', 'startson', 'begin'],
+  due: ['due', 'duedate', 'dueon', 'deadline', 'enddate'],
+  estimate: [
+    'estimate',
+    'estimatepoints',
+    'estimatehours',
+    'storypoints',
+    'points',
+    'storypointestimate',
+    'estimatedhours',
+    'hours',
+    'originalestimate',
+    'effort'
+  ],
+  milestone: ['milestone', 'sprint', 'fixversion', 'fixversions', 'epic', 'epiclink', 'phase'],
+  checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items']
+}
+
+function normaliseHeader(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
+export function emptyColumnMap(): CsvColumnMap {
+  return Object.fromEntries(CSV_FIELDS.map((field) => [field, null])) as CsvColumnMap
+}
+
+/** Each field's column, guessed from the headers; each column used once. */
+export function guessColumns(headers: string[]): CsvColumnMap {
+  const map = emptyColumnMap()
+  const used = new Set<number>()
+  const names = headers.map(normaliseHeader)
+  for (const field of CSV_FIELDS) {
+    for (const candidate of HEADER_NAMES[field]) {
+      const index = names.findIndex((name, i) => !used.has(i) && name === candidate)
+      if (index >= 0) {
+        map[field] = index
+        used.add(index)
+        break
+      }
+    }
+  }
+  return map
+}
+
+// ─── Dates ──────────────────────────────────────────────────────────────────
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+const ISO_LIKE = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/
+const DAY_MONTH_YEAR =
+  /^(\d{1,2}|[a-z]{3,9})[-/. ](\d{1,2}|[a-z]{3,9})[-/. ,]+(\d{4}|\d{2})(?:[T\s,].*)?$/i
+
+function monthNumber(word: string): number | null {
+  const index = MONTHS.indexOf(word.slice(0, 3).toLowerCase())
+  return index >= 0 ? index + 1 : null
+}
+
+function isoFrom(year: number, month: number, day: number): string | null {
+  const value = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return isIsoDate(value) ? value : null
+}
+
+/**
+ * A date as `YYYY-MM-DD`, or null when it is not one. `2026-10-20` is read
+ * whatever the format; `20/10/2026` and `10/20/2026` follow it; a month
+ * written as a word (`20/Oct/26`, Jira's) is read either way. A time after
+ * the date is ignored.
+ */
+export function parseImportDate(value: string, format: CsvDateFormat): string | null {
+  const text = value.trim()
+  if (!text) return null
+  const iso = ISO_LIKE.exec(text)
+  if (iso) return isoFrom(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+  const parts = DAY_MONTH_YEAR.exec(text)
+  if (!parts) return null
+  const [, first, second, yearText] = parts
+  const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText)
+  const firstMonth = /^\d+$/.test(first) ? null : monthNumber(first)
+  const secondMonth = /^\d+$/.test(second) ? null : monthNumber(second)
+  if (firstMonth && /^\d+$/.test(second)) return isoFrom(year, firstMonth, Number(second))
+  if (secondMonth && /^\d+$/.test(first)) return isoFrom(year, secondMonth, Number(first))
+  if (!/^\d+$/.test(first) || !/^\d+$/.test(second)) return null
+  if (format === 'iso') return null
+  return format === 'dmy'
+    ? isoFrom(year, Number(second), Number(first))
+    : isoFrom(year, Number(first), Number(second))
+}
+
+/** Month first for these locales; day first for the rest of the world. */
+const MONTH_FIRST_LOCALES = /^(en-us|en-ph|en-um|en-as|en-gu|en-mp|en-pr|en-vi|es-us|fil)/i
+
+/**
+ * The format the dates in a file are written in: ISO when they all are,
+ * day first when a first number is over 12, month first when a second one
+ * is, and otherwise the locale's way.
+ */
+export function guessDateFormat(values: string[], locale: string): CsvDateFormat {
+  const written = values.map((value) => value.trim()).filter(Boolean)
+  if (written.length > 0 && written.every((value) => ISO_LIKE.test(value))) return 'iso'
+  for (const value of written) {
+    const parts = DAY_MONTH_YEAR.exec(value)
+    if (!parts || !/^\d+$/.test(parts[1]) || !/^\d+$/.test(parts[2])) continue
+    if (Number(parts[1]) > 12) return 'dmy'
+    if (Number(parts[2]) > 12) return 'mdy'
+  }
+  return MONTH_FIRST_LOCALES.test(locale) ? 'mdy' : 'dmy'
+}
+
+// ─── The dry run ────────────────────────────────────────────────────────────
+
+export interface CsvFileText {
+  text: string
+  encoding: CsvEncoding
+}
+
+export interface CsvImportAnalysis {
+  preview: CsvImportPreview
+  plan: ImportPlan
+}
+
+function splitList(value: string, separators: RegExp): string[] {
+  return value
+    .split(separators)
+    .map((part) => part.trim())
+    .filter(Boolean)
+}
+
+function parseEstimate(value: string): number | null | 'invalid' {
+  const text = value.trim().replace(/\s*(pts?|points?|h|hrs?|hours?)$/i, '')
+  if (!text) return null
+  const number = Number(text.replace(',', '.'))
+  return Number.isFinite(number) ? number : 'invalid'
+}
+
+/** Distinct values of one column, trimmed, most used first. */
+function distinctValues(
+  rows: string[][],
+  column: number | null
+): { value: string; count: number }[] {
+  if (column === null) return []
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const value = cleanImportedText(row[column] ?? '').trim()
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+}
+
+function mapValues<T extends string>(
+  values: { value: string; count: number }[],
+  chosen: Record<string, T> | undefined,
+  guess: (value: string) => T,
+  allowed: readonly T[]
+): CsvValueMapping<T>[] {
+  return values.map(({ value, count }) => {
+    const pick = chosen?.[value]
+    return { value, count, mapped: pick && allowed.includes(pick) ? pick : guess(value) }
+  })
+}
+
+const STATUSES: readonly PlanningWorkItemStatus[] = [
+  'backlog',
+  'ready',
+  'active',
+  'blocked',
+  'review',
+  'done'
+]
+const PRIORITIES: readonly PlanningPriority[] = ['low', 'medium', 'high', 'critical']
+
+/**
+ * Reads the whole file against the options and returns the preview (the
+ * first 50 rows, every row's problems counted) and the plan the import will
+ * write. Rows with an error are left out of the plan; warnings say what was
+ * dropped or shortened.
+ */
+export function analyzeCsv(
+  file: CsvFileText,
+  options: CsvImportOptions,
+  known: ImportKnownRecords,
+  locale: string
+): CsvImportAnalysis {
+  const delimiter =
+    options.delimiter && CSV_DELIMITERS.includes(options.delimiter)
+      ? options.delimiter
+      : detectDelimiter(file.text)
+  const table = parseCsv(cleanImportedText(file.text), delimiter)
+  if (table.length === 0) throw new Error('The file is empty')
+  const headers = table[0].map((header, index) => header.trim() || `Column ${index + 1}`)
+  const body = table.slice(1)
+  if (body.length > MAX_IMPORT_ROWS)
+    throw new Error(
+      `The file has ${body.length.toLocaleString('en')} rows; an import may hold at most ${MAX_IMPORT_ROWS.toLocaleString('en')}`
+    )
+
+  const guessed = guessColumns(headers)
+  const columns = emptyColumnMap()
+  for (const field of CSV_FIELDS) {
+    const chosen = options.columns?.[field]
+    columns[field] =
+      chosen === undefined
+        ? guessed[field]
+        : chosen !== null && Number.isInteger(chosen) && chosen >= 0 && chosen < headers.length
+          ? chosen
+          : null
+  }
+
+  const dateValues = [columns.start, columns.due].flatMap((column) =>
+    column === null ? [] : body.slice(0, 500).map((row) => row[column] ?? '')
+  )
+  const dateFormat = options.dateFormat ?? guessDateFormat(dateValues, locale)
+  const statuses = mapValues(
+    distinctValues(body, columns.status),
+    options.statusMap,
+    guessStatus,
+    STATUSES
+  )
+  const priorities = mapValues(
+    distinctValues(body, columns.priority),
+    options.priorityMap,
+    guessPriority,
+    PRIORITIES
+  )
+  const statusOf = new Map(statuses.map((entry) => [entry.value, entry.mapped]))
+  const priorityOf = new Map(priorities.map((entry) => [entry.value, entry.mapped]))
+
+  // Jira repeats a column per label: every column named like the mapped one counts.
+  const labelColumns =
+    columns.labels === null
+      ? []
+      : headers.flatMap((header, index) =>
+          normaliseHeader(header) === normaliseHeader(headers[columns.labels!]) ? [index] : []
+        )
+
+  const rows: ImportPreviewRow[] = []
+  const tasks: ImportTaskDraft[] = []
+  body.forEach((raw, index) => {
+    const line = index + 2
+    const cell = (field: CsvField) => {
+      const column = columns[field]
+      return column === null ? '' : (raw[column] ?? '')
+    }
+    const errors: ImportRowIssue[] = []
+    const warnings: ImportRowIssue[] = []
+    const warn = (field: CsvField | null, message: string) => warnings.push({ field, message })
+
+    let title = cell('title').replace(/\s+/g, ' ').trim()
+    if (columns.title === null) errors.push({ field: 'title', message: 'No column is the title' })
+    else if (!title) errors.push({ field: 'title', message: 'The title is empty' })
+    let cut: boolean
+    ;[title, cut] = clip(title, LIMITS.title)
+    if (cut) warn('title', `The title is cut to ${LIMITS.title} characters`)
+
+    let description = cell('description').trim()
+    ;[description, cut] = clip(description, LIMITS.description)
+    if (cut) warn('description', `The description is cut to ${LIMITS.description} characters`)
+
+    const statusText = cell('status').trim()
+    const priorityText = cell('priority').trim()
+
+    let labels = [
+      ...new Set(
+        labelColumns
+          .flatMap((column) => splitList(raw[column] ?? '', /[;,]/))
+          .map((label) => {
+            const [text, longer] = clip(label, LIMITS.label)
+            if (longer) warn('labels', `A label is cut to ${LIMITS.label} characters`)
+            return text
+          })
+      )
+    ]
+    if (labels.length > LIMITS.labels) {
+      warn('labels', `Only the first ${LIMITS.labels} of ${labels.length} labels are kept`)
+      labels = labels.slice(0, LIMITS.labels)
+    }
+
+    const date = (field: 'start' | 'due') => {
+      const text = cell(field).trim()
+      if (!text) return null
+      const parsed = parseImportDate(text, dateFormat)
+      if (!parsed) warn(field, `“${text}” is not a date in the chosen format, so it is left empty`)
+      return parsed
+    }
+    let startDate = date('start')
+    const dueDate = date('due')
+    if (startDate && dueDate && startDate > dueDate) {
+      warn('start', 'The start is after the due date, so it is left empty')
+      startDate = null
+    }
+
+    let estimate: number | null = null
+    const estimateValue = parseEstimate(cell('estimate'))
+    if (estimateValue === 'invalid')
+      warn('estimate', `“${cell('estimate').trim()}” is not a number, so it is left empty`)
+    else if (estimateValue !== null && (estimateValue < 0 || estimateValue > LIMITS.estimate))
+      warn('estimate', `The estimate must be from 0 to ${LIMITS.estimate}, so it is left empty`)
+    else estimate = estimateValue
+
+    let assigneeName: string | null = cell('assignee').trim() || null
+    if (assigneeName && /[;,]/.test(assigneeName)) {
+      const [first] = splitList(assigneeName, /[;,]/)
+      warn('assignee', `A task has one assignee, so only ${first} is assigned`)
+      assigneeName = first ?? null
+    }
+    if (assigneeName) [assigneeName] = clip(assigneeName, LIMITS.name)
+
+    let milestoneName: string | null = cell('milestone').trim() || null
+    if (milestoneName) [milestoneName] = clip(milestoneName, LIMITS.milestone)
+
+    const checklist: ImportChecklistItem[] = []
+    for (const entry of splitList(cell('checklist'), /\n|;/)) {
+      const ticked = /^\[[xX✓]\]\s*/.test(entry)
+      const [text] = clip(entry.replace(/^\[[ xX✓]?\]\s*/, '').trim(), LIMITS.checklistItem)
+      if (text && !checklist.some((item) => item.text === text))
+        checklist.push({ text, checked: ticked })
+    }
+    if (checklist.length > LIMITS.checklist) {
+      warn('checklist', `Only the first ${LIMITS.checklist} checklist items are kept`)
+      checklist.length = LIMITS.checklist
+    }
+
+    const cells: ImportPreviewRow['cells'] = {}
+    for (const field of CSV_FIELDS) if (columns[field] !== null) cells[field] = cell(field)
+    // Every row counts towards the totals; the preview shows the first 50.
+    rows.push({ line, title, cells, errors, warnings })
+    if (errors.length > 0) return
+    tasks.push({
+      line,
+      title,
+      description,
+      status: statusText ? (statusOf.get(statusText) ?? 'backlog') : 'backlog',
+      priority: priorityText ? (priorityOf.get(priorityText) ?? 'medium') : 'medium',
+      labels,
+      checklist,
+      assigneeName,
+      startDate,
+      dueDate,
+      estimate,
+      milestoneName
+    })
+  })
+
+  const plan: ImportPlan = {
+    tasks,
+    labelColors: [],
+    people: [],
+    skipped: body.length - tasks.length
+  }
+  return {
+    plan,
+    preview: {
+      ...previewTotals(rows, plan, known),
+      encoding: file.encoding,
+      delimiter,
+      dateFormat,
+      headers,
+      columns,
+      statuses,
+      priorities,
+      rows: rows.slice(0, PREVIEW_ROWS)
+    }
+  }
+}
