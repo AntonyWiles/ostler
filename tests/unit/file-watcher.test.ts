@@ -45,7 +45,8 @@ describe('file-watcher.ts', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null
+      lastActivity: null,
+      harnessToken: 'token'
     }
     service = new FileWatcherService()
   })

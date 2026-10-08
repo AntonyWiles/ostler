@@ -130,6 +130,8 @@ test('offers model presets and saves the selected model', async () => {
 })
 
 test('creates and moves persistent work from the Planning workspace', async () => {
+  // One long end-to-end flow (create, board, drawer, queue, session, milestones).
+  test.setTimeout(60_000)
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-planning-project-'))
   const project: WatchedProject = {
     id: 'e2e-planning-project',
@@ -146,30 +148,31 @@ test('creates and moves persistent work from the Planning workspace', async () =
   }
   await launchApp(project)
 
-  await window.getByRole('button', { name: 'Plan work' }).click()
-  await expect(window.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible()
-  await expect(window.getByLabel('Project')).toHaveValue('e2e-planning-project')
+  // Planning is the home screen, so there is no "Plan work" step. Its "Planning" page
+  // heading was removed in 8325209; the command bar now identifies the view.
+  await expect(window.getByRole('region', { name: 'Planning actions' })).toBeVisible()
+  await expect(window.getByLabel('Project', { exact: true })).toHaveValue('e2e-planning-project')
   await expect(window.getByRole('region', { name: 'Today coordinator view' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Needs a decision' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Project brief' })).toBeVisible()
 
-  await window.getByRole('button', { name: 'New goal' }).click()
+  await window.getByRole('button', { name: '+ Goal' }).click()
   let dialog = window.getByRole('dialog', { name: 'New goal' })
   await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
   await dialog.getByLabel('Outcome').fill('Project work is visible and organized')
   await dialog.getByRole('button', { name: 'Create' }).click()
   await expect(dialog).not.toBeVisible()
 
-  await window.getByRole('button', { name: 'Break down with AI' }).click()
+  await window.getByRole('button', { name: 'Break down with AI…' }).click()
   await expect(window.getByRole('alert')).toContainText('API key is not configured')
 
-  await window.getByRole('button', { name: 'New milestone' }).click()
+  await window.getByRole('button', { name: '+ Milestone' }).click()
   dialog = window.getByRole('dialog', { name: 'New milestone' })
   await dialog.getByLabel('Milestone name').fill('First usable board')
   await dialog.getByLabel('Goal').selectOption({ label: 'Ship the planning workspace' })
   await dialog.getByRole('button', { name: 'Create' }).click()
 
-  await window.getByRole('button', { name: 'New work item' }).click()
+  await window.getByRole('button', { name: '+ Work item' }).click()
   dialog = window.getByRole('dialog', { name: 'New work item' })
   await dialog.getByLabel('Title').fill('Render planning cards')
   await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
@@ -205,7 +208,10 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await dialog.getByLabel('Title').fill('Define planning contract')
   await dialog.getByRole('button', { name: 'Create' }).click()
 
-  await window.locator('.nexus-planning-board-toolbar').getByLabel('Priority').selectOption('high')
+  await window
+    .locator('.nexus-planning-board-toolbar')
+    .getByRole('combobox', { name: /^Priority/ })
+    .selectOption('high')
   await expect(window.getByText('Render planning cards')).toBeVisible()
   await expect(window.getByText('Define planning contract')).not.toBeVisible()
   await window.getByRole('button', { name: 'Clear filters' }).click()
@@ -353,9 +359,14 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await window.locator('.nexus-planning-board-toolbar').getByLabel('Group by').selectOption('none')
   await expect(window.getByLabel('Planning board')).toBeVisible()
 
-  await window.getByRole('button', { name: 'Edit Render planning cards', exact: true }).click()
-  let details = window.getByRole('dialog', { name: 'Edit details' })
-  await details.getByRole('button', { name: 'Improve with AI' }).click()
+  // The card title opens the drawer (0169735), the drawer is named after the item, and
+  // "Improve with AI" became "Improve scope" (b786fd0).
+  await window
+    .locator('.nexus-planning-card h3')
+    .getByRole('button', { name: 'Render planning cards', exact: true })
+    .click()
+  let details = window.getByRole('dialog', { name: 'Render planning cards' })
+  await details.getByRole('button', { name: 'Improve scope' }).click()
   await expect(details.getByRole('alert')).toContainText('API key is not configured')
   await details.getByLabel('Target date').fill('2026-09-15')
   await details.getByLabel('Labels').fill('renderer, planning, tested')
@@ -364,7 +375,8 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await details.getByRole('button', { name: 'Save changes' }).click()
   await expect(details).not.toBeVisible()
   await expect(window.getByText('Due 2026-09-15')).toBeVisible()
-  await expect(window.getByText('1 dependency')).toBeVisible()
+  // Cards say whether dependencies are open rather than "1 dependency" (4316522).
+  await expect(window.getByText('1 of 1 deps open')).toBeVisible()
 
   await expect
     .poll(async () => {
@@ -393,8 +405,11 @@ test('creates and moves persistent work from the Planning workspace', async () =
       dependsOnContract: true
     })
 
-  await window.getByRole('button', { name: 'Edit Define planning contract', exact: true }).click()
-  details = window.getByRole('dialog', { name: 'Edit details' })
+  await window
+    .locator('.nexus-planning-card h3')
+    .getByRole('button', { name: 'Define planning contract', exact: true })
+    .click()
+  details = window.getByRole('dialog', { name: 'Define planning contract' })
   await details.getByRole('checkbox', { name: /Render planning cards/ }).check()
   await details.getByRole('button', { name: 'Save changes' }).click()
   await expect(details.getByRole('alert')).toContainText(
@@ -402,10 +417,16 @@ test('creates and moves persistent work from the Planning workspace', async () =
   )
   await details.getByRole('button', { name: 'Cancel' }).click()
 
+  // Since c9b1cfd work can be queued before its dependencies land (it waits in the
+  // queue), so the button stays enabled and its title says what it will do instead.
   const queueButton = window.getByRole('button', { name: 'Queue for agent' })
-  await expect(queueButton).toBeDisabled()
-  await window.getByLabel('Move Define planning contract').selectOption('done')
   await expect(queueButton).toBeEnabled()
+  await expect(queueButton).toHaveAttribute('title', /waits in the queue/)
+  // The card's inline "Move" select was removed (0169735); the card's own done control
+  // moves it to Done.
+  await window.getByRole('button', { name: 'Mark Define planning contract done' }).click()
+  await expect(queueButton).toBeEnabled()
+  await expect(queueButton).toHaveAttribute('title', 'Create one linked harness task')
   window.once('dialog', (confirmation) => confirmation.accept())
   await queueButton.click()
   await expect(window.getByText('Queued', { exact: true })).toBeVisible()
@@ -472,7 +493,9 @@ test('creates and moves persistent work from the Planning workspace', async () =
     body: JSON.stringify({ note: 'Planning E2E complete', done: true })
   })
   expect(completeResponse.ok).toBe(true)
-  await expect(window.getByText('Completed', { exact: true })).toBeVisible()
+  await expect(
+    window.getByLabel('Planning board').getByText('Completed', { exact: true })
+  ).toBeVisible()
   await expect(
     window.locator('.nexus-planning-column--done').getByText('Render planning cards')
   ).toBeVisible()
@@ -484,8 +507,12 @@ test('creates and moves persistent work from the Planning workspace', async () =
       ? result.value.find((candidate) => candidate.title === 'Render planning cards')?.status
       : null
   })
-  expect(storedPlanningStatus).toBe('ready')
+  // Since fd0e74d the stored status follows the harness task (it went active when the
+  // session started); the Board's Done column comes from the shared projection.
+  expect(storedPlanningStatus).toBe('active')
 
+  // Goals and milestones no longer render above the Board, only on Today (0169735).
+  await window.getByRole('tab', { name: 'Today' }).click()
   await window.getByLabel('Goal status Ship the planning workspace').selectOption('achieved')
   await window.getByLabel('Milestone status First usable board').selectOption('complete')
   await expect
@@ -531,30 +558,40 @@ test('shows agent connection details and lets a human queue a task', async () =>
   }
   await launchApp(project)
 
-  await expect(window.getByRole('button', { name: 'Open project' })).toBeVisible()
-  await expect(window.getByRole('button', { name: 'Plan work' })).toBeVisible()
-  await window.getByRole('button', { name: 'Open project' }).click()
-  await window.getByRole('tab', { name: 'Agents' }).click()
-  await window.getByText('Add or generate project tasks').click()
-  const taskCreate = window.getByRole('region', { name: 'Create project task' })
-  await expect(taskCreate.getByRole('heading', { name: 'Add project work' })).toBeVisible()
-  await taskCreate.getByLabel('Project task title').fill('E2E managed task')
-  await taskCreate.getByLabel('New project task status').selectOption('backlog')
-  await taskCreate.getByLabel('New project task priority').selectOption('high')
-  await taskCreate.getByRole('button', { name: 'Add task' }).click()
-  const taskList = window.getByLabel('Project task list')
-  await expect(taskList.getByText('E2E managed task', { exact: true })).toBeVisible()
+  // The project Agents tab, its task card and its task editor were merged into Planning
+  // in 8c5856a: project work is created and queued from the Planning board, the
+  // execution queue lives in Planning's "Nexus Harness" dialog, and the manual
+  // connection details moved to Settings > Harness.
+  await expect(window.getByLabel('Project', { exact: true })).toHaveValue('e2e-project')
+  await window.getByRole('button', { name: '+ Work item' }).click()
+  const taskCreate = window.getByRole('dialog', { name: 'New work item' })
+  await expect(taskCreate).toBeVisible()
+  await taskCreate.getByLabel('Title').fill('E2E managed task')
+  await taskCreate.getByLabel('Status').selectOption('backlog')
+  await taskCreate.getByLabel('Priority').selectOption('high')
+  await taskCreate.getByRole('button', { name: 'Create' }).click()
+  await expect(taskCreate).not.toBeVisible()
 
-  await taskList.getByRole('button', { name: 'Mark E2E managed task ready' }).click()
-  await expect(taskList.getByLabel('Project task status E2E managed task')).toHaveValue('ready')
+  await window.getByRole('tab', { name: 'Board' }).click()
+  const taskList = window.getByLabel('Planning board')
+  const managedCard = taskList.locator('.nexus-planning-card', { hasText: 'E2E managed task' })
+  await expect(
+    window.locator('.nexus-planning-column--backlog').getByText('E2E managed task', { exact: true })
+  ).toBeVisible()
 
-  await taskList.getByRole('button', { name: 'Queue for agent' }).click()
-  await expect(taskList.getByText('Linked to execution')).toBeVisible()
+  await window
+    .locator('.nexus-planning-column--backlog .nexus-planning-card', {
+      hasText: 'E2E managed task'
+    })
+    .dragTo(window.locator('.nexus-planning-column--ready'))
+  await expect(
+    window.locator('.nexus-planning-column--ready').getByText('E2E managed task', { exact: true })
+  ).toBeVisible()
+
+  await managedCard.getByRole('button', { name: 'Queue for agent' }).click()
+  await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
+  await window.locator('.nexus-planning-queue-status').click()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
-
-  await window.getByText('Connect manually (advanced)').click()
-  await expect(window.getByText('e2e-test-token')).toBeVisible()
-  await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 
   const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
   await expect(executionQueue.getByRole('heading', { name: 'Task Queue' })).toBeVisible()
@@ -571,10 +608,14 @@ test('shows agent connection details and lets a human queue a task', async () =>
   })
   await expect(linkedProjectTaskButton).toBeVisible()
   await expect(executionQueue.getByText('Synced with project task')).toBeVisible()
+  // The linked task now opens the Planning work item drawer (the separate task editor
+  // was deleted in 8c5856a), which closes the queue dialog.
   await linkedProjectTaskButton.click()
-  const linkedTaskEditor = window.getByRole('dialog', { name: 'Edit task' })
+  const linkedTaskEditor = window.getByRole('dialog', { name: 'E2E managed task' })
   await linkedTaskEditor.getByLabel('Priority').selectOption('low')
   await linkedTaskEditor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(linkedTaskEditor).not.toBeVisible()
+  await window.locator('.nexus-planning-queue-status').click()
   await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
 
   await executionQueue.getByText('Queue a one-off execution task').click()
@@ -609,9 +650,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .toEqual(['Write release notes', 'E2E managed task', 'Investigate deployment alert'])
 
   await managedExecution.getByLabel('Priority for E2E managed task').selectOption('critical')
-  await expect(
-    taskList.getByRole('button', { name: /E2E managed task critical priority/ })
-  ).toBeVisible()
+  await expect(managedCard.locator('.nexus-planning-priority--critical')).toBeVisible()
 
   await executionQueue.getByRole('button', { name: 'Sort queue by priority' }).click()
   await expect
@@ -624,7 +663,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(
     managedExecution.getByRole('button', { name: 'Returned to project planning' })
   ).toBeVisible()
-  await expect(taskList.getByRole('button', { name: 'Queue for agent' })).toBeVisible()
+  await expect(managedCard.getByRole('button', { name: 'Queue for agent' })).toBeAttached()
 
   const durableQueueState = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
@@ -670,6 +709,13 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
   await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
   await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
+
+  await window.getByRole('button', { name: 'Close task queue' }).click()
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('button', { name: 'Harness', exact: true }).click()
+  await window.getByText('Connect manually (advanced)').click()
+  await expect(window.getByText('e2e-test-token')).toBeVisible()
+  await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 })
 
 test('keeps every Project Detail tab within the available width while resizing', async () => {
@@ -690,19 +736,16 @@ test('keeps every Project Detail tab within the available width while resizing',
     harnessToken: 'e2e-responsive-token'
   }
   await launchApp(project)
-  await window.getByRole('button', { name: 'Open project' }).click()
+  await window
+    .getByRole('link', { name: 'Responsive project with a deliberately long name' })
+    .click()
 
   for (const width of [1180, 820]) {
     await window.setViewportSize({ width, height: 900 })
-    for (const tabName of [
-      'Overview',
-      'Agents',
-      'Code',
-      'Knowledge',
-      'Conversations',
-      'AI Review',
-      'Activity'
-    ]) {
+    // Every current Project Detail tab. Knowledge, Conversations, AI Review and Activity
+    // were removed in 9adc56c, Agents moved into Planning in 8c5856a, and Library was
+    // added in 3592c5a.
+    for (const tabName of ['Overview', 'Code', 'Library']) {
       await window.getByRole('tab', { name: tabName }).click()
       await expect(window.locator('.nexus-project-detail')).toBeVisible()
       const dimensions = await window.locator('.nexus-project-detail').evaluate((element) => {
@@ -803,12 +846,14 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   }, project.id)
   expect(seeded.ok).toBe(true)
 
-  await window.getByRole('link', { name: 'AI next project' }).click()
-  await window.getByRole('tab', { name: 'Agents' }).click()
-  const launcher = window.getByRole('region', { name: 'Nexus AI next task planner' })
-  await expect(launcher.getByRole('heading', { name: 'Draft the next five tasks' })).toBeVisible()
+  // The Agents tab's next-task planner moved into Planning behind "Suggest tasks…"
+  // (8c5856a), which drafts straight into the review dialog.
+  await expect(window.getByLabel('Project', { exact: true })).toHaveValue(project.id)
+  const suggestTasks = window
+    .getByRole('region', { name: 'Planning actions' })
+    .getByRole('button', { name: 'Suggest tasks…' })
 
-  await launcher.getByRole('button', { name: 'Draft next 5 tasks' }).click()
+  await suggestTasks.click()
   let review = window.getByRole('dialog', { name: 'Review the next five tasks' })
   await expect(review).toBeVisible()
   await expect(review.getByText('1Project tasks')).toBeVisible()
@@ -819,7 +864,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   await review.getByRole('button', { name: 'Cancel draft' }).click()
   await expect(review).not.toBeVisible()
 
-  await launcher.getByRole('button', { name: 'Draft next 5 tasks' }).click()
+  await suggestTasks.click()
   review = window.getByRole('dialog', { name: 'Review the next five tasks' })
   await review.getByLabel('Task title').first().fill('Human-edited first task')
   await review.getByLabel('Priority').first().selectOption('critical')
@@ -871,8 +916,13 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   }
   await launchApp(project)
 
-  await window.getByRole('link', { name: 'E2E HTTP project' }).click()
-  await window.getByRole('tab', { name: 'Agents' }).click()
+  // The project Agents tab was merged into Planning (8c5856a): the Nexus Harness panel
+  // is now the task-queue dialog opened from the queue status button in Planning.
+  await expect(window.getByLabel('Project', { exact: true })).toHaveValue(project.id)
+  await window
+    .getByRole('region', { name: 'Planning actions' })
+    .getByRole('button', { name: 'Idle' })
+    .click()
   await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
 
   const port = await window.evaluate(async () => {
@@ -890,7 +940,11 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   expect(startRes.ok).toBe(true)
   const startBody = (await startRes.json()) as { value: { id: string } }
 
-  await expect(window.getByText('Live agent session')).toBeVisible()
+  // Planning surfaces a live session through its "Watch agent" button, whose title
+  // lists the watchable sessions (8c5856a dropped the Agents tab's session list).
+  const watchAgent = window.getByRole('button', { name: 'Watch agent' })
+  await expect(watchAgent).toBeVisible()
+  await expect(watchAgent).toHaveAttribute('title', /Live agent session/)
 
   const askRes = await fetch(
     `http://127.0.0.1:${port}/harness/${project.id}/session/${startBody.value.id}/ask`,
@@ -902,9 +956,13 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   )
   expect(askRes.ok).toBe(true)
 
-  await expect(
-    window.locator('.nexus-harness-question-text', { hasText: 'Should I deploy to staging first?' })
-  ).toBeVisible()
+  // Pending questions moved from the Agents tab to Planning's Today view (8c5856a).
+  await window.getByRole('button', { name: 'Close task queue' }).click()
+  const question = window
+    .getByRole('region', { name: 'Today coordinator view' })
+    .locator('.nexus-planning-question-text', { hasText: 'Should I deploy to staging first?' })
+  await expect(question).toBeVisible()
+  await expect(question).toContainText('Live agent session')
 })
 
 test('opens a working agent transcript straight from the planning board', async () => {
@@ -1011,7 +1069,7 @@ test('adds a selected project to the shared dashboard state', async () => {
   await addProjectDialog.getByRole('button', { name: 'Add Project' }).click()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
 
-  await window.getByRole('link', { name: 'Dashboard' }).click()
+  await window.getByRole('link', { name: 'Planning' }).click()
   await expect(window.getByRole('link', { name: 'Selected project' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
 })

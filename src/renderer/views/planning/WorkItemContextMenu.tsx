@@ -87,7 +87,10 @@ export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
       <button
         role="menuitem"
         disabled={ws.busy || deletionBlocker !== null}
-        title={deletionBlocker?.replace('deleted', 'archived') ?? 'Move this finished task to the project archive'}
+        title={
+          deletionBlocker?.replace('deleted', 'archived') ??
+          'Move this finished task to the project archive'
+        }
         onClick={() => {
           ws.setWorkItemMenu(null)
           void ws.archiveWorkItem(item)

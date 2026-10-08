@@ -75,7 +75,12 @@ export class TaskReviewService {
     }
   }
 
-  annotate(projectId: string, workItemId: string, reviewId: string, humanComment: string): TaskReview {
+  annotate(
+    projectId: string,
+    workItemId: string,
+    reviewId: string,
+    humanComment: string
+  ): TaskReview {
     const review = this.requireReview(projectId, workItemId, reviewId)
     review.humanComment = humanComment.trim().slice(0, 4000)
     this.storage.updateTaskReview(projectId, workItemId, review)
@@ -284,7 +289,8 @@ export class TaskReviewService {
       }))
 
     let branchCommits: unknown[] = []
-    let branchNote = 'This task has no linked harness session, so no branch-scoped git log is available.'
+    let branchNote =
+      'This task has no linked harness session, so no branch-scoped git log is available.'
     const session = this.findSessionForWorkItem(project, workItem)
     if (session?.workspace) {
       branchNote = `Branch-scoped git log for session workspace ${session.workspace.branchName} is not separately tracked; showing project-scoped git log above instead.`
@@ -332,7 +338,10 @@ export class TaskReviewService {
       const allSessions = [...state.activeSessions, ...state.reviewSessions]
       childSessions = allSessions
         .filter((candidate) => candidate.workspace?.baseBranch === session.workspace!.branchName)
-        .map((candidate) => ({ sessionId: candidate.id, branchName: candidate.workspace!.branchName }))
+        .map((candidate) => ({
+          sessionId: candidate.id,
+          branchName: candidate.workspace!.branchName
+        }))
     }
 
     return {
@@ -349,14 +358,24 @@ export class TaskReviewService {
   private collectDownstream(
     workItemId: string,
     allItems: PlanningWorkItem[]
-  ): Array<{ id: string; title: string; status: string; relationship: 'dependent' | 'descendant' }> {
+  ): Array<{
+    id: string
+    title: string
+    status: string
+    relationship: 'dependent' | 'descendant'
+  }> {
     const byId = new Map(allItems.map((item) => [item.id, item]))
-    const result = new Map<string, { id: string; title: string; status: string; relationship: 'dependent' | 'descendant' }>()
+    const result = new Map<
+      string,
+      { id: string; title: string; status: string; relationship: 'dependent' | 'descendant' }
+    >()
     const queue: Array<{ id: string; relationship: 'dependent' | 'descendant' }> = []
 
     for (const item of allItems) {
-      if (item.dependencyIds.includes(workItemId)) queue.push({ id: item.id, relationship: 'dependent' })
-      if (item.parentWorkItemId === workItemId) queue.push({ id: item.id, relationship: 'descendant' })
+      if (item.dependencyIds.includes(workItemId))
+        queue.push({ id: item.id, relationship: 'dependent' })
+      if (item.parentWorkItemId === workItemId)
+        queue.push({ id: item.id, relationship: 'descendant' })
     }
 
     while (queue.length && result.size < MAX_FORWARD_ITEMS) {
@@ -364,7 +383,12 @@ export class TaskReviewService {
       if (result.has(next.id)) continue
       const item = byId.get(next.id)
       if (!item) continue
-      result.set(next.id, { id: item.id, title: item.title, status: item.status, relationship: next.relationship })
+      result.set(next.id, {
+        id: item.id,
+        title: item.title,
+        status: item.status,
+        relationship: next.relationship
+      })
       for (const candidate of allItems) {
         if (candidate.dependencyIds.includes(next.id) && !result.has(candidate.id)) {
           queue.push({ id: candidate.id, relationship: 'dependent' })
@@ -401,7 +425,13 @@ export class TaskReviewService {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
     if (!config.ai.provider || !apiKey) {
-      return this.errorReview(workItem, project.id, now, evidenceFingerprint, 'AI provider or API key is not configured.')
+      return this.errorReview(
+        workItem,
+        project.id,
+        now,
+        evidenceFingerprint,
+        'AI provider or API key is not configured.'
+      )
     }
 
     const evidence = { backward, forward, generatedAt: now }
@@ -461,10 +491,22 @@ export class TaskReviewService {
     try {
       parsed = JSON.parse(json)
     } catch {
-      return this.errorReview(workItem, projectId, generatedAt, evidenceFingerprint, 'AI returned an invalid review format.')
+      return this.errorReview(
+        workItem,
+        projectId,
+        generatedAt,
+        evidenceFingerprint,
+        'AI returned an invalid review format.'
+      )
     }
     if (typeof parsed.diagnosis !== 'string') {
-      return this.errorReview(workItem, projectId, generatedAt, evidenceFingerprint, 'AI returned an incomplete review format.')
+      return this.errorReview(
+        workItem,
+        projectId,
+        generatedAt,
+        evidenceFingerprint,
+        'AI returned an incomplete review format.'
+      )
     }
 
     const knownDownstreamIds = new Set(
@@ -497,7 +539,9 @@ export class TaskReviewService {
     const downstreamEffects = Array.isArray(parsed.downstreamEffects)
       ? parsed.downstreamEffects
           .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
-          .filter((item) => typeof item.workItemId === 'string' && knownDownstreamIds.has(item.workItemId))
+          .filter(
+            (item) => typeof item.workItemId === 'string' && knownDownstreamIds.has(item.workItemId)
+          )
           .map((item) => ({
             workItemId: item.workItemId as string,
             workItemTitle: this.shortText(item.workItemTitle, 200),

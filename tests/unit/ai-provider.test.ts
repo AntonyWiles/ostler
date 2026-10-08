@@ -196,9 +196,11 @@ describe('ai-provider.ts', () => {
   })
 
   it('sends a stable x-opencode-session header to OpenCode Go', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
-    )
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
+      )
     const provider = createProvider('custom', OPEN_CODE_BASE_URL, 'test-key', 'mimo-v2.5', 'sess-1')
 
     await provider.testConnection('mimo-v2.5')
@@ -208,9 +210,11 @@ describe('ai-provider.ts', () => {
   })
 
   it('falls back to a generated session id when no conversation id is supplied', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
-    )
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
+      )
     const provider = createProvider('custom', OPEN_CODE_BASE_URL, 'test-key', 'mimo-v2.5')
 
     await provider.testConnection('mimo-v2.5')
@@ -220,9 +224,11 @@ describe('ai-provider.ts', () => {
   })
 
   it('does not send an OpenCode session header to unrelated providers', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
-    )
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
+      )
     const provider = createProvider('openai', 'https://api.openai.com/v1', 'test-key', 'gpt-4o')
 
     await provider.testConnection('gpt-4o')

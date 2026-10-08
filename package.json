@@ -13,7 +13,7 @@
     "rebuild:test": "node scripts/rebuild-test.cjs && npm rebuild better-sqlite3",
     "package:dir": "npm run build && electron-builder --dir --publish never",
     "package:win": "npm run build && electron-builder --win --x64 --publish never",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -25,6 +25,8 @@
     "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
+    "ui:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.screenshots.config.ts",
+    "verify": "node scripts/verify.cjs",
     "preview": "electron-vite preview"
   },
   "dependencies": {

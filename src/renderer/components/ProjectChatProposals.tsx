@@ -55,7 +55,8 @@ export function ProposalCards({
   const [states, setStates] = useState<Record<string, CardState>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  const keyOf = (proposal: ChatProposal) => `${proposal.type}:${proposalTitle(proposal).toLowerCase()}`
+  const keyOf = (proposal: ChatProposal) =>
+    `${proposal.type}:${proposalTitle(proposal).toLowerCase()}`
   const setState = (key: string, state: CardState) =>
     setStates((previous) => ({ ...previous, [key]: state }))
 
@@ -63,7 +64,8 @@ export function ProposalCards({
     const key = keyOf(proposal)
     setState(key, 'adding')
     setErrors((previous) => {
-      const { [key]: _removed, ...rest } = previous
+      const rest = { ...previous }
+      delete rest[key]
       return rest
     })
     try {
@@ -71,7 +73,10 @@ export function ProposalCards({
       if (proposal.type === 'goal') {
         result = await window.nexusAPI.createPlanningGoal(projectId, toGoalInput(proposal))
       } else if (proposal.type === 'milestone') {
-        result = await window.nexusAPI.createPlanningMilestone(projectId, toMilestoneInput(proposal))
+        result = await window.nexusAPI.createPlanningMilestone(
+          projectId,
+          toMilestoneInput(proposal)
+        )
       } else {
         const milestoneId = proposal.milestone
           ? (tracked.milestones.get(proposal.milestone.toLowerCase()) ?? null)
@@ -106,10 +111,7 @@ export function ProposalCards({
         const key = keyOf(proposal)
         const state = states[key] ?? 'idle'
         const alreadyThere = state === 'added' || isTracked(proposal, tracked)
-        const detail =
-          proposal.type === 'work_item'
-            ? proposal.description
-            : proposal.outcome
+        const detail = proposal.type === 'work_item' ? proposal.description : proposal.outcome
         return (
           <div key={key} className="nexus-chat-proposal">
             <div className="nexus-chat-proposal-main">
@@ -120,7 +122,10 @@ export function ProposalCards({
                 {proposal.type === 'work_item' &&
                   `${proposal.priority} priority${proposal.milestone ? ` · ${proposal.milestone}` : ''} · added to the backlog, not queued for agents`}
                 {proposal.type === 'milestone' &&
-                  [proposal.targetDate && `target ${proposal.targetDate}`, ...proposal.successCriteria]
+                  [
+                    proposal.targetDate && `target ${proposal.targetDate}`,
+                    ...proposal.successCriteria
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
               </small>
@@ -137,7 +142,11 @@ export function ProposalCards({
                 </span>
               ) : (
                 <>
-                  <button type="button" disabled={state === 'adding'} onClick={() => void add(proposal)}>
+                  <button
+                    type="button"
+                    disabled={state === 'adding'}
+                    onClick={() => void add(proposal)}
+                  >
                     {state === 'adding' ? 'Adding…' : 'Add'}
                   </button>
                   <button

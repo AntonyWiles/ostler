@@ -53,20 +53,40 @@ test('capture ui', async () => {
   git('add', 'README.md')
   git('commit', '-m', 'Initial commit')
   const project: WatchedProject = {
-    id: 'audit-project', name: 'Nexus Dashboard', path: projectDir, color: '#8b5cf6',
-    enabled: true, customIgnorePatterns: [], notes: '', tags: ['app'], addedAt: Date.now(),
-    lastActivity: Date.now(), harnessToken: 'audit-token'
+    id: 'audit-project',
+    name: 'Nexus Dashboard',
+    path: projectDir,
+    color: '#8b5cf6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: ['app'],
+    addedAt: Date.now(),
+    lastActivity: Date.now(),
+    harnessToken: 'audit-token'
   }
   const project2: WatchedProject = {
-    ...project, id: 'audit-project-2', name: 'Harbor Relay', color: '#06b6d4', harnessToken: 't2'
+    ...project,
+    id: 'audit-project-2',
+    name: 'Harbor Relay',
+    color: '#06b6d4',
+    harnessToken: 't2'
   }
   const harnessPort = await freePort()
   const automationPort = await freePort()
-  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
-    ...DEFAULT_CONFIG, projects: [project, project2],
-    harness: { ...DEFAULT_CONFIG.harness, port: harnessPort },
-    automationApi: { ...DEFAULT_CONFIG.automationApi, port: automationPort }
-  }, null, 2))
+  fs.writeFileSync(
+    path.join(dataDir, 'config.json'),
+    JSON.stringify(
+      {
+        ...DEFAULT_CONFIG,
+        projects: [project, project2],
+        harness: { ...DEFAULT_CONFIG.harness, port: harnessPort },
+        automationApi: { ...DEFAULT_CONFIG.automationApi, port: automationPort }
+      },
+      null,
+      2
+    )
+  )
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
@@ -83,9 +103,17 @@ test('capture ui', async () => {
   const seedReport = await win.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
     const pid = 'audit-project'
-    const g = await api.createPlanningGoal(pid, { title: 'Ship v1 of the harness', outcome: 'Agents run unattended end to end' })
+    const g = await api.createPlanningGoal(pid, {
+      title: 'Ship v1 of the harness',
+      outcome: 'Agents run unattended end to end'
+    })
     const goalId = g.ok ? g.value.id : null
-    const m = await api.createPlanningMilestone(pid, { name: 'Queue reliability', outcome: 'No stuck tasks', goalId, targetDate: new Date(Date.now() + 12*864e5).toISOString() })
+    const m = await api.createPlanningMilestone(pid, {
+      name: 'Queue reliability',
+      outcome: 'No stuck tasks',
+      goalId,
+      targetDate: new Date(Date.now() + 12 * 864e5).toISOString()
+    })
     const mid = m.ok ? m.value.id : null
     const rows: Array<[string, string, string]> = [
       ['Fix worktree cleanup race', 'active', 'high'],
@@ -102,9 +130,13 @@ test('capture ui', async () => {
     const created: Array<{ id: string; title: string }> = []
     for (const [title, status, priority] of rows) {
       const result = await api.createPlanningWorkItem(pid, {
-        title, description: 'Seeded for UI audit review of layout density.',
-        milestoneId: mid, status: status as never, priority: priority as never,
-        acceptanceCriteria: ['Behaviour verified', 'Tests updated'], labels: ['harness']
+        title,
+        description: 'Seeded for UI audit review of layout density.',
+        milestoneId: mid,
+        status: status as never,
+        priority: priority as never,
+        acceptanceCriteria: ['Behaviour verified', 'Tests updated'],
+        labels: ['harness']
       })
       if (result.ok) created.push({ id: result.value.id, title: result.value.title })
     }
@@ -131,7 +163,10 @@ test('capture ui', async () => {
       const session = await api.startHarnessTaskSession(pid, finished.value.id)
       if (!session.ok) return `session failed: ${session.error}`
       const completed = await api.updateHarnessTask(
-        pid, finished.value.id, 'complete', session.value.id
+        pid,
+        finished.value.id,
+        'complete',
+        session.value.id
       )
       if (!completed.ok) return `complete failed: ${completed.error}`
     }
@@ -149,7 +184,9 @@ test('capture ui', async () => {
   await win.reload()
   await win.waitForTimeout(3000)
 
-  const shot = async (name: string) => { await win.screenshot({ path: path.join(shots, name + '.png') }) }
+  const shot = async (name: string) => {
+    await win.screenshot({ path: path.join(shots, name + '.png') })
+  }
 
   const statusbar = await win.locator('.nexus-statusbar').innerText()
   console.log('STATUS BAR:', JSON.stringify(statusbar))
@@ -160,7 +197,9 @@ test('capture ui', async () => {
       await win.getByRole('tab', { name: tab }).click()
       await win.waitForTimeout(900)
       await shot('02-' + tab.toLowerCase())
-    } catch (e) { console.log('tab fail', tab, String(e)) }
+    } catch (e) {
+      console.log('tab fail', tab, String(e))
+    }
   }
   // work item drawer
   try {
@@ -174,7 +213,9 @@ test('capture ui', async () => {
     await win.waitForTimeout(600)
     const drawerGone = await win.locator('.nexus-planning-drawer-backdrop').count()
     console.log('ESCAPE CLOSED DRAWER:', drawerGone === 0)
-  } catch (e) { console.log('drawer fail', String(e)) }
+  } catch (e) {
+    console.log('drawer fail', String(e))
+  }
 
   // Task queue: completed tasks hidden by default, revealed by the toggle.
   try {
@@ -194,7 +235,9 @@ test('capture ui', async () => {
     await shot('11-task-queue-include-completed')
     await win.keyboard.press('Escape')
     await win.waitForTimeout(500)
-  } catch (e) { console.log('queue fail', String(e)) }
+  } catch (e) {
+    console.log('queue fail', String(e))
+  }
 
   // Command palette
   try {
@@ -209,7 +252,9 @@ test('capture ui', async () => {
     await win.keyboard.press('Escape')
     await win.waitForTimeout(400)
     console.log('ESCAPE CLOSED PALETTE:', (await win.locator('.nexus-palette').count()) === 0)
-  } catch (e) { console.log('palette fail', String(e)) }
+  } catch (e) {
+    console.log('palette fail', String(e))
+  }
 
   // Board keyboard navigation
   try {
@@ -241,7 +286,9 @@ test('capture ui', async () => {
     const stillBoard = await win.locator('[role="tab"][aria-selected="true"]').innerText()
     console.log('DIGIT IN SEARCH KEPT VIEW:', stillBoard)
     await win.locator('.nexus-planning-board-search input').fill('')
-  } catch (e) { console.log('board nav fail', String(e)) }
+  } catch (e) {
+    console.log('board nav fail', String(e))
+  }
 
   // Project detail
   try {
@@ -257,15 +304,21 @@ test('capture ui', async () => {
         await win.getByRole('button', { name: t, exact: true }).first().click()
         await win.waitForTimeout(1200)
         await shot('05-project-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
-      } catch { console.log("tab shot skipped", t) }
+      } catch {
+        console.log('tab shot skipped', t)
+      }
     }
-  } catch (e) { console.log('project fail', String(e)) }
+  } catch (e) {
+    console.log('project fail', String(e))
+  }
   // settings
   try {
     await win.getByRole('link', { name: 'Settings' }).click()
     await win.waitForTimeout(1200)
     await shot('06-settings')
-  } catch (e) { console.log('settings fail', String(e)) }
+  } catch (e) {
+    console.log('settings fail', String(e))
+  }
 
   await app.close()
   fs.rmSync(dataDir, { recursive: true, force: true })

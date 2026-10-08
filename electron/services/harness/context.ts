@@ -128,14 +128,11 @@ export class HarnessContextImpl implements HarnessContext {
   }
 
   private unmetFn:
-    | ((projectId: string, planningWorkItemId: string, sessionId?: string) => number)
-    | null = null
+    ((projectId: string, planningWorkItemId: string, sessionId?: string) => number) | null = null
   private blockedFn: ((projectId: string, planningWorkItemId: string) => boolean) | null = null
 
   setDispatchableResolver(
-    resolver:
-      | ((projectId: string, planningWorkItemId: string, sessionId?: string) => number)
-      | null
+    resolver: ((projectId: string, planningWorkItemId: string, sessionId?: string) => number) | null
   ): void {
     this.unmetFn = resolver
   }

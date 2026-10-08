@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { LiveTranscriptModal } from '@renderer/views/planning/LiveTranscriptModal'
 import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
+import { installNexusApi } from '../../fixtures/nexus-api'
 
 describe('LiveTranscriptModal', () => {
   const mockSession: HarnessSession = {
@@ -66,12 +67,12 @@ describe('LiveTranscriptModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    window.nexusAPI = {
+    installNexusApi({
       getHarnessSessionTranscript: vi.fn().mockResolvedValue({
         ok: true,
         value: sampleEntries
       })
-    } as unknown as typeof window.nexusAPI
+    })
   })
 
   it('renders header, runtime stats, and transcript entries', async () => {

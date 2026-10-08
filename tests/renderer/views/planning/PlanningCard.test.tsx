@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { HarnessSession, PlanningWorkItem } from '@shared/nexus-api'
+import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
 function workItem(overrides: Partial<PlanningWorkItem> = {}): PlanningWorkItem {
   return {
@@ -25,39 +26,14 @@ function workItem(overrides: Partial<PlanningWorkItem> = {}): PlanningWorkItem {
   } as unknown as PlanningWorkItem
 }
 
+let base: PlanningWorkspace
+
+beforeEach(async () => {
+  base = await renderPlanningWorkspace()
+})
+
 function workspace(overrides: Partial<PlanningWorkspace> = {}): PlanningWorkspace {
-  return {
-    lastStatusChangeAt: new Map(),
-    milestoneNames: new Map(),
-    goalNames: new Map(),
-    draggingWorkItemId: null,
-    busy: false,
-    queuePositionOf: () => -1,
-    sessionForWorkItem: () => null,
-    setTranscriptSessionId: vi.fn(),
-    projectedStatus: (item: PlanningWorkItem) => item.status,
-    executionLabel: () => null,
-    goalIdForItem: () => null,
-    unmetDependencies: () => [],
-    openBlockersByWorkItem: new Map(),
-    dependenciesComplete: () => true,
-    canStartAgent: () => false,
-    workspaceSlotsFull: false,
-    handoffCopiedId: null,
-    isBusyOn: () => false,
-    openWorkItem: vi.fn(),
-    moveWorkItem: vi.fn(),
-    deleteWorkItem: vi.fn(),
-    improveSpecificWorkItem: vi.fn(),
-    queueWorkItem: vi.fn(),
-    startWorkItemAgent: vi.fn(),
-    copyAgentHandoff: vi.fn(),
-    setWorkItemMenu: vi.fn(),
-    setDraggingWorkItemId: vi.fn(),
-    setDragOverStatus: vi.fn(),
-    setDragOverLaneId: vi.fn(),
-    ...overrides
-  } as unknown as PlanningWorkspace
+  return withWorkspace(base, overrides)
 }
 
 describe('PlanningCard signals', () => {

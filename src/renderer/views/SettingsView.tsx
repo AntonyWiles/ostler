@@ -546,9 +546,7 @@ export function SettingsView() {
                   void saveConfig({ ai: { vision: e.target.value as 'auto' | 'on' | 'off' } })
                 }
               >
-                <option value="auto">
-                  Auto (send images, fall back if refused)
-                </option>
+                <option value="auto">Auto (send images, fall back if refused)</option>
                 <option value="on">Yes</option>
                 <option value="off">No</option>
               </select>

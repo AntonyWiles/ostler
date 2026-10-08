@@ -4,30 +4,33 @@ import { describe, expect, it, vi } from 'vitest'
 import { GoalsMilestonesPanel } from '@renderer/views/planning/GoalsMilestonesPanel'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { PlanningGoal, PlanningMilestone } from '@shared/nexus-api'
+import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
-describe('GoalsMilestonesPanel', () => {
-  const createMockWorkspace = (overrides: Partial<PlanningWorkspace> = {}): PlanningWorkspace =>
-    ({
-      goals: [] as PlanningGoal[],
-      milestones: [] as PlanningMilestone[],
-      busy: false,
-      isBusyOn: () => false,
-      setCreateMode: vi.fn(),
-      breakDownGoal: vi.fn(),
-      setGoalStatus: vi.fn(),
-      setMilestoneStatus: vi.fn(),
-      ...overrides
-    }) as unknown as PlanningWorkspace
+describe('GoalsMilestonesPanel', async () => {
+  // The real workspace, loaded with these goals and milestones through the API.
+  const createMockWorkspace = async (
+    data: { goals?: PlanningGoal[]; milestones?: PlanningMilestone[] } = {},
+    overrides: Partial<PlanningWorkspace> = {}
+  ): Promise<PlanningWorkspace> => {
+    const base = await renderPlanningWorkspace({
+      projectId: 'proj-1',
+      api: {
+        getPlanningGoals: async () => ({ ok: true, value: data.goals ?? [] }),
+        getPlanningMilestones: async () => ({ ok: true, value: data.milestones ?? [] })
+      }
+    })
+    return withWorkspace(base, overrides)
+  }
 
-  it('renders empty states when no goals or milestones exist', () => {
-    const ws = createMockWorkspace()
+  it('renders empty states when no goals or milestones exist', async () => {
+    const ws = await createMockWorkspace()
     render(<GoalsMilestonesPanel ws={ws} />)
 
     expect(screen.getByText('No goals yet.')).toBeInTheDocument()
     expect(screen.getByText('No milestones yet.')).toBeInTheDocument()
   })
 
-  it('renders goals and handles AI breakdown and status change', () => {
+  it('renders goals and handles AI breakdown and status change', async () => {
     const mockGoals: PlanningGoal[] = [
       {
         id: 'goal-1',
@@ -44,12 +47,10 @@ describe('GoalsMilestonesPanel', () => {
     const setGoalStatus = vi.fn()
     const setCreateMode = vi.fn()
 
-    const ws = createMockWorkspace({
-      goals: mockGoals,
-      breakDownGoal,
-      setGoalStatus,
-      setCreateMode
-    })
+    const ws = await createMockWorkspace(
+      { goals: mockGoals },
+      { breakDownGoal, setGoalStatus, setCreateMode }
+    )
 
     render(<GoalsMilestonesPanel ws={ws} />)
 
@@ -71,7 +72,7 @@ describe('GoalsMilestonesPanel', () => {
     expect(setCreateMode).toHaveBeenCalledWith('goal')
   })
 
-  it('renders milestones and handles status change', () => {
+  it('renders milestones and handles status change', async () => {
     const mockGoals: PlanningGoal[] = [
       {
         id: 'goal-1',
@@ -102,12 +103,10 @@ describe('GoalsMilestonesPanel', () => {
     const setMilestoneStatus = vi.fn()
     const setCreateMode = vi.fn()
 
-    const ws = createMockWorkspace({
-      goals: mockGoals,
-      milestones: mockMilestones,
-      setMilestoneStatus,
-      setCreateMode
-    })
+    const ws = await createMockWorkspace(
+      { goals: mockGoals, milestones: mockMilestones },
+      { setMilestoneStatus, setCreateMode }
+    )
 
     render(<GoalsMilestonesPanel ws={ws} />)
 

@@ -64,7 +64,8 @@ export function AutomationPromptCard({ project }: { project: WatchedProject }) {
     })
   }, [])
 
-  const canGenerate = Boolean(project.automationToken) && isHarnessPort(automationPort) && task.trim()
+  const canGenerate =
+    Boolean(project.automationToken) && isHarnessPort(automationPort) && task.trim()
 
   return (
     <div className="nexus-project-detail-card">
@@ -79,8 +80,8 @@ export function AutomationPromptCard({ project }: { project: WatchedProject }) {
       ) : (
         <>
           <p className="nexus-project-detail-harness-help">
-            Describe what you want an external AI to do, then generate a ready-to-paste prompt
-            that includes the connection details and API instructions it needs.
+            Describe what you want an external AI to do, then generate a ready-to-paste prompt that
+            includes the connection details and API instructions it needs.
           </p>
           <textarea
             style={{ width: '100%' }}
