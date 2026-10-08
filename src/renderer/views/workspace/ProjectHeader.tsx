@@ -48,7 +48,7 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
         </Tooltip>
       )}
       <span className="nexus-workspace-header-spacer" />
-      <Tooltip content={`For quick add, press ${shortcut('new-task').keys}`}>
+      <Tooltip content="For quick add, press" shortcut={shortcut('new-task').keys}>
         <Button variant="primary" icon={Plus} onClick={onNewTask}>
           New task
         </Button>

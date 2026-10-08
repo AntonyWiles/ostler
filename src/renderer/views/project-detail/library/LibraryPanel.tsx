@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { projectPath, taskPath } from '../../../navigation/paths'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { isTypingTarget } from '../../../utils/dom'
+import { resolveShortcut, shortcut } from '../../../navigation/shortcuts'
 import { LibraryRail } from './LibraryRail'
 import { LibraryItemList, Tick } from './LibraryItemList'
 import { LibraryDetail } from './LibraryDetail'
@@ -297,7 +298,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       const target = event.target as Node | null
       if (target && target !== document.body && !rootRef.current?.contains(target)) return
 
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      const pressed = resolveShortcut(event, null)
+      if (pressed && 'id' in pressed && pressed.id === 'library-search') {
         event.preventDefault()
         searchRef.current?.focus()
         searchRef.current?.select()
@@ -450,7 +452,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                 ref={searchRef}
                 label="Search the library"
                 className="nexus-library-search"
-                placeholder="Search the library (Ctrl+F)"
+                placeholder={`Search the library (${shortcut('library-search').keys})`}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 onKeyDown={(event) => {

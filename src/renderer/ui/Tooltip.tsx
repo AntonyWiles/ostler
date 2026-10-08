@@ -11,6 +11,7 @@ import {
   type Ref
 } from 'react'
 import { Portal } from './Portal'
+import { Kbd } from './Kbd'
 import { assignRef } from './assign-ref'
 import { useAnchoredPosition } from './overlay/layer'
 import type { Placement } from './overlay/position'
@@ -38,13 +39,24 @@ export interface TooltipProps {
    * tooltip only repeats the trigger's accessible name (IconButton).
    */
   describe?: boolean
+  /**
+   * The keys of the trigger's shortcut, from the shortcut table
+   * (`shortcut(id).keys`), shown after the content as keycaps.
+   */
+  shortcut?: string
 }
 
 /**
  * A short label shown on hover (after 400 ms) and on focus (at once). Escape
  * closes it. Never put the only copy of essential information here.
  */
-export function Tooltip({ content, children, placement = 'top', describe = true }: TooltipProps) {
+export function Tooltip({
+  content,
+  children,
+  placement = 'top',
+  describe = true,
+  shortcut
+}: TooltipProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -111,6 +123,7 @@ export function Tooltip({ content, children, placement = 'top', describe = true 
           style={open ? style : undefined}
         >
           {content}
+          {shortcut && <Kbd shortcut={shortcut} className="ui-tooltip__kbd" />}
         </div>
       </Portal>
     </>

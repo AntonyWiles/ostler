@@ -1,81 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { isTypingTarget } from '../utils/dom'
 
+import { SHORTCUTS, type ShortcutDefinition, type ShortcutId } from './shortcut-table'
+
 /**
- * The shortcut table (information-architecture.md, "Keyboard shortcuts") as
- * data. Handlers, menus, tooltips and (later) the `?` overlay read it; P8.2
- * moves it to src/shared so the main-process menu reads it too.
+ * The shortcut table's behaviour: lookups and the one keyboard handler. The
+ * data lives in `shortcut-table.ts`, which the user guide's shortcuts page is
+ * generated from (`npm run docs:shortcuts`).
  */
-export interface ShortcutDefinition {
-  id: string
-  /** As `Kbd` shows it: "Ctrl+K", "G then H". */
-  keys: string
-  label: string
-  /** The package that builds it, for entries not handled yet. */
-  since?: string
-  /** Also fires while focus is in a text field. */
-  allowInText?: boolean
-  /** Also fires while a dialog is open. */
-  allowInDialog?: boolean
-}
-
-export const SHORTCUTS = [
-  {
-    id: 'palette',
-    keys: 'Ctrl+K',
-    label: 'Command palette and search',
-    allowInText: true,
-    allowInDialog: true
-  },
-  {
-    id: 'new-task',
-    keys: 'Ctrl+N',
-    label: 'Quick add, in the current project if there is one',
-    allowInText: true
-  },
-  {
-    id: 'quick-add',
-    keys: 'Ctrl+Shift+N',
-    label: 'Quick add from anywhere',
-    allowInText: true
-  },
-  { id: 'settings', keys: 'Ctrl+,', label: 'Settings', allowInText: true },
-  { id: 'sidebar', keys: 'Ctrl+B', label: 'Collapse or expand the sidebar' },
-  { id: 'project-view', keys: 'Ctrl+1–9', label: 'Project views, in order' },
-  { id: 'go-home', keys: 'G then H', label: 'Go to Home' },
-  { id: 'go-inbox', keys: 'G then I', label: 'Go to Inbox' },
-  { id: 'focus-search', keys: '/', label: "Focus the view's search or filter" },
-  { id: 'shortcut-help', keys: '?', label: 'Shortcut overlay', since: 'P8.2' },
-  { id: 'next-task', keys: 'J', label: 'Move between tasks' },
-  { id: 'open-task', keys: 'Enter', label: 'Open the focused task' },
-  { id: 'select-task', keys: 'X', label: 'Select or deselect the focused task' },
-  { id: 'edit-title', keys: 'E', label: 'Edit the title inline' },
-  { id: 'delete-task', keys: 'Delete', label: 'Move to the recycle bin' },
-  { id: 'calendar-today', keys: 'T', label: 'Go to today (Calendar, Timeline)' },
-  {
-    id: 'move-task-date',
-    keys: 'Alt+Arrow keys',
-    label:
-      'Move the focused task a day (Left, Right) or a week (Up, Down) (Calendar); a day (Timeline)'
-  },
-  {
-    id: 'move-task-due',
-    keys: 'Alt+Shift+Left or Right',
-    label: "Move the focused task's due date a day (Timeline)"
-  },
-  {
-    id: 'move-task-start',
-    keys: 'Alt+Ctrl+Left or Right',
-    label: "Move the focused task's start date a day (Timeline)"
-  },
-  { id: 'undo', keys: 'Ctrl+Z', label: 'Undo the last action, while its toast is shown' },
-  { id: 'escape', keys: 'Esc', label: 'Close the top layer, then clear the selection' },
-  { id: 'zoom-in', keys: 'Ctrl+=', label: 'Zoom in', since: 'P9.2' },
-  { id: 'zoom-out', keys: 'Ctrl+-', label: 'Zoom out', since: 'P9.2' },
-  { id: 'zoom-reset', keys: 'Ctrl+0', label: 'Reset zoom', since: 'P9.2' }
-] as const satisfies readonly ShortcutDefinition[]
-
-export type ShortcutId = (typeof SHORTCUTS)[number]['id']
+export {
+  SHORTCUTS,
+  SHORTCUT_GROUPS,
+  shortcutGroups,
+  type ShortcutDefinition,
+  type ShortcutGroupId,
+  type ShortcutId
+} from './shortcut-table'
 
 export function shortcut(id: ShortcutId): ShortcutDefinition {
   return SHORTCUTS.find((entry) => entry.id === id)!

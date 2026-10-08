@@ -5,7 +5,7 @@ import { dropTaskOnDate, shiftTaskDates, taskCalendarRange } from '@shared/plann
 import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
-import { useShortcuts } from '../../../navigation/shortcuts'
+import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
 import {
   Button,
@@ -25,7 +25,8 @@ import {
   shiftPeriod,
   startOfWeek,
   type CalendarItemPlace,
-  type CalendarMode
+  type CalendarMode,
+  Tooltip
 } from '../../../ui'
 import {
   CalendarDays,
@@ -256,9 +257,11 @@ export function CalendarView({
 
   const nav = (
     <div className="calendar-view__nav">
-      <Button size="sm" onClick={goToday} title="Go to today (T)">
-        Today
-      </Button>
+      <Tooltip content="Go to today" shortcut={shortcut('calendar-today').keys}>
+        <Button size="sm" onClick={goToday}>
+          Today
+        </Button>
+      </Tooltip>
       <IconButton
         size="sm"
         icon={ChevronLeft}

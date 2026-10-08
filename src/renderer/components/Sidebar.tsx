@@ -11,6 +11,7 @@ import {
   inboxPath,
   parseAppPath,
   projectPath,
+  helpPath,
   searchPath,
   settingsPath
 } from '../navigation/paths'
@@ -18,6 +19,7 @@ import { shortcut } from '../navigation/shortcuts'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useHomeFeed } from '../hooks/useHomeFeed'
 import { useProjectActions } from './ProjectActions'
+import { HelpMenu } from './help/HelpMenu'
 import { dropProject, moveProject } from './sidebar-order'
 import { ContextMenu, IconButton, Kbd, Tooltip, VisuallyHidden, useToast } from '../ui'
 import {
@@ -65,6 +67,7 @@ export function Sidebar({
     if (id === 'inbox') return inboxPath()
     if (id === 'settings') return settingsPath()
     if (id === 'search') return searchPath()
+    if (id === 'help') return helpPath()
     return agentsDestination(projects, currentProjectId, activity.byProject)
   }
   const isActive = (id: GlobalViewId): boolean =>
@@ -100,7 +103,8 @@ export function Sidebar({
           {!collapsed && <span>{BRAND.name}</span>}
         </div>
         <IconButton
-          label={`${collapsed ? 'Expand' : 'Collapse'} sidebar (${shortcut('sidebar').keys})`}
+          label={`${collapsed ? 'Expand' : 'Collapse'} sidebar`}
+          shortcut={shortcut('sidebar').keys}
           icon={collapsed ? PanelLeftOpen : PanelLeftClose}
           size="sm"
           aria-expanded={!collapsed}
@@ -109,7 +113,10 @@ export function Sidebar({
       </div>
 
       <div className="nexus-sidebar-search">
-        <Tooltip content={collapsed ? `Search (${shortcut('palette').keys})` : null}>
+        <Tooltip
+          content={collapsed ? 'Search' : null}
+          shortcut={collapsed ? shortcut('palette').keys : undefined}
+        >
           <button
             type="button"
             className="nexus-sidebar-link nexus-sidebar-search-button"
@@ -142,6 +149,7 @@ export function Sidebar({
 
       <nav className="nexus-sidebar-nav nexus-sidebar-nav--end" aria-label="More">
         {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
+        <HelpMenu collapsed={collapsed} />
       </nav>
     </aside>
   )

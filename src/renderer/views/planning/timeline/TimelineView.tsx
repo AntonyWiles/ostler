@@ -14,7 +14,7 @@ import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
-import { useShortcuts } from '../../../navigation/shortcuts'
+import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
 import {
   Button,
@@ -35,7 +35,8 @@ import {
   type TimelineArrowSpec,
   type TimelineBarSpec,
   type TimelineGridHandle,
-  type TimelineZoom
+  type TimelineZoom,
+  Tooltip
 } from '../../../ui'
 import {
   ChartGantt,
@@ -537,9 +538,11 @@ export function TimelineView({
 
   const nav = (
     <div className="timeline-view__nav">
-      <Button size="sm" onClick={goToday} title="Go to today (T)" disabled={showTable}>
-        Today
-      </Button>
+      <Tooltip content="Go to today" shortcut={shortcut('calendar-today').keys}>
+        <Button size="sm" onClick={goToday} disabled={showTable}>
+          Today
+        </Button>
+      </Tooltip>
       <SegmentedControl
         label="Timeline zoom"
         size="sm"
