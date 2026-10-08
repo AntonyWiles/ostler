@@ -50,6 +50,7 @@ export {
 } from './Menu'
 export { ContextMenu, type ContextMenuProps } from './ContextMenu'
 export { Tooltip, TOOLTIP_DELAY_MS, type TooltipProps } from './Tooltip'
+export { AnnouncerProvider, useAnnounce, type Announce } from './Announcer'
 export { ConfirmProvider, useConfirm, type ConfirmOptions, type ConfirmFunction } from './Confirm'
 export {
   ToastProvider,

@@ -17,6 +17,8 @@ import { useImportDialog } from '../components/import/useImportDialog'
 import { useAppearance } from '../ui/theme/ThemeProvider'
 import { TitleBar, useCustomTitleBar } from './TitleBar'
 import { useWhereAmI } from './useWhereAmI'
+import { MAIN_CONTENT_ID, useRouteFocus } from './route-focus'
+import { SkipLink } from './SkipLink'
 import { useAppCommandChannel, useAppCommands } from './app-commands'
 import './AppShell.css'
 
@@ -180,9 +182,11 @@ function Shell() {
   })
   const where = useWhereAmI()
   const customTitleBar = useCustomTitleBar()
+  useRouteFocus(where.label ? [where.label, where.project?.name].filter(Boolean).join(', ') : null)
 
   return (
     <div className="nexus-shell">
+      <SkipLink />
       {customTitleBar && <TitleBar where={where} />}
       <div className="nexus-shell-main">
         <Sidebar
@@ -191,7 +195,7 @@ function Shell() {
           onOpenPalette={() => setPaletteOpen(true)}
           onNewProject={() => setCreatingProject(true)}
         />
-        <main className="nexus-content">
+        <main className="nexus-content" id={MAIN_CONTENT_ID} tabIndex={-1}>
           {/* Keyed by route: a crashed page recovers when the user navigates
               away. A project workspace keeps its own boundary per view. */}
           <ErrorBoundary key={location.pathname.split('/').slice(0, 3).join('/')} scope="view">

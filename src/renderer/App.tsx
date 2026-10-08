@@ -7,7 +7,7 @@ import { HomeView } from './views/home/HomeView'
 import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
-import { ConfirmProvider, ToastProvider } from './ui'
+import { AnnouncerProvider, ConfirmProvider, ToastProvider } from './ui'
 import { FeaturesProvider } from './navigation/features'
 import { LegacyRedirect } from './navigation/LegacyRedirect'
 import { FirstRunGate } from './welcome/FirstRunGate'
@@ -69,82 +69,84 @@ export function App() {
   return (
     <ErrorBoundary scope="app">
       <ThemeProvider>
-        <ToastProvider>
-          <ConfirmProvider>
-            <NexusProvider>
-              <FeaturesProvider>
-                <PeopleProvider>
-                  <MemoryRouter initialEntries={[startPath()]}>
-                    <FirstRunGate>
-                      <Routes>
-                        <Route path="/" element={<AppShell />}>
-                          {/* Paths from information-architecture.md, "Routes". */}
-                          <Route path="home" element={<HomeView />} />
-                          <Route
-                            path="inbox"
-                            element={
-                              <Page>
-                                <InboxView />
-                              </Page>
-                            }
-                          />
-                          <Route
-                            path="search"
-                            element={
-                              <Page>
-                                <SearchView />
-                              </Page>
-                            }
-                          />
-                          <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
-                          <Route
-                            path="help"
-                            element={
-                              <Page>
-                                <HelpView />
-                              </Page>
-                            }
-                          />
-                          <Route
-                            path="help/:page"
-                            element={
-                              <Page>
-                                <HelpView />
-                              </Page>
-                            }
-                          />
-                          <Route path="settings" element={<SettingsIndex />} />
-                          <Route
-                            path="settings/:section"
-                            element={
-                              <Page>
-                                <SettingsView />
-                              </Page>
-                            }
-                          />
-                          {UiGallery && (
+        <AnnouncerProvider>
+          <ToastProvider>
+            <ConfirmProvider>
+              <NexusProvider>
+                <FeaturesProvider>
+                  <PeopleProvider>
+                    <MemoryRouter initialEntries={[startPath()]}>
+                      <FirstRunGate>
+                        <Routes>
+                          <Route path="/" element={<AppShell />}>
+                            {/* Paths from information-architecture.md, "Routes". */}
+                            <Route path="home" element={<HomeView />} />
                             <Route
-                              path="dev/ui"
+                              path="inbox"
                               element={
-                                <Suspense fallback={null}>
-                                  <UiGallery />
-                                </Suspense>
+                                <Page>
+                                  <InboxView />
+                                </Page>
                               }
                             />
-                          )}
-                          {/* `/` and the old paths, until P10.1. */}
-                          <Route index element={<LegacyRedirect />} />
-                          <Route path="project/:id" element={<LegacyRedirect />} />
-                          <Route path="*" element={<LegacyRedirect />} />
-                        </Route>
-                      </Routes>
-                    </FirstRunGate>
-                  </MemoryRouter>
-                </PeopleProvider>
-              </FeaturesProvider>
-            </NexusProvider>
-          </ConfirmProvider>
-        </ToastProvider>
+                            <Route
+                              path="search"
+                              element={
+                                <Page>
+                                  <SearchView />
+                                </Page>
+                              }
+                            />
+                            <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
+                            <Route
+                              path="help"
+                              element={
+                                <Page>
+                                  <HelpView />
+                                </Page>
+                              }
+                            />
+                            <Route
+                              path="help/:page"
+                              element={
+                                <Page>
+                                  <HelpView />
+                                </Page>
+                              }
+                            />
+                            <Route path="settings" element={<SettingsIndex />} />
+                            <Route
+                              path="settings/:section"
+                              element={
+                                <Page>
+                                  <SettingsView />
+                                </Page>
+                              }
+                            />
+                            {UiGallery && (
+                              <Route
+                                path="dev/ui"
+                                element={
+                                  <Suspense fallback={null}>
+                                    <UiGallery />
+                                  </Suspense>
+                                }
+                              />
+                            )}
+                            {/* `/` and the old paths, until P10.1. */}
+                            <Route index element={<LegacyRedirect />} />
+                            <Route path="project/:id" element={<LegacyRedirect />} />
+                            <Route path="*" element={<LegacyRedirect />} />
+                          </Route>
+                        </Routes>
+                      </FirstRunGate>
+                    </MemoryRouter>
+                  </PeopleProvider>
+                </FeaturesProvider>
+              </NexusProvider>
+            </ConfirmProvider>
+          </ToastProvider>
+        </AnnouncerProvider>
       </ThemeProvider>
     </ErrorBoundary>
   )

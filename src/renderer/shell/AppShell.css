@@ -24,3 +24,29 @@
   overflow-y: auto;
   background: var(--color-bg);
 }
+
+/* The content area takes focus only as the skip link's fallback; its heading
+   shows the focus ring instead (P9.2). */
+.nexus-content:focus {
+  outline: none;
+}
+
+/* "Skip to content": off screen until it has focus (P9.2, WCAG 2.4.1). */
+.nexus-skip-link {
+  position: fixed;
+  top: var(--space-200);
+  left: var(--space-200);
+  z-index: var(--z-tooltip);
+  padding: var(--space-200) var(--space-300);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-md);
+  transform: translateY(calc(-100% - var(--space-300)));
+}
+
+.nexus-skip-link:focus {
+  transform: none;
+}
