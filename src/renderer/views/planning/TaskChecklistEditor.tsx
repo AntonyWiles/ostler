@@ -62,15 +62,18 @@ export function TaskChecklistEditor({
   return (
     <div className="task-checklist">
       {onCheck && saved.length > 0 && (
-        <ProgressBar
-          label="Checklist"
-          showLabel
-          className="task-checklist__progress"
-          value={doneCount}
-          max={saved.length}
-          valueText={checklistProgressText(doneCount, saved.length)}
-          tone={doneCount === saved.length ? 'success' : 'accent'}
-        />
+        <div className="task-checklist__progress">
+          <ProgressBar
+            label="Checklist progress"
+            value={doneCount}
+            max={saved.length}
+            valueText={checklistProgressText(doneCount, saved.length)}
+            tone={doneCount === saved.length ? 'success' : 'accent'}
+          />
+          <span className="task-checklist__progress-text" aria-hidden="true">
+            {checklistProgressText(doneCount, saved.length)}
+          </span>
+        </div>
       )}
       {items.length > 0 && (
         <ol className="task-checklist__rows">

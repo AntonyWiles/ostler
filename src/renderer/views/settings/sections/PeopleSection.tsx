@@ -50,7 +50,7 @@ export function PeopleSection() {
   return (
     <>
       <SettingsGroup
-        title="People"
+        title="People you assign work to"
         description="The people you assign tasks to. They are names in Nexus, not accounts, and every project shares them."
       >
         <ul className="nexus-settings-people" aria-label="People">

@@ -266,6 +266,11 @@ export function PlanningCard({
               <Icon icon={CalendarDays} label={rangeTitle} />
             </span>
           )}
+          {assignee && (
+            <span className="task-card__assignee" title={`Assigned to ${assignee.name}`}>
+              <PersonAvatar person={assignee} />
+            </span>
+          )}
           {checklistTotal > 0 && (
             <span
               className={`task-card__checklist${checklistDone === checklistTotal ? ' is-complete' : ''}`}
@@ -329,11 +334,6 @@ export function PlanningCard({
             <Icon icon={Clock} label={ageTitle} />
             {aged && age}
           </span>
-          {assignee && (
-            <span className="task-card__assignee" title={`Assigned to ${assignee.name}`}>
-              <PersonAvatar person={assignee} />
-            </span>
-          )}
         </div>
 
         {(item.labels.length > 0 || pill) && (
