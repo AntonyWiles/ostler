@@ -103,7 +103,6 @@ export interface DataTableProps<Row> {
   className?: string
 }
 
-const SELECT_COLUMN = '__select'
 const DEFAULT_WIDTH = 160
 const DEFAULT_MIN_WIDTH = 48
 const SELECT_WIDTH = 40

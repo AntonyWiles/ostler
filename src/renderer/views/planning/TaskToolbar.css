@@ -1,0 +1,59 @@
+/* The toolbar every task view shares (Board, List): filters, view options and the bulk bar. */
+
+/* Toolbar and bulk bar: the same row, so selecting moves nothing below it. */
+.task-toolbar {
+  min-height: var(--control-height);
+}
+
+.task-toolbar__search {
+  width: calc(var(--space-1200) * 4);
+  max-width: 100%;
+}
+
+.task-toolbar__presets {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.task-toolbar__count {
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.task-view-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.task-view-options__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.task-bulk-bar {
+  padding: 0 var(--space-200);
+  background: var(--color-surface-selected);
+  border-radius: var(--radius-md);
+}
+
+.task-bulk-bar__count {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.task-bulk-bar__popover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.task-bulk-bar__popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-200);
+}

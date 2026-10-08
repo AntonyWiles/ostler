@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import {
   groupByProjectedStatus,
-  matchesBoardFilter,
   sortWorkItems,
   type BoardSortBy,
   type BoardSortDir
 } from '@shared/planning/board'
-import { useSearchFilter } from '../useSearchFilter'
+import { applyTaskFilters, useTaskFilters } from '../useTaskFilters'
 import { unwrapResult } from '../../utils/unwrap-result'
 import { COLUMNS } from './columns'
 import type { PlanningRunner } from './usePlanningRunner'
@@ -43,31 +42,27 @@ export function useBoardInteraction(
   >('none')
   const [boardSortBy, setBoardSortBy] = useState<BoardSortBy>('manual')
   const [boardSortDir, setBoardSortDir] = useState<BoardSortDir>('asc')
-  const [boardHideDone, setBoardHideDone] = useState(false)
   const [collapsedLaneIds, setCollapsedLaneIds] = useState<string[]>([])
   const [pendingMilestoneMove, setPendingMilestoneMove] = useState<{
     item: PlanningWorkItem
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
   } | null>(null)
-  const boardFilter = useSearchFilter({
-    priority: 'all',
-    milestoneId: 'all',
-    goalId: 'all',
-    assigneeId: 'all'
-  })
+  // The same filters, hook and rule as every task view (`useTaskFilters`).
+  const boardFilter = useTaskFilters(projectId, 'board')
   const boardQuery = boardFilter.query
   const setBoardQuery = boardFilter.setQuery
-  const boardPriority = boardFilter.filters.priority as PlanningPriority | 'all'
-  const setBoardPriority = (value: PlanningPriority | 'all') =>
-    boardFilter.setFilterValue('priority', value)
-  const boardMilestoneId = boardFilter.filters.milestoneId
-  const setBoardMilestoneId = (value: string) => boardFilter.setFilterValue('milestoneId', value)
-  const boardGoalId = boardFilter.filters.goalId
-  const setBoardGoalId = (value: string) => boardFilter.setFilterValue('goalId', value)
+  const boardPriority = boardFilter.priority
+  const setBoardPriority = boardFilter.setPriority
+  const boardMilestoneId = boardFilter.milestoneId
+  const setBoardMilestoneId = boardFilter.setMilestoneId
+  const boardGoalId = boardFilter.goalId
+  const setBoardGoalId = boardFilter.setGoalId
   /** A person id, `all`, or `none` for unassigned work. */
-  const boardAssigneeId = boardFilter.filters.assigneeId
-  const setBoardAssigneeId = (value: string) => boardFilter.setFilterValue('assigneeId', value)
+  const boardAssigneeId = boardFilter.assigneeId
+  const setBoardAssigneeId = boardFilter.setAssigneeId
+  const boardHideDone = boardFilter.hideDone
+  const setBoardHideDone = boardFilter.setHideDone
 
   // A workspace with no project has no presets to have selected.
   useEffect(() => {
@@ -83,7 +78,8 @@ export function useBoardInteraction(
     const preset = boardPresets.find((candidate) => candidate.id === presetId)
     setSelectedBoardPresetId(presetId)
     if (preset) {
-      boardFilter.replaceAll(preset.criteria.query, {
+      boardFilter.replace({
+        query: preset.criteria.query,
         priority: preset.criteria.priority,
         milestoneId: preset.criteria.milestoneId,
         goalId: 'all',
@@ -147,21 +143,7 @@ export function useBoardInteraction(
   )
 
   const filteredWorkItems = sortWorkItems(
-    workItems.filter((item) =>
-      matchesBoardFilter(
-        item,
-        {
-          query: boardQuery,
-          priority: boardPriority,
-          milestoneId: boardMilestoneId,
-          goalId: boardGoalId,
-          assigneeId: boardAssigneeId,
-          hideDone: boardHideDone
-        },
-        projectedStatus,
-        goalIdForItem
-      )
-    ),
+    applyTaskFilters(workItems, boardFilter, projectedStatus, goalIdForItem),
     boardSortBy,
     boardSortDir
   )
@@ -251,7 +233,7 @@ export function useBoardInteraction(
     boardAssigneeId,
     setBoardAssigneeId,
     boardFiltersActive: boardFilter.isFiltered,
-    clearBoardFilters: boardFilter.clearAll,
+    clearBoardFilters: boardFilter.clear,
     filteredWorkItems,
     itemsByStatus
   }
