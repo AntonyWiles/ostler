@@ -75,6 +75,13 @@ function nextStepFor(
       }
     }
 
+  if (items.done.length === items.linked.length)
+    return {
+      label: 'Complete',
+      detail: 'Every linked item is done and the milestone is marked complete.',
+      tone: 'steady'
+    }
+
   if (items.review.length > 0)
     return {
       label: `Review ${items.review.length} item${items.review.length === 1 ? '' : 's'}`,
