@@ -10,8 +10,10 @@ export function OverviewStats({ ws }: { ws: PlanningWorkspace }) {
   const stats = overviewStats(ws.workItems, ws.projectMetrics, Date.now(), toIsoDate(new Date()))
 
   return (
-    <div className="overview-stats">
-      <dl className="overview-stats__tiles" role="group" aria-label="Project numbers">
+    // The group's role sits on the wrapper: a role on the <dl> itself would
+    // strip its terms and values of their list (P9.2).
+    <div className="overview-stats" role="group" aria-label="Project numbers">
+      <dl className="overview-stats__tiles">
         <StatTile label="Open" value={String(stats.open)} />
         <StatTile label="Done this week" value={String(stats.doneThisWeek)} />
         <StatTile

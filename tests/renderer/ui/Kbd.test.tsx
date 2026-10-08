@@ -8,7 +8,8 @@ describe('Kbd', () => {
     const { container } = render(<Kbd shortcut="Ctrl+Shift+P" />)
     const outer = container.firstElementChild!
     expect(outer.tagName).toBe('KBD')
-    expect(outer).toHaveAttribute('aria-label', 'Ctrl plus Shift plus P')
+    expect(outer).not.toHaveAttribute('aria-label')
+    expect(outer.querySelector('.ui-visually-hidden')?.textContent).toBe('Ctrl plus Shift plus P')
     const keys = outer.querySelectorAll('.ui-kbd__key')
     expect(Array.from(keys, (key) => key.textContent)).toEqual(['Ctrl', 'Shift', 'P'])
     for (const key of keys) expect(key).toHaveAttribute('aria-hidden', 'true')

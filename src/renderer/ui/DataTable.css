@@ -143,7 +143,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-050);
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .ui-data-table__sort-rank {

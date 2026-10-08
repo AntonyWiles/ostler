@@ -232,7 +232,9 @@
     --color-surface-sunken: Canvas;
     --color-surface-hover: Canvas;
     --color-surface-active: Canvas;
-    --color-surface-selected: Highlight;
+    /* Canvas, not Highlight: text on it keeps CanvasText, so a Highlight fill
+       made selected rows unreadable (P9.2). base.css outlines them instead. */
+    --color-surface-selected: Canvas;
     --color-border: CanvasText;
     --color-border-strong: CanvasText;
     --color-text: CanvasText;

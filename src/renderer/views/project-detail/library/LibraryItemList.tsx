@@ -18,16 +18,28 @@ interface LibraryItemListProps {
 
 export function Tick({ item, selection }: { item: LibraryItem; selection: LibrarySelection }) {
   return (
-    <span className="nexus-library-tick" onClick={(event) => event.stopPropagation()}>
-      <Checkbox
-        label={null}
-        aria-label={`Select ${item.title}`}
-        checked={selection.has(item.id)}
-        tabIndex={-1}
-        onChange={() => selection.toggle(item.id)}
-      />
+    // A picture of a checkbox that toggles on click. The item's
+    // aria-selected says whether it is selected, and Space toggles it from
+    // the keyboard; a real checkbox inside an option is a nested control
+    // that assistive tech still reaches (P9.2), so this one is inert.
+    <span
+      className="nexus-library-tick"
+      aria-hidden="true"
+      onClick={(event) => {
+        event.stopPropagation()
+        selection.toggle(item.id)
+      }}
+    >
+      <span className="nexus-library-tick__box" inert>
+        <Checkbox label={null} checked={selection.has(item.id)} readOnly tabIndex={-1} />
+      </span>
     </span>
   )
+}
+
+/** The DOM id of an item's option, for aria-activedescendant. */
+export function libraryOptionId(itemId: string): string {
+  return `library-item-${itemId}`
 }
 
 export function LibraryItemList({
@@ -50,13 +62,27 @@ export function LibraryItemList({
       .filter(Boolean)
       .join(' ')
 
+  // Each list takes focus itself and points at the focused item, so Tab
+  // reaches it and a screen reader follows the arrow keys (P9.2).
+  const listProps = (label: string, items: LibraryItem[]) => ({
+    role: 'listbox',
+    'aria-label': label,
+    'aria-multiselectable': true,
+    tabIndex: 0,
+    'aria-activedescendant':
+      focusedId && items.some((item) => item.id === focusedId)
+        ? libraryOptionId(focusedId)
+        : undefined
+  })
+
   return (
     <>
       {references.length > 0 && (
-        <div className="nexus-library-grid" role="listbox" aria-multiselectable="true">
+        <div className="nexus-library-grid" {...listProps('References', references)}>
           {references.map((item) => (
             <Card
               key={item.id}
+              id={libraryOptionId(item.id)}
               role="option"
               aria-selected={selection.has(item.id)}
               data-library-item={item.id}
@@ -91,10 +117,11 @@ export function LibraryItemList({
       )}
 
       {rows.length > 0 && (
-        <div className="nexus-library-rows" role="listbox" aria-multiselectable="true">
+        <div className="nexus-library-rows" {...listProps('Library items', rows)}>
           {rows.map((item) => (
             <div
               key={item.id}
+              id={libraryOptionId(item.id)}
               role="option"
               aria-selected={selection.has(item.id)}
               data-library-item={item.id}

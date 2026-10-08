@@ -102,6 +102,27 @@ time {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* ─── Forced colours ─────────────────────────────────────────────────────── */
+
+/* Windows high contrast drops background fills, so whatever marks the
+   current, selected or pressed item, or where a drop lands, gets an outline
+   in the system highlight colour (P9.2). Components may draw their own
+   border as well; this is the floor for every one of them. */
+@media (forced-colors: active) {
+  [aria-current]:not([aria-current='false']),
+  [role='option'][aria-selected='true'],
+  [aria-pressed='true'],
+  .is-selected,
+  .is-active,
+  .is-drop-target,
+  .nexus-sidebar-link.active,
+  .nexus-library-row.selected,
+  .nexus-library-tile.selected {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}
+
 /* ─── Scrollbars ─────────────────────────────────────────────────────────── */
 
 ::-webkit-scrollbar {
