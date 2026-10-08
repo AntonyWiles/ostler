@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import './SettingsView.css'
 import type {
   RendererProject,
@@ -30,7 +30,9 @@ import { BackupsSection } from './settings/BackupsSection'
 import { AppearanceSettingsPanel } from './settings/AppearanceSettingsPanel'
 import { AiKeyField } from './settings/AiKeyField'
 import { ProjectHarnessSettings } from './settings/ProjectHarnessSettings'
-import { ModalBackdrop } from '../components/ModalBackdrop'
+import { NewProjectWizard } from '../components/NewProjectWizard'
+import { Button, useToast } from '../ui'
+import { projectFolder } from '@shared/project-folder'
 
 const SETTINGS_TABS = [
   'projects',
@@ -49,6 +51,8 @@ type TabId = (typeof SETTINGS_TABS)[number]
 export function SettingsView() {
   const { projects, refreshProjects } = useNexus()
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { toast, toastUndo } = useToast()
   // ?tab= lets the command palette land directly on a settings pane instead of
   // opening Settings and leaving the user to find the tab.
   const [activeTab, setActiveTab] = useState<TabId>(() => {
@@ -62,9 +66,7 @@ export function SettingsView() {
   const [configError, setConfigError] = useState<string | null>(null)
   const [configNotice, setConfigNotice] = useState<string | null>(null)
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
-  const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null)
-  const [pendingProjectName, setPendingProjectName] = useState('')
-  const [isAddingProject, setIsAddingProject] = useState(false)
+  const [creatingProject, setCreatingProject] = useState(false)
   const [isRefreshingModels, setIsRefreshingModels] = useState(false)
   const [modelRefreshStatus, setModelRefreshStatus] = useState<{
     message: string
@@ -109,52 +111,41 @@ export function SettingsView() {
     return queuedSave
   }
 
-  const handleAddProject = async () => {
+  // A folder is optional (D4). Linking and unlinking go through main, which
+  // enforces the agent-work rules; unlinking is undoable by linking the same
+  // folder again, so it happens at once and offers undo.
+  const linkFolder = async (project: RendererProject) => {
     setConfigError(null)
-    const res = await window.nexusAPI.browseForFolder()
-    if (res.ok && res.value) {
-      const folderName =
-        res.value
-          .replace(/[\\/]+$/, '')
-          .split(/[\\/]/)
-          .pop() || ''
-      setPendingProjectPath(res.value)
-      setPendingProjectName(folderName)
-    } else if (!res.ok) {
-      setConfigError(res.error)
-    }
-  }
-
-  const cancelAddProject = () => {
-    if (isAddingProject) return
-    setPendingProjectPath(null)
-    setPendingProjectName('')
-  }
-
-  const confirmAddProject = async () => {
-    if (!pendingProjectPath) return
-
-    const name = pendingProjectName.trim()
-    if (!name) {
-      setConfigError('A display name is required.')
+    const picked = await window.nexusAPI.browseForFolder(`Choose a folder for "${project.name}"`)
+    if (!picked.ok) {
+      setConfigError(picked.error)
       return
     }
+    if (!picked.value) return
+    const linked = await window.nexusAPI.linkProjectFolder(project.id, picked.value)
+    if (!linked.ok) {
+      setConfigError(linked.error)
+      return
+    }
+    toast({ title: `Linked a folder to ${project.name}`, tone: 'success' })
+    await loadData()
+  }
 
+  const unlinkFolder = async (project: RendererProject) => {
     setConfigError(null)
-    setIsAddingProject(true)
-    try {
-      const addResult = await window.nexusAPI.addProject(pendingProjectPath, name)
-      if (addResult.ok) {
-        setPendingProjectPath(null)
-        setPendingProjectName('')
+    const folder = projectFolder(project)
+    const unlinked = await window.nexusAPI.unlinkProjectFolder(project.id)
+    if (!unlinked.ok) {
+      setConfigError(unlinked.error)
+      return
+    }
+    await loadData()
+    if (folder) {
+      toastUndo(`Unlinked the folder from ${project.name}`, async () => {
+        const relinked = await window.nexusAPI.linkProjectFolder(project.id, folder)
+        if (!relinked.ok) setConfigError(relinked.error)
         await loadData()
-      } else {
-        setConfigError(addResult.error)
-      }
-    } catch (error) {
-      setConfigError(error instanceof Error ? error.message : String(error))
-    } finally {
-      setIsAddingProject(false)
+      })
     }
   }
 
@@ -294,9 +285,9 @@ export function SettingsView() {
           <div className="nexus-settings-section">
             <div className="nexus-settings-section-header">
               <h2>Watched Projects</h2>
-              <button className="btn btn-primary" onClick={handleAddProject}>
-                Add Project…
-              </button>
+              <Button variant="primary" onClick={() => setCreatingProject(true)}>
+                Add project…
+              </Button>
             </div>
             <div className="nexus-settings-project-list">
               {settingsProjects.map((p) => (
@@ -350,7 +341,9 @@ export function SettingsView() {
                             style={{ backgroundColor: p.color || '#3b82f6' }}
                           ></span>
                           <h3>{p.name}</h3>
-                          <span className="nexus-settings-path">{p.path}</span>
+                          <span className="nexus-settings-path">
+                            {projectFolder(p) ?? 'No folder'}
+                          </span>
                         </div>
                         <div className="nexus-settings-project-tags">
                           {p.tags?.map((t: string) => (
@@ -370,6 +363,11 @@ export function SettingsView() {
                           <span className="nexus-settings-slider"></span>
                         </label>
                         <button onClick={() => startEditProject(p)}>Edit</button>
+                        {projectFolder(p) === null ? (
+                          <button onClick={() => void linkFolder(p)}>Link a folder…</button>
+                        ) : (
+                          <button onClick={() => void unlinkFolder(p)}>Unlink folder</button>
+                        )}
                         <button
                           className="nexus-settings-btn-danger"
                           onClick={() => setRemovingProject(p)}
@@ -651,53 +649,15 @@ export function SettingsView() {
         {activeTab === 'about' && <AboutSettingsPanel />}
       </main>
 
-      {pendingProjectPath && (
-        <ModalBackdrop
-          className="nexus-settings-modal-backdrop"
-          onClose={cancelAddProject}
-          canDismiss={!isAddingProject}
-        >
-          <div
-            className="nexus-settings-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="nexus-add-project-title"
-          >
-            <h2 id="nexus-add-project-title">Name project</h2>
-            <p className="nexus-settings-modal-path">{pendingProjectPath}</p>
-            <div className="nexus-settings-form-group">
-              <label htmlFor="nexus-project-name">Display name</label>
-              <input
-                id="nexus-project-name"
-                type="text"
-                value={pendingProjectName}
-                onChange={(event) => setPendingProjectName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void confirmAddProject()
-                  if (event.key === 'Escape') cancelAddProject()
-                }}
-                autoFocus
-                disabled={isAddingProject}
-              />
-            </div>
-            <div className="nexus-settings-modal-actions">
-              <button
-                className="nexus-settings-btn-secondary"
-                onClick={cancelAddProject}
-                disabled={isAddingProject}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={() => void confirmAddProject()}
-                disabled={isAddingProject}
-              >
-                {isAddingProject ? 'Adding...' : 'Add Project'}
-              </button>
-            </div>
-          </div>
-        </ModalBackdrop>
+      {creatingProject && (
+        <NewProjectWizard
+          onClose={() => setCreatingProject(false)}
+          onCreated={() => loadData()}
+          onOpen={(project) => {
+            setCreatingProject(false)
+            navigate(`/project/${project.id}`)
+          }}
+        />
       )}
 
       {removingProject && (

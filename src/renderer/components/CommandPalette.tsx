@@ -4,6 +4,7 @@ import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
 import { taskStatusLabel } from '@shared/task-labels'
 import { useNexus } from '../context/NexusContext'
 import { useDismissable } from '../hooks/useDismissable'
+import { projectFolder } from '@shared/project-folder'
 import './CommandPalette.css'
 
 interface Command {
@@ -118,7 +119,7 @@ export function CommandPalette() {
         id: `project:${project.id}`,
         group: 'Projects',
         label: project.name,
-        hint: project.path,
+        hint: projectFolder(project) ?? 'No folder',
         run: go(`/project/${project.id}`)
       })),
       ...projects.map((project) => ({

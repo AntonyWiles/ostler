@@ -10,16 +10,22 @@ const TABS: Array<{ id: ProjectDetailTab; label: string }> = [
 interface ProjectDetailTabsNavProps {
   activeTab: ProjectDetailTab
   selectTab: (tab: ProjectDetailTab) => void
+  /** Without a linked folder there is no Code tab (D4). */
+  hasFolder: boolean
 }
 
 /**
  * Tabs with self-explanatory labels. The heading and blurb this used to
  * render below the nav only restated the selected tab's name.
  */
-export function ProjectDetailTabsNav({ activeTab, selectTab }: ProjectDetailTabsNavProps) {
+export function ProjectDetailTabsNav({
+  activeTab,
+  selectTab,
+  hasFolder
+}: ProjectDetailTabsNavProps) {
   return (
     <nav className="nexus-project-detail-tabs" aria-label="Project detail views">
-      {TABS.map((tab) => (
+      {TABS.filter((tab) => hasFolder || tab.id !== 'code').map((tab) => (
         <button
           key={tab.id}
           type="button"

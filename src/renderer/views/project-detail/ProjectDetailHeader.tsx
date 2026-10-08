@@ -1,6 +1,7 @@
 import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import type { GitProjectState, HarnessProjectState, RendererProject } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 
 interface ProjectDetailHeaderProps {
   project: RendererProject
@@ -28,6 +29,8 @@ export function ProjectDetailHeader({ project, gitState, harnessState }: Project
   const pendingQuestions =
     harnessState?.questions.filter((question) => question.status === 'pending').length ?? 0
   const lastCommit = gitState?.lastCommit
+  // The folder parts (branch, tree, last commit) belong to a linked folder only (D4).
+  const folder = projectFolder(project)
 
   return (
     <div className="nexus-project-header">
@@ -35,11 +38,11 @@ export function ProjectDetailHeader({ project, gitState, harnessState }: Project
         className="nexus-project-header-dot"
         style={{ background: project.color || 'var(--color-accent)' }}
       />
-      <h1 className="nexus-project-header-name" title={project.path}>
+      <h1 className="nexus-project-header-name" title={folder ?? undefined}>
         {project.name}
       </h1>
 
-      {gitState?.isGitRepo ? (
+      {folder === null ? null : gitState?.isGitRepo ? (
         <>
           <span className="nexus-project-header-branch" title="Current branch">
             ⑂ {gitState.currentBranch ?? 'detached'}
