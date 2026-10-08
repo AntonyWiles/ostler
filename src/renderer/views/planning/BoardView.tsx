@@ -1,9 +1,10 @@
-import { Fragment, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { dropIndex } from '@shared/planning/board'
 import { taskStatusLabel } from '@shared/task-labels'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { PlanningCard } from './PlanningCard'
+import { MemoPlanningCard } from './PlanningCard'
+import { BoardColumnItems } from './BoardColumnItems'
 import { BoardFilterBar } from './BoardToolbar'
 import { TaskBulkBar } from './TaskBulkBar'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
@@ -128,7 +129,9 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   const dragged = ws.draggingWorkItemId ? ws.workItemsById.get(ws.draggingWorkItemId) : undefined
   const people = usePeople()
 
-  const milestoneLanes: Swimlane[] = [
+  // Each grouping is built only when it is the one shown (P9.1): with
+  // thousands of tasks, building all four on every render was measurable.
+  const milestoneLanes = (): Swimlane[] => [
     ...ws.milestones.map((milestone) => ({
       id: milestone.id,
       title: milestone.name,
@@ -146,7 +149,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     }
   ]
 
-  const goalLanes: Swimlane[] = [
+  const goalLanes = (): Swimlane[] => [
     ...ws.goals.map((goal) => ({
       id: goal.id,
       title: goal.title,
@@ -161,7 +164,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     }
   ]
 
-  const originLanes: Swimlane[] = [
+  const originLanes = (): Swimlane[] => [
     {
       id: 'origin-human',
       title: 'Human-authored',
@@ -182,10 +185,14 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     }
   ]
 
-  const boardColumns = COLUMNS.map((column) => ({
-    status: column.status,
-    items: ws.itemsByStatus.get(column.status) ?? []
-  }))
+  const boardColumns = useMemo(
+    () =>
+      COLUMNS.map((column) => ({
+        status: column.status,
+        items: ws.itemsByStatus.get(column.status) ?? []
+      })),
+    [ws.itemsByStatus]
+  )
   const focusedItemId = useBoardKeyboardNav({
     columns: boardColumns,
     enabled: ws.boardGroupBy === 'none',
@@ -194,7 +201,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   })
 
   // Me first, then everyone else with work here, then unassigned work.
-  const assigneeLanes: Swimlane[] = [
+  const assigneeLanes = (): Swimlane[] => [
     ...people.all
       .filter(
         (person) =>
@@ -218,13 +225,13 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
   const lanes =
     ws.boardGroupBy === 'assignee'
-      ? assigneeLanes
+      ? assigneeLanes()
       : ws.boardGroupBy === 'milestone'
-        ? milestoneLanes
+        ? milestoneLanes()
         : ws.boardGroupBy === 'goal'
-          ? goalLanes
+          ? goalLanes()
           : ws.boardGroupBy === 'origin'
-            ? originLanes
+            ? originLanes()
             : []
 
   /** One column, on the board or inside a lane. */
@@ -308,23 +315,25 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           </div>
         </header>
         <div className="board-column__items">
-          {items.map((item, index) => (
-            <Fragment key={item.id}>
-              {insertAt === index && <div className="board-column__drop-line" aria-hidden="true" />}
-              <PlanningCard
+          <BoardColumnItems
+            items={items}
+            insertAt={insertAt}
+            draggedId={ws.draggingWorkItemId}
+            focusedId={lane ? null : focusedItemId}
+            renderCard={(item) => (
+              <MemoPlanningCard
+                key={item.id}
                 item={item}
                 ws={ws}
                 focused={!lane && item.id === focusedItemId}
+                dragging={item.id === ws.draggingWorkItemId}
                 selected={selectedSet.has(item.id)}
                 selecting={selecting}
                 subtaskCount={subtaskCounts.get(item.id) ?? 0}
                 onToggle={(checked) => toggleSelected(item.id, checked)}
               />
-            </Fragment>
-          ))}
-          {insertAt !== null && insertAt >= items.length && (
-            <div className="board-column__drop-line" aria-hidden="true" />
-          )}
+            )}
+          />
           {/* Kept while a card is dragged over: removing the node under the
               pointer mid-drag makes Chromium drop the drop. */}
           {!ws.loading && items.length === 0 && <p className="board-column__empty">No tasks</p>}

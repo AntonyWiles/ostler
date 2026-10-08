@@ -39,8 +39,12 @@ export function usePlanningSelectors(records: PlanningRecords) {
     [workItems]
   )
 
-  const projectedStatus = (item: PlanningWorkItem): PlanningWorkItemStatus =>
-    projectWorkItemStatus(item, harnessState)
+  // Stable while the harness state is, so the Board's filtered columns can
+  // be memoised on it (P9.1).
+  const projectedStatus = useCallback(
+    (item: PlanningWorkItem): PlanningWorkItemStatus => projectWorkItemStatus(item, harnessState),
+    [harnessState]
+  )
 
   /** Why the item cannot be deleted right now (same rule the main process enforces), or null. */
   const deletionBlocker = (item: PlanningWorkItem): string | null =>
@@ -77,15 +81,20 @@ export function usePlanningSelectors(records: PlanningRecords) {
   const harnessTaskFor = (item: PlanningWorkItem) =>
     harnessState?.taskQueue.find((task) => task.id === item.linkedHarnessTaskId) ?? null
 
-  const openBlockersByWorkItem = new Map<string, number>()
-  for (const blocker of openBlockers) {
-    openBlockersByWorkItem.set(
-      blocker.workItemId,
-      (openBlockersByWorkItem.get(blocker.workItemId) ?? 0) + 1
-    )
-  }
+  // Memoised (P9.1): a Board card re-renders only when what it reads changes,
+  // and these are among what it reads.
+  const openBlockersByWorkItem = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const blocker of openBlockers) {
+      counts.set(blocker.workItemId, (counts.get(blocker.workItemId) ?? 0) + 1)
+    }
+    return counts
+  }, [openBlockers])
 
-  const { readyNow, activeNow, blockedNow } = todayLists(workItems, projectedStatus)
+  const { readyNow, activeNow, blockedNow } = useMemo(
+    () => todayLists(workItems, projectedStatus),
+    [workItems, projectedStatus]
+  )
 
   return {
     milestoneNames,
