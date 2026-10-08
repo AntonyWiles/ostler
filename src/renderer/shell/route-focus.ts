@@ -52,15 +52,16 @@ function focusStaysInPage(main: HTMLElement): boolean {
 export function useRouteFocus(where: string | null): void {
   const location = useLocation()
   const announce = useAnnounce()
-  const first = useRef(true)
+  const previous = useRef<string | null>(null)
   const whereRef = useRef(where)
   whereRef.current = where
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
+    const from = previous.current
+    previous.current = location.pathname
+    // The first page, and `/` redirecting to it, is where the app opens:
+    // focus starts at the top, so Skip to content is the first Tab stop.
+    if (from === null || from === '/') return
     const here = parseAppPath(location.pathname)
     if (here?.kind === 'task') return
     const main = document.getElementById(MAIN_CONTENT_ID)

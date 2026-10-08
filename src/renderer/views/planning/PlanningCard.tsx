@@ -112,10 +112,15 @@ export function PlanningCard({
   const held = features.agents && status === 'blocked' && item.linkedHarnessTaskId !== null
 
   // Keep the keyboard cursor on screen: columns scroll independently, so a
-  // card reached with j/k can otherwise land below the fold.
+  // card reached with j/k can otherwise land below the fold. Focus follows
+  // the cursor, so a screen reader says the card and a closed drawer gives
+  // focus back to it (P9.2), unless focus is in a field or an open dialog.
   const cardRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (focused) cardRef.current?.scrollIntoView({ block: 'nearest' })
+    const card = cardRef.current
+    if (!focused || !card) return
+    card.scrollIntoView({ block: 'nearest' })
+    if (shouldFollowCursor(document.activeElement)) card.focus({ preventScroll: true })
   }, [focused])
 
   const contextual = features.agents ? contextualAction() : null
@@ -205,6 +210,9 @@ export function PlanningCard({
         ref={cardRef}
         className={className}
         aria-label={item.title}
+        // Focusable for the j/k cursor, not a Tab stop of its own: Tab
+        // reaches its buttons.
+        tabIndex={-1}
         data-status={status}
         // A queued-but-unclaimed card can still be dragged: dropping it on
         // Blocked holds its queue entry and dragging it back releases it. Once
@@ -394,3 +402,12 @@ export function PlanningCard({
  * the workspace data it reads changed (`card-memo.ts`, P9.1).
  */
 export const MemoPlanningCard = memo(PlanningCard, cardPropsEqual)
+
+/** Whether the j/k cursor may take focus from what has it now. */
+function shouldFollowCursor(active: Element | null): boolean {
+  if (!active || active === document.body) return true
+  if (active.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')) return false
+  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return false
+  if (active instanceof HTMLSelectElement || (active as HTMLElement).isContentEditable) return false
+  return true
+}

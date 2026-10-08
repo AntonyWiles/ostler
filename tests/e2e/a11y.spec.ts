@@ -242,7 +242,7 @@ test('Home, the Board, the task drawer and Settings › General keep their roles
 
   await openPath(page, '/home')
   // The page language comes from the app language (src/shared/app-language.ts).
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.locator('#main-content')).toMatchAriaSnapshot({ name: 'home.aria.yml' })
   await openPath(page, `/projects/${projectId}/board`)
   await expect(page.locator('#main-content')).toMatchAriaSnapshot({ name: 'board.aria.yml' })
