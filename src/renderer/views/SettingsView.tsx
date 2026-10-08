@@ -27,12 +27,14 @@ import {
   WatcherSettingsPanel
 } from './settings/SettingsPanels'
 import { BackupsSection } from './settings/BackupsSection'
+import { AppearanceSettingsPanel } from './settings/AppearanceSettingsPanel'
 import { AiKeyField } from './settings/AiKeyField'
 import { ProjectHarnessSettings } from './settings/ProjectHarnessSettings'
 import { ModalBackdrop } from '../components/ModalBackdrop'
 
 const SETTINGS_TABS = [
   'projects',
+  'appearance',
   'ai',
   'watcher',
   'harness',
@@ -619,6 +621,8 @@ export function SettingsView() {
             </div>
           </div>
         )}
+
+        {activeTab === 'appearance' && <AppearanceSettingsPanel />}
 
         {activeTab === 'watcher' && (
           <WatcherSettingsPanel config={config} saveConfig={saveConfig} />

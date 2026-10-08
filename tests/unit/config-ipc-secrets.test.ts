@@ -12,6 +12,9 @@ vi.mock('electron', () => ({
       handlers.set(channel, handler)
   },
   dialog: {},
+  BrowserWindow: { getAllWindows: () => [] },
+  nativeTheme: { themeSource: 'system', shouldUseDarkColors: false },
+  systemPreferences: {},
   safeStorage: {
     isEncryptionAvailable: () => true,
     encryptString: (text: string) => Buffer.from(`enc:${text}`),
@@ -79,9 +82,19 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
 
   it('ignores projects sent through UPDATE_CONFIG, so tokens cannot be wiped', async () => {
     const project = store.addProject(tempDir, 'Scratch')
-    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { projects: [], ui: { theme: 'light' } })
+    const result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
+      projects: [],
+      ui: { theme: 'light' }
+    })
+    expect(result.ok).toBe(true)
     expect(store.getProjects()).toHaveLength(1)
     expect(store.getProjects()[0].harnessToken).toBe(project.harnessToken)
     expect(store.get().ui.theme).toBe('light')
+  })
+
+  it('rejects an appearance value outside the settings', async () => {
+    const result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, { ui: { theme: 'sepia' } })
+    expect(result.ok).toBe(false)
+    expect(store.get().ui.theme).not.toBe('sepia')
   })
 })

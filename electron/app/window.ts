@@ -1,12 +1,18 @@
 import { BrowserWindow, ipcMain, Notification } from 'electron'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS, encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
 import { join } from 'path'
 import { BRAND } from '@shared/brand'
 import { loadWindowState, trackWindowState } from '../window-state'
+import { windowBackground } from './appearance'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
-export function createWindow(): BrowserWindow {
+/**
+ * Opens the main window in `appearance`: its background matches the theme, and
+ * the preload hands the appearance to the page before it renders, so starting
+ * in light never flashes dark.
+ */
+export function createWindow(appearance: InitialAppearance): BrowserWindow {
   const minSize = { width: 900, height: 600 }
   const saved = loadWindowState(minSize)
   const win = new BrowserWindow({
@@ -15,7 +21,7 @@ export function createWindow(): BrowserWindow {
     minHeight: minSize.height,
     title: BRAND.fullName,
     titleBarStyle: 'default',
-    backgroundColor: '#0f172a',
+    backgroundColor: windowBackground(appearance),
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -23,6 +29,7 @@ export function createWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
+      additionalArguments: [encodeAppearanceArgument(appearance)],
       // Prevents Chromium's internal focus state from desyncing while the
       // window is backgrounded, which otherwise leaves native controls
       // (e.g. <select> dropdowns) unresponsive to clicks until the window

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BRAND } from '@shared/brand'
 import { useNexus } from '../context/NexusContext'
 import { NewProjectWizard } from './NewProjectWizard'
+import { Columns3, Hexagon, Icon, PanelLeftClose, PanelLeftOpen, Plus, Settings } from '../ui/icons'
 import './Sidebar.css'
 
 export function Sidebar() {
@@ -19,17 +20,29 @@ export function Sidebar() {
     <aside className={`nexus-sidebar ${collapsed ? 'collapsed' : ''}`}>
       <div className="nexus-sidebar-header">
         <div className="nexus-sidebar-logo">
-          {!collapsed && <span>{BRAND.name.toUpperCase()}</span>}
-          <span className="logo-icon">⬡</span>
+          {!collapsed && <span>{BRAND.name}</span>}
+          <Icon icon={Hexagon} size="lg" className="logo-icon" />
         </div>
-        <button className="nexus-sidebar-toggle" onClick={() => setCollapsed(!collapsed)}>
-          {collapsed ? '→' : '←'}
+        <button
+          type="button"
+          className="nexus-sidebar-toggle"
+          onClick={() => setCollapsed(!collapsed)}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+        >
+          <Icon icon={collapsed ? PanelLeftOpen : PanelLeftClose} />
         </button>
       </div>
 
       <nav className="nexus-sidebar-nav">
-        <Link to="/" className={`nexus-sidebar-link ${location.pathname === '/' ? 'active' : ''}`}>
-          <span className="icon">◇</span> {!collapsed && 'Planning'}
+        <Link
+          to="/"
+          className={`nexus-sidebar-link ${location.pathname === '/' ? 'active' : ''}`}
+          title={collapsed ? 'Planning' : undefined}
+          aria-label={collapsed ? 'Planning' : undefined}
+        >
+          <Icon icon={Columns3} className="icon" /> {!collapsed && 'Planning'}
         </Link>
       </nav>
 
@@ -43,8 +56,13 @@ export function Sidebar() {
               <Link
                 to={`/project/${p.id}`}
                 className={`nexus-sidebar-link project-link ${location.pathname === `/project/${p.id}` ? 'active' : ''}`}
+                title={collapsed ? p.name : undefined}
+                aria-label={collapsed ? p.name : undefined}
               >
-                <span className="project-color" style={{ backgroundColor: p.color || '#ccc' }} />
+                <span
+                  className="project-color"
+                  style={{ backgroundColor: p.color || 'var(--color-text-muted)' }}
+                />
                 {!collapsed && <span className="project-name">{p.name}</span>}
               </Link>
             </li>
@@ -57,7 +75,7 @@ export function Sidebar() {
           title="New project"
           aria-label="New project"
         >
-          <span className="icon">＋</span> {!collapsed && 'New project'}
+          <Icon icon={Plus} className="icon" /> {!collapsed && 'New project'}
         </button>
       </div>
 
@@ -67,13 +85,15 @@ export function Sidebar() {
         <Link
           to="/settings"
           className={`nexus-sidebar-link ${location.pathname === '/settings' ? 'active' : ''}`}
+          title={collapsed ? 'Settings' : undefined}
+          aria-label={collapsed ? 'Settings' : undefined}
         >
-          <span className="icon">⚙️</span> {!collapsed && 'Settings'}
+          <Icon icon={Settings} className="icon" /> {!collapsed && 'Settings'}
         </Link>
       </nav>
 
       <div className="nexus-sidebar-footer">
-        <div className="watcher-status">
+        <div className="watcher-status" title={isRunning ? 'Watching projects' : 'Watching paused'}>
           <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} />
           {!collapsed && <span>{isRunning ? 'Watching' : 'Paused'}</span>}
         </div>

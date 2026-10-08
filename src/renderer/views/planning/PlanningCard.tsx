@@ -2,6 +2,21 @@ import { useEffect, useRef } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
+import {
+  Ban,
+  Check,
+  Copy,
+  Ellipsis,
+  FileDiff,
+  Flag,
+  Icon,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Target,
+  Trash2,
+  TriangleAlert
+} from '../../ui/icons'
 
 export function PlanningCard({
   item,
@@ -95,10 +110,14 @@ export function PlanningCard({
           {item.priority}
         </span>
         {item.milestoneId && (
-          <span title="Milestone">🎯 {ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}</span>
+          <span title="Milestone">
+            <Icon icon={Flag} /> {ws.milestoneNames.get(item.milestoneId) ?? 'Milestone'}
+          </span>
         )}
         {ws.goalIdForItem(item) && (
-          <span title="Goal">🏁 {ws.goalNames.get(ws.goalIdForItem(item)!) ?? 'Goal'}</span>
+          <span title="Goal">
+            <Icon icon={Target} /> {ws.goalNames.get(ws.goalIdForItem(item)!) ?? 'Goal'}
+          </span>
         )}
         {item.taskCode && (
           <span title={item.phaseName ? `Phase ${item.phaseCode}: ${item.phaseName}` : 'Task code'}>
@@ -120,7 +139,7 @@ export function PlanningCard({
               aria-label={`Mark ${item.title} done`}
               onClick={() => void ws.moveWorkItem(item, 'done')}
             >
-              ✓
+              <Icon icon={Check} />
             </button>
           )}
           <button
@@ -129,7 +148,7 @@ export function PlanningCard({
             aria-label={`Edit ${item.title} with AI`}
             onClick={() => void ws.improveSpecificWorkItem(item)}
           >
-            ✦
+            <Icon icon={Sparkles} />
           </button>
           <button
             title="More actions"
@@ -143,7 +162,7 @@ export function PlanningCard({
               })
             }}
           >
-            ⋯
+            <Icon icon={Ellipsis} />
           </button>
           {!item.linkedHarnessTaskId && (
             <button
@@ -152,7 +171,7 @@ export function PlanningCard({
               aria-label={`Delete ${item.title}`}
               onClick={() => void ws.deleteWorkItem(item)}
             >
-              ×
+              <Icon icon={Trash2} />
             </button>
           )}
         </div>
@@ -167,7 +186,11 @@ export function PlanningCard({
           <span /> {ws.executionLabel(item)}
         </div>
       )}
-      {item.autoQueue && <div className="nexus-auto-queue-badge">↻ Auto-continue</div>}
+      {item.autoQueue && (
+        <div className="nexus-auto-queue-badge">
+          <Icon icon={RefreshCw} /> Auto-continue
+        </div>
+      )}
       {item.description && <p>{item.description}</p>}
       {(item.targetDate ||
         item.dependencyIds.length > 0 ||
@@ -180,7 +203,7 @@ export function PlanningCard({
               className={overdue ? 'is-overdue' : undefined}
               title={overdue ? `Target date passed (${item.targetDate})` : `Due ${item.targetDate}`}
             >
-              {overdue ? '⚠ ' : ''}Due {item.targetDate}
+              {overdue && <Icon icon={TriangleAlert} />}Due {item.targetDate}
             </span>
           )}
           {/* "3 dependencies" never said whether any were outstanding, which is
@@ -201,7 +224,7 @@ export function PlanningCard({
           )}
           {blockerCount > 0 && (
             <span className="is-blocked" title="Open blockers reported against this item">
-              ⚑ {blockerCount} blocker{blockerCount === 1 ? '' : 's'}
+              <Icon icon={Ban} /> {blockerCount} blocker{blockerCount === 1 ? '' : 's'}
             </span>
           )}
           {sourceChanged && (
@@ -209,7 +232,7 @@ export function PlanningCard({
               className="is-source-changed"
               title="A library source changed since this task was written. Open it to re-draft."
             >
-              ◈ Source changed
+              <Icon icon={FileDiff} /> Source changed
             </span>
           )}
           {attachedCount > 0 && (
@@ -357,7 +380,13 @@ export function PlanningCard({
                 }
                 onClick={() => void ws.startWorkItemAgent(item)}
               >
-                {ws.isBusyOn(item.id) ? 'Starting…' : '▶ Start embedded'}
+                {ws.isBusyOn(item.id) ? (
+                  'Starting…'
+                ) : (
+                  <>
+                    <Icon icon={Play} /> Start embedded
+                  </>
+                )}
               </button>
             ) : (
               <span className="nexus-planning-queue-position">{queuePosition} ahead in queue</span>
@@ -377,7 +406,7 @@ export function PlanningCard({
               }
               onClick={() => void ws.copyAgentHandoff(item)}
             >
-              {handoffCopied ? '✓' : '⧉'}
+              <Icon icon={handoffCopied ? Check : Copy} />
             </button>
           </div>
         )}

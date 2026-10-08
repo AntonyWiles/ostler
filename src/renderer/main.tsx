@@ -1,3 +1,5 @@
+// First: sets the theme on <html> before anything renders (no flash).
+import './ui/theme/bootstrap'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'

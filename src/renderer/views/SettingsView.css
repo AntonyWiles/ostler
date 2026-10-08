@@ -765,3 +765,36 @@ input:checked + .nexus-settings-slider:before {
 .nexus-settings-password-input input {
   flex: 1;
 }
+
+/* Appearance (P2.1) */
+.nexus-appearance-group {
+  border: 0;
+}
+
+.nexus-appearance-group legend {
+  margin-bottom: var(--space-100);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.nexus-appearance-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100) var(--space-400);
+}
+
+.nexus-settings-form-group label.nexus-appearance-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: var(--control-height-sm);
+  margin: 0;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.nexus-settings-hint {
+  margin-top: var(--space-100);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}

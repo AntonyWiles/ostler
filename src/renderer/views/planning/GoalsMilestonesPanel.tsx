@@ -333,7 +333,7 @@ It leaves the Today panel and moves to Archived, where you can restore or delete
           )}
         </div>
         {ws.projectMetrics && (
-          <div className="nexus-planning-metrics" aria-label="Planning metrics">
+          <div className="nexus-planning-metrics tabular-nums" aria-label="Planning metrics">
             <span>
               <strong>{ws.projectMetrics.completedCount}</strong> done
             </span>

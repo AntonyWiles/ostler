@@ -17,6 +17,8 @@ export function installNexusApi(overrides: Partial<NexusAPI> = {}): NexusAPI {
       // `then` stays undefined so the fake is never mistaken for a promise.
       if (typeof property !== 'string' || property === 'then') return undefined
       if (property in target) return target[property as keyof NexusAPI]
+      // A value, not a method: no appearance unless a test passes one.
+      if (property === 'initialAppearance') return null
       if (/^on[A-Z]/.test(property)) return () => () => {}
       return async () => ({ ok: false, error: `nexusAPI.${property} is not mocked in this test` })
     }

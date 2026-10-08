@@ -26,6 +26,7 @@ const PLANNING_VIEWS = [
 ] as const
 const SETTINGS_TABS = [
   'projects',
+  'appearance',
   'ai',
   'watcher',
   'harness',

@@ -1,76 +1,54 @@
 /*
- * Nexus visual language
+ * Nexus app chrome and shared page styles.
  *
- * The Planning workspace is the reference design: atmospheric canvas,
- * translucent slate surfaces, quiet borders, compact segmented navigation,
- * rounded controls, and blue focus accents. This layer applies that language
- * to legacy views without coupling their feature CSS to Planning selectors.
+ * Solid surfaces and quiet borders from tokens.css: no canvas glow and no
+ * backdrop blur, which cost GPU time on every repaint and reduced contrast.
+ * P4.3 folds what is left of this file into the components.
  */
-
-:root {
-  --nexus-canvas-glow: radial-gradient(circle at 88% 0%, rgb(59 130 246 / 9%), transparent 30%);
-  --nexus-panel: rgb(25 29 38 / 82%);
-  --nexus-panel-strong: rgb(25 29 38 / 95%);
-  --nexus-panel-soft: rgb(20 24 33 / 60%);
-  --nexus-control: rgb(15 23 42 / 55%);
-  --nexus-border: rgb(71 85 105 / 72%);
-  --nexus-focus-ring: 0 0 0 3px rgb(59 130 246 / 16%);
-  --nexus-panel-shadow: 0 8px 28px rgb(0 0 0 / 16%);
-}
-
-[data-theme='light'] {
-  --nexus-canvas-glow: radial-gradient(circle at 88% 0%, rgb(59 130 246 / 10%), transparent 34%);
-  --nexus-panel: rgb(255 255 255 / 84%);
-  --nexus-panel-strong: rgb(255 255 255 / 96%);
-  --nexus-panel-soft: rgb(241 245 249 / 72%);
-  --nexus-control: rgb(241 245 249 / 78%);
-  --nexus-border: rgb(203 213 225 / 82%);
-  --nexus-panel-shadow: 0 8px 28px rgb(15 23 42 / 8%);
-}
 
 html,
 body,
 #root,
 .nexus-layout,
 .nexus-content {
-  background: var(--nexus-canvas-glow), var(--color-bg);
+  background: var(--color-bg);
 }
 
+/* Keeps the status bar painting over overlays inside the content area (see
+   --app-statusbar-height in tokens.css) until P3.2 rebuilds the shell. */
 .nexus-content {
   isolation: isolate;
 }
 
 /* App chrome */
 .nexus-sidebar {
-  background: var(--nexus-panel-strong);
-  border-right-color: var(--nexus-border);
-  backdrop-filter: blur(18px);
+  background: var(--color-surface);
+  border-right-color: var(--color-border);
 }
 
 .nexus-sidebar-header {
-  min-height: 64px;
-  border-bottom: 1px solid var(--nexus-border);
+  min-height: var(--space-1200);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
 .nexus-sidebar-logo {
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: var(--text-heading-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .nexus-sidebar-nav {
-  gap: 4px;
-  padding: 10px 8px;
+  gap: var(--space-100);
+  padding: var(--space-200);
 }
 
 .nexus-sidebar-link {
-  min-height: 38px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  min-height: var(--control-height);
+  padding: var(--space-150) var(--space-200);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
   color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
 }
 
 .nexus-sidebar-link:hover {
@@ -80,105 +58,98 @@ body,
 }
 
 .nexus-sidebar-link.active {
-  background: var(--color-surface-active);
-  border-color: var(--nexus-border);
-  border-left-color: var(--color-accent);
+  background: var(--color-surface-selected);
   color: var(--color-text);
-  box-shadow: var(--shadow-sm);
 }
 
 .nexus-sidebar-divider,
 .nexus-sidebar-footer {
-  border-color: var(--nexus-border);
+  border-color: var(--color-border);
 }
 
 .projects-title {
-  padding: 10px 16px 6px;
+  padding: var(--space-200) var(--space-400) var(--space-100);
   color: var(--color-text-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .nexus-statusbar {
-  height: 30px;
-  background: var(--nexus-panel-strong);
-  border-top: 1px solid var(--nexus-border);
+  height: var(--app-statusbar-height);
+  background: var(--color-surface);
+  border-top: var(--border-width) solid var(--color-border);
   color: var(--color-text-secondary);
-  backdrop-filter: blur(18px);
 }
 
 /* Shared page canvas and headings */
 
 .nexus-project-detail,
 .nexus-settings-container {
-  background: var(--nexus-canvas-glow), var(--color-bg);
+  background: var(--color-bg);
 }
 
 .nexus-project-detail {
-  padding: 18px 20px;
+  padding: var(--space-400) var(--space-500);
 }
 
 .dashboard-header,
 .nexus-settings-header {
-  border-color: var(--nexus-border);
+  border-color: var(--color-border);
 }
 
 .dashboard-header h1,
 .nexus-settings-header h1 {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
 }
 
-/* Planning-style panels and cards */
+/* Panels and cards */
 
 .activity-container,
 .nexus-project-detail-card,
 .nexus-settings-project-item,
 .nexus-settings-about {
-  background: var(--nexus-panel);
-  border: 1px solid var(--nexus-border);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 }
 
 .activity-container {
-  padding: 12px;
+  padding: var(--space-300);
 }
 
 .no-projects,
 .nexus-planning-empty {
-  background: var(--nexus-panel-soft);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
 }
 
 /* Segmented navigation */
 .nexus-project-detail-tabs,
 .nexus-settings-tabs {
-  gap: 4px;
-  padding: 4px;
+  gap: var(--space-100);
+  padding: var(--space-100);
   background: var(--color-surface);
-  border: 1px solid var(--nexus-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .nexus-project-detail-tabs {
-  top: 8px;
-  min-height: 42px;
-  margin-bottom: 18px;
+  top: var(--space-200);
+  min-height: var(--control-height-lg);
+  margin-bottom: var(--space-400);
 }
 
 .nexus-project-detail-tabs button,
 .nexus-settings-tab {
-  padding: 7px 12px;
+  padding: var(--space-150) var(--space-300);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
 }
 
 .nexus-project-detail-tabs button:hover,
@@ -189,15 +160,14 @@ body,
 
 .nexus-project-detail-tabs button.active,
 .nexus-settings-tab.active {
-  background: var(--color-surface-active);
+  background: var(--color-surface-selected);
   border: 0;
   color: var(--color-text);
-  box-shadow: var(--shadow-sm);
 }
 
 .nexus-settings-container {
-  padding: 18px 20px;
-  gap: 12px;
+  padding: var(--space-400) var(--space-500);
+  gap: var(--space-300);
 }
 
 .nexus-settings-header,
@@ -209,20 +179,19 @@ body,
 
 .nexus-settings-header {
   padding-top: 0;
-  padding-bottom: 12px;
+  padding-bottom: var(--space-300);
 }
 
 .nexus-settings-content {
-  padding-top: 8px;
+  padding-top: var(--space-200);
 }
 
 .nexus-settings-section {
   max-width: 920px;
-  padding: 18px;
-  background: var(--nexus-panel);
-  border: 1px solid var(--nexus-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  padding: var(--space-400);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 /* Controls */
@@ -231,11 +200,10 @@ input,
 textarea,
 select {
   transition:
-    background 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease,
-    transform 140ms ease;
+    background var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 input,
@@ -246,9 +214,9 @@ select,
 .nexus-settings-form-group input[type='number'],
 .nexus-settings-form-group select,
 .nexus-settings-form-group textarea {
-  background: var(--nexus-control);
-  border: 1px solid var(--nexus-border);
-  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
   color: var(--color-text);
 }
 
@@ -256,24 +224,22 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--color-accent);
-  box-shadow: var(--nexus-focus-ring);
 }
 
 /* Dialogs and overlays across features */
 [class*='modal-backdrop'],
 [class*='drawer-backdrop'] {
-  background: rgb(4 7 12 / 66%);
-  backdrop-filter: blur(4px);
+  background: var(--color-overlay);
 }
 
 [class*='modal']:not([class*='backdrop']),
 [class*='drawer']:not([class*='backdrop']) {
-  border-color: var(--nexus-border);
+  border-color: var(--color-border);
 }
 
 @media (max-width: 900px) {
   .nexus-project-detail,
   .nexus-settings-container {
-    padding: 14px;
+    padding: var(--space-300);
   }
 }

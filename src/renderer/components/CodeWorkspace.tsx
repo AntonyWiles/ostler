@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
+import { useMonacoTheme } from '../ui/theme/ThemeProvider'
 import type { CodeDirEntry } from '@shared/nexus-api'
 import { useStickToBottom } from '../hooks/useStickToBottom'
 import { HumanControlReconciliationWorkspace } from './HumanControlReconciliationWorkspace'
@@ -67,6 +68,7 @@ export function CodeWorkspace({
   onSelectRoot,
   onExitReconciliation
 }: CodeWorkspaceProps) {
+  const monacoTheme = useMonacoTheme()
   const [currentPath, setCurrentPathState] = useState('')
   const [pathHistory, setPathHistory] = useState<string[]>([''])
   const [historyIndex, setHistoryIndex] = useState(0)
@@ -351,7 +353,7 @@ export function CodeWorkspace({
                         language={languageForPath(selectedFile)}
                         value={fileContent}
                         onChange={(value) => setFileContent(value ?? '')}
-                        theme="vs-dark"
+                        theme={monacoTheme}
                         options={{
                           minimap: { enabled: true },
                           fontSize: 13,
