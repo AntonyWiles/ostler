@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { homePath, projectPath } from '../navigation/paths'
+import { TitleBar, useCustomTitleBar } from '../shell/TitleBar'
 import { Welcome } from './Welcome'
 
 /**
@@ -10,6 +11,7 @@ import { Welcome } from './Welcome'
  */
 export function FirstRunGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
+  const customTitleBar = useCustomTitleBar()
   const location = useLocation()
   const [state, setState] = useState<{
     phase: 'loading' | 'welcome' | 'leaving' | 'app'
@@ -54,14 +56,18 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
   if (state.phase === 'loading' || state.phase === 'leaving') return null
   if (state.phase === 'welcome') {
     return (
-      <Welcome
-        version={state.version}
-        onDone={(projectId) => {
-          const target = projectId ? projectPath(projectId, 'overview') : homePath()
-          setState((current) => ({ ...current, phase: 'leaving', target }))
-          navigate(target, { replace: true })
-        }}
-      />
+      <div className="nexus-firstrun">
+        {/* The window still needs its strip to be dragged (P8.2); no menu yet. */}
+        {customTitleBar && <TitleBar where={{ project: null, label: null }} menu={false} />}
+        <Welcome
+          version={state.version}
+          onDone={(projectId) => {
+            const target = projectId ? projectPath(projectId, 'overview') : homePath()
+            setState((current) => ({ ...current, phase: 'leaving', target }))
+            navigate(target, { replace: true })
+          }}
+        />
+      </div>
     )
   }
   return <>{children}</>

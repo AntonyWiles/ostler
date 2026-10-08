@@ -34,7 +34,7 @@ export function useCustomTitleBar(): boolean {
  * application menu, and where the person is. The strip drags the window;
  * the button does not.
  */
-export function TitleBar({ where }: { where: WhereAmI }) {
+export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boolean }) {
   const menuButton = useRef<HTMLButtonElement>(null)
   const openMenu = () => {
     const box = menuButton.current?.getBoundingClientRect()
@@ -45,21 +45,23 @@ export function TitleBar({ where }: { where: WhereAmI }) {
   return (
     <header className="nexus-titlebar">
       <img className="nexus-titlebar-icon" src={markUrl} alt="" draggable={false} />
-      <IconButton
-        ref={menuButton}
-        className="nexus-titlebar-menu"
-        icon={AppMenu}
-        label="Menu"
-        size="sm"
-        aria-haspopup="menu"
-        onClick={openMenu}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown') {
-            event.preventDefault()
-            openMenu()
-          }
-        }}
-      />
+      {menu && (
+        <IconButton
+          ref={menuButton}
+          className="nexus-titlebar-menu"
+          icon={AppMenu}
+          label="Menu"
+          size="sm"
+          aria-haspopup="menu"
+          onClick={openMenu}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              openMenu()
+            }
+          }}
+        />
+      )}
       <p className="nexus-titlebar-title">
         {place ? (
           <>
