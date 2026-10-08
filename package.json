@@ -35,7 +35,8 @@
     "verify": "node scripts/verify.cjs",
     "preview": "electron-vite preview",
     "icons": "node scripts/generate-icons.cjs",
-    "notices": "node scripts/generate-third-party-notices.cjs"
+    "notices": "node scripts/generate-third-party-notices.cjs",
+    "docs:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.readme.config.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
