@@ -63,7 +63,8 @@ export function InboxView() {
   }
 
   const open = (item: InboxEntry) => {
-    if (item.readAt === null) void change(window.nexusAPI.setInboxRead([item.key], true), "Couldn't mark it read")
+    if (item.readAt === null)
+      void change(window.nexusAPI.setInboxRead([item.key], true), "Couldn't mark it read")
     if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (item.projectId && (item.kind === 'question' || item.kind === 'review'))
       navigate(projectPath(item.projectId, 'agents'))
@@ -132,94 +133,99 @@ export function InboxView() {
         }
       />
       <div className="nexus-inbox__content">
-      {feed.error && (
-        <InlineAlert tone="danger">{`Couldn't load the Inbox. ${feed.error}`}</InlineAlert>
-      )}
-      {list === null ? (
-        <Skeleton lines={4} />
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={Inbox}
-          title={show === 'unread' && list.items.length > 0 ? 'Nothing unread' : "You're all caught up"}
-          description="Reminders that fire, blockers that are reported and, with agents on, their questions and work waiting for review show up here."
-        />
-      ) : (
-        <ul className="nexus-inbox__list" aria-label="Inbox items">
-          {items.map((item) => {
-            const kind = KINDS[item.kind]
-            const project = projectOf(item.projectId)
-            const unread = item.readAt === null
-            return (
-              <li key={item.key} className={`nexus-inbox__item${unread ? ' is-unread' : ''}`}>
-                <button
-                  type="button"
-                  className="nexus-inbox__open"
-                  onClick={() => open(item)}
-                  aria-label={`${unread ? 'Unread. ' : ''}${kind.label}: ${item.title}. ${item.body}`}
-                >
-                  <span className={`nexus-inbox__icon nexus-inbox__icon--${item.kind}`}>
-                    <Icon icon={kind.icon} />
-                  </span>
-                  <span className="nexus-inbox__text">
-                    <span className="nexus-inbox__title">{item.title}</span>
-                    <span className="nexus-inbox__body">{item.body}</span>
-                  </span>
-                  <span className="nexus-inbox__meta">
-                    {project && (
-                      <span className="nexus-inbox__project">
-                        <span
-                          className="nexus-inbox__dot"
-                          style={{ background: project.color }}
-                          aria-hidden="true"
-                        />
-                        {project.name}
-                      </span>
-                    )}
-                    <time dateTime={new Date(item.createdAt).toISOString()} title={absoluteTimeText(item.createdAt)}>
-                      {relativeTimeText(item.createdAt)}
-                    </time>
-                  </span>
-                </button>
-                <span className="nexus-inbox__actions">
-                  {item.kind === 'reminder' && (
-                    <Menu
-                      label="Snooze"
-                      placement="bottom-end"
-                      renderTrigger={(trigger) => (
-                        <IconButton {...trigger} label="Snooze" icon={Clock} size="sm" />
+        {feed.error && (
+          <InlineAlert tone="danger">{`Couldn't load the Inbox. ${feed.error}`}</InlineAlert>
+        )}
+        {list === null ? (
+          <Skeleton lines={4} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={Inbox}
+            title={
+              show === 'unread' && list.items.length > 0 ? 'Nothing unread' : "You're all caught up"
+            }
+            description="Reminders that fire, blockers that are reported and, with agents on, their questions and work waiting for review show up here."
+          />
+        ) : (
+          <ul className="nexus-inbox__list" aria-label="Inbox items">
+            {items.map((item) => {
+              const kind = KINDS[item.kind]
+              const project = projectOf(item.projectId)
+              const unread = item.readAt === null
+              return (
+                <li key={item.key} className={`nexus-inbox__item${unread ? ' is-unread' : ''}`}>
+                  <button
+                    type="button"
+                    className="nexus-inbox__open"
+                    onClick={() => open(item)}
+                    aria-label={`${unread ? 'Unread. ' : ''}${kind.label}: ${item.title}. ${item.body}`}
+                  >
+                    <span className={`nexus-inbox__icon nexus-inbox__icon--${item.kind}`}>
+                      <Icon icon={kind.icon} />
+                    </span>
+                    <span className="nexus-inbox__text">
+                      <span className="nexus-inbox__title">{item.title}</span>
+                      <span className="nexus-inbox__body">{item.body}</span>
+                    </span>
+                    <span className="nexus-inbox__meta">
+                      {project && (
+                        <span className="nexus-inbox__project">
+                          <span
+                            className="nexus-inbox__dot"
+                            style={{ background: project.color }}
+                            aria-hidden="true"
+                          />
+                          {project.name}
+                        </span>
                       )}
-                      items={[
-                        { label: 'For an hour', onSelect: () => void snooze(item, 'hour') },
-                        {
-                          label: 'Until tomorrow at 09:00',
-                          onSelect: () => void snooze(item, 'tomorrow')
-                        }
-                      ]}
+                      <time
+                        dateTime={new Date(item.createdAt).toISOString()}
+                        title={absoluteTimeText(item.createdAt)}
+                      >
+                        {relativeTimeText(item.createdAt)}
+                      </time>
+                    </span>
+                  </button>
+                  <span className="nexus-inbox__actions">
+                    {item.kind === 'reminder' && (
+                      <Menu
+                        label="Snooze"
+                        placement="bottom-end"
+                        renderTrigger={(trigger) => (
+                          <IconButton {...trigger} label="Snooze" icon={Clock} size="sm" />
+                        )}
+                        items={[
+                          { label: 'For an hour', onSelect: () => void snooze(item, 'hour') },
+                          {
+                            label: 'Until tomorrow at 09:00',
+                            onSelect: () => void snooze(item, 'tomorrow')
+                          }
+                        ]}
+                      />
+                    )}
+                    <IconButton
+                      label={unread ? 'Mark as read' : 'Mark as unread'}
+                      icon={unread ? MailOpen : Mail}
+                      size="sm"
+                      onClick={() =>
+                        void change(
+                          window.nexusAPI.setInboxRead([item.key], unread),
+                          "Couldn't change it"
+                        )
+                      }
                     />
-                  )}
-                  <IconButton
-                    label={unread ? 'Mark as read' : 'Mark as unread'}
-                    icon={unread ? MailOpen : Mail}
-                    size="sm"
-                    onClick={() =>
-                      void change(
-                        window.nexusAPI.setInboxRead([item.key], unread),
-                        "Couldn't change it"
-                      )
-                    }
-                  />
-                  <IconButton
-                    label="Archive"
-                    icon={Archive}
-                    size="sm"
-                    onClick={() => void archive(item)}
-                  />
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                    <IconButton
+                      label="Archive"
+                      icon={Archive}
+                      size="sm"
+                      onClick={() => void archive(item)}
+                    />
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
     </div>
   )

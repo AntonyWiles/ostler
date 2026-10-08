@@ -134,7 +134,11 @@ export function QuickAddForm({
       title: parsed.title,
       labels: parsed.labels,
       ...(parsed.priority ? { priority: parsed.priority } : {}),
-      ...(parsed.assigneeId ? { assigneeId: parsed.assigneeId } : {}),
+      // What you capture is yours unless you name someone: so it shows in
+      // your Upcoming on Home, which lists only tasks assigned to you.
+      ...((parsed.assigneeId ?? people.me?.id)
+        ? { assigneeId: parsed.assigneeId ?? people.me?.id }
+        : {}),
       ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {})
     })
     setBusy(false)

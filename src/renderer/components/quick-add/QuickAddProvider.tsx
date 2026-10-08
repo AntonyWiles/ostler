@@ -33,7 +33,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         open={state !== null}
         onClose={() => setState(null)}
         title="Quick add"
-        description={`Type a task. #label, @person, !high, +Project and dates like "tomorrow" are picked out. ${shortcut('quick-add').keys} opens this from anywhere.`}
+        description={`Type a task. #label, @person, !high, +Project and dates like "tomorrow" are picked out. It is assigned to you unless you name someone. ${shortcut('quick-add').keys} opens this from anywhere.`}
         size="lg"
       >
         {state && (
