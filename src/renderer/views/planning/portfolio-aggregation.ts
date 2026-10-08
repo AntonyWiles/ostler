@@ -30,6 +30,10 @@ export interface PortfolioProjectSummary {
   projectId: string
   projectName: string
   metrics: PlanningAggregateMetrics
+  /** Live tasks by state, from the work items themselves. */
+  taskCount: number
+  doneCount: number
+  blockedCount: number
   activeSessions: number
   reviewSessions: number
   capacityUsed: number
@@ -98,6 +102,9 @@ export function aggregatePortfolio(inputs: PortfolioProjectInput[]): PortfolioSu
       projectId: input.projectId,
       projectName: input.projectName,
       metrics: input.metrics,
+      taskCount: input.workItems.length,
+      doneCount: input.workItems.filter((item) => item.status === 'done').length,
+      blockedCount: input.workItems.filter((item) => item.status === 'blocked').length,
       activeSessions: harness?.activeSessions.length ?? 0,
       reviewSessions: harness?.reviewSessions.length ?? 0,
       capacityUsed: harness?.workspaceCapacity.used ?? 0,
