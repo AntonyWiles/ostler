@@ -14,6 +14,8 @@ import type { WorkItemDrawer } from './useWorkItemDrawer'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
 import type { PlanningAiDrafts } from './usePlanningAiDrafts'
 import { useToast } from '../../ui'
+import { parseIsoDate } from '@shared/dates'
+import { previousTaskDates, type TaskDatePatch } from '@shared/planning/calendar'
 
 type BulkUpdate = {
   milestoneId?: string | null
@@ -304,6 +306,31 @@ export function useWorkItemActions(
   }
 
   /**
+   * A task's dates moved (the Calendar's drag and Alt+arrow keys): the same
+   * single update as an edit in place, so validation, activity and the
+   * automation API's rules all apply, then an undo toast that puts the old
+   * dates back. Returns whether it saved.
+   */
+  const rescheduleWorkItem = async (
+    item: PlanningWorkItem,
+    patch: TaskDatePatch
+  ): Promise<boolean> => {
+    const previous = previousTaskDates(item, patch)
+    const saved = await updateWorkItemInline(item, patch)
+    if (!saved) return false
+    const when =
+      parseIsoDate(patch.targetDate)?.toLocaleDateString(undefined, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short'
+      }) ?? patch.targetDate
+    toastUndo(`"${item.title}" is now due ${when}`, () =>
+      updateWorkItemInline({ ...item, ...patch }, previous)
+    )
+    return true
+  }
+
+  /**
    * The List's quick-add row: a task with just a title and the group's
    * values. Returns the new task, or null when it was refused.
    */
@@ -460,6 +487,7 @@ export function useWorkItemActions(
     moveWorkItem,
     bulkUpdateWorkItems,
     updateWorkItemInline,
+    rescheduleWorkItem,
     quickAddWorkItem,
     createSubtask,
     deleteWorkItem,
