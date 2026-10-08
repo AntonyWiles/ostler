@@ -27,3 +27,37 @@ export function unmetDependencyIds(
     return !isDone(dependency)
   })
 }
+
+/**
+ * The tasks `item` may be set to depend on, for the drawer's picker: never
+ * itself or any of its own subtasks (a parent finishes with them, so waiting
+ * on one says nothing), and for a subtask only its siblings in the same phase
+ * (the main process refuses anything else, `validateDependencies`).
+ */
+export function dependencyCandidates(
+  item: Pick<PlanningWorkItem, 'id' | 'parentWorkItemId' | 'subtaskPhaseNumber'>,
+  items: PlanningWorkItem[]
+): PlanningWorkItem[] {
+  const descendants = new Set<string>([item.id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const candidate of items) {
+      if (
+        candidate.parentWorkItemId &&
+        descendants.has(candidate.parentWorkItemId) &&
+        !descendants.has(candidate.id)
+      ) {
+        descendants.add(candidate.id)
+        grew = true
+      }
+    }
+  }
+  return items.filter(
+    (candidate) =>
+      !descendants.has(candidate.id) &&
+      (!item.parentWorkItemId ||
+        (candidate.parentWorkItemId === item.parentWorkItemId &&
+          candidate.subtaskPhaseNumber === item.subtaskPhaseNumber))
+  )
+}

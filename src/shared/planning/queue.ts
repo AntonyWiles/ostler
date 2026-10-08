@@ -92,3 +92,24 @@ export function queueSummary(harness: HarnessProjectState | null | undefined): Q
     capacity: harness?.workspaceCapacity ?? { used: 0, maximum: 4 }
   }
 }
+
+/** The agent pill a Board card shows: the three states a person scans for. */
+export type AgentPill = 'queued' | 'running' | 'review'
+
+/**
+ * Which agent pill a card shows, from the same queue facts as
+ * `executionLabel` (whose longer words go in the pill's tooltip). Nothing
+ * once the run is over or cancelled: the column already says where it is.
+ */
+export function agentPill(item: PlanningWorkItem, harness: QueueHarness): AgentPill | null {
+  if (!item.linkedHarnessTaskId) return null
+  const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
+  if (!task) return 'queued'
+  if (task.status === 'pending') return task.reservedBy ? 'running' : 'queued'
+  if (task.status === 'claimed') return 'running'
+  if (task.status === 'complete')
+    return harness?.reviewSessions.some((session) => sessionOwnsTask(session, task))
+      ? 'review'
+      : null
+  return null
+}

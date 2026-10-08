@@ -38,6 +38,23 @@ export function sortWorkItems(
   })
 }
 
+/**
+ * Where a dragged card lands among a column's cards, for the drop line: the
+ * Board shows work in this sort, and a move makes the card the most recently
+ * updated, which is how `manual` (the database's order) and every tie break.
+ * Null when the card is already in this column.
+ */
+export function dropIndex(
+  columnItems: PlanningWorkItem[],
+  dragged: PlanningWorkItem,
+  sortBy: BoardSortBy,
+  sortDir: BoardSortDir
+): number | null {
+  if (columnItems.some((item) => item.id === dragged.id)) return null
+  if (sortBy === 'manual') return 0
+  return sortWorkItems([dragged, ...columnItems], sortBy, sortDir).indexOf(dragged)
+}
+
 export interface BoardFilter {
   query: string
   priority: PlanningPriority | 'all'

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanningWorkItem } from '../../src/shared/nexus-api'
 import { projectWorkItemStatus } from '../../src/shared/work-item-status'
-import { unmetDependencyIds } from '../../src/shared/planning/dependencies'
+import { dependencyCandidates, unmetDependencyIds } from '../../src/shared/planning/dependencies'
 import {
+  dropIndex,
   groupByProjectedStatus,
   matchesBoardFilter,
   sortWorkItems,
@@ -10,6 +11,7 @@ import {
   type BoardFilter
 } from '../../src/shared/planning/board'
 import {
+  agentPill,
   executionLabel,
   queuePosition,
   queueSummary,
@@ -75,6 +77,34 @@ describe('unmetDependencyIds', () => {
   })
 })
 
+describe('dependency picker', () => {
+  const items = [
+    makeWorkItem('parent'),
+    makeWorkItem('child-1', { parentWorkItemId: 'parent', subtaskPhaseNumber: 1 }),
+    makeWorkItem('child-2', { parentWorkItemId: 'parent', subtaskPhaseNumber: 1 }),
+    makeWorkItem('child-3', { parentWorkItemId: 'parent', subtaskPhaseNumber: 2 }),
+    makeWorkItem('grandchild', { parentWorkItemId: 'child-1', subtaskPhaseNumber: 1 }),
+    makeWorkItem('other')
+  ]
+  const candidates = (id: string) =>
+    ids(
+      dependencyCandidates(
+        items.find((item) => item.id === id)!,
+        items
+      )
+    )
+
+  it('never offers the task itself or its own subtasks', () => {
+    expect(candidates('parent')).toEqual(['other'])
+    expect(candidates('other')).toEqual(['parent', 'child-1', 'child-2', 'child-3', 'grandchild'])
+  })
+
+  it('offers a subtask only its siblings in the same phase', () => {
+    expect(candidates('child-1')).toEqual(['child-2'])
+    expect(candidates('child-3')).toEqual([])
+  })
+})
+
 describe('queue rules', () => {
   it('labels linked work', () => {
     const { byId, harness } = scenario()
@@ -82,6 +112,29 @@ describe('queue rules', () => {
       expect([id, executionLabel(byId.get(id)!, harness)]).toEqual([id, label])
     }
     expect(executionLabel(byId.get('e')!, null)).toBe('Preparing queue')
+  })
+
+  it('maps linked work onto the three agent pills', () => {
+    const { byId, harness } = scenario()
+    const pills = Object.fromEntries(
+      Object.keys(SCENARIO_EXPECTED.executionLabel).map((id) => [
+        id,
+        agentPill(byId.get(id)!, harness)
+      ])
+    )
+    expect(pills).toEqual({
+      a: null,
+      e: 'queued',
+      f: 'running',
+      g: 'queued',
+      h: 'running',
+      i: 'review',
+      j: null,
+      k: null,
+      l: 'queued',
+      m: 'queued',
+      q: 'queued'
+    })
   })
 
   it('separates runnable from dependency-waiting tasks and places items in the queue', () => {
@@ -156,6 +209,22 @@ describe('board rules', () => {
     expect(ids(sortWorkItems(items, 'targetDate', 'desc')).slice(0, 2)).toEqual(['b', 'd'])
     expect(ids(sortWorkItems(items, 'title', 'desc'))[0]).toBe('r')
     expect(ids(sortWorkItems(items, 'created', 'asc'))[0]).toBe('d')
+  })
+
+  it('places a dragged card where the column will show it', () => {
+    const column = [
+      makeWorkItem('x', { priority: 'critical', title: 'Alpha' }),
+      makeWorkItem('y', { priority: 'medium', title: 'Gamma' }),
+      makeWorkItem('z', { priority: 'low', title: 'Delta' })
+    ]
+    const dragged = makeWorkItem('d', { priority: 'medium', title: 'Beta' })
+    // Manual is the database order, most recently updated first: a move lands on top.
+    expect(dropIndex(column, dragged, 'manual', 'asc')).toBe(0)
+    // Among equals the moved card is the most recently updated, so it goes first.
+    expect(dropIndex(column, dragged, 'priority', 'asc')).toBe(1)
+    expect(dropIndex(column, dragged, 'title', 'asc')).toBe(1)
+    expect(dropIndex(column, dragged, 'title', 'desc')).toBe(2)
+    expect(dropIndex(column, column[1], 'title', 'asc')).toBeNull()
   })
 
   it('groups by projected column and builds the Today lists', () => {
