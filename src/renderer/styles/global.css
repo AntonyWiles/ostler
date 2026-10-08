@@ -1,5 +1,4 @@
 @import './tokens.css';
-@import './legacy-aliases.css';
 @import './base.css';
 
 /*
@@ -223,7 +222,7 @@ textarea::placeholder {
 }
 
 .status-dot-error {
-  background: var(--color-error);
+  background: var(--color-danger);
 }
 
 .status-dot-inactive {

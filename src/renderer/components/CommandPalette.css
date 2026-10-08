@@ -23,12 +23,12 @@
 }
 
 .nexus-palette-input {
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-200) var(--space-300);
   color: var(--color-text);
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-lg);
+  font-size: var(--text-body);
   outline: none;
 }
 
@@ -39,15 +39,15 @@
   flex: 1 1 auto;
   min-height: 0;
   margin: 0;
-  padding: var(--space-1) 0;
+  padding: var(--space-050) 0;
   overflow-y: auto;
   list-style: none;
 }
 
 .nexus-palette-group {
-  padding: var(--space-2) var(--space-4) var(--space-1);
+  padding: var(--space-100) var(--space-200) var(--space-050);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -57,14 +57,14 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-1) var(--space-4);
+  gap: var(--space-200);
+  padding: var(--space-050) var(--space-200);
   cursor: pointer;
-  font-size: var(--font-lg);
+  font-size: var(--text-body);
 }
 
 .nexus-palette-item.is-active {
-  background: var(--color-accent-bg);
+  background: var(--color-accent-subtle);
 }
 
 .nexus-palette-label {
@@ -78,7 +78,7 @@
   overflow: hidden;
   min-width: 0;
   color: var(--color-text-muted);
-  font-size: var(--font-sm);
+  font-size: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
   /* Truncate the hint before the label: the name is what identifies the row. */
@@ -87,17 +87,17 @@
 }
 
 .nexus-palette-empty {
-  padding: var(--space-4);
+  padding: var(--space-200);
   color: var(--color-text-muted);
   text-align: center;
-  font-size: var(--font-md);
+  font-size: var(--text-body-sm);
 }
 
 .nexus-palette-footer {
   display: flex;
-  gap: var(--space-6);
-  padding: var(--space-1) var(--space-4);
+  gap: var(--space-300);
+  padding: var(--space-050) var(--space-200);
   border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
 }

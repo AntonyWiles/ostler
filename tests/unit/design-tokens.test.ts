@@ -89,7 +89,7 @@ describe('design tokens', () => {
 
   it('keeps raw colours and pixel sizes in tokens.css only', () => {
     const stylesDir = path.join(__dirname, '../../src/renderer/styles')
-    for (const file of ['base.css', 'legacy-aliases.css', 'nexus-theme.css', 'global.css']) {
+    for (const file of ['base.css', 'nexus-theme.css', 'global.css']) {
       const source = fs.readFileSync(path.join(stylesDir, file), 'utf-8')
       expect(source, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|font-size:\s*[\d.]+px/i)
     }

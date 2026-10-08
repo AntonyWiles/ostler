@@ -6,8 +6,8 @@
 
 .nexus-planning-command-bar {
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-2) var(--space-4);
+  gap: var(--space-200);
+  padding: var(--space-100) var(--space-200);
   background: rgb(25 29 38 / 90%);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -15,11 +15,11 @@
 }
 
 .nexus-planning-actions {
-  gap: var(--space-2);
+  gap: var(--space-100);
 } /* ─── Queue status ───────────────────────────────────────────────────────── */ /* Reads as a status readout that happens to be clickable, so "is anything
    running?" is answerable without opening the harness dialog. */
 .nexus-planning-queue-status {
-  gap: var(--space-3);
+  gap: var(--space-150);
   min-width: 128px;
   letter-spacing: 0.03em;
 }
@@ -50,10 +50,10 @@
 }
 
 .nexus-planning-queue-count {
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-150);
   border-left: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: var(--font-sm);
+  font-size: var(--text-caption);
 }
 
 .nexus-planning-queue-count.is-review {
@@ -65,51 +65,51 @@
 .nexus-control-export {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-100);
   align-items: flex-start;
-  margin-top: var(--space-3);
-  padding: var(--space-3);
+  margin-top: var(--space-150);
+  padding: var(--space-150);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 
 .nexus-control-export strong {
   display: block;
-  font-size: var(--font-md);
+  font-size: var(--text-body-sm);
 }
 
 .nexus-control-export p {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-050) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
 }
 
 .nexus-control-export-result {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-050);
   align-items: flex-start;
   width: 100%;
-  padding-top: var(--space-2);
+  padding-top: var(--space-100);
   border-top: 1px solid var(--color-border);
 }
 
 .nexus-control-export-command {
   display: block;
   width: 100%;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-050) var(--space-100);
   overflow-x: auto;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: var(--color-surface-hover);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
   white-space: pre;
 }
 
 .nexus-review-workspaces {
-  margin-bottom: var(--space-3);
-  padding: var(--space-3);
+  margin-bottom: var(--space-150);
+  padding: var(--space-150);
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: var(--color-surface);
 }
 
@@ -117,24 +117,24 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  gap: var(--space-100);
+  margin-bottom: var(--space-100);
 }
 
 .nexus-review-workspaces h3 {
   margin: 0;
-  font-size: var(--font-md);
+  font-size: var(--text-body-sm);
 }
 
 .nexus-review-workspaces header span {
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
 }
 
 .nexus-review-workspaces ul {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-100);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -144,43 +144,43 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-150);
 }
 
 .nexus-review-workspaces strong {
   display: block;
-  font-size: var(--font-sm);
+  font-size: var(--text-caption);
 }
 
 .nexus-review-workspaces small {
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
 } /* The drawer's lists are the whole point of the dialog, so they get more
    room than the 170px the Today panel allows. */ /* The editor replaces a row's whole content, so it stacks and takes the full
    width instead of sitting beside the title like the action buttons do. */ /* Descriptions wrap to at most three lines; the full text is in the title
    tooltip. A single-line ellipsis made most of them unreadable. */
 
 .nexus-planning-error {
-  margin: var(--space-2) 0;
-  padding: var(--space-2) var(--space-4);
-  color: var(--color-error);
-  background: var(--color-error-bg);
+  margin: var(--space-100) 0;
+  padding: var(--space-100) var(--space-200);
+  color: var(--color-danger);
+  background: var(--color-danger-subtle);
   border: 1px solid rgb(239 68 68 / 35%);
   border-radius: var(--radius-md);
 } /* Parallel-agent count, kept beside the switch it qualifies. */
 .nexus-planning-autodispatch-concurrency {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-050);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .nexus-planning-autodispatch-concurrency select {
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-sm);
+  padding: var(--space-050) var(--space-100);
+  font-size: var(--text-caption);
 } /* Toolbar automation switches read as state, not as another action button. */
 .nexus-planning-autodispatch.is-on {
   border-color: rgb(16 185 129 / 55%);
@@ -215,7 +215,7 @@
 .nexus-planning-empty-mark {
   margin-bottom: 12px;
   color: var(--color-accent);
-  font-size: 40px;
+  font-size: var(--text-title);
 }
 
 .nexus-planning-empty-mark .nexus-icon {
@@ -253,7 +253,7 @@
 .nexus-agents-view .nexus-execution-task-priority {
   flex-direction: row;
   gap: 5px;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--color-text-secondary);
   font-size: 0.74rem;
   font-weight: 400;
 }
@@ -301,7 +301,7 @@
 
 .nexus-planning-task-queue-prompt summary {
   color: #bfdbfe;
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 700;
   cursor: pointer;
 }
@@ -313,8 +313,8 @@
   overflow: auto;
   color: var(--color-text-secondary);
   background: var(--color-bg);
-  border-radius: var(--radius-sm);
-  font-size: 10px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-caption);
   line-height: 1.45;
   white-space: pre-wrap;
 }
@@ -322,7 +322,7 @@
 .nexus-planning-task-queue-totals {
   margin-right: auto;
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
 } /* --- Decision Log --- */
 
 @media (max-width: 900px) {
@@ -343,7 +343,7 @@
   color: var(--color-success);
   display: inline-flex;
   font-weight: 600;
-  gap: var(--space-2);
+  gap: var(--space-100);
 }
 
 .nexus-planning-watch-agents:hover {
@@ -370,7 +370,7 @@
 
 .nexus-session-attachments-given {
   margin-bottom: 8px;
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
 }
 
 .nexus-session-attachments-given ul {
