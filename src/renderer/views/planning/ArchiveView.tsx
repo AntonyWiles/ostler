@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RECYCLE_BIN_RETENTION_DAYS, type PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { useConfirm } from '../../ui'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * The project archive (`mode="archive"`) and recycle bin (`mode="bin"`).
  * Both list items the Board no longer shows; restoring sends them back.
- * Permanent deletion is only offered from the bin, behind a two-step button
- * rather than a native confirm().
+ * Permanent deletion is only offered from the bin, and asks first.
  */
 export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archive' | 'bin' }) {
   const [items, setItems] = useState<PlanningWorkItem[]>([])
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const confirm = useConfirm()
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -28,7 +28,6 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
   }, [ws.projectId, mode])
 
   useEffect(() => {
-    setConfirmingId(null)
     void load()
   }, [load])
 
@@ -54,7 +53,6 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
         return
       }
       setItems((current) => current.filter((candidate) => candidate.id !== item.id))
-      setConfirmingId(null)
       await ws.loadPlanning()
     } finally {
       setBusyId(null)
@@ -175,39 +173,27 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                         >
                           Restore
                         </button>
-                        {confirmingId === item.id ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              style={{ color: 'var(--color-error)' }}
-                              disabled={busy}
-                              onClick={() =>
-                                void act(item, () =>
-                                  window.nexusAPI.deletePlanningWorkItemForever(item.id)
-                                )
-                              }
-                            >
-                              Delete forever
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => setConfirmingId(null)}
-                            >
-                              Keep
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            disabled={busy}
-                            onClick={() => setConfirmingId(item.id)}
-                          >
-                            Delete forever…
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: `Delete "${item.title}" forever?`,
+                              body: 'It is removed from the recycle bin and cannot be restored.',
+                              confirmLabel: 'Delete forever',
+                              cancelLabel: 'Keep',
+                              tone: 'danger'
+                            })
+                            if (ok) {
+                              await act(item, () =>
+                                window.nexusAPI.deletePlanningWorkItemForever(item.id)
+                              )
+                            }
+                          }}
+                        >
+                          Delete forever…
+                        </button>
                       </>
                     )}
                   </div>

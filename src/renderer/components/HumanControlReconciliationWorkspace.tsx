@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
 import { useMonacoTheme } from '../ui/theme/ThemeProvider'
+import { useConfirm } from '../ui'
 import type { HumanControlConflict, HumanControlReconciliation } from '@shared/nexus-api'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 
 export function HumanControlReconciliationWorkspace({ projectId, onComplete }: Props) {
   const monacoTheme = useMonacoTheme()
+  const confirm = useConfirm()
   const [state, setState] = useState<HumanControlReconciliation | null>(null)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [conflict, setConflict] = useState<HumanControlConflict | null>(null)
@@ -138,12 +140,12 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   }
 
   const apply = async () => {
-    if (
-      !confirm(
-        'Apply this reconciliation to Nexus private control? Your checkout will remain unchanged.'
-      )
-    )
-      return
+    const ok = await confirm({
+      title: 'Apply this reconciliation to Nexus private control?',
+      body: 'Your checkout will remain unchanged.',
+      confirmLabel: 'Apply reconciliation'
+    })
+    if (!ok) return
     setBusy(true)
     setError(null)
     try {
@@ -159,12 +161,13 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
   }
 
   const discard = async () => {
-    if (
-      !confirm(
-        'Discard this isolated reconciliation? Nexus control and your checkout will remain unchanged.'
-      )
-    )
-      return
+    const ok = await confirm({
+      title: 'Discard this isolated reconciliation?',
+      body: 'The resolutions made here are lost. Nexus control and your checkout will remain unchanged.',
+      confirmLabel: 'Discard reconciliation',
+      tone: 'danger'
+    })
+    if (!ok) return
     setBusy(true)
     setError(null)
     try {

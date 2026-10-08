@@ -4,6 +4,7 @@ import rehypeSanitize from 'rehype-sanitize'
 import { extractProposals, stripProposalBlocks } from '@shared/nexus-api'
 import type { AIConversation, AIMessage, LibraryItem } from '@shared/nexus-api'
 import { useConfig } from '../hooks/useConfig'
+import { useConfirm } from '../ui'
 import { libraryFileUrl } from '../views/project-detail/library/libraryUi'
 import { LibraryAttachPicker } from './LibraryAttachPicker'
 import { useStickToBottom } from '../hooks/useStickToBottom'
@@ -21,6 +22,7 @@ interface ProjectNotesChatProps {
 export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: ProjectNotesChatProps) {
   const { config } = useConfig()
   const sendMessageOn = config?.ui.sendMessageOn ?? 'ctrlEnter'
+  const confirm = useConfirm()
   const [conversations, setConversations] = useState<AIConversation[]>([])
   const [conversation, setConversation] = useState<AIConversation | null>(null)
   const [messages, setMessages] = useState<AIMessage[]>([])
@@ -152,7 +154,14 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   }
 
   const deleteConversation = async (selected: AIConversation) => {
-    if (streaming || !window.confirm(`Delete the chat “${selected.title}”?`)) return
+    if (streaming) return
+    const ok = await confirm({
+      title: `Delete the chat “${selected.title}”?`,
+      body: 'The conversation and its messages are deleted permanently.',
+      confirmLabel: 'Delete chat',
+      tone: 'danger'
+    })
+    if (!ok) return
     const result = await window.nexusAPI.deleteConversation(selected.id)
     if (!result.ok) {
       setError(result.error)

@@ -1,0 +1,200 @@
+import {
+  useCallback,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject
+} from 'react'
+import { IconButton } from './IconButton'
+import { Portal } from './Portal'
+import { X } from './icons'
+import { useModalLayer } from './overlay/layer'
+import { cx } from './cx'
+import './Drawer.css'
+
+export const DRAWER_MIN_WIDTH = 320
+export const DRAWER_DEFAULT_WIDTH = 480
+const KEYBOARD_STEP = 32
+const STORAGE_PREFIX = 'nexus.drawer-width.'
+
+/** The widest a drawer may be: 90% of the window. */
+function maxWidth(): number {
+  return Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.9))
+}
+
+export function clampDrawerWidth(width: number, max = maxWidth()): number {
+  return Math.round(Math.min(Math.max(width, DRAWER_MIN_WIDTH), max))
+}
+
+function readWidth(id: string, fallback: number): number {
+  try {
+    const stored = Number(window.localStorage.getItem(STORAGE_PREFIX + id))
+    return Number.isFinite(stored) && stored > 0 ? clampDrawerWidth(stored) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function saveWidth(id: string, width: number): void {
+  try {
+    window.localStorage.setItem(STORAGE_PREFIX + id, String(width))
+  } catch {
+    // Storage is a convenience: a drawer that forgets its width still works.
+  }
+}
+
+export interface DrawerProps {
+  /** Remembers this drawer's width under this id ("task", "library-item"). */
+  id: string
+  open: boolean
+  onClose: () => void
+  title: ReactNode
+  description?: ReactNode
+  children?: ReactNode
+  footer?: ReactNode
+  /** Header actions beside the close button. */
+  actions?: ReactNode
+  defaultWidth?: number
+  canDismiss?: boolean
+  closeOnBackdrop?: boolean
+  initialFocusRef?: RefObject<HTMLElement | null>
+  className?: string
+}
+
+/**
+ * A side panel for viewing or editing one item while its list stays in view.
+ * The same rules as Dialog (focus trap, Escape, focus return), plus a
+ * resizable width that is remembered per drawer.
+ */
+export function Drawer(props: DrawerProps) {
+  if (!props.open) return null
+  return <DrawerLayer {...props} />
+}
+
+function DrawerLayer({
+  id,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  actions,
+  defaultWidth = DRAWER_DEFAULT_WIDTH,
+  canDismiss = true,
+  closeOnBackdrop = true,
+  initialFocusRef,
+  className
+}: DrawerProps) {
+  const titleId = useId()
+  const descriptionId = useId()
+  const [width, setWidthState] = useState(() => readWidth(id, clampDrawerWidth(defaultWidth)))
+  const { backdropProps, panelRef, onPanelKeyDown } = useModalLayer({
+    onClose,
+    canDismiss,
+    closeOnBackdrop,
+    initialFocusRef
+  })
+
+  const setWidth = useCallback(
+    (next: number) => {
+      const clamped = clampDrawerWidth(next)
+      setWidthState(clamped)
+      saveWidth(id, clamped)
+    },
+    [id]
+  )
+
+  const onResizeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    // The handle is on the left edge: Left widens, Right narrows.
+    const delta = { ArrowLeft: KEYBOARD_STEP, ArrowRight: -KEYBOARD_STEP }[event.key]
+    if (delta !== undefined) {
+      event.preventDefault()
+      setWidth(width + delta)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      setWidth(DRAWER_MIN_WIDTH)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      setWidth(maxWidth())
+    }
+  }
+
+  const onResizeStart = (event: PointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const handle = event.currentTarget
+    handle.setPointerCapture?.(event.pointerId)
+    const move = (moveEvent: globalThis.PointerEvent) =>
+      setWidth(window.innerWidth - moveEvent.clientX)
+    const stop = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', stop)
+      handle.removeEventListener('pointercancel', stop)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', stop)
+    handle.addEventListener('pointercancel', stop)
+  }
+
+  return (
+    <Portal>
+      <div
+        className="ui-backdrop ui-drawer-backdrop"
+        data-ui-layer=""
+        role="presentation"
+        {...backdropProps}
+      >
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          tabIndex={-1}
+          className={cx('ui-drawer', className)}
+          style={{ width }}
+          onKeyDown={onPanelKeyDown}
+        >
+          <header className="ui-drawer__header">
+            <div className="ui-drawer__titles">
+              <h2 id={titleId} className="ui-drawer__title">
+                {title}
+              </h2>
+              {description && (
+                <p id={descriptionId} className="ui-drawer__description">
+                  {description}
+                </p>
+              )}
+            </div>
+            <div className="ui-drawer__actions">
+              {actions}
+              <IconButton
+                label="Close"
+                icon={X}
+                size="sm"
+                onClick={onClose}
+                disabled={!canDismiss}
+              />
+            </div>
+          </header>
+          <div className="ui-drawer__body">{children}</div>
+          {footer && <footer className="ui-drawer__footer">{footer}</footer>}
+          {/* Last in the DOM, so it is not where focus lands on open. */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize panel"
+            aria-valuenow={width}
+            aria-valuemin={DRAWER_MIN_WIDTH}
+            aria-valuemax={maxWidth()}
+            tabIndex={0}
+            className="ui-drawer__resize"
+            onKeyDown={onResizeKey}
+            onPointerDown={onResizeStart}
+          />
+        </div>
+      </div>
+    </Portal>
+  )
+}

@@ -7,6 +7,7 @@ import type { PlanningSelectors } from './usePlanningSelectors'
 import type { WorkItemDrawer } from './useWorkItemDrawer'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
 import type { PlanningAiDrafts } from './usePlanningAiDrafts'
+import { useToast } from '../../ui'
 
 type BulkUpdate = {
   milestoneId?: string | null
@@ -37,6 +38,7 @@ export function useWorkItemActions(
   aiDrafts: PlanningAiDrafts
 ) {
   const { setError } = runner
+  const { toastUndo } = useToast()
   const { runBusy } = runner.internal
   const { workItems, loadPlanning } = records
   const { setWorkItems, setHarnessState } = records.internal
@@ -280,18 +282,38 @@ export function useWorkItemActions(
     if (drawer.selectedWorkItemId === item.id) drawer.closeWorkItem()
   }
 
+  /** Undo for delete and archive: restores the item and puts it back on the Board. */
+  const putBack = (
+    failure: string,
+    restore: () => ReturnType<typeof window.nexusAPI.restorePlanningWorkItem>
+  ) =>
+    runBusy(failure, async () => {
+      const result = await restore()
+      assertResult(result)
+      const restored = result.value
+      setWorkItems((current) => [
+        ...current.filter((candidate) => candidate.id !== restored.id),
+        restored
+      ])
+    })
+
   const deleteWorkItem = async (item: PlanningWorkItem) => {
     const blocker = deletionBlocker(item)
     if (blocker) {
       setError(blocker)
       return
     }
-    // No confirm(): deleting only moves the item to the recycle bin, where it
-    // can be restored for 30 days.
+    // No confirmation: deleting only moves the item to the recycle bin, where it
+    // can be restored for 30 days, and the toast offers to undo it at once.
     await runBusy('Failed to delete work item', async () => {
       const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
+      toastUndo(`Moved "${item.title}" to the recycle bin`, () =>
+        putBack('Failed to restore work item', () =>
+          window.nexusAPI.restorePlanningWorkItem(item.id)
+        )
+      )
     })
   }
 
@@ -306,6 +328,11 @@ export function useWorkItemActions(
       const result = await window.nexusAPI.archivePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
+      toastUndo(`Archived "${item.title}"`, () =>
+        putBack('Failed to unarchive work item', () =>
+          window.nexusAPI.unarchivePlanningWorkItem(item.id)
+        )
+      )
     })
   }
 

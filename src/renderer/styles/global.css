@@ -3,8 +3,9 @@
 @import './base.css';
 
 /*
- * Shared legacy classes (.btn, .card, .badge, .status-dot). P2.2 replaces
- * them with the components in src/renderer/ui/. Values come from tokens.css.
+ * Shared legacy classes (.btn, .card, .badge, .status-dot), kept so screens
+ * not yet on src/renderer/ui/ stay coherent. Their values come straight from
+ * tokens.css. P4 moves screens onto the components; P4.3 deletes these.
  */
 
 /* ─── Button Base ────────────────────────────────────────────────────────── */
@@ -25,12 +26,15 @@ button:disabled {
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--control-pad-y) var(--control-pad-x);
-  border-radius: var(--radius-md);
-  font-size: var(--font-md);
-  font-weight: 500;
-  transition: all var(--transition-fast);
+  gap: var(--space-150);
+  padding: var(--space-100) var(--space-300);
+  border-radius: var(--radius-control);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
   white-space: nowrap;
 }
 
@@ -65,7 +69,7 @@ button:disabled {
 
 .btn-sm {
   padding: var(--space-050) var(--space-200);
-  font-size: var(--font-sm);
+  font-size: var(--text-caption);
 }
 
 .btn.busy {
@@ -125,8 +129,8 @@ select {
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: var(--control-pad-y) var(--space-4);
-  transition: border-color var(--transition-fast);
+  padding: var(--space-100) var(--space-200);
+  transition: border-color var(--motion-fast) var(--ease-standard);
 }
 
 input:focus,
@@ -145,9 +149,11 @@ textarea::placeholder {
 .card {
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  transition: all var(--transition-fast);
+  border-radius: var(--radius-md);
+  padding: var(--space-300);
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .card:hover {
@@ -167,23 +173,23 @@ textarea::placeholder {
 }
 
 .badge-success {
-  background: var(--color-success-bg);
+  background: var(--color-success-subtle);
   color: var(--color-success);
 }
 
 .badge-warning {
-  background: var(--color-warning-bg);
+  background: var(--color-warning-subtle);
   color: var(--color-warning);
 }
 
 .badge-error {
-  background: var(--color-error-bg);
-  color: var(--color-error);
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
 }
 
 .badge-info {
-  background: var(--color-accent-bg);
-  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-link);
 }
 
 .badge-embedded {

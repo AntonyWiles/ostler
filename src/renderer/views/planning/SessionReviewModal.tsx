@@ -11,6 +11,7 @@ import { LiveTranscriptModal } from './LiveTranscriptModal'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { RejectWorkForm } from './RejectWorkForm'
 import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
+import { useConfirm } from '../../ui'
 
 interface SessionReviewModalProps {
   id: string
@@ -38,6 +39,7 @@ export function SessionReviewModal({
   runHarnessAction,
   onClose
 }: SessionReviewModalProps) {
+  const confirm = useConfirm()
   const [diff, setDiff] = useState<HarnessSessionDiff | null>(null)
   const [diffLoading, setDiffLoading] = useState(false)
   const [diffPanelOpen, setDiffPanelOpen] = useState(false)
@@ -47,10 +49,7 @@ export function SessionReviewModal({
   const [branchComparisonLoading, setBranchComparisonLoading] = useState(false)
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
-  const [confirmingStop, setConfirmingStop] = useState(false)
-  const [confirmingForceEnd, setConfirmingForceEnd] = useState(false)
 
   // Current revisions of the attachments this session was given, for "changed since".
   const [currentRevisions, setCurrentRevisions] = useState<Record<string, number | null>>({})
@@ -134,9 +133,7 @@ export function SessionReviewModal({
   }
 
   /**
-   * Discard is confirmed by clicking twice on the button itself. A native
-   * `confirm()` does not always surface on Windows, which made these buttons
-   * look inert -- the same reason Accept appeared to do nothing.
+   * What a discard loses, in the button's tooltip and in its confirmation.
    */
   const discardSummary = diff
     ? diff.filesChanged === 0
@@ -370,21 +367,19 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
-              title={
-                confirmingDiscard
-                  ? `${discardSummary} Click again to discard for good.`
-                  : `Throw this workspace away. ${discardSummary}`
-              }
-              onClick={() => {
-                if (!confirmingDiscard) {
-                  setConfirmingDiscard(true)
-                  return
-                }
-                setConfirmingDiscard(false)
-                void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
+              title={`Throw this workspace away. ${discardSummary}`}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Discard this workspace and free its slot?',
+                  body: discardSummary,
+                  confirmLabel: 'Discard workspace',
+                  tone: 'danger'
+                })
+                if (ok)
+                  void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
               }}
             >
-              {confirmingDiscard ? 'Click again to discard' : 'Discard & free slot'}
+              Discard & free slot
             </button>
           )}
           {s.workspace && s.status === 'done' && (
@@ -408,18 +403,20 @@ export function SessionReviewModal({
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
               title="It stops where it stands. The workspace and anything it already committed are kept, so you can still review, accept, or discard them."
-              onClick={() => {
-                if (!confirmingStop) {
-                  setConfirmingStop(true)
-                  return
-                }
-                setConfirmingStop(false)
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Stop this agent?',
+                  body: 'It stops where it stands. The workspace and anything it already committed are kept, so you can still review, accept, or discard them.',
+                  confirmLabel: 'Stop agent',
+                  tone: 'danger'
+                })
+                if (!ok) return
                 // Deliberately not runAndClose: the modal stays open so the
                 // transcript is still there to read once the agent halts.
                 void runHarnessAction(() => window.nexusAPI.stopEmbeddedHarnessSession(id, s.id))
               }}
             >
-              {confirmingStop ? 'Click again to stop' : 'Stop agent'}
+              Stop agent
             </button>
           )}
           {s.status !== 'done' && (
@@ -428,16 +425,17 @@ export function SessionReviewModal({
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
               title="Use this only if the session is stuck."
-              onClick={() => {
-                if (!confirmingForceEnd) {
-                  setConfirmingForceEnd(true)
-                  return
-                }
-                setConfirmingForceEnd(false)
-                void runAndClose(() => window.nexusAPI.forceEndHarnessSession(id, s.id))
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Force end this session?',
+                  body: 'Use this only if the session is stuck.',
+                  confirmLabel: 'Force end',
+                  tone: 'danger'
+                })
+                if (ok) void runAndClose(() => window.nexusAPI.forceEndHarnessSession(id, s.id))
               }}
             >
-              {confirmingForceEnd ? 'Click again to force end' : 'Force end'}
+              Force end
             </button>
           )}
         </div>

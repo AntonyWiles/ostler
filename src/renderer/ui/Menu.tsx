@@ -1,0 +1,280 @@
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  type Ref,
+  type RefObject
+} from 'react'
+import { IconButton } from './IconButton'
+import { Portal } from './Portal'
+import { Ellipsis, Icon, type LucideIcon } from './icons'
+import { useAnchoredLayer } from './overlay/layer'
+import type { Placement } from './overlay/position'
+import { nextRovingIndex, typeaheadIndex } from './roving'
+import { cx } from './cx'
+import './Menu.css'
+
+export interface MenuItem {
+  type?: 'item'
+  label: string
+  icon?: LucideIcon
+  /** A shortcut hint shown on the right, for example "Ctrl+D". */
+  shortcut?: string
+  tone?: 'default' | 'danger'
+  disabled?: boolean
+  onSelect: () => void
+}
+
+export interface MenuSeparator {
+  type: 'separator'
+}
+
+export interface MenuGroup {
+  type: 'group'
+  label: string
+  items: MenuItem[]
+}
+
+export type MenuEntry = MenuItem | MenuSeparator | MenuGroup
+
+/** The selectable items, in order, with groups flattened. */
+function flatItems(entries: readonly MenuEntry[]): MenuItem[] {
+  return entries.flatMap((entry) =>
+    entry.type === 'separator' ? [] : entry.type === 'group' ? entry.items : [entry]
+  )
+}
+
+const TYPEAHEAD_RESET_MS = 500
+
+export interface MenuListProps {
+  id?: string
+  /** Names the menu. */
+  label: string
+  entries: readonly MenuEntry[]
+  open: boolean
+  onClose: () => void
+  anchorRef: RefObject<HTMLElement | null>
+  placement?: Placement
+  /** For context menus: open at this point rather than beside the anchor. */
+  point?: { x: number; y: number } | null
+  /** Which item gets focus on open. */
+  initialFocus?: 'first' | 'last'
+  className?: string
+}
+
+/**
+ * The menu surface shared by Menu and ContextMenu (ARIA menu pattern): arrow
+ * keys, Home, End, typeahead, Enter and Space to choose, Escape or Tab to
+ * close. Choosing an item closes the menu first, then runs it.
+ */
+export function MenuList({
+  id,
+  label,
+  entries,
+  open,
+  onClose,
+  anchorRef,
+  placement = 'bottom-start',
+  point = null,
+  initialFocus = 'first',
+  className
+}: MenuListProps) {
+  const { floatingRef, style } = useAnchoredLayer({ open, onClose, anchorRef, placement, point })
+  const items = flatItems(entries)
+  const disabled = items.map((item) => !!item.disabled)
+  const itemRefs = useRef<Array<HTMLElement | null>>([])
+  const [active, setActive] = useState(-1)
+  const typed = useRef({ text: '', at: 0 })
+
+  const focusItem = (index: number | null) => {
+    if (index === null) return
+    setActive(index)
+    itemRefs.current[index]?.focus()
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const start = initialFocus === 'last' ? items.length - 1 : -1
+    const first = nextRovingIndex(
+      initialFocus === 'last' ? 'End' : 'Home',
+      start,
+      disabled,
+      'vertical'
+    )
+    if (first === null) floatingRef.current?.focus()
+    else focusItem(first)
+    // Only on open: later renders must not pull focus back to the first item.
+  }, [open])
+
+  if (!open) return null
+
+  const choose = (item: MenuItem) => {
+    if (item.disabled) return
+    onClose()
+    item.onSelect()
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Tab') {
+      onClose()
+      return
+    }
+    const next = nextRovingIndex(event.key, active, disabled, 'vertical')
+    if (next !== null) {
+      event.preventDefault()
+      focusItem(next)
+      return
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && items[active]) {
+      event.preventDefault()
+      choose(items[active])
+      return
+    }
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const now = Date.now()
+      const text =
+        now - typed.current.at > TYPEAHEAD_RESET_MS ? event.key : typed.current.text + event.key
+      typed.current = { text, at: now }
+      // The same letter pressed again cycles through the items it starts.
+      const query = /^(.)\1+$/i.test(text) ? text[0] : text
+      focusItem(
+        typeaheadIndex(
+          query,
+          active,
+          items.map((item) => item.label),
+          disabled
+        )
+      )
+    }
+  }
+
+  let index = -1
+  const renderItem = (item: MenuItem) => {
+    index += 1
+    const own = index
+    return (
+      <div
+        key={`item-${own}`}
+        ref={(node) => {
+          itemRefs.current[own] = node
+        }}
+        role="menuitem"
+        tabIndex={own === active ? 0 : -1}
+        aria-disabled={item.disabled || undefined}
+        className={cx('ui-menu__item', item.tone === 'danger' && 'is-danger')}
+        onClick={() => choose(item)}
+        onMouseMove={() => {
+          if (!item.disabled && own !== active) focusItem(own)
+        }}
+      >
+        <span className="ui-menu__icon">{item.icon && <Icon icon={item.icon} />}</span>
+        <span className="ui-menu__label">{item.label}</span>
+        {item.shortcut && <span className="ui-menu__shortcut">{item.shortcut}</span>}
+      </div>
+    )
+  }
+
+  return (
+    <Portal>
+      <div
+        ref={floatingRef}
+        id={id}
+        role="menu"
+        aria-label={label}
+        tabIndex={-1}
+        className={cx('ui-floating', 'ui-menu', className)}
+        style={style}
+        onKeyDown={onKeyDown}
+        onContextMenu={(event: MouseEvent) => event.preventDefault()}
+      >
+        {entries.map((entry, n) =>
+          entry.type === 'separator' ? (
+            <div key={`sep-${n}`} role="separator" className="ui-menu__separator" />
+          ) : entry.type === 'group' ? (
+            <div
+              key={`group-${n}`}
+              role="group"
+              aria-label={entry.label}
+              className="ui-menu__group"
+            >
+              <div className="ui-menu__group-label" aria-hidden="true">
+                {entry.label}
+              </div>
+              {entry.items.map(renderItem)}
+            </div>
+          ) : (
+            <Fragment key={`entry-${n}`}>{renderItem(entry)}</Fragment>
+          )
+        )}
+      </div>
+    </Portal>
+  )
+}
+
+export interface MenuTriggerProps {
+  ref: Ref<HTMLButtonElement>
+  'aria-haspopup': 'menu'
+  'aria-expanded': boolean
+  'aria-controls': string | undefined
+  onClick: () => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+export interface MenuProps {
+  /** Names the menu, and the default "…" trigger button. */
+  label: string
+  items: readonly MenuEntry[]
+  /** A custom trigger; spread the props onto a button. Defaults to a "…" IconButton. */
+  renderTrigger?: (props: MenuTriggerProps) => ReactElement
+  placement?: Placement
+}
+
+/** A button that opens a menu of actions. */
+export function Menu({ label, items, renderTrigger, placement = 'bottom-start' }: MenuProps) {
+  const menuId = useId()
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const [initialFocus, setInitialFocus] = useState<'first' | 'last'>('first')
+
+  const triggerProps: MenuTriggerProps = {
+    ref: triggerRef,
+    'aria-haspopup': 'menu',
+    'aria-expanded': open,
+    'aria-controls': open ? menuId : undefined,
+    onClick: () => {
+      setInitialFocus('first')
+      setOpen((wasOpen) => !wasOpen)
+    },
+    onKeyDown: (event) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      event.preventDefault()
+      setInitialFocus(event.key === 'ArrowUp' ? 'last' : 'first')
+      setOpen(true)
+    }
+  }
+
+  return (
+    <>
+      {renderTrigger ? (
+        renderTrigger(triggerProps)
+      ) : (
+        <IconButton label={label} icon={Ellipsis} {...triggerProps} />
+      )}
+      <MenuList
+        id={menuId}
+        label={label}
+        entries={items}
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        placement={placement}
+        initialFocus={initialFocus}
+      />
+    </>
+  )
+}

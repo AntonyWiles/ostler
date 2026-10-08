@@ -16,6 +16,7 @@ import {
   HarnessTaskStage
 } from '../project-detail/types'
 import { sessionOwnsTask } from '../../hooks/usePlanningWorkspace'
+import { useConfirm } from '../../ui'
 
 interface ExecutionQueueSectionProps {
   id: string
@@ -67,6 +68,7 @@ export function ExecutionQueueSection({
   openSessionReview,
   openSessionTranscript
 }: ExecutionQueueSectionProps) {
+  const confirm = useConfirm()
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
@@ -114,14 +116,14 @@ export function ExecutionQueueSection({
 
   const cancelAllQueued = async () => {
     if (runnableHarnessTasks.length === 0) return
-    if (
-      !confirm(
-        `Cancel all ${runnableHarnessTasks.length} queued tasks?
-
-Execution records stay in history and linked project work returns to Ready, so each can be queued again later.`
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `Cancel all ${runnableHarnessTasks.length} queued tasks?`,
+      body: 'Execution records stay in history and linked project work returns to Ready, so each can be queued again later.',
+      confirmLabel: 'Cancel all queued tasks',
+      cancelLabel: 'Keep queued',
+      tone: 'danger'
+    })
+    if (!ok) return
     for (const task of runnableHarnessTasks) {
       await cancelHarnessTask(task)
     }
@@ -663,13 +665,14 @@ Execution records stay in history and linked project work returns to Ready, so e
                       type="button"
                       disabled={harnessBusy}
                       className="nexus-harness-danger"
-                      onClick={() => {
-                        if (
-                          !confirm(
-                            `Force-release task "${task.title}"? Use this only if its agent is stuck or gone.`
-                          )
-                        )
-                          return
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `Force-release task "${task.title}"?`,
+                          body: 'Use this only if its agent is stuck or gone.',
+                          confirmLabel: 'Force release',
+                          tone: 'danger'
+                        })
+                        if (!ok) return
                         runHarnessAction(() => window.nexusAPI.forceReleaseHarnessTask(id, task.id))
                       }}
                     >

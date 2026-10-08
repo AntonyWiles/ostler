@@ -1,11 +1,10 @@
 import type { PlanningWorkItemStatus } from '@shared/nexus-api'
+import { TASK_STATUSES, TASK_STATUS_HINTS, TASK_STATUS_LABELS } from '@shared/task-labels'
 
-/** The Board's columns, in order. */
-export const COLUMNS: { status: PlanningWorkItemStatus; label: string; hint: string }[] = [
-  { status: 'backlog', label: 'Backlog', hint: 'Ideas and unrefined work' },
-  { status: 'ready', label: 'Ready', hint: 'Clear enough to start' },
-  { status: 'active', label: 'Active', hint: 'Work currently underway' },
-  { status: 'blocked', label: 'Blocked', hint: 'Waiting on a decision or dependency' },
-  { status: 'review', label: 'Review', hint: 'Awaiting human verification' },
-  { status: 'done', label: 'Done', hint: 'Completed outcomes' }
-]
+/** The Board's columns, in order. Words come from src/shared/task-labels.ts. */
+export const COLUMNS: { status: PlanningWorkItemStatus; label: string; hint: string }[] =
+  TASK_STATUSES.map((status) => ({
+    status,
+    label: TASK_STATUS_LABELS[status],
+    hint: TASK_STATUS_HINTS[status]
+  }))

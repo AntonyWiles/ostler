@@ -1,6 +1,9 @@
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
+const NATIVE_DIALOG_MESSAGE =
+  'Native dialogs are not allowed. Use useConfirm() for decisions and useToast() for messages (src/renderer/ui/).'
+
 export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -19,6 +22,27 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-require-imports': 'off'
+    }
+  },
+  {
+    // Native dialogs misbehave on Windows (focus is lost until alt-tab) and
+    // cannot be styled or undone. Use the in-app ones from src/renderer/ui/.
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['confirm', 'alert', 'prompt'].map((name) => ({ name, message: NATIVE_DIALOG_MESSAGE }))
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          ['confirm', 'alert', 'prompt'].map((property) => ({
+            object,
+            property,
+            message: NATIVE_DIALOG_MESSAGE
+          }))
+        )
+      ]
     }
   },
   {

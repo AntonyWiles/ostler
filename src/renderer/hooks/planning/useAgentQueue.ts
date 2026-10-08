@@ -238,10 +238,10 @@ export function useAgentQueue(
     })
   }
 
-  // No native confirm on any of these: the buttons sit directly under the full
-  // diff, so the click is already the informed decision, and a `confirm()`
-  // that fails to surface on Windows made Accept look like it did nothing.
-  // Discard is destructive, so the UI confirms it with a two-step button.
+  // Accept asks nothing: the buttons sit directly under the full diff, so the
+  // click is already the informed decision. Discard is destructive, so the UI
+  // confirms it first (a two-step button in the session review, the confirm
+  // dialog in the work item drawer).
   const mergeSelectedSession = () =>
     decideSelectedSession('Failed to merge session workspace', (sessionId) =>
       window.nexusAPI.mergeHarnessSessionWorkspace(projectId, sessionId)

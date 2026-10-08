@@ -9,6 +9,7 @@ import { SessionReviewModal } from './SessionReviewModal'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import '../ProjectDetailView.css'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useConfirm } from '../../ui'
 
 interface TaskQueueDialogProps {
   projectId: string
@@ -17,6 +18,7 @@ interface TaskQueueDialogProps {
 }
 
 export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps) {
+  const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The prompt carries the session's token, so main builds it and copies it;
@@ -95,12 +97,14 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
   }
 
   const cancelTask = async (task: HarnessTask) => {
-    if (
-      !confirm(
-        `Cancel "${task.title}"?\n\nThe execution record stays in history. Linked project work returns to Ready and can be queued again later.`
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `Cancel "${task.title}"?`,
+      body: 'The execution record stays in history. Linked project work returns to Ready and can be queued again later.',
+      confirmLabel: 'Cancel task',
+      cancelLabel: 'Keep queued',
+      tone: 'danger'
+    })
+    if (!ok) return
     await runHarnessAction(() => window.nexusAPI.cancelHarnessTask(projectId, task.id))
   }
 

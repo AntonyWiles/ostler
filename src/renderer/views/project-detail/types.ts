@@ -1,13 +1,9 @@
 import { HarnessTask, PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { TASK_STATUSES, TASK_STATUS_LABELS } from '@shared/task-labels'
 
-export const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] = [
-  { value: 'backlog', label: 'Backlog' },
-  { value: 'ready', label: 'Ready' },
-  { value: 'active', label: 'Active' },
-  { value: 'blocked', label: 'Blocked' },
-  { value: 'review', label: 'Review' },
-  { value: 'done', label: 'Done' }
-]
+/** Status choices, in Board order, with the shared words (src/shared/task-labels.ts). */
+export const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] =
+  TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }))
 
 export type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete' | 'cancelled'
 

@@ -1,5 +1,5 @@
-import { BrowserWindow, ipcMain, Notification } from 'electron'
-import { IPC_CHANNELS, encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
+import { BrowserWindow, Notification } from 'electron'
+import { encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
 import { join } from 'path'
 import { BRAND } from '@shared/brand'
 import { loadWindowState, trackWindowState } from '../window-state'
@@ -67,20 +67,6 @@ export function createWindow(appearance: InitialAppearance): BrowserWindow {
   }
 
   return win
-}
-
-// Windows/Electron: after a native alert/confirm/prompt closes, the page
-// keeps the window's focus in name only and ignores input until the window
-// is re-activated -- why parts of Nexus "only worked after alt-tab". Cycling
-// focus here is that re-activation, done for the user.
-export function registerRefocusHandler(): void {
-  ipcMain.on(IPC_CHANNELS.REFOCUS_WINDOW, (event) => {
-    const window = BrowserWindow.fromWebContents(event.sender)
-    if (!window || window.isDestroyed()) return
-    window.blur()
-    window.focus()
-    event.sender.focus()
-  })
 }
 
 /** Brings a window back to the front, restoring it first if it was minimised. */

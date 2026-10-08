@@ -11,6 +11,7 @@ import { TaskReviewPanel } from './TaskReviewPanel'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useConfirm } from '../../ui'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
@@ -328,10 +329,8 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [commitMessage, setCommitMessage] = useState<string | null>(null)
-  // Discard is destructive and irreversible, so it takes two clicks here. A
-  // native confirm() is not used anywhere in this flow: on Windows it does not
-  // always surface, which made these buttons look like they did nothing.
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  // Discard is destructive and irreversible, so it asks first.
+  const confirm = useConfirm()
   const [rejectOpen, setRejectOpen] = useState(false)
   // The improvement draft's proposed attachments the human left ticked, per draft.
   const [draftAttachments, setDraftAttachments] = useState<{ key: string; ids: string[] } | null>(
@@ -550,16 +549,21 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                           } will be permanently discarded and the task returns to the queue.`
                         : 'Throws this workspace away and returns its task to the queue.'
                     }
-                    onClick={() => {
-                      if (!confirmingDiscard) {
-                        setConfirmingDiscard(true)
-                        return
-                      }
-                      setConfirmingDiscard(false)
-                      void ws.discardSelectedSession()
+                    onClick={async () => {
+                      const changed = ws.sessionDiff?.filesChanged ?? 0
+                      const ok = await confirm({
+                        title: 'Discard this workspace?',
+                        body:
+                          changed > 0
+                            ? `${changed} changed file${changed === 1 ? '' : 's'} will be permanently discarded and the task returns to the queue.`
+                            : 'Throws this workspace away and returns its task to the queue.',
+                        confirmLabel: 'Discard workspace',
+                        tone: 'danger'
+                      })
+                      if (ok) void ws.discardSelectedSession()
                     }}
                   >
-                    {confirmingDiscard ? 'Click again to discard' : 'Discard workspace'}
+                    Discard workspace
                   </button>
                   {selectedHarnessSession.status === 'done' && (
                     <button

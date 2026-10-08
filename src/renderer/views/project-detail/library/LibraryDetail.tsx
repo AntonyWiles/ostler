@@ -9,6 +9,7 @@ import type {
   UpdateLibraryItemInput
 } from '@shared/nexus-api'
 import { formatBytes } from '../../../utils/format'
+import { useConfirm } from '../../../ui'
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 
@@ -43,15 +44,13 @@ export function LibraryDetail({
   const [documentText, setDocumentText] = useState<string | null>(null)
   const [sourceOf, setSourceOf] = useState<LibraryItemSourceLink[]>([])
   const [attachedTo, setAttachedTo] = useState<LibraryItemAttachmentLink[]>([])
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     setSummary(item.summary)
     setTags(item.tags.join(', '))
   }, [item.id, item.summary, item.tags])
-
-  useEffect(() => setConfirmDelete(false), [item.id])
 
   // "Source of" and "Attached to" follow the links, not just this item: a work
   // item linked, attached, renamed or deleted elsewhere pushes 'library' or
@@ -334,18 +333,19 @@ export function LibraryDetail({
         </button>
         <button
           type="button"
-          className={`btn btn-sm ${confirmDelete ? 'btn-secondary nexus-library-danger' : 'btn-ghost'}`}
+          className="btn btn-ghost btn-sm"
           disabled={busy}
-          onBlur={() => setConfirmDelete(false)}
-          onClick={() => {
-            if (!confirmDelete) {
-              setConfirmDelete(true)
-              return
-            }
-            void run(onDelete)
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Delete "${item.title}"?`,
+              body: 'This permanently removes the item, its revisions, its links and its stored files. Archive it instead to keep it.',
+              confirmLabel: 'Delete item',
+              tone: 'danger'
+            })
+            if (ok) void run(onDelete)
           }}
         >
-          {confirmDelete ? 'Click again to delete' : 'Delete'}
+          Delete
         </button>
       </div>
     </aside>
