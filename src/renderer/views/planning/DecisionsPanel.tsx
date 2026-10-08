@@ -8,6 +8,7 @@ import { Badge, Button, Card, Dialog, EmptyState, StatusBadge } from '../../ui'
 import { Pencil, Plus, Scale, Trash2 } from '../../ui/icons'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
 import './DecisionsPanel.css'
+import { t } from '@shared/i18n'
 
 /** A decision's date in words ("8 Oct 2026"), or the stored text when it is not a date. */
 function decisionDate(value: string): string {
@@ -29,15 +30,13 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
     ws.decisions.find((decision) => decision.id === selectedId) ?? ws.decisions[0] ?? null
 
   return (
-    <section className="decisions" aria-label="Decision log">
+    <section className="decisions" aria-label={t('tasks:decisionsPanel.decisionLog')}>
       <header className="decisions__header">
-        <p className="decisions__intro">
-          Record the decisions behind the project: what was chosen, why, and what else was weighed.
-        </p>
+        <p className="decisions__intro">{t('tasks:decisionsPanel.recordDecisionsBehindProject')}</p>
         <div className="decisions__actions">
           {features.ai && (
             <Button variant="ai" loading={ws.busy} onClick={() => void ws.draftAIDecision()}>
-              Draft with AI…
+              {t('tasks:decisionsPanel.draftAi')}
             </Button>
           )}
           <Button
@@ -46,7 +45,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
             disabled={ws.busy}
             onClick={() => ws.openDecisionCreate()}
           >
-            New decision
+            {t('tasks:decisionsPanel.newDecision')}
           </Button>
         </div>
       </header>
@@ -54,24 +53,24 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
       {ws.decisions.length === 0 ? (
         <EmptyState
           icon={Scale}
-          title="No decisions yet"
-          description="A decision record keeps the reason behind a choice, so nobody has to guess it later."
+          title={t('tasks:decisionsPanel.noDecisionsYet')}
+          description={t('tasks:decisionsPanel.decisionRecordKeepsReason')}
           action={
             <Button variant="primary" onClick={() => ws.openDecisionCreate()}>
-              Record a decision
+              {t('tasks:decisionsPanel.recordDecision')}
             </Button>
           }
           secondaryAction={
             features.ai ? (
               <Button variant="ai" onClick={() => void ws.draftAIDecision()}>
-                Draft from notes with AI…
+                {t('tasks:decisionsPanel.draftNotesAi')}
               </Button>
             ) : undefined
           }
         />
       ) : (
         <div className="decisions__layout">
-          <ul className="decisions__list" aria-label="Decisions">
+          <ul className="decisions__list" aria-label={t('tasks:decisionsPanel.decisions')}>
             {ws.decisions.map((decision) => {
               const isSelected = decision.id === selected?.id
               return (
@@ -87,7 +86,9 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
                     </span>
                     <span className="decisions__row-meta">
                       {decisionDate(decision.date)} ·{' '}
-                      {plural(decision.linkedWorkItemIds.length, 'linked task')}
+                      {t('tasks:decisionsPanel.linkedTasks', {
+                        count: decision.linkedWorkItemIds.length
+                      })}
                     </span>
                   </button>
                 </li>
@@ -123,7 +124,7 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
             {decision.origin === 'ai-approved' && (
               <>
                 {' · '}
-                <Badge tone="accent">Drafted by {BRAND.aiName}</Badge>
+                <Badge tone="accent">{t('tasks:decisionsPanel.drafted')}</Badge>
               </>
             )}
           </p>
@@ -135,7 +136,7 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
             disabled={ws.busy}
             onClick={() => ws.openDecisionEdit(decision)}
           >
-            Edit
+            {t('tasks:decisionsPanel.edit')}
           </Button>
           <Button
             size="sm"
@@ -144,20 +145,24 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
             disabled={ws.busy}
             onClick={() => void ws.deleteDecisionRecord(decision)}
           >
-            Delete…
+            {t('tasks:decisionsPanel.delete')}
           </Button>
         </div>
       </header>
       {fields.map(([label, text]) => (
         <section key={label} className="decisions__field">
           <h3>{label}</h3>
-          {text ? <p>{text}</p> : <p className="decisions__muted">Not recorded.</p>}
+          {text ? (
+            <p>{text}</p>
+          ) : (
+            <p className="decisions__muted">{t('tasks:decisionsPanel.notRecorded')}</p>
+          )}
         </section>
       ))}
       <section className="decisions__field">
-        <h3>Linked tasks</h3>
+        <h3>{t('tasks:decisionsPanel.linkedTasks')}</h3>
         {linked.length === 0 ? (
-          <p className="decisions__muted">No linked tasks.</p>
+          <p className="decisions__muted">{t('tasks:decisionsPanel.noLinkedTasks')}</p>
         ) : (
           <ul className="decisions__linked">
             {linked.map((item) => (
@@ -204,14 +209,14 @@ function EditDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
       onClose={ws.closeDecisionEdit}
       canDismiss={!ws.busy}
       closeOnBackdrop={false}
-      title="Edit decision"
+      title={t('tasks:decisionsPanel.editDecision')}
       footer={
         <>
           <Button onClick={ws.closeDecisionEdit} disabled={ws.busy}>
-            Cancel
+            {t('tasks:decisionsPanel.cancel')}
           </Button>
           <Button variant="primary" type="submit" form="edit-decision-form" loading={ws.busy}>
-            Save decision
+            {t('tasks:decisionsPanel.saveDecision')}
           </Button>
         </>
       }

@@ -2,6 +2,7 @@ import type { PlanningWorkItem } from '@shared/nexus-api'
 import { taskStatusLabel } from '@shared/task-labels'
 import { Checkbox, DateField, TextArea, TextField } from '../../ui'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 /** A decision record as its form edits it. */
 export interface DecisionDraftFields {
@@ -32,32 +33,32 @@ export function DecisionFields({
   return (
     <>
       <TextField
-        label="Title"
+        label={t('tasks:decisionFields.title')}
         data-autofocus
         value={value.title}
         onChange={(event) => onChange({ title: event.target.value })}
-        placeholder="For example: Use SQLite for local event storage"
+        placeholder={t('tasks:decisionFields.exampleUseSqliteLocal')}
         disabled={disabled}
         required
       />
       <DateField
-        label="Date"
+        label={t('tasks:decisionFields.date')}
         value={value.date}
         due={false}
         onChange={(date) => onChange({ date })}
         disabled={disabled}
       />
       <TextArea
-        label="Context"
-        hint="The problem or background that called for a decision."
+        label={t('tasks:decisionFields.context')}
+        hint={t('tasks:decisionFields.problemBackgroundCalledDecision')}
         rows={3}
         value={value.context}
         onChange={(event) => onChange({ context: event.target.value })}
         disabled={disabled}
       />
       <TextArea
-        label="Decision"
-        hint="What was chosen."
+        label={t('tasks:decisionFields.decision')}
+        hint={t('tasks:decisionFields.whatWasChosen')}
         rows={3}
         value={value.decision}
         onChange={(event) => onChange({ decision: event.target.value })}
@@ -65,16 +66,16 @@ export function DecisionFields({
         required
       />
       <TextArea
-        label="Alternatives"
-        hint="The other options you weighed."
+        label={t('tasks:decisionFields.alternatives')}
+        hint={t('tasks:decisionFields.otherOptionsWeighed')}
         rows={3}
         value={value.alternativesConsidered}
         onChange={(event) => onChange({ alternativesConsidered: event.target.value })}
         disabled={disabled}
       />
       <TextArea
-        label="Consequences"
-        hint="What follows from it: benefits and trade-offs."
+        label={t('tasks:decisionFields.consequences')}
+        hint={t('tasks:decisionFields.whatFollowsBenefitsTrade')}
         rows={3}
         value={value.consequences}
         onChange={(event) => onChange({ consequences: event.target.value })}
@@ -82,7 +83,7 @@ export function DecisionFields({
       />
       {workItems.length > 0 && (
         <fieldset className="dialog-checklist__fieldset">
-          <legend>Linked tasks</legend>
+          <legend>{t('tasks:decisionFields.linkedTasks')}</legend>
           <ul className="dialog-checklist">
             {workItems.map((item) => (
               <li key={item.id}>

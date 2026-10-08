@@ -11,6 +11,7 @@ import type {
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
+import { t } from '@shared/i18n'
 
 /** Trimmed, without blanks: what a list field saves as. */
 const cleanList = (entries: string[]) => entries.map((entry) => entry.trim()).filter(Boolean)
@@ -141,7 +142,7 @@ export function useWorkItemDrawer(
    */
   const improveWorkItem = async (sourceIds?: string[]) => {
     if (!selectedWorkItem) return
-    await runImproving("Couldn't improve task. Try again.", async () => {
+    await runImproving(t('tasks:useWorkItemDrawer.couldntImproveTaskTry'), async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(
         selectedWorkItem.projectId,
         selectedWorkItem.id,
@@ -155,7 +156,7 @@ export function useWorkItemDrawer(
 
   const improveSpecificWorkItem = async (item: PlanningWorkItem) => {
     openWorkItem(item)
-    await runImproving("Couldn't improve the task. Try again.", async () => {
+    await runImproving(t('tasks:useWorkItemDrawer.couldntImproveTaskTry2'), async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
       assertResult(result)
       setRedraftSourceIds(null)
@@ -191,7 +192,7 @@ export function useWorkItemDrawer(
   const saveWorkItem = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selectedWorkItemId) return
-    await runBusy("Couldn't save task. Try again.", async () => {
+    await runBusy(t('tasks:useWorkItemDrawer.couldntSaveTaskTry'), async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(selectedWorkItemId, {
         title: editTitle,
         description: editDescription,
@@ -244,8 +245,10 @@ export function useWorkItemDrawer(
       setPendingLibraryChanges(null)
       setSelectedWorkItemId(null)
       // The drawer closes on save; say so, since nothing else on screen does.
-      if (errors.length === 0) announce(`Saved "${result.value.title}"`)
-      if (errors.length > 0) throw new Error(`Saved, but: ${errors.join('; ')}`)
+      if (errors.length === 0)
+        announce(t('tasks:useWorkItemDrawer.saved', { valueTitle: result.value.title }))
+      if (errors.length > 0)
+        throw new Error(t('tasks:useWorkItemDrawer.savedBut', { errors: errors.join('; ') }))
     })
   }
 

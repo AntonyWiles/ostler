@@ -1,6 +1,7 @@
 import { formatDays, overviewStats } from '@shared/planning/stats'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { toIsoDate } from '../../ui'
+import { t } from '@shared/i18n'
 
 /**
  * The Overview's four numbers as tiles. The rest live in Insights below the
@@ -12,16 +13,23 @@ export function OverviewStats({ ws }: { ws: PlanningWorkspace }) {
   return (
     // The group's role sits on the wrapper: a role on the <dl> itself would
     // strip its terms and values of their list (P9.2).
-    <div className="overview-stats" role="group" aria-label="Project numbers">
+    <div
+      className="overview-stats"
+      role="group"
+      aria-label={t('tasks:overviewStats.projectNumbers')}
+    >
       <dl className="overview-stats__tiles">
-        <StatTile label="Open" value={String(stats.open)} />
-        <StatTile label="Done this week" value={String(stats.doneThisWeek)} />
+        <StatTile label={t('tasks:overviewStats.open')} value={String(stats.open)} />
+        <StatTile label={t('tasks:overviewStats.doneWeek')} value={String(stats.doneThisWeek)} />
         <StatTile
-          label="Overdue"
+          label={t('tasks:overviewStats.overdue')}
           value={String(stats.overdue)}
           tone={stats.overdue > 0 ? 'danger' : undefined}
         />
-        <StatTile label="Average cycle time" value={formatDays(stats.averageCycleTimeMs)} />
+        <StatTile
+          label={t('tasks:overviewStats.averageCycleTime')}
+          value={formatDays(stats.averageCycleTimeMs)}
+        />
       </dl>
     </div>
   )

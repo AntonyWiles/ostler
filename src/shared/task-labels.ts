@@ -1,10 +1,14 @@
 import type { EstimateUnit, PlanningPriority, PlanningWorkItemStatus } from './nexus-api'
+import { formatNumber } from './format'
+import { t } from './i18n'
 
 /*
  * The words the interface uses for a task's status and priority: the one
  * mapping from the stored values to the glossary. StatusBadge, PriorityIcon
  * and the Board's columns read from here, and main may use it for
- * notifications and exports. Change a word here, not at a call site.
+ * notifications and exports. The words themselves are keys in
+ * src/shared/locales (`tasks:status.*`, `tasks:priority.*`, P11.1); change
+ * them there, not at a call site.
  */
 
 /** Board order. */
@@ -18,32 +22,64 @@ export const TASK_STATUSES: readonly PlanningWorkItemStatus[] = [
 ]
 
 export const TASK_STATUS_LABELS: Record<PlanningWorkItemStatus, string> = {
-  backlog: 'Backlog',
-  ready: 'Ready',
-  active: 'In progress',
-  blocked: 'Blocked',
-  review: 'In review',
-  done: 'Done'
+  get backlog() {
+    return t('tasks:status.backlog')
+  },
+  get ready() {
+    return t('tasks:status.ready')
+  },
+  get active() {
+    return t('tasks:status.active')
+  },
+  get blocked() {
+    return t('tasks:status.blocked')
+  },
+  get review() {
+    return t('tasks:status.review')
+  },
+  get done() {
+    return t('tasks:status.done')
+  }
 }
 
 /** One line on what belongs in each status (the Board's column hints). */
 export const TASK_STATUS_HINTS: Record<PlanningWorkItemStatus, string> = {
-  backlog: 'Ideas and unrefined work',
-  ready: 'Clear enough to start',
-  active: 'Work currently underway',
-  blocked: 'Waiting on a decision or dependency',
-  review: 'Awaiting human verification',
-  done: 'Completed outcomes'
+  get backlog() {
+    return t('tasks:statusHint.backlog')
+  },
+  get ready() {
+    return t('tasks:statusHint.ready')
+  },
+  get active() {
+    return t('tasks:statusHint.active')
+  },
+  get blocked() {
+    return t('tasks:statusHint.blocked')
+  },
+  get review() {
+    return t('tasks:statusHint.review')
+  },
+  get done() {
+    return t('tasks:statusHint.done')
+  }
 }
 
 /** Lowest first. */
 export const TASK_PRIORITIES: readonly PlanningPriority[] = ['low', 'medium', 'high', 'critical']
 
 export const TASK_PRIORITY_LABELS: Record<PlanningPriority, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  critical: 'Critical'
+  get low() {
+    return t('tasks:priority.low')
+  },
+  get medium() {
+    return t('tasks:priority.medium')
+  },
+  get high() {
+    return t('tasks:priority.high')
+  },
+  get critical() {
+    return t('tasks:priority.critical')
+  }
 }
 
 export function taskStatusLabel(status: PlanningWorkItemStatus): string {
@@ -55,10 +91,19 @@ export function taskPriorityLabel(priority: PlanningPriority): string {
 }
 
 /** The estimate field's unit, short: "pts" or "h". */
-export const ESTIMATE_UNIT_SHORT: Record<EstimateUnit, string> = { points: 'pts', hours: 'h' }
+export const ESTIMATE_UNIT_SHORT: Record<EstimateUnit, string> = {
+  get points() {
+    return t('tasks:estimate.pointsShort')
+  },
+  get hours() {
+    return t('tasks:estimate.hoursShort')
+  }
+}
 
 /** An estimate in words: "1 point", "3 hours", "2.5 points". */
 export function formatEstimate(estimate: number, unit: EstimateUnit): string {
-  const word = unit === 'hours' ? 'hour' : 'point'
-  return `${estimate} ${word}${estimate === 1 ? '' : 's'}`
+  return t(unit === 'hours' ? 'tasks:estimate.hours' : 'tasks:estimate.points', {
+    count: estimate,
+    estimate: formatNumber(estimate)
+  })
 }

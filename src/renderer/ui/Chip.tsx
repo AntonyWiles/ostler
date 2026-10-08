@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import type { ReactNode } from 'react'
 import { Icon, X } from './icons'
 import { cx } from './cx'
@@ -11,13 +12,24 @@ export interface ChipProps {
   onRemove?: () => void
   /** The text the remove button names. Defaults to the children when they are a string. */
   removeLabel?: string
+  /** The remove button's whole name, when "Remove <removeLabel>" does not fit: "Remove label urgent". */
+  removeText?: string
   selected?: boolean
   className?: string
 }
 
 /** A label or tag, with an optional colour dot and remove button. */
-export function Chip({ children, color, onRemove, removeLabel, selected, className }: ChipProps) {
-  const name = removeLabel ?? (typeof children === 'string' ? children : 'item')
+export function Chip({
+  children,
+  color,
+  onRemove,
+  removeLabel,
+  removeText,
+  selected,
+  className
+}: ChipProps) {
+  const name = removeLabel ?? (typeof children === 'string' ? children : t('common:chip.item'))
+  const removeName = removeText ?? t('common:chip.remove', { name })
   return (
     <span className={cx('ui-chip', selected && 'is-selected', className)}>
       {color && <span className="ui-chip__dot" style={{ background: color }} aria-hidden="true" />}
@@ -26,8 +38,8 @@ export function Chip({ children, color, onRemove, removeLabel, selected, classNa
         <button
           type="button"
           className="ui-chip__remove"
-          aria-label={`Remove ${name}`}
-          title={`Remove ${name}`}
+          aria-label={removeName}
+          title={removeName}
           onClick={onRemove}
         >
           <Icon icon={X} />

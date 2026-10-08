@@ -32,12 +32,13 @@ import { TaskDependencies } from './TaskDependencies'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
-import { TaskSubtasksSection, subtaskPhasesOf } from './TaskSubtasksSection'
+import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
 import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
 import './WorkItemDrawer.css'
+import { t } from '@shared/i18n'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
@@ -66,10 +67,12 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const requestLeave = async (then?: () => void) => {
     if (ws.isDirty) {
       const ok = await confirm({
-        title: 'Discard your changes?',
-        body: `Your edits to "${item?.title ?? 'this task'}" are not saved.`,
-        confirmLabel: 'Discard changes',
-        cancelLabel: 'Keep editing',
+        title: t('tasks:workItemDrawer.discardChanges'),
+        body: item
+          ? t('tasks:workItemDrawer.editsNotSaved', { title: item.title })
+          : t('tasks:workItemDrawer.editsToTaskNotSaved'),
+        confirmLabel: t('tasks:workItemDrawer.discardChanges2'),
+        cancelLabel: t('tasks:workItemDrawer.keepEditing'),
         tone: 'danger'
       })
       if (!ok) return
@@ -94,7 +97,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         <textarea
           ref={titleRef}
           className="task-drawer__title-input"
-          aria-label="Title"
+          aria-label={t('tasks:workItemDrawer.title')}
           form="task-drawer-form"
           rows={1}
           required
@@ -133,12 +136,12 @@ function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
     <div className={`task-drawer__status ui-status-badge--${ws.editStatus}`}>
       <Icon icon={STATUS_ICONS[ws.editStatus]} className="task-drawer__status-icon" />
       <Select
-        label="Status"
+        label={t('tasks:workItemDrawer.status')}
         hideLabel
         size="sm"
         value={ws.editStatus}
         disabled={linked}
-        title={linked ? 'Queued for an agent: its status follows the agent run' : undefined}
+        title={linked ? t('tasks:workItemDrawer.queuedAgentStatusFollows') : undefined}
         onChange={(event) => ws.setEditStatus(event.target.value as PlanningWorkItemStatus)}
         options={COLUMNS.map((column) => ({ value: column.status, label: column.label }))}
       />
@@ -150,22 +153,24 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
   const blocker = ws.deletionBlocker(item)
   return (
     <Menu
-      label="Task actions"
+      label={t('tasks:workItemDrawer.taskActions')}
       placement="bottom-end"
       items={[
         {
-          label: 'Archive',
+          label: t('tasks:workItemDrawer.archive'),
           icon: Archive,
           disabled: ws.busy || blocker !== null,
-          hint: blocker?.replace('deleted', 'archived') ?? 'Move this task to the project archive',
+          hint:
+            blocker?.replace('deleted', 'archived') ??
+            t('tasks:workItemDrawer.moveTaskProjectArchive'),
           onSelect: () => void ws.archiveWorkItem(item)
         },
         {
-          label: 'Move to recycle bin',
+          label: t('tasks:workItemDrawer.moveRecycleBin'),
           icon: Trash2,
           tone: 'danger',
           disabled: ws.busy || blocker !== null,
-          hint: blocker ?? 'Restorable for 30 days',
+          hint: blocker ?? t('tasks:workItemDrawer.restorable30Days'),
           onSelect: () => void ws.deleteWorkItem(item)
         }
       ]}
@@ -186,18 +191,20 @@ function DrawerFooter({
     <div className="task-drawer__footer">
       <div className="task-drawer__stamps">
         <span>
-          Created {formatDate(item.createdAt)}
           {item.updatedAt && item.updatedAt !== item.createdAt
-            ? ` · Updated ${formatDate(item.updatedAt)}`
-            : ''}
+            ? t('tasks:workItemDrawer.createdUpdated', {
+                created: formatDate(item.createdAt),
+                updated: formatDate(item.updatedAt)
+              })
+            : t('tasks:workItemDrawer.created', { date: formatDate(item.createdAt) })}
         </span>
         {ws.pendingLibraryChanges?.workItemId === item.id && (
-          <span>Re-linked sources and attachments are recorded when you save.</span>
+          <span>{t('tasks:workItemDrawer.reLinkedSourcesAttachments')}</span>
         )}
       </div>
       <div className="task-drawer__footer-actions">
         <Button variant="secondary" onClick={onCancel}>
-          Cancel
+          {t('tasks:workItemDrawer.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -206,7 +213,7 @@ function DrawerFooter({
           loading={ws.busy}
           disabled={ws.busy}
         >
-          {ws.busy ? 'Saving…' : 'Save changes'}
+          {ws.busy ? t('tasks:workItemDrawer.saving') : t('tasks:workItemDrawer.saveChanges')}
         </Button>
       </div>
     </div>
@@ -247,30 +254,30 @@ function DrawerBody({
           onChange={ws.setEditAssigneeId}
         />
         <Select
-          label="Priority"
+          label={t('tasks:workItemDrawer.priority')}
           size="sm"
           value={ws.editPriority}
           onChange={(event) => ws.setEditPriority(event.target.value as PlanningPriority)}
           options={PRIORITY_OPTIONS}
         />
         <Select
-          label="Milestone"
+          label={t('tasks:workItemDrawer.milestone')}
           size="sm"
           value={ws.editMilestoneId}
           onChange={(event) => ws.setEditMilestoneId(event.target.value)}
           options={[
-            { value: '', label: 'No milestone' },
+            { value: '', label: t('tasks:workItemDrawer.noMilestone') },
             ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
           ]}
         />
         <DateField
-          label="Start date"
+          label={t('tasks:workItemDrawer.startDate')}
           value={ws.editStartDate}
           onChange={ws.setEditStartDate}
           due={false}
         />
         <DateField
-          label="Due date"
+          label={t('tasks:workItemDrawer.dueDate')}
           value={ws.editTargetDate}
           onChange={ws.setEditTargetDate}
           due={ws.editStatus !== 'done'}
@@ -278,18 +285,22 @@ function DrawerBody({
             ws.editStartDate &&
             ws.editTargetDate &&
             compareIsoDates(ws.editStartDate, ws.editTargetDate) > 0
-              ? 'The start date is after the due date'
+              ? t('tasks:workItemDrawer.startDateAfterDue')
               : undefined
           }
         />
         <NumberField
-          label="Estimate"
+          label={t('tasks:workItemDrawer.estimate')}
           min={0}
           max={MAX_ESTIMATE}
           step={estimateUnit === 'hours' ? 0.5 : 1}
           unit={ESTIMATE_UNIT_SHORT[estimateUnit]}
-          placeholder="None"
-          hint={estimateUnit === 'hours' ? 'In hours' : 'In points'}
+          placeholder={t('tasks:workItemDrawer.none')}
+          hint={
+            estimateUnit === 'hours'
+              ? t('tasks:workItemDrawer.hours')
+              : t('tasks:workItemDrawer.points')
+          }
           value={ws.editEstimate}
           onChange={ws.setEditEstimate}
         />
@@ -305,7 +316,7 @@ function DrawerBody({
       </div>
 
       <TaskDrawerSection
-        title="Description"
+        title={t('tasks:workItemDrawer.description')}
         actions={
           <>
             {features.ai && (
@@ -314,20 +325,22 @@ function DrawerBody({
                 variant="ai"
                 icon={Sparkles}
                 loading={ws.aiImproveBusy}
-                title="Draft a clearer scope and a checklist you can check off"
+                title={t('tasks:workItemDrawer.draftClearerScopeChecklist')}
                 onClick={() => void ws.improveWorkItem()}
               >
-                {ws.aiImproveBusy ? 'Improving…' : 'Improve scope'}
+                {ws.aiImproveBusy
+                  ? t('tasks:workItemDrawer.improving')
+                  : t('tasks:workItemDrawer.improveScope')}
               </Button>
             )}
             <SegmentedControl
-              label="Description view"
+              label={t('tasks:workItemDrawer.descriptionView')}
               size="sm"
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'write', label: 'Write' },
-                { value: 'preview', label: 'Preview' }
+                { value: 'write', label: t('tasks:workItemDrawer.write') },
+                { value: 'preview', label: t('tasks:workItemDrawer.preview') }
               ]}
             />
           </>
@@ -335,12 +348,12 @@ function DrawerBody({
       >
         {mode === 'write' ? (
           <TextArea
-            label="Description"
+            label={t('tasks:workItemDrawer.description')}
             hideLabel
             autoGrow
             maxRows={20}
             rows={4}
-            placeholder="What this task is, and what done looks like. Markdown works."
+            placeholder={t('tasks:workItemDrawer.whatTaskWhatDone')}
             value={ws.editDescription}
             onChange={(event) => ws.setEditDescription(event.target.value)}
           />
@@ -349,13 +362,13 @@ function DrawerBody({
             {ws.editDescription.trim() ? (
               <Markdown rehypePlugins={[rehypeSanitize]}>{ws.editDescription}</Markdown>
             ) : (
-              <p className="task-drawer__muted">No description yet.</p>
+              <p className="task-drawer__muted">{t('tasks:workItemDrawer.noDescriptionYet')}</p>
             )}
           </div>
         )}
       </TaskDrawerSection>
 
-      <TaskDrawerSection title="Checklist">
+      <TaskDrawerSection title={t('tasks:workItemDrawer.checklist')}>
         <TaskChecklistEditor
           items={ws.editCriteria}
           onChange={ws.setEditCriteria}
@@ -368,11 +381,11 @@ function DrawerBody({
       <TaskSubtasksSection ws={ws} item={item} openTask={openTask} />
 
       <TaskDrawerSection
-        title="Dependencies"
+        title={t('tasks:workItemDrawer.dependencies')}
         description={
           item.parentWorkItemId
-            ? 'Tasks in this phase that must be done first.'
-            : 'Tasks that must be done before this one.'
+            ? t('tasks:workItemDrawer.tasksPhaseMustDone')
+            : t('tasks:workItemDrawer.tasksMustDoneBefore')
         }
       >
         <TaskDependencies ws={ws} item={item} openTask={openTask} />
@@ -381,7 +394,7 @@ function DrawerBody({
       <TaskRepeatSection item={item} />
 
       <TaskDrawerSection
-        title="Decisions"
+        title={t('tasks:workItemDrawer.decisions')}
         actions={
           <>
             {features.ai && (
@@ -392,7 +405,7 @@ function DrawerBody({
                 disabled={ws.busy}
                 onClick={() => void ws.draftAIDecision(item.id)}
               >
-                Draft with AI…
+                {t('tasks:workItemDrawer.draftAi')}
               </Button>
             )}
             <Button
@@ -402,7 +415,7 @@ function DrawerBody({
               disabled={ws.busy}
               onClick={() => ws.openDecisionCreate(item.id)}
             >
-              Record…
+              {t('tasks:workItemDrawer.record')}
             </Button>
           </>
         }
@@ -414,7 +427,7 @@ function DrawerBody({
                 <button
                   type="button"
                   className="task-library-list__open"
-                  title="Open this decision"
+                  title={t('tasks:workItemDrawer.openDecision')}
                   onClick={() =>
                     void requestLeave(() => {
                       ws.setWorkspaceView('decisions')
@@ -429,7 +442,7 @@ function DrawerBody({
             ))}
           </ul>
         ) : (
-          <p className="task-drawer__muted">No decisions linked to this task.</p>
+          <p className="task-drawer__muted">{t('tasks:workItemDrawer.noDecisionsLinkedTask')}</p>
         )}
       </TaskDrawerSection>
 
@@ -457,7 +470,7 @@ function PhaseFields({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkIt
   return (
     <>
       <Select
-        label="Phase"
+        label={t('tasks:workItemDrawer.phase')}
         size="sm"
         value={String(ws.editSubtaskPhaseNumber ?? '')}
         onChange={(event) => {
@@ -469,19 +482,24 @@ function PhaseFields({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkIt
         options={[
           ...phases.map((phase) => ({
             value: String(phase.number),
-            label: `Phase ${phase.number}${phase.name ? `: ${phase.name}` : ''}`
+            label: phaseLabel(phase)
           })),
           ...(phases.some((phase) => phase.number === ws.editSubtaskPhaseNumber)
             ? []
-            : [{ value: String(nextPhaseNumber), label: `Phase ${nextPhaseNumber} (new)` }])
+            : [
+                {
+                  value: String(nextPhaseNumber),
+                  label: t('tasks:workItemDrawer.phaseNew', { nextPhaseNumber })
+                }
+              ])
         ]}
       />
       <TextField
-        label="Phase name"
+        label={t('tasks:workItemDrawer.phaseName')}
         value={ws.editSubtaskPhaseName}
         disabled={siblingCount > 0}
-        hint={siblingCount > 0 ? 'Shared with other tasks in this phase' : undefined}
-        placeholder="For example, Backend"
+        hint={siblingCount > 0 ? t('tasks:workItemDrawer.sharedOtherTasksPhase') : undefined}
+        placeholder={t('tasks:workItemDrawer.exampleBackend')}
         onChange={(event) => ws.setEditSubtaskPhaseName(event.target.value)}
       />
     </>
@@ -496,10 +514,13 @@ function ImprovementDraft({ ws, item }: { ws: PlanningWorkspace; item: PlanningW
   if (!draft) return null
   const attachments = picked?.key === draft.generatedAt ? picked.ids : (draft.attachments ?? [])
   return (
-    <section className="task-drawer__panel task-drawer__draft" aria-label="AI improvement draft">
+    <section
+      className="task-drawer__panel task-drawer__draft"
+      aria-label={t('tasks:workItemDrawer.aiImprovementDraft')}
+    >
       <div className="task-drawer__draft-head">
         <div>
-          <p className="task-drawer__muted">Review before applying</p>
+          <p className="task-drawer__muted">{t('tasks:workItemDrawer.reviewBeforeApplying')}</p>
           <h3>{draft.title}</h3>
         </div>
         <PriorityIcon priority={draft.priority} showLabel />
@@ -526,7 +547,7 @@ function ImprovementDraft({ ws, item }: { ws: PlanningWorkspace; item: PlanningW
       />
       <div className="task-drawer__row-actions">
         <Button size="sm" variant="ghost" onClick={() => ws.setAiWorkItemDraft(null)}>
-          Dismiss
+          {t('tasks:workItemDrawer.dismiss')}
         </Button>
         {/* Applying holds the ticked attachments (recorded as Nexus AI's) and
             the re-linked sources as pending; saving the task records them. */}
@@ -535,7 +556,7 @@ function ImprovementDraft({ ws, item }: { ws: PlanningWorkspace; item: PlanningW
           variant="primary"
           onClick={() => ws.applyWorkItemImprovement(attachments)}
         >
-          Apply to editor
+          {t('tasks:workItemDrawer.applyEditor')}
         </Button>
       </div>
     </section>

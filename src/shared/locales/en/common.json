@@ -41,5 +41,9 @@
     "PageUp": "Page Up",
     "PageDown": "Page Down",
     "Ctrl_comment": "Key names as printed on keyboards in this language; German keyboards print Strg for Ctrl."
+  },
+  "chip": {
+    "item": "item",
+    "remove": "Remove {{name}}"
   }
 }

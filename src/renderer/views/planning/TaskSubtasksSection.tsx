@@ -4,6 +4,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Select, StatusBadge, TextField } from '../../ui'
 import { Plus } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -36,8 +37,11 @@ export function subtaskPhasesOf(
     .sort((a, b) => a.number - b.number)
 }
 
-const phaseLabel = (phase: { number: number; name: string }) =>
-  `Phase ${phase.number}${phase.name ? `: ${phase.name}` : ''}`
+/** "Phase 2", or "Phase 2: Build" when it has a name. */
+export const phaseLabel = (phase: { number: number; name: string }) =>
+  phase.name
+    ? t('tasks:phase.named', { number: phase.number, name: phase.name })
+    : t('tasks:phase.numbered', { number: phase.number })
 
 /** A task's subtasks by phase, and adding one (up to three levels deep). */
 export function TaskSubtasksSection({
@@ -83,11 +87,15 @@ export function TaskSubtasksSection({
 
   return (
     <TaskDrawerSection
-      title={children.length > 0 ? `Subtasks (${children.length})` : 'Subtasks'}
+      title={
+        children.length > 0
+          ? t('tasks:taskSubtasksSection.subtasks', { childrenCount: children.length })
+          : t('tasks:taskSubtasksSection.subtasks2')
+      }
       actions={
         canAddSubtask && !adding ? (
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => setAdding(true)}>
-            Add subtask
+            {t('tasks:taskSubtasksSection.addSubtask')}
           </Button>
         ) : undefined
       }
@@ -114,19 +122,17 @@ export function TaskSubtasksSection({
         </div>
       ))}
       {children.length === 0 && !adding && (
-        <p className="task-drawer__muted">No subtasks. Split this task into steps.</p>
+        <p className="task-drawer__muted">{t('tasks:taskSubtasksSection.noSubtasksSplitTask')}</p>
       )}
       {!canAddSubtask && (
-        <p className="task-drawer__muted">
-          Subtasks nest up to three levels deep. This task is already at the limit.
-        </p>
+        <p className="task-drawer__muted">{t('tasks:taskSubtasksSection.subtasksNestUpThree')}</p>
       )}
       {canAddSubtask && adding && (
         <div className="task-subtasks__add">
           <TextField
-            label="New subtask title"
+            label={t('tasks:taskSubtasksSection.newSubtaskTitle')}
             hideLabel
-            placeholder="New subtask title"
+            placeholder={t('tasks:taskSubtasksSection.newSubtaskTitle')}
             autoFocus
             value={newTitle}
             onChange={(event) => setNewTitle(event.target.value)}
@@ -138,31 +144,34 @@ export function TaskSubtasksSection({
             }}
           />
           <Select
-            label="New subtask phase"
+            label={t('tasks:taskSubtasksSection.newSubtaskPhase')}
             hideLabel
             size="sm"
             value={choice}
             onChange={(event) => setPhaseChoice(event.target.value)}
             options={[
               ...(phases.length > 0
-                ? [{ value: '', label: 'Choose a phase…', disabled: true }]
+                ? [{ value: '', label: t('tasks:taskSubtasksSection.choosePhase'), disabled: true }]
                 : []),
               ...phases.map((phase) => ({ value: String(phase.number), label: phaseLabel(phase) })),
-              { value: 'new', label: `New phase (Phase ${nextPhaseNumber})` }
+              {
+                value: 'new',
+                label: t('tasks:taskSubtasksSection.newPhasePhase', { nextPhaseNumber })
+              }
             ]}
           />
           {choice === 'new' && (
             <TextField
-              label="New phase name"
+              label={t('tasks:taskSubtasksSection.newPhaseName')}
               hideLabel
-              placeholder="Phase name (optional)"
+              placeholder={t('tasks:taskSubtasksSection.phaseNameOptional')}
               value={newPhaseName}
               onChange={(event) => setNewPhaseName(event.target.value)}
             />
           )}
           <div className="task-subtasks__add-actions">
             <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
-              Cancel
+              {t('tasks:taskSubtasksSection.cancel')}
             </Button>
             <Button
               size="sm"
@@ -170,7 +179,7 @@ export function TaskSubtasksSection({
               disabled={ws.busy || !newTitle.trim() || !choice}
               onClick={() => void addSubtask()}
             >
-              Add subtask
+              {t('tasks:taskSubtasksSection.addSubtask')}
             </Button>
           </div>
         </div>

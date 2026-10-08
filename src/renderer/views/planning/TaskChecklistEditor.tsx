@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Button, Checkbox, IconButton, ProgressBar, TextField } from '../../ui'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 /** "3 of 5 done": the checklist's progress, counted over the saved items. */
 export function checklistProgressText(done: number, total: number): string {
-  return `${done} of ${total} done`
+  return t('tasks:taskChecklistEditor.done', { done, total })
 }
 
 /**
@@ -64,7 +65,7 @@ export function TaskChecklistEditor({
       {onCheck && saved.length > 0 && (
         <div className="task-checklist__progress">
           <ProgressBar
-            label="Checklist progress"
+            label={t('tasks:taskChecklistEditor.checklistProgress')}
             value={doneCount}
             max={saved.length}
             valueText={checklistProgressText(doneCount, saved.length)}
@@ -91,11 +92,15 @@ export function TaskChecklistEditor({
                 {onCheck && (
                   <Checkbox
                     label={null}
-                    aria-label={`Done: ${text || `item ${index + 1}`}`}
+                    aria-label={
+                      text
+                        ? t('tasks:taskChecklistEditor.doneItem', { text })
+                        : t('tasks:taskChecklistEditor.doneItemNumber', { number: index + 1 })
+                    }
                     className="task-checklist__check"
                     checked={isChecked}
                     disabled={!tickable}
-                    title={tickable ? undefined : 'Save the task to tick this item'}
+                    title={tickable ? undefined : t('tasks:taskChecklistEditor.saveTaskTickItem')}
                     onChange={(event) => onCheck(text, event.target.checked)}
                   />
                 )}
@@ -103,10 +108,10 @@ export function TaskChecklistEditor({
                   ref={(node) => {
                     inputs.current[index] = node
                   }}
-                  label={`Checklist item ${index + 1}`}
+                  label={t('tasks:taskChecklistEditor.itemNumber', { number: index + 1 })}
                   hideLabel
                   value={entry}
-                  placeholder="Something to check"
+                  placeholder={t('tasks:taskChecklistEditor.somethingCheck')}
                   onChange={(event) =>
                     onChange(
                       items.map((current, position) =>
@@ -124,21 +129,21 @@ export function TaskChecklistEditor({
                 <IconButton
                   size="sm"
                   icon={ChevronUp}
-                  label={`Move item ${index + 1} up`}
+                  label={t('tasks:taskChecklistEditor.moveUp', { number: index + 1 })}
                   disabled={index === 0}
                   onClick={() => move(index, index - 1)}
                 />
                 <IconButton
                   size="sm"
                   icon={ChevronDown}
-                  label={`Move item ${index + 1} down`}
+                  label={t('tasks:taskChecklistEditor.moveDown', { number: index + 1 })}
                   disabled={index === items.length - 1}
                   onClick={() => move(index, index + 1)}
                 />
                 <IconButton
                   size="sm"
                   icon={Trash2}
-                  label={`Delete item ${index + 1}`}
+                  label={t('tasks:taskChecklistEditor.deleteItem', { number: index + 1 })}
                   onClick={() => remove(index)}
                 />
               </li>
@@ -147,7 +152,7 @@ export function TaskChecklistEditor({
         </ol>
       )}
       <Button size="sm" variant="ghost" icon={Plus} onClick={() => insertAt(items.length)}>
-        Add item
+        {t('tasks:taskChecklistEditor.addItem')}
       </Button>
     </div>
   )

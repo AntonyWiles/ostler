@@ -5,6 +5,7 @@ import type { PlanningDecision } from '@shared/nexus-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
+import { t } from '@shared/i18n'
 
 /**
  * The decision log: opening the create form for a decision, and editing or
@@ -59,7 +60,7 @@ export function useDecisions(
   const saveDecisionEdit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!editingDecision) return
-    await runBusy("Couldn't save decision. Try again.", async () => {
+    await runBusy(t('tasks:useDecisions.couldntSaveDecisionTry'), async () => {
       const result = await window.nexusAPI.updatePlanningDecision(editingDecision.id, {
         title: editDecisionTitle,
         context: editDecisionContext,
@@ -77,13 +78,13 @@ export function useDecisions(
 
   const deleteDecisionRecord = async (decision: PlanningDecision) => {
     const ok = await confirm({
-      title: `Delete decision "${decision.title}"?`,
-      body: 'This removes the record permanently.',
-      confirmLabel: 'Delete decision',
+      title: t('tasks:useDecisions.deleteDecision', { decisionTitle: decision.title }),
+      body: t('tasks:useDecisions.removesRecordPermanently'),
+      confirmLabel: t('tasks:useDecisions.deleteDecision2'),
       tone: 'danger'
     })
     if (!ok) return
-    await runBusy("Couldn't delete decision. Try again.", async () => {
+    await runBusy(t('tasks:useDecisions.couldntDeleteDecisionTry'), async () => {
       const result = await window.nexusAPI.deletePlanningDecision(decision.id)
       assertResult(result)
       setDecisions((current) => current.filter((d) => d.id !== decision.id))

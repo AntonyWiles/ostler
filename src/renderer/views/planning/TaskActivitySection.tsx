@@ -4,19 +4,41 @@ import { useActivityFeed } from '../../hooks/planning/useActivityFeed'
 import { Button, InlineAlert, SegmentedControl, Skeleton } from '../../ui'
 import { ActivityList, CommentComposer } from './ActivityList'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
 
 const PAGE_SIZE = 20
 
 const FILTER_OPTIONS: { value: ActivityFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'comments', label: 'Comments' },
-  { value: 'changes', label: 'Changes' }
+  {
+    value: 'all',
+    get label() {
+      return t('tasks:taskActivitySection.all')
+    }
+  },
+  {
+    value: 'comments',
+    get label() {
+      return t('tasks:taskActivitySection.comments')
+    }
+  },
+  {
+    value: 'changes',
+    get label() {
+      return t('tasks:taskActivitySection.changes')
+    }
+  }
 ]
 
 const EMPTY_TEXT: Record<ActivityFilter, string> = {
-  all: 'Nothing has happened to this task yet.',
-  comments: 'No comments yet. Write the first one above.',
-  changes: 'No changes yet.'
+  get all() {
+    return t('tasks:taskActivitySection.nothingHasHappenedTask')
+  },
+  get comments() {
+    return t('tasks:taskActivitySection.noCommentsYetWrite')
+  },
+  get changes() {
+    return t('tasks:taskActivitySection.noChangesYet')
+  }
 }
 
 /**
@@ -36,11 +58,11 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
 
   return (
     <TaskDrawerSection
-      title="Activity"
+      title={t('tasks:taskActivitySection.activity')}
       className="task-activity"
       actions={
         <SegmentedControl
-          label="Show"
+          label={t('tasks:taskActivitySection.show')}
           size="sm"
           value={filter}
           onChange={setFilter}
@@ -62,7 +84,7 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
       />
       {(error ?? feed.error) && (
         <InlineAlert tone="danger" onDismiss={error ? () => setError(null) : undefined}>
-          {error ?? `Couldn't load this task's activity. ${feed.error}`}
+          {error ?? t('tasks:taskActivitySection.couldntLoadTasksActivity', { error: feed.error })}
         </InlineAlert>
       )}
       {feed.loading ? (
@@ -84,7 +106,7 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
           loading={feed.loadingMore}
           onClick={() => void feed.loadMore()}
         >
-          Show older activity
+          {t('tasks:taskActivitySection.showOlderActivity')}
         </Button>
       )}
     </TaskDrawerSection>

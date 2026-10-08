@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { AINextTasksDraft } from '@shared/nexus-api'
 import type { NextTaskReviewItem } from '../../views/project-detail/types'
 import { assertResult } from '../../utils/unwrap-result'
+import { t } from '@shared/i18n'
 
 /**
  * The "generate the next five tasks" AI draft and its human review pass.
@@ -51,7 +52,7 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
       )
     } catch (error) {
       setNextTasksError(
-        error instanceof Error ? error.message : "Couldn't generate the next five tasks. Try again."
+        error instanceof Error ? error.message : t('tasks:useAiNextTasks.couldntGenerateNextFive')
       )
     } finally {
       setNextTasksBusy(false)
@@ -62,7 +63,7 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
     if (!projectId || !nextTasksDraft) return
     const selected = nextTaskReviews.filter((item) => item.included)
     if (selected.length === 0) {
-      setNextTasksError('Select at least one task to approve.')
+      setNextTasksError(t('tasks:useAiNextTasks.selectLeastOneTask'))
       return
     }
     setNextTasksBusy(true)
@@ -91,7 +92,9 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
       setNextTaskReviews([])
     } catch (error) {
       setNextTasksError(
-        error instanceof Error ? error.message : "Couldn't approve the selected tasks. Try again."
+        error instanceof Error
+          ? error.message
+          : t('tasks:useAiNextTasks.couldntApproveSelectedTasks')
       )
     } finally {
       setNextTasksBusy(false)

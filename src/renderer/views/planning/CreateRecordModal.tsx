@@ -5,30 +5,55 @@ import { useFeatures } from '../../navigation/features'
 import { Button, Checkbox, DateField, Dialog, Select, TextArea, TextField } from '../../ui'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 const COPY: Record<
   NonNullable<CreateMode>,
   { title: string; description: string; submit: string }
 > = {
   goal: {
-    title: 'New goal',
-    description: 'An outcome you are after. Milestones and tasks hang from it.',
-    submit: 'Create goal'
+    get title() {
+      return t('tasks:createRecordModal.newGoal')
+    },
+    get description() {
+      return t('tasks:createRecordModal.outcomeAfterMilestonesTasks')
+    },
+    get submit() {
+      return t('tasks:createRecordModal.createGoal')
+    }
   },
   milestone: {
-    title: 'New milestone',
-    description: 'A point you deliver by. Link tasks to it to measure progress.',
-    submit: 'Create milestone'
+    get title() {
+      return t('tasks:createRecordModal.newMilestone')
+    },
+    get description() {
+      return t('tasks:createRecordModal.pointDeliverLinkTasks')
+    },
+    get submit() {
+      return t('tasks:createRecordModal.createMilestone')
+    }
   },
   decision: {
-    title: 'New decision',
-    description: 'What was chosen and why, so nobody has to guess it later.',
-    submit: 'Save decision'
+    get title() {
+      return t('tasks:createRecordModal.newDecision')
+    },
+    get description() {
+      return t('tasks:createRecordModal.whatWasChosenWhy')
+    },
+    get submit() {
+      return t('tasks:createRecordModal.saveDecision')
+    }
   },
   'work-item': {
-    title: 'New task',
-    description: 'A step of the project that one person or agent can finish.',
-    submit: 'Create task'
+    get title() {
+      return t('tasks:createRecordModal.newTask')
+    },
+    get description() {
+      return t('tasks:createRecordModal.stepProjectOnePerson')
+    },
+    get submit() {
+      return t('tasks:createRecordModal.createTask')
+    }
   }
 }
 
@@ -76,12 +101,17 @@ export function CreateRecordModal({
       closeOnBackdrop={false}
       title={copy.title}
       description={
-        selectedProject ? `${copy.description} In ${selectedProject.name}.` : copy.description
+        selectedProject
+          ? t('tasks:createRecordModal.in', {
+              description: copy.description,
+              selectedProjectName: selectedProject.name
+            })
+          : copy.description
       }
       footer={
         <>
           <Button onClick={ws.closeCreate} disabled={ws.busy}>
-            Cancel
+            {t('tasks:createRecordModal.cancel')}
           </Button>
           <Button variant="primary" type="submit" form={FORM_ID} loading={ws.busy}>
             {copy.submit}
@@ -97,16 +127,16 @@ export function CreateRecordModal({
         {ws.createMode === 'goal' && (
           <>
             <TextField
-              label="Goal title"
+              label={t('tasks:createRecordModal.goalTitle')}
               data-autofocus
               value={ws.goalTitle}
               onChange={(event) => ws.setGoalTitle(event.target.value)}
-              placeholder="What outcome are you after?"
+              placeholder={t('tasks:createRecordModal.whatOutcomeAfter')}
               required
             />
             <TextArea
-              label="Outcome"
-              hint="What success changes."
+              label={t('tasks:createRecordModal.outcome')}
+              hint={t('tasks:createRecordModal.whatSuccessChanges')}
               rows={4}
               value={ws.goalOutcome}
               onChange={(event) => ws.setGoalOutcome(event.target.value)}
@@ -116,31 +146,31 @@ export function CreateRecordModal({
         {ws.createMode === 'milestone' && (
           <>
             <TextField
-              label="Milestone name"
+              label={t('tasks:createRecordModal.milestoneName')}
               data-autofocus
               value={ws.milestoneName}
               onChange={(event) => ws.setMilestoneName(event.target.value)}
-              placeholder="A meaningful delivery point"
+              placeholder={t('tasks:createRecordModal.meaningfulDeliveryPoint')}
               required
             />
             <TextArea
-              label="Outcome"
+              label={t('tasks:createRecordModal.outcome')}
               rows={3}
               value={ws.milestoneOutcome}
               onChange={(event) => ws.setMilestoneOutcome(event.target.value)}
             />
             <div className="dialog-form__row">
               <Select
-                label="Goal"
+                label={t('tasks:createRecordModal.goal')}
                 value={ws.milestoneGoalId}
                 onChange={(event) => ws.setMilestoneGoalId(event.target.value)}
                 options={[
-                  { value: '', label: 'No goal' },
+                  { value: '', label: t('tasks:createRecordModal.noGoal') },
                   ...ws.goals.map((goal) => ({ value: goal.id, label: goal.title }))
                 ]}
               />
               <DateField
-                label="Due date"
+                label={t('tasks:createRecordModal.dueDate')}
                 value={ws.milestoneTargetDate}
                 onChange={ws.setMilestoneTargetDate}
               />
@@ -153,29 +183,29 @@ export function CreateRecordModal({
         {ws.createMode === 'work-item' && (
           <>
             <TextField
-              label="Title"
+              label={t('tasks:createRecordModal.title')}
               data-autofocus
               value={ws.itemTitle}
               onChange={(event) => ws.setItemTitle(event.target.value)}
-              placeholder="A bounded piece of work"
+              placeholder={t('tasks:createRecordModal.boundedPieceWork')}
               required
             />
             <TextArea
-              label="Description"
-              hint="Scope, context and constraints."
+              label={t('tasks:createRecordModal.description')}
+              hint={t('tasks:createRecordModal.scopeContextConstraints')}
               rows={4}
               value={ws.itemDescription}
               onChange={(event) => ws.setItemDescription(event.target.value)}
             />
             <div className="dialog-form__row">
               <Select
-                label="Status"
+                label={t('tasks:createRecordModal.status')}
                 value={ws.itemStatus}
                 onChange={(event) => ws.setItemStatus(event.target.value as PlanningWorkItemStatus)}
                 options={COLUMNS.map((column) => ({ value: column.status, label: column.label }))}
               />
               <Select
-                label="Priority"
+                label={t('tasks:createRecordModal.priority')}
                 value={ws.itemPriority}
                 onChange={(event) => ws.setItemPriority(event.target.value as PlanningPriority)}
                 options={TASK_PRIORITIES.map((priority) => ({
@@ -185,11 +215,11 @@ export function CreateRecordModal({
               />
             </div>
             <Select
-              label="Milestone"
+              label={t('tasks:createRecordModal.milestone')}
               value={ws.itemMilestoneId}
               onChange={(event) => ws.setItemMilestoneId(event.target.value)}
               options={[
-                { value: '', label: 'No milestone' },
+                { value: '', label: t('tasks:createRecordModal.noMilestone') },
                 ...ws.milestones.map((milestone) => ({
                   value: milestone.id,
                   label: milestone.name
@@ -197,23 +227,23 @@ export function CreateRecordModal({
               ]}
             />
             <TextField
-              label="Labels"
-              hint="Separate labels with commas."
+              label={t('tasks:createRecordModal.labels')}
+              hint={t('tasks:createRecordModal.separateLabelsCommas')}
               value={ws.itemLabels}
               onChange={(event) => ws.setItemLabels(event.target.value)}
-              placeholder="frontend, release, documentation"
+              placeholder={t('tasks:createRecordModal.frontendReleaseDocumentation')}
             />
             <TextArea
-              label="Checklist"
-              hint="One thing to check per line."
+              label={t('tasks:createRecordModal.checklist')}
+              hint={t('tasks:createRecordModal.oneThingCheckPer')}
               rows={4}
               value={ws.itemCriteria}
               onChange={(event) => ws.setItemCriteria(event.target.value)}
             />
             {features.agents && (
               <Checkbox
-                label="Hand on to the same agent"
-                hint="Once this is queued, an agent that finishes another task can pick it up straight away in the same agent run."
+                label={t('tasks:createRecordModal.handSameAgent')}
+                hint={t('tasks:createRecordModal.onceQueuedAgentFinishes')}
                 checked={ws.itemAutoQueue}
                 onChange={(event) => ws.setItemAutoQueue(event.target.checked)}
               />

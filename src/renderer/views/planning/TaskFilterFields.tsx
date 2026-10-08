@@ -9,6 +9,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions } from './task-options'
 import { ViewsMenu } from './ViewsMenu'
 import './TaskToolbar.css'
+import { t } from '@shared/i18n'
 
 /** "Assignee is me", the condition the "Assigned to me" toggle adds and removes. */
 function isMine(condition: TaskFilterCondition): boolean {
@@ -67,8 +68,8 @@ export function TaskFilterFields({
     <>
       <ViewsMenu view={filters} />
       <SearchField
-        label="Search tasks"
-        placeholder="Search tasks"
+        label={t('tasks:taskFilterFields.searchTasks')}
+        placeholder={t('tasks:taskFilterFields.searchTasks')}
         className="task-toolbar__search"
         slashShortcut
         value={filters.query}
@@ -90,7 +91,7 @@ export function TaskFilterFields({
             })
           }
         >
-          Assigned to me
+          {t('tasks:taskFilterFields.assignedMe')}
         </Button>
       )}
       <FilterBuilder

@@ -5,6 +5,7 @@ import { Milestone } from '../../ui/icons'
 import { HealthBadge } from './HealthBadge'
 import { MilestoneDue } from './MilestoneDue'
 import { milestoneProgress } from './milestone-progress'
+import { t } from '@shared/i18n'
 
 /** Open milestones (active first), each with its progress, due date and health. */
 export function MilestonesGlance({
@@ -21,11 +22,11 @@ export function MilestonesGlance({
 
   return (
     <Section
-      title="Milestones at a glance"
+      title={t('tasks:milestonesGlance.milestonesGlance')}
       actions={
         open.length > 0 ? (
           <Button variant="ghost" size="sm" onClick={onOpenMilestones}>
-            All milestones
+            {t('tasks:milestonesGlance.allMilestones')}
           </Button>
         ) : undefined
       }
@@ -34,12 +35,16 @@ export function MilestonesGlance({
         <EmptyState
           headingLevel={3}
           icon={Milestone}
-          title="No open milestones"
-          description="A milestone is a point you deliver by. Link tasks to it to measure progress."
-          action={<Button onClick={() => ws.setCreateMode('milestone')}>Create milestone</Button>}
+          title={t('tasks:milestonesGlance.noOpenMilestones')}
+          description={t('tasks:milestonesGlance.milestonePointDeliverLink')}
+          action={
+            <Button onClick={() => ws.setCreateMode('milestone')}>
+              {t('tasks:milestonesGlance.createMilestone')}
+            </Button>
+          }
         />
       ) : (
-        <ul className="overview-milestones" aria-label="Open milestones">
+        <ul className="overview-milestones" aria-label={t('tasks:milestonesGlance.openMilestones')}>
           {open.map((milestone) => {
             const progress = milestoneProgress(milestone, ws.workItems, ws.projectedStatus, today)
             return (
@@ -52,15 +57,21 @@ export function MilestonesGlance({
                     <HealthBadge verdict={progress.health} />
                   </div>
                   <ProgressBar
-                    label={`${milestone.name} progress`}
+                    label={t('tasks:milestonesGlance.progress', { milestoneName: milestone.name })}
                     value={progress.byStatus.done.length}
                     max={Math.max(progress.linked.length, 1)}
-                    valueText={`${progress.byStatus.done.length} of ${progress.linked.length} done`}
+                    valueText={t('tasks:milestonesGlance.done', {
+                      doneCount: progress.byStatus.done.length,
+                      linkedCount: progress.linked.length
+                    })}
                     tone={progress.health.health === 'on-track' ? 'success' : 'accent'}
                   />
                   <div className="overview-milestone__meta">
                     <span>
-                      {progress.byStatus.done.length} of {progress.linked.length} done
+                      {t('tasks:milestonesGlance.done', {
+                        doneCount: progress.byStatus.done.length,
+                        linkedCount: progress.linked.length
+                      })}
                     </span>
                     <MilestoneDue milestone={milestone} />
                   </div>

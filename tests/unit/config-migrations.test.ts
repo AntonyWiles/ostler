@@ -595,9 +595,32 @@ describe('config migrations', () => {
     it('upgrades a version 12 config on load, and saves a change', () => {
       fs.writeFileSync(configPath, JSON.stringify({ configVersion: 12, projects: [] }))
       const store = new ConfigStore(configPath)
-      expect(store.get().configVersion).toBe(13)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
       store.update({ updates: { checkAutomatically: false } })
       expect(new ConfigStore(configPath).get().updates.checkAutomatically).toBe(false)
+    })
+  })
+
+  describe('language (version 14)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 14)!
+
+    it('starts every config on "Match Windows"', () => {
+      expect(new ConfigStore(configPath).get().ui.language).toBe('system')
+    })
+
+    it('keeps a language a config already has', () => {
+      const raw: Record<string, unknown> = { ui: { language: 'en' } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.ui).toEqual({ language: 'en' })
+    })
+
+    it('upgrades a version 13 config on load, and saves a change', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 13, projects: [], ui: {} }))
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(14)
+      expect(store.get().ui.language).toBe('system')
+      store.update({ ui: { language: 'en' } })
+      expect(new ConfigStore(configPath).get().ui.language).toBe('en')
     })
   })
 })

@@ -19,6 +19,7 @@ import {
 } from '../../ui'
 import { Bell, Icon, Plus, Repeat, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
 
 /**
  * The drawer's Repeat and Reminders (P5.6). Both apply at once, like a
@@ -49,7 +50,11 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
   const removeReminder = async (reminder: PlanningReminder) => {
     const result = await window.nexusAPI.deletePlanningReminder(item.id, reminder.id)
     if (!result.ok)
-      toast({ title: "Couldn't remove the reminder", body: result.error, tone: 'danger' })
+      toast({
+        title: t('tasks:taskRepeatSection.couldntRemoveReminder'),
+        body: result.error,
+        tone: 'danger'
+      })
     void load()
   }
 
@@ -58,40 +63,42 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
   return (
     <>
       <TaskDrawerSection
-        title="Repeat"
-        description="When you mark this task done, the next one is created with the same title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone. Dependencies, agent links, subtasks, comments and attachments are not copied."
+        title={t('tasks:taskRepeatSection.repeat')}
+        description={t('tasks:taskRepeatSection.whenMarkTaskDone')}
         actions={
           <Button size="sm" variant="ghost" icon={Repeat} onClick={() => setEditingRepeat(true)}>
-            {recurrence ? 'Change…' : 'Repeat…'}
+            {recurrence
+              ? t('tasks:taskRepeatSection.change')
+              : t('tasks:taskRepeatSection.repeat2')}
           </Button>
         }
       >
         <p className="task-drawer__muted">
-          {recurrence ? repeatSummary(recurrence) : 'Does not repeat.'}
+          {recurrence ? repeatSummary(recurrence) : t('tasks:taskRepeatSection.doesNotRepeat')}
         </p>
       </TaskDrawerSection>
 
       <TaskDrawerSection
-        title="Reminders"
-        description="Reminders arrive as a Windows notification and in your Inbox, while Nexus is running."
+        title={t('tasks:taskRepeatSection.reminders')}
+        description={t('tasks:taskRepeatSection.remindersArriveWindowsNotification')}
         actions={
           <Button
             size="sm"
             variant="ghost"
             icon={Plus}
             disabled={finished}
-            title={finished ? 'A finished task has no reminders' : undefined}
+            title={finished ? t('tasks:taskRepeatSection.finishedTaskHasNo') : undefined}
             onClick={() => setAddingReminder(true)}
           >
-            Remind me…
+            {t('tasks:taskRepeatSection.remindMe')}
           </Button>
         }
       >
         {reminders.length === 0 ? (
           <p className="task-drawer__muted">
             {item.targetDate && !finished
-              ? 'No reminders to come. Due-date reminders follow Settings › Notifications.'
-              : 'No reminders.'}
+              ? t('tasks:taskRepeatSection.noRemindersComeDue')
+              : t('tasks:taskRepeatSection.noReminders')}
           </p>
         ) : (
           <ul className="task-reminders">
@@ -108,12 +115,14 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
                   })}
                 </span>
                 <span className="task-drawer__muted">
-                  {reminder.kind === 'due' ? 'Due-date reminder' : 'Your reminder'}
+                  {reminder.kind === 'due'
+                    ? t('tasks:taskRepeatSection.dueDateReminder')
+                    : t('tasks:taskRepeatSection.reminder')}
                 </span>
                 {reminder.kind === 'custom' && (
                   <IconButton
                     size="sm"
-                    label="Remove this reminder"
+                    label={t('tasks:taskRepeatSection.removeReminder')}
                     icon={X}
                     onClick={() => void removeReminder(reminder)}
                   />
@@ -161,25 +170,60 @@ export function repeatSummary(
       month: 'short',
       year: 'numeric'
     })
-    return `${head}, until ${until}`
+    return t('tasks:taskRepeatSection.until', { head, until })
   }
   if (recurrence.remaining !== null)
     return recurrence.remaining === 1
-      ? `${head}, 1 more time`
-      : `${head}, ${recurrence.remaining} more times`
+      ? t('tasks:taskRepeatSection.n1MoreTime', { head })
+      : t('tasks:taskRepeatSection.moreTimes2', { head, remaining: recurrence.remaining })
   return head
 }
 
 type Preset = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom'
 
 const PRESETS: { value: Preset; label: string }[] = [
-  { value: 'none', label: 'Does not repeat' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekdays', label: 'Every weekday (Monday to Friday)' },
-  { value: 'weekly', label: 'Weekly, on chosen days' },
-  { value: 'monthly', label: 'Monthly, on a day of the month' },
-  { value: 'yearly', label: 'Yearly' },
-  { value: 'custom', label: 'Every…' }
+  {
+    value: 'none',
+    get label() {
+      return t('tasks:taskRepeatSection.doesNotRepeat2')
+    }
+  },
+  {
+    value: 'daily',
+    get label() {
+      return t('tasks:taskRepeatSection.daily')
+    }
+  },
+  {
+    value: 'weekdays',
+    get label() {
+      return t('tasks:taskRepeatSection.everyWeekdayMondayFriday')
+    }
+  },
+  {
+    value: 'weekly',
+    get label() {
+      return t('tasks:taskRepeatSection.weeklyChosenDays')
+    }
+  },
+  {
+    value: 'monthly',
+    get label() {
+      return t('tasks:taskRepeatSection.monthlyDayMonth')
+    }
+  },
+  {
+    value: 'yearly',
+    get label() {
+      return t('tasks:taskRepeatSection.yearly')
+    }
+  },
+  {
+    value: 'custom',
+    get label() {
+      return t('tasks:taskRepeatSection.every2')
+    }
+  }
 ]
 
 const UNITS: { value: RecurrenceUnit; label: string }[] = [
@@ -260,11 +304,11 @@ function RepeatDialog({
   const save = async () => {
     const next = rule()
     if (next?.every === 'week' && next.weekdays?.length === 0) {
-      setError('Choose at least one day.')
+      setError(t('tasks:taskRepeatSection.chooseLeastOneDay'))
       return
     }
     if (next && ends === 'on' && !isIsoDate(endsOn)) {
-      setError('Choose the day it ends.')
+      setError(t('tasks:taskRepeatSection.chooseDayEnds'))
       return
     }
     setBusy(true)
@@ -293,11 +337,11 @@ function RepeatDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Repeat"
+      title={t('tasks:taskRepeatSection.repeat')}
       description={
         item.targetDate
-          ? 'The next task is due on the first repeat date after this one’s due date that is today or later.'
-          : 'This task has no due date, so the next one counts from the day you finish it.'
+          ? t('tasks:taskRepeatSection.nextTaskDueFirst')
+          : t('tasks:taskRepeatSection.taskHasNoDue')
       }
       footer={
         <>
@@ -316,14 +360,14 @@ function RepeatDialog({
                 })()
               }}
             >
-              Stop repeating
+              {t('tasks:taskRepeatSection.stopRepeating')}
             </Button>
           )}
           <Button onClick={onClose} disabled={busy}>
-            Cancel
+            {t('tasks:taskRepeatSection.cancel')}
           </Button>
           <Button variant="primary" loading={busy} disabled={busy} onClick={() => void save()}>
-            Save repeat
+            {t('tasks:taskRepeatSection.saveRepeat')}
           </Button>
         </>
       }
@@ -331,7 +375,7 @@ function RepeatDialog({
       <div className="task-repeat">
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
         <Select
-          label="Repeats"
+          label={t('tasks:taskRepeatSection.repeats')}
           value={preset}
           onChange={(event) => setPreset(event.target.value as Preset)}
           options={PRESETS}
@@ -339,7 +383,7 @@ function RepeatDialog({
         {preset === 'custom' && (
           <div className="task-repeat__every">
             <NumberField
-              label="Every"
+              label={t('tasks:taskRepeatSection.every')}
               min={1}
               max={99}
               step={1}
@@ -347,7 +391,7 @@ function RepeatDialog({
               onChange={setEvery}
             />
             <Select
-              label="Unit"
+              label={t('tasks:taskRepeatSection.unit')}
               value={unit}
               onChange={(event) => setUnit(event.target.value as RecurrenceUnit)}
               options={UNITS}
@@ -356,7 +400,7 @@ function RepeatDialog({
         )}
         {showWeekdays && (
           <fieldset className="task-repeat__days">
-            <legend>On</legend>
+            <legend>{t('tasks:taskRepeatSection.on')}</legend>
             {WEEK.map((day) => (
               <Checkbox
                 key={day}
@@ -373,8 +417,8 @@ function RepeatDialog({
         )}
         {showMonthDay && (
           <NumberField
-            label="On day"
-            hint="In a shorter month, the last day."
+            label={t('tasks:taskRepeatSection.day')}
+            hint={t('tasks:taskRepeatSection.shorterMonthLastDay')}
             min={1}
             max={31}
             step={1}
@@ -383,32 +427,37 @@ function RepeatDialog({
           />
         )}
         {preset !== 'none' && (
-          <RadioGroup legend="Ends">
+          <RadioGroup legend={t('tasks:taskRepeatSection.ends')}>
             <Radio
               name="repeat-ends"
-              label="Never"
+              label={t('tasks:taskRepeatSection.never')}
               checked={ends === 'never'}
               onChange={() => setEnds('never')}
             />
             <Radio
               name="repeat-ends"
-              label="On a date"
+              label={t('tasks:taskRepeatSection.date')}
               checked={ends === 'on'}
               onChange={() => setEnds('on')}
             />
             {ends === 'on' && (
-              <DateField label="Last day" value={endsOn} onChange={setEndsOn} due={false} />
+              <DateField
+                label={t('tasks:taskRepeatSection.lastDay')}
+                value={endsOn}
+                onChange={setEndsOn}
+                due={false}
+              />
             )}
             <Radio
               name="repeat-ends"
-              label="After a number of times"
+              label={t('tasks:taskRepeatSection.afterNumberTimes')}
               checked={ends === 'after'}
               onChange={() => setEnds('after')}
             />
             {ends === 'after' && (
               <NumberField
-                label="More times"
-                hint="How many more tasks after this one."
+                label={t('tasks:taskRepeatSection.moreTimes')}
+                hint={t('tasks:taskRepeatSection.howManyMoreTasks')}
                 min={0}
                 max={999}
                 step={1}
@@ -439,7 +488,7 @@ function ReminderDialog({
 
   const add = async () => {
     if (!isIsoDate(date) || !isClockTime(time)) {
-      setError('Choose a day and a time.')
+      setError(t('tasks:taskRepeatSection.chooseDayTime'))
       return
     }
     setBusy(true)
@@ -457,24 +506,29 @@ function ReminderDialog({
       open
       size="sm"
       onClose={onClose}
-      title="Remind me"
-      description={`About “${item.title}”.`}
+      title={t('tasks:taskRepeatSection.remindMe2')}
+      description={t('tasks:taskRepeatSection.about', { itemTitle: item.title })}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
-            Cancel
+            {t('tasks:taskRepeatSection.cancel')}
           </Button>
           <Button variant="primary" loading={busy} disabled={busy} onClick={() => void add()}>
-            Add reminder
+            {t('tasks:taskRepeatSection.addReminder')}
           </Button>
         </>
       }
     >
       <div className="task-repeat">
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
-        <DateField label="Day" value={date} onChange={setDate} due={false} />
+        <DateField
+          label={t('tasks:taskRepeatSection.day2')}
+          value={date}
+          onChange={setDate}
+          due={false}
+        />
         <TextField
-          label="Time"
+          label={t('tasks:taskRepeatSection.time')}
           type="time"
           value={time}
           onChange={(event) => setTime(event.target.value)}

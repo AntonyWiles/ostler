@@ -55,6 +55,10 @@ const TEXT_PROPS = new Set([
   'tooltip'
 ])
 
+/** Props named for text: `submitLabel`, `disabledReason`, `emptyTitle`. */
+const TEXT_PROP_SUFFIX =
+  /[a-z](Label|Title|Text|Hint|Description|Reason|Message|Placeholder|Heading|Caption|Tooltip|Legend)$/
+
 /** Whether a string is something to translate: it has a letter in it. */
 function hasWords(text) {
   return /\p{L}/u.test(text)
@@ -112,7 +116,7 @@ function checkRendererSource(source, file = 'file.tsx') {
     } else if (ts.isJsxAttribute(node)) {
       const name = node.name.getText(sf)
       const text = literalText(node.initializer)
-      if (TEXT_PROPS.has(name) && text && hasWords(text)) {
+      if ((TEXT_PROPS.has(name) || TEXT_PROP_SUFFIX.test(name)) && text && hasWords(text)) {
         report(node, `literal ${name}="${text.slice(0, 60)}"`)
       }
     } else if (

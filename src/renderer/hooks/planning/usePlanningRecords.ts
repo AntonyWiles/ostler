@@ -12,6 +12,7 @@ import type {
   PlanningWorkItem,
   ProjectStateUpdate
 } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 /** Pushes for the same records within this window load them once. */
 export const REFRESH_COALESCE_MS = 100
@@ -192,7 +193,7 @@ export function usePlanningRecords(
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Couldn't load this project. Try again."
+              : t('tasks:usePlanningRecords.couldntLoadProjectTry')
           )
         }
       } finally {

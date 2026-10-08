@@ -7,6 +7,7 @@ import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachme
 import { Badge, Button, IconButton, InlineAlert } from '../../ui'
 import { Paperclip, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
 
 /**
  * "For the agent": library items attached for this work item's agent. The
@@ -36,8 +37,10 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
 
   return (
     <TaskDrawerSection
-      title="For the agent"
-      description={`Library items the agent is given with this task, read-only. Up to ${LIBRARY_MAX_TASK_ATTACHMENTS}.`}
+      title={t('tasks:workItemAttachmentsSection.agent')}
+      description={t('tasks:workItemAttachmentsSection.libraryItemsAgentGiven', {
+        LIBRARY_MAX_TASK_ATTACHMENTS
+      })}
       actions={
         <div className="task-drawer__picker-anchor">
           <Button
@@ -45,10 +48,12 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
             variant="ghost"
             icon={Paperclip}
             disabled={attachments.length >= LIBRARY_MAX_TASK_ATTACHMENTS && !pickerOpen}
-            disabledReason={`Up to ${LIBRARY_MAX_TASK_ATTACHMENTS} items can be attached`}
+            disabledReason={t('tasks:workItemAttachmentsSection.upToItems', {
+              count: LIBRARY_MAX_TASK_ATTACHMENTS
+            })}
             onClick={() => void openPicker()}
           >
-            Attach from Library
+            {t('tasks:workItemAttachmentsSection.attachLibrary')}
           </Button>
           {pickerOpen && library && (
             // Without includeHumanOnly the picker offers AI-visible items only.
@@ -59,7 +64,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                 void (isAttached(item.id) ? detach(item.id) : attach(item.id, 'human'))
               }
               onClose={() => setPickerOpen(false)}
-              label="Attach for agent"
+              label={t('tasks:workItemAttachmentsSection.attachAgent')}
             />
           )}
         </div>
@@ -78,30 +83,39 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                   </span>
                   <span className="task-library-list__title">{attachment.item.title}</span>
                   <span className="task-library-list__meta">
-                    r{attachment.revisionAtAttach} · attached by{' '}
-                    {ATTACHED_BY_LABEL[attachment.attachedBy]}
+                    {t('tasks:workItemAttachmentsSection.rAttached', {
+                      revisionAtAttach: attachment.revisionAtAttach,
+                      ATTACHED_BY_LABEL: ATTACHED_BY_LABEL[attachment.attachedBy]
+                    })}
                   </span>
                 </span>
                 {attachment.changedSince && (
                   <Badge
                     tone="warning"
-                    title={`The agent gets the current revision, r${attachment.currentRevision}`}
+                    title={t('tasks:workItemAttachmentsSection.agentGetsCurrentRevision', {
+                      currentRevision: attachment.currentRevision
+                    })}
                   >
-                    Changed since (r{attachment.revisionAtAttach} → r{attachment.currentRevision})
+                    {t('tasks:workItemAttachmentsSection.changedSinceRR', {
+                      revisionAtAttach: attachment.revisionAtAttach,
+                      currentRevision: attachment.currentRevision
+                    })}
                   </Badge>
                 )}
                 {unavailable && (
                   <Badge
                     tone="warning"
-                    title="Human-only and archived items are skipped when an agent run starts"
+                    title={t('tasks:workItemAttachmentsSection.humanOnlyArchivedItems')}
                   >
-                    Not given to agents
+                    {t('tasks:workItemAttachmentsSection.notGivenAgents')}
                   </Badge>
                 )}
                 <IconButton
                   size="sm"
                   icon={X}
-                  label={`Remove ${attachment.item.title} from the agent's attachments`}
+                  label={t('tasks:workItemAttachmentsSection.removeAgentsAttachments', {
+                    itemTitle: attachment.item.title
+                  })}
                   onClick={() => void detach(attachment.item.id)}
                 />
               </li>
@@ -109,7 +123,9 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
           })}
         </ul>
       ) : (
-        <p className="task-drawer__muted">Nothing attached for the agent.</p>
+        <p className="task-drawer__muted">
+          {t('tasks:workItemAttachmentsSection.nothingAttachedAgent')}
+        </p>
       )}
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
     </TaskDrawerSection>

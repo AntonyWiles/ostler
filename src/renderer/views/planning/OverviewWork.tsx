@@ -7,6 +7,7 @@ import { Card, EmptyState, Section, StatusBadge } from '../../ui'
 import { CircleCheck, Icon } from '../../ui/icons'
 import { AgentQuestionsPanel } from './AgentQuestionsPanel'
 import { BlockersPanel } from './BlockersPanel'
+import { t } from '@shared/i18n'
 
 /** What waits for the human in this project: the same list Home shows. */
 export function needsYouItems(ws: PlanningWorkspace, agents: boolean): NeedsYouItem[] {
@@ -23,13 +24,13 @@ export function needsYouItems(ws: PlanningWorkspace, agents: boolean): NeedsYouI
             id: `question:${question.id}`,
             kind: 'question',
             title: question.question,
-            context: 'Answer below'
+            context: t('tasks:overviewWork.answerBelow')
           })),
           ...ws.reviewSessions.map((session): NeedsYouItem => ({
             id: `review:${session.id}`,
             kind: 'review',
             title: session.title,
-            context: 'Accept or discard the changes',
+            context: t('tasks:overviewWork.acceptDiscardChanges'),
             onOpen: () => ws.openSessionWorkItem(session)
           }))
         ]
@@ -48,14 +49,14 @@ export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
 
   return (
     <>
-      <Section title="Needs you">
+      <Section title={t('tasks:overviewWork.needs')}>
         {needsYou.length === 0 ? (
           <Card>
             <p className="overview-quiet">
               <Icon icon={CircleCheck} />
               {features.agents
-                ? 'Nothing is blocked, and no agent is waiting on you.'
-                : 'Nothing is blocked.'}
+                ? t('tasks:overviewWork.nothingBlockedNoAgent')
+                : t('tasks:overviewWork.nothingBlocked')}
             </p>
           </Card>
         ) : (
@@ -65,14 +66,14 @@ export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
         {features.agents && <BlockersPanel ws={ws} projectId={ws.projectId} />}
       </Section>
 
-      <Section title="In progress">
+      <Section title={t('tasks:overviewWork.progress')}>
         {ws.activeNow.length === 0 ? (
           <Card>
-            <p className="overview-quiet">No tasks are in progress.</p>
+            <p className="overview-quiet">{t('tasks:overviewWork.noTasksProgress')}</p>
           </Card>
         ) : (
           <TaskRows
-            label="In progress"
+            label={t('tasks:overviewWork.progress')}
             items={ws.activeNow}
             hint={(item) => ws.executionLabel(item) ?? undefined}
             onOpen={ws.openWorkItem}
@@ -80,16 +81,19 @@ export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
         )}
       </Section>
 
-      <Section title="Up next" description="Ready tasks, with what each one is waiting on.">
+      <Section
+        title={t('tasks:overviewWork.upNext')}
+        description={t('tasks:overviewWork.readyTasksWhatEach')}
+      >
         {ws.readyNow.length === 0 ? (
           <EmptyState
             headingLevel={3}
-            title="Nothing is ready"
-            description="Move a task to Ready on the board when it is clear enough to start."
+            title={t('tasks:overviewWork.nothingReady')}
+            description={t('tasks:overviewWork.moveTaskReadyBoard')}
           />
         ) : (
           <TaskRows
-            label="Up next"
+            label={t('tasks:overviewWork.upNext')}
             items={ws.readyNow}
             hint={(item) => readyHint(ws.unmetDependencies(item).length, features.agents)}
             onOpen={ws.openWorkItem}
@@ -102,10 +106,9 @@ export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
 
 /** The dependency hint for a Ready task, in plain words. */
 export function readyHint(waiting: number, agents: boolean): string {
-  if (waiting === 0) return 'Nothing in the way'
-  if (agents)
-    return `Can be queued now; starts once the ${plural(waiting, 'task')} it depends on ${waiting === 1 ? 'is' : 'are'} done`
-  return `Waiting on ${plural(waiting, 'task')}`
+  if (waiting === 0) return t('tasks:overviewWork.nothingWay')
+  if (agents) return t('tasks:overviewWork.canQueuedNowStarts', { count: waiting })
+  return t('tasks:overviewWork.waitingTasks', { count: waiting })
 }
 
 function TaskRows({

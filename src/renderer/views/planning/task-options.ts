@@ -1,6 +1,7 @@
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import type { PeopleState } from '../../context/PeopleContext'
+import { t } from '@shared/i18n'
 
 /**
  * People to offer for filtering or assigning: everyone not archived, plus
@@ -12,7 +13,7 @@ export function peopleOptions(people: PeopleState, workItems: readonly PlanningW
     .filter((person) => person.archivedAt === null || assigned.has(person.id))
     .map((person) => ({
       value: person.id,
-      label: person.isMe ? `${person.name} (you)` : person.name
+      label: person.isMe ? t('tasks:taskOptions.you', { personName: person.name }) : person.name
     }))
 }
 

@@ -10,6 +10,7 @@ import { useFeatures } from '../../navigation/features'
 import { Badge, Button, Checkbox, IconButton, InlineAlert } from '../../ui'
 import { Plus, Sparkles, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { t } from '@shared/i18n'
 
 /**
  * The library items a work item was written from, each at the revision it was
@@ -84,12 +85,12 @@ export function WorkItemSourcesSection({
 
   return (
     <TaskDrawerSection
-      title="Sources"
-      description="Library items this task was written from."
+      title={t('tasks:workItemSourcesSection.sources')}
+      description={t('tasks:workItemSourcesSection.libraryItemsTaskWas')}
       actions={
         <div className="task-drawer__picker-anchor">
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => void openPicker()}>
-            Add source
+            {t('tasks:workItemSourcesSection.addSource')}
           </Button>
           {pickerOpen && library && (
             <LibraryAttachPicker
@@ -98,7 +99,7 @@ export function WorkItemSourcesSection({
               onToggle={toggle}
               onClose={() => setPickerOpen(false)}
               includeHumanOnly
-              label="Add source"
+              label={t('tasks:workItemSourcesSection.addSource')}
             />
           )}
         </div>
@@ -107,10 +108,11 @@ export function WorkItemSourcesSection({
       {changed.length > 0 && (
         <InlineAlert tone="warning">
           <span role="status">
-            Changed since this task was written
-            {changed.length === 1
-              ? ` (r${changed[0].revisionAtLink} → r${changed[0].currentRevision})`
-              : `: ${changed.length} sources`}
+            {t('tasks:workItemSourcesSection.changedSinceTaskWas2', {
+              count: changed.length,
+              revisionAtLink: changed[0].revisionAtLink,
+              currentRevision: changed[0].currentRevision
+            })}
           </span>
           {features.ai && (
             <Button
@@ -122,13 +124,15 @@ export function WorkItemSourcesSection({
               disabled={aiSourceIds.length === 0}
               disabledReason={
                 aiSourceIds.length === 0
-                  ? 'None of these sources can be read by Nexus AI'
+                  ? t('tasks:workItemSourcesSection.noneTheseSourcesCan')
                   : undefined
               }
-              title="Re-draft this task from the current version of its sources"
+              title={t('tasks:workItemSourcesSection.reDraftTaskCurrent')}
               onClick={() => void ws.improveWorkItem(aiSourceIds)}
             >
-              {ws.aiImproveBusy ? 'Re-drafting…' : 'Re-draft with AI'}
+              {ws.aiImproveBusy
+                ? t('tasks:workItemSourcesSection.reDrafting')
+                : t('tasks:workItemSourcesSection.reDraftAi')}
             </Button>
           )}
         </InlineAlert>
@@ -140,7 +144,7 @@ export function WorkItemSourcesSection({
               <button
                 type="button"
                 className="task-library-list__open"
-                title="Open in Library"
+                title={t('tasks:workItemSourcesSection.openLibrary')}
                 onClick={() =>
                   void requestLeave(() =>
                     navigate(projectPath(projectId, 'library', { item: source.item.id }))
@@ -149,21 +153,26 @@ export function WorkItemSourcesSection({
               >
                 <span className="task-library-list__kind">{KIND_LABEL[source.item.kind]}</span>
                 <span className="task-library-list__title">{source.item.title}</span>
-                <span className="task-library-list__meta">r{source.revisionAtLink}</span>
+                <span className="task-library-list__meta">
+                  {t('tasks:workItemSourcesSection.r', { revisionAtLink: source.revisionAtLink })}
+                </span>
               </button>
               {source.changedSince && (
                 <Badge tone="warning">
-                  r{source.revisionAtLink} → r{source.currentRevision}
+                  {t('tasks:workItemSourcesSection.rR', {
+                    revisionAtLink: source.revisionAtLink,
+                    currentRevision: source.currentRevision
+                  })}
                 </Badge>
               )}
               {source.item.aiAccess === 'human-only' && (
-                <Badge tone="warning">Not read by AI</Badge>
+                <Badge tone="warning">{t('tasks:workItemSourcesSection.notReadAi')}</Badge>
               )}
               {features.agents &&
                 source.item.aiAccess !== 'human-only' &&
                 !source.item.archivedAt && (
                   <Checkbox
-                    label="Attach for agent"
+                    label={t('tasks:workItemSourcesSection.attachAgent')}
                     className="task-library-list__attach"
                     checked={attachments.isAttached(source.item.id)}
                     onChange={(event) =>
@@ -176,7 +185,9 @@ export function WorkItemSourcesSection({
               <IconButton
                 size="sm"
                 icon={X}
-                label={`Remove ${source.item.title} from sources`}
+                label={t('tasks:workItemSourcesSection.removeSources', {
+                  itemTitle: source.item.title
+                })}
                 onClick={() =>
                   void apply(
                     window.nexusAPI.removeWorkItemSource(projectId, workItemId, source.item.id)
@@ -187,7 +198,7 @@ export function WorkItemSourcesSection({
           ))}
         </ul>
       ) : (
-        <p className="task-drawer__muted">No Library sources.</p>
+        <p className="task-drawer__muted">{t('tasks:workItemSourcesSection.noLibrarySources')}</p>
       )}
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       {attachments.error && <InlineAlert tone="danger">{attachments.error}</InlineAlert>}

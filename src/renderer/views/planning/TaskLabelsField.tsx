@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { paletteColorFor } from '@shared/project-colors'
 import { Chip, Combobox } from '../../ui'
+import { t } from '@shared/i18n'
 
 /**
  * A task's labels as chips, with a picker of the project's labels that can
@@ -27,7 +28,7 @@ export function TaskLabelsField({
   return (
     <div className="task-labels" role="group" aria-labelledby={headingId}>
       <span id={headingId} className="ui-field__label">
-        Labels
+        {t('tasks:taskLabelsField.labels')}
       </span>
       {labels.length > 0 && (
         <div className="task-labels__chips">
@@ -35,7 +36,7 @@ export function TaskLabelsField({
             <Chip
               key={label}
               color={colorOf(label)}
-              removeLabel={`label ${label}`}
+              removeText={t('tasks:taskLabelsField.removeLabel', { label })}
               onRemove={() => onChange(labels.filter((other) => other !== label))}
             >
               {label}
@@ -44,9 +45,9 @@ export function TaskLabelsField({
         </div>
       )}
       <Combobox
-        label="Add a label"
+        label={t('tasks:taskLabelsField.addLabel')}
         hideLabel
-        placeholder="Add a label"
+        placeholder={t('tasks:taskLabelsField.addLabel')}
         options={known
           .filter((label) => !labels.includes(label))
           .map((label) => ({
@@ -65,7 +66,7 @@ export function TaskLabelsField({
           if (label) add(label)
         }}
         onCreate={add}
-        emptyText="Type to create a label"
+        emptyText={t('tasks:taskLabelsField.typeCreateLabel')}
       />
     </div>
   )
