@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { BRAND } from '@shared/brand'
 import { useNexus } from '../context/NexusContext'
 import { NewProjectWizard } from './NewProjectWizard'
 import './Sidebar.css'
@@ -18,7 +19,7 @@ export function Sidebar() {
     <aside className={`nexus-sidebar ${collapsed ? 'collapsed' : ''}`}>
       <div className="nexus-sidebar-header">
         <div className="nexus-sidebar-logo">
-          {!collapsed && <span>NEXUS</span>}
+          {!collapsed && <span>{BRAND.name.toUpperCase()}</span>}
           <span className="logo-icon">⬡</span>
         </div>
         <button className="nexus-sidebar-toggle" onClick={() => setCollapsed(!collapsed)}>

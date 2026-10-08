@@ -1,5 +1,18 @@
+import { BRAND } from '@shared/brand'
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// The product's own names come from the brand module, so a rename keeps the
+// boundary rejecting output about the product itself.
+const PRODUCT_NAME_PATTERN = new RegExp(
+  `\\b(?:${[BRAND.fullName, BRAND.aiName, BRAND.name].map(escapeRegExp).join('|')})\\b`,
+  'i'
+)
+
 const SELF_MANAGEMENT_PATTERNS: RegExp[] = [
-  /\bnexus(?: dashboard)?\b/i,
+  PRODUCT_NAME_PATTERN,
   /\bknowledge tab\b/i,
   /\bproject overview(?: page)?\b/i,
   /\bplanning page\b/i,
