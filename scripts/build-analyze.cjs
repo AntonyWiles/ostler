@@ -8,7 +8,6 @@ const result = spawnSync('npx', ['electron-vite', 'build'], {
   env: { ...process.env, NEXUS_BUNDLE_REPORT: '1' }
 })
 if (result.status === 0) {
-  process.stdout.write(`Bundle report: ${path.resolve('out/bundle-report.html')}
-`)
+  process.stdout.write(`Bundle report: ${path.resolve('out/bundle-report.html')}\n`)
 }
 process.exit(result.status ?? 1)
