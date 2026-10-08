@@ -1,22 +1,11 @@
 import { useEffect } from 'react'
 import { PERF_MARKS, type PerfMark } from '@shared/perf-marks'
-
-let firstScreenReported = false
-
-/**
- * Tells main, once, that the first screen is on, so the start-up work it
- * held back (backups, housekeeping, Git history) may run (P9.1).
- */
-function reportFirstScreen(): void {
-  if (firstScreenReported) return
-  firstScreenReported = true
-  void window.nexusAPI?.reportFirstScreen?.()
-}
+import { onFirstScreen } from './first-screen'
 
 /** Sets a `performance.mark`, with optional detail. Never throws. */
 export function markPerf(name: PerfMark, detail?: Record<string, unknown>): void {
   if (name === PERF_MARKS.homeRendered || name === PERF_MARKS.projectViewRendered) {
-    reportFirstScreen()
+    onFirstScreen()
   }
   try {
     performance.mark(name, detail ? { detail } : undefined)

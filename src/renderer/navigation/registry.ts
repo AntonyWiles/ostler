@@ -1,4 +1,4 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { createElement, lazy, useState, type ComponentType } from 'react'
 import {
   Archive,
   BookOpen,
@@ -57,17 +57,41 @@ export interface ViewDefinition<Props = object> {
   keywords?: string[]
   isAvailable(ctx: ViewContext): boolean
   /** Lazy, so Files (and Monaco) load only when opened. Absent: no page of its own. */
-  element?: LazyExoticComponent<ComponentType<Props>>
+  element?: ComponentType<Props>
+  /** Loads the view's code without rendering it (P9.1: warmed after the first screen). */
+  preload?: () => Promise<unknown>
 }
 
 const always = () => true
 
-/** A named export as a lazy component. */
-function lazyView<Props>(
+/**
+ * A named export as a view that loads its code on first use, with `preload`
+ * beside it (P9.1). Once the code is in (warmed after the first screen, or
+ * opened before), the view renders straight away: a lazy component suspends
+ * on its first render even when its module is already loaded, and React then
+ * holds the spinner for about 300 ms. Each mount picks one of the two and
+ * keeps it, so a view never remounts because its code arrived.
+ */
+function lazyView<Props extends object>(
   load: () => Promise<Record<string, ComponentType<Props>>>,
   name: string
-): LazyExoticComponent<ComponentType<Props>> {
-  return lazy(() => load().then((module) => ({ default: module[name] })))
+): {
+  element: ComponentType<Props>
+  preload: () => Promise<unknown>
+} {
+  let loaded: ComponentType<Props> | null = null
+  const preload = () =>
+    load().then((module) => {
+      loaded = module[name]
+      return module
+    })
+  const Lazy = lazy(() => preload().then((module) => ({ default: module[name] })))
+  function View(props: Props) {
+    const [Component] = useState<ComponentType<Props>>(() => loaded ?? Lazy)
+    return createElement(Component, props)
+  }
+  View.displayName = `View(${name})`
+  return { element: View, preload }
 }
 
 /**
@@ -158,10 +182,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['today', 'brief', 'summary', 'needs a decision'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(
-      () => import('../views/workspace/OverviewTab'),
-      'OverviewTab'
-    )
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/OverviewTab'), 'OverviewTab')
   },
   {
     id: 'board',
@@ -172,7 +193,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['kanban', 'tasks', 'columns'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(() => import('../views/workspace/BoardTab'), 'BoardTab')
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/BoardTab'), 'BoardTab')
   },
   {
     id: 'list',
@@ -183,7 +204,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['table', 'tasks', 'rows', 'spreadsheet'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(() => import('../views/workspace/ListTab'), 'ListTab')
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/ListTab'), 'ListTab')
   },
   {
     id: 'calendar',
@@ -194,10 +215,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['dates', 'due', 'month', 'week', 'schedule'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(
-      () => import('../views/workspace/CalendarTab'),
-      'CalendarTab'
-    )
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/CalendarTab'), 'CalendarTab')
   },
   {
     id: 'timeline',
@@ -208,10 +226,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['gantt', 'schedule', 'dependencies', 'plan', 'dates'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(
-      () => import('../views/workspace/TimelineTab'),
-      'TimelineTab'
-    )
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/TimelineTab'), 'TimelineTab')
   },
   {
     id: 'milestones',
@@ -222,10 +237,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['goals', 'readiness'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(
-      () => import('../views/workspace/MilestonesTab'),
-      'MilestonesTab'
-    )
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/MilestonesTab'), 'MilestonesTab')
   },
   {
     id: 'library',
@@ -236,7 +248,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['briefs', 'documents', 'notes', 'links'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(() => import('../views/workspace/LibraryTab'), 'LibraryTab')
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/LibraryTab'), 'LibraryTab')
   },
   {
     id: 'decisions',
@@ -247,10 +259,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['decision log'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(
-      () => import('../views/workspace/DecisionsTab'),
-      'DecisionsTab'
-    )
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/DecisionsTab'), 'DecisionsTab')
   },
   {
     id: 'files',
@@ -261,7 +270,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['code', 'editor', 'git'],
     isAvailable: (ctx: ViewContext) => ctx.hasFolder,
-    element: lazyView<ProjectViewProps>(() => import('../views/workspace/FilesTab'), 'FilesTab')
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/FilesTab'), 'FilesTab')
   },
   {
     id: 'agents',
@@ -272,7 +281,7 @@ export const PROJECT_VIEWS = [
     placement: 'tab',
     keywords: ['queue', 'sessions', 'harness', 'review'],
     isAvailable: (ctx: ViewContext) => ctx.agents && ctx.hasFolder,
-    element: lazyView<ProjectViewProps>(() => import('../views/workspace/AgentsTab'), 'AgentsTab')
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/AgentsTab'), 'AgentsTab')
   },
   {
     id: 'archive',
@@ -283,7 +292,7 @@ export const PROJECT_VIEWS = [
     placement: 'more',
     keywords: ['archived tasks'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(() => import('../views/workspace/ArchiveTab'), 'ArchiveTab')
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/ArchiveTab'), 'ArchiveTab')
   },
   {
     id: 'bin',
@@ -294,10 +303,7 @@ export const PROJECT_VIEWS = [
     placement: 'more',
     keywords: ['deleted', 'trash', 'restore'],
     isAvailable: always,
-    element: lazyView<ProjectViewProps>(
-      () => import('../views/workspace/ArchiveTab'),
-      'RecycleBinTab'
-    )
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/ArchiveTab'), 'RecycleBinTab')
   }
 ] as const satisfies readonly ViewDefinition<ProjectViewProps>[]
 
