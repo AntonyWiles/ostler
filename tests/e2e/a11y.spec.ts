@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import {
-  GLOBAL_VIEWS,
-  PROJECT_VIEWS,
-  SETTINGS_SECTIONS
-} from '../../src/renderer/navigation/registry'
+import * as fs from 'fs'
+import * as path from 'path'
 import {
   audit,
   closeAudit,
@@ -11,6 +8,8 @@ import {
   describeFindings,
   launchForAudit,
   openPath,
+  registeredIds,
+  startApp,
   type A11yApp,
   type Finding
 } from './a11y-app'
@@ -67,19 +66,21 @@ for (const mode of MODES) {
     const { projectId, taskId } = await createSampleProject(page)
     const findings: Finding[] = []
 
-    for (const view of GLOBAL_VIEWS) {
-      if (view.id === 'agents') continue // A sidebar entry for a project's Agents view.
-      const route = view.id === 'help' ? '/help' : `/${view.id}`
-      await openPath(page, route)
-      findings.push(...(await audit(page, view.id)))
+    const views = registeredIds()
+    expect(views.project.length).toBeGreaterThan(10)
+    expect(views.settings.length).toBeGreaterThan(5)
+    for (const id of views.global) {
+      if (id === 'agents') continue // A sidebar entry for a project's Agents view.
+      await openPath(page, `/${id}`)
+      findings.push(...(await audit(page, id)))
     }
-    for (const view of PROJECT_VIEWS) {
-      await openPath(page, `/projects/${projectId}/${view.id}`)
-      findings.push(...(await audit(page, `project › ${view.id}`)))
+    for (const id of views.project) {
+      await openPath(page, `/projects/${projectId}/${id}`)
+      findings.push(...(await audit(page, `project › ${id}`)))
     }
-    for (const section of SETTINGS_SECTIONS) {
-      await openPath(page, `/settings/${section.id}`)
-      findings.push(...(await audit(page, `settings › ${section.id}`)))
+    for (const id of views.settings) {
+      await openPath(page, `/settings/${id}`)
+      findings.push(...(await audit(page, `settings › ${id}`)))
     }
 
     // The task drawer, from its own route.
@@ -100,7 +101,11 @@ for (const mode of MODES) {
     )
     findings.push(
       ...(await auditDialog(page, 'Keyboard shortcuts', 'shortcut overlay', async () => {
-        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await page
+          .locator(':focus')
+          .evaluateAll((nodes) =>
+            nodes.forEach((node) => (node as unknown as { blur(): void }).blur())
+          )
         await page.keyboard.press('?')
       }))
     )
@@ -157,3 +162,61 @@ for (const mode of MODES) {
     expect(findings, describeFindings(findings)).toEqual([])
   })
 }
+
+/** The page zoom main has applied, in percent. */
+async function zoomPercent(): Promise<number> {
+  const level = await target!.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].webContents.getZoomLevel()
+  )
+  return Math.round(100 * 1.2 ** level)
+}
+
+/** Clicks a visible View › zoom item, as the key would. */
+async function clickZoom(label: string): Promise<void> {
+  await target!.app.evaluate(({ Menu }, wanted) => {
+    const view = Menu.getApplicationMenu()?.items.find((item) => item.label === '&View')
+    const item = view?.submenu?.items.find((entry) => entry.label === wanted && entry.visible)
+    if (!item) throw new Error(`No View item "${wanted}"`)
+    item.click()
+  }, label)
+}
+
+test('zooms to 200%, keeps the zoom after a restart, and still fits the smallest window', async () => {
+  test.setTimeout(120_000)
+  const small = { width: 900, height: 600 }
+  target = await launchForAudit({ theme: 'light', viewport: small })
+  let page = target.page
+  await page.locator('main').first().waitFor()
+  const { projectId } = await createSampleProject(page)
+  for (let step = 0; step < 5; step++) await clickZoom('Zoom in')
+  expect(await zoomPercent()).toBe(200)
+  const saved = JSON.parse(fs.readFileSync(path.join(target!.dataDir, 'config.json'), 'utf8'))
+  expect(Math.round(100 * 1.2 ** saved.ui.zoom)).toBe(200)
+
+  await target!.app.close()
+  target = await startApp(target!.dataDir, small)
+  page = target.page
+  await page.locator('main').first().waitFor()
+  expect(await zoomPercent()).toBe(200)
+
+  // At 200% in a 900 × 600 window, every page still fits across, its heading
+  // shows, and Skip to content is the first Tab stop.
+  for (const route of ['/home', `/projects/${projectId}/board`, '/settings/general']) {
+    await openPath(page, route)
+    const overflow = await page.evaluate(() => {
+      const doc = (
+        globalThis as unknown as {
+          document: { documentElement: { scrollWidth: number; clientWidth: number } }
+        }
+      ).document
+      return doc.documentElement.scrollWidth - doc.documentElement.clientWidth
+    })
+    expect(overflow, route).toBeLessThanOrEqual(0)
+    await expect(page.getByRole('heading', { level: 1 }).first(), route).toBeInViewport()
+  }
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+
+  await clickZoom('Reset zoom')
+  expect(await zoomPercent()).toBe(100)
+})

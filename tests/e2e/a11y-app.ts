@@ -79,6 +79,14 @@ export async function launchForAudit(options: {
       2
     )
   )
+  return startApp(dataDir, options.viewport)
+}
+
+/** Starts Nexus on `dataDir`: a launch, or a restart after `app.close()`. */
+export async function startApp(
+  dataDir: string,
+  viewport: { width: number; height: number } = { width: 1280, height: 800 }
+): Promise<A11yApp> {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const app = await electron.launch({
@@ -87,7 +95,7 @@ export async function launchForAudit(options: {
     env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
   })
   const page = await app.firstWindow()
-  await page.setViewportSize(options.viewport ?? { width: 1280, height: 800 })
+  await page.setViewportSize(viewport)
   await page.waitForLoadState('domcontentloaded')
   return { app, page, dataDir }
 }
@@ -122,7 +130,7 @@ export async function createSampleProject(
 /** Opens an internal path the way a deep link does: a fresh render at that route. */
 export async function openPath(page: Page, route: string): Promise<void> {
   await page.evaluate((hash) => {
-    window.location.hash = hash
+    ;(globalThis as unknown as { location: { hash: string } }).location.hash = hash
   }, route)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.locator('main').first().waitFor()
@@ -175,4 +183,26 @@ export function describeFindings(findings: Finding[]): string {
         `${finding.where}: [${finding.impact}] ${finding.id}: ${finding.help}\n    ${finding.targets.join('\n    ')}`
     )
     .join('\n')
+}
+
+/**
+ * The view and settings section ids in the navigation registry, read from its
+ * source. The registry imports React and the views, which this Node-side suite
+ * cannot load, but its ids are plain literals: a view added there is audited
+ * here without touching this suite.
+ */
+export function registeredIds(): { global: string[]; project: string[]; settings: string[] } {
+  const source = fs.readFileSync(path.join(root, 'src/renderer/navigation/registry.ts'), 'utf8')
+  const block = (start: string) => {
+    const from = source.indexOf(start)
+    if (from === -1) throw new Error(`The registry has no ${start}`)
+    return source.slice(from, source.indexOf('] as const', from))
+  }
+  const ids = (text: string, pattern: RegExp) =>
+    [...text.matchAll(pattern)].map((match) => match[1])
+  return {
+    global: ids(block('export const GLOBAL_VIEWS'), /^\s{4}id: '([a-z-]+)'/gm),
+    project: ids(block('export const PROJECT_VIEWS'), /^\s{4}id: '([a-z-]+)'/gm),
+    settings: ids(block('export const SETTINGS_SECTIONS'), /section\('([a-z-]+)'/g)
+  }
 }

@@ -32,6 +32,7 @@ import { projectFolder } from '@shared/project-folder'
 import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeNotificationSettings } from '@shared/reminder-settings'
+import { normalizeZoomLevel } from '@shared/zoom'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
 /**
@@ -259,6 +260,17 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof desktop[key] !== typeof value) desktop[key] = value
       }
       config.desktop = desktop
+    }
+  },
+  {
+    // Page zoom (P9.2): everyone starts at 100%, as before, where Chromium
+    // forgot the zoom at every restart.
+    version: 12,
+    name: 'zoom',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      ui.zoom = normalizeZoomLevel(ui.zoom)
+      config.ui = ui
     }
   }
 ]
@@ -533,6 +545,7 @@ export class ConfigStore {
     nextConfig.desktop = normalizeDesktopSettings(nextConfig.desktop)
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
+    nextConfig.ui = { ...nextConfig.ui, zoom: normalizeZoomLevel(nextConfig.ui.zoom) }
     this.save(nextConfig)
     this.config = nextConfig
     try {

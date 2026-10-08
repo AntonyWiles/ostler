@@ -536,9 +536,38 @@ describe('config migrations', () => {
     it('upgrades a version 10 config on load, and refuses a bad key later', () => {
       fs.writeFileSync(configPath, JSON.stringify({ configVersion: 10, projects: [] }))
       const store = new ConfigStore(configPath)
-      expect(store.get().configVersion).toBe(11)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
       expect(store.get().desktop.backgroundMode).toBe(false)
       expect(() => assertValidDesktopUpdate({ quickAddHotkey: 'Q' })).toThrow()
+    })
+  })
+
+  describe('zoom (version 12)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 12)!
+
+    it('starts every config at 100%', () => {
+      const store = new ConfigStore(configPath)
+      expect(store.get().ui.zoom).toBe(0)
+      const raw: Record<string, unknown> = { ui: { theme: 'dark' } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.ui).toEqual({ theme: 'dark', zoom: 0 })
+    })
+
+    it('keeps a zoom a config already has, within the steps', () => {
+      const kept: Record<string, unknown> = { ui: { zoom: 2 } }
+      migration().up(kept, { newInstall: false })
+      expect((kept.ui as { zoom: number }).zoom).toBe(2)
+      const huge: Record<string, unknown> = { ui: { zoom: 40 } }
+      migration().up(huge, { newInstall: false })
+      expect((huge.ui as { zoom: number }).zoom).toBeLessThan(7)
+    })
+
+    it('upgrades a version 11 config on load, and saves a changed zoom', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 11, projects: [] }))
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(12)
+      store.update({ ui: { ...store.get().ui, zoom: 1.5 } })
+      expect(new ConfigStore(configPath).get().ui.zoom).toBe(1.5)
     })
   })
 })

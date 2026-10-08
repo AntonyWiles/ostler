@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, type ReactElement } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -49,7 +49,7 @@ function Shell() {
 let releaseSearch: () => void = () => {}
 const LazySearch = lazy(
   () =>
-    new Promise<{ default: () => JSX.Element }>((resolve) => {
+    new Promise<{ default: () => ReactElement }>((resolve) => {
       releaseSearch = () => resolve({ default: () => <h1>Search</h1> })
     })
 )
