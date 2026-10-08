@@ -14,6 +14,8 @@ import type {
   HarnessTask,
   PlanningHarnessHandoff,
   PlanningLabelDeletion,
+  ActivityQuery,
+  PlanningComment,
   PlanningWorkItem,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
@@ -97,6 +99,8 @@ export function registerPlanningHandlers({
   // Resolving the project is the access check on every one of these channels,
   // so it is done by the wrapper rather than left to each handler to remember.
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
+  // Every change made from the desktop app is the human's, and the human is Me (P5.2).
+  const human = () => planningService.humanActor()
 
   projectIpc(IPC_CHANNELS.GET_PLANNING_GOALS, (project) => planningService.listGoals(project.id))
   projectIpc(IPC_CHANNELS.CREATE_PLANNING_GOAL, (project, input: CreatePlanningGoalInput) =>
@@ -193,12 +197,12 @@ export function registerPlanningHandlers({
   projectIpc(
     IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
     (project, input: CreatePlanningWorkItemInput) =>
-      planningService.createWorkItem(project.id, input)
+      planningService.createWorkItem(project.id, input, human())
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
     async (_event, workItemId: string, updates: UpdatePlanningWorkItemInput) => {
-      const workItem = planningService.updateWorkItem(workItemId, updates)
+      const workItem = planningService.updateWorkItem(workItemId, updates, human())
       if (updates.priority && workItem.linkedHarnessTaskId) {
         const project = getProject(workItem.projectId)
         const linkedTask = harnessService
@@ -224,7 +228,13 @@ export function registerPlanningHandlers({
   )
   handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
     const project = getProject(planningService.getWorkItem(workItemId).projectId)
-    const { clearedHandoff } = deleteWorkItem(planningService, harnessService, project, workItemId)
+    const { clearedHandoff } = deleteWorkItem(
+      planningService,
+      harnessService,
+      project,
+      workItemId,
+      human()
+    )
     if (clearedHandoff) notifyHarnessState(project)
     return undefined
   })
@@ -234,7 +244,7 @@ export function registerPlanningHandlers({
     IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_CHECKED,
     async (_event, workItemId: string, criterionText: string, checked: boolean) => {
       workItemProject(workItemId)
-      return planningService.setChecklistItemChecked(workItemId, criterionText, checked)
+      return planningService.setChecklistItemChecked(workItemId, criterionText, checked, human())
     }
   )
   projectIpc(IPC_CHANNELS.GET_PLANNING_LABELS, (project) =>
@@ -254,29 +264,81 @@ export function registerPlanningHandlers({
     planningService.setLabelColor(project.id, name, color)
   )
   labelIpc(IPC_CHANNELS.RENAME_PLANNING_LABEL, (project, from: string, to: string) =>
-    planningService.renameLabel(project.id, from, to)
+    planningService.renameLabel(project.id, from, to, human())
   )
   labelIpc(IPC_CHANNELS.DELETE_PLANNING_LABEL, (project, name: string) =>
-    planningService.deleteLabel(project.id, name)
+    planningService.deleteLabel(project.id, name, human())
   )
   labelIpc(IPC_CHANNELS.RESTORE_PLANNING_LABEL, (project, deletion: PlanningLabelDeletion) =>
-    planningService.restoreLabel(project.id, deletion)
+    planningService.restoreLabel(project.id, deletion, human())
   )
   handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>
-    archiveWorkItem(planningService, harnessService, workItemProject(workItemId), workItemId)
+    archiveWorkItem(
+      planningService,
+      harnessService,
+      workItemProject(workItemId),
+      workItemId,
+      human()
+    )
   )
   handleIpc(IPC_CHANNELS.UNARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
     workItemProject(workItemId)
-    return planningService.unarchiveWorkItem(workItemId)
+    return planningService.unarchiveWorkItem(workItemId, human())
   })
   handleIpc(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
     workItemProject(workItemId)
-    return planningService.restoreWorkItem(workItemId)
+    return planningService.restoreWorkItem(workItemId, human())
   })
   handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, async (_event, workItemId: string) => {
-    deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId)
+    deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId, human())
     return undefined
   })
+  // ─── Comments and activity (P5.2) ───
+  projectIpc(
+    IPC_CHANNELS.GET_PLANNING_ACTIVITY,
+    (project, workItemId: string, query?: ActivityQuery) =>
+      planningService.listActivity(project.id, workItemId, query ?? {})
+  )
+  projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_ACTIVITY, (project, query?: ActivityQuery) =>
+    planningService.listProjectActivity(project.id, query ?? {})
+  )
+  projectIpc(IPC_CHANNELS.GET_PLANNING_COMMENT_COUNTS, (project) =>
+    planningService.commentCounts(project.id)
+  )
+  // A comment changes a card's count, so each write tells the Board.
+  const commentIpc = (
+    channel: string,
+    write: (id: string, body: string) => PlanningComment,
+    projectOf: (id: string) => WatchedProject
+  ) =>
+    handleIpc(channel, async (_event, id: string, body: string) => {
+      const project = projectOf(id)
+      const comment = write(id, body)
+      notifyPlanningChanged(project)
+      return comment
+    })
+  const commentProject = (commentId: string) =>
+    getProject(planningService.getComment(commentId).projectId)
+  commentIpc(
+    IPC_CHANNELS.ADD_PLANNING_COMMENT,
+    (workItemId, body) => planningService.addComment(workItemId, body, human()),
+    workItemProject
+  )
+  commentIpc(
+    IPC_CHANNELS.UPDATE_PLANNING_COMMENT,
+    (commentId, body) => planningService.updateComment(commentId, body, human()),
+    commentProject
+  )
+  commentIpc(
+    IPC_CHANNELS.DELETE_PLANNING_COMMENT,
+    (commentId) => planningService.deleteComment(commentId, human()),
+    commentProject
+  )
+  commentIpc(
+    IPC_CHANNELS.RESTORE_PLANNING_COMMENT,
+    (commentId) => planningService.restoreComment(commentId, human()),
+    commentProject
+  )
   projectIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, (project) =>
     planningService.listDecisions(project.id)
   )
@@ -462,7 +524,9 @@ export function registerPlanningHandlers({
             acceptanceCriteria: suggestion.acceptanceCriteria,
             labels: ['ai-draft']
           }
-        })
+        }),
+        // The human approved it; the draft is named in the change's metadata.
+        { ...human(), draftId: `${goalId}:${draft.generatedAt}` }
       )
       recordWorkItemSources(
         projectId,
@@ -701,7 +765,8 @@ export function registerPlanningHandlers({
           milestoneId: suggestion.milestoneId,
           status: suggestion.status,
           labels: ['ai-next-five', approvalLabel]
-        }))
+        })),
+        { ...human(), draftId: draft.draftId }
       )
       recordWorkItemSources(
         projectId,
@@ -839,6 +904,7 @@ export function registerPlanningHandlers({
           harnessService,
           project,
           recordId,
+          human(),
           { cancelActiveWork: true, permanent: true }
         )
         if (clearedHandoff) notifyHarnessState(project)

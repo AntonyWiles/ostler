@@ -1,5 +1,10 @@
 import { v4 as uuidv4 } from 'uuid'
-import type { AIPlanTaskNode, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  AIPlanTaskNode,
+  PlanningActor,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
 import { agentPlanTaskDescription } from '@shared/agent-plan-briefing'
 import { unmetDependencyIds } from '@shared/planning/dependencies'
@@ -182,6 +187,7 @@ export class PlanningWorkflowService {
     milestoneId: string | null,
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
     idempotencyKey: string,
+    actor: PlanningActor,
     planRules: string[] = []
   ): PlanningWorkItem[] {
     if (!Array.isArray(phases) || phases.length === 0 || phases.length > 8) {
@@ -232,6 +238,7 @@ export class PlanningWorkflowService {
             phaseCode,
             phaseName
           },
+          actor,
           'ai-approved'
         )
         codeToId.set(node.code, item.id)
@@ -251,7 +258,7 @@ export class PlanningWorkflowService {
           .filter((value): value is string => Boolean(value))
         const parentWorkItemId = parentCode ? (codeToId.get(parentCode) ?? null) : null
         const status: PlanningWorkItemStatus = dependencyIds.length === 0 ? 'ready' : 'backlog'
-        this.planning.updateWorkItem(id, { dependencyIds, status })
+        this.planning.updateWorkItem(id, { dependencyIds, status }, actor)
         if (parentWorkItemId) this.planning.setAgentPlanParent(id, parentWorkItemId)
       }
       return created.map((item) => this.planning.getWorkItem(item.id))

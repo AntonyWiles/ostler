@@ -39,7 +39,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
     planning = new PlanningService(databasePath, () => [project.id])
     const harness = new HarnessService(dataDir, database)
     removal = new ProjectRemovalService(databasePath, dataDir, planning, harness)
-    planning.createWorkItem(project.id, { title: 'Book the venue' } as never, 'human')
+    planning.createWorkItem(project.id, { title: 'Book the venue' } as never, { kind: 'human' }, 'human')
     fs.mkdirSync(path.join(dataDir, 'library', project.id), { recursive: true })
     fs.writeFileSync(path.join(dataDir, 'library', project.id, 'guests.md'), '# Guests\n')
   })

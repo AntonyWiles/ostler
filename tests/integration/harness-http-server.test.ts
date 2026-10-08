@@ -416,7 +416,7 @@ describe('harness-http-server.ts', () => {
       const item = planningService.createWorkItem(project.id, {
         title: 'Agent-owned work',
         status: 'ready'
-      })
+      }, { kind: 'human' })
       const task = harnessService.addTask(
         project,
         item.title,

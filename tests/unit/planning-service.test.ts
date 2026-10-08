@@ -37,7 +37,7 @@ describe('PlanningService', () => {
       title: 'Define the data model',
       milestoneId: milestone.id,
       priority: 'high'
-    })
+    }, { kind: 'human' })
     const item = service.createWorkItem('project-one', {
       title: 'Build the board',
       description: 'Render persisted planning work',
@@ -46,7 +46,7 @@ describe('PlanningService', () => {
       labels: ['renderer', 'planning'],
       acceptanceCriteria: ['All workflow columns are visible'],
       dependencyIds: [dependency.id]
-    })
+    }, { kind: 'human' })
 
     expect(item).toMatchObject({
       projectId: 'project-one',
@@ -71,7 +71,7 @@ describe('PlanningService', () => {
   it('updates planning records while preserving immutable ownership fields', () => {
     const goal = service.createGoal('project-one', { title: 'Initial goal' })
     const milestone = service.createMilestone('project-one', { name: 'Initial milestone' })
-    const item = service.createWorkItem('project-one', { title: 'Initial work' })
+    const item = service.createWorkItem('project-one', { title: 'Initial work' }, { kind: 'human' })
 
     expect(
       service.updateGoal(goal.id, { title: 'Updated goal', status: 'achieved' })
@@ -93,7 +93,7 @@ describe('PlanningService', () => {
         milestoneId: milestone.id,
         status: 'blocked',
         priority: 'critical'
-      })
+      }, { kind: 'human' })
     ).toMatchObject({
       id: item.id,
       milestoneId: milestone.id,
@@ -117,14 +117,14 @@ describe('PlanningService', () => {
       name: 'Milestone with task',
       goalId: goal.id
     })
-    service.createWorkItem('project-one', { title: 'Linked work', milestoneId: milestone.id })
+    service.createWorkItem('project-one', { title: 'Linked work', milestoneId: milestone.id }, { kind: 'human' })
     expect(() => service.deleteGoal(goal.id)).toThrow('has milestones')
     expect(() => service.deleteMilestone(milestone.id)).toThrow('has work items')
   })
 
   it('deletes unlinked work but protects linked agent execution records', () => {
-    const disposable = service.createWorkItem('project-one', { title: 'Discard this' })
-    service.deleteWorkItem(disposable.id)
+    const disposable = service.createWorkItem('project-one', { title: 'Discard this' }, { kind: 'human' })
+    service.deleteWorkItem(disposable.id, { kind: 'human' })
     expect(service.listWorkItems('project-one')).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ id: disposable.id })])
     )
@@ -132,16 +132,16 @@ describe('PlanningService', () => {
     const linked = service.createWorkItem('project-one', {
       title: 'Agent-owned work',
       status: 'ready'
-    })
+    }, { kind: 'human' })
     service.prepareHarnessHandoff('project-one', linked.id)
-    expect(() => service.deleteWorkItem(linked.id)).toThrow(/Linked agent work/)
+    expect(() => service.deleteWorkItem(linked.id, { kind: 'human' })).toThrow(/Linked agent work/)
   })
 
   it('creates human-approved AI suggestions atomically with attributable origins', () => {
     const approved = service.createAIApprovedWorkItems('project-one', [
       { title: 'First suggested slice', priority: 'high' },
       { title: 'Second suggested slice', acceptanceCriteria: ['The behavior is tested'] }
-    ])
+    ], { kind: 'human' })
 
     expect(approved).toHaveLength(2)
     expect(approved.every((item) => item.origin === 'ai-approved')).toBe(true)
@@ -150,7 +150,7 @@ describe('PlanningService', () => {
       service.createAIApprovedWorkItems('project-one', [
         { title: 'Would otherwise be inserted' },
         { title: '   ' }
-      ])
+      ], { kind: 'human' })
     ).toThrow('Work item title is required')
     expect(service.listWorkItems('project-one')).toHaveLength(2)
   })
@@ -168,42 +168,42 @@ describe('PlanningService', () => {
       })
     ).toThrow('Planning goal belongs to another project')
 
-    const otherItem = service.createWorkItem('project-two', { title: 'Other project work' })
+    const otherItem = service.createWorkItem('project-two', { title: 'Other project work' }, { kind: 'human' })
     expect(() =>
       service.createWorkItem('project-one', {
         title: 'Invalid dependency',
         dependencyIds: [otherItem.id]
-      })
+      }, { kind: 'human' })
     ).toThrow('Planning dependencies cannot cross projects')
   })
 
   it('rejects dependency cycles and invalid dates', () => {
-    const first = service.createWorkItem('project-one', { title: 'First' })
+    const first = service.createWorkItem('project-one', { title: 'First' }, { kind: 'human' })
     const second = service.createWorkItem('project-one', {
       title: 'Second',
       dependencyIds: [first.id]
-    })
+    }, { kind: 'human' })
 
-    expect(() => service.updateWorkItem(first.id, { dependencyIds: [second.id] })).toThrow(
+    expect(() => service.updateWorkItem(first.id, { dependencyIds: [second.id] }, { kind: 'human' })).toThrow(
       'Planning dependencies cannot contain a cycle'
     )
     expect(() =>
-      service.createWorkItem('project-one', { title: 'Bad date', targetDate: '2026-02-30' })
+      service.createWorkItem('project-one', { title: 'Bad date', targetDate: '2026-02-30' }, { kind: 'human' })
     ).toThrow('Target date is invalid')
   })
 
   it('prepares one idempotent harness handoff only after dependencies are done', () => {
-    const dependency = service.createWorkItem('project-one', { title: 'Dependency' })
+    const dependency = service.createWorkItem('project-one', { title: 'Dependency' }, { kind: 'human' })
     const item = service.createWorkItem('project-one', {
       title: 'Agent-ready work',
       status: 'ready',
       dependencyIds: [dependency.id]
-    })
+    }, { kind: 'human' })
 
     expect(() => service.prepareHarnessHandoff('project-one', item.id)).toThrow(
       'Complete all dependencies before queuing this work for an agent'
     )
-    service.updateWorkItem(dependency.id, { status: 'done' })
+    service.updateWorkItem(dependency.id, { status: 'done' }, { kind: 'human' })
 
     const prepared = service.prepareHarnessHandoff('project-one', item.id)
     const retried = service.prepareHarnessHandoff('project-one', item.id)
@@ -222,12 +222,12 @@ describe('PlanningService', () => {
   })
 
   it('rejects handoff for work that is not Ready or belongs to another project', () => {
-    const backlog = service.createWorkItem('project-one', { title: 'Unrefined work' })
+    const backlog = service.createWorkItem('project-one', { title: 'Unrefined work' }, { kind: 'human' })
     expect(() => service.prepareHarnessHandoff('project-one', backlog.id)).toThrow(
       'Only Ready work can be queued for an agent'
     )
 
-    service.updateWorkItem(backlog.id, { status: 'ready' })
+    service.updateWorkItem(backlog.id, { status: 'ready' }, { kind: 'human' })
     expect(() => service.prepareHarnessHandoff('project-two', backlog.id)).toThrow(
       'Planning work item belongs to another project'
     )
@@ -241,19 +241,19 @@ describe('PlanningService', () => {
       service.createWorkItem('project-one', {
         title: 'Too many labels',
         labels: Array.from({ length: 21 }, (_, index) => `label-${index}`)
-      })
+      }, { kind: 'human' })
     ).toThrow('Labels must contain at most 20 items')
     expect(() =>
       service.createWorkItem('project-one', {
         title: 'Invalid status',
         status: 'invented' as never
-      })
+      }, { kind: 'human' })
     ).toThrow('Invalid work item status')
   })
 
   it('persists, updates, and deletes planning decisions with linked work items', () => {
-    const item1 = service.createWorkItem('project-one', { title: 'Setup database schema' })
-    const item2 = service.createWorkItem('project-one', { title: 'Setup migration runner' })
+    const item1 = service.createWorkItem('project-one', { title: 'Setup database schema' }, { kind: 'human' })
+    const item2 = service.createWorkItem('project-one', { title: 'Setup migration runner' }, { kind: 'human' })
 
     const decision = service.createDecision('project-one', {
       title: 'Use SQLite WAL mode',
@@ -302,7 +302,7 @@ describe('PlanningService', () => {
   })
 
   it('rejects decisions linking work items across projects or non-existent work items', () => {
-    const itemOther = service.createWorkItem('project-two', { title: 'Project two task' })
+    const itemOther = service.createWorkItem('project-two', { title: 'Project two task' }, { kind: 'human' })
 
     expect(() =>
       service.createDecision('project-one', {
@@ -398,16 +398,16 @@ describe('PlanningService', () => {
   })
 
   it('excludes work items with an open blocker or with children from dispatch eligibility', () => {
-    const parent = service.createWorkItem('project-one', { title: 'Parent', status: 'ready' })
+    const parent = service.createWorkItem('project-one', { title: 'Parent', status: 'ready' }, { kind: 'human' })
     const child = service.createWorkItem('project-one', {
       title: 'Child',
       status: 'ready',
       parentWorkItemId: parent.id
-    })
+    }, { kind: 'human' })
     const standalone = service.createWorkItem('project-one', {
       title: 'Standalone',
       status: 'ready'
-    })
+    }, { kind: 'human' })
 
     expect(service.isWorkItemEligibleForDispatch('project-one', parent.id)).toBe(false)
     expect(service.isWorkItemEligibleForDispatch('project-one', child.id)).toBe(true)
@@ -428,12 +428,12 @@ describe('PlanningService', () => {
   })
 
   it('defaults a subtask to phase 1 and keeps a phase name consistent across its siblings', () => {
-    const parent = service.createWorkItem('project-one', { title: 'Parent' })
+    const parent = service.createWorkItem('project-one', { title: 'Parent' }, { kind: 'human' })
     const child1 = service.createWorkItem('project-one', {
       title: 'Child 1',
       parentWorkItemId: parent.id,
       subtaskPhaseName: 'Backend'
-    })
+    }, { kind: 'human' })
     expect(child1).toMatchObject({ subtaskPhaseNumber: 1, subtaskPhaseName: 'Backend' })
 
     // A second child of the same phase inherits the name even if it omits it.
@@ -441,7 +441,7 @@ describe('PlanningService', () => {
       title: 'Child 2',
       parentWorkItemId: parent.id,
       subtaskPhaseNumber: 1
-    })
+    }, { kind: 'human' })
     expect(child2.subtaskPhaseName).toBe('Backend')
 
     // A conflicting name for the same phase number is rejected.
@@ -451,7 +451,7 @@ describe('PlanningService', () => {
         parentWorkItemId: parent.id,
         subtaskPhaseNumber: 1,
         subtaskPhaseName: 'Frontend'
-      })
+      }, { kind: 'human' })
     ).toThrow('already named "Backend"')
 
     // A different phase number under the same parent is independent.
@@ -460,69 +460,69 @@ describe('PlanningService', () => {
       parentWorkItemId: parent.id,
       subtaskPhaseNumber: 2,
       subtaskPhaseName: 'Frontend'
-    })
+    }, { kind: 'human' })
     expect(phase2Child).toMatchObject({ subtaskPhaseNumber: 2, subtaskPhaseName: 'Frontend' })
   })
 
   it('rejects subtasks nested more than three levels deep', () => {
-    const top = service.createWorkItem('project-one', { title: 'Top' })
+    const top = service.createWorkItem('project-one', { title: 'Top' }, { kind: 'human' })
     const child = service.createWorkItem('project-one', {
       title: 'Child',
       parentWorkItemId: top.id
-    })
+    }, { kind: 'human' })
     const grandchild = service.createWorkItem('project-one', {
       title: 'Grandchild',
       parentWorkItemId: child.id
-    })
+    }, { kind: 'human' })
     expect(() =>
       service.createWorkItem('project-one', {
         title: 'Great-grandchild',
         parentWorkItemId: grandchild.id
-      })
+      }, { kind: 'human' })
     ).toThrow('Subtasks may only nest three levels deep')
   })
 
   it('restricts a subtask dependency picker to same-phase siblings, excluding its own parent', () => {
-    const parent = service.createWorkItem('project-one', { title: 'Parent' })
+    const parent = service.createWorkItem('project-one', { title: 'Parent' }, { kind: 'human' })
     const sibling1 = service.createWorkItem('project-one', {
       title: 'Sibling 1',
       parentWorkItemId: parent.id,
       subtaskPhaseNumber: 1
-    })
+    }, { kind: 'human' })
     const sibling2 = service.createWorkItem('project-one', {
       title: 'Sibling 2',
       parentWorkItemId: parent.id,
       subtaskPhaseNumber: 1
-    })
+    }, { kind: 'human' })
     const otherPhaseTask = service.createWorkItem('project-one', {
       title: 'Other phase task',
       parentWorkItemId: parent.id,
       subtaskPhaseNumber: 2
-    })
-    const unrelated = service.createWorkItem('project-one', { title: 'Unrelated top-level task' })
+    }, { kind: 'human' })
+    const unrelated = service.createWorkItem('project-one', { title: 'Unrelated top-level task' }, { kind: 'human' })
 
     // Depending on a same-phase sibling is fine.
-    const updated = service.updateWorkItem(sibling1.id, { dependencyIds: [sibling2.id] })
+    const updated = service.updateWorkItem(sibling1.id, { dependencyIds: [sibling2.id] }, { kind: 'human' })
     expect(updated.dependencyIds).toEqual([sibling2.id])
 
     // Depending on its own parent is not: a parent with children is never
     // dispatched directly, so it can never reach done and the subtask would wait
     // on it forever.
-    expect(() => service.updateWorkItem(sibling1.id, { dependencyIds: [parent.id] })).toThrow(
+    expect(() => service.updateWorkItem(sibling1.id, { dependencyIds: [parent.id] }, { kind: 'human' })).toThrow(
       'cannot depend on its own parent'
     )
 
     // Depending on a different phase's task or an unrelated top-level task is rejected.
     expect(() =>
-      service.updateWorkItem(sibling1.id, { dependencyIds: [otherPhaseTask.id] })
+      service.updateWorkItem(sibling1.id, { dependencyIds: [otherPhaseTask.id] }, { kind: 'human' })
     ).toThrow('same phase')
-    expect(() => service.updateWorkItem(sibling1.id, { dependencyIds: [unrelated.id] })).toThrow(
+    expect(() => service.updateWorkItem(sibling1.id, { dependencyIds: [unrelated.id] }, { kind: 'human' })).toThrow(
       'same phase'
     )
 
     // Top-level items remain unrestricted.
     expect(() =>
-      service.updateWorkItem(unrelated.id, { dependencyIds: [otherPhaseTask.id] })
+      service.updateWorkItem(unrelated.id, { dependencyIds: [otherPhaseTask.id] }, { kind: 'human' })
     ).not.toThrow()
   })
 
@@ -584,7 +584,7 @@ describe('PlanningService', () => {
           ]
         }
       ],
-      'ai-plan-split:test-draft'
+      'ai-plan-split:test-draft', { kind: 'human' }
     )
 
     expect(items).toHaveLength(3)
@@ -610,7 +610,7 @@ describe('PlanningService', () => {
       'project-one',
       null,
       [{ code: 'A', name: 'Foundation', tasks: [] }],
-      'ai-plan-split:test-draft'
+      'ai-plan-split:test-draft', { kind: 'human' }
     )
     expect(retried.map((item) => item.id).sort()).toEqual(items.map((item) => item.id).sort())
   })
@@ -642,7 +642,7 @@ describe('PlanningService', () => {
           ]
         }
       ],
-      'ai-plan-split:dropped-dep'
+      'ai-plan-split:dropped-dep', { kind: 'human' }
     )
     // B2 was never included in the submitted phases, matching a rejected node.
     expect(items).toHaveLength(1)

@@ -1,4 +1,5 @@
 import { queueNewTask } from '../services/task-intake'
+import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
 import { dialog, type BrowserWindow } from 'electron'
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import * as fs from 'node:fs'
@@ -67,12 +68,7 @@ export function registerHarnessHandlers({
     projectId: string,
     taskId: string | null,
     status: PlanningWorkItemStatus
-  ): void => {
-    if (!taskId) return
-    const linked = linkedWorkItem(projectId, taskId)
-    if (!linked || linked.status === status) return
-    planningService.updateWorkItem(linked.id, { status })
-  }
+  ): void => syncAgentWorkItemStatus(planningService, projectId, taskId, status)
 
   projectIpc(IPC_CHANNELS.GET_HARNESS_STATE, (project) => harnessService.getState(project))
   // Start calls return the session without its token: the prompt that carries
@@ -130,7 +126,13 @@ export function registerHarnessHandlers({
     IPC_CHANNELS.HARNESS_ADD_TASK,
     // Backed by a work item like every other task, so it shows on the Board.
     (project, title: string, details: string, priority: PlanningPriority = 'medium') =>
-      queueNewTask(planningService, harnessService, project, { title, details, priority }).task
+      queueNewTask(
+        planningService,
+        harnessService,
+        project,
+        { title, details, priority },
+        planningService.humanActor()
+      ).task
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_UPDATE_TASK,
@@ -230,7 +232,9 @@ export function registerHarnessHandlers({
     (project, taskId: string, priority: PlanningPriority) => {
       const linked = linkedWorkItem(project.id, taskId)
       const task = harnessService.setTaskPriority(project, taskId, priority, linked?.id ?? null)
-      const workItem = linked ? planningService.updateWorkItem(linked.id, { priority }) : null
+      const workItem = linked
+        ? planningService.updateWorkItem(linked.id, { priority }, planningService.humanActor())
+        : null
       return { task, workItem }
     }
   )
@@ -240,7 +244,11 @@ export function registerHarnessHandlers({
       const task = harnessService.setTaskAutoContinue(project, taskId, enabled)
       const linked = linkedWorkItem(project.id, taskId)
       const workItem = linked
-        ? planningService.updateWorkItem(linked.id, { autoQueue: enabled })
+        ? planningService.updateWorkItem(
+            linked.id,
+            { autoQueue: enabled },
+            planningService.humanActor()
+          )
         : null
       return { task, workItem }
     }

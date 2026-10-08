@@ -203,6 +203,7 @@ export function registerPlanningWorkflowHandlers({
         milestoneId,
         phases,
         idempotencyKey,
+        { ...planningService.humanActor(), draftId: taskSplitDraftId },
         planRules
       )
       if (!replay) {
@@ -326,11 +327,15 @@ export function registerPlanningWorkflowHandlers({
       verificationStatus: PlanningVerificationStatus,
       verificationNotes: string
     ) => {
-      return planningService.updateVerification(workItemId, {
-        verificationStatus,
-        verifiedBy: 'ai-review',
-        verificationNotes
-      })
+      return planningService.updateVerification(
+        workItemId,
+        {
+          verificationStatus,
+          verifiedBy: 'ai-review',
+          verificationNotes
+        },
+        planningService.humanActor()
+      )
     }
   )
 }

@@ -103,6 +103,35 @@ export class HarnessService {
     return null
   }
 
+  /**
+   * Which planning work item each harness task ran, and which tasks each
+   * session held, so a task's activity can show its agent runs (P5.2). Read
+   * from stored state, like isTaskWorkComplete.
+   */
+  activityLinks(project: WatchedProject): {
+    taskWorkItems: Map<string, string>
+    sessions: Map<string, { builtIn: boolean; taskIds: string[] }>
+  } {
+    const stored = this.ctx.loadState(project.id)
+    const taskWorkItems = new Map<string, string>()
+    const sessions = new Map<string, { builtIn: boolean; taskIds: string[] }>()
+    for (const task of stored?.tasks ?? []) {
+      if (task.planningWorkItemId) taskWorkItems.set(task.id, task.planningWorkItemId)
+    }
+    for (const session of stored?.sessions ?? []) {
+      const taskIds = new Set<string>()
+      if (session.taskId) taskIds.add(session.taskId)
+      if (session.assignedTaskId) taskIds.add(session.assignedTaskId)
+      for (const task of stored?.tasks ?? [])
+        if (task.claimedBy === session.id) taskIds.add(task.id)
+      sessions.set(session.id, {
+        builtIn: session.provenance === 'embedded',
+        taskIds: [...taskIds]
+      })
+    }
+    return { taskWorkItems, sessions }
+  }
+
   setPlanningDispatchResolver(
     resolver: ((projectId: string, planningWorkItemId: string, sessionId?: string) => number) | null
   ): void {

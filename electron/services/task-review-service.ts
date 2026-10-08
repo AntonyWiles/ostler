@@ -124,6 +124,7 @@ export class TaskReviewService {
         milestoneId: source.milestoneId,
         dependencyIds: [workItemId]
       },
+      { ...this.planningService.humanActor(), draftId: reviewId },
       'ai-approved'
     )
     review.status = 'accepted'
@@ -204,6 +205,7 @@ export class TaskReviewService {
         // to resolve, which is what's stalled in the first place.
         status: 'ready'
       },
+      { ...this.planningService.humanActor(), draftId: reviewId },
       'ai-approved'
     )
 

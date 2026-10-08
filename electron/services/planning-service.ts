@@ -34,7 +34,11 @@ import type {
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningVerificationInput,
-  UpdatePlanningWorkItemInput
+  UpdatePlanningWorkItemInput,
+  ActivityPage,
+  ActivityQuery,
+  PlanningActor,
+  PlanningComment
 } from '@shared/nexus-api'
 import { MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
 import { compareIsoDates, isIsoDate } from '@shared/dates'
@@ -43,6 +47,7 @@ import { PeopleRepository } from './database/people-repository'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
 import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
 import { PlanningWorkflowService } from './planning-workflow-service'
+import { PlanningActivity, type HarnessActivityResolver } from './planning-activity'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -171,6 +176,7 @@ export class PlanningService {
   private readonly db: Database.Database
   private readonly workflows: PlanningWorkflowService
   private readonly people: PeopleRepository
+  private readonly activity: PlanningActivity
 
   constructor(
     dbPath: string,
@@ -181,6 +187,69 @@ export class PlanningService {
     this.db.pragma('foreign_keys = ON')
     this.workflows = new PlanningWorkflowService(this)
     this.people = new PeopleRepository(this.db)
+    this.activity = new PlanningActivity(this.db, this.people)
+  }
+
+  /** The desktop app's actor: a human, and that human is Me (P5.2). */
+  humanActor(): PlanningActor {
+    const me = this.people.getMe()
+    return me ? { kind: 'human', personId: me.id } : { kind: 'human' }
+  }
+
+  /** Lets the main process say which agent runs each harness event belongs to. */
+  setHarnessActivityResolver(resolver: HarnessActivityResolver | null): void {
+    this.activity.setHarnessResolver(resolver)
+  }
+
+  /** A task's history: comments, changes, status moves and its agent runs, newest first. */
+  listActivity(projectId: string, workItemId: string, query: ActivityQuery = {}): ActivityPage {
+    this.requireProject(projectId)
+    this.requireWorkItemForProject(workItemId, projectId)
+    return this.activity.list(projectId, workItemId, query)
+  }
+
+  /** The same across every task in the project. */
+  listProjectActivity(projectId: string, query: ActivityQuery = {}): ActivityPage {
+    this.requireProject(projectId)
+    return this.activity.list(projectId, null, query)
+  }
+
+  listComments(workItemId: string): PlanningComment[] {
+    this.getWorkItem(workItemId)
+    return this.activity.listComments(workItemId)
+  }
+
+  getComment(commentId: string): PlanningComment {
+    const comment = this.activity.getComment(commentId)
+    this.requireProject(comment.projectId)
+    return comment
+  }
+
+  addComment(workItemId: string, body: string, actor: PlanningActor): PlanningComment {
+    const item = this.getWorkItem(workItemId)
+    return this.activity.addComment(item, body, this.activity.requireActor(actor))
+  }
+
+  updateComment(commentId: string, body: string, actor: PlanningActor): PlanningComment {
+    this.getComment(commentId)
+    return this.activity.updateComment(commentId, body, this.activity.requireActor(actor))
+  }
+
+  /** Soft delete; `restoreComment` undoes it. */
+  deleteComment(commentId: string, actor: PlanningActor): PlanningComment {
+    this.getComment(commentId)
+    return this.activity.deleteComment(commentId, this.activity.requireActor(actor))
+  }
+
+  restoreComment(commentId: string, actor: PlanningActor): PlanningComment {
+    this.getComment(commentId)
+    return this.activity.restoreComment(commentId, this.activity.requireActor(actor))
+  }
+
+  /** Comments on each of a project's tasks, for the cards. */
+  commentCounts(projectId: string): Record<string, number> {
+    this.requireProject(projectId)
+    return this.activity.commentCounts(projectId)
   }
 
   close(): void {
@@ -514,9 +583,11 @@ export class PlanningService {
   createWorkItem(
     projectId: string,
     input: CreatePlanningWorkItemInput,
+    actor: PlanningActor,
     origin: PlanningWorkItemOrigin = 'human'
   ): PlanningWorkItem {
     this.requireProject(projectId)
+    const who = this.activity.requireActor(actor)
     const milestoneId = input.milestoneId ?? null
     if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
     const now = Date.now()
@@ -613,31 +684,40 @@ export class PlanningService {
           item.updatedAt
         )
       this.replaceDependencies(item.id, item.dependencyIds)
-      this.db
-        .prepare(
-          'INSERT INTO planning_status_history (work_item_id, from_status, to_status, at) VALUES (?, ?, ?, ?)'
-        )
-        .run(item.id, null, item.status, item.createdAt)
+      this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
+      this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
     })
     insert()
     return item
   }
 
+  /** `actor` is the human who approved the draft, with the draft's id. */
   createAIApprovedWorkItems(
     projectId: string,
-    inputs: CreatePlanningWorkItemInput[]
+    inputs: CreatePlanningWorkItemInput[],
+    actor: PlanningActor
   ): PlanningWorkItem[] {
     if (inputs.length === 0 || inputs.length > 8) {
       throw new Error('AI planning approval must contain between one and eight suggestions')
     }
     return this.db.transaction(() =>
-      inputs.map((input) => this.createWorkItem(projectId, input, 'ai-approved'))
+      inputs.map((input) => this.createWorkItem(projectId, input, actor, 'ai-approved'))
     )()
   }
 
-  updateWorkItem(workItemId: string, updates: UpdatePlanningWorkItemInput): PlanningWorkItem {
+  /**
+   * The single write point for a task's fields. `actor` is required, so no
+   * write path can leave a change without its author (P5.2); one
+   * `planning_field_changes` row is recorded per changed field.
+   */
+  updateWorkItem(
+    workItemId: string,
+    updates: UpdatePlanningWorkItemInput,
+    actor: PlanningActor
+  ): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    const who = this.activity.requireActor(actor)
     const milestoneId =
       updates.milestoneId === undefined ? current.milestoneId : updates.milestoneId
     if (milestoneId) this.requireMilestoneForProject(milestoneId, current.projectId)
@@ -743,13 +823,12 @@ export class PlanningService {
       this.replaceDependencies(item.id, item.dependencyIds)
       if (updates.acceptanceCriteria !== undefined)
         this.deleteChecksNotIn(item.id, item.acceptanceCriteria)
-      if (item.status !== current.status)
-        this.db
-          .prepare(
-            'INSERT INTO planning_status_history (work_item_id, from_status, to_status, at) VALUES (?, ?, ?, ?)'
-          )
-          .run(item.id, current.status, item.status, item.updatedAt)
-      if (item.status !== current.status) this.startMilestoneIfPlanned(item)
+      this.activity.recordUpdate(current, item, who, item.updatedAt)
+      // Only a real move is history: agent status sync runs often.
+      if (item.status !== current.status) {
+        this.activity.recordStatus(item.id, current.status, item.status, who, item.updatedAt)
+        this.startMilestoneIfPlanned(item)
+      }
     })
     update()
     if (this.workItemChangedListener) {
@@ -789,9 +868,11 @@ export class PlanningService {
     this.workItemChangedListener = listener
   }
 
-  deleteWorkItem(workItemId: string): void {
+  /** Permanent: the task's history and comments go with it. */
+  deleteWorkItem(workItemId: string, actor: PlanningActor): void {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    this.activity.requireActor(actor)
     if (current.linkedHarnessTaskId) {
       throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
@@ -805,43 +886,64 @@ export class PlanningService {
    * a permanent delete, refuses an item that is still linked. `updated_at` is
    * left alone so a restored item keeps its place.
    */
-  archiveWorkItem(workItemId: string, now = Date.now()): PlanningWorkItem {
+  archiveWorkItem(workItemId: string, actor: PlanningActor, now = Date.now()): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    const who = this.activity.requireActor(actor)
     if (current.deletedAt) throw new Error('Restore this item from the recycle bin first')
-    this.db
-      .prepare('UPDATE planning_work_items SET archived_at = ? WHERE id = ?')
-      .run(now, workItemId)
+    this.db.transaction(() => {
+      this.db
+        .prepare('UPDATE planning_work_items SET archived_at = ? WHERE id = ?')
+        .run(now, workItemId)
+      if (!current.archivedAt)
+        this.activity.recordChange(current, 'archived', undefined, undefined, who, now)
+    })()
     return this.requireWorkItem(workItemId)
   }
 
-  unarchiveWorkItem(workItemId: string): PlanningWorkItem {
+  unarchiveWorkItem(workItemId: string, actor: PlanningActor): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
-    this.db
-      .prepare('UPDATE planning_work_items SET archived_at = NULL WHERE id = ?')
-      .run(workItemId)
+    const who = this.activity.requireActor(actor)
+    this.db.transaction(() => {
+      this.db
+        .prepare('UPDATE planning_work_items SET archived_at = NULL WHERE id = ?')
+        .run(workItemId)
+      if (current.archivedAt)
+        this.activity.recordChange(current, 'unarchived', undefined, undefined, who, Date.now())
+    })()
     return this.requireWorkItem(workItemId)
   }
 
-  moveWorkItemToBin(workItemId: string, now = Date.now()): PlanningWorkItem {
+  moveWorkItemToBin(workItemId: string, actor: PlanningActor, now = Date.now()): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    const who = this.activity.requireActor(actor)
     if (current.linkedHarnessTaskId) {
       throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
-    this.db
-      .prepare('UPDATE planning_work_items SET deleted_at = ? WHERE id = ?')
-      .run(now, workItemId)
+    this.db.transaction(() => {
+      this.db
+        .prepare('UPDATE planning_work_items SET deleted_at = ? WHERE id = ?')
+        .run(now, workItemId)
+      if (!current.deletedAt)
+        this.activity.recordChange(current, 'deleted', undefined, undefined, who, now)
+    })()
     return this.requireWorkItem(workItemId)
   }
 
   /** Back to wherever it was before deletion: the Board, or the archive if it had been archived. */
-  restoreWorkItem(workItemId: string): PlanningWorkItem {
+  restoreWorkItem(workItemId: string, actor: PlanningActor): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    const who = this.activity.requireActor(actor)
     if (!current.deletedAt) return current
-    this.db.prepare('UPDATE planning_work_items SET deleted_at = NULL WHERE id = ?').run(workItemId)
+    this.db.transaction(() => {
+      this.db
+        .prepare('UPDATE planning_work_items SET deleted_at = NULL WHERE id = ?')
+        .run(workItemId)
+      this.activity.recordChange(current, 'restored', undefined, undefined, who, Date.now())
+    })()
     return this.requireWorkItem(workItemId)
   }
 
@@ -859,10 +961,12 @@ export class PlanningService {
   /** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. */
   updateVerification(
     workItemId: string,
-    updates: UpdatePlanningVerificationInput
+    updates: UpdatePlanningVerificationInput,
+    actor: PlanningActor
   ): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    const who = this.activity.requireActor(actor)
     const verificationStatus = this.enumValue(
       updates.verificationStatus,
       ['unverified', 'pending', 'passed', 'failed', 'needs-rework'] as PlanningVerificationStatus[],
@@ -879,13 +983,24 @@ export class PlanningService {
       4000
     )
     const verifiedAt = Date.now()
-    this.db
-      .prepare(
-        `UPDATE planning_work_items
-         SET verification_status = ?, verified_by = ?, verified_at = ?, verification_notes = ?, updated_at = ?
-         WHERE id = ?`
-      )
-      .run(verificationStatus, verifiedBy, verifiedAt, verificationNotes, verifiedAt, current.id)
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE planning_work_items
+           SET verification_status = ?, verified_by = ?, verified_at = ?, verification_notes = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(verificationStatus, verifiedBy, verifiedAt, verificationNotes, verifiedAt, current.id)
+      if (verificationStatus !== current.verificationStatus)
+        this.activity.recordChange(
+          current,
+          'verification',
+          current.verificationStatus,
+          verificationStatus,
+          who,
+          verifiedAt
+        )
+    })()
     return {
       ...current,
       verificationStatus,
@@ -1017,6 +1132,7 @@ export class PlanningService {
     milestoneId: string | null,
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
     idempotencyKey: string,
+    actor: PlanningActor,
     planRules: string[] = []
   ): PlanningWorkItem[] {
     return this.workflows.createAgentPlanTasks(
@@ -1024,6 +1140,7 @@ export class PlanningService {
       milestoneId,
       phases,
       idempotencyKey,
+      actor,
       planRules
     )
   }
@@ -1268,28 +1385,42 @@ export class PlanningService {
   setChecklistItemChecked(
     workItemId: string,
     criterionText: string,
-    checked: boolean
+    checked: boolean,
+    actor: PlanningActor
   ): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
+    const who = this.activity.requireActor(actor)
     if (typeof checked !== 'boolean') throw new Error('checked must be true or false')
     if (typeof criterionText !== 'string' || !current.acceptanceCriteria.includes(criterionText)) {
       throw new Error('That item is not on this task’s checklist')
     }
-    if (checked) {
-      this.db
-        .prepare(
-          `INSERT OR IGNORE INTO planning_checklist_checks
-             (work_item_id, project_id, criterion_text, checked_at) VALUES (?, ?, ?, ?)`
-        )
-        .run(workItemId, current.projectId, criterionText, Date.now())
-    } else {
-      this.db
-        .prepare(
-          'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
-        )
-        .run(workItemId, criterionText)
-    }
+    if (current.checkedCriteria.includes(criterionText) === checked) return current
+    const now = Date.now()
+    this.db.transaction(() => {
+      if (checked) {
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO planning_checklist_checks
+               (work_item_id, project_id, criterion_text, checked_at) VALUES (?, ?, ?, ?)`
+          )
+          .run(workItemId, current.projectId, criterionText, now)
+      } else {
+        this.db
+          .prepare(
+            'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
+          )
+          .run(workItemId, criterionText)
+      }
+      this.activity.recordChange(
+        current,
+        'checklistTick',
+        undefined,
+        { text: criterionText, checked },
+        who,
+        now
+      )
+    })()
     return this.requireWorkItem(workItemId)
   }
 
@@ -1359,8 +1490,9 @@ export class PlanningService {
    * that already had the new name keeps one copy; the colour moves with the
    * name unless the new name has one of its own.
    */
-  renameLabel(projectId: string, from: string, to: string): PlanningLabel {
+  renameLabel(projectId: string, from: string, to: string, actor: PlanningActor): PlanningLabel {
     this.requireProject(projectId)
+    const who = this.activity.requireActor(actor)
     const oldName = this.labelName(from)
     const newName = this.labelName(to)
     const items = this.itemsWithLabel(projectId, oldName)
@@ -1371,7 +1503,7 @@ export class PlanningService {
         const labels = [
           ...new Set(item.labels.map((label) => (label === oldName ? newName : label)))
         ]
-        this.writeLabels(item.id, labels)
+        this.writeLabels(item, labels, who)
       }
       const colors = this.labelColors(projectId)
       const color = colors.get(oldName)
@@ -1391,16 +1523,18 @@ export class PlanningService {
    * Removes a label from every task in the project, in one transaction, and
    * returns what it took so `restoreLabel` can undo it.
    */
-  deleteLabel(projectId: string, name: string): PlanningLabelDeletion {
+  deleteLabel(projectId: string, name: string, actor: PlanningActor): PlanningLabelDeletion {
     this.requireProject(projectId)
+    const who = this.activity.requireActor(actor)
     const label = this.labelName(name)
     const items = this.itemsWithLabel(projectId, label)
     const color = this.labelColors(projectId).get(label) ?? null
     this.db.transaction(() => {
       for (const item of items) {
         this.writeLabels(
-          item.id,
-          item.labels.filter((existing) => existing !== label)
+          item,
+          item.labels.filter((existing) => existing !== label),
+          who
         )
       }
       this.db
@@ -1411,8 +1545,13 @@ export class PlanningService {
   }
 
   /** Undoes `deleteLabel`: the label goes back on those tasks that still exist, with its colour. */
-  restoreLabel(projectId: string, deletion: PlanningLabelDeletion): PlanningLabel[] {
+  restoreLabel(
+    projectId: string,
+    deletion: PlanningLabelDeletion,
+    actor: PlanningActor
+  ): PlanningLabel[] {
     this.requireProject(projectId)
+    const who = this.activity.requireActor(actor)
     const label = this.labelName(deletion?.name)
     const ids = Array.isArray(deletion.workItemIds) ? deletion.workItemIds : []
     this.db.transaction(() => {
@@ -1422,7 +1561,8 @@ export class PlanningService {
           .get(id, projectId) as { labels: string } | undefined
         if (!row) continue
         const labels = this.jsonStringList(row.labels)
-        if (!labels.includes(label) && labels.length < 20) this.writeLabels(id, [...labels, label])
+        if (!labels.includes(label) && labels.length < 20)
+          this.writeLabels({ id, projectId, labels }, [...labels, label], who)
       }
       if (deletion.color && isHexColor(deletion.color)) {
         this.db
@@ -1441,11 +1581,19 @@ export class PlanningService {
     return this.selectWorkItems(projectId, '1 = 1').filter((item) => item.labels.includes(label))
   }
 
-  /** Labels only; `updated_at` stays, so a rename does not reorder the Board. */
-  private writeLabels(workItemId: string, labels: string[]): void {
+  /**
+   * Labels only; `updated_at` stays, so a rename does not reorder the Board.
+   * Each task still records its label change, with who made it.
+   */
+  private writeLabels(
+    item: Pick<PlanningWorkItem, 'id' | 'projectId' | 'labels'>,
+    labels: string[],
+    actor: PlanningActor
+  ): void {
     this.db
       .prepare('UPDATE planning_work_items SET labels = ? WHERE id = ?')
-      .run(JSON.stringify(labels), workItemId)
+      .run(JSON.stringify(labels), item.id)
+    this.activity.recordChange(item, 'labels', item.labels, labels, actor, Date.now())
   }
 
   private labelColors(projectId: string): Map<string, string> {

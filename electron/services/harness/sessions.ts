@@ -322,6 +322,7 @@ export function updateSession(
 ): HarnessSession {
   let updated: StoredSession | undefined
   const completedTaskIds: string[] = []
+  const reportedTaskIds: string[] = []
   ctx.mutate(project, (state) => {
     updated = requireSession(state, sessionId)
     updated.statusNote = note.trim()
@@ -329,6 +330,7 @@ export function updateSession(
     updated.lastUpdate = new Date().toISOString()
     if (done) {
       completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete', report))
+      reportedTaskIds.push(...reportedTasks(state, completedTaskIds, report))
     }
   })
   if (!updated) throw new Error('Session update failed')
@@ -345,6 +347,7 @@ export function updateSession(
       updated,
       `Completed task ${taskId} when session completed`
     )
+    if (reportedTaskIds.includes(taskId)) recordReportSubmitted(ctx, project, updated, taskId)
   }
   return toSession(updated)
 }
@@ -360,6 +363,7 @@ export function completeSessionWithAutoContinuation(
   let updated: StoredSession | undefined
   let nextTask: StoredTask | undefined
   const completedTaskIds: string[] = []
+  const reportedTaskIds: string[] = []
   ctx.mutate(project, (state) => {
     updated = requireSession(state, sessionId)
     const ownedTask = state.tasks.find(
@@ -373,6 +377,7 @@ export function completeSessionWithAutoContinuation(
     updated.statusNote = note.trim()
     updated.lastUpdate = new Date().toISOString()
     completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete', report))
+    reportedTaskIds.push(...reportedTasks(state, completedTaskIds, report))
     // Auto-continuation used to take the first pending auto-continue task
     // whatever its dependencies said, which is exactly the case this queue is
     // meant to handle: the task ahead has only just completed.
@@ -401,13 +406,15 @@ export function completeSessionWithAutoContinuation(
     }
   })
   if (!updated) throw new Error('Session completion failed')
-  for (const taskId of completedTaskIds)
+  for (const taskId of completedTaskIds) {
     ctx.recordEvent(
       project,
       'task_complete',
       updated,
       `Completed task ${taskId} when session completed`
     )
+    if (reportedTaskIds.includes(taskId)) recordReportSubmitted(ctx, project, updated, taskId)
+  }
   if (nextTask) {
     ctx.recordEvent(
       project,
@@ -419,6 +426,33 @@ export function completeSessionWithAutoContinuation(
     ctx.recordEvent(project, 'session_end', updated, `Completed session: ${updated.title}`)
   }
   return { session: toSession(updated), nextTask: nextTask ? { ...nextTask } : null }
+}
+
+/** Settled tasks that took the report: only claimed work completes with one. */
+function reportedTasks(
+  state: StoredHarnessState,
+  settledIds: string[],
+  report: HarnessTaskReport | null
+): string[] {
+  if (!report) return []
+  return state.tasks
+    .filter((task) => settledIds.includes(task.id) && task.report === report)
+    .map((task) => task.id)
+}
+
+/** The task's activity says the agent filed its report (P5.2). */
+function recordReportSubmitted(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  session: StoredSession,
+  taskId: string
+): void {
+  ctx.recordEvent(
+    project,
+    'task_report_submitted',
+    session,
+    `Submitted a report for task ${taskId}`
+  )
 }
 
 export function settleSessionTasks(

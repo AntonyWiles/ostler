@@ -60,6 +60,7 @@ import type {
   PlanningLabelDeletion,
   UpdatePersonInput
 } from './people-types'
+import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type {
   AIDecisionApproval,
   AIDecisionDraft,
@@ -256,6 +257,13 @@ export const IPC_CHANNELS = {
   RENAME_PLANNING_LABEL: 'nexus:rename-planning-label',
   DELETE_PLANNING_LABEL: 'nexus:delete-planning-label',
   RESTORE_PLANNING_LABEL: 'nexus:restore-planning-label',
+  GET_PLANNING_ACTIVITY: 'nexus:get-planning-activity',
+  GET_PLANNING_PROJECT_ACTIVITY: 'nexus:get-planning-project-activity',
+  GET_PLANNING_COMMENT_COUNTS: 'nexus:get-planning-comment-counts',
+  ADD_PLANNING_COMMENT: 'nexus:add-planning-comment',
+  UPDATE_PLANNING_COMMENT: 'nexus:update-planning-comment',
+  DELETE_PLANNING_COMMENT: 'nexus:delete-planning-comment',
+  RESTORE_PLANNING_COMMENT: 'nexus:restore-planning-comment',
   GET_PEOPLE: 'nexus:get-people',
   CREATE_PERSON: 'nexus:create-person',
   UPDATE_PERSON: 'nexus:update-person',
@@ -736,6 +744,24 @@ export interface NexusAPI {
     projectId: string,
     deletion: PlanningLabelDeletion
   ): Promise<Result<PlanningLabel[]>>
+  /** A task's comments, changes, status moves and agent runs, newest first (P5.2). */
+  getPlanningActivity(
+    projectId: string,
+    workItemId: string,
+    query?: ActivityQuery
+  ): Promise<Result<ActivityPage>>
+  /** The same across the project, for Overview's Recent activity. */
+  getPlanningProjectActivity(
+    projectId: string,
+    query?: ActivityQuery
+  ): Promise<Result<ActivityPage>>
+  /** How many comments each of a project's tasks has, for the cards. */
+  getPlanningCommentCounts(projectId: string): Promise<Result<Record<string, number>>>
+  addPlanningComment(workItemId: string, body: string): Promise<Result<PlanningComment>>
+  updatePlanningComment(commentId: string, body: string): Promise<Result<PlanningComment>>
+  /** Soft delete; `restorePlanningComment` is the undo. */
+  deletePlanningComment(commentId: string): Promise<Result<PlanningComment>>
+  restorePlanningComment(commentId: string): Promise<Result<PlanningComment>>
   /** People to assign work to (global). Archived people only with `includeArchived`. */
   getPeople(options?: { includeArchived?: boolean }): Promise<Result<Person[]>>
   createPerson(input: CreatePersonInput): Promise<Result<Person>>
