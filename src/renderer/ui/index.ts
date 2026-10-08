@@ -121,3 +121,4 @@ export {
   type TimelineZoom,
   type TimelineTick
 } from './timeline-scale'
+export * from './charts'
