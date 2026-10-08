@@ -17,16 +17,7 @@ export {
   PanelRightOpen,
   Paperclip,
   SlidersHorizontal,
-  Tag
-} from 'lucide-react'
-import './icons.css'
-
-/**
- * The one import point for icons (D9: lucide-react only). Add an icon here
- * before using it, so the set the app uses stays visible in one place.
- * Meanings follow design-system.md ("Icons").
- */
-export {
+  Tag,
   Archive,
   ArrowDown,
   ArrowUp,
@@ -34,6 +25,7 @@ export {
   Bot,
   CalendarDays,
   Check,
+  ChevronLeft,
   ChevronDown,
   ChevronRight,
   Circle,
@@ -46,6 +38,7 @@ export {
   Ellipsis,
   Eye,
   FileDiff,
+  FileText,
   Flag,
   Folder,
   FolderCode,
@@ -68,6 +61,7 @@ export {
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Scale,
   Search,
   Settings,

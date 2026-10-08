@@ -1,0 +1,78 @@
+/**
+ * Milestone and project health (design-system.md, "Milestone health"): one
+ * deterministic rule for every surface that shows it, so the Overview, the
+ * Milestones view and Home never disagree. On track is success, at risk is
+ * warning, blocked is danger. "On track" is never orange.
+ */
+export type Health = 'on-track' | 'at-risk' | 'blocked' | 'no-work'
+
+export type HealthTone = 'success' | 'warning' | 'danger' | 'neutral'
+
+export const HEALTH_TONE: Record<Health, HealthTone> = {
+  'on-track': 'success',
+  'at-risk': 'warning',
+  blocked: 'danger',
+  'no-work': 'neutral'
+}
+
+export const HEALTH_LABEL: Record<Health, string> = {
+  'on-track': 'On track',
+  'at-risk': 'At risk',
+  blocked: 'Blocked',
+  'no-work': 'No linked tasks'
+}
+
+export interface HealthVerdict {
+  health: Health
+  /** Why, in words: the badge's tooltip. */
+  reason: string
+}
+
+/**
+ * A milestone's health from its linked tasks. Blocked work stops a milestone
+ * whatever the date says, so it wins; a missed due date is a risk; a
+ * milestone with nothing linked has nothing to measure.
+ */
+export function milestoneHealth(input: {
+  linkedCount: number
+  blockedCount: number
+  overdue: boolean
+}): HealthVerdict {
+  if (input.blockedCount > 0)
+    return {
+      health: 'blocked',
+      reason: `${input.blockedCount} linked ${input.blockedCount === 1 ? 'task is' : 'tasks are'} blocked`
+    }
+  if (input.overdue) return { health: 'at-risk', reason: 'Past its due date' }
+  if (input.linkedCount === 0)
+    return { health: 'no-work', reason: 'No tasks are linked, so nothing measures progress' }
+  return { health: 'on-track', reason: 'Nothing blocked and not past its due date' }
+}
+
+/** Whether an open milestone's due date (`YYYY-MM-DD`) is before today. */
+export function milestoneOverdue(
+  milestone: { targetDate: string | null; status: string },
+  today: string
+): boolean {
+  return (
+    milestone.targetDate !== null &&
+    milestone.status !== 'complete' &&
+    milestone.status !== 'archived' &&
+    milestone.targetDate < today
+  )
+}
+
+/** A project's health from its blocked tasks and its risk flags (portfolio-aggregation). */
+export function projectHealth(input: {
+  blockedCount: number
+  risks: { label: string }[]
+}): HealthVerdict {
+  if (input.blockedCount > 0)
+    return {
+      health: 'blocked',
+      reason: `${input.blockedCount} ${input.blockedCount === 1 ? 'task is' : 'tasks are'} blocked`
+    }
+  if (input.risks.length > 0)
+    return { health: 'at-risk', reason: input.risks.map((risk) => risk.label).join(' · ') }
+  return { health: 'on-track', reason: 'No blocked tasks and no risk flags' }
+}

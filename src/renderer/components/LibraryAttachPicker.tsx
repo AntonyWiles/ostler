@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryItem } from '@shared/nexus-api'
 import { KIND_LABEL } from '../views/project-detail/library/libraryUi'
+import { Badge, Button } from '../ui'
+import './LibraryAttachPicker.css'
 
 interface LibraryAttachPickerProps {
   /** Every library item of the project; the picker offers only the AI-visible ones. */
@@ -93,7 +95,7 @@ export function LibraryAttachPicker({
                 <span className="nexus-library-attach-kind">{KIND_LABEL[item.kind]}</span>
                 <span className="nexus-library-attach-title">{item.title}</span>
                 {item.aiAccess === 'human-only' && (
-                  <span className="badge badge-warning">not read by AI</span>
+                  <Badge tone="warning">Not read by AI</Badge>
                 )}
                 {item.summary && (
                   <span className="nexus-library-attach-summary">{item.summary}</span>
@@ -104,9 +106,9 @@ export function LibraryAttachPicker({
         })}
       </ul>
       <div className="nexus-library-attach-footer">
-        <button type="button" onClick={onClose}>
+        <Button size="sm" onClick={onClose}>
           Done
-        </button>
+        </Button>
       </div>
     </div>
   )

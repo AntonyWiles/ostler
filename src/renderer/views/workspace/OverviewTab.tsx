@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { AIProjectBrief, GitProjectState } from '@shared/nexus-api'
-import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import type { GitProjectState } from '@shared/nexus-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
-import { settingsPath } from '../../navigation/paths'
-import { TodayView } from '../planning/TodayView'
-import { OverviewPanel, OverviewRightColumn } from '../project-detail/OverviewPanel'
+import { projectPath, settingsPath } from '../../navigation/paths'
+import { OverviewStats } from '../planning/OverviewStats'
+import { OverviewWork } from '../planning/OverviewWork'
+import { MilestonesGlance } from '../planning/MilestonesGlance'
+import { AiSummarySection } from '../planning/AiSummarySection'
+import { ProjectBriefCard } from '../project-detail/ProjectBriefCard'
+import { FolderOverview } from '../project-detail/FolderOverview'
+import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
+import { ProjectNotesChat } from '../../components/ProjectNotesChat'
 import { useNexus } from '../../context/NexusContext'
-import { InlineAlert } from '../../ui'
+import { InlineAlert, Section } from '../../ui'
 import { BRAND } from '@shared/brand'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
+import '../planning/Overview.css'
 import '../ProjectDetailView.css'
 
 const AI_TIP_KEY = 'nexus.tip.setUpAi.dismissed'
@@ -23,10 +29,10 @@ function readAiTipDismissed(): boolean {
 }
 
 /**
- * Overview: the metrics strip, then what needs the human (Today's panels:
- * needs a decision, questions, blockers, ready to run, active work and the
- * planning brief), then the project brief card, the AI summary and, when a
- * folder is linked, the drift and Git panels; the notes chat beside them.
+ * Overview, a calm dashboard. Four numbers, then in order: Needs you, In
+ * progress, Up next, Milestones at a glance, the project brief, the AI
+ * summary (AI on) and the notes chat; with a folder linked, its drift and Git
+ * status after them.
  */
 export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   const navigate = useNavigate()
@@ -41,14 +47,11 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
       // A per-viewer convenience: without storage the tip simply comes back.
     }
   }
-  const { gitState, projectBrief, setProjectBrief } = useOverviewData(
-    project.id,
-    features.hasFolder
-  )
+  const gitState = useGitState(project.id, features.hasFolder)
 
   return (
-    <div className="nexus-workspace-stack">
-      <MetricsStrip ws={ws} />
+    <div className="overview">
+      <OverviewStats ws={ws} />
       {!features.hasFolder && (
         <InlineAlert
           tone="info"
@@ -77,30 +80,43 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           onChanged={() => void refreshProjects()}
         />
       )}
-      <TodayView ws={ws} />
-      <div className="nexus-project-detail-grid nexus-project-detail-grid--overview">
-        <div className="nexus-project-detail-column">
-          <OverviewPanel
-            id={project.id}
-            projectBrief={projectBrief}
-            setProjectBrief={setProjectBrief}
-            gitState={gitState}
-            recentCommits={gitState?.recentCommits ?? []}
-            hasFolder={features.hasFolder}
+
+      <div className="overview__columns">
+        <div className="overview__column">
+          <OverviewWork ws={ws} />
+          <MilestonesGlance
+            ws={ws}
+            onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
           />
         </div>
-        <div className="nexus-project-detail-column">
-          <OverviewRightColumn project={project} refreshProjects={() => void refreshProjects()} />
+        <div className="overview__column">
+          <ProjectBriefCard projectId={project.id} />
+          {features.ai && <AiSummarySection ws={ws} />}
+          <Section title="Notes chat">
+            <ProjectNotesChat
+              projectId={project.id}
+              projectName={project.name}
+              onStatusSaved={() => void refreshProjects()}
+            />
+          </Section>
         </div>
       </div>
+
+      {features.hasFolder && (
+        <FolderOverview
+          id={project.id}
+          gitState={gitState}
+          recentCommits={gitState?.recentCommits ?? []}
+        />
+      )}
+      <AutomationPromptCard project={project} />
     </div>
   )
 }
 
-/** The Git state (folder only) and the latest AI summary, kept current by pushes. */
-function useOverviewData(projectId: string, hasFolder: boolean) {
+/** The Git state while a folder is linked, kept current by pushes. */
+function useGitState(projectId: string, hasFolder: boolean): GitProjectState | null {
   const [gitState, setGitState] = useState<GitProjectState | null>(null)
-  const [projectBrief, setProjectBrief] = useState<AIProjectBrief | null>(null)
 
   useEffect(() => {
     let active = true
@@ -111,9 +127,6 @@ function useOverviewData(projectId: string, hasFolder: boolean) {
       if (active && result.ok) setGitState(result.value)
     }
     void loadGit()
-    void window.nexusAPI.getAIProjectBrief(projectId).then((result) => {
-      if (active && result.ok) setProjectBrief(result.value)
-    })
     const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
       if (update.projectId === projectId && update.field === 'git') void loadGit()
     })
@@ -123,64 +136,5 @@ function useOverviewData(projectId: string, hasFolder: boolean) {
     }
   }, [projectId, hasFolder])
 
-  return { gitState, projectBrief, setProjectBrief }
-}
-
-/** Counts across the project's planning and flow. */
-function MetricsStrip({ ws }: { ws: PlanningWorkspace }) {
-  return (
-    <section className="nexus-planning-summary" aria-label="Planning and flow summary">
-      <div>
-        <span>Goals</span>
-        <strong>{ws.goals.filter((goal) => goal.status === 'active').length}</strong>
-      </div>
-      <div>
-        <span>Decisions</span>
-        <strong>{ws.decisions.length}</strong>
-      </div>
-      <div>
-        <span>Ready</span>
-        <strong>{ws.itemsByStatus.get('ready')?.length ?? 0}</strong>
-      </div>
-      <div>
-        <span>In progress</span>
-        <strong>{ws.itemsByStatus.get('active')?.length ?? 0}</strong>
-      </div>
-      <div>
-        <span>Needs attention</span>
-        <strong>
-          {(ws.itemsByStatus.get('blocked')?.length ?? 0) +
-            (ws.itemsByStatus.get('review')?.length ?? 0)}
-        </strong>
-      </div>
-      {ws.projectMetrics && (
-        <>
-          <div>
-            <span>Completed</span>
-            <strong>{ws.projectMetrics.completedCount}</strong>
-          </div>
-          <div>
-            <span>Avg lead time</span>
-            <strong>{formatMetricDuration(ws.projectMetrics.averageLeadTimeMs)}</strong>
-          </div>
-          <div>
-            <span>Avg cycle time</span>
-            <strong>{formatMetricDuration(ws.projectMetrics.averageCycleTimeMs)}</strong>
-          </div>
-          <div>
-            <span>Queue age</span>
-            <strong>{formatMetricDuration(ws.projectMetrics.averageQueueAgeMs)}</strong>
-          </div>
-          <div>
-            <span>Blocked time</span>
-            <strong>{formatMetricDuration(ws.projectMetrics.totalBlockedTimeMs)}</strong>
-          </div>
-        </>
-      )}
-    </section>
-  )
-}
-
-function formatMetricDuration(milliseconds: number | null): string {
-  return milliseconds === null ? '—' : `${Math.round(milliseconds / 86_400_000)}d`
+  return gitState
 }

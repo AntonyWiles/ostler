@@ -4,7 +4,9 @@ import rehypeSanitize from 'rehype-sanitize'
 import { extractProposals, stripProposalBlocks } from '@shared/nexus-api'
 import type { AIConversation, AIMessage, LibraryItem } from '@shared/nexus-api'
 import { useConfig } from '../hooks/useConfig'
-import { useConfirm } from '../ui'
+import { BRAND } from '@shared/brand'
+import { Button, Card, Chip, IconButton, InlineAlert, TextArea, useConfirm } from '../ui'
+import { Paperclip, Plus, Trash2 } from '../ui/icons'
 import { libraryFileUrl } from '../views/project-detail/library/libraryUi'
 import { LibraryAttachPicker } from './LibraryAttachPicker'
 import { useStickToBottom } from '../hooks/useStickToBottom'
@@ -258,84 +260,75 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   }
 
   return (
-    <section className="nexus-project-notes-chat" aria-label="Project notes chat">
-      <aside className="nexus-project-notes-chat-sidebar" aria-label="Project chat history">
-        <button
-          type="button"
-          className="nexus-project-notes-chat-new"
-          onClick={() => void createConversation()}
-          disabled={streaming}
-        >
-          + New chat
-        </button>
-        <div className="nexus-project-notes-chat-history">
-          {conversations.length === 0 && <p>No chats yet.</p>}
+    <Card padding="none" as="section" className="notes-chat" aria-label="Project notes chat">
+      <aside className="notes-chat__history" aria-label="Project chat history">
+        <Button size="sm" icon={Plus} onClick={() => void createConversation()} disabled={streaming}>
+          New chat
+        </Button>
+        <ul className="notes-chat__history-list">
+          {conversations.length === 0 && <li className="notes-chat__muted">No chats yet.</li>}
           {conversations.map((item) => (
-            <div
+            <li
               key={item.id}
-              className={`nexus-project-notes-chat-history-item ${conversation?.id === item.id ? 'active' : ''}`}
+              className={`notes-chat__history-item${conversation?.id === item.id ? ' is-active' : ''}`}
             >
               <button
                 type="button"
+                className="notes-chat__history-open"
+                aria-current={conversation?.id === item.id || undefined}
                 onClick={() => selectConversation(item)}
                 disabled={streaming}
                 title={item.title}
               >
                 {item.title}
               </button>
-              <button
-                type="button"
-                className="nexus-project-notes-chat-delete"
+              <IconButton
+                label={`Delete ${item.title}`}
+                icon={Trash2}
+                size="sm"
                 onClick={() => void deleteConversation(item)}
                 disabled={streaming}
-                aria-label={`Delete ${item.title}`}
-                title="Delete chat"
-              >
-                ×
-              </button>
-            </div>
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       </aside>
-      <div className="nexus-project-notes-chat-main">
-        <div className="nexus-project-notes-chat-heading">
+      <div className="notes-chat__main">
+        <div className="notes-chat__heading">
           <div>
-            <h2>{conversation?.title || 'Project notes'}</h2>
-            <p>Ask Nexus about this project, then save a response as a status note.</p>
+            <h3>{conversation?.title || 'Project notes'}</h3>
+            <p className="notes-chat__muted">
+              Ask {BRAND.aiName} about this project, then save a reply as a status note.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={saveLatestStatus}
+          <Button
+            size="sm"
+            onClick={() => void saveLatestStatus()}
             disabled={streaming || !messages.some((m) => m.role === 'assistant')}
+            disabledReason="Wait for a reply to save"
           >
             Save latest as status
-          </button>
+          </Button>
         </div>
-        <div
-          ref={messagesPaneRef}
-          onScroll={onMessagesScroll}
-          className="nexus-project-notes-chat-messages"
-        >
-          {!conversation && <p className="nexus-project-detail-empty">Create a chat to begin.</p>}
+        <div ref={messagesPaneRef} onScroll={onMessagesScroll} className="notes-chat__messages">
+          {!conversation && <p className="notes-chat__muted">Start a new chat to begin.</p>}
           {conversation && messages.length === 0 && (
-            <p className="nexus-project-detail-empty">
-              Start with a note, question, or status update. Nexus can also suggest goals,
+            <p className="notes-chat__muted">
+              Start with a note, question or status update. {BRAND.aiName} can also suggest goals,
               milestones and tasks for you to add.
             </p>
           )}
           {messages.map((message, index) => {
             const isAssistant = message.role === 'assistant'
             // Cards wait for the reply to finish so they do not shuffle in mid-stream.
-            const proposals =
-              isAssistant && !(streaming && index === messages.length - 1)
-                ? extractProposals(message.content)
-                : []
+            const finished = !(streaming && index === messages.length - 1)
+            const proposals = isAssistant && finished ? extractProposals(message.content) : []
             return (
               <div
                 key={`${message.timestamp}-${index}`}
-                className={`nexus-project-notes-chat-message ${message.role}`}
+                className={`notes-chat__message notes-chat__message--${message.role}`}
               >
-                <div className="nexus-project-notes-chat-bubble">
+                <div className="notes-chat__bubble">
                   {isAssistant ? (
                     <Markdown rehypePlugins={[rehypeSanitize]}>
                       {stripProposalBlocks(message.content)}
@@ -344,13 +337,13 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                     message.content
                   )}
                   {message.attachments && message.attachments.length > 0 && (
-                    <ul className="nexus-chat-attachments" aria-label="Attached from Library">
+                    <ul className="notes-chat__attachments" aria-label="Attached from Library">
                       {message.attachments.map((attachment) => {
                         const item = libraryById.get(attachment.libraryItemId)
                         return (
                           <li
                             key={attachment.libraryItemId}
-                            className="nexus-chat-attachment-chip"
+                            className="notes-chat__attachment"
                             title={
                               item
                                 ? `${item.title} (revision ${attachment.revision})`
@@ -374,81 +367,65 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                       onAdded={() => void loadTracked()}
                     />
                   )}
-                  {isAssistant && !(streaming && index === messages.length - 1) && (
-                    <div className="nexus-project-notes-chat-message-actions">
-                      <button
-                        type="button"
+                  {isAssistant && finished && (
+                    <div className="notes-chat__message-actions">
+                      <Button
+                        size="sm"
+                        variant="ghost"
                         onClick={() => void saveToLibrary(message)}
                         title="Save this reply to the Library as a human-only note"
                       >
                         Save to Library
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
               </div>
             )
           })}
-          {streaming && <p className="nexus-project-notes-chat-thinking">Nexus is writing…</p>}
+          {streaming && (
+            <p className="notes-chat__muted" role="status">
+              {BRAND.aiName} is writing…
+            </p>
+          )}
         </div>
-        {error && <p className="nexus-project-notes-chat-error">{error}</p>}
-        {visionWarning && <p className="nexus-project-notes-chat-warning">{visionWarning}</p>}
-        {libraryNotice && <p className="nexus-project-notes-chat-saved">{libraryNotice}</p>}
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+        {visionWarning && <InlineAlert tone="warning">{visionWarning}</InlineAlert>}
+        {libraryNotice && <InlineAlert tone="success">{libraryNotice}</InlineAlert>}
+        {savedPath && (
+          <InlineAlert tone="success">Saved outside the project: {savedPath}</InlineAlert>
+        )}
         {attachedIds.length > 0 && (
-          <ul className="nexus-chat-attachments pending" aria-label="Attached to the next message">
+          <ul className="notes-chat__attachments" aria-label="Attached to the next message">
             {attachedIds.map((id) => {
               const item = libraryById.get(id)
               return (
-                <li key={id} className="nexus-chat-attachment-chip">
-                  {item?.file?.hasThumbnail && <img src={libraryFileUrl(item, 'thumb')} alt="" />}
-                  <span>{item?.title ?? id}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${item?.title ?? 'attachment'}`}
-                    onClick={() =>
+                <li key={id}>
+                  <Chip
+                    removeLabel={item?.title ?? 'attachment'}
+                    onRemove={() =>
                       setAttachedIds((previous) => previous.filter((entry) => entry !== id))
                     }
                   >
-                    ×
-                  </button>
+                    {item?.title ?? id}
+                  </Chip>
                 </li>
               )
             })}
           </ul>
         )}
-        {savedPath && (
-          <p className="nexus-project-notes-chat-saved">Saved outside the project: {savedPath}</p>
-        )}
-        <div className="nexus-project-notes-chat-input">
-          <div className="nexus-project-notes-chat-attach">
-            <button
-              type="button"
-              onClick={() => {
-                if (!pickerOpen) void loadLibrary()
-                setPickerOpen((open) => !open)
-              }}
-              disabled={!conversation || streaming}
-              aria-expanded={pickerOpen}
-              title="Attach library items to your next message"
-            >
-              Attach from Library{attachedIds.length > 0 ? ` (${attachedIds.length})` : ''}
-            </button>
-            {pickerOpen && (
-              <LibraryAttachPicker
-                items={libraryItems}
-                selectedIds={attachedIds}
-                onToggle={toggleAttached}
-                onClose={() => setPickerOpen(false)}
-              />
-            )}
-          </div>
-          <textarea
+        <div className="notes-chat__composer">
+          <TextArea
+            label="Message"
+            hideLabel
+            rows={2}
+            maxRows={8}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder={
               sendMessageOn === 'enter'
-                ? 'Add a note or ask Nexus about this project… (Enter to send, Shift+Enter for newline)'
-                : 'Add a note or ask Nexus about this project… (Ctrl+Enter to send)'
+                ? `Add a note or ask ${BRAND.aiName} about this project (Enter sends, Shift+Enter adds a line)`
+                : `Add a note or ask ${BRAND.aiName} about this project (Ctrl+Enter sends)`
             }
             disabled={!conversation || streaming}
             onKeyDown={(event) => {
@@ -458,15 +435,41 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
               }
             }}
           />
-          <button
-            type="button"
-            onClick={() => void send()}
-            disabled={!conversation || streaming || !input.trim()}
-          >
-            Send
-          </button>
+          <div className="notes-chat__composer-actions">
+            <div className="notes-chat__attach">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={Paperclip}
+                onClick={() => {
+                  if (!pickerOpen) void loadLibrary()
+                  setPickerOpen((open) => !open)
+                }}
+                disabled={!conversation || streaming}
+                aria-expanded={pickerOpen}
+                title="Attach Library items to your next message"
+              >
+                Attach from Library{attachedIds.length > 0 ? ` (${attachedIds.length})` : ''}
+              </Button>
+              {pickerOpen && (
+                <LibraryAttachPicker
+                  items={libraryItems}
+                  selectedIds={attachedIds}
+                  onToggle={toggleAttached}
+                  onClose={() => setPickerOpen(false)}
+                />
+              )}
+            </div>
+            <Button
+              variant="primary"
+              onClick={() => void send()}
+              disabled={!conversation || streaming || !input.trim()}
+            >
+              Send
+            </Button>
+          </div>
         </div>
       </div>
-    </section>
+    </Card>
   )
 }
