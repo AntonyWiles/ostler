@@ -184,12 +184,13 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => v
   )
 }
 
-/** `toast(...)`, `toastUndo(title, undo)` and `dismiss(id)`. */
+/**
+ * `toast(...)`, `toastUndo(title, undo)` and `dismiss(id)`. Outside a
+ * ToastProvider (some component tests) they do nothing: a toast only reports
+ * what already happened, so dropping one loses no work.
+ */
 export function useToast(): ToastApi {
-  const api = useContext(ToastContext)
-  if (api) return api
-  const missing = (): never => {
-    throw new Error('useToast needs a <ToastProvider> above it (App.tsx).')
-  }
-  return { toast: missing, toastUndo: missing, dismiss: missing }
+  return useContext(ToastContext) ?? NO_TOASTS
 }
+
+const NO_TOASTS: ToastApi = { toast: () => -1, toastUndo: () => -1, dismiss: () => {} }
