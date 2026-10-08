@@ -24,12 +24,12 @@ import {
   InlineAlert,
   ProgressBar,
   Spinner,
-  TextArea,
-  VisuallyHidden
+  TextArea
 } from '../../ui'
-import { Check, ChevronLeft, ChevronRight, Icon } from '../../ui/icons'
+import { ChevronLeft, ChevronRight } from '../../ui/icons'
 import { LibrarySourcesStep } from './LibrarySourcesStep'
 import './planning-dialogs.css'
+import { WizardSteps } from '../../components/WizardSteps'
 import './AgentPlanWizard.css'
 
 type WizardStep = 'sources' | 'master-plan' | 'splitting' | 'task-split' | 'done'
@@ -369,25 +369,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       className="plan-wizard"
     >
       <div className="dialog-form">
-        <ol className="plan-wizard__steps" aria-label="Steps">
-          {STAGES.map((name, index) => {
-            const position = STAGES.indexOf(stage)
-            const state = index < position ? 'done' : index === position ? 'current' : 'next'
-            return (
-              <li
-                key={name}
-                className={`plan-wizard__step is-${state}`}
-                aria-current={state === 'current' ? 'step' : undefined}
-              >
-                <span className="plan-wizard__step-number" aria-hidden="true">
-                  {state === 'done' ? <Icon icon={Check} /> : index + 1}
-                </span>
-                <span>{name}</span>
-                {state === 'done' && <VisuallyHidden>(done)</VisuallyHidden>}
-              </li>
-            )
-          })}
-        </ol>
+        <WizardSteps steps={STAGES} current={STAGES.indexOf(stage)} />
 
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 

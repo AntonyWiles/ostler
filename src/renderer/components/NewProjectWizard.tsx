@@ -21,6 +21,7 @@ import {
 import { projectFolder } from '@shared/project-folder'
 import './NewProjectWizard.css'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { WizardSteps } from './WizardSteps'
 
 /**
  * Creating a project (D4). It starts with where the project lives: only in
@@ -257,6 +258,9 @@ export function NewProjectWizard({
       className="nexus-newproject-wizard"
     >
       <div className="nexus-newproject-body">
+        {!finished && (
+          <WizardSteps steps={steps.map((id) => STEP_LABELS[id])} current={stepIndex} />
+        )}
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {step === 'place' && (

@@ -6,7 +6,11 @@ import type {
   ProjectRemovalPurge,
   RendererProject
 } from '@shared/nexus-api'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { Button, Dialog, InlineAlert, Skeleton, TextField } from '../../ui'
+import { ChevronLeft, ChevronRight } from '../../ui/icons'
+import { WizardSteps } from '../../components/WizardSteps'
+import '../planning/planning-dialogs.css'
+import './ProjectRemovalWizard.css'
 import { formatBytes } from '../../utils/format'
 import { projectFolder } from '@shared/project-folder'
 
@@ -137,113 +141,139 @@ export function ProjectRemovalWizard({
   const agentWorkHandled = unexported === 0 || controlExport !== null
   const stepIndex = STEPS.findIndex((entry) => entry.id === step)
 
+  const footer =
+    step === 'done' ? (
+      <Button variant="primary" onClick={onClose}>
+        Done
+      </Button>
+    ) : (
+      <>
+        <Button variant="ghost" onClick={onClose} disabled={busy}>
+          Close
+        </Button>
+        {stepIndex > 0 && (
+          <Button
+            icon={ChevronLeft}
+            disabled={busy}
+            onClick={() => setStep(STEPS[stepIndex - 1].id)}
+          >
+            Back
+          </Button>
+        )}
+        {step !== 'confirm' && (
+          <Button
+            variant="primary"
+            iconEnd={ChevronRight}
+            disabled={busy || !inventory || (inventory?.runningSessions ?? 0) > 0}
+            onClick={() => setStep(STEPS[stepIndex + 1].id)}
+          >
+            Next
+          </Button>
+        )}
+        {step === 'confirm' && (
+          <Button
+            variant="danger"
+            loading={busy}
+            disabled={busy || confirmText.trim() !== project.name}
+            onClick={() => void removeForever()}
+          >
+            {busy ? 'Removing…' : 'Remove permanently'}
+          </Button>
+        )}
+      </>
+    )
+
   return (
-    <ModalBackdrop className="nexus-project-detail-modal-backdrop" onClose={onClose}>
-      <section
-        className="nexus-project-detail-modal nexus-removal-wizard"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="removal-wizard-title"
-      >
-        <header>
-          <div>
-            <span className="nexus-project-task-kicker">REMOVE PROJECT</span>
-            <h2 id="removal-wizard-title">{project.name}</h2>
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>
-            Close
-          </button>
-        </header>
-
+    <Dialog
+      open
+      size="lg"
+      onClose={onClose}
+      canDismiss={!busy}
+      closeOnBackdrop={false}
+      title={step === 'done' ? `${project.name} removed` : `Remove ${project.name}`}
+      description={
+        step === 'done'
+          ? undefined
+          : `Step ${stepIndex + 1} of ${STEPS.length}: ${STEPS[stepIndex]?.label ?? ''}`
+      }
+      footer={footer}
+      className="removal-wizard"
+    >
+      <div className="dialog-form">
         {step !== 'done' && (
-          <ol className="nexus-removal-steps">
-            {STEPS.map((entry, index) => (
-              <li
-                key={entry.id}
-                className={
-                  index === stepIndex ? 'is-current' : index < stepIndex ? 'is-done' : undefined
-                }
-              >
-                <span>{index + 1}</span>
-                {entry.label}
-              </li>
-            ))}
-          </ol>
+          <WizardSteps steps={STEPS.map((entry) => entry.label)} current={stepIndex} />
         )}
 
-        {error && (
-          <p className="nexus-planning-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {step === 'review' && (
-          <div className="nexus-removal-body">
+          <>
             {folder === null ? (
-              <p>
+              <p className="removal-wizard__text">
                 This project has no folder, so everything it has lives in Nexus. Removal deletes all
                 of it:
               </p>
             ) : (
-              <p>
+              <p className="removal-wizard__text">
                 Your project files at <code>{folder}</code> are never deleted, and nothing in your
                 own Git repository is changed. What removal deletes is everything Nexus itself
                 accumulated about this project:
               </p>
             )}
-            {!inventory && <p>{busy ? 'Reading…' : 'Inventory unavailable.'}</p>}
+            {!inventory &&
+              (busy ? (
+                <Skeleton lines={4} />
+              ) : (
+                <p className="dialog-muted">Inventory unavailable.</p>
+              ))}
             {inventory && (
               <>
-                <table className="nexus-removal-table">
-                  <tbody>
-                    <tr>
-                      <th>Database records</th>
-                      <td>
-                        {inventory.totalRows} row{inventory.totalRows === 1 ? '' : 's'} across{' '}
-                        {inventory.rowCounts.length} table
-                        {inventory.rowCounts.length === 1 ? '' : 's'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th>Agent commits held by Nexus</th>
-                      <td>
-                        {unexported > 0
-                          ? `${unexported} commit${unexported === 1 ? '' : 's'} your checkout does not have`
-                          : 'None your checkout does not already have'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th>Agent session branches</th>
-                      <td>{inventory.sessionBranches.length}</td>
-                    </tr>
-                    <tr>
-                      <th>Private control repository</th>
-                      <td>
-                        {inventory.controlPath ? <code>{inventory.controlPath}</code> : 'None'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th>Library</th>
-                      <td>
-                        {inventory.libraryItemCount} item
-                        {inventory.libraryItemCount === 1 ? '' : 's'} ·{' '}
-                        {formatBytes(inventory.libraryBytes)} in{' '}
-                        {inventory.libraryDir ? <code>{inventory.libraryDir}</code> : 'no folder'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th>AI drafts and advisories</th>
-                      <td>
-                        {inventory.aiDirectories.length} folder
-                        {inventory.aiDirectories.length === 1 ? '' : 's'}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <dl className="removal-wizard__facts">
+                  <div>
+                    <dt>Database records</dt>
+                    <dd>
+                      {inventory.totalRows} row{inventory.totalRows === 1 ? '' : 's'} across{' '}
+                      {inventory.rowCounts.length} table
+                      {inventory.rowCounts.length === 1 ? '' : 's'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Agent commits held by Nexus</dt>
+                    <dd>
+                      {unexported > 0
+                        ? `${unexported} commit${unexported === 1 ? '' : 's'} your checkout does not have`
+                        : 'None your checkout does not already have'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Agent session branches</dt>
+                    <dd>{inventory.sessionBranches.length}</dd>
+                  </div>
+                  <div>
+                    <dt>Private control repository</dt>
+                    <dd>{inventory.controlPath ? <code>{inventory.controlPath}</code> : 'None'}</dd>
+                  </div>
+                  <div>
+                    <dt>Library</dt>
+                    <dd>
+                      {inventory.libraryItemCount} item
+                      {inventory.libraryItemCount === 1 ? '' : 's'} ·{' '}
+                      {formatBytes(inventory.libraryBytes)} in{' '}
+                      {inventory.libraryDir ? <code>{inventory.libraryDir}</code> : 'no folder'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>AI drafts and advisories</dt>
+                    <dd>
+                      {inventory.aiDirectories.length} folder
+                      {inventory.aiDirectories.length === 1 ? '' : 's'}
+                    </dd>
+                  </div>
+                </dl>
                 {inventory.rowCounts.length > 0 && (
-                  <details>
+                  <details className="removal-wizard__details">
                     <summary>Records by table</summary>
-                    <ul className="nexus-removal-rows">
+                    <ul className="removal-wizard__rows">
                       {inventory.rowCounts.map((entry) => (
                         <li key={entry.table}>
                           <code>{entry.table}</code>
@@ -254,13 +284,13 @@ export function ProjectRemovalWizard({
                   </details>
                 )}
                 {inventory.openSessions.length > 0 && (
-                  <div className="nexus-removal-sessions">
-                    <p>
+                  <InlineAlert tone="warning">
+                    <p className="removal-wizard__text">
                       {inventory.runningSessions > 0
                         ? `${inventory.runningSessions} agent session${inventory.runningSessions === 1 ? ' is' : 's are'} still running and must be stopped before removal.`
                         : `${inventory.staleSessions} session${inventory.staleSessions === 1 ? '' : 's'} ${inventory.staleSessions === 1 ? 'is' : 'are'} still open in Nexus's records, but no agent is running. Nexus was closed while ${inventory.staleSessions === 1 ? 'it was' : 'they were'} open. Ending ${inventory.staleSessions === 1 ? 'it' : 'them'} here changes nothing else.`}
                     </p>
-                    <ul className="nexus-removal-rows">
+                    <ul className="removal-wizard__rows">
                       {inventory.openSessions.map((session) => (
                         <li key={session.id}>
                           <span>
@@ -272,75 +302,77 @@ export function ProjectRemovalWizard({
                               </small>
                             )}
                           </span>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             disabled={busy}
                             onClick={() => void endSession(session.id, session.running)}
                           >
                             {session.running ? 'Stop agent' : 'End session'}
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </InlineAlert>
                 )}
                 {inventory.reviewSessions > 0 && (
-                  <p className="nexus-removal-warning">
+                  <InlineAlert tone="warning">
                     {inventory.reviewSessions} finished workspace
                     {inventory.reviewSessions === 1 ? '' : 's'} still awaiting review. Merging
                     {inventory.reviewSessions === 1 ? ' it' : ' them'} first keeps that work; the
                     next step exports only what has been merged.
-                  </p>
+                  </InlineAlert>
                 )}
               </>
             )}
-          </div>
+          </>
         )}
 
         {step === 'agent-work' && (
-          <div className="nexus-removal-body">
-            <h3>Agent commits</h3>
+          <section className="dialog-section">
+            <h3 className="dialog-section__title">Agent commits</h3>
             {unexported === 0 ? (
-              <p>
+              <p className="removal-wizard__text">
                 Nothing to export — your checkout already contains every commit Nexus holds. This
                 step has nothing to do.
               </p>
             ) : (
               <>
-                <p>
+                <p className="removal-wizard__text">
                   {unexported} commit{unexported === 1 ? '' : 's'} of agent work exist only inside
                   Nexus&apos;s private repository. Copying them puts a branch in your own checkout
                   at <code>{folder}</code>; your files and current branch are untouched, and nothing
                   is pushed.
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={busy || controlExport !== null}
-                  onClick={() => void exportAgentWork()}
-                >
-                  {controlExport ? 'Copied' : busy ? 'Copying…' : 'Copy into my checkout'}
-                </button>
+                <div>
+                  <Button
+                    variant="primary"
+                    loading={busy}
+                    disabled={busy || controlExport !== null}
+                    onClick={() => void exportAgentWork()}
+                  >
+                    {controlExport ? 'Copied' : busy ? 'Copying…' : 'Copy into my checkout'}
+                  </Button>
+                </div>
               </>
             )}
             {controlExport && (
-              <div className="nexus-removal-result">
-                <p>
+              <InlineAlert tone="success">
+                <p className="removal-wizard__text">
                   Created <code>{controlExport.branchName}</code>, {controlExport.ahead} commit
                   {controlExport.ahead === 1 ? '' : 's'} ahead of{' '}
                   <code>{controlExport.humanBranch}</code>. Merge it when you are ready:
                 </p>
-                <code>{controlExport.mergeCommand}</code>
-              </div>
+                <code className="removal-wizard__command">{controlExport.mergeCommand}</code>
+              </InlineAlert>
             )}
-          </div>
+          </section>
         )}
 
         {step === 'archive' && (
-          <div className="nexus-removal-body">
-            <h3>Planning records and history</h3>
-            <p>
+          <section className="dialog-section">
+            <h3 className="dialog-section__title">Planning records and history</h3>
+            <p className="removal-wizard__text">
               {folder === null ? (
                 <>
                   These are rows in Nexus&apos;s database. Nexus can write them as JSON to a folder
@@ -356,31 +388,33 @@ export function ProjectRemovalWizard({
               {(inventory?.libraryFileCount ?? 0) > 0 &&
                 ` The archive also includes the Library's ${inventory?.libraryFileCount} file${inventory?.libraryFileCount === 1 ? '' : 's'} (${formatBytes(inventory?.libraryBytes ?? 0)}), copied into its library folder.`}
             </p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy || archive !== null || (inventory?.totalRows ?? 0) === 0}
-              onClick={() => void writeArchive()}
-            >
-              {archive
-                ? 'Written'
-                : busy
-                  ? 'Writing…'
-                  : (inventory?.totalRows ?? 0) === 0
-                    ? 'Nothing to archive'
-                    : folder === null
-                      ? 'Choose a folder and write the archive'
-                      : 'Write archive into my project folder'}
-            </button>
+            <div>
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={busy || archive !== null || (inventory?.totalRows ?? 0) === 0}
+                onClick={() => void writeArchive()}
+              >
+                {archive
+                  ? 'Written'
+                  : busy
+                    ? 'Writing…'
+                    : (inventory?.totalRows ?? 0) === 0
+                      ? 'Nothing to archive'
+                      : folder === null
+                        ? 'Choose a folder and write the archive'
+                        : 'Write archive into my project folder'}
+              </Button>
+            </div>
             {archive && (
-              <div className="nexus-removal-result">
-                <p>
+              <InlineAlert tone="success">
+                <p className="removal-wizard__text">
                   Wrote {archive.files.length} file{archive.files.length === 1 ? '' : 's'} to{' '}
                   <code>{archive.archivePath}</code>
                   {archive.libraryFileCount > 0 &&
                     `, plus ${archive.libraryFileCount} Library file${archive.libraryFileCount === 1 ? '' : 's'} in its library folder`}
                 </p>
-                <ul className="nexus-removal-rows">
+                <ul className="removal-wizard__rows">
                   {archive.files.map((file) => (
                     <li key={file.name}>
                       <code>{file.name}</code>
@@ -391,16 +425,16 @@ export function ProjectRemovalWizard({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </InlineAlert>
             )}
-          </div>
+          </section>
         )}
 
         {step === 'confirm' && (
-          <div className="nexus-removal-body">
-            <h3>Remove {project.name} from Nexus</h3>
-            <p>This deletes, permanently and without an undo:</p>
-            <ul className="nexus-removal-list">
+          <section className="dialog-section">
+            <h3 className="dialog-section__title">Remove {project.name} from Nexus</h3>
+            <p className="removal-wizard__text">This deletes, permanently and without an undo:</p>
+            <ul className="dialog-list">
               <li>
                 {inventory?.totalRows ?? 0} database record
                 {(inventory?.totalRows ?? 0) === 1 ? '' : 's'}
@@ -429,111 +463,72 @@ export function ProjectRemovalWizard({
               )}
             </ul>
             {folder !== null && (
-              <p>
+              <p className="removal-wizard__text">
                 Your project files, your Git repository, and any branch already in it are not
                 touched.
               </p>
             )}
             {!agentWorkHandled && (
-              <p className="nexus-removal-warning">
+              <InlineAlert tone="danger">
                 {unexported} commit{unexported === 1 ? '' : 's'} of agent work will be destroyed. Go
                 back and copy {unexported === 1 ? 'it' : 'them'} first.
-              </p>
+              </InlineAlert>
             )}
             {!archive && (inventory?.totalRows ?? 0) > 0 && (
-              <p className="nexus-removal-warning">
+              <InlineAlert tone="warning">
                 Records have not been archived. Go back if you want to keep them.
-              </p>
+              </InlineAlert>
             )}
-            <label className="nexus-removal-confirm">
-              Type the project name to confirm
-              <input
-                value={confirmText}
-                onChange={(event) => setConfirmText(event.target.value)}
-                placeholder={project.name}
-                autoFocus
-              />
-            </label>
-          </div>
+            <TextField
+              label="Type the project name to confirm"
+              value={confirmText}
+              onChange={(event) => setConfirmText(event.target.value)}
+              placeholder={project.name}
+              autoFocus
+            />
+          </section>
         )}
 
         {step === 'done' && purge && (
-          <div className="nexus-removal-body">
-            <h3>{project.name} removed</h3>
-            <p>
+          <section className="dialog-section">
+            <p className="removal-wizard__text">
               Deleted {purge.deletedRows.reduce((sum, entry) => sum + entry.rows, 0)} database
               record(s) across {purge.deletedRows.length} table(s), and {purge.removedPaths.length}{' '}
               Nexus director
               {purge.removedPaths.length === 1 ? 'y' : 'ies'}.
             </p>
             {archive && (
-              <p>
+              <p className="removal-wizard__text">
                 Your records are at <code>{archive.archivePath}</code>.
               </p>
             )}
             {controlExport && (
-              <p>
+              <p className="removal-wizard__text">
                 Agent work is on <code>{controlExport.branchName}</code> in your checkout.
               </p>
             )}
             {purge.failedPaths.length > 0 && (
-              <div className="nexus-removal-warning">
-                <p>
+              <InlineAlert tone="warning">
+                <p className="removal-wizard__text">
                   Nexus could not delete {purge.failedPaths.length} of its own folder
                   {purge.failedPaths.length === 1 ? '' : 's'}. The project is removed and its
                   records are gone; these are leftover files you can delete yourself:
                 </p>
-                <ul className="nexus-removal-rows">
+                <ul className="removal-wizard__rows">
                   {purge.failedPaths.map((entry) => (
                     <li key={entry.path}>
                       <code>{entry.path}</code>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </InlineAlert>
             )}
-            {folder !== null && <p>Your project files were not touched.</p>}
-          </div>
+            {folder !== null && (
+              <p className="removal-wizard__text">Your project files were not touched.</p>
+            )}
+          </section>
         )}
-
-        <footer className="nexus-removal-footer">
-          {step !== 'done' && stepIndex > 0 && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={() => setStep(STEPS[stepIndex - 1].id)}
-            >
-              Back
-            </button>
-          )}
-          {step !== 'confirm' && step !== 'done' && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy || !inventory || (inventory?.runningSessions ?? 0) > 0}
-              onClick={() => setStep(STEPS[stepIndex + 1].id)}
-            >
-              Next
-            </button>
-          )}
-          {step === 'confirm' && (
-            <button
-              type="button"
-              className="btn btn-primary nexus-harness-danger"
-              disabled={busy || confirmText.trim() !== project.name}
-              onClick={() => void removeForever()}
-            >
-              {busy ? 'Removing…' : 'Remove permanently'}
-            </button>
-          )}
-          {step === 'done' && (
-            <button type="button" className="btn btn-primary" onClick={onClose}>
-              Done
-            </button>
-          )}
-        </footer>
-      </section>
-    </ModalBackdrop>
+      </div>
+    </Dialog>
   )
 }

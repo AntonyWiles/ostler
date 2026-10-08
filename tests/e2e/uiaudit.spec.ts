@@ -255,11 +255,14 @@ test('capture ui', async () => {
     await win.keyboard.type('worktree')
     await win.waitForTimeout(500)
     await shot('08-command-palette-search')
-    const paletteRows = await win.locator('.nexus-palette-item').allInnerTexts()
+    const paletteRows = await win.locator('.palette__item').allInnerTexts()
     console.log('PALETTE MATCHES:', JSON.stringify(paletteRows.slice(0, 4)))
     await win.keyboard.press('Escape')
     await win.waitForTimeout(400)
-    console.log('ESCAPE CLOSED PALETTE:', (await win.locator('.nexus-palette').count()) === 0)
+    console.log(
+      'ESCAPE CLOSED PALETTE:',
+      (await win.getByRole('dialog', { name: 'Command palette' }).count()) === 0
+    )
   } catch (e) {
     console.log('palette fail', String(e))
   }

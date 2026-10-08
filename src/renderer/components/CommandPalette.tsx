@@ -1,16 +1,30 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
 import { taskStatusLabel } from '@shared/task-labels'
 import { useNexus } from '../context/NexusContext'
-import { useDismissable } from '../hooks/useDismissable'
 import { projectFolder } from '@shared/project-folder'
 import { useFeatures, viewContext } from '../navigation/features'
-import { allProjectViews, globalViews, settingsSections } from '../navigation/registry'
+import {
+  allProjectViews,
+  globalViews,
+  projectViews,
+  settingsSections
+} from '../navigation/registry'
+import { projectViewKeys, shortcut } from '../navigation/shortcuts'
 import { homePath, parseAppPath, projectPath, settingsPath, taskPath } from '../navigation/paths'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
-import { Portal } from '../ui'
+import { Dialog, Kbd, SearchField } from '../ui'
+import {
+  FileText,
+  FolderKanban,
+  Icon,
+  ListChecks,
+  Plus,
+  Settings,
+  type LucideIcon
+} from '../ui/icons'
 import './CommandPalette.css'
 
 interface Command {
@@ -18,6 +32,9 @@ interface Command {
   /** Grouping label shown once above its run of results. */
   group: string
   label: string
+  icon: LucideIcon
+  /** A keyboard shortcut that does the same, as Kbd shows it. */
+  keys?: string
   /** Right-aligned context: a project name, a status, a path. */
   hint?: string
   /** Extra words the search matches. */
@@ -57,6 +74,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   )
   const inputRef = useRef<HTMLInputElement>(null)
   const activeRef = useRef<HTMLLIElement>(null)
+  const listId = useId()
 
   // Records are fetched when the palette opens rather than kept in sync: the
   // palette is short-lived, and a stale list is worse than a 20ms query.
@@ -86,12 +104,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     }
   }, [open, projects])
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open])
-
   const close = () => setOpen(false)
-  const backdropProps = useDismissable(close, { enabled: open })
 
   const here = parseAppPath(location.pathname)
   const currentProjectId = here && 'projectId' in here ? here.projectId : null
@@ -105,11 +118,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     const list: Command[] = []
 
     if (currentProject) {
-      for (const view of allProjectViews(viewContext(features, currentProject))) {
+      const ctx = viewContext(features, currentProject)
+      const tabs = projectViews(ctx)
+      for (const view of allProjectViews(ctx)) {
         list.push({
           id: `current:${view.id}`,
           group: currentProject.name,
           label: view.label,
+          icon: view.icon,
+          keys: projectViewKeys(tabs.findIndex((tab) => tab.id === view.id)),
           keywords: view.keywords,
           run: go(projectPath(currentProject.id, view.id))
         })
@@ -118,6 +135,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         id: 'current:new-task',
         group: currentProject.name,
         label: 'New task',
+        icon: Plus,
+        keys: shortcut('new-task').keys,
         keywords: ['add', 'create'],
         run: go(projectPath(currentProject.id, undefined, { newTask: '1' }))
       })
@@ -127,6 +146,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       id: 'new-project',
       group: 'Create',
       label: 'New project',
+      icon: Plus,
       keywords: ['add', 'create'],
       run: () => {
         setOpen(false)
@@ -141,10 +161,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           : view.id === 'settings'
             ? settingsPath()
             : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+      const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,
         group: 'Go to',
         label: view.label,
+        icon: view.icon,
+        // A shortcut a later package builds is not offered yet.
+        keys: keys && !keys.since ? keys.keys : undefined,
         keywords: view.keywords,
         run: go(to)
       })
@@ -155,6 +179,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         id: `project:${project.id}`,
         group: 'Projects',
         label: project.name,
+        icon: FolderKanban,
         hint: projectFolder(project) ?? 'No folder',
         run: go(projectPath(project.id))
       })
@@ -167,6 +192,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           id: `view:${project.id}:${view.id}`,
           group: 'Project views',
           label: `${project.name}: ${view.label}`,
+          icon: view.icon,
           keywords: view.keywords,
           searchOnly: true,
           run: go(projectPath(project.id, view.id))
@@ -177,6 +203,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           id: `new-task:${project.id}`,
           group: 'Create',
           label: `New task in ${project.name}`,
+          icon: Plus,
           searchOnly: true,
           run: go(projectPath(project.id, undefined, { newTask: '1' }))
         },
@@ -184,6 +211,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           id: `note:${project.id}`,
           group: 'Create',
           label: `New note in ${project.name}`,
+          icon: Plus,
           searchOnly: true,
           run: go(projectPath(project.id, 'library', { new: 'note' }))
         }
@@ -195,6 +223,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         id: `settings:${section.id}`,
         group: 'Settings',
         label: `Settings: ${section.label}`,
+        icon: Settings,
         keywords: section.keywords,
         run: go(settingsPath(section.id))
       })
@@ -206,6 +235,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         id: 'dev:ui',
         group: 'Developer',
         label: 'Developer: UI gallery',
+        icon: Settings,
         run: go('/dev/ui')
       })
     }
@@ -215,6 +245,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         id: `item:${item.id}`,
         group: 'Tasks',
         label: item.title,
+        icon: ListChecks,
         hint: `${project} · ${taskStatusLabel(item.status)}`,
         searchOnly: true,
         run: go(taskPath(item.projectId, item.id))
@@ -225,6 +256,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         id: `library-item:${item.id}`,
         group: 'Library items',
         label: item.title,
+        icon: FileText,
         hint: `${project} · ${item.kind}${item.summary ? ` · ${item.summary}` : ''}`,
         searchOnly: true,
         run: go(projectPath(item.projectId, 'library', { item: item.id }))
@@ -252,9 +284,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     activeRef.current?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex, results])
 
-  if (!open) return null
-
-  const onInputKeyDown = (event: React.KeyboardEvent) => {
+  const onInputKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       setActiveIndex((index) => (results.length ? (index + 1) % results.length : 0))
@@ -269,53 +299,108 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     }
   }
 
+  const optionId = (index: number) => `${listId}-option-${index}`
+  const needle = query.trim()
+
   let lastGroup = ''
   return (
-    <Portal>
-      <div className="nexus-palette-backdrop" role="presentation" {...backdropProps}>
-        <div className="nexus-palette" role="dialog" aria-modal="true" aria-label="Command palette">
-          <input
-            ref={inputRef}
-            className="nexus-palette-input"
-            placeholder="Go to a project, view, setting, task or Library item…"
-            aria-label="Command palette search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setActiveIndex(0)
-            }}
-            onKeyDown={onInputKeyDown}
-          />
-          <ul className="nexus-palette-results" role="listbox" aria-label="Results">
-            {results.length === 0 && <li className="nexus-palette-empty">No matches</li>}
-            {results.map((command, index) => {
-              const heading = command.group === lastGroup ? null : command.group
-              lastGroup = command.group
-              return (
-                <React.Fragment key={command.id}>
-                  {heading && <li className="nexus-palette-group">{heading}</li>}
-                  <li
-                    ref={index === activeIndex ? activeRef : undefined}
-                    role="option"
-                    aria-selected={index === activeIndex}
-                    className={`nexus-palette-item${index === activeIndex ? ' is-active' : ''}`}
-                    onMouseMove={() => setActiveIndex(index)}
-                    onClick={command.run}
-                  >
-                    <span className="nexus-palette-label">{command.label}</span>
-                    {command.hint && <span className="nexus-palette-hint">{command.hint}</span>}
-                  </li>
-                </React.Fragment>
-              )
-            })}
-          </ul>
-          <footer className="nexus-palette-footer">
-            <span>↑↓ move</span>
-            <span>↵ open</span>
-            <span>esc close</span>
-          </footer>
+    <Dialog
+      open={open}
+      onClose={close}
+      title="Command palette"
+      className="palette"
+      initialFocusRef={inputRef}
+      footer={
+        <div className="palette__keys" aria-hidden="true">
+          <span>
+            <Kbd shortcut="↑" /> <Kbd shortcut="↓" /> move
+          </span>
+          <span>
+            <Kbd shortcut="Enter" /> open
+          </span>
+          <span>
+            <Kbd shortcut="Esc" /> close
+          </span>
         </div>
-      </div>
-    </Portal>
+      }
+    >
+      <SearchField
+        ref={inputRef}
+        label="Command palette search"
+        placeholder="Go to a project, view, setting, task or Library item…"
+        value={query}
+        role="combobox"
+        aria-expanded
+        aria-controls={listId}
+        aria-activedescendant={results[activeIndex] ? optionId(activeIndex) : undefined}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          setActiveIndex(0)
+        }}
+        onKeyDown={onInputKeyDown}
+      />
+      <ul id={listId} className="palette__results" role="listbox" aria-label="Results">
+        {results.length === 0 && (
+          <li className="palette__empty" role="presentation">
+            No matches
+          </li>
+        )}
+        {results.map((command, index) => {
+          const heading = command.group === lastGroup ? null : command.group
+          lastGroup = command.group
+          return (
+            <Fragment key={command.id}>
+              {heading && (
+                <li className="palette__group" role="presentation">
+                  {heading}
+                </li>
+              )}
+              <li
+                id={optionId(index)}
+                ref={index === activeIndex ? activeRef : undefined}
+                role="option"
+                aria-selected={index === activeIndex}
+                className="palette__item"
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={command.run}
+              >
+                <Icon icon={command.icon} className="palette__icon" />
+                <span className="palette__label">
+                  <Highlight text={command.label} needle={needle} />
+                </span>
+                {command.hint && <span className="palette__hint">{command.hint}</span>}
+                {command.keys && <Kbd shortcut={command.keys} className="palette__kbd" />}
+              </li>
+            </Fragment>
+          )
+        })}
+      </ul>
+    </Dialog>
+  )
+}
+
+/** The text with each case-insensitive match of the search marked. */
+export function Highlight({ text, needle }: { text: string; needle: string }) {
+  if (!needle) return <>{text}</>
+  const lower = text.toLowerCase()
+  const target = needle.toLowerCase()
+  const parts: Array<{ text: string; match: boolean }> = []
+  let from = 0
+  for (let at = lower.indexOf(target); at !== -1; at = lower.indexOf(target, from)) {
+    if (at > from) parts.push({ text: text.slice(from, at), match: false })
+    parts.push({ text: text.slice(at, at + target.length), match: true })
+    from = at + target.length
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), match: false })
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.match ? (
+          <mark key={index}>{part.text}</mark>
+        ) : (
+          <Fragment key={index}>{part.text}</Fragment>
+        )
+      )}
+    </>
   )
 }
