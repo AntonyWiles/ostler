@@ -341,6 +341,16 @@ export class ConfigStore {
     this.projectsChangedListener = listener
   }
 
+  private configChangedListener: (() => void) | null = null
+
+  /**
+   * Called after `update` saves a settings change (theme, AI, agents, …), so
+   * the renderer can re-read what its feature switches depend on.
+   */
+  public setConfigChangedListener(listener: (() => void) | null): void {
+    this.configChangedListener = listener
+  }
+
   private projectsChanged(projectId: string): void {
     try {
       this.projectsChangedListener?.(projectId)
@@ -368,6 +378,11 @@ export class ConfigStore {
     nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
     this.save(nextConfig)
     this.config = nextConfig
+    try {
+      this.configChangedListener?.()
+    } catch (error) {
+      console.error('Config-changed listener failed:', error)
+    }
     return nextConfig
   }
 
@@ -525,6 +540,38 @@ export class ConfigStore {
       this.save()
       this.projectsChanged(id)
     }
+  }
+
+  /**
+   * Puts the projects in `orderedIds` in that order: the sidebar's order is
+   * the order of `config.projects`. The ids must be distinct and registered.
+   * A subset is allowed (the sidebar lists enabled projects only); the named
+   * projects take the positions they already held between them, so projects
+   * left out keep their places.
+   */
+  public reorderProjects(orderedIds: string[]): WatchedProject[] {
+    if (!Array.isArray(orderedIds) || orderedIds.some((id) => typeof id !== 'string')) {
+      throw new Error('Project order must be a list of project ids')
+    }
+    if (new Set(orderedIds).size !== orderedIds.length) {
+      throw new Error('Project order lists a project twice')
+    }
+    const byId = new Map(this.config.projects.map((project) => [project.id, project]))
+    const unknown = orderedIds.find((id) => !byId.has(id))
+    if (unknown !== undefined) throw new Error(`Project with ID ${unknown} not found`)
+
+    const named = new Set(orderedIds)
+    const queue = orderedIds.map((id) => byId.get(id)!)
+    const next = this.config.projects.map((project) =>
+      named.has(project.id) ? queue.shift()! : project
+    )
+    if (next.every((project, index) => project === this.config.projects[index])) {
+      return this.config.projects
+    }
+    this.config.projects = next
+    this.save()
+    this.projectsChanged(orderedIds[0])
+    return this.config.projects
   }
 
   /**

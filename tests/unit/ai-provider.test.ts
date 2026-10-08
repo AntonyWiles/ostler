@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  activeAiRequestCount,
   createProvider,
+  setAiActivityListener,
   AnthropicProvider,
   OpenAICompatibleProvider,
   OpenAIResponsesProvider
@@ -12,6 +14,28 @@ const MODEL = 'muse-spark-1.2-contributor'
 describe('ai-provider.ts', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('counts a model request as busy until its response arrives', async () => {
+    let respond: (response: Response) => void = () => {}
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(
+      new Promise<Response>((resolve) => {
+        respond = resolve
+      })
+    )
+    const seen: number[] = []
+    setAiActivityListener((count) => seen.push(count))
+    try {
+      const provider = createProvider('custom', OPEN_CODE_BASE_URL, 'test-key', MODEL)
+      const pending = provider.testConnection(MODEL)
+      expect(activeAiRequestCount()).toBe(1)
+      respond(new Response('{}', { status: 200, statusText: 'OK' }))
+      await pending
+      expect(activeAiRequestCount()).toBe(0)
+      expect(seen).toEqual([1, 0])
+    } finally {
+      setAiActivityListener(null)
+    }
   })
 
   it('uses the Responses API for the OpenCode Go Muse model', () => {

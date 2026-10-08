@@ -10,7 +10,7 @@ import {
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
 import { isAiHalted, setAiHalted } from '../services/ai-halt'
-import { abortAllAiRequests } from '../services/ai-provider'
+import { abortAllAiRequests, activeAiRequestCount } from '../services/ai-provider'
 import type { EventDatabase } from '../services/event-database'
 import { libraryItemIds, type LibraryAiReader } from '../services/library-ai-parts'
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
@@ -156,7 +156,8 @@ export function registerAiHandlers({
     return { halted: false }
   })
   handleIpc(IPC_CHANNELS.GET_AI_HALT_STATE, async (): Promise<AIHaltState> => ({
-    halted: isAiHalted()
+    halted: isAiHalted(),
+    activeRequests: activeAiRequestCount()
   }))
   handleIpc(IPC_CHANNELS.LIST_AI_MODELS, async () => {
     const aiService = await getAiService()

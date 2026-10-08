@@ -235,4 +235,48 @@ describe('config-store.ts', () => {
     store.removeProject('not-a-project')
     expect(changed).toEqual(Array(7).fill(project.id))
   })
+
+  it('reorders projects, keeping the places of projects left out', () => {
+    const store = new ConfigStore(configFilePath)
+    for (const name of ['a', 'b', 'c', 'd']) store.registerProject({ folder: null, name })
+    const [a, b, c, d] = store.getProjects().map((project) => project.id)
+    const changed: string[] = []
+    store.setProjectsChangedListener((projectId) => changed.push(projectId))
+
+    store.reorderProjects([c, a, b, d])
+    expect(store.getProjects().map((project) => project.id)).toEqual([c, a, b, d])
+    // A subset (the sidebar lists enabled projects only) reorders among the
+    // places those projects hold; b stays where it is.
+    store.reorderProjects([d, c])
+    expect(store.getProjects().map((project) => project.id)).toEqual([d, a, b, c])
+    expect(changed).toHaveLength(2)
+    // Saved: a fresh store reads the same order.
+    expect(new ConfigStore(configFilePath).getProjects().map((project) => project.id)).toEqual([
+      d,
+      a,
+      b,
+      c
+    ])
+    // The same order again saves nothing.
+    store.reorderProjects([d, a, b, c])
+    expect(changed).toHaveLength(2)
+  })
+
+  it('refuses an order with unknown or repeated projects', () => {
+    const store = new ConfigStore(configFilePath)
+    const a = store.registerProject({ folder: null, name: 'a' }).id
+    expect(() => store.reorderProjects([a, 'nope'])).toThrow(/not found/)
+    expect(() => store.reorderProjects([a, a])).toThrow(/twice/)
+    expect(() => store.reorderProjects('a' as unknown as string[])).toThrow(/list/)
+  })
+
+  it('tells its config listener about settings changes only', () => {
+    const store = new ConfigStore(configFilePath)
+    let calls = 0
+    store.setConfigChangedListener(() => (calls += 1))
+    store.registerProject({ folder: null, name: 'Project' })
+    expect(calls).toBe(0)
+    store.update({ harness: { ...store.get().harness, enabled: false } })
+    expect(calls).toBe(1)
+  })
 })
