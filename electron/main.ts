@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, protocol } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
@@ -15,6 +15,7 @@ import type {
 } from '@shared/nexus-api'
 import { ConfigStore } from './config-store'
 import { createWindow, registerRefocusHandler } from './app/window'
+import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { EventDatabase } from './services/event-database'
 import { FileWatcherService } from './services/file-watcher'
 import { GitReaderService } from './services/git-reader'
@@ -542,46 +543,7 @@ async function syncProjectGitHistory(project: WatchedProject): Promise<void> {
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
-// Library images reach the sandboxed renderer through this scheme. It must be
-// registered before the app is ready; the handler is installed in whenReady.
-// Not `standard`: standard schemes lowercase the host, which holds a project id.
-const LIBRARY_SCHEME = 'nexus-library'
-protocol.registerSchemesAsPrivileged([
-  { scheme: LIBRARY_SCHEME, privileges: { secure: true, supportFetchAPI: true, stream: true } }
-])
-
-/**
- * `nexus-library://<projectId>/<itemId>/(file|thumb)`. The URL carries ids
- * only; the project must be registered, and LibraryService resolves the file.
- * Anything else is a 404.
- */
-async function handleLibraryRequest(request: Request): Promise<Response> {
-  const notFound = () => new Response('Not found', { status: 404 })
-  try {
-    const rest = request.url.slice(`${LIBRARY_SCHEME}://`.length).split(/[?#]/)[0]
-    const parts = rest
-      .split('/')
-      .filter(Boolean)
-      .map((part) => decodeURIComponent(part))
-    if (parts.length !== 3) return notFound()
-    const [projectId, itemId, which] = parts
-    if (which !== 'file' && which !== 'thumb') return notFound()
-    const project = getProject(projectId)
-    const stored = libraryService.storedFile(project.id, itemId, which)
-    if (!stored) return notFound()
-    const bytes = await fs.promises.readFile(stored.path)
-    return new Response(new Uint8Array(bytes), {
-      status: 200,
-      headers: {
-        'Content-Type': stored.mimeType,
-        'Cache-Control': 'no-cache',
-        'X-Content-Type-Options': 'nosniff'
-      }
-    })
-  } catch {
-    return notFound()
-  }
-}
+registerLibraryScheme()
 
 /**
  * Gets the data folder ready before anything opens it, in this order: apply a
@@ -664,7 +626,7 @@ app.whenReady().then(async () => {
   )
   // After PlanningService: the library's link tables reference planning_work_items.
   libraryService = new LibraryService(databasePath, dataDir)
-  protocol.handle(LIBRARY_SCHEME, handleLibraryRequest)
+  installLibraryProtocol(getProject, libraryService)
   taskSplitJobService = new TaskSplitJobService({
     aiPlanningService,
     emitProgress: (job) => {
