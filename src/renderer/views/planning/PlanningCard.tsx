@@ -98,7 +98,8 @@ export function PlanningCard({
   const assignee = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
   const checklistTotal = item.acceptanceCriteria.length
   const checklistDone = item.checkedCriteria.length
-  const menuItems = taskMenuItems(item, ws, features)
+  // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
+  const menuItems = () => taskMenuItems(item, ws, features)
 
   // Agent facts, read only while agents are on.
   const pill = features.agents ? ws.agentPillOf(item) : null
