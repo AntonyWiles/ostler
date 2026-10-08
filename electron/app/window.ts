@@ -9,6 +9,7 @@ import { BRAND } from '@shared/brand'
 import { loadWindowState, trackWindowState } from '../window-state'
 import { windowBackground } from './appearance'
 import { currentLocale } from './locale'
+import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
@@ -120,7 +121,7 @@ export function recoverFromRendererCrash(
   if (Notification.isSupported()) {
     new Notification({
       title: BRAND.name,
-      body: `${BRAND.name} hit a problem and reloaded its window. Nothing you saved was lost.`
+      body: t('desktop:window.hitProblemReloadedWindow')
     }).show()
   }
 }

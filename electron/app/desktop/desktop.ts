@@ -32,6 +32,7 @@ import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, type TrayAction } from './tray-menu'
 import { formatTime } from '@shared/format'
+import { t } from '@shared/i18n'
 
 /**
  * Windows integration (P8.2): the application menu, the custom title bar, deep
@@ -271,7 +272,7 @@ export class DesktopIntegration {
     if (!win || win.isDestroyed()) return
     const count = this.deps.unreadInboxCount()
     const label = badgeText(count)
-    if (label) win.setOverlayIcon(badgeImage(label), `${count} unread in the Inbox`)
+    if (label) win.setOverlayIcon(badgeImage(label), t('desktop:desktop.unreadInbox', { count }))
     else win.setOverlayIcon(null, '')
   }
 
@@ -327,6 +328,8 @@ export class DesktopIntegration {
   /** The config changed: apply what it says about the desktop and the theme. */
   configChanged(): void {
     this.installMenu()
+    // The language may have changed: the jump list's words too (P11.1).
+    this.refreshJumpList()
     this.paintTitleBar()
     this.applyConfig()
   }
@@ -366,8 +369,8 @@ export class DesktopIntegration {
     appLog.warn(`Could not register the Quick add key ${accelerator}`)
     if (Notification.isSupported()) {
       new Notification({
-        title: `${accelerator} is in use`,
-        body: `Another app already uses ${accelerator}. Choose a different key for Quick add in Settings › General.`,
+        title: t('desktop:desktop.keyInUse', { accelerator }),
+        body: t('desktop:desktop.anotherAppAlreadyUses', { accelerator }),
         icon: appIconPath()
       }).show()
     }
@@ -412,7 +415,9 @@ export class DesktopIntegration {
       )
     )
     const unread = this.deps.unreadInboxCount()
-    this.tray.setToolTip(unread > 0 ? `${BRAND.fullName}: ${unread} in the Inbox` : BRAND.fullName)
+    this.tray.setToolTip(
+      unread > 0 ? t('desktop:desktop.trayTooltipUnread', { count: unread }) : BRAND.fullName
+    )
   }
 
   private trayAction(action: TrayAction): void {

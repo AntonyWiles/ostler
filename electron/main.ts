@@ -24,6 +24,7 @@ import {
   migrateNexusDatabase
 } from './services/database/migrations'
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
+import { t } from '@shared/i18n'
 
 performance.mark(PERF_MARKS.mainStart)
 installSqlProfiler()
@@ -91,7 +92,10 @@ async function prepareDataFolder(databasePath: string): Promise<boolean> {
   try {
     await applyPendingRestore(dataDir, app.getVersion())
   } catch (error) {
-    dialog.showErrorBox('Restore failed', error instanceof Error ? error.message : String(error))
+    dialog.showErrorBox(
+      t('desktop:main.restoreFailed'),
+      error instanceof Error ? error.message : String(error)
+    )
   }
 
   try {
@@ -108,23 +112,18 @@ async function prepareDataFolder(databasePath: string): Promise<boolean> {
     return true
   } catch (error) {
     if (error instanceof DatabaseTooNewError) {
-      dialog.showErrorBox(
-        `${BRAND.name} cannot open this data`,
-        `This data was written by a newer version of ${BRAND.name}. Install that version or newer.`
-      )
+      dialog.showErrorBox(t('desktop:main.cannotOpenData'), t('desktop:main.dataWasWrittenNewer'))
     } else if (error instanceof MigrationBackupError) {
       dialog.showErrorBox(
-        `${BRAND.name} could not back up your data`,
-        `Your data needs an update, and ${BRAND.name} backs it up first. That backup failed, so nothing was changed.
-
-${error.message}`
+        t('desktop:main.couldNotBackUp'),
+        t('desktop:main.dataNeedsUpdateBacks', { message: error.message })
       )
     } else {
       dialog.showErrorBox(
-        `${BRAND.name} could not update your data`,
-        `The update was rolled back, so your data is as it was.
-
-${error instanceof Error ? error.message : String(error)}`
+        t('desktop:main.couldNotUpdateData'),
+        t('desktop:main.updateRolledBack', {
+          message: error instanceof Error ? error.message : String(error)
+        })
       )
     }
     return false

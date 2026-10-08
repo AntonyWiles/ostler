@@ -1,1 +1,92 @@
-{}
+{
+  "appMenu": {
+    "zoomOut": "Zoom out",
+    "resetZoom": "Reset zoom",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "newTask": "New task",
+    "quickAdd": "Quick add",
+    "newProject": "New project…",
+    "import": "Import…",
+    "export": "Export…",
+    "print": "Print…",
+    "exit": "Exit",
+    "toggleSidebar": "Toggle sidebar",
+    "theme": "Theme",
+    "fullScreen": "Full screen",
+    "reload": "Reload",
+    "developerTools": "Developer tools",
+    "openProjectGoViews": "Open a project to go to its views",
+    "userGuide": "User guide",
+    "keyboardShortcuts": "Keyboard shortcuts",
+    "whatsNew": "What's new",
+    "reportProblem": "Report a problem…",
+    "copyDiagnostics": "Copy diagnostics",
+    "about": "About {{brand}}",
+    "menu": {
+      "file": "&File",
+      "edit": "&Edit",
+      "view": "&View",
+      "go": "&Go",
+      "help": "&Help",
+      "file_comment": "A menu bar title. The letter after & is the access key (Alt+F); pick one that is unique in the menu bar."
+    },
+    "settings": "Settings",
+    "home": "Home",
+    "inbox": "Inbox",
+    "search": "Search…",
+    "edit": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "delete": "Delete",
+      "selectAll": "Select all"
+    },
+    "zoomIn": "Zoom in"
+  },
+  "trayMenu": {
+    "open": "Open {{brand}}",
+    "quickAdd": "Quick add",
+    "inbox": "Inbox ({{unread}})",
+    "inbox2": "Inbox",
+    "pauseReminders1Hour": "Pause reminders for 1 hour",
+    "resumeRemindersPausedUntil": "Resume reminders (paused until {{time}})",
+    "stopAllAi": "Stop all AI",
+    "quit": "Quit {{brand}}"
+  },
+  "jumpList": {
+    "newTask": "New task",
+    "quickAddTask": "Quick add a task",
+    "openInbox": "Open the Inbox",
+    "recentProjects": "Recent projects",
+    "inbox": "Inbox",
+    "openProject": "Open {{project}}"
+  },
+  "desktop": {
+    "unreadInbox": "{{count}} unread in the Inbox",
+    "anotherAppAlreadyUses": "Another app already uses {{accelerator}}. Choose a different key for Quick add in Settings › General.",
+    "keyInUse": "{{accelerator}} is in use",
+    "trayTooltipUnread_one": "{{brandFull}}: {{count}} in the Inbox",
+    "trayTooltipUnread_other": "{{brandFull}}: {{count}} in the Inbox"
+  },
+  "main": {
+    "restoreFailed": "Restore failed",
+    "cannotOpenData": "{{brand}} cannot open this data",
+    "dataWasWrittenNewer": "This data was written by a newer version of {{brand}}. Install that version or newer.",
+    "couldNotBackUp": "{{brand}} could not back up your data",
+    "dataNeedsUpdateBacks": "Your data needs an update, and {{brand}} backs it up first. That backup failed, so nothing was changed.\n\n{{message}}",
+    "couldNotUpdateData": "{{brand}} could not update your data",
+    "updateRolledBack": "The update was rolled back, so your data is as it was.\n\n{{message}}"
+  },
+  "window": {
+    "hitProblemReloadedWindow": "{{brand}} hit a problem and reloaded its window. Nothing you saved was lost."
+  },
+  "printWindow": {
+    "viewCouldntPreparedPrinting": "The view couldn't be prepared for printing",
+    "preparingViewPrintingTook": "Preparing the view for printing took too long",
+    "printingFailed": "Printing failed: {{failureReason}}"
+  }
+}
