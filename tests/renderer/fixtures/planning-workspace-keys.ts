@@ -164,6 +164,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'regenerateBriefAction',
   'rejectSelectedSession',
   'renameBoardPreset',
+  'rescheduleWorkItem',
   'reviewBriefAction',
   'reviewSessionForItem',
   'reviewSessionId',
