@@ -30,6 +30,7 @@ import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeNotificationSettings } from '@shared/reminder-settings'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
+import { MAX_PROJECT_CONVENTIONS_LENGTH } from './services/project-conventions'
 
 /**
  * Deeply merges source into target.
@@ -194,6 +195,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof project.aiAccess !== 'boolean') project.aiAccess = true
         if (!AI_PROFILE_SETTINGS.includes(project.aiProfile as AiProfileSetting)) {
           project.aiProfile = 'auto'
+        }
+      }
+    }
+  },
+  {
+    // Project conventions for coding agents (P7.2, D25): every project starts with none.
+    version: 9,
+    name: 'agent-conventions',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && typeof project.agentConventions !== 'string') {
+          project.agentConventions = ''
         }
       }
     }
@@ -509,7 +523,8 @@ export class ConfigStore {
       harnessCommitRules: [],
       estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points',
       aiAccess: true,
-      aiProfile: 'auto'
+      aiProfile: 'auto',
+      agentConventions: ''
     }
 
     this.config.projects.push(newProject)
@@ -687,6 +702,16 @@ export class ConfigStore {
       !AI_PROFILE_SETTINGS.includes(updates.aiProfile as AiProfileSetting)
     ) {
       throw new Error('The AI profile is Auto, Software or General')
+    }
+    if (updates.agentConventions !== undefined) {
+      if (typeof updates.agentConventions !== 'string') {
+        throw new Error('Project conventions are text')
+      }
+      if (updates.agentConventions.length > MAX_PROJECT_CONVENTIONS_LENGTH) {
+        throw new Error(
+          `Project conventions can be at most ${MAX_PROJECT_CONVENTIONS_LENGTH} characters`
+        )
+      }
     }
     if (updates.harnessCommitRules !== undefined) {
       updates = {

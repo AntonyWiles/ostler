@@ -12,6 +12,7 @@ import {
   slotPermissions,
   type OpenCodeRunnerDeps
 } from '../../electron/services/opencode-runner-service'
+import { resolveProjectConventions } from '../../electron/services/project-conventions'
 import {
   isPathWithinSlot,
   assertPathWithinSlot
@@ -342,6 +343,64 @@ describe('opencode-runner-service.ts', () => {
     expect(toolContent).toContain('/ask')
     expect(fs.readFileSync(completionToolPath, 'utf8')).toContain('/complete')
 
+    await runner.stop(session.id)
+  })
+
+  it('writes the project conventions beside the instructions and loads them, from the one resolver', async () => {
+    project = { ...project, agentConventions: '  # House rules\n\nUse tabs.  ' }
+    const task = harnessService.addTask(project, 'Fix the bug', 'Do the thing')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const fetchImpl = fakeFetch([1, 1, 1, 1])
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch: vi.fn().mockResolvedValue({ pid: 4242 }),
+        fetchImpl,
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        choosePort: async () => 42012,
+        pollIntervalMs: 100000,
+        idleStablePolls: 10,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+    await runner.start(project, session, claimedTask)
+
+    const slotPath = session.workspace!.worktreePath
+    const configDir = path.join(
+      path.dirname(path.dirname(slotPath)),
+      'runtime',
+      path.basename(slotPath),
+      'opencode-home',
+      'config',
+      'opencode'
+    )
+    const conventionsPath = path.join(configDir, 'NEXUS_PROJECT_CONVENTIONS.md')
+    expect(fs.readFileSync(conventionsPath, 'utf8')).toBe(resolveProjectConventions(project))
+    const slotConfig = JSON.parse(
+      fs.readFileSync(path.join(configDir, 'opencode.json'), 'utf8')
+    ) as Record<string, unknown>
+    expect(slotConfig.instructions).toEqual([
+      path.join(configDir, 'NEXUS_AGENT_INSTRUCTIONS.md').replace(/\\/g, '/'),
+      conventionsPath.replace(/\\/g, '/')
+    ])
+    // Only `instructions` changed: opencode rejects any unknown top-level key.
+    expect(Object.keys(slotConfig).sort()).toEqual(['instructions', 'permission', 'plugin'])
+    // Project context, not prompt text: the opening message does not carry it.
+    const messageRequest = vi
+      .mocked(fetchImpl)
+      .mock.calls.find(
+        ([input, init]) =>
+          init?.method === 'POST' && String(input).endsWith('/session/oc-session-1/message')
+      )
+    expect(String(messageRequest?.[1]?.body)).not.toContain('House rules')
     await runner.stop(session.id)
   })
 

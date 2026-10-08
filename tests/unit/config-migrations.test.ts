@@ -395,4 +395,60 @@ describe('config migrations', () => {
       ).toThrow('Auto, Software or General')
     })
   })
+
+  describe('agent conventions (version 9)', () => {
+    const conventions = CONFIG_MIGRATIONS.find((migration) => migration.version === 9)!
+
+    it('gives every project empty conventions, and keeps what a project has', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          { id: 'a' },
+          { id: 'b', agentConventions: 'Use tabs' },
+          { id: 'c', agentConventions: 3 }
+        ]
+      }
+      conventions.up(raw, { newInstall: false })
+      expect(raw.projects).toEqual([
+        { id: 'a', agentConventions: '' },
+        { id: 'b', agentConventions: 'Use tabs' },
+        { id: 'c', agentConventions: '' }
+      ])
+    })
+
+    it('upgrades a version 8 config on load, and refuses a bad value later', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 8,
+          projects: [
+            {
+              id: 'p1',
+              name: 'One',
+              path: null,
+              color: '#3b82f6',
+              enabled: true,
+              customIgnorePatterns: [],
+              notes: '',
+              tags: [],
+              addedAt: 1,
+              lastActivity: null,
+              harnessToken: 'token',
+              estimateUnit: 'points',
+              aiAccess: true,
+              aiProfile: 'auto'
+            }
+          ]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.getProjects()[0].agentConventions).toBe('')
+      expect(onDisk().projects[0].agentConventions).toBe('')
+      expect(store.updateProject('p1', { agentConventions: '# Rules' }).agentConventions).toBe(
+        '# Rules'
+      )
+      expect(() => store.updateProject('p1', { agentConventions: 'x'.repeat(20_001) })).toThrow(
+        'at most'
+      )
+    })
+  })
 })

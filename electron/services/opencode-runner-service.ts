@@ -45,6 +45,7 @@ import {
   generateNexusCompleteTaskToolTs,
   generateNexusAgentInstructionsMd
 } from './opencode/nexus-plugin-template'
+import { PROJECT_CONVENTIONS_FILE, resolveProjectConventions } from './project-conventions'
 import {
   TASK_ATTACHMENTS_FILE,
   generateTaskAttachmentsMd,
@@ -1580,6 +1581,18 @@ export class OpenCodeRunnerService {
       // plugin lets read-only tools open, so an agent told to "see" it can.
       // Its own try: a failure here must never cost the session its opencode.json.
       const instructions = [instructionsFile.replace(/\\/g, '/')]
+
+      // The project's conventions (D25): the same text an external agent's
+      // claim carries, from the one resolver. Project context, not prompt text.
+      const conventionsFile = path.join(configDir, PROJECT_CONVENTIONS_FILE)
+      const conventions = resolveProjectConventions(project)
+      if (conventions) {
+        writeFileSync(conventionsFile, conventions, 'utf8')
+        instructions.push(conventionsFile.replace(/\\/g, '/'))
+      } else {
+        rmSync(conventionsFile, { force: true })
+      }
+
       try {
         // Older slots kept the index in the config folder; clear that copy.
         rmSync(path.join(configDir, TASK_ATTACHMENTS_FILE), { force: true })

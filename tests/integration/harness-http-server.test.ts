@@ -10,6 +10,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/nexus-api'
 import { syncHttpServers } from '../../electron/services/agents-switch'
 import { createMigratedDatabase } from '../helpers/database'
+import { resolveProjectConventions } from '../../electron/services/project-conventions'
 
 const PORT = 18934
 
@@ -263,6 +264,57 @@ describe('harness-http-server.ts', () => {
       'not-a-real-token'
     )
     expect(rejected.status).toBe(401)
+  })
+
+  it('hands a session the project conventions from the one resolver, and nothing when there are none', async () => {
+    project.agentConventions = '# House rules\n\nUse tabs.'
+    const expected = resolveProjectConventions(project)
+    const session = await harnessService.startSession(project, 'External agent', '')
+    const task = harnessService.addTask(project, 'Fix it', '')
+
+    const claim = await call(
+      'POST',
+      `/harness/${project.id}/tasks/${task.id}/claim`,
+      { sessionId: session.id },
+      session.token
+    )
+    expect(
+      ((await claim.json()) as { value: Record<string, unknown> }).value.projectConventions
+    ).toBe(expected)
+    const own = await call(
+      'GET',
+      `/harness/${project.id}/session/${session.id}`,
+      undefined,
+      session.token
+    )
+    expect(
+      ((await own.json()) as { value: Record<string, unknown> }).value.projectConventions
+    ).toBe(expected)
+    const conventions = await call(
+      'GET',
+      `/harness/${project.id}/conventions`,
+      undefined,
+      session.token
+    )
+    await expect(conventions.json()).resolves.toEqual({
+      ok: true,
+      value: { projectConventions: expected }
+    })
+    // The bootstrap token holds no session, so it gets none.
+    expect((await call('GET', `/harness/${project.id}/conventions`)).status).toBe(403)
+
+    project.agentConventions = '   '
+    const empty = await call(
+      'GET',
+      `/harness/${project.id}/session/${session.id}`,
+      undefined,
+      session.token
+    )
+    expect((await empty.json()) as { value: Record<string, unknown> }).not.toHaveProperty(
+      'value.projectConventions'
+    )
+    const none = await call('GET', `/harness/${project.id}/conventions`, undefined, session.token)
+    await expect(none.json()).resolves.toEqual({ ok: true, value: { projectConventions: null } })
   })
 
   it('tells an agent when it retries with a completed session token', async () => {

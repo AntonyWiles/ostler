@@ -29,6 +29,8 @@ export interface WatchedProject {
   aiAccess?: boolean
   /** Whether Nexus AI plans for coding agents or for people. Config migration 8 writes 'auto'; read it through `projectAiProfile`. */
   aiProfile?: 'auto' | 'software' | 'general'
+  /** Owner-written markdown every coding agent on this project receives (D25). Config migration 9 writes ''; read it through `resolveProjectConventions`. */
+  agentConventions?: string
 }
 
 /**
