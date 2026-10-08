@@ -68,7 +68,7 @@ describe('config-store.ts', () => {
     fs.mkdirSync(testProjectPath)
 
     // Add project
-    const project = store.addProject(testProjectPath, 'My Project')
+    const project = store.registerProject({ folder: testProjectPath, name: 'My Project' })
     expect(project.id).toBeDefined()
     expect(project.name).toBe('My Project')
     expect(project.path).toBe(testProjectPath)
@@ -89,7 +89,9 @@ describe('config-store.ts', () => {
     const store = new ConfigStore(configFilePath)
     const invalidPath = path.join(tempDir, 'does-not-exist')
 
-    expect(() => store.addProject(invalidPath, 'Invalid')).toThrow(/Project path does not exist/)
+    expect(() => store.registerProject({ folder: invalidPath, name: 'Invalid' })).toThrow(
+      /Project path does not exist/
+    )
   })
 
   it('normalizes a project path before storing it', () => {
@@ -97,7 +99,10 @@ describe('config-store.ts', () => {
     const testProjectPath = path.join(tempDir, 'tidy-project')
     fs.mkdirSync(testProjectPath)
 
-    const project = store.addProject(path.join(testProjectPath, 'src', '..', '.'), 'Tidy')
+    const project = store.registerProject({
+      folder: path.join(testProjectPath, 'src', '..', '.'),
+      name: 'Tidy'
+    })
 
     // Path validation elsewhere compares against this stored string, so it
     // has to be the resolved form rather than whatever shape came in.
@@ -109,18 +114,20 @@ describe('config-store.ts', () => {
     const filePath = path.join(tempDir, 'a-file.txt')
     fs.writeFileSync(filePath, 'not a project')
 
-    expect(() => store.addProject(filePath, 'File')).toThrow(/not a directory/)
+    expect(() => store.registerProject({ folder: filePath, name: 'File' })).toThrow(
+      /not a directory/
+    )
   })
 
   it('rejects the same folder twice', () => {
     const store = new ConfigStore(configFilePath)
     const testProjectPath = path.join(tempDir, 'my-project')
     fs.mkdirSync(testProjectPath)
-    store.addProject(testProjectPath, 'My Project')
+    store.registerProject({ folder: testProjectPath, name: 'My Project' })
 
-    expect(() => store.addProject(testProjectPath, 'My Project Again')).toThrow(
-      /already being watched as "My Project"/
-    )
+    expect(() =>
+      store.registerProject({ folder: testProjectPath, name: 'My Project Again' })
+    ).toThrow(/already being watched as "My Project"/)
     expect(store.getProjects()).toHaveLength(1)
   })
 
@@ -129,9 +136,11 @@ describe('config-store.ts', () => {
     const parentPath = path.join(tempDir, 'parent')
     const childPath = path.join(parentPath, 'packages', 'child')
     fs.mkdirSync(childPath, { recursive: true })
-    store.addProject(parentPath, 'Parent')
+    store.registerProject({ folder: parentPath, name: 'Parent' })
 
-    expect(() => store.addProject(childPath, 'Child')).toThrow(/is inside "Parent"/)
+    expect(() => store.registerProject({ folder: childPath, name: 'Child' })).toThrow(
+      /is inside "Parent"/
+    )
     expect(store.getProjects()).toHaveLength(1)
   })
 
@@ -140,9 +149,11 @@ describe('config-store.ts', () => {
     const parentPath = path.join(tempDir, 'parent')
     const childPath = path.join(parentPath, 'packages', 'child')
     fs.mkdirSync(childPath, { recursive: true })
-    store.addProject(childPath, 'Child')
+    store.registerProject({ folder: childPath, name: 'Child' })
 
-    expect(() => store.addProject(parentPath, 'Parent')).toThrow(/contains "Child"/)
+    expect(() => store.registerProject({ folder: parentPath, name: 'Parent' })).toThrow(
+      /contains "Child"/
+    )
     expect(store.getProjects()).toHaveLength(1)
   })
 
@@ -153,8 +164,8 @@ describe('config-store.ts', () => {
     fs.mkdirSync(first)
     fs.mkdirSync(second)
 
-    store.addProject(first, 'App')
-    store.addProject(second, 'App Tools')
+    store.registerProject({ folder: first, name: 'App' })
+    store.registerProject({ folder: second, name: 'App Tools' })
 
     expect(store.getProjects()).toHaveLength(2)
   })
@@ -170,7 +181,7 @@ describe('config-store.ts', () => {
     const store = new ConfigStore(configFilePath)
     const projectPath = path.join(tempDir, 'commit-policy-project')
     fs.mkdirSync(projectPath)
-    const project = store.addProject(projectPath, 'Commit policy project')
+    const project = store.registerProject({ folder: projectPath, name: 'Commit policy project' })
 
     store.updateProject(project.id, {
       harnessCommitRules: [
@@ -210,7 +221,10 @@ describe('config-store.ts', () => {
     const changed: string[] = []
     store.setProjectsChangedListener((projectId) => changed.push(projectId))
     fs.mkdirSync(path.join(tempDir, 'project'))
-    const project = store.addProject(path.join(tempDir, 'project'), 'Project')
+    const project = store.registerProject({
+      folder: path.join(tempDir, 'project'),
+      name: 'Project'
+    })
     store.updateProject(project.id, { enabled: false })
     store.updateProjectAutoDispatchConfig(project.id, { enabled: true })
     store.generateAutomationToken(project.id)

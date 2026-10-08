@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import type { ConfigStore } from '../config-store'
 import { isWatchedProject } from '../paths'
 import type { EventDatabase } from '../services/event-database'
@@ -16,7 +17,10 @@ export interface SystemHandlerDependencies {
 /** Registers the small, service-independent operating-system IPC surface. */
 export function registerSystemHandlers({ configStore, database }: SystemHandlerDependencies): void {
   const requireWatchedProject = (path: string): void => {
-    const projectPaths = configStore.getProjects().map((project) => project.path)
+    const projectPaths = configStore
+      .getProjects()
+      .map(projectFolder)
+      .filter((folder): folder is string => folder !== null)
     if (!isWatchedProject(path, projectPaths)) {
       throw new Error('Path is not within a watched project')
     }

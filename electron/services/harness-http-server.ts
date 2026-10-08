@@ -16,6 +16,7 @@ import type {
 } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { readJsonRecord, respondJson } from './loopback-http'
+import { isFolderRequiredError, requireProjectFolder } from '@shared/project-folder'
 import {
   resolveTaskAttachments,
   type ResolvedTaskAttachment,
@@ -210,7 +211,8 @@ export class HarnessHttpServer {
       }
       respondJson(res, 200, { ok: true, value })
     } catch (error) {
-      const status = error instanceof HarnessHttpError ? error.status : 400
+      const status =
+        error instanceof HarnessHttpError ? error.status : isFolderRequiredError(error) ? 409 : 400
       this.audit(req, endpoint, 'valid', status, project.id)
       respondJson(res, status, {
         ok: false,
@@ -401,6 +403,11 @@ export class HarnessHttpServer {
       method === wanted &&
       segments.length === pattern.length &&
       pattern.every((part, index) => part === '*' || part === segments[index])
+
+    // Routes that work in the project's folder answer 409 for a project
+    // without one (FolderRequiredError); status, tasks and questions still work.
+    const folderPurpose = folderRoutePurpose(segments)
+    if (folderPurpose) requireProjectFolder(project, folderPurpose)
 
     // GET /harness/:projectId/help
     if (at('GET', 'help')) {
@@ -802,6 +809,14 @@ const HELP_ROUTES: HelpRoute[] = [
   }
 ]
 
+/** What a folder-dependent route does, for the 409 message; null for every other route. */
+function folderRoutePurpose(segments: string[]): string | null {
+  if (segments[0] === 'session' && segments[1] === 'start') return 'Starting an agent session'
+  if (segments[0] === 'files') return 'Checking out, locking or clearing files'
+  if (segments[0] === 'snapshot') return 'Taking a snapshot'
+  return null
+}
+
 function buildHelp(projectId: string): unknown {
   const lines = [
     `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
@@ -811,6 +826,8 @@ function buildHelp(projectId: string): unknown {
       (route) =>
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
+    '',
+    'Projects without a folder: a project can live only in Nexus, with no folder linked. Then POST /session/start, /files/* and /snapshot answer HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
     '',
     'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments), POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]

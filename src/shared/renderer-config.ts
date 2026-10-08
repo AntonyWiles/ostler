@@ -54,11 +54,21 @@ export function fromRendererConfigUpdate(updates: RendererConfigUpdate): NexusCo
   return { ...rest, ai: keepKey ? otherAi : { ...otherAi, apiKey: apiKey.trim() } }
 }
 
-/** What main applies from a renderer `updateProject`: never the id or a token. */
+/**
+ * What main applies from a renderer `updateProject`: never the id, a token or
+ * the folder (which changes only through `linkProjectFolder` and
+ * `unlinkProjectFolder`, where the agent-work rules are enforced).
+ */
 export function fromRendererProjectUpdate(updates: RendererProjectUpdate): Partial<WatchedProject> {
   const rest: Record<string, unknown> = { ...updates }
   for (const field of PROTECTED_PROJECT_FIELDS) delete rest[field]
   return rest as Partial<WatchedProject>
 }
 
-const PROTECTED_PROJECT_FIELDS = ['id', 'harnessToken', 'automationToken', 'hasAutomationToken']
+const PROTECTED_PROJECT_FIELDS = [
+  'id',
+  'path',
+  'harnessToken',
+  'automationToken',
+  'hasAutomationToken'
+]

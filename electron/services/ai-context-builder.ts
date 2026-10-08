@@ -5,6 +5,7 @@ import type {
   EventStats
 } from '@shared/nexus-api'
 import { buildNexusAiContextSystemPrompt } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 
 export interface AICommitContext {
   hash: string
@@ -16,7 +17,8 @@ export interface AICommitContext {
 
 export interface AIProjectContext {
   name: string
-  path: string
+  /** The linked folder, or null for a project with none. */
+  path: string | null
   currentBranch: string | null
   recentCommitCount: number
   recentFileChanges: number
@@ -73,7 +75,7 @@ export class AIContextBuilder {
 
       return {
         name: p.name,
-        path: p.path,
+        path: projectFolder(p),
         currentBranch: git?.currentBranch || null,
         recentCommitCount: git?.recentCommits.length || 0,
         recentFileChanges: uncommittedChanges,

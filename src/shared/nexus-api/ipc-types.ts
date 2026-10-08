@@ -127,10 +127,11 @@ import type {
 export const IPC_CHANNELS = {
   // Projects
   GET_PROJECTS: 'nexus:get-projects',
-  ADD_PROJECT: 'nexus:add-project',
   GET_NEW_PROJECT_DEFAULTS: 'nexus:get-new-project-defaults',
   CHECK_NEW_PROJECT_LOCATION: 'nexus:check-new-project-location',
   CREATE_PROJECT: 'nexus:create-project',
+  LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
+  UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
   REMOVE_PROJECT: 'nexus:remove-project',
   GET_PROJECT_REMOVAL_INVENTORY: 'nexus:get-project-removal-inventory',
   ARCHIVE_PROJECT_DATA: 'nexus:archive-project-data',
@@ -376,17 +377,27 @@ export const IPC_CHANNELS = {
 export interface NexusAPI {
   // --- Projects ---
   getProjects(): Promise<Result<RendererProject[]>>
-  addProject(path: string, name: string): Promise<Result<RendererProject>>
   getNewProjectDefaults(): Promise<Result<NewProjectDefaults>>
   checkNewProjectLocation(
     parentPath: string,
     folderName: string
   ): Promise<Result<NewProjectLocationCheck>>
-  /** Creates the folder, optionally scaffolds and `git init`s it, then registers it. */
+  /**
+   * Creates a project with no folder, an existing folder, or a new folder
+   * (which it creates and may scaffold and `git init`) (D4).
+   */
   createProject(request: NewProjectRequest): Promise<Result<NewProjectResult>>
+  /** Links a folder to a project without one; refused if agent history came from another folder. */
+  linkProjectFolder(id: string, path: string): Promise<Result<RendererProject>>
+  /** Unlinks the project's folder; refused while agent work is queued, open or in review. */
+  unlinkProjectFolder(id: string): Promise<Result<RendererProject>>
   removeProject(id: string): Promise<Result<ProjectRemoval>>
   getProjectRemovalInventory(id: string): Promise<Result<ProjectRemovalInventory>>
-  archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive>>
+  /**
+   * Writes the archive into the project's folder, or, for a project with no
+   * folder, where the human picks in a save dialog (null when they cancel).
+   */
+  archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive | null>>
   /** Irreversible: deletes every Nexus-held record and directory, then forgets the project. */
   purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
   updateProject(id: string, updates: RendererProjectUpdate): Promise<Result<RendererProject>>

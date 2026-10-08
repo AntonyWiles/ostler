@@ -4,6 +4,7 @@ import { EventEmitter } from 'events'
 import * as path from 'path'
 import * as fs from 'fs'
 import type { WatchEvent, WatcherStatus, FileChangeType, WatchedProject } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import { classifyFile, getExtension } from './file-classifier'
 
 /**
@@ -71,6 +72,9 @@ export class FileWatcherService extends EventEmitter {
     if (this.watchers.has(project.id)) {
       this.stopWatching(project.id)
     }
+    // A project with no folder has nothing to watch.
+    const folder = projectFolder(project)
+    if (folder === null) return
 
     const customIgnores = project.customIgnorePatterns || []
     const ignorePatterns = [
@@ -82,7 +86,7 @@ export class FileWatcherService extends EventEmitter {
       '**/node_modules/**'
     ]
     const ignored = (filePath: string) => {
-      const relativePath = path.relative(project.path, filePath).replace(/\\/g, '/')
+      const relativePath = path.relative(folder, filePath).replace(/\\/g, '/')
       if (!relativePath.startsWith('..') && !path.isAbsolute(relativePath)) {
         if (relativePath.split('/').some((segment) => segment.startsWith('.'))) return true
         return ignorePatterns.some((pattern) => matchesIgnorePattern(relativePath, pattern))
@@ -90,7 +94,7 @@ export class FileWatcherService extends EventEmitter {
       return false
     }
 
-    const watcher = watch(project.path, {
+    const watcher = watch(folder, {
       ignored,
       persistent: true,
       ignoreInitial: true,
@@ -111,7 +115,7 @@ export class FileWatcherService extends EventEmitter {
         return
       }
 
-      const relativePath = path.relative(project.path, filePath).replace(/\\/g, '/')
+      const relativePath = path.relative(folder, filePath).replace(/\\/g, '/')
       const extension = getExtension(relativePath)
       const category = classifyFile(relativePath)
 

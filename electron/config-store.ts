@@ -21,6 +21,7 @@ import {
 } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
+import { projectFolder } from '@shared/project-folder'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
 const PROJECT_COLORS = [
@@ -206,6 +207,12 @@ export class ConfigStore {
 
       // Backfill harness tokens for projects saved before the harness HTTP API existed
       for (const project of merged.projects) {
+        // Configs written before folders were optional always hold a string;
+        // an empty one means "no folder" (D4). No migration: a real path stays.
+        if (projectFolder(project) === null && project.path !== null) {
+          project.path = null
+          needsSave = true
+        }
         if (!project.harnessToken) {
           project.harnessToken = randomBytes(24).toString('hex')
           needsSave = true
@@ -373,37 +380,30 @@ export class ConfigStore {
   }
 
   /**
-   * Adds a new project to watch.
-   * @param projectPath The absolute path of the project.
-   * @param name The name of the project.
-   * @returns The created WatchedProject.
+   * Registers a project. `folder` is an already validated, resolved folder
+   * (`validateProjectFolder`), or null for a project that lives only in Nexus.
+   * Creating projects goes through `ProjectScaffoldService.createProject`,
+   * which owns the folder choices; this only records the result.
    */
-  public addProject(
-    projectPath: string,
-    name: string,
-    extras: Partial<Pick<WatchedProject, 'color' | 'notes' | 'tags'>> = {}
-  ): WatchedProject {
-    const resolvedPath = normalizeAndResolve(sanitizePath(projectPath))
-
-    if (!fs.existsSync(resolvedPath)) {
-      throw new Error(`Project path does not exist: ${resolvedPath}`)
-    }
-    if (!fs.statSync(resolvedPath).isDirectory()) {
-      throw new Error(`Project path is not a directory: ${resolvedPath}`)
-    }
-    this.assertNoWatchedOverlap(resolvedPath)
-
-    const color = extras.color || PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
+  public registerProject(details: {
+    name: string
+    folder: string | null
+    color?: string
+    notes?: string
+    tags?: string[]
+  }): WatchedProject {
+    const folder = details.folder === null ? null : this.validateProjectFolder(details.folder)
+    const color = details.color || PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
 
     const newProject: WatchedProject = {
       id: uuidv4(),
-      name,
-      path: resolvedPath,
+      name: details.name,
+      path: folder,
       color,
       enabled: true,
       customIgnorePatterns: [],
-      notes: extras.notes ?? '',
-      tags: extras.tags ?? [],
+      notes: details.notes ?? '',
+      tags: details.tags ?? [],
       addedAt: Date.now(),
       lastActivity: null,
       harnessToken: randomBytes(24).toString('hex'),
@@ -416,6 +416,40 @@ export class ConfigStore {
     return newProject
   }
 
+  /**
+   * Checks that `folderPath` can be a project's folder and returns it resolved:
+   * it exists, is a directory, and neither is, contains nor sits inside another
+   * project's folder. `forProjectId` is the project being linked, which may
+   * keep the folder it already has.
+   */
+  public validateProjectFolder(folderPath: string, forProjectId?: string): string {
+    if (typeof folderPath !== 'string' || folderPath.trim() === '') {
+      throw new Error('Choose a folder.')
+    }
+    const resolvedPath = normalizeAndResolve(sanitizePath(folderPath))
+    if (!fs.existsSync(resolvedPath)) {
+      throw new Error(`Project path does not exist: ${resolvedPath}`)
+    }
+    if (!fs.statSync(resolvedPath).isDirectory()) {
+      throw new Error(`Project path is not a directory: ${resolvedPath}`)
+    }
+    this.assertNoWatchedOverlap(resolvedPath, forProjectId)
+    return resolvedPath
+  }
+
+  /**
+   * Links (`folder` set, already validated) or unlinks (`null`) a project's
+   * folder. The rules about agent work live in `ProjectFolderService`.
+   */
+  public setProjectFolder(id: string, folder: string | null): WatchedProject {
+    const project = this.config.projects.find((p) => p.id === id)
+    if (!project) throw new Error(`Project with ID ${id} not found`)
+    project.path = folder
+    this.save()
+    this.projectsChanged(project.id)
+    return project
+  }
+
   /** The palette new projects draw their color from. */
   public getProjectColors(): string[] {
     return [...PROJECT_COLORS]
@@ -425,23 +459,26 @@ export class ConfigStore {
    * Throws when `resolvedPath` is, contains, or sits inside a watched project.
    * Exposed so a folder can be vetted before anything is created on disk.
    */
-  public assertNoWatchedOverlap(resolvedPath: string): void {
+  public assertNoWatchedOverlap(resolvedPath: string, exceptProjectId?: string): void {
     // Overlapping roots would give one directory two project IDs, two
     // watchers, and two independent harness state directories, with nothing
     // in the UI to tell the copies apart.
     for (const existing of this.config.projects) {
-      const existingPath = normalizeAndResolve(existing.path)
+      if (existing.id === exceptProjectId) continue
+      const existingFolder = projectFolder(existing)
+      if (existingFolder === null) continue
+      const existingPath = normalizeAndResolve(existingFolder)
       if (pathsEqual(existingPath, resolvedPath)) {
         throw new Error(`This folder is already being watched as "${existing.name}".`)
       }
       if (containsPath(existingPath, resolvedPath)) {
         throw new Error(
-          `This folder is inside "${existing.name}" (${existing.path}), which is already being watched. Remove that project first, or pick a folder outside it.`
+          `This folder is inside "${existing.name}" (${existingFolder}), which is already being watched. Remove that project first, or pick a folder outside it.`
         )
       }
       if (containsPath(resolvedPath, existingPath)) {
         throw new Error(
-          `This folder contains "${existing.name}" (${existing.path}), which is already being watched. Remove that project first, or pick a folder that does not contain it.`
+          `This folder contains "${existing.name}" (${existingFolder}), which is already being watched. Remove that project first, or pick a folder that does not contain it.`
         )
       }
     }

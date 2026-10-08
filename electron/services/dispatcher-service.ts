@@ -5,6 +5,7 @@ import type {
   PlanningWorkItem,
   WatchedProject
 } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import { reportHasBlockers } from './harness/report-rules'
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from './harness-service'
@@ -83,6 +84,10 @@ export class DispatcherService {
     } catch {
       return []
     }
+
+    // Agents work in a copy of the project's folder: with none linked there is
+    // nothing to queue or dispatch, and that is not an error.
+    if (projectFolder(project) === null) return []
 
     const config = this.configStore.getProjectAutoDispatchConfig(projectId)
     if (!config.enabled || config.maxConcurrentEmbeddedSessions <= 0) {

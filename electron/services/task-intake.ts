@@ -7,6 +7,7 @@ import type {
   WorkItemAttachment
 } from '@shared/nexus-api'
 import { doneWhenSection } from '@shared/agent-plan-briefing'
+import { requireProjectFolder } from '@shared/project-folder'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
@@ -30,6 +31,9 @@ export function queueWorkItemForHarness(
   const sourceItem = planning.getWorkItem(workItemId)
   if (sourceItem.projectId !== project.id)
     throw new Error('Planning work item belongs to another project')
+  // Agents work in a copy of the project's folder; without one there is
+  // nothing for queued work to run in.
+  requireProjectFolder(project, 'Queuing a task for an agent')
   if (sourceItem.deletedAt) throw new Error('This item is in the recycle bin; restore it first')
   if (sourceItem.archivedAt) throw new Error('This item is archived; restore it first')
   if (sourceItem.origin === 'ai-approved') {
@@ -74,6 +78,8 @@ export function queueNewTask(
   project: WatchedProject,
   input: { title: string; details?: string; priority?: PlanningPriority }
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
+  // Checked before the work item is created, so a refusal leaves nothing behind.
+  requireProjectFolder(project, 'Queuing a task for an agent')
   const item = planning.createWorkItem(
     project.id,
     {

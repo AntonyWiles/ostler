@@ -1,4 +1,5 @@
 import type { GitCommit, NexusConfig, WatchedProject } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 
 interface FileWatcherRuntime {
   startWatching(project: WatchedProject, ignorePatterns: string[], debounceMs: number): void
@@ -34,8 +35,12 @@ export interface ProjectRuntimeControllerDependencies {
 export class ProjectRuntimeController {
   constructor(private readonly dependencies: ProjectRuntimeControllerDependencies) {}
 
+  /**
+   * Starts the folder services (watcher, Git polling, harness monitoring) for
+   * an enabled project. A project with no folder has none to start (D4).
+   */
   start(project: WatchedProject): void {
-    if (!project.enabled) return
+    if (!isMonitored(project)) return
     const config = this.dependencies.getConfig()
     this.startWatcher(project, config)
     this.startGit(project, config)
@@ -56,14 +61,14 @@ export class ProjectRuntimeController {
     if (JSON.stringify(previous.watcher) !== JSON.stringify(current.watcher)) {
       for (const project of projects) {
         this.dependencies.fileWatcher.stopWatching(project.id)
-        if (project.enabled) this.startWatcher(project, current)
+        if (isMonitored(project)) this.startWatcher(project, current)
       }
     }
 
     if (JSON.stringify(previous.git) !== JSON.stringify(current.git)) {
       for (const project of projects) {
         this.dependencies.gitReader.stopMonitoring(project.id)
-        if (project.enabled) this.startGit(project, current)
+        if (isMonitored(project)) this.startGit(project, current)
       }
     }
 
@@ -71,7 +76,7 @@ export class ProjectRuntimeController {
       for (const project of projects) {
         this.dependencies.harnessService.stopMonitoring(project.id)
         this.dependencies.clearTrackedHarnessSessions(project.id)
-        if (current.harness.enabled && project.enabled) {
+        if (current.harness.enabled && isMonitored(project)) {
           this.dependencies.startHarnessMonitoring(project)
         }
       }
@@ -97,4 +102,9 @@ export class ProjectRuntimeController {
         this.dependencies.logError(`Git monitoring error for ${project.name}:`, error)
       )
   }
+}
+
+/** Enabled and with a folder: the projects whose folder services run. */
+function isMonitored(project: WatchedProject): boolean {
+  return project.enabled && projectFolder(project) !== null
 }

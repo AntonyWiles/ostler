@@ -1,4 +1,5 @@
 import simpleGit from 'simple-git'
+import { requireProjectFolder } from '@shared/project-folder'
 import type { ProjectDriftNode, ProjectDriftOverview, WatchedProject } from '@shared/nexus-api'
 import type { HarnessContext } from './context'
 import {
@@ -116,7 +117,9 @@ export async function getProjectDriftOverview(
         humanRelationship = 'unavailable'
       }
     }
-    const workingTree = await workingTreeStatusFor(project.path)
+    const workingTree = await workingTreeStatusFor(
+      requireProjectFolder(project, 'Comparing with your checkout')
+    )
     nodes.push({
       id: 'human',
       kind: 'human',

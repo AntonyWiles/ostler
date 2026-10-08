@@ -287,8 +287,8 @@ describe('harness-http-server.ts', () => {
   })
 
   it('turns a direct task-complete call into a session review instead of orphaning its workspace', async () => {
-    fs.writeFileSync(path.join(project.path, 'README.md'), '# HTTP test\n')
-    const git = simpleGit(project.path)
+    fs.writeFileSync(path.join(project.path!, 'README.md'), '# HTTP test\n')
+    const git = simpleGit(project.path!)
     await git.init()
     await git.addConfig('user.email', 'test@example.com')
     await git.addConfig('user.name', 'Test')
@@ -341,9 +341,9 @@ describe('harness-http-server.ts', () => {
   })
 
   it('hands a fresh agent session a real, isolated worktree over HTTP when the project is a Git repo', async () => {
-    fs.mkdirSync(path.join(project.path, 'src'), { recursive: true })
-    fs.writeFileSync(path.join(project.path, 'src', 'app.ts'), 'original\n')
-    const git = simpleGit(project.path)
+    fs.mkdirSync(path.join(project.path!, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(project.path!, 'src', 'app.ts'), 'original\n')
+    const git = simpleGit(project.path!)
     await git.init()
     await git.addConfig('user.email', 'test@example.com')
     await git.addConfig('user.name', 'Test')
@@ -370,7 +370,7 @@ describe('harness-http-server.ts', () => {
     fs.writeFileSync(path.join(workspace!.worktreePath, 'src', 'app.ts'), 'edited by agent\n')
 
     // The real project working tree the human sees is untouched.
-    expect(fs.readFileSync(path.join(project.path, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+    expect(fs.readFileSync(path.join(project.path!, 'src', 'app.ts'), 'utf8')).toBe('original\n')
   })
 
   describe('agent-reported blockers', () => {

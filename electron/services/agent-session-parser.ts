@@ -1,4 +1,5 @@
 import type { WatchedProject } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import {
   basenameAny,
   cleanText,
@@ -40,7 +41,12 @@ export function matchAgentProject(
   projectName: string,
   projects: WatchedProject[]
 ): AgentProjectMatch {
-  const match = projectMatch({ directory: projectDirectory, projectName }, projects)
+  // Agent sessions run in a folder, so only projects with one can match.
+  const withFolders = projects.flatMap((project) => {
+    const folder = projectFolder(project)
+    return folder === null ? [] : [{ id: project.id, name: project.name, path: folder }]
+  })
+  const match = projectMatch({ directory: projectDirectory, projectName }, withFolders)
   return match.status === 'unresolved' ? { status: 'unmatched' } : match
 }
 

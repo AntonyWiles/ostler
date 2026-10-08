@@ -35,7 +35,7 @@ describe('automation-http-server.ts planning routes', () => {
       harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
-    fs.mkdirSync(project.path, { recursive: true })
+    fs.mkdirSync(project.path!, { recursive: true })
     planning = new PlanningService(await createMigratedDatabase(root), () => [
       project.id,
       'other-project'
@@ -439,7 +439,7 @@ describe('automation-http-server.ts task queue routes', () => {
       harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
-    fs.mkdirSync(project.path, { recursive: true })
+    fs.mkdirSync(project.path!, { recursive: true })
     database = new EventDatabase(await createMigratedDatabase(root))
     harness = new HarnessService(path.join(root, 'harness'), database)
     planning = new PlanningService(await createMigratedDatabase(root, 'planning.db'), () => [
@@ -584,11 +584,11 @@ describe('automation-http-server.ts task queue routes', () => {
   }
 
   it('reports merged agent work missing from the checkout and exports it as a branch only', async () => {
-    const human = simpleGit(project.path)
+    const human = simpleGit(project.path!)
     await human.init()
     await human.addConfig('user.email', 'human@example.com')
     await human.addConfig('user.name', 'Human')
-    fs.writeFileSync(path.join(project.path, 'app.txt'), 'original\n')
+    fs.writeFileSync(path.join(project.path!, 'app.txt'), 'original\n')
     await human.add('.')
     await human.commit('initial')
     const session = await harness.startSession(project, 'Agent', '')
@@ -613,7 +613,7 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(branch).toMatch(/^nexus[/]export[/]/)
     expect((await human.branch()).all).toContain(branch)
     // A branch only: the checkout's files and branch are untouched.
-    expect(fs.readFileSync(path.join(project.path, 'app.txt'), 'utf8').trim()).toBe('original')
+    expect(fs.readFileSync(path.join(project.path!, 'app.txt'), 'utf8').trim()).toBe('original')
     expect((await human.branch()).current).toBe(status.humanBranch)
 
     // Merging into the checked-out branch is not offered to automation.

@@ -8,6 +8,7 @@ import type {
   ProjectRemovalPurge,
   WatchedProject
 } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { AI_STORAGE_DIRECTORIES } from './ai-storage-service'
@@ -91,9 +92,13 @@ export class ProjectRemovalService {
     private readonly isSessionRunning: (sessionId: string) => boolean = () => false
   ) {}
 
-  /** Directory an archive is written into, inside the project's own folder. */
-  private archiveRoot(project: WatchedProject): string {
-    return path.join(project.path, '.nexus-archive')
+  /**
+   * Directory an archive is written into, inside the project's own folder, or
+   * null for a project with no folder: the human then picks one.
+   */
+  private archiveRoot(project: WatchedProject): string | null {
+    const folder = projectFolder(project)
+    return folder === null ? null : path.join(folder, '.nexus-archive')
   }
 
   /** Every AI storage directory this project can have; one list, shared with AIStorageService. */
@@ -183,7 +188,7 @@ export class ProjectRemovalService {
     return {
       projectId: project.id,
       projectName: project.name,
-      projectPath: project.path,
+      projectPath: projectFolder(project),
       rowCounts,
       totalRows: rowCounts.reduce((sum, entry) => sum + entry.rows, 0),
       harnessDir: fs.existsSync(harnessDir) ? harnessDir : null,
@@ -207,11 +212,19 @@ export class ProjectRemovalService {
    * Writes the project's Nexus-held records into its own folder as JSON, plus
    * a README saying what each file is. Inside the project rather than beside
    * it: the whole point is that the data ends up somewhere the person will
-   * still be able to find once Nexus has forgotten the project exists.
+   * still be able to find once Nexus has forgotten the project exists. A
+   * project with no folder writes to `chosenRoot`, which main asks for.
    */
-  async writeArchive(project: WatchedProject): Promise<ProjectRemovalArchive> {
+  async writeArchive(
+    project: WatchedProject,
+    chosenRoot: string | null = null
+  ): Promise<ProjectRemovalArchive> {
+    const root = chosenRoot ?? this.archiveRoot(project)
+    if (root === null) {
+      throw new Error('Choose a folder for the archive: this project has no folder of its own.')
+    }
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-    const archivePath = path.join(this.archiveRoot(project), stamp)
+    const archivePath = path.join(root, stamp)
     fs.mkdirSync(archivePath, { recursive: true })
 
     const db = this.openDatabase()

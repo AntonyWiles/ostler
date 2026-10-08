@@ -20,11 +20,12 @@ function subscribe<T>(channel: string, callback: (data: T) => void): () => void 
 const api: NexusAPI = {
   // --- Projects ---
   getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
-  addProject: (path, name) => ipcRenderer.invoke(IPC_CHANNELS.ADD_PROJECT, path, name),
   getNewProjectDefaults: () => ipcRenderer.invoke(IPC_CHANNELS.GET_NEW_PROJECT_DEFAULTS),
   checkNewProjectLocation: (parentPath, folderName) =>
     ipcRenderer.invoke(IPC_CHANNELS.CHECK_NEW_PROJECT_LOCATION, parentPath, folderName),
   createProject: (request) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PROJECT, request),
+  linkProjectFolder: (id, path) => ipcRenderer.invoke(IPC_CHANNELS.LINK_PROJECT_FOLDER, id, path),
+  unlinkProjectFolder: (id) => ipcRenderer.invoke(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, id),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
   getProjectRemovalInventory: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, id),

@@ -81,7 +81,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   })
 
   it('ignores projects sent through UPDATE_CONFIG, so tokens cannot be wiped', async () => {
-    const project = store.addProject(tempDir, 'Scratch')
+    const project = store.registerProject({ folder: tempDir, name: 'Scratch' })
     const result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
       projects: [],
       ui: { theme: 'light' }

@@ -58,7 +58,7 @@ describe('dispatcher-service.ts', () => {
     const dbPath = await createMigratedDatabase(tempDir)
     database = new EventDatabase(dbPath)
     configStore = new ConfigStore(path.join(tempDir, 'config.json'))
-    project = configStore.addProject(projectDir, 'Test project')
+    project = configStore.registerProject({ folder: projectDir, name: 'Test project' })
 
     harnessService = new HarnessService(path.join(tempDir, 'data'), database)
     planningService = new PlanningService(dbPath, () => configStore.getProjects().map((p) => p.id))

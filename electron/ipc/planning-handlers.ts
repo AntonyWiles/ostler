@@ -1,6 +1,7 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { IPC_CHANNELS } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
 import type {
   AIDraftSource,
   AINextTaskApproval,
@@ -158,7 +159,7 @@ export function registerPlanningHandlers({
     const harness = harnessService.getState(getProject(milestone.projectId))
     const git = await gitReader.getState(
       milestone.projectId,
-      getProject(milestone.projectId).path,
+      projectFolder(getProject(milestone.projectId)),
       configStore.get().git.maxCommitsToFetch
     )
     const metrics = new Map(

@@ -425,6 +425,15 @@ export class HarnessService {
    * are only deleted by an explicit merge or discard. Returns the branch names
    * left behind so callers can tell the user where that work went.
    */
+  /** Whether the project has agent history, and the folder it was made from (P3.1). */
+  agentHistory(projectId: string): { exists: boolean; folder: string | null } {
+    return gitWorktree.readAgentHistory(this.ctx, projectId)
+  }
+
+  rememberAgentHistoryFolder(project: WatchedProject): void {
+    gitWorktree.rememberAgentHistoryFolder(this.ctx, project)
+  }
+
   async releaseProjectWorktrees(project: WatchedProject): Promise<string[]> {
     return gitWorktree.releaseProjectWorktrees(this.ctx, project)
   }
