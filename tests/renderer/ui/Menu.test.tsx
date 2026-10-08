@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Menu, type MenuEntry } from '@renderer/ui'
+import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
+
+afterEach(() => __resetDismissableStackForTests())
+
+function setup() {
+  const edit = vi.fn()
+  const duplicate = vi.fn()
+  const remove = vi.fn()
+  const items: MenuEntry[] = [
+    { label: 'Edit', onSelect: edit, shortcut: 'E' },
+    { label: 'Duplicate', onSelect: duplicate },
+    { label: 'Disabled thing', onSelect: vi.fn(), disabled: true },
+    { type: 'separator' },
+    {
+      type: 'group',
+      label: 'Danger',
+      items: [{ label: 'Delete', onSelect: remove, tone: 'danger' }]
+    }
+  ]
+  render(<Menu label="Task actions" items={items} />)
+  const trigger = screen.getByRole('button', { name: 'Task actions' })
+  return { trigger, edit, duplicate, remove }
+}
+
+const focusedName = () => document.activeElement?.textContent ?? ''
+
+describe('Menu', () => {
+  it('opens a named menu from its trigger, which reports it', () => {
+    const { trigger } = setup()
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    expect(screen.getByRole('menu', { name: 'Task actions' })).toBeInTheDocument()
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('menuitem')).toHaveLength(4)
+    expect(screen.getByRole('separator')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Danger' })).toBeInTheDocument()
+  })
+
+  it('moves with the arrow keys, Home and End, skipping disabled items', () => {
+    const { trigger } = setup()
+    fireEvent.click(trigger)
+    const menu = screen.getByRole('menu')
+    expect(focusedName()).toMatch(/^Edit/)
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(focusedName()).toBe('Duplicate')
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(focusedName()).toBe('Delete')
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(focusedName()).toMatch(/^Edit/)
+    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    expect(focusedName()).toBe('Delete')
+    fireEvent.keyDown(menu, { key: 'Home' })
+    expect(focusedName()).toMatch(/^Edit/)
+    fireEvent.keyDown(menu, { key: 'End' })
+    expect(focusedName()).toBe('Delete')
+  })
+
+  it('jumps by typeahead', () => {
+    const { trigger } = setup()
+    fireEvent.click(trigger)
+    const menu = screen.getByRole('menu')
+    fireEvent.keyDown(menu, { key: 'd' })
+    expect(focusedName()).toBe('Duplicate')
+    // The same letter again cycles to the next match, skipping the disabled one.
+    fireEvent.keyDown(menu, { key: 'd' })
+    expect(focusedName()).toBe('Delete')
+  })
+
+  it('runs an item with Enter or Space and closes', () => {
+    const { trigger, duplicate, edit } = setup()
+    fireEvent.click(trigger)
+    const menu = screen.getByRole('menu')
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.keyDown(menu, { key: 'Enter' })
+    expect(duplicate).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    fireEvent.click(trigger)
+    fireEvent.keyDown(screen.getByRole('menu'), { key: ' ' })
+    expect(edit).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not run a disabled item', () => {
+    const { trigger } = setup()
+    fireEvent.click(trigger)
+    const disabled = screen.getByRole('menuitem', { name: 'Disabled thing' })
+    expect(disabled).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(disabled)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  it('closes on Escape and returns focus to the trigger', () => {
+    const { trigger } = setup()
+    trigger.focus()
+    fireEvent.click(trigger)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('opens on ArrowUp at the last item', () => {
+    const { trigger } = setup()
+    fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+    expect(focusedName()).toBe('Delete')
+  })
+})

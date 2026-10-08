@@ -140,9 +140,11 @@ export function MenuList({
       const text =
         now - typed.current.at > TYPEAHEAD_RESET_MS ? event.key : typed.current.text + event.key
       typed.current = { text, at: now }
+      // The same letter pressed again cycles through the items it starts.
+      const query = /^(.)\1+$/i.test(text) ? text[0] : text
       focusItem(
         typeaheadIndex(
-          text,
+          query,
           active,
           items.map((item) => item.label),
           disabled

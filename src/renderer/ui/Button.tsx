@@ -88,14 +88,18 @@ export function Button({
           <Spinner size="sm" />
         </span>
       )}
-      {explained && <VisuallyHidden id={reasonId}>{disabledReason}</VisuallyHidden>}
     </button>
   )
 
+  // The reason sits beside the button, not inside it, so it describes the
+  // button without becoming part of its name.
   return explained ? (
-    <Tooltip content={disabledReason} describe={false}>
-      {button}
-    </Tooltip>
+    <>
+      <Tooltip content={disabledReason} describe={false}>
+        {button}
+      </Tooltip>
+      <VisuallyHidden id={reasonId}>{disabledReason}</VisuallyHidden>
+    </>
   ) : (
     button
   )
