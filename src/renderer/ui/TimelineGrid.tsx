@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -395,7 +396,13 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
 
   return (
     <div className={cx('ui-timeline', className)} role="group" aria-label={label} data-zoom={zoom}>
-      <div ref={scrollRef} className="ui-timeline__scroll" onDragOver={onDragOver} onDrop={onDrop}>
+      <div
+        ref={scrollRef}
+        className="ui-timeline__scroll"
+        style={{ '--timeline-label-width': `${labelWidth}px` } as CSSProperties}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+      >
         <div
           className="ui-timeline__canvas"
           style={{ width: labelWidth + width, height: HEADER_HEIGHT + bodyHeight }}
@@ -420,7 +427,9 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                         width: tick.days * unit
                       }}
                     >
-                      {tick.days * unit >= 16 ? tick.label : null}
+                      {tick.days * unit >= 16 ? (
+                        <span className="ui-timeline__tick-text">{tick.label}</span>
+                      ) : null}
                     </span>
                   ))}
                 </div>
@@ -477,8 +486,9 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                     viewBox="0 0 8 8"
                     refX={8}
                     refY={4}
-                    markerWidth={8}
-                    markerHeight={8}
+                    markerWidth={7}
+                    markerHeight={7}
+                    markerUnits="userSpaceOnUse"
                     orient="auto"
                   >
                     <path d="M 0 0 L 8 4 L 0 8 z" />

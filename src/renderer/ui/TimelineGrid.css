@@ -75,8 +75,13 @@
   line-height: var(--control-height-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
+  /* clip, not hidden: a hidden overflow would trap the sticky month name. */
+  overflow: clip;
+}
+
+.ui-timeline__tier--major .ui-timeline__tick-text {
+  position: sticky;
+  left: calc(var(--timeline-label-width) + var(--space-100));
 }
 
 .ui-timeline__tier--major .ui-timeline__tick {

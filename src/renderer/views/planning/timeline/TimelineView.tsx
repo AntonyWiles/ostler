@@ -66,9 +66,9 @@ const ZOOMS = [
 ] as const
 
 const GROUPINGS = [
-  { value: 'milestone', label: 'Milestone' },
-  { value: 'assignee', label: 'Assignee' },
-  { value: 'none', label: 'None' }
+  { value: 'milestone', label: 'Group by milestone' },
+  { value: 'assignee', label: 'Group by assignee' },
+  { value: 'none', label: 'No grouping' }
 ]
 
 function longDate(date: string): string {
@@ -430,7 +430,7 @@ export function TimelineView({
     {
       id: 'title',
       header: 'Title',
-      width: 260,
+      width: 220,
       cell: (item) => item.title
     },
     {
@@ -473,7 +473,7 @@ export function TimelineView({
     {
       id: 'conflicts',
       header: 'Conflicts',
-      width: 280,
+      width: 320,
       cell: (item) => conflictWords(item).join('; ') || '—'
     }
   ]
@@ -533,6 +533,7 @@ export function TimelineView({
       />
       <Select
         label="Group by"
+        hideLabel
         size="sm"
         className="timeline-view__group-by"
         options={GROUPINGS}
