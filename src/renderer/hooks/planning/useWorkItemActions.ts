@@ -48,6 +48,16 @@ export function useWorkItemActions(
     setWorkItems((current) =>
       current.map((candidate) => (candidate.id === updated.id ? updated : candidate))
     )
+  /**
+   * A status move updates the item, and the database lists the most recently
+   * updated first: putting it at the front keeps the Board in the order the
+   * next load shows, which is where the drop line said it would land.
+   */
+  const replaceAtFront = (updated: PlanningWorkItem) =>
+    setWorkItems((current) => [
+      updated,
+      ...current.filter((candidate) => candidate.id !== updated.id)
+    ])
   const patchItem = (itemId: string, patch: Partial<PlanningWorkItem>) =>
     setWorkItems((current) =>
       current.map((candidate) => (candidate.id === itemId ? { ...candidate, ...patch } : candidate))
@@ -192,7 +202,7 @@ export function useWorkItemActions(
         patchItem(item.id, { status })
         const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
         assertResult(result)
-        replaceItem(result.value)
+        replaceAtFront(result.value)
       },
       { subject: item.id, onFailure: () => patchItem(item.id, { status: previous }) }
     )
@@ -319,6 +329,51 @@ export function useWorkItemActions(
     })
   }
 
+  /**
+   * The bulk bar's "Move to recycle bin": every selected task the single
+   * delete would allow, with one undo for all of them. Tasks the rule keeps
+   * (agent work in flight) are left where they are and named.
+   */
+  const deleteWorkItems = async (items: PlanningWorkItem[]) => {
+    const allowed = items.filter((item) => deletionBlocker(item) === null)
+    const kept = items.filter((item) => deletionBlocker(item) !== null)
+    if (allowed.length === 0) {
+      if (kept.length > 0) setError(deletionBlocker(kept[0]))
+      return
+    }
+    await runBusy("Couldn't delete the selected tasks. Try again.", async () => {
+      const deleted: PlanningWorkItem[] = []
+      const failed: string[] = []
+      for (const item of allowed) {
+        const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+        if (result.ok) {
+          deleted.push(item)
+          removeFromBoard(item)
+        } else failed.push(`${item.title}: ${result.error}`)
+      }
+      const notes = [
+        ...(kept.length > 0
+          ? [`Not deleted while agent work is open: ${kept.map((item) => item.title).join(', ')}`]
+          : []),
+        ...failed
+      ]
+      if (notes.length > 0) setError(notes.join('; '))
+      if (deleted.length === 0) return
+      toastUndo(
+        deleted.length === 1
+          ? `Moved "${deleted[0].title}" to the recycle bin`
+          : `Moved ${deleted.length} tasks to the recycle bin`,
+        async () => {
+          for (const item of deleted) {
+            await putBack("Couldn't restore task. Try again.", () =>
+              window.nexusAPI.restorePlanningWorkItem(item.id)
+            )
+          }
+        }
+      )
+    })
+  }
+
   /** Same gate as delete: finished work only. The item leaves the Board for the archive. */
   const archiveWorkItem = async (item: PlanningWorkItem) => {
     const blocker = deletionBlocker(item)
@@ -352,6 +407,7 @@ export function useWorkItemActions(
     bulkUpdateWorkItems,
     createSubtask,
     deleteWorkItem,
+    deleteWorkItems,
     archiveWorkItem,
     assignWorkItemMilestone,
     internal: { moveLinkedWorkItem, moveWorkItemToMilestone }

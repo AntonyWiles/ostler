@@ -1,0 +1,135 @@
+import type { PlanningWorkItem } from '@shared/nexus-api'
+import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import type { MenuEntry, MenuItem } from '../../ui'
+import { STATUS_ICONS } from '../../ui'
+import {
+  Archive,
+  Bot,
+  Copy,
+  Eye,
+  Flag,
+  PanelRightOpen,
+  Play,
+  Sparkles,
+  Trash2
+} from '../../ui/icons'
+
+/**
+ * A task's actions, for its card's right-click menu and its More menu: one
+ * list, so both offer the same things. Agent and AI items appear only while
+ * their feature is on (D10, D11). The rules about what may move, queue or be
+ * deleted stay where they live (the workspace); this only offers them.
+ */
+export function taskMenuItems(
+  item: PlanningWorkItem,
+  ws: PlanningWorkspace,
+  features: { agents: boolean; ai: boolean }
+): MenuEntry[] {
+  const deletionBlocker = ws.deletionBlocker(item)
+  const current = ws.projectedStatus(item)
+  const linked = item.linkedHarnessTaskId !== null
+
+  const agentItems: MenuItem[] = []
+  if (features.agents) {
+    if (item.status === 'ready' && !linked) {
+      agentItems.push({
+        label: 'Queue for agent',
+        icon: Bot,
+        disabled: ws.busy,
+        hint: ws.dependenciesComplete(item)
+          ? 'Add this task to the agent queue'
+          : 'It waits in the queue and starts on its own once its dependencies are done',
+        onSelect: () => void ws.queueWorkItem(item)
+      })
+    }
+    const position = ws.queuePositionOf(item)
+    if (position === 0) {
+      agentItems.push({
+        label: 'Run now',
+        icon: Play,
+        disabled: !ws.canStartAgent(item),
+        hint: ws.workspaceSlotsFull
+          ? 'All agent workspaces are in use. Review or discard one first.'
+          : 'Run this task now with the built-in agent',
+        onSelect: () => void ws.startWorkItemAgent(item)
+      })
+    }
+    if (position >= 0) {
+      agentItems.push({
+        label: 'Copy agent prompt',
+        icon: Copy,
+        hint: 'Copy what a connected agent needs to take this task',
+        onSelect: () => void ws.copyAgentHandoff(item)
+      })
+    }
+    const session = ws.sessionForWorkItem(item)
+    if (session) {
+      agentItems.push({
+        label: 'Watch agent run',
+        icon: Eye,
+        hint: 'Every message, tool call and command the agent runs',
+        onSelect: () => ws.setTranscriptSessionId(session.id)
+      })
+    }
+  }
+
+  return [
+    { label: 'Open', icon: PanelRightOpen, onSelect: () => ws.openWorkItem(item) },
+    ...(features.ai
+      ? [
+          {
+            label: 'Edit with AI',
+            icon: Sparkles,
+            onSelect: () => void ws.improveSpecificWorkItem(item)
+          }
+        ]
+      : []),
+    {
+      type: 'group',
+      label: 'Move to',
+      items: COLUMNS.map((column) => ({
+        label: column.label,
+        icon: STATUS_ICONS[column.status],
+        disabled: ws.busy || linked || current === column.status,
+        hint: linked ? 'Queued for an agent: drag it to Blocked to hold it' : undefined,
+        onSelect: () => void ws.moveWorkItem(item, column.status)
+      }))
+    },
+    {
+      type: 'group',
+      label: 'Milestone',
+      items: [
+        {
+          label: 'No milestone',
+          icon: Flag,
+          disabled: ws.busy || item.milestoneId === null,
+          onSelect: () => void ws.assignWorkItemMilestone(item, null)
+        },
+        ...ws.milestones.map((milestone) => ({
+          label: milestone.name,
+          icon: Flag,
+          disabled: ws.busy || item.milestoneId === milestone.id,
+          onSelect: () => void ws.assignWorkItemMilestone(item, milestone.id)
+        }))
+      ]
+    },
+    ...(agentItems.length > 0 ? [{ type: 'separator' as const }, ...agentItems] : []),
+    { type: 'separator' },
+    {
+      label: 'Archive',
+      icon: Archive,
+      disabled: ws.busy || deletionBlocker !== null,
+      hint:
+        deletionBlocker?.replace('deleted', 'archived') ?? 'Move this task to the project archive',
+      onSelect: () => void ws.archiveWorkItem(item)
+    },
+    {
+      label: 'Move to recycle bin',
+      icon: Trash2,
+      tone: 'danger',
+      disabled: ws.busy || deletionBlocker !== null,
+      hint: deletionBlocker ?? 'Restorable for 30 days',
+      onSelect: () => void ws.deleteWorkItem(item)
+    }
+  ]
+}

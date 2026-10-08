@@ -1,0 +1,146 @@
+import { useState } from 'react'
+import type { PlanningWorkItem, TaskStatusReviewItem } from '@shared/nexus-api'
+import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { assertResult } from '../../utils/unwrap-result'
+import { useFeatures } from '../../navigation/features'
+import { Badge, Button, InlineAlert, type BadgeTone } from '../../ui'
+import { Sparkles } from '../../ui/icons'
+import { TaskReviewPanel } from './TaskReviewPanel'
+import { TaskDrawerSection } from './TaskDrawerSection'
+
+const VERIFICATION: Record<string, { label: string; tone: BadgeTone }> = {
+  unverified: { label: 'Not checked yet', tone: 'neutral' },
+  pending: { label: 'Waiting for a check', tone: 'info' },
+  passed: { label: 'Passed', tone: 'success' },
+  failed: { label: 'Failed', tone: 'danger' },
+  'needs-rework': { label: 'Needs rework', tone: 'warning' }
+}
+
+/**
+ * Whether the agent's work on this task was checked, its review history, and
+ * (with AI) a second opinion on the evidence. Shown while agents are on.
+ */
+export function TaskVerificationSection({
+  ws,
+  item
+}: {
+  ws: PlanningWorkspace
+  item: PlanningWorkItem
+}) {
+  const features = useFeatures()
+  const [busy, setBusy] = useState(false)
+  const [finding, setFinding] = useState<TaskStatusReviewItem | null>(null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const status = VERIFICATION[item.verificationStatus] ?? {
+    label: item.verificationStatus,
+    tone: 'neutral' as const
+  }
+
+  const runReview = async () => {
+    setBusy(true)
+    setReviewError(null)
+    try {
+      const result = await window.nexusAPI.reviewTaskStatus(item.projectId, [item.id])
+      assertResult(result)
+      setFinding(result.value.items[0] ?? null)
+    } catch (error) {
+      setReviewError(
+        error instanceof Error ? error.message : "Couldn't review this task. Try again."
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const accept = async () => {
+    if (!finding) return
+    setBusy(true)
+    setReviewError(null)
+    try {
+      const result = await window.nexusAPI.acceptTaskStatusReview(
+        item.id,
+        finding.recommendedVerification,
+        finding.evidenceAssessment
+      )
+      assertResult(result)
+      setFinding(null)
+      await ws.loadPlanning()
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "Couldn't accept finding. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <TaskDrawerSection
+      title="Verification"
+      collapsible
+      defaultOpen={item.verificationStatus !== 'unverified'}
+      actions={<Badge tone={status.tone}>{status.label}</Badge>}
+    >
+      {item.verificationNotes && <p className="task-drawer__text">{item.verificationNotes}</p>}
+      <div className="task-drawer__row-actions">
+        <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)}>
+          Review history…
+        </Button>
+        {features.ai && (
+          <Button
+            size="sm"
+            variant="ai"
+            icon={Sparkles}
+            loading={busy}
+            onClick={() => void runReview()}
+          >
+            {busy ? 'Checking…' : 'Check with AI'}
+          </Button>
+        )}
+      </div>
+      {reviewError && <InlineAlert tone="danger">{reviewError}</InlineAlert>}
+      {finding && (
+        <div className="task-drawer__panel">
+          <p className="task-drawer__text">{finding.evidenceAssessment}</p>
+          {finding.concerns.length > 0 && (
+            <ul className="task-drawer__bullets">
+              {finding.concerns.map((concern) => (
+                <li key={concern}>{concern}</li>
+              ))}
+            </ul>
+          )}
+          <p className="task-drawer__muted">
+            Suggests{' '}
+            <strong>
+              {VERIFICATION[finding.recommendedVerification]?.label ??
+                finding.recommendedVerification}
+            </strong>{' '}
+            with {finding.confidence} confidence.
+          </p>
+          <div className="task-drawer__row-actions">
+            <Button size="sm" variant="ghost" onClick={() => setFinding(null)}>
+              Dismiss
+            </Button>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void accept()}>
+              Accept this finding
+            </Button>
+          </div>
+        </div>
+      )}
+      {historyOpen && (
+        <TaskReviewPanel
+          task={item}
+          planningWorkItems={ws.workItems}
+          onClose={() => setHistoryOpen(false)}
+          onWorkItemCreated={() => void ws.loadPlanning()}
+          onOpenWorkItem={(workItemId) => {
+            const target = ws.workItems.find((candidate) => candidate.id === workItemId)
+            if (target) {
+              setHistoryOpen(false)
+              ws.openWorkItem(target)
+            }
+          }}
+        />
+      )}
+    </TaskDrawerSection>
+  )
+}

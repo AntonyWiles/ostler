@@ -17,7 +17,7 @@ import type { WorkItemActions } from './useWorkItemActions'
 
 /**
  * Everything the Board does with the pointer and its toolbar: drag and drop,
- * the card menu, filters, grouping, sorting, lane collapse, saved presets and
+ * filters, grouping, sorting, lane collapse, saved presets and
  * WIP limits, and the filtered, sorted columns that result. Depends on the
  * runner, records, selectors and work item actions (a drop is a move).
  */
@@ -48,11 +48,6 @@ export function useBoardInteraction(
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
   } | null>(null)
-  const [workItemMenu, setWorkItemMenu] = useState<{
-    itemId: string
-    x: number
-    y: number
-  } | null>(null)
   const boardFilter = useSearchFilter({ priority: 'all', milestoneId: 'all', goalId: 'all' })
   const boardQuery = boardFilter.query
   const setBoardQuery = boardFilter.setQuery
@@ -68,22 +63,6 @@ export function useBoardInteraction(
   useEffect(() => {
     if (!projectId) setSelectedBoardPresetId('')
   }, [projectId])
-
-  useEffect(() => {
-    if (!workItemMenu) return
-    const close = () => setWorkItemMenu(null)
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    window.addEventListener('click', close)
-    window.addEventListener('blur', close)
-    window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      window.removeEventListener('click', close)
-      window.removeEventListener('blur', close)
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [workItemMenu])
 
   const toggleLaneCollapsed = (laneId: string) =>
     setCollapsedLaneIds((current) =>
@@ -239,8 +218,6 @@ export function useBoardInteraction(
     setPendingMilestoneMove,
     confirmMilestoneMove,
     cancelMilestoneMove,
-    workItemMenu,
-    setWorkItemMenu,
     boardGroupBy,
     setBoardGroupBy,
     boardSortBy,

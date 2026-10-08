@@ -1,0 +1,193 @@
+/* A task on the Board: design-system.md, "Task card". */
+
+.task-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding: var(--space-300);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+[data-density='compact'] .task-card {
+  padding: var(--space-200);
+  gap: var(--space-100);
+}
+
+.task-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.task-card[draggable='true'] {
+  cursor: grab;
+}
+
+.task-card.is-selected {
+  background: var(--color-surface-selected);
+  border-color: var(--color-accent);
+}
+
+/* The board's keyboard cursor (useBoardKeyboardNav), drawn like focus. */
+.task-card.is-cursor {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.task-card.is-dragging {
+  opacity: 0.5;
+}
+
+.task-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-200);
+}
+
+.task-card__title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+/* Hover and focus actions: present for the keyboard, shown on demand. */
+.task-card__select,
+.task-card__actions {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.task-card__select {
+  /* Line the box up with the title's first line. */
+  min-height: calc(var(--text-body) * 1.5);
+}
+
+.task-card__actions {
+  display: flex;
+  gap: var(--space-050);
+  margin: calc(-1 * var(--space-100)) calc(-1 * var(--space-100)) 0 0;
+}
+
+.task-card:hover .task-card__select,
+.task-card:hover .task-card__actions,
+.task-card:focus-within .task-card__select,
+.task-card:focus-within .task-card__actions,
+.task-card.is-selecting .task-card__select,
+.task-card.is-selected .task-card__select {
+  opacity: 1;
+}
+
+/* A hidden box takes no room: the title starts at the card's edge at rest. */
+.task-card:not(:hover, :focus-within, .is-selecting, .is-selected) .task-card__select {
+  position: absolute;
+  pointer-events: none;
+}
+
+.task-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-100) var(--space-300);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-card__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+  white-space: nowrap;
+}
+
+.task-card__meta .nexus-icon {
+  width: calc(var(--icon-size) - var(--space-050));
+  height: calc(var(--icon-size) - var(--space-050));
+}
+
+.task-card__due.is-overdue,
+.task-card__danger {
+  color: var(--color-danger);
+}
+
+.task-card__due.is-soon,
+.task-card__warn {
+  color: var(--color-warning);
+}
+
+.task-card__age {
+  margin-left: auto;
+}
+
+.task-card__age.is-aged {
+  color: var(--color-text-secondary);
+}
+
+.task-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-100);
+  min-width: 0;
+}
+
+.task-card__chips .ui-chip {
+  height: auto;
+  padding: 0 var(--space-150);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body-sm);
+}
+
+.task-card__label {
+  max-width: 100%;
+}
+
+.task-card__more-labels {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.task-card__decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding-top: var(--space-200);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.task-card__decision p {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.task-card__decision .ui-button {
+  align-self: stretch;
+}
+
+@media (forced-colors: active) {
+  .task-card {
+    border-color: CanvasText;
+  }
+
+  .task-card.is-selected {
+    border-color: Highlight;
+  }
+}
