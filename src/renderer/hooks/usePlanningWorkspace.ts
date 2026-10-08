@@ -38,6 +38,8 @@ export type WorkspaceView = ProjectViewId
 export interface WorkspaceViewControl {
   view: WorkspaceView
   setView: (view: WorkspaceView) => void
+  /** The records' slow safety poll; on unless said otherwise. The workspace runs it only with agents on (P9.1). */
+  safetyPoll?: boolean
 }
 
 /**
@@ -59,7 +61,9 @@ export function usePlanningWorkspace(
   const setWorkspaceView = viewControl?.setView ?? setLocalView
 
   const runner = usePlanningRunner()
-  const records = usePlanningRecords(projectId, runner.setError)
+  const records = usePlanningRecords(projectId, runner.setError, {
+    safetyPoll: viewControl?.safetyPoll
+  })
   const selectors = usePlanningSelectors(records)
   const drawer = useWorkItemDrawer(projectId, runner, records, selectors)
   const createForm = usePlanningCreateForm()

@@ -16,8 +16,10 @@ import type {
 /** Pushes for the same records within this window load them once. */
 export const REFRESH_COALESCE_MS = 100
 /**
- * A slow safety net only. Every change Nexus makes pushes an update, which
- * reloads what it touched; this catches anything that slipped past one.
+ * A slow safety net only, and only while agents are on (P9.1). Every change
+ * Nexus makes pushes an update, which reloads what it touched; agents write
+ * planning records through the harness too, and this catches any of those a
+ * push slipped past. With agents off nothing else writes, so nothing polls.
  */
 export const PLANNING_POLL_MS = 60_000
 
@@ -49,7 +51,11 @@ export function harnessOutpacesBoard(
  * coalesced into one load, and the data on screen stays there until the new
  * data replaces it. Depends on nothing but the runner's error setter.
  */
-export function usePlanningRecords(projectId: string, setError: (error: string | null) => void) {
+export function usePlanningRecords(
+  projectId: string,
+  setError: (error: string | null) => void,
+  { safetyPoll = true }: { safetyPoll?: boolean } = {}
+) {
   const [goals, setGoals] = useState<PlanningGoal[]>([])
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
   const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
@@ -206,9 +212,13 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
 
   useEffect(() => {
     void loadPlanning()
+  }, [loadPlanning])
+
+  useEffect(() => {
+    if (!safetyPoll) return
     const interval = setInterval(() => void loadPlanning(), PLANNING_POLL_MS)
     return () => clearInterval(interval)
-  }, [loadPlanning])
+  }, [loadPlanning, safetyPoll])
 
   // Read inside the push listener without resubscribing on every change.
   const workItemLinks = useRef(new Map<string, string | null>())

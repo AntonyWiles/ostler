@@ -135,7 +135,11 @@ function Workspace({
     (next: ProjectViewId) => navigate(projectPath(projectId, next)),
     [navigate, projectId]
   )
-  const ws = usePlanningWorkspace(projectId, navigate, { view, setView })
+  const ws = usePlanningWorkspace(projectId, navigate, {
+    view,
+    setView,
+    safetyPoll: features.agents
+  })
   const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
   const actions = useProjectActions()
   const quickAdd = useQuickAdd()
