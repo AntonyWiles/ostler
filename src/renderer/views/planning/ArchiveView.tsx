@@ -273,7 +273,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
             <span role="columnheader">Title</span>
             <span role="columnheader">Status</span>
             <span role="columnheader">{isBin ? 'Deleted' : 'Archived'}</span>
-            {isBin && <span role="columnheader">Purged</span>}
+            {isBin && <span role="columnheader">Purge</span>}
             <span role="columnheader">
               <VisuallyHidden>Actions</VisuallyHidden>
             </span>
@@ -301,6 +301,9 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                   <StatusBadge status={item.status} />
                 </span>
                 <span role="cell" className="archive-table__muted">
+                  <span className="archive-table__when-label">
+                    {isBin ? 'Deleted' : 'Archived'}{' '}
+                  </span>
                   {when ? new Date(when).toLocaleDateString() : ''}
                 </span>
                 {isBin && (

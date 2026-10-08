@@ -80,6 +80,10 @@
   font-size: var(--text-body-sm);
 }
 
+.archive-table__when-label {
+  display: none;
+}
+
 .archive-table__actions {
   display: flex;
   justify-content: flex-end;
@@ -108,6 +112,10 @@
   .archive-table__row > .archive-table__actions {
     grid-column: 3;
     grid-row: 1;
+  }
+
+  .archive-table__when-label {
+    display: inline;
   }
 
   .archive-table__row--head > :not(:first-child, :nth-child(2), :last-child) {
