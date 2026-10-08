@@ -321,7 +321,7 @@ export const SETTINGS_SECTIONS = [
   section('agents', 'Agents', 60, ['harness', 'automation API', 'connected agents', 'tokens']),
   section('data', 'Data', 70, ['database', 'backups', 'restore', 'size']),
   section('advanced', 'Advanced', 80, ['file activity', 'watcher', 'git', 'ports', 'developer']),
-  section('about', 'About', 90, ['version', 'diagnostics'])
+  section('about', 'About', 90, ['version', 'updates', 'diagnostics'])
 ] as const
 
 function section<Id extends string>(
@@ -341,18 +341,6 @@ function section<Id extends string>(
     keywords,
     isAvailable
   } as const satisfies ViewDefinition
-}
-
-/**
- * Settings tabs before P3.3, mapped to the section that holds them now, so
- * old links (`/settings/harness`, `?tab=database`) still land. Kept until P10.1.
- */
-export const LEGACY_SETTINGS_SECTIONS: Record<string, SettingsSectionId> = {
-  appearance: 'general',
-  watcher: 'advanced',
-  git: 'advanced',
-  harness: 'agents',
-  database: 'data'
 }
 
 export type GlobalViewId = (typeof GLOBAL_VIEWS)[number]['id']
@@ -408,12 +396,6 @@ export function isProjectViewId(id: string | null | undefined): id is ProjectVie
 
 export function isSettingsSectionId(id: string | null | undefined): id is SettingsSectionId {
   return SETTINGS_SECTIONS.some((entry) => entry.id === id)
-}
-
-/** A section id, an old tab's id mapped to its section, or null. */
-export function resolveSettingsSection(id: string | null | undefined): SettingsSectionId | null {
-  if (isSettingsSectionId(id)) return id
-  return (id && LEGACY_SETTINGS_SECTIONS[id]) || null
 }
 
 /** `id` if it is a project view available in `ctx`, else the default view. */

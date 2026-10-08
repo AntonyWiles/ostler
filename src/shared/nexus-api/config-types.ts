@@ -5,6 +5,7 @@ import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
 import type { DueReminderMode } from './home-types'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
+import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
@@ -124,6 +125,8 @@ export interface NexusConfig {
   automationApi: { enabled: boolean; port: number }
   /** Windows integration: title bar, background mode, sign-in and the Quick add key (P8.2). */
   desktop: DesktopSettings
+  /** Settings › About › Updates (P10.1). */
+  updates: UpdateSettings
   /** Automatic backups of the data folder (backup-service.ts). */
   backups: BackupSettings
 }
@@ -140,6 +143,7 @@ export type NexusConfigUpdate = {
   automationApi?: Partial<NexusConfig['automationApi']>
   backups?: Partial<NexusConfig['backups']>
   desktop?: Partial<NexusConfig['desktop']>
+  updates?: Partial<NexusConfig['updates']>
 }
 
 /**
@@ -280,5 +284,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
   automationApi: { enabled: false, port: 8935 },
   backups: { ...DEFAULT_BACKUP_SETTINGS },
   // Config migration 11 writes these into every config (P8.2).
-  desktop: { ...DEFAULT_DESKTOP_SETTINGS }
+  desktop: { ...DEFAULT_DESKTOP_SETTINGS },
+  // Config migration 13 writes these into every config (P10.1).
+  updates: { ...DEFAULT_UPDATE_SETTINGS }
 }

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, type ReactNode } from 'react'
-import { MemoryRouter, Routes, Route, useSearchParams } from 'react-router-dom'
+import { MemoryRouter, Navigate, Routes, Route } from 'react-router-dom'
 import { NexusProvider } from './context/NexusContext'
 import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
@@ -9,7 +9,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
 import { AnnouncerProvider, ConfirmProvider, ToastProvider } from './ui'
 import { FeaturesProvider } from './navigation/features'
-import { LegacyRedirect } from './navigation/LegacyRedirect'
+import { homePath } from './navigation/paths'
 import { FirstRunGate } from './welcome/FirstRunGate'
 import { lazyNamed } from './lib/lazy-named'
 import { Spinner } from './ui'
@@ -51,18 +51,6 @@ function Page({ children }: { children: ReactNode }) {
 function startPath(): string {
   const hash = window.location.hash.slice(1)
   return hash.startsWith('/') ? hash : '/'
-}
-
-/** `/settings`, or an old `/settings?tab=…` link. */
-function SettingsIndex() {
-  const [searchParams] = useSearchParams()
-  return searchParams.has('tab') ? (
-    <LegacyRedirect />
-  ) : (
-    <Page>
-      <SettingsView />
-    </Page>
-  )
 }
 
 export function App() {
@@ -114,7 +102,14 @@ export function App() {
                                 </Page>
                               }
                             />
-                            <Route path="settings" element={<SettingsIndex />} />
+                            <Route
+                              path="settings"
+                              element={
+                                <Page>
+                                  <SettingsView />
+                                </Page>
+                              }
+                            />
                             <Route
                               path="settings/:section"
                               element={
@@ -133,10 +128,9 @@ export function App() {
                                 }
                               />
                             )}
-                            {/* `/` and the old paths, until P10.1. */}
-                            <Route index element={<LegacyRedirect />} />
-                            <Route path="project/:id" element={<LegacyRedirect />} />
-                            <Route path="*" element={<LegacyRedirect />} />
+                            {/* `/` and any unknown path open Home. */}
+                            <Route index element={<Navigate to={homePath()} replace />} />
+                            <Route path="*" element={<Navigate to={homePath()} replace />} />
                           </Route>
                         </Routes>
                       </FirstRunGate>

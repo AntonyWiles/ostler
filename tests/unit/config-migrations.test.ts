@@ -565,9 +565,39 @@ describe('config migrations', () => {
     it('upgrades a version 11 config on load, and saves a changed zoom', () => {
       fs.writeFileSync(configPath, JSON.stringify({ configVersion: 11, projects: [] }))
       const store = new ConfigStore(configPath)
-      expect(store.get().configVersion).toBe(12)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
       store.update({ ui: { ...store.get().ui, zoom: 1.5 } })
       expect(new ConfigStore(configPath).get().ui.zoom).toBe(1.5)
+    })
+  })
+  describe('updates (version 13)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 13)!
+
+    it('starts every config checking and downloading, off the beta channel', () => {
+      const store = new ConfigStore(configPath)
+      expect(store.get().updates).toEqual({
+        checkAutomatically: true,
+        downloadAutomatically: true,
+        receiveBeta: false
+      })
+    })
+
+    it('keeps values a config already has, and fills the rest', () => {
+      const raw: Record<string, unknown> = { updates: { receiveBeta: true, checkAutomatically: 1 } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.updates).toEqual({
+        checkAutomatically: true,
+        downloadAutomatically: true,
+        receiveBeta: true
+      })
+    })
+
+    it('upgrades a version 12 config on load, and saves a change', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 12, projects: [] }))
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(13)
+      store.update({ updates: { checkAutomatically: false } })
+      expect(new ConfigStore(configPath).get().updates.checkAutomatically).toBe(false)
     })
   })
 })

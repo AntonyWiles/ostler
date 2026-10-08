@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   DEFAULT_SETTINGS_SECTION,
-  resolveSettingsSection,
+  isSettingsSectionId,
   settingsSections,
   type SettingsSectionId
 } from '../navigation/registry'
@@ -45,7 +45,7 @@ export function SettingsView() {
   const navigate = useNavigate()
   const features = useFeatures()
   const sections = settingsSections(viewContext(features))
-  const resolved = resolveSettingsSection(section)
+  const resolved = isSettingsSectionId(section) ? section : null
   const active: SettingsSectionId =
     resolved && sections.some((entry) => entry.id === resolved)
       ? resolved

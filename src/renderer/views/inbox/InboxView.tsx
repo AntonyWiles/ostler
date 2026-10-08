@@ -4,7 +4,7 @@ import type { InboxEntry, InboxItemKind, InboxList, Result } from '@shared/nexus
 import { useNexus } from '../../context/NexusContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useUndoImport } from '../../hooks/useUndoImport'
-import { inboxPath, projectPath, taskPath } from '../../navigation/paths'
+import { inboxPath, projectPath, settingsPath, taskPath } from '../../navigation/paths'
 import {
   Button,
   EmptyState,
@@ -24,6 +24,7 @@ import {
   CheckCheck,
   CircleAlert,
   Clock,
+  Download,
   Eye,
   FileInput,
   Icon,
@@ -40,14 +41,15 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
   question: { label: 'Agent question', icon: CircleAlert },
   review: { label: 'Waiting for review', icon: Eye },
   blocker: { label: 'Blocker reported', icon: Ban },
-  import: { label: 'Import', icon: FileInput }
+  import: { label: 'Import', icon: FileInput },
+  update: { label: 'Update', icon: Download }
 }
 
 /**
  * The Inbox (P5.6, information-architecture.md "Home and Inbox"): what
  * happened that wants attention, newest first, across every project.
  * Reminders that fired, agent questions, reviews waiting and blockers
- * reported, and imports (P6.1). Items can be opened, marked read or unread,
+ * reported, imports (P6.1) and a downloaded update (P10.1). Items can be opened, marked read or unread,
  * archived (with undo); reminders can be snoozed and imports undone.
  */
 export function InboxView() {
@@ -70,7 +72,8 @@ export function InboxView() {
   const open = (item: InboxEntry) => {
     if (item.readAt === null)
       void change(window.nexusAPI.setInboxRead([item.key], true), "Couldn't mark it read")
-    if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
+    if (item.kind === 'update') navigate(settingsPath('about'))
+    else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (item.projectId && (item.kind === 'question' || item.kind === 'review'))
       navigate(projectPath(item.projectId, 'agents'))
     else if (item.projectId) navigate(projectPath(item.projectId))

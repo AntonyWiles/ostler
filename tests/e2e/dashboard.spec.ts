@@ -1291,10 +1291,10 @@ test('adds a selected project to the shared dashboard state', async () => {
   await expect(window.getByLabel('Code workspace root')).toBeVisible()
 })
 
-test('lands an old project link on the Library', async () => {
+test('opens the path in its hash on the Library', async () => {
   const project: WatchedProject = {
-    id: 'e2e-old-link-project',
-    name: 'Old link project',
+    id: 'e2e-hash-link-project',
+    name: 'Hash link project',
     path: null,
     color: '#10b981',
     enabled: true,
@@ -1303,16 +1303,16 @@ test('lands an old project link on the Library', async () => {
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'e2e-old-link-token'
+    harnessToken: 'e2e-hash-link-token'
   }
   await launchApp(project)
   await expect(window.getByRole('heading', { name: /^Good / })).toBeVisible()
 
-  // The app opens at the internal path in its hash: here an old project page link.
+  // The app opens at the internal path in its hash: here a project's Library.
   // (The window refuses page-initiated navigation, so main reloads it.)
   await window.evaluate(() => {
     const page = globalThis as unknown as { location: { hash: string } }
-    page.location.hash = '#/project/e2e-old-link-project?tab=library'
+    page.location.hash = '#/projects/e2e-hash-link-project/library'
   })
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.reload())
   await window.waitForLoadState('domcontentloaded')
@@ -1320,7 +1320,7 @@ test('lands an old project link on the Library', async () => {
     'aria-selected',
     'true'
   )
-  await expect(window.getByRole('heading', { name: 'Old link project' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Hash link project' })).toBeVisible()
 })
 
 test('creates a project with no folder and adds a task to it', async () => {

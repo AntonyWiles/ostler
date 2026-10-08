@@ -453,3 +453,9 @@
   padding-left: var(--space-400);
   list-style: disc;
 }
+
+/* Release notes in Settings › About › Updates (P10.1): the release body's own line breaks. */
+.nexus-settings-notes {
+  white-space: pre-wrap;
+  margin-top: var(--space-100);
+}

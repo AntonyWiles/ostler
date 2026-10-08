@@ -110,9 +110,9 @@ describe('SettingsView', () => {
     ])
   })
 
-  it('opens an old tab link at its new section', async () => {
+  it('opens General for a section that does not exist', async () => {
     renderSettings('harness')
-    expect(await heading('Agents')).toBeInTheDocument()
+    expect(await heading('General')).toBeInTheDocument()
   })
 
   it('General saves the start page and shows Saved', async () => {
@@ -233,10 +233,71 @@ describe('SettingsView', () => {
   })
 
   it('About shows the version and Copy diagnostics', async () => {
+    install({ getAppVersion: async () => ({ ok: true, value: '0.1.0' }) })
     renderSettings('about')
     await heading('About')
-    expect(screen.getByText('0.1.0')).toBeInTheDocument()
+    expect(await screen.findByText('0.1.0')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy diagnostics' })).toBeInTheDocument()
+  })
+
+  it('About says updates are off in development, without the update switches', async () => {
+    install({
+      getUpdateState: async () => ({ ok: true, value: { status: 'off', reason: 'development' } })
+    })
+    renderSettings('about')
+    expect(await screen.findByText('Updates are off in development builds.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: /Check for updates automatically/ })).toBeNull()
+  })
+
+  it('About checks for updates and saves the update switches', async () => {
+    const checkForUpdates = vi.fn(async () => ({
+      ok: true as const,
+      value: { status: 'up-to-date' as const, checkedAt: Date.UTC(2026, 9, 9, 9) }
+    }))
+    install({
+      getUpdateState: async () => ({ ok: true, value: { status: 'idle' } }),
+      checkForUpdates
+    })
+    renderSettings('about')
+    fireEvent.click(await screen.findByRole('button', { name: 'Check for updates' }))
+    expect(await screen.findByText(/is up to date/)).toBeInTheDocument()
+    expect(checkForUpdates).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('switch', { name: /Receive beta updates/ }))
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({ updates: { receiveBeta: true } })
+    )
+  })
+
+  it('About offers Restart when agents finish while agents work, and shows the notes', async () => {
+    const restartToUpdate = vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        status: 'ready' as const,
+        version: '1.1.0',
+        notes: 'Faster boards',
+        agentsRunning: 1,
+        restartWhenAgentsFinish: true
+      }
+    }))
+    install({
+      getUpdateState: async () => ({
+        ok: true,
+        value: {
+          status: 'ready',
+          version: '1.1.0',
+          notes: 'Faster boards',
+          agentsRunning: 1,
+          restartWhenAgentsFinish: false
+        }
+      }),
+      restartToUpdate
+    })
+    renderSettings('about')
+    fireEvent.click(await screen.findByRole('button', { name: 'Restart when agents finish' }))
+    expect(restartToUpdate).toHaveBeenCalledWith('when-agents-finish')
+    expect(await screen.findByText(/installs when the agents finish/)).toBeInTheDocument()
+    expect(screen.getByText('Faster boards')).toBeInTheDocument()
   })
 })
 

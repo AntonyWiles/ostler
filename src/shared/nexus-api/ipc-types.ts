@@ -20,6 +20,7 @@ import type {
 } from './common-types'
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
+import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
 import type { ProjectReport, ReportRange } from './report-types'
 import type { ProjectTemplateSummary, SaveProjectTemplateInput } from './template-types'
@@ -432,6 +433,12 @@ export const IPC_CHANNELS = {
   REPORT_PROBLEM: 'nexus:report-problem',
   GET_APP_VERSION: 'nexus:get-app-version',
 
+  // Updates (P10.1)
+  GET_UPDATE_STATE: 'nexus:get-update-state',
+  CHECK_FOR_UPDATES: 'nexus:check-for-updates',
+  DOWNLOAD_UPDATE: 'nexus:download-update',
+  RESTART_TO_UPDATE: 'nexus:restart-to-update',
+
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
   OPEN_EXTERNAL_LINK: 'nexus:open-external-link',
@@ -491,6 +498,7 @@ export const IPC_CHANNELS = {
   ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed',
   ON_NAVIGATE: 'nexus:on-navigate',
   ON_APP_COMMAND: 'nexus:on-app-command',
+  ON_UPDATE_STATE: 'nexus:on-update-state',
 
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'nexus:set-menu-context',
@@ -1191,6 +1199,16 @@ export interface NexusAPI {
   /** The running version, for About and What's new. */
   getAppVersion(): Promise<Result<string>>
 
+  // --- Updates (P10.1) ---
+  /** Where updating stands; `off` in development and portable builds. */
+  getUpdateState(): Promise<Result<UpdateState>>
+  /** "Check for updates": resolves once the check has answered. */
+  checkForUpdates(): Promise<Result<UpdateState>>
+  /** Downloads a found update when automatic downloads are off. */
+  downloadUpdate(): Promise<Result<UpdateState>>
+  /** Restarts into the downloaded update, now or once no agent is working. Never automatic. */
+  restartToUpdate(mode: RestartToUpdateMode): Promise<Result<UpdateState>>
+
   // --- Windows integration (P8.2) ---
   /** Where the person is: the menu's Go list, enabled items and deep links follow it. */
   setMenuContext(context: MenuContext): Promise<Result<void>>
@@ -1329,6 +1347,8 @@ export interface NexusAPI {
   onNavigate(callback: (request: NavigateRequest) => void): () => void
   /** A command from the application menu, the title bar's menu button or the tray (P8.2). */
   onAppCommand(callback: (command: AppCommand) => void): () => void
+  /** Updating moved on: checking, downloading, ready to restart (P10.1). */
+  onUpdateState(callback: (state: UpdateState) => void): () => void
 
   // --- Values ---
   /**
