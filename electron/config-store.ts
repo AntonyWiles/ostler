@@ -11,7 +11,13 @@ import {
   DEFAULT_BACKUP_SETTINGS,
   AI_VISION_SETTINGS,
   normalizeBackupSettings,
-  normalizeHarnessCommitRules
+  normalizeHarnessCommitRules,
+  THEME_SETTINGS,
+  DENSITY_SETTINGS,
+  ACCENT_SETTINGS,
+  type ThemeSetting,
+  type DensitySetting,
+  type AccentSetting
 } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
@@ -84,7 +90,8 @@ function deepMerge<T = unknown>(target: unknown, source: unknown): T {
 export interface ConfigMigration {
   version: number
   name: string
-  up(config: Record<string, unknown>): void
+  /** `newInstall` is true only while building a brand-new config. */
+  up(config: Record<string, unknown>, context: { newInstall: boolean }): void
 }
 
 export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
@@ -96,15 +103,34 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     up: (config) => {
       if (!isRecord(config.backups)) config.backups = { ...DEFAULT_BACKUP_SETTINGS }
     }
+  },
+  {
+    // Light, Dark and System themes, density and accent (P2.1, D7, D8).
+    // Existing configs keep the theme they had (every one was dark before);
+    // new installs follow Windows.
+    version: 3,
+    name: 'appearance',
+    up: (config, { newInstall }) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      const stored = THEME_SETTINGS.includes(ui.theme as ThemeSetting) ? ui.theme : 'dark'
+      ui.theme = newInstall ? 'system' : stored
+      if (!DENSITY_SETTINGS.includes(ui.density as DensitySetting)) ui.density = 'comfortable'
+      if (!ACCENT_SETTINGS.includes(ui.accent as AccentSetting)) ui.accent = 'nexus'
+      config.ui = ui
+    }
   }
 ]
 
 export const LATEST_CONFIG_VERSION = CONFIG_MIGRATIONS[CONFIG_MIGRATIONS.length - 1].version
 
 /** Applies every pending config migration to `raw` and stamps the version. */
-function applyConfigMigrations(raw: Record<string, unknown>, from: number): void {
+function applyConfigMigrations(
+  raw: Record<string, unknown>,
+  from: number,
+  newInstall = false
+): void {
   for (const migration of CONFIG_MIGRATIONS) {
-    if (migration.version > from) migration.up(raw)
+    if (migration.version > from) migration.up(raw, { newInstall })
   }
   raw.configVersion = LATEST_CONFIG_VERSION
 }
@@ -112,7 +138,7 @@ function applyConfigMigrations(raw: Record<string, unknown>, from: number): void
 /** A new install's config: the defaults, after every migration. */
 function freshConfig(): NexusConfig {
   const raw: Record<string, unknown> = {}
-  applyConfigMigrations(raw, 0)
+  applyConfigMigrations(raw, 0, true)
   return deepMerge<NexusConfig>(DEFAULT_CONFIG, raw)
 }
 

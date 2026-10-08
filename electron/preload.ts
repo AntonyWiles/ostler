@@ -7,7 +7,8 @@ import {
   ProjectStateUpdate,
   NexusNotification,
   CodeCommandOutputEvent,
-  TaskSplitJob
+  TaskSplitJob,
+  parseAppearanceArgument
 } from '@shared/nexus-api'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -494,7 +495,16 @@ const api: NexusAPI = {
   onCodeCommandOutput: (callback) =>
     subscribe<CodeCommandOutputEvent>(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, callback),
   onTaskSplitProgress: (callback) =>
-    subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback)
+    subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
+  onWindowsAccentChanged: (callback) =>
+    subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
+
+  // --- Values ---
+  // Main passes it through webPreferences.additionalArguments (window.ts).
+  initialAppearance: (() => {
+    const appearance = parseAppearanceArgument(process.argv)
+    return appearance ? Object.freeze(appearance) : null
+  })()
 }
 
 contextBridge.exposeInMainWorld('nexusAPI', api)

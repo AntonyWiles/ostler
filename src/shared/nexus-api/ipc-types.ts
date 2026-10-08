@@ -16,6 +16,7 @@ import type {
 } from './common-types'
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
+import type { InitialAppearance } from './appearance-types'
 import type {
   CreateLibraryItemInput,
   ImportLibraryFileInput,
@@ -363,7 +364,8 @@ export const IPC_CHANNELS = {
   ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
   ON_NOTIFICATION: 'nexus:on-notification',
   ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
-  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output'
+  ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
+  ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -996,4 +998,14 @@ export interface NexusAPI {
   onNotification(callback: (notification: NexusNotification) => void): () => void
   onTaskSplitProgress(callback: (job: TaskSplitJob) => void): () => void
   onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
+  /** Windows' accent colour (`#RRGGBB`) whenever the user changes it. */
+  onWindowsAccentChanged(callback: (color: string | null) => void): () => void
+
+  // --- Values ---
+  /**
+   * The appearance main started this window with (theme, density, accent),
+   * read-only. Applied before React renders, so there is no flash of the
+   * wrong theme. Null if the window was opened without it.
+   */
+  readonly initialAppearance: Readonly<InitialAppearance> | null
 }

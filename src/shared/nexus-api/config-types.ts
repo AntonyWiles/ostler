@@ -2,6 +2,7 @@ import type { AIProvider, AIVisionSetting } from './ai-types'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { RendererProject, WatchedProject } from './project-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
+import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
@@ -33,7 +34,11 @@ export interface NexusConfig {
     debounceMs: number
   }
   ui: {
-    theme: 'light' | 'dark' | 'system'
+    theme: ThemeSetting
+    /** Text and control sizes (D8). */
+    density: DensitySetting
+    /** The Nexus blue, or Windows' accent colour adjusted for contrast. */
+    accent: AccentSetting
     sidebarWidth: number
     refreshIntervalMs: number
     timelineMaxEvents: number
@@ -153,7 +158,11 @@ export const DEFAULT_CONFIG: NexusConfig = {
     debounceMs: 500
   },
   ui: {
-    theme: 'dark',
+    // Config migration 3 writes all three into every config, so existing
+    // installs keep 'dark' and new ones get these (D7, D8).
+    theme: 'system',
+    density: 'comfortable',
+    accent: 'nexus',
     sidebarWidth: 240,
     refreshIntervalMs: 2000,
     timelineMaxEvents: 10000,

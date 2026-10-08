@@ -19,6 +19,7 @@ import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectScaffoldService } from '../services/project-scaffold-service'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { handleIpc } from './handle-ipc'
+import { applyNativeTheme, assertValidAppearanceUpdate } from '../app/appearance'
 import {
   fromRendererConfigUpdate,
   fromRendererProjectUpdate,
@@ -231,8 +232,10 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   )
   handleIpc(IPC_CHANNELS.UPDATE_CONFIG, (_event, rendererUpdates: RendererConfigUpdate) => {
     const updates = fromRendererConfigUpdate(rendererUpdates)
+    assertValidAppearanceUpdate(updates.ui)
     const previous = configStore.get()
     const config = configStore.update(updates)
+    if (updates.ui) applyNativeTheme(config.ui)
     runtimeController.reconfigure(previous, config)
     if (updates.harness) {
       if (config.harness.enabled) harnessHttpServer.start(config.harness.port)

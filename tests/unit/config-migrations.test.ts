@@ -40,7 +40,7 @@ describe('config migrations', () => {
   it('starts with a baseline that only stamps version 1', () => {
     expect(CONFIG_MIGRATIONS[0]).toMatchObject({ version: 1, name: 'baseline' })
     const raw: Record<string, unknown> = { ui: { theme: 'light' } }
-    CONFIG_MIGRATIONS[0].up(raw)
+    CONFIG_MIGRATIONS[0].up(raw, { newInstall: false })
     expect(raw).toEqual({ ui: { theme: 'light' } })
   })
 
@@ -114,5 +114,57 @@ describe('config migrations', () => {
 
     expect(onDisk().configVersion).toBeUndefined()
     expect(store.get().ui.theme).toBe('light')
+  })
+
+  describe('appearance (version 3)', () => {
+    it('gives a new install the System theme, Comfortable density and the Nexus accent', () => {
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().ui).toMatchObject({
+        theme: 'system',
+        density: 'comfortable',
+        accent: 'nexus'
+      })
+      expect(onDisk().ui).toMatchObject({
+        theme: 'system',
+        density: 'comfortable',
+        accent: 'nexus'
+      })
+    })
+
+    it('writes dark into an existing config that never stored a theme', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 2, projects: [] }))
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().ui).toMatchObject({
+        theme: 'dark',
+        density: 'comfortable',
+        accent: 'nexus'
+      })
+      expect(onDisk().ui.theme).toBe('dark')
+    })
+
+    it('keeps the theme an existing config stored', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ configVersion: 2, ui: { theme: 'dark', sendMessageOn: 'enter' } })
+      )
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().ui).toMatchObject({ theme: 'dark', sendMessageOn: 'enter' })
+      expect(onDisk().ui).toMatchObject({ theme: 'dark', density: 'comfortable' })
+    })
+
+    it('keeps density and accent a config already has', () => {
+      const raw: Record<string, unknown> = {
+        ui: { theme: 'light', density: 'compact', accent: 'windows' }
+      }
+      CONFIG_MIGRATIONS.find((migration) => migration.version === 3)!.up(raw, {
+        newInstall: false
+      })
+      expect(raw.ui).toEqual({ theme: 'light', density: 'compact', accent: 'windows' })
+    })
   })
 })

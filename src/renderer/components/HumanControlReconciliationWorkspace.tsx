@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
+import { useMonacoTheme } from '../ui/theme/ThemeProvider'
 import type { HumanControlConflict, HumanControlReconciliation } from '@shared/nexus-api'
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function HumanControlReconciliationWorkspace({ projectId, onComplete }: Props) {
+  const monacoTheme = useMonacoTheme()
   const [state, setState] = useState<HumanControlReconciliation | null>(null)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [conflict, setConflict] = useState<HumanControlConflict | null>(null)
@@ -379,7 +381,7 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                     <Editor
                       value={draft}
                       onChange={(value) => setDraft(value ?? '')}
-                      theme="vs-dark"
+                      theme={monacoTheme}
                       options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
                     />
                   </div>

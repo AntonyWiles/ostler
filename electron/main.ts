@@ -11,6 +11,7 @@ import {
 } from './app/window'
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
+import { initialAppearance, watchSystemAppearance } from './app/appearance'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import {
@@ -108,8 +109,9 @@ ${error instanceof Error ? error.message : String(error)}`
 }
 
 function openMainWindow(): void {
-  mainWindow = createWindow()
-  services?.attachWindow(mainWindow)
+  if (!services) return
+  mainWindow = createWindow(initialAppearance(services.configStore.get().ui))
+  services.attachWindow(mainWindow)
 }
 
 if (!isPrimaryInstance) {
@@ -145,6 +147,7 @@ async function startApp(): Promise<void> {
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()
   registerRefocusHandler()
+  watchSystemAppearance()
   openMainWindow()
   services.start()
 
