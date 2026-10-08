@@ -48,6 +48,7 @@ import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
+import { splitGoal } from './goal-split'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
@@ -347,15 +348,16 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/goals/:goalId/split',
     description:
-      'Create milestones and work items linked to a goal; returns one result per input item.',
+      'Create milestones and work items linked to a goal; returns one result per input item. Without refs each item succeeds or fails on its own. With refs the batch is one transaction: any error answers 400 and creates nothing.',
     request:
-      'JSON body: { items: Array<{ type: "milestone" | "work-item", ...definition }> }. Work items link to a milestone with milestoneId when needed.',
+      'JSON body: { items: Array<{ type: "milestone" | "work-item", ref?, ...definition }> }. Work items link to a milestone with milestoneId, or to a milestone in the same batch with milestoneRef. A work item may also name parentRef (its parent work item in the batch) and dependencyRefs (work items in the batch it depends on). Refs are letters, digits, - or _, unique in the batch; unknown refs and dependency or subtask loops are refused.',
     response:
       '{ ok: true, value: Array<{ index, ok: true, value } | { index, ok: false, error }> }',
     exampleBody: {
       items: [
         {
           type: 'milestone',
+          ref: 'hull',
           name: 'Prepare the hull',
           outcome: 'The boat is ready for sea trials.',
           targetDate: '2026-09-15',
@@ -363,11 +365,20 @@ const HELP_ROUTES: HelpRoute[] = [
         },
         {
           type: 'work-item',
+          ref: 'inspect',
+          milestoneRef: 'hull',
           title: 'Inspect the hull',
           status: 'ready',
           priority: 'high',
           labels: ['boat'],
           acceptanceCriteria: ['All inspection results are recorded']
+        },
+        {
+          type: 'work-item',
+          ref: 'patch',
+          title: 'Patch the hull',
+          milestoneRef: 'hull',
+          dependencyRefs: ['inspect']
         }
       ]
     }
@@ -1409,7 +1420,7 @@ export class AutomationHttpServer {
         })
       let value: unknown
       if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
-        value = split(this.planning, project.id, id, body)
+        value = splitGoal(this.planning, project.id, id, body, AUTOMATION_ACTOR)
       else if (req.method === 'POST' && resource === 'goals' && !id)
         value = this.planning.createGoal(project.id, body as unknown as CreatePlanningGoalInput)
       else if (req.method === 'PATCH' && resource === 'goals' && id) {
@@ -2215,63 +2226,6 @@ function countStatuses<T extends { status: string }, S extends string>(
   return Object.fromEntries(
     statuses.map((status) => [status, items.filter((item) => item.status === status).length])
   ) as Record<S, number>
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  return value as Record<string, unknown>
-}
-
-function split(
-  service: PlanningService,
-  projectId: string,
-  goalId: string,
-  body: Record<string, unknown>
-) {
-  const goal = service.getGoal(goalId)
-  if (goal.projectId !== projectId) throw new Error('Planning goal belongs to another project')
-  if (!Array.isArray(body.items)) throw new Error('Split items must be an array')
-  return body.items.map((item, index) => {
-    try {
-      const definition = asRecord(item)
-      if (definition.type === 'milestone') {
-        const value = service.createMilestone(projectId, {
-          ...definition,
-          goalId
-        } as unknown as CreatePlanningMilestoneInput)
-        return { index, ok: true, value }
-      }
-      if (definition.type === 'work-item') {
-        // A work item reaches its goal only through a milestone, so splitting a
-        // goal straight into work items used to produce items with no link back
-        // to the goal that created them -- invisible in that goal's rollup.
-        // Default to the goal's sole milestone when the caller named none and
-        // exactly one exists; otherwise say what is needed rather than silently
-        // orphaning the item.
-        if (definition.milestoneId === undefined) {
-          const goalMilestones = service
-            .listMilestones(projectId)
-            .filter((milestone) => milestone.goalId === goalId)
-          if (goalMilestones.length === 1) definition.milestoneId = goalMilestones[0].id
-          else if (goalMilestones.length > 1) {
-            throw new Error(
-              `This goal has ${goalMilestones.length} milestones; set milestoneId so the work item is linked to one of them`
-            )
-          }
-        }
-        const value = service.createWorkItem(
-          projectId,
-          definition as unknown as CreatePlanningWorkItemInput,
-          AUTOMATION_ACTOR,
-          'human'
-        )
-        return { index, ok: true, value }
-      }
-      throw new Error('Split item type must be "milestone" or "work-item"')
-    } catch (error) {
-      return { index, ok: false, error: error instanceof Error ? error.message : 'Invalid item' }
-    }
-  })
 }
 
 function buildHelp(projectId: string) {

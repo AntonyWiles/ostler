@@ -264,6 +264,93 @@ describe('automation-http-server.ts planning routes', () => {
     expect(invalidWorkItemUpdate.status).toBe(400)
   })
 
+  describe('split with batch references', () => {
+    type SplitBody = {
+      ok: boolean
+      error?: string
+      value?: Array<{
+        index: number
+        ok: boolean
+        value: {
+          id: string
+          milestoneId?: string | null
+          parentWorkItemId?: string | null
+          dependencyIds?: string[]
+        }
+      }>
+    }
+    const splitWith = async (items: unknown[]) => {
+      const goal = planning.createGoal(project.id, { title: 'Ship it' })
+      const response = await call('POST', `/automation/${project.id}/goals/${goal.id}/split`, {
+        items
+      })
+      return { goal, status: response.status, body: await json<SplitBody>(response) }
+    }
+
+    it('builds a goal, milestones and dependent tasks in one call, in any order', async () => {
+      const { goal, status, body } = await splitWith([
+        {
+          type: 'work-item',
+          ref: 'page',
+          title: 'Build the page',
+          milestoneRef: 'design',
+          dependencyRefs: ['mock', 'api']
+        },
+        { type: 'milestone', ref: 'design', name: 'Design' },
+        { type: 'milestone', ref: 'backend', name: 'Backend' },
+        { type: 'work-item', ref: 'mock', title: 'Mock it', milestoneRef: 'design' },
+        { type: 'work-item', ref: 'api', title: 'Add the API', milestoneRef: 'backend' },
+        { type: 'work-item', title: 'Write the copy', parentRef: 'page' }
+      ])
+      expect(status).toBe(200)
+      const results = body.value!
+      expect(results.map((result) => [result.index, result.ok])).toEqual(
+        [0, 1, 2, 3, 4, 5].map((index) => [index, true])
+      )
+      const [page, design, backend, mock, api, copy] = results.map((result) => result.value)
+      expect(planning.listMilestones(project.id).find((m) => m.id === design.id)?.goalId).toBe(
+        goal.id
+      )
+      expect(page.milestoneId).toBe(design.id)
+      expect(api.milestoneId).toBe(backend.id)
+      expect(page.dependencyIds).toEqual([mock.id, api.id])
+      expect(copy.parentWorkItemId).toBe(page.id)
+    })
+
+    it('refuses an unknown ref and creates nothing', async () => {
+      const { status, body } = await splitWith([
+        { type: 'milestone', ref: 'design', name: 'Design' },
+        { type: 'work-item', ref: 'a', title: 'A', milestoneRef: 'nope' }
+      ])
+      expect(status).toBe(400)
+      expect(body.error).toBe("items[1].milestoneRef 'nope' does not match any milestone")
+      expect(planning.listMilestones(project.id)).toHaveLength(0)
+      expect(planning.listWorkItems(project.id)).toHaveLength(0)
+    })
+
+    it('refuses a dependency loop', async () => {
+      const { status, body } = await splitWith([
+        { type: 'work-item', ref: 'a', title: 'A', dependencyRefs: ['b'] },
+        { type: 'work-item', ref: 'b', title: 'B', dependencyRefs: ['a'] }
+      ])
+      expect(status).toBe(400)
+      expect(body.error).toMatch(/is part of a dependency loop/)
+      expect(planning.listWorkItems(project.id)).toHaveLength(0)
+    })
+
+    it('rolls the whole batch back when one item fails to create', async () => {
+      const { status, body } = await splitWith([
+        { type: 'milestone', ref: 'design', name: 'Design' },
+        { type: 'work-item', ref: 'a', title: 'A', milestoneRef: 'design' },
+        { type: 'work-item', ref: 'b', title: '   ', dependencyRefs: ['a'] }
+      ])
+      expect(status).toBe(400)
+      expect(body.error).toMatch(/^items\[2\]: .*Nothing was created\.$/)
+      expect(planning.listMilestones(project.id)).toHaveLength(0)
+      expect(planning.listWorkItems(project.id)).toHaveLength(0)
+    })
+  })
+
   it('returns per-item split results and keeps valid records when one item fails', async () => {
     const goal = planning.createGoal(project.id, { title: 'Split this goal' })
     const response = await call('POST', `/automation/${project.id}/goals/${goal.id}/split`, {
