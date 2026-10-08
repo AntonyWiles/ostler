@@ -1,7 +1,8 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
-import type { Plugin } from 'vite'
+import type { Plugin, PluginOption } from 'vite'
+import { visualizer } from 'rollup-plugin-visualizer'
 import { BRAND } from './src/shared/brand'
 
 /** Fills index.html's `%BRAND_FULL_NAME%` from the brand module, the one source of the name. */
@@ -10,6 +11,22 @@ function brandHtml(): Plugin {
     name: 'nexus-brand-html',
     transformIndexHtml: (html) => html.replaceAll('%BRAND_FULL_NAME%', BRAND.fullName)
   }
+}
+
+/**
+ * `NEXUS_BUNDLE_REPORT=1 npm run build` (or `npm run build:analyze`) writes
+ * the renderer bundle's treemap to `out/bundle-report.html` (P9.1). Off in a
+ * normal build.
+ */
+function bundleReport(): PluginOption[] {
+  if (process.env['NEXUS_BUNDLE_REPORT'] !== '1') return []
+  return [
+    visualizer({
+      filename: resolve('out/bundle-report.html'),
+      gzipSize: true,
+      template: 'treemap'
+    })
+  ]
 }
 
 export default defineConfig({
@@ -59,6 +76,6 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [react(), brandHtml()]
+    plugins: [react(), brandHtml(), ...bundleReport()]
   }
 })
