@@ -412,3 +412,8 @@
     padding: var(--space-400);
   }
 }
+
+/* Reminder and quiet-hours times (P5.6). */
+.settings-time-field {
+  max-width: 12rem;
+}

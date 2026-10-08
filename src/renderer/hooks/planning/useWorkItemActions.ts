@@ -1,3 +1,4 @@
+import { useRepeatNotice } from './useRepeatNotice'
 import React from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
@@ -53,6 +54,7 @@ export function useWorkItemActions(
   const { workItems, loadPlanning } = records
   const { setWorkItems, setHarnessState } = records.internal
   const { projectedStatus, harnessTaskFor, deletionBlocker } = selectors
+  const noticeRepeat = useRepeatNotice(loadPlanning)
 
   const replaceItem = (updated: PlanningWorkItem) =>
     setWorkItems((current) =>
@@ -213,6 +215,7 @@ export function useWorkItemActions(
         const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
         assertResult(result)
         replaceAtFront(result.value)
+        noticeRepeat(result.value)
       },
       { subject: item.id, onFailure: () => patchItem(item.id, { status: previous }) }
     )
@@ -237,6 +240,7 @@ export function useWorkItemActions(
         })
         assertResult(result)
         replaceItem(result.value)
+        noticeRepeat(result.value)
       },
       { subject: item.id, onFailure: () => patchItem(item.id, previous) }
     )
@@ -264,6 +268,7 @@ export function useWorkItemActions(
         if (result.ok) {
           succeeded.push(item.title)
           replaceItem(result.value)
+          noticeRepeat(result.value)
         } else {
           failed.push(`${item.title}: ${result.error}`)
         }
@@ -298,6 +303,7 @@ export function useWorkItemActions(
     const result = await window.nexusAPI.updatePlanningWorkItem(item.id, patch)
     if (result.ok) {
       replaceItem(result.value)
+      noticeRepeat(result.value)
       return true
     }
     patchItem(item.id, previous)
