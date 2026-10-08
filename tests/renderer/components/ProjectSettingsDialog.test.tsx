@@ -80,3 +80,52 @@ describe('ProjectSettingsDialog › Nexus AI', () => {
     expect(screen.queryByRole('switch', { name: 'Nexus AI can read this project' })).toBeNull()
   })
 })
+
+describe('ProjectSettingsDialog › Agents › Conventions', () => {
+  it('saves the conventions when the field is left, only while agents are on', async () => {
+    const withFolder: RendererProject = { ...project, path: 'C:/work/garden', agentConventions: '' }
+    const updateProject = vi.fn(async (_id: string, updates: Partial<RendererProject>) => ({
+      ok: true as const,
+      value: { ...withFolder, ...updates }
+    }))
+    installNexusApi({
+      getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
+      getProjectAutoDispatchConfig: async () => ({
+        ok: true,
+        value: {
+          projectId: 'p1',
+          enabled: false,
+          maxConcurrentEmbeddedSessions: 0,
+          aiOverrideEnabled: false,
+          defaultProvider: '',
+          defaultModel: '',
+          autoQueueReadyWork: false,
+          autoAcceptNoChangeSessions: false,
+          autoArchiveDoneAfterDays: 0
+        }
+      }),
+      getProjectAISettings: async () => ({ ok: false, error: 'not needed' }),
+      getPlanningLabels: async () => ({ ok: true, value: [] }),
+      updateProject
+    })
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <StaticFeaturesProvider value={{ agents: true, ai: false }}>
+            <ProjectSettingsDialog
+              project={withFolder}
+              onClose={() => undefined}
+              onChanged={() => undefined}
+            />
+          </StaticFeaturesProvider>
+        </ConfirmProvider>
+      </ToastProvider>
+    )
+    const field = await screen.findByRole('textbox', { name: 'Conventions (Markdown)' })
+    fireEvent.change(field, { target: { value: '# Rules\n\nUse tabs.' } })
+    fireEvent.blur(field)
+    await waitFor(() =>
+      expect(updateProject).toHaveBeenCalledWith('p1', { agentConventions: '# Rules\n\nUse tabs.' })
+    )
+  })
+})

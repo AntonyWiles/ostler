@@ -596,3 +596,30 @@ export type HarnessEventType =
   | 'task_queued'
   /** An agent filed its completion report for a task (P5.2). */
   | 'task_report_submitted'
+
+/** What the guided agent setup checks before agents go on (P7.2). */
+export interface AgentRequirements {
+  /** `git --version`, or null when Git could not be run. */
+  gitVersion: string | null
+  /** Nexus AI has a model and a key, or a keyless local provider. */
+  aiConfigured: boolean
+  /** The built-in agent's runtime ships with this copy of the app. */
+  runtimePresent: boolean
+}
+
+/** How an agent run ended, as the Agents view's Recent runs shows it (P7.2). */
+export type AgentRunOutcome = 'accepted' | 'discarded' | 'rejected' | 'ended'
+
+/** One finished agent run: a session that is done and no longer in review. */
+export interface RecentAgentRun {
+  sessionId: string
+  title: string
+  /** The task the run was started for, when it had one. */
+  taskId: string | null
+  provenance: HarnessSessionProvenance
+  startedAt: number
+  endedAt: number
+  outcome: AgentRunOutcome
+  /** How the run ended, in Nexus's words ("Merged into main", "Rejected: …"). */
+  detail: string
+}

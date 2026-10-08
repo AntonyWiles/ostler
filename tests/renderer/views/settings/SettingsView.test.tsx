@@ -45,6 +45,10 @@ function install(overrides: Parameters<typeof installNexusApi>[0] = {}) {
       }
     }),
     listBackups: async () => ({ ok: true, value: [] }),
+    checkAgentRequirements: async () => ({
+      ok: true,
+      value: { gitVersion: 'git version 2.47.0', aiConfigured: false, runtimePresent: true }
+    }),
     getAIPrivacy: async () => ({
       ok: true,
       value: {
@@ -168,9 +172,29 @@ describe('SettingsView', () => {
     expect(screen.getByText(/nothing reaches\s+your folder until you review/)).toBeInTheDocument()
     expect(screen.queryByText('Automation API')).not.toBeInTheDocument()
 
+    // Turning agents on walks through the guided setup; nothing is saved until its last step.
     fireEvent.click(toggle)
-    await waitFor(() => expect(updateConfig).toHaveBeenCalledWith({ harness: { enabled: true } }))
+    const dialog = await screen.findByRole('dialog', { name: 'Turn on AI agents' })
+    expect(updateConfig).not.toHaveBeenCalled()
+    for (let step = 0; step < 3; step++) {
+      const nextButton = within(dialog).getByRole('button', { name: 'Next' })
+      await waitFor(() => expect(nextButton).toBeEnabled())
+      fireEvent.click(nextButton)
+    }
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on agents' }))
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({
+        harness: {
+          enabled: true,
+          agentProvider: '',
+          agentModel: '',
+          maxConcurrentAgents: 1,
+          autoRunQueued: false
+        }
+      })
+    )
     expect(await screen.findByRole('heading', { name: 'Automation API' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Built-in agent' })).toBeInTheDocument()
   })
 
   it('Agents shows the refusal and stays on while agent work is in flight', async () => {

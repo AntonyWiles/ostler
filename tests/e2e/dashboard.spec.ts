@@ -153,6 +153,33 @@ test('guides AI setup from a provider to a model, keeping the key write-only', a
   expect(hasKey).toBe(false)
 })
 
+test('turns agents on through the guided setup, which checks what they need', async () => {
+  await launchApp()
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('link', { name: 'Agents', exact: true }).click()
+  await window.getByRole('switch', { name: 'Use AI agents for software projects' }).click()
+  const dialog = window.getByRole('dialog', { name: 'Turn on AI agents' })
+  await expect(dialog.getByText(/own copy of the project, on a separate branch/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  // Real checks against this machine: Git and the bundled runtime are there;
+  // AI is not set up in a fresh data folder, and the fix is offered.
+  const checks = dialog.getByRole('list', { name: 'Requirements' })
+  await expect(checks.getByText('Git is installed')).toBeVisible()
+  await expect(checks.getByRole('button', { name: 'Set up AI…' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog.getByRole('radio', { name: /Same as/ })).toBeChecked()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Turn on agents' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(window.getByRole('heading', { name: 'Built-in agent' })).toBeVisible()
+  const harness = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const result = await api.getConfig()
+    return result.ok ? result.value.harness : null
+  })
+  expect(harness).toMatchObject({ enabled: true, maxConcurrentAgents: 1, autoRunQueued: false })
+})
+
 test('creates and moves persistent work in a project workspace', async () => {
   // One long end-to-end flow (create, board, drawer, queue, session, milestones).
   test.setTimeout(60_000)
@@ -669,7 +696,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
 
   const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
-  await expect(executionQueue.getByRole('heading', { name: 'Agent queue' })).toBeVisible()
+  await expect(executionQueue.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible()
   await expect(
     executionQueue.getByRole('list', { name: 'Agent run list' }).getByText('E2E managed task', {
       exact: true

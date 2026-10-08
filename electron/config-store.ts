@@ -12,6 +12,7 @@ import {
   AI_VISION_SETTINGS,
   normalizeBackupSettings,
   normalizeHarnessCommitRules,
+  MAX_PROJECT_CONVENTIONS_LENGTH,
   THEME_SETTINGS,
   DENSITY_SETTINGS,
   ACCENT_SETTINGS,
@@ -197,6 +198,28 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         }
       }
     }
+  },
+  {
+    // Agent experience (P7.2): project conventions for coding agents (D25),
+    // every project starting with none, and the built-in agent's settings.
+    // The agent keeps using Nexus AI's model, and a project that never chose
+    // its own auto-run still starts nothing by itself, as before.
+    version: 9,
+    name: 'agent-experience',
+    up: (config) => {
+      const harness: Record<string, unknown> = isRecord(config.harness) ? config.harness : {}
+      if (typeof harness.agentProvider !== 'string') harness.agentProvider = ''
+      if (typeof harness.agentModel !== 'string') harness.agentModel = ''
+      if (typeof harness.maxConcurrentAgents !== 'number') harness.maxConcurrentAgents = 1
+      if (typeof harness.autoRunQueued !== 'boolean') harness.autoRunQueued = false
+      config.harness = harness
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && typeof project.agentConventions !== 'string') {
+          project.agentConventions = ''
+        }
+      }
+    }
   }
 ]
 
@@ -212,6 +235,18 @@ function applyConfigMigrations(
     if (migration.version > from) migration.up(raw, { newInstall })
   }
   raw.configVersion = LATEST_CONFIG_VERSION
+}
+
+/** The built-in agent's settings within their bounds (P7.2). */
+function normalizeAgentSettings(harness: NexusConfig['harness']): NexusConfig['harness'] {
+  const concurrency = Math.floor(Number(harness.maxConcurrentAgents))
+  return {
+    ...harness,
+    agentProvider: typeof harness.agentProvider === 'string' ? harness.agentProvider.trim() : '',
+    agentModel: typeof harness.agentModel === 'string' ? harness.agentModel.trim() : '',
+    maxConcurrentAgents: Number.isFinite(concurrency) ? Math.min(4, Math.max(1, concurrency)) : 1,
+    autoRunQueued: harness.autoRunQueued === true
+  }
 }
 
 /** A new install's config: the defaults, after every migration. */
@@ -455,6 +490,7 @@ export class ConfigStore {
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
+    nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
     this.save(nextConfig)
     this.config = nextConfig
     try {
@@ -509,7 +545,8 @@ export class ConfigStore {
       harnessCommitRules: [],
       estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points',
       aiAccess: true,
-      aiProfile: 'auto'
+      aiProfile: 'auto',
+      agentConventions: ''
     }
 
     this.config.projects.push(newProject)
@@ -688,6 +725,16 @@ export class ConfigStore {
     ) {
       throw new Error('The AI profile is Auto, Software or General')
     }
+    if (updates.agentConventions !== undefined) {
+      if (typeof updates.agentConventions !== 'string') {
+        throw new Error('Project conventions are text')
+      }
+      if (updates.agentConventions.length > MAX_PROJECT_CONVENTIONS_LENGTH) {
+        throw new Error(
+          `Project conventions can be at most ${MAX_PROJECT_CONVENTIONS_LENGTH} characters`
+        )
+      }
+    }
     if (updates.harnessCommitRules !== undefined) {
       updates = {
         ...updates,
@@ -705,10 +752,14 @@ export class ConfigStore {
     if (!project) {
       throw new Error(`Project with ID ${projectId} not found`)
     }
+    // A project that never chose its own auto-run follows Settings › Agents.
+    const { autoRunQueued, maxConcurrentAgents } = this.config.harness
     return {
       projectId: project.id,
-      enabled: project.autoDispatch?.enabled ?? false,
-      maxConcurrentEmbeddedSessions: project.autoDispatch?.maxConcurrentEmbeddedSessions ?? 0,
+      enabled: project.autoDispatch?.enabled ?? autoRunQueued,
+      maxConcurrentEmbeddedSessions:
+        project.autoDispatch?.maxConcurrentEmbeddedSessions ??
+        (autoRunQueued ? maxConcurrentAgents : 0),
       aiOverrideEnabled: project.autoDispatch?.aiOverrideEnabled ?? false,
       defaultProvider: project.autoDispatch?.defaultProvider ?? '',
       defaultModel: project.autoDispatch?.defaultModel ?? '',

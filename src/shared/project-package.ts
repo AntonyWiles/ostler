@@ -522,20 +522,106 @@ function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
   }
 }
 
+/**
+ * The refs a task names, wherever a batch of new records is described by
+ * refs: a project package's tasks, or the automation API's `split` items.
+ * One implementation of refs, so both refuse the same mistakes in the same words.
+ */
+export interface RefTask {
+  ref: string
+  milestoneRef: string | null
+  parentRef: string | null
+  dependsOnRefs: string[]
+}
+
+/** How a batch names its tasks in error messages. */
+export interface RefNames {
+  /** The path of the task at this index, such as `tasks[3]`. */
+  pathOf(index: number): string
+  /** The field that lists a task's dependencies, such as `dependsOnRefs`. */
+  dependencyField: string
+}
+
+/** A short reference of letters, digits, - or _. */
+export function isRef(value: unknown): value is string {
+  return typeof value === 'string' && REF.test(value)
+}
+
 /** Throws a PackageError naming the first task in a loop. */
-function refuseCycles(tasks: PackageTask[], edges: (task: PackageTask) => string[], what: string) {
+function refuseCycles<T extends RefTask>(
+  tasks: T[],
+  edges: (task: T) => string[],
+  what: string,
+  names: RefNames
+) {
   const byRef = new Map(tasks.map((task, index) => [task.ref, { task, index }]))
   const state = new Map<string, 'visiting' | 'done'>()
   const visit = (refValue: string): void => {
     const mark = state.get(refValue)
     if (mark === 'done') return
     const entry = byRef.get(refValue)!
-    if (mark === 'visiting') fail(`tasks[${entry.index}] '${refValue}' is part of a ${what} loop`)
+    if (mark === 'visiting')
+      fail(`${names.pathOf(entry.index)} '${refValue}' is part of a ${what} loop`)
     state.set(refValue, 'visiting')
     for (const next of edges(entry.task)) visit(next)
     state.set(refValue, 'done')
   }
   for (const task of tasks) visit(task.ref)
+}
+
+/**
+ * Every milestone, parent and dependency ref a task names resolves; no task
+ * is its own parent or dependency; a subtask depends only on its siblings;
+ * there are no dependency or subtask loops; and nothing nests more than three
+ * levels deep. Task refs must already be unique. Throws a PackageError.
+ */
+function checkTaskRefs(tasks: RefTask[], milestoneRefs: Set<string>, names: RefNames): void {
+  const taskRefs = new Set(tasks.map((task) => task.ref))
+  const byRef = new Map(tasks.map((task) => [task.ref, task]))
+  const dependencyField = names.dependencyField
+  tasks.forEach((task, i) => {
+    const path = names.pathOf(i)
+    resolves(task.milestoneRef, milestoneRefs, `${path}.milestoneRef`, 'milestone')
+    resolves(task.parentRef, taskRefs, `${path}.parentRef`, 'task')
+    if (task.parentRef === task.ref) fail(`${path}.parentRef '${task.ref}' is the task itself`)
+    task.dependsOnRefs.forEach((dependency, d) => {
+      const depPath = `${path}.${dependencyField}[${d}]`
+      resolves(dependency, taskRefs, depPath, 'task')
+      if (dependency === task.ref) fail(`${depPath} '${dependency}' is the task itself`)
+      if (task.parentRef !== null) {
+        if (dependency === task.parentRef)
+          fail(`${depPath} '${dependency}' is the subtask's own parent`)
+        if (byRef.get(dependency)!.parentRef !== task.parentRef)
+          fail(`${depPath} '${dependency}' must be a subtask of the same parent`)
+      }
+    })
+  })
+  refuseCycles(tasks, (task) => task.dependsOnRefs, 'dependency', names)
+  refuseCycles(tasks, (task) => (task.parentRef ? [task.parentRef] : []), 'subtask', names)
+  tasks.forEach((task, i) => {
+    let depth = 1
+    for (let parent = task.parentRef; parent; parent = byRef.get(parent)!.parentRef) depth++
+    if (depth > 4) fail(`${names.pathOf(i)} is nested more than three levels under other tasks`)
+  })
+}
+
+/**
+ * The ref checks of a package's tasks, for any other batch described by refs
+ * (the automation API's `split`). Refs must be unique across `tasks` and
+ * `milestoneRefs` already.
+ */
+export function validateTaskRefs(
+  tasks: RefTask[],
+  milestoneRefs: Set<string>,
+  names: RefNames
+): Result<null> {
+  try {
+    checkTaskRefs(tasks, milestoneRefs, names)
+    return { ok: true, value: null }
+  } catch (error) {
+    if (error instanceof PackageError) return { ok: false, error: error.message }
+    throw error
+  }
 }
 
 function parsePackage(json: unknown): ProjectPackage {
@@ -642,24 +728,14 @@ function parsePackage(json: unknown): ProjectPackage {
   milestones.forEach((milestone, i) =>
     resolves(milestone.goalRef, goalRefs, `milestones[${i}].goalRef`, 'goal')
   )
-  const byRef = new Map(tasks.map((task) => [task.ref, task]))
+  const packageNames: RefNames = {
+    pathOf: (index) => `tasks[${index}]`,
+    dependencyField: 'dependsOnRefs'
+  }
+  checkTaskRefs(tasks, milestoneRefs, packageNames)
   tasks.forEach((task, i) => {
     const path = `tasks[${i}]`
-    resolves(task.milestoneRef, milestoneRefs, `${path}.milestoneRef`, 'milestone')
-    resolves(task.parentRef, taskRefs, `${path}.parentRef`, 'task')
     resolves(task.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
-    if (task.parentRef === task.ref) fail(`${path}.parentRef '${task.ref}' is the task itself`)
-    task.dependsOnRefs.forEach((dependency, d) => {
-      const depPath = `${path}.dependsOnRefs[${d}]`
-      resolves(dependency, taskRefs, depPath, 'task')
-      if (dependency === task.ref) fail(`${depPath} '${dependency}' is the task itself`)
-      if (task.parentRef !== null) {
-        if (dependency === task.parentRef)
-          fail(`${depPath} '${dependency}' is the subtask's own parent`)
-        if (byRef.get(dependency)!.parentRef !== task.parentRef)
-          fail(`${depPath} '${dependency}' must be a subtask of the same parent`)
-      }
-    })
     if (task.recurrence && task.dueDate === null)
       fail(`${path}.recurrence needs the task to have a dueDate`)
   })
@@ -671,14 +747,6 @@ function parsePackage(json: unknown): ProjectPackage {
   comments.forEach((comment, i) => {
     resolves(comment.taskRef, taskRefs, `comments[${i}].taskRef`, 'task')
     resolves(comment.authorRef, personRefs, `comments[${i}].authorRef`, 'person')
-  })
-
-  refuseCycles(tasks, (task) => task.dependsOnRefs, 'dependency')
-  refuseCycles(tasks, (task) => (task.parentRef ? [task.parentRef] : []), 'subtask')
-  tasks.forEach((task, i) => {
-    let depth = 1
-    for (let parent = task.parentRef; parent; parent = byRef.get(parent)!.parentRef) depth++
-    if (depth > 4) fail(`tasks[${i}] is nested more than three levels under other tasks`)
   })
 
   return {
@@ -717,11 +785,11 @@ export function validateProjectPackage(json: unknown): Result<ProjectPackage> {
 }
 
 /** Order in which tasks can be created: parents and dependencies first. */
-export function packageCreationOrder(tasks: PackageTask[]): PackageTask[] {
+export function packageCreationOrder<T extends RefTask>(tasks: T[]): T[] {
   const byRef = new Map(tasks.map((task) => [task.ref, task]))
   const done = new Set<string>()
-  const order: PackageTask[] = []
-  const visit = (task: PackageTask): void => {
+  const order: T[] = []
+  const visit = (task: T): void => {
     if (done.has(task.ref)) return
     done.add(task.ref)
     if (task.parentRef) visit(byRef.get(task.parentRef)!)

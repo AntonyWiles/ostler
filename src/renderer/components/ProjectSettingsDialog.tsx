@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
+  MAX_PROJECT_CONVENTIONS_LENGTH,
   normalizeHarnessCommitRules,
   type EstimateUnit,
   type ProjectAiSettings,
@@ -27,20 +28,13 @@ import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { renameProject } from './ProjectActions'
+import {
+  AGENT_DEFAULT_MODELS as DEFAULT_MODELS,
+  AGENT_PROVIDER_OPTIONS as PROVIDER_OPTIONS
+} from '../views/settings/agent-model-options'
 import './ProjectSettingsDialog.css'
 
-const PROVIDER_OPTIONS = [
-  { value: 'openai', label: 'OpenAI' },
-  { value: 'anthropic', label: 'Anthropic' },
-  { value: 'google', label: 'Google Gemini' },
-  { value: 'custom', label: 'Custom provider' }
-]
-
-const DEFAULT_MODELS: Record<string, string> = {
-  openai: 'gpt-4o',
-  anthropic: 'claude-3-5-sonnet-20240620',
-  google: 'gemini-2.0-flash'
-}
+const CONVENTIONS_EXAMPLE = '- Run npm test before committing\n- Use tabs, not spaces'
 
 const COMMIT_RULES_EXAMPLE = `[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`
 
@@ -439,7 +433,7 @@ function AgentGroup({
         />
         <Switch
           label="Use a different AI model for this project"
-          hint="Agents normally use the provider and model in Settings › AI. Keys and addresses still come from there."
+          hint="Agents normally use the model chosen in Settings › Agents. Keys and addresses still come from Settings › AI."
           checked={autoRun.aiOverrideEnabled}
           onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.checked })}
         />
@@ -464,6 +458,8 @@ function AgentGroup({
           </div>
         )}
       </Group>
+
+      <ConventionsGroup project={project} onSaved={onSaved} setError={setError} />
 
       <Group
         title="Commit rules"
@@ -511,5 +507,54 @@ function ModelField({ value, onCommit }: { value: string; onCommit: (value: stri
         if (event.key === 'Enter') commit()
       }}
     />
+  )
+}
+
+/**
+ * Project conventions (D25): written once here, given to every coding agent
+ * on this project, built-in or connected, as project context.
+ */
+function ConventionsGroup({
+  project,
+  onSaved,
+  setError
+}: {
+  project: RendererProject
+  onSaved: (project: RendererProject) => void
+  setError: (error: string | null) => void
+}) {
+  const saved = project.agentConventions ?? ''
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => setDraft(saved), [saved])
+  const tooLong = draft.length > MAX_PROJECT_CONVENTIONS_LENGTH
+
+  const save = async () => {
+    if (draft === saved || tooLong) return
+    const result = await window.nexusAPI.updateProject(project.id, { agentConventions: draft })
+    if (!result.ok) return setError(result.error)
+    onSaved(result.value)
+  }
+
+  return (
+    <Group
+      title="Conventions"
+      description="How work is done in this project: code style, commands to run, things to avoid. Every agent gets these with each task, so you never paste them into a task again."
+    >
+      <TextArea
+        label="Conventions (Markdown)"
+        className="nexus-project-settings-code"
+        value={draft}
+        rows={6}
+        placeholder={CONVENTIONS_EXAMPLE}
+        error={
+          tooLong
+            ? `Keep conventions under ${MAX_PROJECT_CONVENTIONS_LENGTH.toLocaleString()} characters.`
+            : undefined
+        }
+        hint="Saved when you leave the field. Agents read them; they don't give agents any more access."
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => void save()}
+      />
+    </Group>
   )
 }

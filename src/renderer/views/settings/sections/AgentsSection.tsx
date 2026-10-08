@@ -7,6 +7,7 @@ import type {
   RendererProject
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
+import { presetForSettings } from '@shared/ai-presets'
 import { isHarnessPort } from '@shared/harness-url'
 import { plural } from '@shared/plural'
 import { projectFolder } from '@shared/project-folder'
@@ -23,6 +24,9 @@ import {
   useToast
 } from '../../../ui'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
+import { AgentSetupDialog } from '../AgentSetupDialog'
+import { AiSetupDialog } from '../AiSetupDialog'
+import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
 
 const HEALTH: Record<HarnessReport['healthStatus'], { label: string; tone: BadgeTone }> = {
   healthy: { label: 'Healthy', tone: 'success' },
@@ -38,6 +42,9 @@ const HEALTH: Record<HarnessReport['healthStatus'], { label: string; tone: Badge
 export function AgentsSection() {
   const { config, saveConfig } = useSettings()
   const on = config.harness.enabled
+  // Turning agents on walks through the guided setup first (P7.2); "Set up
+  // AI…" in it swaps to Nexus AI's own setup and back.
+  const [setup, setSetup] = useState<'agents' | 'ai' | null>(null)
 
   return (
     <>
@@ -45,7 +52,10 @@ export function AgentsSection() {
         <Switch
           label="Use AI agents for software projects"
           checked={on}
-          onChange={(event) => void saveConfig({ harness: { enabled: event.target.checked } })}
+          onChange={(event) => {
+            if (event.target.checked) setSetup('agents')
+            else void saveConfig({ harness: { enabled: false } })
+          }}
           aria-describedby="nexus-agents-explainer"
         />
         <p id="nexus-agents-explainer" className="nexus-settings-text">
@@ -62,7 +72,132 @@ export function AgentsSection() {
         )}
       </SettingsGroup>
       {on && <AgentDetails />}
+      {setup === 'agents' && (
+        <AgentSetupDialog
+          config={config}
+          saveConfig={saveConfig}
+          onClose={() => setSetup(null)}
+          onSetUpAi={() => setSetup('ai')}
+        />
+      )}
+      {setup === 'ai' && <AiSetupStep onDone={() => setSetup('agents')} />}
     </>
+  )
+}
+
+/** Nexus AI's setup, opened from the agent setup's checks. */
+function AiSetupStep({ onDone }: { onDone: () => void }) {
+  const { config, saveConfig, setConfig } = useSettings()
+  return (
+    <AiSetupDialog
+      config={config}
+      onClose={onDone}
+      saveConfig={saveConfig}
+      onKeyCleared={setConfig}
+    />
+  )
+}
+
+/** Which model the built-in agent uses, and how agents run where a project has not chosen. */
+function BuiltInAgentGroup() {
+  const { config, saveConfig } = useSettings()
+  const harness = config.harness
+  const ownModel = harness.agentModel !== ''
+  const aiModel = config.ai.model
+    ? `${presetForSettings(config.ai).label}, ${config.ai.model}`
+    : `${BRAND.aiName} isn't set up yet`
+  return (
+    <SettingsGroup
+      title="Built-in agent"
+      description={`The agent that comes with ${BRAND.name}. A project can choose its own model and how it runs in its settings.`}
+    >
+      <Select
+        label="Model"
+        value={ownModel ? 'own' : 'same'}
+        options={[
+          { value: 'same', label: `Same as ${BRAND.aiName} (${aiModel})` },
+          { value: 'own', label: 'Another model' }
+        ]}
+        hint="Agents need a model that is good at using tools. Small models that run on this PC may struggle."
+        onChange={(event) =>
+          void saveConfig({
+            harness:
+              event.target.value === 'own'
+                ? {
+                    agentProvider: config.ai.provider,
+                    agentModel:
+                      AGENT_DEFAULT_MODELS[config.ai.provider] || config.ai.model || 'gpt-4o'
+                  }
+                : { agentProvider: '', agentModel: '' }
+          })
+        }
+      />
+      {ownModel && (
+        <div className="nexus-settings-inline-actions">
+          <Select
+            label="Provider"
+            options={AGENT_PROVIDER_OPTIONS}
+            value={harness.agentProvider || config.ai.provider}
+            onChange={(event) =>
+              void saveConfig({
+                harness: {
+                  agentProvider: event.target.value,
+                  agentModel: AGENT_DEFAULT_MODELS[event.target.value] || harness.agentModel
+                }
+              })
+            }
+          />
+          <CommittedTextField
+            label="Model ID"
+            value={harness.agentModel}
+            onCommit={(agentModel) => void saveConfig({ harness: { agentModel } })}
+          />
+        </div>
+      )}
+      <CommittedNumberField
+        label="Agents at once"
+        min={1}
+        max={4}
+        value={harness.maxConcurrentAgents}
+        hint="In each project. Each run needs its own copy of the project."
+        onCommit={(maxConcurrentAgents) => void saveConfig({ harness: { maxConcurrentAgents } })}
+      />
+      <Switch
+        label="Run queued tasks automatically"
+        checked={harness.autoRunQueued}
+        onChange={(event) => void saveConfig({ harness: { autoRunQueued: event.target.checked } })}
+      />
+    </SettingsGroup>
+  )
+}
+
+/** Text saved when the field loses focus or Enter is pressed; empty is refused. */
+function CommittedTextField({
+  label,
+  value,
+  onCommit
+}: {
+  label: string
+  value: string
+  onCommit: (value: string) => void
+}) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  const commit = () => {
+    const next = draft.trim()
+    if (next && next !== value) onCommit(next)
+    else setDraft(value)
+  }
+  return (
+    <TextField
+      label={label}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') commit()
+      }}
+    />
   )
 }
 
@@ -73,6 +208,7 @@ function AgentDetails() {
 
   return (
     <>
+      <BuiltInAgentGroup />
       <SettingsGroup
         title="Automation API"
         description={`Lets an assistant you trust plan for you: it can create and change tasks, milestones and Library items through ${BRAND.name}'s automation API, with a token you create for each project.`}

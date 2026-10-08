@@ -1160,7 +1160,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
     },
     reportService,
-    projectAiSettingsService
+    projectAiSettingsService,
+    {
+      update: (projectId, text) => {
+        const project = configStore.updateProject(projectId, { agentConventions: text })
+        return project.agentConventions ?? ''
+      }
+    }
   )
 
   projectRuntimeController = new ProjectRuntimeController({

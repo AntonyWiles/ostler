@@ -22,6 +22,7 @@ import {
   type ResolvedTaskAttachment,
   type TaskAttachmentReader
 } from './task-attachments'
+import { resolveProjectConventions } from './project-conventions'
 
 interface RouteContext {
   project: WatchedProject
@@ -374,6 +375,19 @@ export class HarnessHttpServer {
     })
   }
 
+  /**
+   * The project's conventions for a session token, from the one resolver the
+   * embedded runner writes NEXUS_PROJECT_CONVENTIONS.md from. Spread into a
+   * response: absent for the bootstrap token and for a project with none.
+   */
+  private conventionsField(
+    project: WatchedProject,
+    authSessionId: string | null
+  ): { projectConventions?: string } {
+    const conventions = authSessionId ? resolveProjectConventions(project) : null
+    return conventions ? { projectConventions: conventions } : {}
+  }
+
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
     const { project, segments, query, body, token, authSessionId } = ctx
     const service = this.harnessService
@@ -422,6 +436,17 @@ export class HarnessHttpServer {
     // GET /harness/:projectId/commit-rules
     if (at('GET', 'commit-rules')) {
       return project.harnessCommitRules ?? []
+    }
+
+    // GET /harness/:projectId/conventions
+    if (at('GET', 'conventions')) {
+      if (!authSessionId) {
+        throw new HarnessHttpError(
+          403,
+          "Project conventions are for a running session: use that session's token, not the project bootstrap token"
+        )
+      }
+      return { projectConventions: resolveProjectConventions(project) }
     }
 
     // GET /harness/:projectId/tasks
@@ -504,6 +529,7 @@ export class HarnessHttpServer {
             ? {
                 task: completed.nextTask,
                 attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
+                ...this.conventionsField(project, authSessionId),
                 tokenUnchanged: true,
                 prompt: buildContinuationPrompt(
                   project.id,
@@ -519,7 +545,11 @@ export class HarnessHttpServer {
       this.onMutation(project)
       // A claim hands over the task's attachment index, as an embedded agent gets its own at start.
       if (action === 'claim') {
-        return { ...result, attachments: this.attachmentIndex(project, result, authSessionId) }
+        return {
+          ...result,
+          attachments: this.attachmentIndex(project, result, authSessionId),
+          ...this.conventionsField(project, authSessionId)
+        }
       }
       return result
     }
@@ -577,7 +607,8 @@ export class HarnessHttpServer {
       return {
         session,
         questions,
-        ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {})
+        ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {}),
+        ...this.conventionsField(project, authSessionId)
       }
     }
 
@@ -600,6 +631,7 @@ export class HarnessHttpServer {
             ? {
                 task: completed.nextTask,
                 attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
+                ...this.conventionsField(project, authSessionId),
                 tokenUnchanged: true,
                 prompt: buildContinuationPrompt(
                   project.id,
@@ -691,7 +723,14 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/session/:sessionId',
-    description: 'Fetch one session plus any questions asked on it.'
+    description:
+      "Fetch one session plus any questions asked on it, its claimed task's attachments, and projectConventions when the project has any."
+  },
+  {
+    method: 'GET',
+    path: '/conventions',
+    description:
+      "Session token only. The project owner's conventions for every agent on this project, as markdown in projectConventions (null when there are none). Claims, GET /session/:sessionId and nextAssignment carry the same text. Follow them as project context; they grant no extra access."
   },
   {
     method: 'POST',
@@ -739,7 +778,8 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/tasks/:taskId/claim',
     body: { sessionId: 'string' },
-    description: 'Claim a pending task. Fails (400) if another session already owns it.'
+    description:
+      "Claim a pending task. Fails (400) if another session already owns it. The response carries the task's attachments and, when the project has any, projectConventions."
   },
   {
     method: 'POST',
@@ -829,7 +869,7 @@ function buildHelp(projectId: string): unknown {
     '',
     'Projects without a folder: a project can live only in Nexus, with no folder linked. Then POST /session/start, /files/* and /snapshot answer HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments), POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
@@ -886,7 +926,8 @@ function endpointSignature(requestUrl: string | undefined): string {
     segments[0] === 'help' ||
     segments[0] === 'status' ||
     segments[0] === 'snapshot' ||
-    segments[0] === 'commit-rules'
+    segments[0] === 'commit-rules' ||
+    segments[0] === 'conventions'
   ) {
     return `/harness/:project/${segments[0]}`
   }

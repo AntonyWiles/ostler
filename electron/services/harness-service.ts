@@ -9,6 +9,7 @@ import type {
   HarnessQuestion,
   HarnessRecoveryRecord,
   HarnessReport,
+  RecentAgentRun,
   HarnessSession,
   HarnessControlExport,
   HarnessControlExportMerge,
@@ -34,12 +35,13 @@ import * as filePresence from './harness/file-presence'
 import * as snapshots from './harness/snapshots'
 import * as questions from './harness/questions'
 import * as reporting from './harness/reporting'
+import { recentAgentRuns } from './harness/recent-runs'
 import type {
   HarnessAutomationOptions,
   HarnessFilePresenceAction,
   HarnessTaskAction
 } from './harness/types'
-import { storedTaskWorkComplete } from './harness/types'
+import { reviewSessionsAwaitingDecision, storedTaskWorkComplete } from './harness/types'
 
 export type {
   HarnessFilePresenceAction,
@@ -172,6 +174,14 @@ export class HarnessService {
   }
 
   /** Returns the latest automated report, generating one if this project has no report yet. */
+  /** Finished agent runs for the Agents view's Recent runs, newest first. */
+  getRecentRuns(project: WatchedProject, limit = 10): RecentAgentRun[] {
+    const stored = this.ctx.loadState(project.id)
+    if (!stored) return []
+    const inReview = new Set(reviewSessionsAwaitingDecision(stored).map((session) => session.id))
+    return recentAgentRuns(stored.sessions, inReview, limit)
+  }
+
   getReport(project: WatchedProject): HarnessReport {
     return reporting.getReport(this.ctx, project)
   }

@@ -45,6 +45,7 @@ import {
   generateNexusCompleteTaskToolTs,
   generateNexusAgentInstructionsMd
 } from './opencode/nexus-plugin-template'
+import { PROJECT_CONVENTIONS_FILE, resolveProjectConventions } from './project-conventions'
 import {
   TASK_ATTACHMENTS_FILE,
   generateTaskAttachmentsMd,
@@ -130,13 +131,20 @@ export function resolveOpenCodeTarget(
   config: NexusConfig,
   project: WatchedProject
 ): { providerID: string; modelID: string; provider: NexusConfig['ai']['provider'] } {
+  // A project's own override wins; then the built-in agent's choice in
+  // Settings › Agents; then Nexus AI's ("Same as Nexus AI").
   const override = project.autoDispatch
+  const agent = config.harness
   const provider =
     override?.aiOverrideEnabled && override.defaultProvider
       ? (override.defaultProvider as NexusConfig['ai']['provider'])
-      : config.ai.provider
+      : agent.agentProvider
+        ? (agent.agentProvider as NexusConfig['ai']['provider'])
+        : config.ai.provider
   const model =
-    override?.aiOverrideEnabled && override.defaultModel ? override.defaultModel : config.ai.model
+    override?.aiOverrideEnabled && override.defaultModel
+      ? override.defaultModel
+      : agent.agentModel || config.ai.model
 
   switch (provider) {
     case 'openai':
@@ -388,7 +396,8 @@ async function defaultLaunch(
   })
 }
 
-function defaultResolveBinary(): string {
+/** The bundled agent runtime (opencode) this build ships with. */
+export function defaultResolveBinary(): string {
   const pkgPath = require.resolve('opencode-ai/package.json')
   const pkgDir = path.dirname(pkgPath)
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { bin?: Record<string, string> }
@@ -1580,6 +1589,18 @@ export class OpenCodeRunnerService {
       // plugin lets read-only tools open, so an agent told to "see" it can.
       // Its own try: a failure here must never cost the session its opencode.json.
       const instructions = [instructionsFile.replace(/\\/g, '/')]
+
+      // The project's conventions (D25): the same text an external agent's
+      // claim carries, from the one resolver. Project context, not prompt text.
+      const conventionsFile = path.join(configDir, PROJECT_CONVENTIONS_FILE)
+      const conventions = resolveProjectConventions(project)
+      if (conventions) {
+        writeFileSync(conventionsFile, conventions, 'utf8')
+        instructions.push(conventionsFile.replace(/\\/g, '/'))
+      } else {
+        rmSync(conventionsFile, { force: true })
+      }
+
       try {
         // Older slots kept the index in the config folder; clear that copy.
         rmSync(path.join(configDir, TASK_ATTACHMENTS_FILE), { force: true })
