@@ -11,6 +11,11 @@ import {
   Chip,
   Combobox,
   ContextMenu,
+  DataTable,
+  sortRows,
+  type DataTableColumn,
+  type DataTableEntry,
+  type SortKey,
   DateField,
   Dialog,
   Drawer,
@@ -374,6 +379,10 @@ export function UiGallery() {
             ))}
             <Radio name="gallery-digest" value="hourly" label="Hourly (disabled)" disabled />
           </RadioGroup>
+        </Specimen>
+
+        <Specimen name="DataTable (P5.3)">
+          <DataTableSpecimen />
         </Specimen>
 
         <Specimen name="Tabs">
@@ -815,5 +824,104 @@ function TaskEssentialsSpecimen() {
         />
       </div>
     </StaticPeopleProvider>
+  )
+}
+
+interface GalleryRow {
+  id: string
+  name: string
+  team: string
+  hours: number
+}
+
+const GALLERY_ROWS: GalleryRow[] = Array.from({ length: 500 }, (_, index) => ({
+  id: `row-${index}`,
+  name: `Task ${index + 1}`,
+  team: ['Design', 'Build', 'Launch'][index % 3],
+  hours: (index * 7) % 13
+}))
+
+const GALLERY_COLUMNS: DataTableColumn<GalleryRow>[] = [
+  {
+    id: 'name',
+    header: 'Name',
+    width: 220,
+    compare: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }),
+    cell: (row) => row.name
+  },
+  {
+    id: 'team',
+    header: 'Team',
+    compare: (a, b) => a.team.localeCompare(b.team),
+    cell: (row) => row.team
+  },
+  {
+    id: 'hours',
+    header: 'Hours',
+    width: 100,
+    align: 'end',
+    compare: (a, b) => a.hours - b.hours,
+    cell: (row) => `${row.hours} h`
+  }
+]
+
+/** 500 rows in three collapsible groups, sortable, selectable and rearrangeable. */
+function DataTableSpecimen() {
+  const [sort, setSort] = useState<SortKey[]>([])
+  const [selected, setSelected] = useState<string[]>([])
+  const [collapsed, setCollapsed] = useState<string[]>([])
+  const [order, setOrder] = useState(GALLERY_COLUMNS.map((column) => column.id))
+  const [widths, setWidths] = useState<Record<string, number>>({})
+  const comparers = Object.fromEntries(
+    GALLERY_COLUMNS.map((column) => [column.id, column.compare && { compare: column.compare }])
+  )
+  const entries: DataTableEntry<GalleryRow>[] = ['Design', 'Build', 'Launch'].flatMap((team) => {
+    const rows = sortRows(
+      GALLERY_ROWS.filter((row) => row.team === team),
+      sort,
+      comparers
+    )
+    const isCollapsed = collapsed.includes(team)
+    return [
+      {
+        kind: 'group' as const,
+        id: team,
+        label: team,
+        count: rows.length,
+        aggregate: `${rows.reduce((sum, row) => sum + row.hours, 0)} h`,
+        collapsed: isCollapsed
+      },
+      ...(isCollapsed
+        ? []
+        : rows.map((row) => ({ kind: 'row' as const, id: row.id, row, label: row.name })))
+    ]
+  })
+  return (
+    <div className="ui-gallery__table">
+      <DataTable
+        label="Gallery tasks"
+        columns={order.map((id) => GALLERY_COLUMNS.find((column) => column.id === id)!)}
+        entries={entries}
+        sort={sort}
+        onSortChange={setSort}
+        selectable
+        selectedIds={new Set(selected)}
+        onSelectionChange={setSelected}
+        onToggleGroup={(id) =>
+          setCollapsed((current) =>
+            current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
+          )
+        }
+        widths={widths}
+        onColumnResize={(id, width) => setWidths((current) => ({ ...current, [id]: width }))}
+        onColumnMove={(id, to) =>
+          setOrder((current) => {
+            const next = current.filter((entry) => entry !== id)
+            next.splice(to, 0, id)
+            return next
+          })
+        }
+      />
+    </div>
   )
 }

@@ -21,6 +21,20 @@ export { Radio, RadioGroup, type RadioProps, type RadioGroupProps } from './Radi
 export { DateField, type DateFieldProps } from './DateField'
 export { relativeDateText, toIsoDate, addDays, parseIsoDate, daysFromToday } from './date-text'
 export { Tabs, type TabsProps, type TabItem } from './Tabs'
+export {
+  DataTable,
+  nextSort,
+  sortRows,
+  type DataTableProps,
+  type DataTableColumn,
+  type DataTableEntry,
+  type DataTableGroupEntry,
+  type DataTableRowEntry,
+  type DataTableExtraEntry,
+  type RowComparer,
+  type SortKey,
+  type SortDirection
+} from './DataTable'
 export { Dialog, type DialogProps, type DialogSize } from './Dialog'
 export { Drawer, type DrawerProps } from './Drawer'
 export { Popover, type PopoverProps } from './Popover'
