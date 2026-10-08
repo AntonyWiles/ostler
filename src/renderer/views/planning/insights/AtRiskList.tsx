@@ -37,7 +37,7 @@ export function AtRiskList({
         key: `overdue:${task.id}`,
         task,
         title: task.title,
-        hint: task.targetDate ? `Due ${relativeDateText(task.targetDate)}` : 'Overdue',
+        hint: task.targetDate ? relativeDateText(task.targetDate) : 'Overdue',
         onOpen: () => onOpenTask(task.id)
       }))
     },

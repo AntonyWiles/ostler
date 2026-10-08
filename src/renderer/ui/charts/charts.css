@@ -180,7 +180,7 @@
 
 .ui-chart-frame__table {
   display: flex;
-  height: calc(var(--space-1000) * 3.2);
+  height: calc(var(--space-1000) * 6);
   min-height: 0;
 }
 

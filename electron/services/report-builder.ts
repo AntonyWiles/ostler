@@ -681,7 +681,7 @@ function buildAtRisk(
         remaining,
         daysLeft,
         forecast,
-        reason: `${left} left and ${plural(daysLeft, 'day')} to go; at the recent pace of about ${forecast.weeklyRate} a week it needs ${forecastWords(forecast)}.`
+        reason: `${left} left and ${plural(daysLeft, 'day')} to go; at the recent pace of about ${forecast.weeklyRate} a week it needs about ${plural(expected, 'day')} (${forecastWords(forecast)} across the last 4 weeks).`
       })
   }
 

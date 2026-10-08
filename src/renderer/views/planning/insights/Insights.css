@@ -17,7 +17,7 @@
 
 .insights__numbers {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-1000) * 1.7), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-1000) * 2.8), 1fr));
   gap: var(--space-300);
   margin: 0;
 }
