@@ -368,7 +368,7 @@ test.describe('one session on the scale dataset', () => {
     const latencies: number[] = []
     for (const query of ['budget', 'release notes', 'survey', 'contract', 'agreed numbers']) {
       await window.keyboard.press('Control+k')
-      const input = window.getByRole('combobox').first()
+      const input = window.getByRole('dialog').getByRole('combobox')
       await expect(input).toBeFocused()
       const before = await markCount(window, PERF_MARKS.searchResultsShown)
       await input.fill(query)
@@ -462,7 +462,9 @@ test('idle, agents off: CPU, memory and IPC', async () => {
       electronApp.getAppMetrics().map((metric) => ({
         type: metric.type,
         cpu: metric.cpu.percentCPUUsage,
-        memoryKb: metric.memory.workingSetSize
+        memoryKb: metric.memory.workingSetSize,
+        // Windows only: the process's own committed memory, about what Task Manager shows.
+        privateKb: metric.memory.privateBytes ?? 0
       }))
     )
 
@@ -471,15 +473,22 @@ test('idle, agents off: CPU, memory and IPC', async () => {
   const cpu: number[] = []
   let memoryMb = 0
   let byProcess: Record<string, number> = {}
+  let privateMb = 0
+  let privateByProcess: Record<string, number> = {}
   const samples = Math.max(1, Math.round((IDLE_MINUTES * 60) / 15))
   for (let index = 0; index < samples; index += 1) {
     await window.waitForTimeout(15_000)
     const metrics = await sample()
     cpu.push(metrics.reduce((sum, metric) => sum + metric.cpu, 0))
     memoryMb = metrics.reduce((sum, metric) => sum + metric.memoryKb, 0) / 1024
+    privateMb = metrics.reduce((sum, metric) => sum + metric.privateKb, 0) / 1024
     byProcess = {}
+    privateByProcess = {}
     for (const metric of metrics) {
       byProcess[metric.type] = Math.round((byProcess[metric.type] ?? 0) + metric.memoryKb / 1024)
+      privateByProcess[metric.type] = Math.round(
+        (privateByProcess[metric.type] ?? 0) + metric.privateKb / 1024
+      )
     }
   }
   const ipcAfter = (await ipcTotal()) ?? {}
@@ -497,10 +506,15 @@ test('idle, agents off: CPU, memory and IPC', async () => {
     samples: cpu.map((value) => Math.round(value * 100) / 100),
     basis: 'percent of one core, summed over every Nexus process'
   })
-  record('idleMemory', Math.round(memoryMb), {
+  // Judged on private memory, what Task Manager's Memory column shows: a
+  // working set counts the shared Chromium and Electron pages again in every
+  // process. Both are recorded (docs/performance.md, "Memory").
+  record('idleMemory', Math.round(privateMb), {
     minutes,
-    basis: 'working set, summed over every Nexus process',
-    byProcess
+    basis: 'private memory (privateBytes), summed over every Nexus process',
+    privateByProcess,
+    workingSetMb: Math.round(memoryMb),
+    workingSetByProcess: byProcess
   })
   record('idleIpc', calls / minutes, { openProjects: 1, minutes, channels })
 })

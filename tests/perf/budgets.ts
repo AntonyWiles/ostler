@@ -20,7 +20,7 @@ export const BUDGETS = {
   },
   search: { label: 'Search (slowest query)', budget: 150, unit: 'ms' },
   idleCpu: { label: 'Idle, agents off: average CPU', budget: 1, unit: '%' },
-  idleMemory: { label: 'Idle, agents off: total memory', budget: 400, unit: 'MB' },
+  idleMemory: { label: 'Idle, agents off: total private memory', budget: 400, unit: 'MB' },
   idleIpc: { label: 'Idle IPC calls per minute, one open project', budget: 1, unit: 'calls/min' }
 } as const
 
