@@ -4,10 +4,7 @@ dist/
 tools/agent-harness/build/
 dist/agent-harness/
 .vite/
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
+*.db*
 .env
 .env.local
 .env.*
