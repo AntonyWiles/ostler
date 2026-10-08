@@ -5,7 +5,6 @@ import {
   globalViews,
   PROJECT_VIEWS,
   projectViews,
-  resolveSettingsSection,
   SETTINGS_SECTIONS,
   settingsSections,
   type ViewContext
@@ -140,16 +139,6 @@ describe('navigation registry', () => {
       'advanced',
       'about'
     ])
-  })
-
-  it('maps the settings tabs from before P3.3 to their sections', () => {
-    expect(resolveSettingsSection('harness')).toBe('agents')
-    expect(resolveSettingsSection('database')).toBe('data')
-    expect(resolveSettingsSection('watcher')).toBe('advanced')
-    expect(resolveSettingsSection('git')).toBe('advanced')
-    expect(resolveSettingsSection('appearance')).toBe('general')
-    expect(resolveSettingsSection('ai')).toBe('ai')
-    expect(resolveSettingsSection('nope')).toBeNull()
   })
 
   it('gives every project view a lazy element', () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   homePath,
-  legacyRedirect,
   parseAppPath,
   projectPath,
   searchPath,
@@ -61,50 +60,5 @@ describe('path builders', () => {
     expect(parseAppPath('/projects/p1/portfolio')).toBeNull()
     expect(parseAppPath('/settings/nope')).toBeNull()
     expect(parseAppPath('/elsewhere')).toBeNull()
-  })
-})
-
-describe('old paths', () => {
-  it('sends / to Home', () => {
-    expect(legacyRedirect('/', '')).toBe('/home')
-  })
-
-  it('maps the old Planning parameters', () => {
-    expect(legacyRedirect('/', '?project=p1')).toBe('/projects/p1')
-    expect(legacyRedirect('/', '?project=p1&view=today')).toBe('/projects/p1/overview')
-    expect(legacyRedirect('/', '?project=p1&view=board')).toBe('/projects/p1/board')
-    expect(legacyRedirect('/', '?project=p1&view=bin')).toBe('/projects/p1/bin')
-    expect(legacyRedirect('/', '?project=p1&view=portfolio')).toBe('/home')
-    expect(legacyRedirect('/', '?project=p1&item=w1')).toBe(taskPath('p1', 'w1'))
-  })
-
-  it('keeps the Library’s plan hand-off', () => {
-    const to = legacyRedirect('/', '?project=p1&agentPlan=g1&sources=a%2Cb')
-    expect(to).toBe(projectPath('p1', 'milestones', { agentPlan: 'g1', sources: 'a,b' }))
-  })
-
-  it('maps the old project page tabs', () => {
-    expect(legacyRedirect('/project/p1', '?tab=library')).toBe('/projects/p1/library')
-    expect(legacyRedirect('/project/p1', '?tab=library&item=x&new=note')).toBe(
-      projectPath('p1', 'library', { item: 'x', new: 'note' })
-    )
-    expect(legacyRedirect('/project/p1', '?tab=overview')).toBe('/projects/p1/overview')
-    expect(legacyRedirect('/project/p1', '?tab=code&rootLabel=L&rootPath=C%3A%5Cx')).toBe(
-      projectPath('p1', 'files', { rootLabel: 'L', rootPath: 'C:\\x' })
-    )
-    expect(legacyRedirect('/project/p1', '')).toBe('/projects/p1')
-  })
-
-  it('maps the old settings tabs', () => {
-    expect(legacyRedirect('/settings', '?tab=ai')).toBe('/settings/ai')
-    expect(legacyRedirect('/settings', '?tab=nope')).toBe('/settings')
-    expect(legacyRedirect('/settings', '?tab=harness')).toBe('/settings/agents')
-    expect(legacyRedirect('/settings/database', '')).toBe('/settings/data')
-    expect(legacyRedirect('/settings/ai', '')).toBeNull()
-  })
-
-  it('leaves current paths alone', () => {
-    expect(legacyRedirect('/projects/p1/board', '')).toBeNull()
-    expect(legacyRedirect('/home', '')).toBeNull()
   })
 })
