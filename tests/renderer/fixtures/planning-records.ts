@@ -214,7 +214,8 @@ export const SCENARIO_EXPECTED = {
     m: ['b'],
     n: [],
     o: ['i'],
-    r: ['a']
+    // A parent never blocks its own subtask: main always said so, the Board now agrees.
+    r: []
   },
   queuePosition: { a: -1, e: 0, f: -1, g: -1, m: -1, q: 1, k: -1 },
   queueWait: { e: 0, m: 2, q: 0, a: 0 },

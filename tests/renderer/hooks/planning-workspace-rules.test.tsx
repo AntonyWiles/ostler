@@ -53,7 +53,7 @@ describe('planning workspace rules', () => {
     const ws = await scenarioWorkspace()
     expect(ids(ws.unmetDependenciesInReview(ws.workItemsById.get('o')!))).toEqual(['i'])
     expect(ids(ws.unmetDependenciesInReview(ws.workItemsById.get('b')!))).toEqual([])
-    expect(ids(ws.dependentsWaitingOn(ws.workItemsById.get('a')!))).toEqual(['b', 'r'])
+    expect(ids(ws.dependentsWaitingOn(ws.workItemsById.get('a')!))).toEqual(['b'])
     expect(ids(ws.dependentsWaitingOn(ws.workItemsById.get('c')!))).toEqual([])
   })
 
@@ -80,7 +80,7 @@ describe('planning workspace rules', () => {
   it('offers Queue only for unlinked Ready work whose dependencies are met', async () => {
     const ws = await scenarioWorkspace()
     const queueable = ws.workItems.filter((item) => ws.isQueueable(item))
-    expect(ids(queueable)).toEqual(['d', 'n'])
+    expect(ids(queueable)).toEqual(['d', 'n', 'r'])
   })
 
   it('builds the ready, active and blocked lists', async () => {
@@ -119,6 +119,7 @@ describe('planning workspace filtering and sorting', () => {
             projectId: 'p1',
             goalId: 'g1',
             name: 'Milestone one',
+            successCriteria: [],
             outcome: '',
             status: 'active',
             targetDate: null,

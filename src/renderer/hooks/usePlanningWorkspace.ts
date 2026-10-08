@@ -5,6 +5,21 @@ import {
   sessionOwnsTask,
   workItemDeletionBlocker
 } from '@shared/work-item-status'
+import { unmetDependencyIds } from '@shared/planning/dependencies'
+import {
+  groupByProjectedStatus,
+  matchesBoardFilter,
+  sortWorkItems,
+  todayLists
+} from '@shared/planning/board'
+import {
+  executionLabel as executionLabelFor,
+  queuePosition,
+  queueSummary as queueSummaryFor,
+  queueWait,
+  runnableHarnessTasks as runnableTasksFor,
+  waitingHarnessTasks as waitingTasksFor
+} from '@shared/planning/queue'
 import { usePlanningData } from './planning/usePlanningData'
 import { usePlanningBoard } from './planning/usePlanningBoard'
 import { usePlanningAi } from './planning/usePlanningAi'
@@ -527,25 +542,8 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     [workItems]
   )
 
-  const executionLabel = (item: PlanningWorkItem): string | null => {
-    if (!item.linkedHarnessTaskId) return null
-    const task = harnessState?.taskQueue.find(
-      (candidate) => candidate.id === item.linkedHarnessTaskId
-    )
-    if (!task) return 'Preparing queue'
-    if (task.status === 'cancelled') return 'Cancelled — Ready to requeue'
-    if (task.status === 'pending')
-      return task.hold
-        ? 'Held — no agent will take it'
-        : task.reservedBy
-          ? 'Agent starting'
-          : 'Queued'
-    if (task.status === 'claimed') return 'Agent active'
-    const awaitingReview = harnessState?.reviewSessions.some((session) =>
-      sessionOwnsTask(session, task)
-    )
-    return awaitingReview ? 'Awaiting merge' : 'Completed'
-  }
+  const executionLabel = (item: PlanningWorkItem): string | null =>
+    executionLabelFor(item, harnessState)
 
   const projectedStatus = (item: PlanningWorkItem): PlanningWorkItemStatus =>
     projectWorkItemStatus(item, harnessState)
@@ -554,61 +552,29 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
   const deletionBlocker = (item: PlanningWorkItem): string | null =>
     workItemDeletionBlocker(item, harnessState)
 
-  const PRIORITY_SORT_ORDER: Record<PlanningPriority, number> = {
-    critical: 0,
-    high: 1,
-    medium: 2,
-    low: 3
-  }
-
-  const sortWorkItems = (items: PlanningWorkItem[]): PlanningWorkItem[] => {
-    if (boardSortBy === 'manual') return items
-    const dir = boardSortDir === 'asc' ? 1 : -1
-    return [...items].sort((a, b) => {
-      switch (boardSortBy) {
-        case 'priority':
-          return (PRIORITY_SORT_ORDER[a.priority] - PRIORITY_SORT_ORDER[b.priority]) * dir
-        case 'targetDate': {
-          if (!a.targetDate && !b.targetDate) return 0
-          if (!a.targetDate) return 1
-          if (!b.targetDate) return -1
-          return a.targetDate.localeCompare(b.targetDate) * dir
-        }
-        case 'title':
-          return a.title.localeCompare(b.title) * dir
-        case 'created':
-          return (a.createdAt - b.createdAt) * dir
-        default:
-          return 0
-      }
-    })
-  }
-
   const filteredWorkItems = sortWorkItems(
-    workItems.filter((item) => {
-      const query = boardQuery.trim().toLowerCase()
-      const matchesQuery =
-        !query ||
-        item.title.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query) ||
-        item.labels.some((label) => label.toLowerCase().includes(query))
-      const matchesPriority = boardPriority === 'all' || item.priority === boardPriority
-      const matchesMilestone =
-        boardMilestoneId === 'all' ||
-        (boardMilestoneId === 'none' ? !item.milestoneId : item.milestoneId === boardMilestoneId)
-      const matchesGoal =
-        boardGoalId === 'all' ||
-        (boardGoalId === 'none' ? !goalIdForItem(item) : goalIdForItem(item) === boardGoalId)
-      const matchesVisibility = !boardHideDone || projectedStatus(item) !== 'done'
-      return matchesQuery && matchesPriority && matchesMilestone && matchesGoal && matchesVisibility
-    })
+    workItems.filter((item) =>
+      matchesBoardFilter(
+        item,
+        {
+          query: boardQuery,
+          priority: boardPriority,
+          milestoneId: boardMilestoneId,
+          goalId: boardGoalId,
+          hideDone: boardHideDone
+        },
+        projectedStatus,
+        goalIdForItem
+      )
+    ),
+    boardSortBy,
+    boardSortDir
   )
 
-  const itemsByStatus = new Map(
-    COLUMNS.map((column) => [
-      column.status,
-      filteredWorkItems.filter((item) => projectedStatus(item) === column.status)
-    ])
+  const itemsByStatus = groupByProjectedStatus(
+    filteredWorkItems,
+    COLUMNS.map((column) => column.status),
+    projectedStatus
   )
 
   const dependenciesComplete = (item: PlanningWorkItem) => unmetDependencies(item).length === 0
@@ -623,12 +589,11 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    * "3 dependencies" -- which never said whether any of them were outstanding.
    */
   const unmetDependencies = (item: PlanningWorkItem): PlanningWorkItem[] =>
-    item.dependencyIds
-      .map((dependencyId) => workItemsById.get(dependencyId))
-      .filter(
-        (dependency): dependency is PlanningWorkItem =>
-          dependency !== undefined && projectedStatus(dependency) !== 'done'
-      )
+    unmetDependencyIds(
+      item,
+      (id) => workItemsById.get(id),
+      (dependency) => projectedStatus(dependency) === 'done'
+    ).map((id) => workItemsById.get(id)!)
 
   // The board's changed-source marker: one query per project, refreshed on
   // every library change (an edit, or a re-draft re-linking its sources).
@@ -1806,54 +1771,16 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
    * coming back to the board later to start work by hand -- the one thing the
    * queue exists to avoid. Each row says what it is still waiting on instead.
    */
-  const readyNow = workItems.filter(
-    (item) => projectedStatus(item) === 'ready' && !item.linkedHarnessTaskId
-  )
-  const blockedNow = workItems.filter((item) => projectedStatus(item) === 'blocked')
+  const { readyNow, activeNow, blockedNow } = todayLists(workItems, projectedStatus)
   const pendingQuestions =
     harnessState?.questions.filter((question) => question.status === 'pending') ?? []
   const reviewSessions = harnessState?.reviewSessions ?? []
-  const activeNow = workItems.filter((item) => projectedStatus(item) === 'active')
-  /**
-   * Tasks an agent could claim right now, in queue order. Mirrors the harness
-   * dialog so the board and the dialog agree on what is next.
-   */
-  const runnableHarnessTasks =
-    harnessState?.taskQueue.filter(
-      (task) =>
-        task.status === 'pending' && !task.reservedBy && !task.hold && !task.waitingOnDependencies
-    ) ?? []
-  /**
-   * Queued but not yet runnable: waiting on dependencies rather than on a
-   * person. These need no action, so they are counted apart from the queue
-   * proper and never offered a Start button.
-   */
-  const waitingHarnessTasks =
-    harnessState?.taskQueue.filter(
-      (task) => task.status === 'pending' && (task.waitingOnDependencies ?? 0) > 0
-    ) ?? []
+  const runnableHarnessTasks = runnableTasksFor(harnessState)
+  const waitingHarnessTasks = waitingTasksFor(harnessState)
   const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
   const workspaceSlotsFull = workspaceCapacity.used >= workspaceCapacity.maximum
 
-  /**
-   * At-a-glance execution state for the Planning toolbar.
-   *
-   * `running` counts claimed tasks, not active sessions: a session can be open
-   * without holding a task (an idle or orphaned workspace), and counting those
-   * as "running" made the toolbar disagree with the harness dialog's
-   * "In progress" tile. Sessions are reported separately in the tooltip.
-   */
-  const queueSummary = {
-    running: harnessState?.taskQueue.filter((task) => task.status === 'claimed').length ?? 0,
-    starting:
-      harnessState?.taskQueue.filter((task) => task.status === 'pending' && task.reservedBy)
-        .length ?? 0,
-    queued: runnableHarnessTasks.length,
-    waiting: waitingHarnessTasks.length,
-    review: harnessState?.reviewSessions.length ?? 0,
-    sessions: harnessState?.activeSessions.length ?? 0,
-    capacity: workspaceCapacity
-  }
+  const queueSummary = queueSummaryFor(harnessState)
 
   const harnessTaskFor = (item: PlanningWorkItem) =>
     harnessState?.taskQueue.find((task) => task.id === item.linkedHarnessTaskId) ?? null
@@ -1906,20 +1833,9 @@ export function usePlanningWorkspace(projectId: string, navigate: (path: string)
     )
   }
 
-  /** 0 when this item is next to run, -1 when it is not waiting in the queue. */
-  const queuePositionOf = (item: PlanningWorkItem) =>
-    item.linkedHarnessTaskId
-      ? runnableHarnessTasks.findIndex((task) => task.id === item.linkedHarnessTaskId)
-      : -1
+  const queuePositionOf = (item: PlanningWorkItem) => queuePosition(item, runnableHarnessTasks)
 
-  /**
-   * Dependencies still holding a queued task back. The card says so instead of
-   * showing a queue position, because there is nothing for the reader to do:
-   * the queue releases it once the work ahead lands.
-   */
-  const queueWaitOf = (item: PlanningWorkItem): number =>
-    waitingHarnessTasks.find((task) => task.id === item.linkedHarnessTaskId)
-      ?.waitingOnDependencies ?? 0
+  const queueWaitOf = (item: PlanningWorkItem): number => queueWait(item, waitingHarnessTasks)
 
   /**
    * The harness only starts the task at the front of the queue, and only when a

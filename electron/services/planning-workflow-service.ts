@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type { AIPlanTaskNode, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
 import { agentPlanTaskDescription } from '@shared/agent-plan-briefing'
+import { unmetDependencyIds } from '@shared/planning/dependencies'
 
 /** Multi-record planning workflows layered over the planning persistence service. */
 export class PlanningWorkflowService {
@@ -41,21 +42,14 @@ export class PlanningWorkflowService {
     const items = new Map(
       this.planning.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
     )
-    return item.dependencyIds.filter((dependencyId) => {
-      const dependency = items.get(dependencyId)
-      if (!dependency) return false
-      // Rows saved before parent dependencies were rejected would otherwise
-      // wait forever: a parent is never dispatched, so it never reaches done.
-      if (item.parentWorkItemId && dependencyId === item.parentWorkItemId) return false
-      if (dependency.status === 'done') return false
-      if (
-        dependency.linkedHarnessTaskId &&
-        this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId, sessionId)
-      ) {
-        return false
-      }
-      return true
-    })
+    return unmetDependencyIds(
+      item,
+      (id) => items.get(id),
+      (dependency) =>
+        dependency.status === 'done' ||
+        (!!dependency.linkedHarnessTaskId &&
+          !!this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId, sessionId))
+    )
   }
 
   /**
