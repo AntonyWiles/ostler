@@ -264,6 +264,54 @@ describe('automation-http-server.ts planning routes', () => {
     expect(invalidWorkItemUpdate.status).toBe(400)
   })
 
+  it('reads and replaces the project conventions, as Project settings does', async () => {
+    const saved: string[] = []
+    server.stop()
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        update: (_projectId: string, text: string) => {
+          saved.push(text)
+          project.agentConventions = text
+          return text
+        }
+      }
+    )
+    server.start(PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    const empty = await call('GET', `/automation/${project.id}/conventions`)
+    await expect(empty.json()).resolves.toEqual({ ok: true, value: { agentConventions: '' } })
+    const changed = await call('PATCH', `/automation/${project.id}/conventions`, {
+      agentConventions: '- Use tabs'
+    })
+    await expect(changed.json()).resolves.toEqual({
+      ok: true,
+      value: { agentConventions: '- Use tabs' }
+    })
+    expect(saved).toEqual(['- Use tabs'])
+    const refused = await call('PATCH', `/automation/${project.id}/conventions`, {})
+    expect(refused.status).toBe(400)
+  })
+
   describe('split with batch references', () => {
     type SplitBody = {
       ok: boolean

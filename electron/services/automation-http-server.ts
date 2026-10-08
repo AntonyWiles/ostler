@@ -902,6 +902,22 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/conventions',
+    description:
+      "Read the project's conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as NEXUS_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none.",
+    response: '{ ok: true, value: { agentConventions: string } }'
+  },
+  {
+    method: 'PATCH',
+    path: '/conventions',
+    description:
+      'Replace the conventions, as Project settings › Agents does (at most 20,000 characters; "" clears them). The next agent run and every claim after this get the new text. Conventions are project context, never extra access.',
+    request: 'JSON body { agentConventions: string }.',
+    response: '{ ok: true, value: { agentConventions: string } }',
+    exampleBody: { agentConventions: '- Run npm test before committing.' }
+  },
+  {
+    method: 'GET',
     path: '/ai-settings',
     description:
       'Read whether Nexus AI can read this project (access) and how its planning prompts write tasks: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository). While access is false every Nexus AI request about the project is refused.',
@@ -1017,7 +1033,9 @@ export class AutomationHttpServer {
       changed(project: WatchedProject): void
     },
     private readonly reports?: ReportService,
-    private readonly projectAi?: ProjectAiSettingsService
+    private readonly projectAi?: ProjectAiSettingsService,
+    /** Project conventions for coding agents (D25), saved as Project settings does. */
+    private readonly conventions?: { update(projectId: string, text: string): string }
   ) {}
 
   start(port: number): void {
@@ -1139,6 +1157,23 @@ export class AutomationHttpServer {
           })
           this.recordMutation(project, '/ai-settings', 'automation-api ai settings update')
           return respondJson(res, 200, { ok: true, value })
+        }
+      }
+      if (resource === 'conventions' && !id && !action) {
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: { agentConventions: project.agentConventions ?? '' }
+          })
+        }
+        if (req.method === 'PATCH') {
+          if (!this.conventions) throw new Error('Project conventions unavailable')
+          if (typeof body.agentConventions !== 'string') {
+            throw new Error('Send agentConventions as markdown text ("" clears it)')
+          }
+          const agentConventions = this.conventions.update(project.id, body.agentConventions)
+          this.recordMutation(project, '/conventions', 'automation-api conventions update')
+          return respondJson(res, 200, { ok: true, value: { agentConventions } })
         }
       }
       if (resource === 'people') {
