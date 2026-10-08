@@ -9,11 +9,18 @@ import { absoluteTimeText, relativeTimeText } from '../../../ui/date-text'
 import { Button, EmptyState } from '../../../ui'
 import { FileInput } from '../../../ui/icons'
 import { SettingsGroup } from '../settings-form'
+import { t } from '@shared/i18n'
 
 const SOURCES: Record<ImportSource, string> = {
-  csv: 'Spreadsheet (CSV)',
-  trello: 'Trello board',
-  package: `${BRAND.name} project`
+  get csv() {
+    return t('settings:importGroup.spreadsheetCsv')
+  },
+  get trello() {
+    return t('settings:importGroup.trelloBoard')
+  },
+  get package() {
+    return t('settings:importGroup.project')
+  }
 }
 
 /**
@@ -39,27 +46,33 @@ export function ImportGroup() {
 
   return (
     <SettingsGroup
-      title="Import"
-      description="Bring in tasks from a spreadsheet (CSV), a Trello board or an exported project. Export a project, or its tasks as CSV, from the project's More menu."
+      title={t('settings:importGroup.import')}
+      description={t('settings:importGroup.bringTasksSpreadsheetCsv')}
       actions={
         <Button icon={FileInput} onClick={() => importer.open({ kind: 'choose' })}>
-          Import…
+          {t('settings:importGroup.import2')}
         </Button>
       }
     >
       {batches !== null && batches.length === 0 ? (
         <EmptyState
           icon={FileInput}
-          title="No imports yet"
-          description="Each import is listed here, and can be undone in one step."
+          title={t('settings:importGroup.noImportsYet')}
+          description={t('settings:importGroup.eachImportListedHere')}
         />
       ) : (
-        <ul className="nexus-settings-project-list" aria-label="Import history">
+        <ul
+          className="nexus-settings-project-list"
+          aria-label={t('settings:importGroup.importHistory')}
+        >
           {(batches ?? []).map((batch) => (
             <li key={batch.id} className="nexus-settings-project">
               <div className="nexus-settings-project-text">
                 <span className="nexus-settings-project-name">
-                  {`${plural(batch.itemCount, 'task')} into ${projectName(batch.projectId)}`}
+                  {t('settings:importGroup.tasksInto', {
+                    count: batch.itemCount,
+                    projectName: projectName(batch.projectId)
+                  })}
                 </span>
                 <span className="nexus-settings-project-folder">
                   {`${SOURCES[batch.source]} · ${batch.fileName} · `}
@@ -69,7 +82,7 @@ export function ImportGroup() {
                   >
                     {relativeTimeText(batch.createdAt)}
                   </time>
-                  {batch.undoneAt !== null ? ' · Undone' : ''}
+                  {batch.undoneAt !== null ? t('settings:importGroup.undone') : ''}
                 </span>
               </div>
               <div className="nexus-settings-project-actions">
@@ -78,9 +91,9 @@ export function ImportGroup() {
                     size="sm"
                     variant="ghost"
                     onClick={() => void undoImport(batch.id, () => void load())}
-                    aria-label={`Undo the import of ${batch.fileName}`}
+                    aria-label={t('settings:importGroup.undoImport2', { fileName: batch.fileName })}
                   >
-                    Undo import
+                    {t('settings:importGroup.undoImport')}
                   </Button>
                 )}
               </div>

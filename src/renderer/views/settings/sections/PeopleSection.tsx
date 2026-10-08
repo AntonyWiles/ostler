@@ -6,6 +6,7 @@ import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
 import { PersonAvatar } from '../../planning/AssigneeField'
 import { Badge, Button, Checkbox, TextField, useToast } from '../../../ui'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { t } from '@shared/i18n'
 
 /**
  * Settings › People (P5.1): who work can be assigned to, and which of them is
@@ -42,7 +43,7 @@ export function PeopleSection() {
 
   const archive = async (person: Person) => {
     if (!(await changed(await window.nexusAPI.archivePerson(person.id)))) return
-    toastUndo(`Archived ${person.name}`, async () => {
+    toastUndo(t('settings:peopleSection.archived2', { personName: person.name }), async () => {
       await changed(await window.nexusAPI.unarchivePerson(person.id))
     })
   }
@@ -50,10 +51,10 @@ export function PeopleSection() {
   return (
     <>
       <SettingsGroup
-        title="People you assign work to"
-        description="The people you assign tasks to. They are names in Nexus, not accounts, and every project shares them."
+        title={t('settings:peopleSection.peopleAssignWork')}
+        description={t('settings:peopleSection.peopleAssignTasksThey')}
       >
-        <ul className="nexus-settings-people" aria-label="People">
+        <ul className="nexus-settings-people" aria-label={t('settings:peopleSection.people')}>
           {listed.map((person) =>
             editing === person.id ? (
               <li key={person.id} className="nexus-settings-person is-editing">
@@ -71,44 +72,48 @@ export function PeopleSection() {
                 <PersonAvatar person={person} size="md" />
                 <span className="nexus-settings-person-name">
                   {person.name}
-                  {person.isMe && <Badge tone="info">You</Badge>}
-                  {person.archivedAt !== null && <Badge>Archived</Badge>}
+                  {person.isMe && <Badge tone="info">{t('settings:peopleSection.you')}</Badge>}
+                  {person.archivedAt !== null && (
+                    <Badge>{t('settings:peopleSection.archived')}</Badge>
+                  )}
                 </span>
                 <div className="nexus-settings-person-actions">
                   {!person.isMe && person.archivedAt === null && (
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label={`${person.name} is me`}
+                      aria-label={t('settings:peopleSection.me2', { personName: person.name })}
                       onClick={() => void window.nexusAPI.setMe(person.id).then(changed)}
                     >
-                      This is me
+                      {t('settings:peopleSection.me')}
                     </Button>
                   )}
                   <Button
                     size="sm"
-                    aria-label={`Edit ${person.name}`}
+                    aria-label={t('settings:peopleSection.edit2', { personName: person.name })}
                     onClick={() => setEditing(person.id)}
                   >
-                    Edit…
+                    {t('settings:peopleSection.edit')}
                   </Button>
                   {person.archivedAt === null ? (
                     <Button
                       size="sm"
                       disabled={person.isMe}
-                      title={person.isMe ? 'Choose someone else as you first' : undefined}
-                      aria-label={`Archive ${person.name}`}
+                      title={
+                        person.isMe ? t('settings:peopleSection.chooseSomeoneElseFirst') : undefined
+                      }
+                      aria-label={t('settings:peopleSection.archive2', { personName: person.name })}
                       onClick={() => void archive(person)}
                     >
-                      Archive
+                      {t('settings:peopleSection.archive')}
                     </Button>
                   ) : (
                     <Button
                       size="sm"
-                      aria-label={`Restore ${person.name}`}
+                      aria-label={t('settings:peopleSection.restore2', { personName: person.name })}
                       onClick={() => void window.nexusAPI.unarchivePerson(person.id).then(changed)}
                     >
-                      Restore
+                      {t('settings:peopleSection.restore')}
                     </Button>
                   )}
                 </div>
@@ -118,7 +123,7 @@ export function PeopleSection() {
         </ul>
         {archivedCount > 0 && (
           <Checkbox
-            label={`Show archived people (${archivedCount})`}
+            label={t('settings:peopleSection.showArchivedPeople', { archivedCount })}
             checked={showArchived}
             onChange={(event) => setShowArchived(event.target.checked)}
           />
@@ -131,14 +136,14 @@ export function PeopleSection() {
           }}
         >
           <TextField
-            label="Add a person"
-            placeholder="Name"
+            label={t('settings:peopleSection.addPerson')}
+            placeholder={t('settings:peopleSection.name')}
             maxLength={80}
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
           />
           <Button type="submit" variant="primary" disabled={!newName.trim()}>
-            Add person
+            {t('settings:peopleSection.addPerson2')}
           </Button>
         </form>
       </SettingsGroup>
@@ -168,17 +173,17 @@ function PersonEditor({
     >
       <div className="nexus-settings-person-fields">
         <TextField
-          label="Name"
+          label={t('settings:peopleSection.name')}
           value={name}
           maxLength={80}
           autoFocus
           onChange={(event) => setName(event.target.value)}
         />
         <TextField
-          label="Initials"
+          label={t('settings:peopleSection.initials')}
           value={initials}
           maxLength={3}
-          hint="Leave empty to use the name's."
+          hint={t('settings:peopleSection.leaveEmptyUseNames')}
           onChange={(event) => setInitials(event.target.value)}
         />
       </div>
@@ -190,10 +195,10 @@ function PersonEditor({
       />
       <div className="nexus-settings-person-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>
-          Cancel
+          {t('settings:peopleSection.cancel')}
         </Button>
         <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>
-          Save
+          {t('settings:peopleSection.save')}
         </Button>
       </div>
     </form>

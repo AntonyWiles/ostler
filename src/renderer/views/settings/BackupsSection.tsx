@@ -5,6 +5,7 @@ import { formatBytes } from '../../utils/format'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { Button, Switch, useConfirm, VisuallyHidden } from '../../ui'
 import { CommittedNumberField, SettingsGroup } from './settings-form'
+import { t } from '@shared/i18n'
 
 interface BackupsSectionProps {
   config: RendererConfig
@@ -12,10 +13,18 @@ interface BackupsSectionProps {
 }
 
 const KIND_LABELS: Record<BackupReason, string> = {
-  manual: 'Manual',
-  scheduled: 'Automatic',
-  'pre-restore': 'Before a restore',
-  'pre-migration': 'Before an update'
+  get manual() {
+    return t('settings:backupsSection.kinds.manual')
+  },
+  get scheduled() {
+    return t('settings:backupsSection.kinds.scheduled')
+  },
+  get 'pre-restore'() {
+    return t('settings:backupsSection.beforeRestore')
+  },
+  get 'pre-migration'() {
+    return t('settings:backupsSection.beforeUpdate')
+  }
 }
 
 /**
@@ -52,25 +61,30 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
     }
   }
 
-  const backUpNow = () => run(() => window.nexusAPI.createBackup(), 'Backup created.')
+  const backUpNow = () =>
+    run(() => window.nexusAPI.createBackup(), t('settings:backupsSection.backupCreated'))
   const restore = async (id: string, date: string) => {
     const ok = await confirm({
-      title: `Restore the backup from ${date}?`,
-      body: `${BRAND.name} will restart. Your current data is saved first.`,
-      confirmLabel: 'Restore backup',
+      title: t('settings:backupsSection.restoreBackup2', { date }),
+      body: t('settings:backupsSection.willRestartCurrentData'),
+      confirmLabel: t('settings:backupsSection.restoreBackup3'),
       tone: 'danger'
     })
     if (ok)
-      await run(() => window.nexusAPI.restoreBackup(id), `Restoring. ${BRAND.name} is restarting…`)
+      await run(
+        () => window.nexusAPI.restoreBackup(id),
+        t('settings:backupsSection.restoringRestarting')
+      )
   }
   const remove = async (id: string, date: string) => {
     const ok = await confirm({
-      title: `Delete the backup from ${date}?`,
-      body: 'This cannot be undone.',
-      confirmLabel: 'Delete backup',
+      title: t('settings:backupsSection.deleteBackup2', { date }),
+      body: t('settings:backupsSection.cannotUndone'),
+      confirmLabel: t('settings:backupsSection.deleteBackup3'),
       tone: 'danger'
     })
-    if (ok) await run(() => window.nexusAPI.deleteBackup(id), 'Backup deleted.')
+    if (ok)
+      await run(() => window.nexusAPI.deleteBackup(id), t('settings:backupsSection.backupDeleted'))
   }
   const openFolder = async () => {
     const result = await window.nexusAPI.openBackupsFolder()
@@ -79,32 +93,26 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
 
   return (
     <SettingsGroup
-      title="Backups"
-      description={
-        <>
-          Backups hold your projects&apos; plans, Library, AI drafts and settings. Agent workspaces
-          are not included. A backup&apos;s saved AI key only works for this Windows user on this
-          PC.
-        </>
-      }
+      title={t('settings:backupsSection.backups')}
+      description={<>{t('settings:backupsSection.backupsHoldProjectsPlans')}</>}
       actions={
         <>
           <Button disabled={busy} onClick={() => void backUpNow()}>
-            Back up now
+            {t('settings:backupsSection.backUpNow')}
           </Button>
           <Button variant="ghost" onClick={() => void openFolder()}>
-            Open backups folder
+            {t('settings:backupsSection.openBackupsFolder')}
           </Button>
         </>
       }
     >
       <Switch
-        label="Automatic backups"
+        label={t('settings:backupsSection.automaticBackups')}
         checked={config.backups.enabled}
         onChange={(event) => void saveConfig({ backups: { enabled: event.target.checked } })}
       />
       <CommittedNumberField
-        label="Automatic backups to keep"
+        label={t('settings:backupsSection.automaticBackupsKeep')}
         min={1}
         max={100}
         value={config.backups.keep}
@@ -122,18 +130,18 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
       )}
 
       {backups === null ? (
-        <p className="nexus-settings-hint">Loading backups…</p>
+        <p className="nexus-settings-hint">{t('settings:backupsSection.loadingBackups')}</p>
       ) : backups.length === 0 ? (
-        <p className="nexus-settings-hint">No backups yet.</p>
+        <p className="nexus-settings-hint">{t('settings:backupsSection.noBackupsYet')}</p>
       ) : (
         <table className="nexus-settings-table">
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Size</th>
+              <th scope="col">{t('settings:backupsSection.date')}</th>
+              <th scope="col">{t('settings:backupsSection.kind')}</th>
+              <th scope="col">{t('settings:backupsSection.size')}</th>
               <th scope="col">
-                <VisuallyHidden>Actions</VisuallyHidden>
+                <VisuallyHidden>{t('settings:backupsSection.actions')}</VisuallyHidden>
               </th>
             </tr>
           </thead>
@@ -150,19 +158,19 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
                       size="sm"
                       disabled={busy || backup.restoreBlockedReason !== null}
                       disabledReason={backup.restoreBlockedReason ?? undefined}
-                      aria-label={`Restore backup from ${date}`}
+                      aria-label={t('settings:backupsSection.restoreBackup', { date })}
                       onClick={() => void restore(backup.id, date)}
                     >
-                      Restore…
+                      {t('settings:backupsSection.restore')}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      aria-label={`Delete backup from ${date}`}
+                      aria-label={t('settings:backupsSection.deleteBackup', { date })}
                       onClick={() => void remove(backup.id, date)}
                     >
-                      Delete…
+                      {t('settings:backupsSection.delete')}
                     </Button>
                   </td>
                 </tr>

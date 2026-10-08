@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../../../context/NexusContext'
 import { useFeatures } from '../../../navigation/features'
 import { Badge, Button, Switch, TextArea } from '../../../ui'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
+import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
+import { Trans } from '../../../i18n/Trans'
 
 /**
  * Settings › Advanced: file activity (the watcher), Git polling, ports and
@@ -22,16 +24,16 @@ export function AdvancedSection() {
       <FileActivitySettings />
 
       <SettingsGroup
-        title="Git"
-        description={`For projects whose folder is a Git repository, ${BRAND.name} reads new commits. It never commits or changes your branches.`}
+        title={t('settings:advancedSection.git')}
+        description={t('settings:advancedSection.projectsWhoseFolderGit')}
       >
         <Switch
-          label="Read Git history"
+          label={t('settings:advancedSection.readGitHistory')}
           checked={config.git.enabled}
           onChange={(event) => void saveConfig({ git: { enabled: event.target.checked } })}
         />
         <CommittedNumberField
-          label="Check for new commits every"
+          label={t('settings:advancedSection.checkNewCommitsEvery')}
           unit="seconds"
           min={5}
           max={120}
@@ -41,7 +43,7 @@ export function AdvancedSection() {
           onCommit={(seconds) => void saveConfig({ git: { pollIntervalMs: seconds * 1000 } })}
         />
         <CommittedNumberField
-          label="Commits to read at a time"
+          label={t('settings:advancedSection.commitsReadTime')}
           min={10}
           max={200}
           step={10}
@@ -53,19 +55,19 @@ export function AdvancedSection() {
 
       {features.agents && (
         <SettingsGroup
-          title="Ports"
-          description={`${BRAND.name} listens on these ports on this computer only (127.0.0.1), and only while agents are on.`}
+          title={t('settings:advancedSection.ports')}
+          description={t('settings:advancedSection.listensThesePortsComputer')}
         >
           <CommittedNumberField
-            label="Agent API (harness) port"
+            label={t('settings:advancedSection.agentApiHarnessPort')}
             min={1024}
             max={65535}
             value={config.harness.port}
-            hint="Changing it restarts the agent API. Connected agents must reconnect."
+            hint={t('settings:advancedSection.changingRestartsAgentApi')}
             onCommit={(port) => void saveConfig({ harness: { port } })}
           />
           <CommittedNumberField
-            label="Automation API port"
+            label={t('settings:advancedSection.automationApiPort')}
             min={1024}
             max={65535}
             value={config.automationApi.port}
@@ -73,20 +75,20 @@ export function AdvancedSection() {
             hint={
               config.automationApi.enabled
                 ? undefined
-                : 'Turn the automation API on in Settings › Agents first.'
+                : t('settings:advancedSection.turnAutomationApiSettings')
             }
             onCommit={(port) => void saveConfig({ automationApi: { port } })}
           />
         </SettingsGroup>
       )}
 
-      <SettingsGroup title="Developer">
+      <SettingsGroup title={t('settings:advancedSection.developer')}>
         <p className="nexus-settings-text">
-          In development builds, every AI call {BRAND.name} makes, including the built-in
-          agent&apos;s (opencode), is written in full to <code>logs/ai-calls.log</code> in the
-          source folder. Released builds never write it. Errors always go to{' '}
-          <code>logs/main.log</code> in {BRAND.name}&apos;s data folder, and Settings › About › Copy
-          diagnostics copies a redacted summary to share.
+          <Trans
+            i18nKey="settings:advancedSection.developerLogs"
+            values={{ aiLog: 'logs/ai-calls.log', mainLog: 'logs/main.log' }}
+            components={{ code: <code /> }}
+          />
         </p>
       </SettingsGroup>
     </>
@@ -111,15 +113,16 @@ function FileActivityStatus() {
 
   return (
     <SettingsGroup
-      title="File activity"
-      description={`${BRAND.name} notices when files change in a project's folder (the file watcher). It only reads; it never changes your files.`}
+      title={t('settings:advancedSection.fileActivity')}
+      description={t('settings:advancedSection.noticesWhenFilesChange')}
     >
       {watched.length === 0 ? (
-        <p className="nexus-settings-hint">
-          No project has a linked folder, so there is nothing to watch.
-        </p>
+        <p className="nexus-settings-hint">{t('settings:advancedSection.noProjectHasLinked')}</p>
       ) : (
-        <ul className="nexus-settings-list" aria-label="File activity by project">
+        <ul
+          className="nexus-settings-list"
+          aria-label={t('settings:advancedSection.fileActivityProject')}
+        >
           {watched.map((project) => {
             const status = watcherStatus?.projects.find((entry) => entry.projectId === project.id)
             const watching = status?.watching ?? false
@@ -127,25 +130,41 @@ function FileActivityStatus() {
               <li key={project.id} className="nexus-settings-list-row">
                 <span className="nexus-settings-list-name">{project.name}</span>
                 <Badge tone={status?.error ? 'danger' : watching ? 'success' : 'neutral'}>
-                  {status?.error ? 'Error' : watching ? 'Watching' : 'Paused'}
+                  {status?.error
+                    ? t('settings:advancedSection.error')
+                    : watching
+                      ? t('settings:advancedSection.watching')
+                      : t('settings:advancedSection.paused')}
                 </Badge>
                 <span className="nexus-settings-hint">
                   {status?.lastEvent
-                    ? `Last change ${formatDistanceToNow(new Date(status.lastEvent))} ago`
-                    : 'No changes seen yet'}
+                    ? t('settings:advancedSection.lastChange', {
+                        when: formatRelativeTime(status.lastEvent)
+                      })
+                    : t('settings:advancedSection.noChangesSeenYet')}
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={busy === project.id}
-                  aria-label={`${watching ? 'Pause' : 'Resume'} file activity for ${project.name}`}
+                  aria-label={
+                    watching
+                      ? t('settings:advancedSection.pauseFileActivity', {
+                          projectName: project.name
+                        })
+                      : t('settings:advancedSection.resumeFileActivity', {
+                          projectName: project.name
+                        })
+                  }
                   onClick={() => void toggle(project.id, watching)}
                 >
-                  {watching ? 'Pause' : 'Resume'}
+                  {watching
+                    ? t('settings:advancedSection.pause')
+                    : t('settings:advancedSection.resume')}
                 </Button>
                 {status?.error && (
                   <details className="nexus-settings-details nexus-settings-list-detail">
-                    <summary>Details</summary>
+                    <summary>{t('settings:advancedSection.details')}</summary>
                     <code>{status.error}</code>
                   </details>
                 )}
@@ -164,10 +183,10 @@ function FileActivitySettings() {
   const [patterns, setPatterns] = useState(watcher.ignorePatterns.join('\n'))
 
   return (
-    <SettingsGroup title="File activity settings">
+    <SettingsGroup title={t('settings:advancedSection.fileActivitySettings')}>
       <TextArea
-        label="Files and folders to ignore"
-        hint="One pattern per line, for example node_modules/** or *.log."
+        label={t('settings:advancedSection.filesFoldersIgnore')}
+        hint={t('settings:advancedSection.onePatternPerLine')}
         value={patterns}
         rows={5}
         spellCheck={false}
@@ -183,7 +202,7 @@ function FileActivitySettings() {
         }}
       />
       <CommittedNumberField
-        label="Check for changes every"
+        label={t('settings:advancedSection.checkChangesEvery')}
         unit="ms"
         min={500}
         max={10000}
@@ -192,7 +211,7 @@ function FileActivitySettings() {
         onCommit={(pollingIntervalMs) => void saveConfig({ watcher: { pollingIntervalMs } })}
       />
       <CommittedNumberField
-        label="Group changes made within"
+        label={t('settings:advancedSection.groupChangesMadeWithin')}
         unit="ms"
         min={100}
         max={2000}
@@ -201,7 +220,7 @@ function FileActivitySettings() {
         onCommit={(debounceMs) => void saveConfig({ watcher: { debounceMs } })}
       />
       <CommittedNumberField
-        label="Ignore files larger than"
+        label={t('settings:advancedSection.ignoreFilesLargerThan')}
         unit="MB"
         min={1}
         max={1024}

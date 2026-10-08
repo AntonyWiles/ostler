@@ -23,6 +23,7 @@ import { AdvancedSection } from './settings/sections/AdvancedSection'
 import { AboutSection } from './settings/sections/AboutSection'
 import { recordGettingStarted } from '../help/record-getting-started'
 import './SettingsView.css'
+import { t } from '@shared/i18n'
 
 const SECTION_CONTENT: Record<SettingsSectionId, () => ReactNode> = {
   general: () => <GeneralSection />,
@@ -118,7 +119,7 @@ export function SettingsView() {
   if (!config) {
     return (
       <div className="nexus-settings-loading">
-        <Spinner label="Loading settings" />
+        <Spinner label={t('settings:settingsView.loadingSettings')} />
       </div>
     )
   }
@@ -128,8 +129,8 @@ export function SettingsView() {
 
   return (
     <div className="nexus-settings">
-      <nav className="nexus-settings-nav" aria-label="Settings sections">
-        <h1 className="nexus-settings-nav-title">Settings</h1>
+      <nav className="nexus-settings-nav" aria-label={t('settings:settingsView.settingsSections')}>
+        <h1 className="nexus-settings-nav-title">{t('settings:settingsView.settings')}</h1>
         <ul>
           {sections.map((entry) => (
             <li key={entry.id}>
@@ -159,7 +160,7 @@ export function SettingsView() {
           <span className="nexus-settings-saved" role="status">
             {saved && (
               <>
-                <Icon icon={CircleCheck} /> Saved
+                <Icon icon={CircleCheck} /> {t('settings:settingsView.saved')}
               </>
             )}
           </span>
@@ -167,7 +168,7 @@ export function SettingsView() {
         {error && (
           <InlineAlert
             tone="danger"
-            title="That change wasn't saved"
+            title={t('settings:settingsView.changeWasntSaved')}
             onDismiss={() => setError(null)}
           >
             {error}
