@@ -710,14 +710,14 @@ export class AIPlanningService {
     try {
       parsed = JSON.parse(json) as Record<string, unknown>
     } catch {
-      throw new Error('AI returned an invalid work item improvement')
+      throw new Error('The AI returned a task improvement that could not be read. Try again.')
     }
     if (
       typeof parsed.title !== 'string' ||
       typeof parsed.description !== 'string' ||
       typeof parsed.rationale !== 'string'
     ) {
-      throw new Error('AI returned an incomplete work item improvement')
+      throw new Error('The AI returned an incomplete task improvement. Try again.')
     }
     const priority: PlanningPriority =
       parsed.priority === 'low' || parsed.priority === 'high' || parsed.priority === 'critical'
@@ -742,7 +742,7 @@ export class AIPlanningService {
       attachments: this.keepAttachments(projectId, contextIds, parsed.attachments)
     }
     if (!draft.title || !draft.description) {
-      throw new Error('AI returned an incomplete work item improvement')
+      throw new Error('The AI returned an incomplete task improvement. Try again.')
     }
     assertDestinationProjectOutput(draft)
     this.storage.writeWorkItemImprovement(draft)
@@ -989,7 +989,7 @@ export class AIPlanningService {
     const config = this.getConfig()
     const apiKey = getRuntimeApiKey(config)
     if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    if (items.length === 0) throw new Error('Select at least one work item to review')
+    if (items.length === 0) throw new Error('Choose at least one task to review.')
     const model = config.ai.model || 'gpt-4o'
     const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const evidence = items.slice(0, 20).map((item) => ({

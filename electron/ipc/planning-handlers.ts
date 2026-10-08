@@ -334,8 +334,7 @@ export function registerPlanningHandlers({
     async (_event, projectId: string, workItemId: string) => {
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
-      if (item.projectId !== projectId)
-        throw new Error('Planning work item belongs to another project')
+      if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
       if (item.origin === 'ai-approved') {
         assertDestinationProjectOutput({
           title: item.title,
@@ -344,12 +343,12 @@ export function registerPlanningHandlers({
         })
       }
       if (!item.linkedHarnessTaskId)
-        throw new Error('Queue this work item before copying an agent handoff')
+        throw new Error('Queue this task for an agent before copying its handoff.')
       const task = harnessService
         .getState(project)
         .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
       if (!task || task.status === 'cancelled')
-        throw new Error('The linked harness task is not available')
+        throw new Error('The agent run for this task is no longer available.')
       if (task.status !== 'pending' || task.reservedBy || task.claimedBy)
         throw new Error('The linked task has already been assigned to an agent')
       return copyPromptWithSecrets(
@@ -380,7 +379,7 @@ export function registerPlanningHandlers({
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
       if (item.projectId !== projectId) {
-        throw new Error('Planning work item belongs to another project')
+        throw new Error('That task belongs to a different project.')
       }
       return await aiPlanningService.improveWorkItem(
         projectId,

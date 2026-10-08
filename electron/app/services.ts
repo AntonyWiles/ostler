@@ -403,7 +403,7 @@ function validateProjectRelativePath(project: WatchedProject, relativePath: stri
   const folder = requireProjectFolder(project, 'Reading project files')
   const safeRelativePath = normalizeRelativePath(relativePath)
   if (!isWatchedProject(resolve(folder, safeRelativePath), [folder])) {
-    throw new Error('Path is outside the watched project')
+    throw new Error('That path is outside the project folder.')
   }
   return safeRelativePath
 }
@@ -418,7 +418,7 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
     if (commit.filesChanged >= threshold) {
       notificationService.notify(
         'large_changeset',
-        'Large changeset detected',
+        'Many files changed in one commit',
         `${commit.filesChanged} files changed in "${commit.message.slice(0, 80)}" — ${project.name}`,
         project.id
       )
@@ -443,7 +443,7 @@ function notifyHarnessSessionChanges(
     if (!previous.has(session.id)) {
       notificationService.notify(
         'agent_session_start',
-        'Agent session started',
+        'Agent started',
         `${session.title} — ${project.name}`,
         project.id
       )
@@ -453,7 +453,7 @@ function notifyHarnessSessionChanges(
     if (!current.has(sessionId)) {
       notificationService.notify(
         'agent_session_end',
-        'Agent session ended',
+        'Agent finished',
         `${title} — ${project.name}`,
         project.id
       )

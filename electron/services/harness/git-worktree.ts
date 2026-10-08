@@ -31,6 +31,9 @@ import {
 } from './types'
 import { settleSessionTasks } from './sessions'
 import { stopWorkspaceProcesses } from './workspace-processes'
+import { BRAND } from '@shared/brand'
+
+const NEXUS_COPY = `${BRAND.name} copy of your project`
 
 interface StoredHumanReconciliation {
   projectId: string
@@ -106,7 +109,7 @@ export async function provisionWorkspace(
   } catch (error) {
     ctx.releaseWorkspaceSlot(project, slot.slotId)
     throw new Error(
-      `Failed to provision a session workspace: ${error instanceof Error ? error.message : String(error)}`
+      `Could not create an agent workspace: ${error instanceof Error ? error.message : String(error)}`
     )
   }
 
@@ -257,7 +260,9 @@ export async function readHumanCheckoutFreshness(
   const controlGit = simpleGit(controlPath)
   const branch = (await humanGit.branch()).current
   if (!branch)
-    throw new Error('The human checkout is detached; check out a branch before starting agents.')
+    throw new Error(
+      'Your folder is not on a branch. Check out a branch, then start the agent again.'
+    )
   const [commit, status] = await Promise.all([humanGit.revparse(['HEAD']), humanGit.status()])
   const humanRef = `refs/remotes/nexus-human/${branch}`
   await controlGit.fetch([
@@ -283,9 +288,9 @@ export async function readHumanCheckoutFreshness(
           : 'control-ahead'
   const dirty = !status.isClean()
   const agentStartMessage = dirty
-    ? 'The human checkout has uncommitted changes. Commit or stash them; Nexus never gives uncommitted human work to agents.'
+    ? 'Your folder has uncommitted changes. Commit or stash them first; agents never get work you have not committed.'
     : relationship === 'human-ahead' || relationship === 'diverged'
-      ? 'The human checkout contains committed work missing from Nexus control. Import it into the private control workspace before starting an agent.'
+      ? `Your folder has commits the ${NEXUS_COPY} does not have yet. Bring them into the ${NEXUS_COPY} before starting an agent.`
       : null
   return {
     branch,
@@ -338,7 +343,7 @@ export async function importHumanCheckoutIntoControl(
   const freshness = await readHumanCheckoutFreshness(project, controlPath)
   if (freshness.dirty) {
     throw new Error(
-      'Commit or stash the human checkout first. Nexus will not import uncommitted changes.'
+      'Your folder has uncommitted changes. Commit or stash them first; only committed work can be imported.'
     )
   }
   if (freshness.relationship === 'equal') {
@@ -400,16 +405,16 @@ export async function importHumanCheckoutIntoControl(
     const controlAfter = (await controlGit.revparse(['nexus/control'])).trim()
     if (!status.isClean() || controlAfter !== originalControlCommit) {
       throw new Error(
-        'Nexus private control needs recovery after a failed import. Your checkout was not changed; do not retry until this is repaired.'
+        `The import failed and the ${NEXUS_COPY} needs repair. Your folder was not changed. Do not try again until it is repaired.`
       )
     }
     const reason = boundedGitError(error)
     if (conflictFiles.length > 0) {
       throw new Error(
-        `Committed histories conflict in ${conflictFiles.length} file${conflictFiles.length === 1 ? '' : 's'} (${conflictFiles.slice(0, 5).join(', ')}). Your checkout was not changed.`
+        `Committed histories conflict in ${conflictFiles.length} file${conflictFiles.length === 1 ? '' : 's'} (${conflictFiles.slice(0, 5).join(', ')}). Your folder was not changed.`
       )
     }
-    throw new Error(`Import could not start: ${reason}. Your checkout was not changed.`)
+    throw new Error(`The import could not start: ${reason}. Your folder was not changed.`)
   }
   const newControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
   const [clean, containsOriginal, containsHuman] = await Promise.all([
@@ -418,9 +423,7 @@ export async function importHumanCheckoutIntoControl(
     isAncestor(controlGit, freshness.commit, newControlCommit)
   ])
   if (!clean || !containsOriginal || !containsHuman) {
-    throw new Error(
-      'Import completed but failed Nexus safety verification. Your checkout was not changed.'
-    )
+    throw new Error('The import finished but failed a safety check. Your folder was not changed.')
   }
   return getWorkspaceComparison(ctx, project)
 }
@@ -450,19 +453,19 @@ async function ensureCleanControlForHumanOperation(
   const mergeHeadPath = path.isAbsolute(gitPath) ? gitPath : path.resolve(controlPath, gitPath)
   if (!fs.existsSync(mergeHeadPath)) {
     throw new Error(
-      'Nexus private control has unrelated uncommitted changes. Open private control to inspect them before retrying.'
+      `The ${NEXUS_COPY} has unrelated uncommitted changes. Open it to check them, then try again.`
     )
   }
   try {
     await git.raw(['merge', '--abort'])
   } catch (error) {
     throw new Error(
-      `Nexus could not clean up the interrupted import: ${boundedGitError(error)}. Your checkout was not changed.`
+      `Could not clean up the interrupted import: ${boundedGitError(error)}. Your folder was not changed.`
     )
   }
   if (!(await git.status()).isClean()) {
     throw new Error(
-      'Nexus could not verify private control after cleaning up the interrupted import. Your checkout was not changed.'
+      `Could not check the ${NEXUS_COPY} after cleaning up the interrupted import. Your folder was not changed.`
     )
   }
 }
@@ -542,18 +545,20 @@ export async function exportControlToCheckout(
   const control = simpleGit(controlPath)
   const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   if (!(await humanGit.checkIsRepo())) {
-    throw new Error('This project is not a Git repository, so there is nowhere to export to.')
+    throw new Error(
+      'This project is not a Git repository, so agent work cannot be brought into your folder.'
+    )
   }
   const humanBranch = (await humanGit.branch()).current
   if (!humanBranch) {
-    throw new Error('Your checkout is on a detached HEAD; check out a branch before exporting.')
+    throw new Error('Your folder is not on a branch. Check out a branch, then try again.')
   }
 
   const controlCommit = (await control.revparse(['nexus/control'])).trim()
   // Already present in the human checkout: exporting would create a branch
   // that says nothing, so say that instead of making one.
   if (await isAncestor(humanGit, controlCommit, 'HEAD')) {
-    throw new Error('Your checkout already contains every commit Nexus holds. Nothing to export.')
+    throw new Error('Your folder already has all the agent work. There is nothing to bring in.')
   }
 
   const stamp = new Date()
@@ -611,7 +616,7 @@ export async function mergeExportIntoCheckout(
   const humanBranch = (await humanGit.branch()).current
   if (humanBranch !== expectedHumanBranch) {
     throw new Error(
-      `Your checkout is on "${humanBranch || 'a detached HEAD'}", not "${expectedHumanBranch}". Switch back, or merge ${exportBranch} yourself.`
+      `Your folder is on "${humanBranch || 'no branch'}", not "${expectedHumanBranch}". Switch back, or merge ${exportBranch} yourself.`
     )
   }
   const status = await humanGit.status()
@@ -620,10 +625,10 @@ export async function mergeExportIntoCheckout(
   const changed = status.files.filter((file) => file.index !== '?' || file.working_dir !== '?')
   if (changed.length > 0) {
     throw new Error(
-      `Your checkout has uncommitted changes (${changed
+      `Your folder has uncommitted changes (${changed
         .slice(0, 5)
         .map((file) => file.path)
-        .join(', ')}${changed.length > 5 ? ', …' : ''}). Commit or stash them, then merge.`
+        .join(', ')}${changed.length > 5 ? ', …' : ''}). Commit or stash them, then try again.`
     )
   }
   const before = (await humanGit.revparse(['HEAD'])).trim()
@@ -641,7 +646,7 @@ export async function mergeExportIntoCheckout(
       // Nothing to abort: the merge refused before it started.
     }
     throw new Error(
-      `Merging ${exportBranch} conflicts with ${humanBranch}, so it was aborted and your checkout is unchanged. Merge it yourself to resolve the conflicts. (${boundedGitError(error)})`
+      `Merging ${exportBranch} conflicts with ${humanBranch}, so it was stopped and your folder was not changed. Merge it yourself to resolve the conflicts. (${boundedGitError(error)})`
     )
   }
   const commit = (await humanGit.revparse(['HEAD'])).trim()
@@ -880,7 +885,9 @@ export async function getSessionDiff(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error('This session has no workspace to diff (the project is not a Git repo)')
+    throw new Error(
+      'This agent has no agent workspace to compare, because the project is not a Git repository.'
+    )
   }
   const { branchName, baseBranch, worktreePath } = session.workspace
 
@@ -1025,7 +1032,7 @@ export async function prepareMergeReview(
 ): Promise<HarnessMergeReviewWorkspace> {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace) throw new Error('This session has no Git workspace to review')
+  if (!session.workspace) throw new Error('This agent has no agent workspace to review.')
   const { branchName, baseBranch } = session.workspace
   const reviewBranch = `nexus/merge-review/${sessionId}`
   const reviewPath = ctx.mergeReviewDir(project.id, sessionId)
@@ -1120,7 +1127,7 @@ export async function prepareHumanControlReconciliation(
   const freshness = await readHumanCheckoutFreshness(project, controlPath)
   if (freshness.dirty)
     throw new Error(
-      'Commit or stash the human checkout first. Nexus will not import uncommitted changes.'
+      'Your folder has uncommitted changes. Commit or stash them first; only committed work can be imported.'
     )
   if (freshness.relationship !== 'diverged')
     throw new Error(
@@ -1399,19 +1406,21 @@ export async function mergeSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error('This session has no workspace to merge (the project is not a Git repo)')
+    throw new Error(
+      'This agent has no agent workspace to accept, because the project is not a Git repository.'
+    )
   }
   const { branchName, worktreePath, baseBranch, slotId } = session.workspace
 
   const git = simpleGit(await ensureControlRepository(ctx, project))
   const status = await git.status()
   if (!status.isClean()) {
-    throw new Error(`Cannot merge: Nexus's private control workspace has uncommitted changes.`)
+    throw new Error(`Cannot accept changes: the ${NEXUS_COPY} has uncommitted changes.`)
   }
   const currentBranch = (await git.branch()).current
   if (currentBranch !== baseBranch) {
     throw new Error(
-      `Cannot merge: Nexus's control checkout is on "${currentBranch}", expected "${baseBranch}".`
+      `Cannot accept changes: the ${NEXUS_COPY} is on "${currentBranch}", not "${baseBranch}".`
     )
   }
 
@@ -1420,7 +1429,7 @@ export async function mergeSessionWorkspace(
   // also has commits. Reject before starting any merge in every dirty case.
   if (hasWorktreeLink(worktreePath) && !(await simpleGit(worktreePath).status()).isClean()) {
     throw new Error(
-      `Cannot merge: "${branchName}" has uncommitted workspace changes. Commit them first; Nexus will not discard work that Git merge cannot import.`
+      `Cannot accept changes: the agent workspace "${branchName}" has uncommitted workspace changes. Commit them first so no work is lost.`
     )
   }
 
@@ -1448,7 +1457,7 @@ export async function mergeSessionWorkspace(
         // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
       }
       throw new Error(
-        `Merge conflict bringing "${branchName}" into private "${baseBranch}" - aborted automatically; your project checkout is unchanged. (${error instanceof Error ? error.message : String(error)})`
+        `Changes in "${branchName}" conflict with the ${NEXUS_COPY} ("${baseBranch}") - stopped automatically; your folder was not changed. (${error instanceof Error ? error.message : String(error)})`
       )
     }
   }
@@ -1490,12 +1499,14 @@ export async function commitSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace)
-    throw new Error('This session has no workspace to commit (the project is not a Git repo)')
+    throw new Error(
+      'This agent has no agent workspace to commit, because the project is not a Git repository.'
+    )
   const trimmedMessage = message.trim()
   if (!trimmedMessage) throw new Error('A commit message is required.')
   const git = simpleGit(session.workspace.worktreePath)
   const status = await git.status()
-  if (status.isClean()) throw new Error('There are no workspace changes to commit.')
+  if (status.isClean()) throw new Error('There are no changes in the agent workspace to commit.')
   const protectedFiles = status.files
     .map((file) => file.path)
     .filter((file) =>
@@ -1523,7 +1534,9 @@ export async function discardSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error('This session has no workspace to discard (the project is not a Git repo)')
+    throw new Error(
+      'This agent has no agent workspace to discard, because the project is not a Git repository.'
+    )
   }
   const { branchName, worktreePath, slotId } = session.workspace
 
@@ -1673,11 +1686,11 @@ export async function removeWorktreeAndBranch(
         fs.rmSync(worktreePath, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
       } catch (rmError) {
         throw new Error(
-          `Failed to remove the session's leftover worktree folder (${worktreePath}); a process may still have files open there. Close it and try again. (${rmError instanceof Error ? rmError.message : String(rmError)})`
+          `Could not remove the leftover agent workspace folder (${worktreePath}); a process may still have files open there. Close it and try again. (${rmError instanceof Error ? rmError.message : String(rmError)})`
         )
       }
     } else {
-      throw new Error(`Failed to remove the session's worktree: ${message}`)
+      throw new Error(`Could not remove the agent workspace: ${message}`)
     }
   }
   try {

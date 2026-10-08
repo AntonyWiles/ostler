@@ -80,7 +80,7 @@ export function registerLibraryHandlers({
     // The picker runs here so no path ever crosses IPC.
     const window = getMainWindow()
     const options: OpenDialogOptions = {
-      title: 'Import into Library',
+      title: 'Import into library',
       properties: ['openFile', 'multiSelections']
     }
     const result = window

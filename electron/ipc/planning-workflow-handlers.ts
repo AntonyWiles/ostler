@@ -279,12 +279,12 @@ export function registerPlanningWorkflowHandlers({
     async (_event, projectId: string, workItemIds: string[]) => {
       const project = getProject(projectId)
       if (!Array.isArray(workItemIds) || workItemIds.length === 0) {
-        throw new Error('Select at least one work item to review')
+        throw new Error('Choose at least one task to review.')
       }
       const items = workItemIds.slice(0, 20).map((workItemId) => {
         const item = planningService.getWorkItem(workItemId)
         if (item.projectId !== projectId)
-          throw new Error('Planning work item belongs to another project')
+          throw new Error('That task belongs to a different project.')
         let sessionEvidence = ''
         if (item.linkedHarnessTaskId) {
           const task = harnessService
