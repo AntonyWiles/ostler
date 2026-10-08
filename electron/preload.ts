@@ -211,6 +211,8 @@ const api: NexusAPI = {
   forceClearHarnessFile: (projectId, relativePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, projectId, relativePath),
   checkAgentRequirements: () => ipcRenderer.invoke(IPC_CHANNELS.CHECK_AGENT_REQUIREMENTS),
+  listRecentAgentRuns: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_LIST_RECENT_RUNS, projectId),
   getProjectAutoDispatchConfig: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, projectId),
   updateProjectAutoDispatchConfig: (projectId, updates) =>

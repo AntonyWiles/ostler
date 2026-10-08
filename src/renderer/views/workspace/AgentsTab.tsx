@@ -14,14 +14,17 @@ import { AgentQuestionsPanel } from '../planning/AgentQuestionsPanel'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import { Badge, Button, InlineAlert, Select, Switch, useConfirm } from '../../ui'
 import { Eye } from '../../ui/icons'
+import { NeedsYouSection } from './agents/NeedsYouSection'
+import { RunningNowSection } from './agents/RunningNowSection'
+import { RecentRunsSection } from './agents/RecentRunsSection'
 import '../planning/AgentsView.css'
 
 /**
- * The project's agent work as a page (information-architecture.md, "Project
- * workspace views"): the queue status and the switches that govern it, the
- * workspace boundary, sessions awaiting review and the execution queue with
- * its emergency controls. It was the "Nexus Harness" dialog; session review
- * and transcripts stay dialogs opened from here.
+ * The project's agent work as a control room (P7.2): the status and the
+ * switches that govern the queue, then Needs you (questions and runs waiting
+ * for review), Running now, the Queue with its emergency controls, Recent
+ * runs, and Bring agent work into your folder. Session review and
+ * transcripts stay dialogs opened from here.
  */
 export function AgentsTab({ project, ws }: ProjectViewProps) {
   const projectId = project.id
@@ -186,7 +189,6 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
   return (
     <div className="agents-view">
       <AgentControls ws={ws} />
-      {ws.pendingQuestions.length > 0 && <AgentQuestionsPanel ws={ws} />}
 
       {error && (
         <InlineAlert tone="danger" onDismiss={() => setError(null)}>
@@ -208,61 +210,29 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
         </details>
       )}
 
-      {harnessState && (
-        <WorkspaceBoundarySection
-          harnessState={harnessState}
-          workspaceComparison={boundary.workspaceComparison}
-          workspaceComparisonBusy={boundary.workspaceComparisonBusy}
-          refreshWorkspaceComparison={boundary.refreshWorkspaceComparison}
-          importHumanCheckoutIntoControl={boundary.importHumanCheckoutIntoControl}
-          openCodeWorkspace={openCodeWorkspace}
-          harnessBusy={busy}
-          workspaceSlotsFull={workspaceSlotsFull}
-          workspaceCapacity={workspaceCapacity}
-          startedSessionPrompt={sessionPrompt?.preview ?? null}
-          copyStartedSessionPrompt={async () => {
-            if (!sessionPrompt) return false
-            return copySessionPrompt(sessionPrompt.sessionId)
-          }}
-          startSandboxedSession={startSandboxedSession}
-          setHarnessError={setError}
-        />
-      )}
-
       {boundary.harnessError && <InlineAlert tone="danger">{boundary.harnessError}</InlineAlert>}
 
-      {/* The "N to review" badge counts these, and they used to be
-          reachable only through a task row: once every task completed,
-          the rows disappeared and the workspaces they pointed at became
-          invisible while the badge still asked for a decision. */}
-      {reviewSessions.length > 0 && (
-        <section className="agents-section" aria-label="Changes waiting for review">
-          <header className="agents-section__header">
-            <h3>Waiting for your review</h3>
-            <span className="agents-section__meta">
-              {plural(reviewSessions.length, 'finished agent run')}
-            </span>
-          </header>
-          <ul className="agents-list">
-            {reviewSessions.map((session) => (
-              <li key={session.id} className="agents-list__row">
-                <div className="agents-list__text">
-                  <strong>{session.title}</strong>
-                  <small>{session.statusNote || 'Finished: accept or discard the changes'}</small>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setReviewSessionId(session.id)}
-                >
-                  Review…
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* What needs you comes first: questions, then every finished run
+          waiting for review. The "N to review" badge counts these, and they
+          stay reachable here even once every task row has completed. */}
+      <NeedsYouSection
+        projectId={projectId}
+        questions={ws.pendingQuestions.length > 0 ? <AgentQuestionsPanel ws={ws} /> : null}
+        reviewSessions={reviewSessions}
+        busy={busy}
+        runHarnessAction={runHarnessAction}
+        openSessionReview={setReviewSessionId}
+      />
+
+      <RunningNowSection
+        projectId={projectId}
+        sessions={harnessState?.activeSessions ?? []}
+        tasks={harnessState?.taskQueue ?? []}
+        busy={busy}
+        runHarnessAction={runHarnessAction}
+        openTranscript={ws.setTranscriptSessionId}
+        openSessionReview={setReviewSessionId}
+      />
 
       {harnessState ? (
         <ExecutionQueueSection
@@ -291,6 +261,39 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
       ) : (
         <p className="agents-muted">The agent queue isn't available for this project yet.</p>
       )}
+
+      <RecentRunsSection
+        projectId={projectId}
+        refreshKey={harnessState}
+        workItems={ws.workItems}
+        openWorkItem={(item) => ws.openWorkItem(item)}
+      />
+
+      <section className="agents-group" aria-labelledby="agents-bring-into-folder">
+        <header className="agents-section__header">
+          <h3 id="agents-bring-into-folder">Bring agent work into your folder</h3>
+        </header>
+        {harnessState && (
+          <WorkspaceBoundarySection
+            harnessState={harnessState}
+            workspaceComparison={boundary.workspaceComparison}
+            workspaceComparisonBusy={boundary.workspaceComparisonBusy}
+            refreshWorkspaceComparison={boundary.refreshWorkspaceComparison}
+            importHumanCheckoutIntoControl={boundary.importHumanCheckoutIntoControl}
+            openCodeWorkspace={openCodeWorkspace}
+            harnessBusy={busy}
+            workspaceSlotsFull={workspaceSlotsFull}
+            workspaceCapacity={workspaceCapacity}
+            startedSessionPrompt={sessionPrompt?.preview ?? null}
+            copyStartedSessionPrompt={async () => {
+              if (!sessionPrompt) return false
+              return copySessionPrompt(sessionPrompt.sessionId)
+            }}
+            startSandboxedSession={startSandboxedSession}
+            setHarnessError={setError}
+          />
+        )}
+      </section>
 
       {reviewSessionId &&
         (() => {

@@ -669,7 +669,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
 
   const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
-  await expect(executionQueue.getByRole('heading', { name: 'Agent queue' })).toBeVisible()
+  await expect(executionQueue.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible()
   await expect(
     executionQueue.getByRole('list', { name: 'Agent run list' }).getByText('E2E managed task', {
       exact: true

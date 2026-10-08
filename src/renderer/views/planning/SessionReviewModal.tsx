@@ -17,6 +17,7 @@ import { RejectWorkForm } from './RejectWorkForm'
 import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
 import { Badge, Button, Dialog, InlineAlert, Menu, useConfirm, type MenuEntry } from '../../ui'
 import { Copy, Eye, FileDiff, FolderCode, ScrollText } from '../../ui/icons'
+import { sessionEmergencyEntries } from '../workspace/agents/session-emergency'
 import './planning-dialogs.css'
 import './AgentsView.css'
 
@@ -186,29 +187,6 @@ export function SessionReviewModal({
     if (ok) void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
   }
 
-  const stopAgent = async () => {
-    const ok = await confirm({
-      title: 'Stop this agent?',
-      body: 'It stops where it stands. Its agent workspace and anything it already committed are kept, so you can still review, accept or discard them.',
-      confirmLabel: 'Stop agent',
-      tone: 'danger'
-    })
-    if (!ok) return
-    // Deliberately not runAndClose: the dialog stays open so the
-    // transcript is still there to read once the agent halts.
-    void runHarnessAction(() => window.nexusAPI.stopEmbeddedHarnessSession(id, s.id))
-  }
-
-  const forceEnd = async () => {
-    const ok = await confirm({
-      title: `Force end the agent run "${s.title}"?`,
-      body: 'It ends straight away without the agent finishing up. Use this only if the agent run is stuck.',
-      confirmLabel: 'Force end run',
-      tone: 'danger'
-    })
-    if (ok) void runAndClose(() => window.nexusAPI.forceEndHarnessSession(id, s.id))
-  }
-
   const resolveConflicts = () =>
     runHarnessAction(async () => {
       const result = await window.nexusAPI.prepareHarnessMergeReview(id, s.id)
@@ -229,28 +207,14 @@ export function SessionReviewModal({
   // Running sessions: stopping and force-ending are the emergency actions.
   const emergency: MenuEntry[] = finished
     ? []
-    : [
-        {
-          type: 'group',
-          label: 'Emergency',
-          items: [
-            {
-              label: 'Stop agent',
-              tone: 'danger',
-              hint: 'It stops where it stands. Its agent workspace and anything it already committed are kept, so you can still review, accept or discard them.',
-              disabled: harnessBusy,
-              onSelect: () => void stopAgent()
-            },
-            {
-              label: 'Force end',
-              tone: 'danger',
-              hint: 'Use this only if the agent run is stuck.',
-              disabled: harnessBusy,
-              onSelect: () => void forceEnd()
-            }
-          ]
-        }
-      ]
+    : sessionEmergencyEntries({
+        projectId: id,
+        session: s,
+        confirm,
+        runHarnessAction,
+        busy: harnessBusy,
+        afterForceEnd: onClose
+      })
 
   const footer = (
     <>

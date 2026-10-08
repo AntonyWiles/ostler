@@ -265,7 +265,7 @@ export function ExecutionQueueSection({
   return (
     <section className="agents-section agents-queue" aria-label="Agent execution queue">
       <header className="agents-section__header">
-        <h3>Agent queue</h3>
+        <h3>Queue</h3>
         <span className="agents-section__meta">
           {plural(harnessState.taskQueue.length, 'task')}
         </span>

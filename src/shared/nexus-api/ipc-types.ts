@@ -75,7 +75,8 @@ import type {
   NexusWorkspaceComparison,
   ProjectAutoDispatchConfig,
   ProjectDriftOverview,
-  AgentRequirements
+  AgentRequirements,
+  RecentAgentRun
 } from './harness-types'
 import type {
   CreatePersonInput,
@@ -272,6 +273,7 @@ export const IPC_CHANNELS = {
   HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
   GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
   CHECK_AGENT_REQUIREMENTS: 'nexus:check-agent-requirements',
+  HARNESS_LIST_RECENT_RUNS: 'nexus:harness-list-recent-runs',
   UPDATE_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:update-project-auto-dispatch-config',
   HARNESS_SET_TASK_HOLD: 'nexus:harness-set-task-hold',
   HARNESS_GET_SESSION_TRANSCRIPT: 'nexus:harness-get-session-transcript',
@@ -763,6 +765,8 @@ export interface NexusAPI {
   getProjectAutoDispatchConfig(projectId: string): Promise<Result<ProjectAutoDispatchConfig>>
   /** The guided agent setup's checks: Git, Nexus AI and the bundled agent runtime (P7.2). */
   checkAgentRequirements(): Promise<Result<AgentRequirements>>
+  /** The Agents view's Recent runs: finished agent runs, newest first. */
+  listRecentAgentRuns(projectId: string): Promise<Result<RecentAgentRun[]>>
   updateProjectAutoDispatchConfig(
     projectId: string,
     updates: Partial<ProjectAutoDispatchConfig>

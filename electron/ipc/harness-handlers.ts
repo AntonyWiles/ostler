@@ -405,6 +405,9 @@ export function registerHarnessHandlers({
       getConfig: () => configStore.get()
     })
   )
+  projectIpc(IPC_CHANNELS.HARNESS_LIST_RECENT_RUNS, async (project) =>
+    harnessService.getRecentRuns(project)
+  )
   handleIpc(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, async (_event, projectId: string) =>
     configStore.getProjectAutoDispatchConfig(projectId)
   )
