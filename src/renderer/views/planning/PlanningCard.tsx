@@ -8,6 +8,7 @@ import { cardDateRangeTitle, cardDue } from './card-due'
 import { usePeople } from '../../context/PeopleContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
+import { plural } from '@shared/plural'
 import {
   Badge,
   Button,
@@ -29,6 +30,7 @@ import {
   Icon,
   Link2,
   ListChecks,
+  MessageSquare,
   ListTree,
   PanelRightOpen,
   Paperclip,
@@ -85,6 +87,7 @@ export function PlanningCard({
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
   const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
   const attachedCount = ws.attachmentCounts[item.id] ?? 0
+  const commentCount = ws.commentCounts?.[item.id] ?? 0
   const due = item.targetDate ? cardDue(item.targetDate, status === 'done') : null
   const rangeTitle = cardDateRangeTitle(item.startDate, item.targetDate, status === 'done')
   const people = usePeople()
@@ -279,6 +282,13 @@ export function PlanningCard({
               <Icon icon={ListChecks} />
               {checklistDone}/{checklistTotal}
               <VisuallyHidden> checklist items done</VisuallyHidden>
+            </span>
+          )}
+          {commentCount > 0 && (
+            <span title={plural(commentCount, 'comment')}>
+              <Icon icon={MessageSquare} />
+              {commentCount}
+              <VisuallyHidden> {commentCount === 1 ? 'comment' : 'comments'}</VisuallyHidden>
             </span>
           )}
           {subtaskCount > 0 && (

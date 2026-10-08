@@ -37,6 +37,7 @@ import {
   queueWorkItemForHarness as queueWorkItemForHarnessService
 } from '../services/task-intake'
 import { runWorkItemHousekeeping } from '../services/work-item-housekeeping'
+import { syncAgentWorkItemStatus as syncAgentWorkItem } from '../services/agent-status-sync'
 import { isWatchedProject, isWithinRoot } from '../paths'
 import { NotificationService } from '../services/notification-service'
 import { ProjectRuntimeController } from '../services/project-runtime-controller'
@@ -100,12 +101,7 @@ function syncAgentWorkItemStatus(
   status: PlanningWorkItemStatus
 ): void {
   try {
-    const linked = planningService
-      .listWorkItems(projectId)
-      .find((item) => item.linkedHarnessTaskId === taskId)
-    if (linked && linked.status !== status) {
-      planningService.updateWorkItem(linked.id, { status })
-    }
+    syncAgentWorkItem(planningService, projectId, taskId, status)
   } catch (error) {
     // Status bookkeeping must never take down a start or a merge.
     console.error('Failed to sync planning work item status:', error)
@@ -688,6 +684,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     }
   })
   planningService.setWorkItemChangedListener(syncPendingWorkItemTaskText)
+  // A task's activity shows its agent runs; the harness says which runs were whose.
+  planningService.setHarnessActivityResolver((projectId) => {
+    const project = configStore.getProjects().find((entry) => entry.id === projectId)
+    return project ? harnessService.activityLinks(project) : null
+  })
   // The attachments are part of that text, so the same sync runs when they change.
   libraryService.setAttachmentsChangedListener((projectId, workItemId) => {
     const item = planningService.getWorkItem(workItemId)

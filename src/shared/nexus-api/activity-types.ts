@@ -1,0 +1,109 @@
+// ─── Comments and activity (P5.2) ───────────────────────────────────────────
+
+/** Who made a change. `unknown` is only ever read back: status rows from before P5.2. */
+export type ActorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'system'
+export const ACTOR_KINDS: readonly ActorKind[] = [
+  'human',
+  'agent',
+  'nexus-ai',
+  'automation',
+  'system'
+]
+
+/**
+ * What every write to a task declares (P5.2). `personId` names the human
+ * (Me, for the desktop app). `draftId` is the AI draft an approved task came
+ * from; it is stored in the change's metadata.
+ */
+export interface PlanningActor {
+  kind: ActorKind
+  personId?: string
+  draftId?: string
+}
+
+/** The fields `planning_field_changes.field` records. Status lives in its own history. */
+export type PlanningChangeField =
+  | 'created'
+  | 'title'
+  | 'description'
+  | 'priority'
+  | 'assignee'
+  | 'startDate'
+  | 'dueDate'
+  | 'estimate'
+  | 'milestone'
+  | 'labels'
+  | 'dependencies'
+  | 'checklist'
+  | 'checklistTick'
+  | 'verification'
+  | 'archived'
+  | 'unarchived'
+  | 'deleted'
+  | 'restored'
+
+/** Who wrote a comment (data-model.md). Nothing writes `agent` yet: agents cannot comment (P5.2). */
+export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation'
+
+export interface PlanningComment {
+  id: string
+  projectId: string
+  workItemId: string
+  authorKind: CommentAuthorKind
+  authorPersonId: string | null
+  /** Markdown, rendered sanitized. */
+  body: string
+  createdAt: number
+  updatedAt: number
+  deletedAt: number | null
+}
+
+/** The longest comment, in characters. */
+export const MAX_COMMENT_LENGTH = 10_000
+
+export type ActivityEntryKind = 'comment' | 'status' | 'change' | 'agent'
+export type ActivityFilter = 'all' | 'comments' | 'changes'
+
+/** Who an activity entry is by, already named for display. */
+export interface ActivityActor {
+  kind: ActorKind | 'unknown'
+  personId: string | null
+  /** "Alex", "Built-in agent", "Automation API"… */
+  name: string
+}
+
+/** One line in a task's or project's history, whatever it came from. */
+export interface ActivityEntry {
+  /** Unique and stable; also the paging cursor (`before`). */
+  id: string
+  kind: ActivityEntryKind
+  projectId: string
+  workItemId: string
+  workItemTitle: string
+  at: number
+  actor: ActivityActor
+  /** One plain-language sentence: "Alex changed the due date from 3 Oct to 10 Oct". */
+  summary: string
+  /** Present for `comment` entries. */
+  comment?: PlanningComment
+  /** Present for `change` entries. */
+  field?: PlanningChangeField
+}
+
+export interface ActivityQuery {
+  /** A page's `nextBefore`: only entries older than the last one it returned. */
+  before?: string
+  /** 1–100; 25 when left out. */
+  limit?: number
+  /** Task activity only; the project feed is always `all`. */
+  filter?: ActivityFilter
+}
+
+export interface ActivityPage {
+  entries: ActivityEntry[]
+  /** Pass as `before` for the next page; null when there is no more. */
+  nextBefore: string | null
+}
+
+export const DEFAULT_ACTIVITY_LIMIT = 25
+export const MAX_ACTIVITY_LIMIT = 100

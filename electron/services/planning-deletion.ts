@@ -1,4 +1,4 @@
-import type { PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
+import type { PlanningActor, PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
 import { workItemDeletionBlocker } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
@@ -28,6 +28,7 @@ export function deleteWorkItem(
   harness: Pick<HarnessService, 'getState' | 'cancelTask'> | undefined,
   project: WatchedProject,
   workItemId: string,
+  actor: PlanningActor,
   options: { cancelActiveWork?: boolean; permanent?: boolean } = {}
 ): WorkItemDeletion {
   const item = planning.getWorkItem(workItemId)
@@ -53,8 +54,8 @@ export function deleteWorkItem(
   }
   // The recycle bin by default; `permanent` is for undoing a creation the
   // human just made, where a bin entry would only be clutter.
-  if (options.permanent) planning.deleteWorkItem(workItemId)
-  else planning.moveWorkItemToBin(workItemId)
+  if (options.permanent) planning.deleteWorkItem(workItemId, actor)
+  else planning.moveWorkItemToBin(workItemId, actor)
   return result
 }
 
@@ -68,6 +69,7 @@ export function archiveWorkItem(
   harness: Pick<HarnessService, 'getState'> | undefined,
   project: WatchedProject,
   workItemId: string,
+  actor: PlanningActor,
   now = Date.now()
 ): PlanningWorkItem {
   const item = planning.getWorkItem(workItemId)
@@ -79,19 +81,20 @@ export function archiveWorkItem(
     const blocker = workItemDeletionBlocker(item, harness.getState(project))
     if (blocker) throw new Error(blocker.replace('deleted', 'archived'))
   }
-  return planning.archiveWorkItem(workItemId, now)
+  return planning.archiveWorkItem(workItemId, actor, now)
 }
 
 /** Permanently deletes an item that is already in the recycle bin. */
 export function deleteWorkItemForever(
   planning: PlanningService,
   project: WatchedProject,
-  workItemId: string
+  workItemId: string,
+  actor: PlanningActor
 ): void {
   const item = planning.getWorkItem(workItemId)
   if (item.projectId !== project.id) {
     throw new Error('Planning work item belongs to another project')
   }
   if (!item.deletedAt) throw new Error('Only items in the recycle bin can be deleted forever')
-  planning.deleteWorkItem(workItemId)
+  planning.deleteWorkItem(workItemId, actor)
 }

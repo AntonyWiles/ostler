@@ -24,8 +24,10 @@ const EXPECTED_TABLES = [
   'planning_blockers',
   'planning_board_presets',
   'planning_checklist_checks',
+  'planning_comments',
   'planning_decisions',
   'planning_dependencies',
+  'planning_field_changes',
   'planning_goals',
   'planning_labels',
   'planning_milestones',
@@ -320,6 +322,69 @@ describe('migrateNexusDatabase', () => {
       expect(db.prepare('SELECT assignee_id FROM planning_work_items').get()).toEqual({
         assignee_id: null
       })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds P5.2 comments and activity to a P5.1 database, keeping status history as it was', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 3))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('item1', 'p1', 'Write it', 'ready', 'high', 'human', 1, 2)"
+      )
+      .run()
+    before
+      .prepare(
+        "INSERT INTO planning_status_history (work_item_id, from_status, to_status, at) VALUES ('item1', NULL, 'ready', 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(3)
+    expect(userTables(dbPath)).toEqual(EXPECTED_TABLES)
+    const db = new Database(dbPath)
+    try {
+      // Old rows keep their history; who moved them is unknown (null).
+      expect(
+        db
+          .prepare(
+            'SELECT from_status, to_status, at, actor_kind, actor_person_id FROM planning_status_history'
+          )
+          .get()
+      ).toEqual({
+        from_status: null,
+        to_status: 'ready',
+        at: 1,
+        actor_kind: null,
+        actor_person_id: null
+      })
+      const indexes = (
+        db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as {
+          name: string
+        }[]
+      ).map((row) => row.name)
+      expect(indexes).toEqual(
+        expect.arrayContaining([
+          'idx_planning_field_changes_item',
+          'idx_planning_comments_item',
+          'idx_planning_status_history_item'
+        ])
+      )
+      // Comments and field changes go with their task.
+      db.pragma('foreign_keys = ON')
+      db.prepare(
+        "INSERT INTO planning_comments (id, project_id, work_item_id, author_kind, body, created_at, updated_at) VALUES ('c1', 'p1', 'item1', 'human', 'Hi', 1, 1)"
+      ).run()
+      db.prepare(
+        "INSERT INTO planning_field_changes (project_id, work_item_id, field, actor_kind, at) VALUES ('p1', 'item1', 'title', 'human', 1)"
+      ).run()
+      db.prepare("DELETE FROM planning_work_items WHERE id = 'item1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_comments').get()).toEqual({ n: 0 })
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_field_changes').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

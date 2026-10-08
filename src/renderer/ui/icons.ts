@@ -80,6 +80,7 @@ export {
   Pause,
   Pencil,
   Play,
+  Plug,
   Plus,
   RefreshCw,
   RotateCcw,

@@ -30,3 +30,32 @@ export function relativeDateText(
   if (days <= 7) return `In ${plural(days, 'day')}`
   return ''
 }
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+/**
+ * When something happened, in words for the near term ("just now", "5
+ * minutes ago", "yesterday", "3 days ago") and as a date beyond a week. The
+ * locale comes from the OS.
+ */
+export function relativeTimeText(at: number, now: number = Date.now()): string {
+  const elapsed = Math.max(0, now - at)
+  if (elapsed < MINUTE) return 'just now'
+  const words = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+  if (elapsed < HOUR) return words.format(-Math.floor(elapsed / MINUTE), 'minute')
+  if (elapsed < DAY) return words.format(-Math.floor(elapsed / HOUR), 'hour')
+  if (elapsed < 7 * DAY) return words.format(-Math.floor(elapsed / DAY), 'day')
+  const date = new Date(at)
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' })
+  })
+}
+
+/** The exact moment, for a tooltip: "8 Oct 2026, 14:05". */
+export function absoluteTimeText(at: number): string {
+  return new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}

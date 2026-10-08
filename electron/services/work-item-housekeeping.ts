@@ -37,7 +37,7 @@ export function runWorkItemHousekeeping(
       if (item.updatedAt > cutoff) continue
       if (projectWorkItemStatus(item, state) !== 'done') continue
       try {
-        archiveWorkItem(planning, harness, project, item.id, now)
+        archiveWorkItem(planning, harness, project, item.id, { kind: 'system' }, now)
         archived++
       } catch (error) {
         // One item that cannot move (e.g. it just went back into review) must

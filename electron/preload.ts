@@ -280,6 +280,20 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_LABEL, projectId, name),
   restorePlanningLabel: (projectId, deletion) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_LABEL, projectId, deletion),
+  getPlanningActivity: (projectId, workItemId, query) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_ACTIVITY, projectId, workItemId, query),
+  getPlanningProjectActivity: (projectId, query) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_PROJECT_ACTIVITY, projectId, query),
+  getPlanningCommentCounts: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_COMMENT_COUNTS, projectId),
+  addPlanningComment: (workItemId, body) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_PLANNING_COMMENT, workItemId, body),
+  updatePlanningComment: (commentId, body) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_COMMENT, commentId, body),
+  deletePlanningComment: (commentId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_COMMENT, commentId),
+  restorePlanningComment: (commentId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_COMMENT, commentId),
   getPeople: (options) => ipcRenderer.invoke(IPC_CHANNELS.GET_PEOPLE, options),
   createPerson: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PERSON, input),
   updatePerson: (personId, updates) =>

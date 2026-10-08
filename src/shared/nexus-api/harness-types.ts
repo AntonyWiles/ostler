@@ -592,3 +592,7 @@ export type HarnessEventType =
   | 'question_asked'
   | 'question_answered'
   | 'attachment_fetched'
+  /** A task was added to the queue (P5.2: the task's activity). */
+  | 'task_queued'
+  /** An agent filed its completion report for a task (P5.2). */
+  | 'task_report_submitted'

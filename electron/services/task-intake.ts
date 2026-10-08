@@ -1,6 +1,7 @@
 import type {
   CreatePlanningWorkItemInput,
   HarnessTask,
+  PlanningActor,
   PlanningPriority,
   PlanningWorkItem,
   WatchedProject,
@@ -76,7 +77,8 @@ export function queueNewTask(
   planning: PlanningService,
   harness: HarnessService,
   project: WatchedProject,
-  input: { title: string; details?: string; priority?: PlanningPriority }
+  input: { title: string; details?: string; priority?: PlanningPriority },
+  actor: PlanningActor
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   // Checked before the work item is created, so a refusal leaves nothing behind.
   requireProjectFolder(project, 'Queuing a task for an agent')
@@ -88,6 +90,7 @@ export function queueNewTask(
       priority: input.priority ?? 'medium',
       status: 'ready'
     } as CreatePlanningWorkItemInput,
+    actor,
     'human'
   )
   return queueWorkItemForHarness(planning, harness, project, item.id)

@@ -27,7 +27,9 @@ import type {
   HarnessQuestion,
   HarnessSession,
   SessionTranscriptEntry,
-  WatchedProject
+  WatchedProject,
+  ActivityQuery,
+  PlanningActor
 } from '@shared/nexus-api'
 import { LIBRARY_MAX_FILE_BYTES, LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
@@ -37,6 +39,7 @@ import type { HarnessService } from './harness-service'
 import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
+import { syncAgentWorkItemStatus } from './agent-status-sync'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 
@@ -91,6 +94,9 @@ const AUTO_DISPATCH_FIELDS = [
   'autoAcceptNoChangeSessions',
   'autoArchiveDoneAfterDays'
 ] as const
+
+/** Every planning write made over this API is by `automation` (P5.2). */
+const AUTOMATION_ACTOR: PlanningActor = { kind: 'automation' }
 
 const HELP_ROUTES: HelpRoute[] = [
   {
@@ -467,6 +473,59 @@ const HELP_ROUTES: HelpRoute[] = [
     description: 'Undo a label delete: put the label back on those tasks, with its colour.',
     request: 'JSON body: the value DELETE /labels/:name returned.',
     response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/comments',
+    description: 'List a task’s comments, oldest first. Deleted comments are left out.',
+    response:
+      '{ ok: true, value: Array<{ id, workItemId, authorKind, authorPersonId, body, createdAt, updatedAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/comments',
+    description:
+      'Write a comment on a task. body is markdown (at most 10,000 characters). Comments written here are by the automation API; coding agents cannot comment.',
+    request: 'JSON body: { body: string }.',
+    response: '{ ok: true, value: PlanningComment }',
+    exampleBody: { body: 'Checked with **design**: ship it.' }
+  },
+  {
+    method: 'PATCH',
+    path: '/comments/:commentId',
+    description: 'Edit a comment’s text.',
+    request: 'JSON body: { body: string }.',
+    response: '{ ok: true, value: PlanningComment }',
+    exampleBody: { body: 'Checked with design: ship it on Friday.' }
+  },
+  {
+    method: 'DELETE',
+    path: '/comments/:commentId',
+    description:
+      'Delete a comment. It can be put back with POST /comments/:commentId/restore until its task is deleted for good.',
+    response: '{ ok: true, value: PlanningComment (with deletedAt) }'
+  },
+  {
+    method: 'POST',
+    path: '/comments/:commentId/restore',
+    description: 'Undo a comment delete.',
+    request: 'No body.',
+    response: '{ ok: true, value: PlanningComment }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/activity',
+    description:
+      'A task’s history, newest first: comments, field changes, status moves and its agent runs (queued, started, questions, report, accepted, discarded, sent back). Each entry has actor { kind: human | agent | nexus-ai | automation | system | unknown, name } and a plain-language summary. Page with ?limit= (1–100, default 25) and ?before=<nextBefore>; ?filter=comments or ?filter=changes narrows it.',
+    response:
+      '{ ok: true, value: { entries: Array<{ id, kind, workItemId, workItemTitle, at, actor, summary, comment?, field? }>, nextBefore: string | null } }'
+  },
+  {
+    method: 'GET',
+    path: '/activity',
+    description:
+      'The same history across every task in the project, newest first. Page with ?limit= and ?before=<nextBefore>.',
+    response: '{ ok: true, value: { entries: ActivityEntry[], nextBefore: string | null } }'
   },
   {
     method: 'GET',
@@ -861,11 +920,17 @@ export class AutomationHttpServer {
                   allowUnmetDependencies: true,
                   attachments: this.agentAttachmentsFor(project.id, workItemId)
                 })
-              : queueNewTask(this.planning, this.harness, project, {
-                  title: body.title as string,
-                  details: (body.description ?? body.details ?? '') as string,
-                  priority: (body.priority ?? 'medium') as PlanningPriority
-                })
+              : queueNewTask(
+                  this.planning,
+                  this.harness,
+                  project,
+                  {
+                    title: body.title as string,
+                    details: (body.description ?? body.details ?? '') as string,
+                    priority: (body.priority ?? 'medium') as PlanningPriority
+                  },
+                  AUTOMATION_ACTOR
+                )
           ).task
         } else if (req.method === 'POST' && id === 'reorder' && !action) {
           value = this.harness.reorderPendingTasks(
@@ -878,7 +943,8 @@ export class AutomationHttpServer {
             .find((item) => item.linkedHarnessTaskId === id)
           const priority = body.priority as PlanningPriority
           value = this.harness.setTaskPriority(project, id, priority, linkedWorkItem?.id ?? null)
-          if (linkedWorkItem) this.planning!.updateWorkItem(linkedWorkItem.id, { priority })
+          if (linkedWorkItem)
+            this.planning!.updateWorkItem(linkedWorkItem.id, { priority }, AUTOMATION_ACTOR)
         } else if (req.method === 'POST' && id && action === 'start-embedded') {
           if (!this.startEmbeddedTask) throw new Error('Embedded runner unavailable')
           requireProjectFolder(project, 'Starting an agent session')
@@ -1004,6 +1070,13 @@ export class AutomationHttpServer {
       }
       if (!this.planning)
         return respondJson(res, 500, { ok: false, error: 'Planning API unavailable' })
+      if (
+        resource === 'activity' ||
+        resource === 'comments' ||
+        (resource === 'work-items' && (action === 'comments' || action === 'activity'))
+      ) {
+        return await this.handleActivity(req, res, project, parts, body)
+      }
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
@@ -1051,13 +1124,18 @@ export class AutomationHttpServer {
         value = this.planning.createWorkItem(
           project.id,
           body as unknown as CreatePlanningWorkItemInput,
+          AUTOMATION_ACTOR,
           'human'
         )
       else if (req.method === 'PATCH' && resource === 'work-items' && id) {
         const current = this.planning.getWorkItem(id)
         if (current.projectId !== project.id)
           throw new Error('Planning work item belongs to another project')
-        value = this.planning.updateWorkItem(id, body as UpdatePlanningWorkItemInput)
+        value = this.planning.updateWorkItem(
+          id,
+          body as UpdatePlanningWorkItemInput,
+          AUTOMATION_ACTOR
+        )
       } else if (req.method === 'DELETE' && resource === 'goals' && id && !action) {
         const current = this.planning.getGoal(id)
         if (current.projectId !== project.id)
@@ -1076,13 +1154,19 @@ export class AutomationHttpServer {
           new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('permanent') === 'true'
         if (permanent) {
           // Only from the recycle bin, so one call can never skip it.
-          deleteWorkItemForever(this.planning, project, id)
+          deleteWorkItemForever(this.planning, project, id, AUTOMATION_ACTOR)
           value = { id, deleted: true, permanent: true }
         } else {
           // The same rule the desktop UI uses (see planning-deletion.ts): work
           // still queued, running or in review blocks it; otherwise the item
           // goes to the recycle bin.
-          const { clearedHandoff } = deleteWorkItem(this.planning, this.harness, project, id)
+          const { clearedHandoff } = deleteWorkItem(
+            this.planning,
+            this.harness,
+            project,
+            id,
+            AUTOMATION_ACTOR
+          )
           if (clearedHandoff) this.onHarnessStateChange?.(project)
           value = { id, deleted: true, permanent: false }
         }
@@ -1093,14 +1177,14 @@ export class AutomationHttpServer {
         (action === 'archive' || action === 'unarchive' || action === 'restore')
       ) {
         if (action === 'archive') {
-          value = archiveWorkItem(this.planning, this.harness, project, id)
+          value = archiveWorkItem(this.planning, this.harness, project, id, AUTOMATION_ACTOR)
         } else {
           if (this.planning.getWorkItem(id).projectId !== project.id)
             throw new Error('Planning work item belongs to another project')
           value =
             action === 'unarchive'
-              ? this.planning.unarchiveWorkItem(id)
-              : this.planning.restoreWorkItem(id)
+              ? this.planning.unarchiveWorkItem(id, AUTOMATION_ACTOR)
+              : this.planning.restoreWorkItem(id, AUTOMATION_ACTOR)
         }
       } else if (
         req.method === 'POST' &&
@@ -1113,9 +1197,13 @@ export class AutomationHttpServer {
           throw new Error('Planning work item belongs to another project')
         if (typeof body.text !== 'string') throw new Error('text is required')
         if (typeof body.checked !== 'boolean') throw new Error('checked must be true or false')
-        value = this.planning.setChecklistItemChecked(id, body.text, body.checked)
+        value = this.planning.setChecklistItemChecked(id, body.text, body.checked, AUTOMATION_ACTOR)
       } else if (req.method === 'POST' && resource === 'labels' && id === 'restore' && !action) {
-        value = this.planning.restoreLabel(project.id, body as unknown as PlanningLabelDeletion)
+        value = this.planning.restoreLabel(
+          project.id,
+          body as unknown as PlanningLabelDeletion,
+          AUTOMATION_ACTOR
+        )
       } else if (req.method === 'PATCH' && resource === 'labels' && id && !action) {
         const name = decodeURIComponent(id)
         if (body.name === undefined && body.color === undefined)
@@ -1123,12 +1211,12 @@ export class AutomationHttpServer {
         let label =
           body.name === undefined
             ? null
-            : this.planning.renameLabel(project.id, name, body.name as string)
+            : this.planning.renameLabel(project.id, name, body.name as string, AUTOMATION_ACTOR)
         if (body.color !== undefined)
           label = this.planning.setLabelColor(project.id, label?.name ?? name, body.color as string)
         value = label
       } else if (req.method === 'DELETE' && resource === 'labels' && id && !action) {
-        value = this.planning.deleteLabel(project.id, decodeURIComponent(id))
+        value = this.planning.deleteLabel(project.id, decodeURIComponent(id), AUTOMATION_ACTOR)
       } else if (req.method === 'POST' && resource === 'blockers' && !id) {
         const workItemId = body.workItemId as string
         const current = this.planning.getWorkItem(workItemId)
@@ -1170,6 +1258,71 @@ export class AutomationHttpServer {
         error: error instanceof Error ? error.message : 'Invalid request'
       })
     }
+  }
+
+  /**
+   * Comments and activity (P5.2). The token acts for the human, so comments
+   * written here are by `automation`. Coding agents have no comment routes.
+   */
+  private async handleActivity(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): Promise<void> {
+    const planning = this.planning!
+    const [, , resource, id, action] = parts
+    if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const search = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const pageQuery = (): ActivityQuery => {
+      const limit = search.get('limit')
+      const filter = search.get('filter')
+      return {
+        ...(search.get('before') ? { before: search.get('before') as string } : {}),
+        ...(limit !== null ? { limit: Number(limit) } : {}),
+        ...(filter === 'comments' || filter === 'changes' ? { filter } : {})
+      }
+    }
+    const ownWorkItem = (workItemId: string) => {
+      if (planning.getWorkItem(workItemId).projectId !== project.id)
+        throw new Error('Planning work item belongs to another project')
+    }
+    const ownComment = (commentId: string) => {
+      if (planning.getComment(commentId).projectId !== project.id)
+        throw new Error('Comment not found')
+    }
+    let value: unknown
+    let mutated = true
+    if (req.method === 'GET' && resource === 'activity' && !id) {
+      value = planning.listProjectActivity(project.id, pageQuery())
+      mutated = false
+    } else if (req.method === 'GET' && resource === 'work-items' && id && action === 'activity') {
+      ownWorkItem(id)
+      value = planning.listActivity(project.id, id, pageQuery())
+      mutated = false
+    } else if (req.method === 'GET' && resource === 'work-items' && id && action === 'comments') {
+      ownWorkItem(id)
+      value = planning.listComments(id)
+      mutated = false
+    } else if (req.method === 'POST' && resource === 'work-items' && id && action === 'comments') {
+      ownWorkItem(id)
+      value = planning.addComment(id, body.body as string, AUTOMATION_ACTOR)
+    } else if (req.method === 'PATCH' && resource === 'comments' && id && !action) {
+      ownComment(id)
+      value = planning.updateComment(id, body.body as string, AUTOMATION_ACTOR)
+    } else if (req.method === 'DELETE' && resource === 'comments' && id && !action) {
+      ownComment(id)
+      value = planning.deleteComment(id, AUTOMATION_ACTOR)
+    } else if (req.method === 'POST' && resource === 'comments' && id && action === 'restore') {
+      ownComment(id)
+      value = planning.restoreComment(id, AUTOMATION_ACTOR)
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (mutated) {
+      this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} planning comment`)
+      this.onPlanningChange?.(project)
+    }
+    return respondJson(res, 200, { ok: true, value })
   }
 
   /**
@@ -1459,10 +1612,7 @@ export class AutomationHttpServer {
     taskId: string | null,
     status: PlanningWorkItemStatus
   ): void {
-    if (!taskId) return
-    const linked = this.linkedWorkItem(project, taskId)
-    if (!linked || linked.status === status) return
-    this.planning!.updateWorkItem(linked.id, { status })
+    syncAgentWorkItemStatus(this.planning!, project.id, taskId, status)
   }
 
   /** Hook for future mutating routes; summaries must never contain credentials or request bodies. */
@@ -1548,6 +1698,7 @@ function split(
         const value = service.createWorkItem(
           projectId,
           definition as unknown as CreatePlanningWorkItemInput,
+          AUTOMATION_ACTOR,
           'human'
         )
         return { index, ok: true, value }

@@ -38,6 +38,33 @@ describe('Nexus harness workflow', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
+  it('records a queued task and a filed report, and links both to the planning work item (P5.2)', async () => {
+    const service = new HarnessService(path.join(root, 'nexus-data'), database)
+    const session = await service.startSession(project, 'Linked work', 'Work on it')
+    const task = service.addTask(project, 'Linked work', 'Details', 'task-p52', 'medium', 'item-1')
+    // Adding the same task again is not a second queueing.
+    service.addTask(project, 'Linked work', 'Details', 'task-p52', 'medium', 'item-1')
+    service.updateTask(project, task.id, 'claim', session.id)
+    service.updateSession(project, session.id, 'Finished', true, {
+      filesChanged: ['src/index.ts'],
+      summary: 'Did it',
+      submittedAt: new Date().toISOString()
+    })
+
+    const events = database
+      .getHarnessEvents(project.id, 50)
+      .map((event) => [event.event_type, event.details])
+    expect(events.filter(([type]) => type === 'task_queued')).toEqual([
+      ['task_queued', 'queued task task-p52']
+    ])
+    expect(events.filter(([type]) => type === 'task_report_submitted')).toEqual([
+      ['task_report_submitted', 'Submitted a report for task task-p52']
+    ])
+    const links = service.activityLinks(project)
+    expect(links.taskWorkItems.get('task-p52')).toBe('item-1')
+    expect(links.sessions.get(session.id)?.taskIds).toContain('task-p52')
+  })
+
   it('persists the complete coordination and confirmed recovery export workflow', async () => {
     const dataRoot = path.join(root, 'nexus-data')
     const service = new HarnessService(dataRoot, database)

@@ -215,17 +215,25 @@ describe('dispatcher-service.ts', () => {
     })
 
     // Create prerequisite work item A
-    const itemA = planningService.createWorkItem(project.id, {
-      title: 'Prerequisite item A',
-      status: 'ready'
-    })
+    const itemA = planningService.createWorkItem(
+      project.id,
+      {
+        title: 'Prerequisite item A',
+        status: 'ready'
+      },
+      { kind: 'human' }
+    )
 
     // Create dependent work item B that depends on A
-    const itemB = planningService.createWorkItem(project.id, {
-      title: 'Dependent item B',
-      status: 'ready',
-      dependencyIds: [itemA.id]
-    })
+    const itemB = planningService.createWorkItem(
+      project.id,
+      {
+        title: 'Dependent item B',
+        status: 'ready',
+        dependencyIds: [itemA.id]
+      },
+      { kind: 'human' }
+    )
 
     // Add harness task linked to B
     const harnessTaskB = harnessService.addTask(
@@ -243,7 +251,7 @@ describe('dispatcher-service.ts', () => {
     expect(dispatchedBlocked).toHaveLength(0)
 
     // Complete dependency item A in planning
-    planningService.updateWorkItem(itemA.id, { status: 'done' })
+    planningService.updateWorkItem(itemA.id, { status: 'done' }, { kind: 'human' })
     expect(planningService.isWorkItemEligibleForDispatch(project.id, itemB.id)).toBe(true)
 
     // Evaluate again: now eligible and dispatched

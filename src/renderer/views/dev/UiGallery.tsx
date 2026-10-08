@@ -50,6 +50,8 @@ import { Columns3, Copy, Inbox, Pencil, Plus, Settings, Sparkles, Trash2 } from 
 import { StaticPeopleProvider } from '../../context/PeopleContext'
 import { AssigneeField } from '../planning/AssigneeField'
 import { TaskChecklistEditor } from '../planning/TaskChecklistEditor'
+import { ActivityList, CommentComposer } from '../planning/ActivityList'
+import type { ActivityEntry } from '@shared/nexus-api'
 import './UiGallery.css'
 
 type Theme = 'light' | 'dark'
@@ -613,6 +615,10 @@ export function UiGallery() {
           <TaskEssentialsSpecimen />
         </Specimen>
 
+        <Specimen name="CommentComposer, ActivityList (P5.2)">
+          <ActivitySpecimen />
+        </Specimen>
+
         <Specimen name="Card, EmptyState">
           <Card className="ui-gallery__card">A plain card.</Card>
           <Card
@@ -740,6 +746,54 @@ const GALLERY_PEOPLE = [
 ]
 
 /** The task drawer's assignee picker and tickable checklist, with sample people. */
+const GALLERY_ACTIVITY: ActivityEntry[] = [
+  ['agent', 'Built-in agent', 'Built-in agent submitted its report', 4],
+  ['automation', 'Automation API', 'Automation API added the label design', 60],
+  ['system', 'Nexus', 'Nexus archived the task', 60 * 26],
+  ['unknown', 'Someone', 'Someone moved the task from Ready to In progress', 60 * 24 * 9]
+].map(([kind, name, summary, minutes], index) => ({
+  id: `gallery-${index}`,
+  kind: kind === 'agent' ? 'agent' : 'change',
+  projectId: 'gallery',
+  workItemId: 'gallery-task',
+  workItemTitle: 'Write the launch post',
+  at: Date.now() - Number(minutes) * 60_000,
+  actor: { kind: kind as ActivityEntry['actor']['kind'], personId: null, name: String(name) },
+  summary: String(summary)
+}))
+
+function ActivitySpecimen() {
+  const [entries, setEntries] = useState(GALLERY_ACTIVITY)
+  return (
+    <StaticPeopleProvider people={GALLERY_PEOPLE}>
+      <div className="ui-gallery__stack ui-gallery__wide">
+        <CommentComposer
+          onSubmit={async (body) => {
+            setEntries((current) => [
+              {
+                ...current[0],
+                id: `gallery-comment-${current.length}`,
+                kind: 'comment',
+                at: Date.now(),
+                actor: { kind: 'human', personId: null, name: 'You' },
+                summary: `You commented: ${body}`
+              },
+              ...current
+            ])
+            return true
+          }}
+        />
+        <ActivityList
+          entries={entries}
+          onChanged={() => {}}
+          onError={() => {}}
+          onOpenTask={() => {}}
+        />
+      </div>
+    </StaticPeopleProvider>
+  )
+}
+
 function TaskEssentialsSpecimen() {
   const [assignee, setAssignee] = useState<string | null>(null)
   const [items, setItems] = useState(['Write the brief', 'Review with the team', 'Publish'])

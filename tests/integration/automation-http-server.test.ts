@@ -214,7 +214,11 @@ describe('automation-http-server.ts planning routes', () => {
     })
     expect(invalidWorkItem.status).toBe(400)
 
-    const workItem = planning.createWorkItem(project.id, { title: 'Existing work item' })
+    const workItem = planning.createWorkItem(
+      project.id,
+      { title: 'Existing work item' },
+      { kind: 'human' }
+    )
     const invalidWorkItemUpdate = await call(
       'PATCH',
       `/automation/${project.id}/work-items/${workItem.id}`,
@@ -347,7 +351,11 @@ describe('automation-http-server.ts planning routes', () => {
   })
 
   it('reports, lists, and resolves blockers, restoring dispatch eligibility', async () => {
-    const item = planning.createWorkItem(project.id, { title: 'Blockable work', status: 'ready' })
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'Blockable work', status: 'ready' },
+      { kind: 'human' }
+    )
     expect(planning.isWorkItemEligibleForDispatch(project.id, item.id)).toBe(true)
 
     const reportResponse = await call('POST', `/automation/${project.id}/blockers`, {
@@ -400,7 +408,11 @@ describe('automation-http-server.ts planning routes', () => {
   })
 
   it('rejects a blocker report for a work item that belongs to another project', async () => {
-    const other = planning.createWorkItem('other-project', { title: 'Other project work' })
+    const other = planning.createWorkItem(
+      'other-project',
+      { title: 'Other project work' },
+      { kind: 'human' }
+    )
     const response = await call('POST', `/automation/${project.id}/blockers`, {
       workItemId: other.id,
       description: 'Should be rejected'
@@ -673,7 +685,11 @@ describe('automation-http-server.ts task queue routes', () => {
       const response = await call('GET', scope ? `${base}?scope=${scope}` : base)
       return (await json<{ value: Array<{ id: string }> }>(response)).value.map((item) => item.id)
     }
-    const item = planning.createWorkItem(project.id, { title: 'Recyclable', status: 'done' })
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'Recyclable', status: 'done' },
+      { kind: 'human' }
+    )
 
     // Permanent delete is only for items already in the bin.
     expect((await call('DELETE', `${base}/${item.id}?permanent=true`)).status).toBe(400)
@@ -699,7 +715,11 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('refuses to archive or bin work an agent still has queued', async () => {
-    const item = planning.createWorkItem(project.id, { title: 'In flight', status: 'ready' })
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'In flight', status: 'ready' },
+      { kind: 'human' }
+    )
     await call('POST', `/automation/${project.id}/tasks`, { workItemId: item.id })
     const archive = await call('POST', `/automation/${project.id}/work-items/${item.id}/archive`)
     expect(archive.status).toBe(400)
@@ -712,12 +732,20 @@ describe('automation-http-server.ts task queue routes', () => {
   it('purges old recycle-bin entries and auto-archives done work when enabled', () => {
     const day = 24 * 60 * 60 * 1000
     const now = Date.now()
-    const stale = planning.createWorkItem(project.id, { title: 'Old bin entry' })
-    planning.moveWorkItemToBin(stale.id, now - 31 * day)
-    const fresh = planning.createWorkItem(project.id, { title: 'New bin entry' })
-    planning.moveWorkItemToBin(fresh.id, now - 2 * day)
-    const done = planning.createWorkItem(project.id, { title: 'Finished', status: 'done' })
-    const open = planning.createWorkItem(project.id, { title: 'Still open', status: 'ready' })
+    const stale = planning.createWorkItem(project.id, { title: 'Old bin entry' }, { kind: 'human' })
+    planning.moveWorkItemToBin(stale.id, { kind: 'human' }, now - 31 * day)
+    const fresh = planning.createWorkItem(project.id, { title: 'New bin entry' }, { kind: 'human' })
+    planning.moveWorkItemToBin(fresh.id, { kind: 'human' }, now - 2 * day)
+    const done = planning.createWorkItem(
+      project.id,
+      { title: 'Finished', status: 'done' },
+      { kind: 'human' }
+    )
+    const open = planning.createWorkItem(
+      project.id,
+      { title: 'Still open', status: 'ready' },
+      { kind: 'human' }
+    )
 
     // Off: only the bin is emptied.
     expect(
@@ -762,13 +790,17 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('adds a planning-linked task idempotently and reuses the reserved task id', async () => {
-    const workItem = planning.createWorkItem(project.id, {
-      title: 'Ship the linked task',
-      description: 'The linked execution scope.',
-      status: 'ready',
-      priority: 'high',
-      acceptanceCriteria: ['The queue link is stable across retries']
-    })
+    const workItem = planning.createWorkItem(
+      project.id,
+      {
+        title: 'Ship the linked task',
+        description: 'The linked execution scope.',
+        status: 'ready',
+        priority: 'high',
+        acceptanceCriteria: ['The queue link is stable across retries']
+      },
+      { kind: 'human' }
+    )
 
     const first = await call('POST', `/automation/${project.id}/tasks`, {
       workItemId: workItem.id
@@ -790,11 +822,15 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('synchronizes priority changes for planning-linked tasks', async () => {
-    const workItem = planning.createWorkItem(project.id, {
-      title: 'Prioritize the linked task',
-      status: 'ready',
-      priority: 'low'
-    })
+    const workItem = planning.createWorkItem(
+      project.id,
+      {
+        title: 'Prioritize the linked task',
+        status: 'ready',
+        priority: 'low'
+      },
+      { kind: 'human' }
+    )
     const added = await call('POST', `/automation/${project.id}/tasks`, {
       workItemId: workItem.id
     })
@@ -873,7 +909,11 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('clears the planning handoff when a linked task is cancelled', async () => {
-    const item = planning.createWorkItem(project.id, { title: 'Linked', status: 'ready' })
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'Linked', status: 'ready' },
+      { kind: 'human' }
+    )
     const queued = await call('POST', `/automation/${project.id}/tasks`, { workItemId: item.id })
     const taskId = (await json<{ value: { id: string } }>(queued)).value.id
 
@@ -931,9 +971,13 @@ describe('automation-http-server.ts task queue routes', () => {
     planning.createMilestone(project.id, { name: 'Planned milestone' })
     const activeMilestone = planning.createMilestone(project.id, { name: 'Active milestone' })
     planning.updateMilestone(activeMilestone.id, { status: 'active' })
-    planning.createWorkItem(project.id, { title: 'Backlog item' })
-    planning.createWorkItem(project.id, { title: 'Ready item', status: 'ready' })
-    planning.createWorkItem(project.id, { title: 'Blocked item', status: 'blocked' })
+    planning.createWorkItem(project.id, { title: 'Backlog item' }, { kind: 'human' })
+    planning.createWorkItem(project.id, { title: 'Ready item', status: 'ready' }, { kind: 'human' })
+    planning.createWorkItem(
+      project.id,
+      { title: 'Blocked item', status: 'blocked' },
+      { kind: 'human' }
+    )
 
     const queued = harness.addTask(project, 'Pending task', 'Wait for an agent')
     const statusResponse = await call('GET', `/automation/${project.id}/status`)
@@ -1005,10 +1049,14 @@ describe('automation-http-server.ts task queue routes', () => {
 
   it('answers folder routes with 409 for a project without a folder, and planning routes as usual', async () => {
     project.path = null
-    const workItem = planning.createWorkItem(project.id, {
-      title: 'Book the venue',
-      status: 'ready'
-    })
+    const workItem = planning.createWorkItem(
+      project.id,
+      {
+        title: 'Book the venue',
+        status: 'ready'
+      },
+      { kind: 'human' }
+    )
 
     const queued = await call('POST', `/automation/${project.id}/tasks`, {
       workItemId: workItem.id
@@ -1277,5 +1325,186 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       'web',
       'design'
     ])
+  })
+})
+
+describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
+  const ACTIVITY_PORT = 18937
+  let root: string
+  let project: WatchedProject
+  let planning: PlanningService
+  let server: AutomationHttpServer
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-activity-'))
+    project = {
+      id: 'activity-project',
+      name: 'Activity',
+      path: null,
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'harness-token',
+      automationToken: 'automation-token',
+      estimateUnit: 'points'
+    }
+    const databasePath = await createMigratedDatabase(root)
+    planning = new PlanningService(databasePath, () => [project.id, 'other-project'])
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning
+    )
+    server.start(ACTIVITY_PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  async function call<T = unknown>(
+    method: string,
+    route: string,
+    body?: unknown
+  ): Promise<{ status: number; ok: boolean; value: T; error?: string }> {
+    const response = await fetch(
+      `http://127.0.0.1:${ACTIVITY_PORT}/automation/${project.id}${route}`,
+      {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${project.automationToken}`
+        },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      }
+    )
+    const json = (await response.json()) as { ok: boolean; value: T; error?: string }
+    return { status: response.status, ...json }
+  }
+
+  it('lists the comment and activity routes in /help', async () => {
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    for (const [method, route] of [
+      ['GET', '/work-items/:workItemId/comments'],
+      ['POST', '/work-items/:workItemId/comments'],
+      ['PATCH', '/comments/:commentId'],
+      ['DELETE', '/comments/:commentId'],
+      ['POST', '/comments/:commentId/restore'],
+      ['GET', '/work-items/:workItemId/activity'],
+      ['GET', '/activity']
+    ]) {
+      expect(
+        help.value.routes.some(
+          (candidate) => candidate.method === method && candidate.path === route
+        )
+      ).toBe(true)
+    }
+  })
+
+  it('writes, edits, deletes and restores comments as the automation API', async () => {
+    const item = await call<{ id: string }>('POST', '/work-items', { title: 'Discuss' })
+    const added = await call<{ id: string; authorKind: string; body: string }>(
+      'POST',
+      `/work-items/${item.value.id}/comments`,
+      { body: 'First **note**' }
+    )
+    expect(added).toMatchObject({
+      status: 200,
+      value: { authorKind: 'automation', body: 'First **note**' }
+    })
+
+    const edited = await call('PATCH', `/comments/${added.value.id}`, { body: 'Edited note' })
+    expect(edited.value).toMatchObject({ body: 'Edited note' })
+    expect(await call('PATCH', `/comments/${added.value.id}`, { body: '  ' })).toMatchObject({
+      status: 400,
+      error: 'Write something first'
+    })
+
+    expect((await call('DELETE', `/comments/${added.value.id}`)).value).toMatchObject({
+      deletedAt: expect.any(Number)
+    })
+    expect((await call<unknown[]>('GET', `/work-items/${item.value.id}/comments`)).value).toEqual(
+      []
+    )
+    await call('POST', `/comments/${added.value.id}/restore`)
+    expect(
+      (await call<Array<{ body: string }>>('GET', `/work-items/${item.value.id}/comments`)).value
+    ).toMatchObject([{ body: 'Edited note' }])
+
+    expect(await call('PATCH', '/comments/missing', { body: 'x' })).toMatchObject({
+      status: 400,
+      error: 'Comment not found'
+    })
+  })
+
+  it('returns task and project activity, with automation as the actor, paged', async () => {
+    const item = await call<{ id: string }>('POST', '/work-items', { title: 'Track' })
+    await call('PATCH', `/work-items/${item.value.id}`, { priority: 'high' })
+    await call('POST', `/work-items/${item.value.id}/comments`, { body: 'Noted' })
+
+    const activity = await call<{
+      entries: Array<{ kind: string; actor: { kind: string; name: string }; summary: string }>
+      nextBefore: string | null
+    }>('GET', `/work-items/${item.value.id}/activity`)
+    expect(activity.value.entries.map((entry) => entry.summary)).toEqual([
+      'Automation API commented',
+      'Automation API changed the priority from Medium to High',
+      'Automation API created the task'
+    ])
+    expect(activity.value.entries.every((entry) => entry.actor.kind === 'automation')).toBe(true)
+
+    const first = await call<{ entries: unknown[]; nextBefore: string }>(
+      'GET',
+      `/work-items/${item.value.id}/activity?limit=2`
+    )
+    expect(first.value.entries).toHaveLength(2)
+    const rest = await call<{ entries: Array<{ summary: string }>; nextBefore: null }>(
+      'GET',
+      `/work-items/${item.value.id}/activity?limit=2&before=${encodeURIComponent(first.value.nextBefore)}`
+    )
+    expect(rest.value.entries.map((entry) => entry.summary)).toEqual([
+      'Automation API created the task'
+    ])
+
+    const changesOnly = await call<{ entries: Array<{ kind: string }> }>(
+      'GET',
+      `/work-items/${item.value.id}/activity?filter=changes`
+    )
+    expect(changesOnly.value.entries.map((entry) => entry.kind)).toEqual(['change', 'change'])
+
+    const projectFeed = await call<{ entries: Array<{ workItemTitle: string }> }>(
+      'GET',
+      '/activity'
+    )
+    expect(projectFeed.value.entries).toHaveLength(3)
+    expect(projectFeed.value.entries[0].workItemTitle).toBe('Track')
+
+    expect(await call('GET', '/activity?before=nope')).toMatchObject({
+      status: 400,
+      error: 'before is not a valid cursor'
+    })
+  })
+
+  it('refuses a task from another project', async () => {
+    const other = planning.createWorkItem(
+      'other-project',
+      { title: 'Not yours' },
+      { kind: 'human' }
+    )
+    expect(await call('GET', `/work-items/${other.id}/activity`)).toMatchObject({
+      status: 400,
+      error: 'Planning work item belongs to another project'
+    })
+    expect(await call('POST', `/work-items/${other.id}/comments`, { body: 'x' })).toMatchObject({
+      status: 400
+    })
   })
 })

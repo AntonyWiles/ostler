@@ -39,6 +39,7 @@ export function addTask(
     hold: false
   }
   let result = task
+  let added = false
   ctx.mutate(project, (state) => {
     const existing = state.tasks.find((candidate) => candidate.id === taskId)
     if (existing) {
@@ -54,7 +55,15 @@ export function addTask(
       return
     }
     state.tasks.push(task)
+    added = true
   })
+  if (added)
+    ctx.recordEvent(
+      project,
+      'task_queued',
+      { id: 'human', title: 'human' },
+      `queued task ${taskId}`
+    )
   return result
 }
 

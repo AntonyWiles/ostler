@@ -89,6 +89,7 @@ describe('Overview', () => {
       'In progress',
       'Up next',
       'Milestones at a glance',
+      'Recent activity',
       'Project brief',
       'AI summary',
       'Notes chat',
@@ -149,5 +150,53 @@ describe('Overview', () => {
       { agents: false, ai: true }
     )
     expect(screen.getByText('Out of date')).toBeInTheDocument()
+  })
+})
+
+describe('Overview recent activity', () => {
+  it('shows the project’s last 15 entries, names their task, and loads more', async () => {
+    const entry = (index: number) => ({
+      id: `f:${index}`,
+      kind: 'change' as const,
+      projectId: 'p1',
+      workItemId: 'w1',
+      workItemTitle: 'Stuck on the API',
+      at: Date.now() - index * 60_000,
+      actor: { kind: 'automation' as const, personId: null, name: 'Automation API' },
+      summary: `Automation API made change ${index}`
+    })
+    const getPlanningProjectActivity = vi.fn(
+      async (_projectId: string, query?: { before?: string }) => ({
+        ok: true as const,
+        value: query?.before
+          ? { entries: [entry(16)], nextBefore: null }
+          : { entries: Array.from({ length: 15 }, (_, index) => entry(index + 1)), nextBefore: 'x' }
+      })
+    )
+    const base = await renderPlanningWorkspace({
+      projectId: 'p1',
+      api: {
+        getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }),
+        listLibraryItems: async () => ({ ok: true, value: [] }),
+        getLibraryAiContextSummary: async () => ({ ok: false, error: 'none' }),
+        getConversations: async () => ({ ok: true, value: [] }),
+        getPlanningProjectActivity
+      }
+    })
+    const openWorkItem = vi.fn()
+    const ws = withWorkspace(base, { workItems: [blocked], openWorkItem })
+    renderOverview(ws, { agents: false, ai: false })
+
+    const section = (await screen.findByText('Automation API made change 1')).closest(
+      'section'
+    ) as HTMLElement
+    expect(getPlanningProjectActivity).toHaveBeenCalledWith('p1', { limit: 15, before: undefined })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(15)
+    within(section).getAllByRole('button', { name: 'Stuck on the API' })[0].click()
+    expect(openWorkItem).toHaveBeenCalledWith(blocked)
+
+    within(section).getByRole('button', { name: 'Show more' }).click()
+    expect(await within(section).findByText('Automation API made change 16')).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 })
