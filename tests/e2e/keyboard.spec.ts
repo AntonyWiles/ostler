@@ -1,6 +1,17 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { NexusAPI } from '../../src/shared/nexus-api'
-import { closeAudit, createSampleProject, launchForAudit, openPath, type A11yApp } from './a11y-app'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { execFileSync } from 'child_process'
+import type { NexusAPI, WatchedProject } from '../../src/shared/nexus-api'
+import {
+  closeAudit,
+  createSampleProject,
+  launchForAudit,
+  openPath,
+  startApp,
+  type A11yApp
+} from './a11y-app'
 
 /**
  * The keyboard walkthroughs (P9.2, docs/accessibility.md): each flow done
@@ -67,7 +78,9 @@ async function tabTo(page: Page, locator: Locator, options: { back?: boolean; ma
   for (let presses = 0; presses <= max; presses++) {
     if (
       await locator.evaluate(
-        (node) => node === (node.ownerDocument as { activeElement: unknown }).activeElement
+        (node) =>
+          node ===
+          (node as { ownerDocument: { activeElement: unknown } }).ownerDocument.activeElement
       )
     ) {
       expect(await focusIsVisible(page), 'focus is visible on the target').toBe(true)
@@ -159,7 +172,14 @@ test('creates a project, adds a task and edits every field in the drawer, by key
   // Open it from the Board: j moves to the first card, Enter opens it.
   await page.keyboard.press('Control+2')
   await expect(page.getByRole('tab', { name: 'Board', selected: true })).toBeVisible()
-  await page.keyboard.press('j')
+  await expect(page.getByRole('article', { name: 'Keyboard task' })).toBeVisible()
+  // The Board takes keys once its tasks have loaded; j again if it was early.
+  await expect(async () => {
+    await page.keyboard.press('j')
+    await expect(page.getByRole('article', { name: 'Keyboard task' })).toBeFocused({
+      timeout: 1000
+    })
+  }).toPass()
   await page.keyboard.press('Enter')
   const drawer = page.getByRole('dialog', { name: 'Keyboard task' })
   await expect(drawer).toBeVisible()
@@ -246,4 +266,254 @@ test('moves a card to another column from its menu, by keyboard', async () => {
   await expect(column.getByRole('article', { name: title })).toBeVisible()
   // Focus stays with the card, in its new column.
   await expect(column.getByRole('article', { name: title })).toBeFocused()
+})
+
+/** The sample project's task with this title, as stored. */
+async function storedTask(page: Page, projectId: string, title: string) {
+  return api(
+    page,
+    new Function(
+      'nexus',
+      `return nexus.getPlanningWorkItems(${JSON.stringify(projectId)}).then((r) => r.ok ? r.value.find((i) => i.title === ${JSON.stringify(title)}) : null)`
+    ) as (
+      nexus: Api
+    ) => Promise<{ title: string; targetDate: string | null; startDate: string | null } | null>
+  )
+}
+
+function shiftIso(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+test('edits in place in List, reschedules in Calendar and moves a bar in Timeline, by keyboard', async () => {
+  test.setTimeout(120_000)
+  const page = await start()
+  const { projectId } = await createSampleProject(page)
+
+  // List: Tab into the grid, down to a task, E edits its title in place.
+  await openPath(page, `/projects/${projectId}/list`)
+  await tabTo(page, page.locator('[role="grid"] [tabindex="0"]').first())
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  const titleCell = page.locator('[role="gridcell"]:focus')
+  await expect(titleCell).toBeFocused()
+  const before = (await titleCell.innerText()).trim()
+  await page.keyboard.press('e')
+  const editor = page.getByRole('textbox', { name: /title/i })
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' (list)')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => storedTask(page, projectId, `${before} (list)`)).not.toBeNull()
+
+  // Calendar: Tab into the month, arrow to a day with a task, Tab to the
+  // task, and Alt+Right moves it a day later.
+  await openPath(page, `/projects/${projectId}/calendar`)
+  await tabTo(page, page.locator('[role="gridcell"][tabindex="0"]'))
+  const chip = page.locator('.calendar-chip[tabindex="0"]').first()
+  for (let day = 0; day < 40 && (await chip.count()) === 0; day++) {
+    await page.keyboard.press('ArrowRight')
+  }
+  await tabTo(page, chip)
+  const chipName = (await chip.getAttribute('aria-label'))!
+  const chipTitle = chipName.split(',')[0]
+  const chipBefore = (await storedTask(page, projectId, chipTitle))!.targetDate!
+  await page.keyboard.press('Alt+ArrowRight')
+  await expect
+    .poll(async () => (await storedTask(page, projectId, chipTitle))?.targetDate)
+    .toBe(shiftIso(chipBefore, 1))
+
+  // Timeline: Tab to a bar, Alt+Right moves it a day later.
+  await openPath(page, `/projects/${projectId}/timeline`)
+  const bar = page
+    .locator('.ui-timeline [role="button"][aria-label]:not([aria-label^="Milestone"])')
+    .first()
+  await tabTo(page, bar)
+  const barTitle = (await bar.getAttribute('aria-label'))!.split(',')[0]
+  const barBefore = (await storedTask(page, projectId, barTitle))!.targetDate!
+  await page.keyboard.press('Alt+ArrowRight')
+  await expect
+    .poll(async () => (await storedTask(page, projectId, barTitle))?.targetDate)
+    .toBe(shiftIso(barBefore, 1))
+})
+
+test('searches and opens a result, and saves a view, by keyboard', async () => {
+  test.setTimeout(120_000)
+  const page = await start()
+  const { projectId } = await createSampleProject(page)
+  await openPath(page, `/projects/${projectId}/board`)
+
+  // Ctrl+K, type, Enter opens the task.
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Command palette' })
+  await expect(palette).toBeVisible()
+  await page.keyboard.type('Buy the food')
+  await expect(palette.getByRole('option', { name: /Buy the food/ }).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  const drawer = page.getByRole('dialog', { name: 'Buy the food' })
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+
+  // Search the Board, then Views › Save view… names and saves it.
+  await tabTo(page, page.getByRole('searchbox', { name: 'Search tasks' }))
+  await page.keyboard.type('party')
+  await tabTo(page, page.getByRole('button', { name: /^Views:/ }), { back: true })
+  await page.keyboard.press('Enter')
+  await arrowToMenuItem(page, /^Save view/)
+  await page.keyboard.press('Enter')
+  const save = page.getByRole('dialog', { name: 'Save view' })
+  await expect(save.getByRole('textbox', { name: 'Name' })).toBeFocused()
+  await page.keyboard.type('Party tasks')
+  await page.keyboard.press('Enter')
+  await expect(save).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Views: Party tasks' })).toBeVisible()
+})
+
+test('changes a setting, backs up and restores, by keyboard', async () => {
+  test.setTimeout(120_000)
+  let page = await start()
+
+  // Ctrl+, opens Settings › General; the theme radios take the arrow keys.
+  await page.keyboard.press('Control+,')
+  await expect(page.getByRole('heading', { name: 'General', level: 2 })).toBeVisible()
+  await tabTo(page, page.getByRole('radio', { name: 'Light' }))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+  // Settings › Data: Back up now.
+  await tabTo(page, page.getByRole('link', { name: 'Data' }), { back: true })
+  await page.keyboard.press('Enter')
+  const restore = page.getByRole('button', { name: /^Restore backup from/ }).first()
+  await tabTo(page, page.getByRole('button', { name: 'Back up now' }))
+  await page.keyboard.press('Enter')
+  await expect(restore).toBeVisible()
+
+  // Something made after the backup, which the restore takes away.
+  await api(page, (nexus) =>
+    nexus.createProject({ name: 'After the backup', color: '', tags: [], notes: '', folder: null })
+  )
+
+  // Restore it: the confirmation, then Nexus restarts. The test starts it
+  // again itself, on the same data folder, where the restore is applied.
+  await target!.app.evaluate(({ app }) => {
+    app.relaunch = () => {}
+  })
+  await tabTo(page, restore)
+  await page.keyboard.press('Enter')
+  const confirm = page.getByRole('alertdialog', { name: /Restore the backup/ })
+  await expect(confirm).toBeVisible()
+  await tabTo(page, confirm.getByRole('button', { name: 'Restore backup' }))
+  const closed = new Promise<void>((resolve) => target!.app.once('close', () => resolve()))
+  await page.keyboard.press('Enter')
+  await closed
+
+  target = await startApp(target!.dataDir)
+  page = target.page
+  await page.locator('main').first().waitFor()
+  const names = await api(page, async (nexus) => {
+    const config = await nexus.getConfig()
+    return config.ok ? config.value.projects.map((project) => project.name) : null
+  })
+  expect(names).not.toContain('After the backup')
+  // The setting changed before the backup came back with it.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('reviews and accepts an agent run, by keyboard', async () => {
+  test.setTimeout(120_000)
+  // A scratch Git project for the agent to work in.
+  const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-keyboard-agent-'))
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim()
+  fs.writeFileSync(path.join(projectDir, 'README.md'), '# Scratch\n')
+  git(projectDir, 'init', '-b', 'main')
+  git(projectDir, 'config', 'user.email', 'keyboard@example.invalid')
+  git(projectDir, 'config', 'user.name', 'Keyboard walkthrough')
+  git(projectDir, 'add', 'README.md')
+  git(projectDir, 'commit', '-m', 'Initial commit')
+  const project: WatchedProject = {
+    id: 'keyboard-agent-project',
+    name: 'Agent project',
+    path: projectDir,
+    color: '#8b5cf6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'keyboard-agent-token'
+  }
+  try {
+    target = await launchForAudit({ theme: 'light', agents: true, projects: [project] })
+    const page = target.page
+    await page.locator('main').first().waitFor()
+
+    // An agent run that changed a file and finished: what the harness records
+    // when a real agent does the work.
+    const run = await api(
+      page,
+      new Function(
+        'nexus',
+        `return (async () => {
+          const task = await nexus.addHarnessTask('keyboard-agent-project', 'Add a changelog', 'Write CHANGELOG.md', 'medium')
+          if (!task.ok) return task.error
+          const session = await nexus.startHarnessTaskSession('keyboard-agent-project', task.value.id)
+          if (!session.ok) return session.error
+          return { taskId: task.value.id, sessionId: session.value.id, worktree: session.value.workspace.worktreePath }
+        })()`
+      ) as (nexus: Api) => Promise<{ taskId: string; sessionId: string; worktree: string } | string>
+    )
+    if (typeof run === 'string') throw new Error(run)
+    fs.writeFileSync(path.join(run.worktree, 'CHANGELOG.md'), '# Changelog\n')
+    git(run.worktree, 'add', 'CHANGELOG.md')
+    git(
+      run.worktree,
+      '-c',
+      'user.email=agent@example.invalid',
+      '-c',
+      'user.name=Agent',
+      'commit',
+      '-m',
+      'Add a changelog'
+    )
+    const finished = await api(
+      page,
+      new Function(
+        'nexus',
+        `return (async () => {
+          const task = await nexus.updateHarnessTask('keyboard-agent-project', ${JSON.stringify(run.taskId)}, 'complete', ${JSON.stringify(run.sessionId)})
+          if (!task.ok) return task.error
+          const session = await nexus.updateHarnessSession('keyboard-agent-project', ${JSON.stringify(run.sessionId)}, 'Added CHANGELOG.md', true)
+          return session.ok || session.error
+        })()`
+      ) as (nexus: Api) => Promise<true | string>
+    )
+    expect(finished).toBe(true)
+
+    // The project's Agents view: Review…, then Accept changes.
+    await openPath(page, `/projects/${project.id}/agents`)
+    const review = page.getByRole('button', { name: 'Review…' }).first()
+    await tabTo(page, review)
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: /Add a changelog/ })
+    await expect(dialog).toBeVisible()
+    const accept = dialog.getByRole('button', { name: 'Accept changes' })
+    await expect(accept).toBeEnabled()
+    await tabTo(page, accept)
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeHidden()
+    // Accepted: nothing is left to review. (The changes go to Nexus's own copy
+    // of the project, never straight into this folder.)
+    await expect(page.getByRole('button', { name: 'Review…' })).toHaveCount(0)
+    await expect(page.getByText('Nothing needs you right now.', { exact: false })).toBeVisible()
+  } finally {
+    if (target) await closeAudit(target)
+    target = null
+    fs.rmSync(projectDir, { recursive: true, force: true })
+  }
 })

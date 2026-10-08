@@ -10,7 +10,8 @@ import {
   SAMPLE_TEMPLATE_ID,
   type NexusAPI,
   type DensitySetting,
-  type ThemeSetting
+  type ThemeSetting,
+  type WatchedProject
 } from '../../src/shared/nexus-api'
 
 /**
@@ -53,6 +54,8 @@ export async function launchForAudit(options: {
   /** A new install: the welcome fills the window. */
   fresh?: boolean
   agents?: boolean
+  /** Projects already registered, such as a scratch Git repository. */
+  projects?: WatchedProject[]
   viewport?: { width: number; height: number }
 }): Promise<A11yApp> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-a11y-'))
@@ -63,7 +66,7 @@ export async function launchForAudit(options: {
     JSON.stringify(
       {
         ...DEFAULT_CONFIG,
-        projects: [],
+        projects: options.projects ?? [],
         ui: {
           ...DEFAULT_CONFIG.ui,
           theme: options.theme,
