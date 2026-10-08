@@ -111,6 +111,14 @@
           "badge-*.png"
         ]
       }
+    ],
+    "protocols": [
+      {
+        "name": "Nexus Dashboard link",
+        "schemes": [
+          "nexus-dashboard"
+        ]
+      }
     ]
   },
   "devDependencies": {
