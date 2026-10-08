@@ -38,7 +38,9 @@ export function useBoardInteraction(
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
-  const [boardGroupBy, setBoardGroupBy] = useState<'none' | 'milestone' | 'goal' | 'origin'>('none')
+  const [boardGroupBy, setBoardGroupBy] = useState<
+    'none' | 'milestone' | 'goal' | 'origin' | 'assignee'
+  >('none')
   const [boardSortBy, setBoardSortBy] = useState<BoardSortBy>('manual')
   const [boardSortDir, setBoardSortDir] = useState<BoardSortDir>('asc')
   const [boardHideDone, setBoardHideDone] = useState(false)
@@ -48,7 +50,12 @@ export function useBoardInteraction(
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
   } | null>(null)
-  const boardFilter = useSearchFilter({ priority: 'all', milestoneId: 'all', goalId: 'all' })
+  const boardFilter = useSearchFilter({
+    priority: 'all',
+    milestoneId: 'all',
+    goalId: 'all',
+    assigneeId: 'all'
+  })
   const boardQuery = boardFilter.query
   const setBoardQuery = boardFilter.setQuery
   const boardPriority = boardFilter.filters.priority as PlanningPriority | 'all'
@@ -58,6 +65,9 @@ export function useBoardInteraction(
   const setBoardMilestoneId = (value: string) => boardFilter.setFilterValue('milestoneId', value)
   const boardGoalId = boardFilter.filters.goalId
   const setBoardGoalId = (value: string) => boardFilter.setFilterValue('goalId', value)
+  /** A person id, `all`, or `none` for unassigned work. */
+  const boardAssigneeId = boardFilter.filters.assigneeId
+  const setBoardAssigneeId = (value: string) => boardFilter.setFilterValue('assigneeId', value)
 
   // A workspace with no project has no presets to have selected.
   useEffect(() => {
@@ -76,7 +86,8 @@ export function useBoardInteraction(
       boardFilter.replaceAll(preset.criteria.query, {
         priority: preset.criteria.priority,
         milestoneId: preset.criteria.milestoneId,
-        goalId: 'all'
+        goalId: 'all',
+        assigneeId: 'all'
       })
     }
   }
@@ -144,6 +155,7 @@ export function useBoardInteraction(
           priority: boardPriority,
           milestoneId: boardMilestoneId,
           goalId: boardGoalId,
+          assigneeId: boardAssigneeId,
           hideDone: boardHideDone
         },
         projectedStatus,
@@ -236,6 +248,8 @@ export function useBoardInteraction(
     setBoardMilestoneId,
     boardGoalId,
     setBoardGoalId,
+    boardAssigneeId,
+    setBoardAssigneeId,
     boardFiltersActive: boardFilter.isFiltered,
     clearBoardFilters: boardFilter.clearAll,
     filteredWorkItems,

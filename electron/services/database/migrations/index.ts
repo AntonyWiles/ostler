@@ -6,12 +6,13 @@ import type { Migration } from './types'
 import { backupTimestamp } from '../backup-timestamp'
 import { baseline } from './0001-baseline'
 import { dropUnusedTables } from './0002-drop-unused-tables'
+import { taskEssentials } from './0003-task-essentials'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
 
 /** Every schema change, in order. Append only; never edit one that has shipped. */
-export const MIGRATIONS: readonly Migration[] = [baseline, dropUnusedTables]
+export const MIGRATIONS: readonly Migration[] = [baseline, dropUnusedTables, taskEssentials]
 
 /** The schema version this build writes. */
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

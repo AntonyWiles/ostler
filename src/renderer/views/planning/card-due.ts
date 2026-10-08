@@ -1,4 +1,4 @@
-import { daysFromToday, parseIsoDate } from '../../ui/date-text'
+import { daysFromToday, parseIsoDate } from '@shared/dates'
 
 /** How a card's due date reads: overdue (danger), soon (warning, within 2 days) or plain. */
 export type DueTone = 'overdue' | 'soon' | 'plain'
@@ -44,4 +44,27 @@ export function cardDue(
       ? `Overdue by ${late} day${late === 1 ? '' : 's'}: due ${full}`
       : `Due ${full}`
   return { text, tone, title }
+}
+
+/**
+ * The start–due range for a card's hover text: "Starts Monday 12 October
+ * 2026 · Due Tuesday 20 October 2026". Null without a start date, when the
+ * due date's own title says everything.
+ */
+export function cardDateRangeTitle(
+  startDate: string | null,
+  dueDate: string | null,
+  done: boolean,
+  today: Date = new Date()
+): string | null {
+  const start = startDate ? parseIsoDate(startDate) : null
+  if (!start) return null
+  const starts = `Starts ${start.toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })}`
+  const due = dueDate ? cardDue(dueDate, done, today) : null
+  return due ? `${starts} · ${due.title}` : starts
 }

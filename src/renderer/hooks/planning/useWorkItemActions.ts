@@ -13,6 +13,8 @@ type BulkUpdate = {
   milestoneId?: string | null
   priority?: PlanningPriority
   labels?: string[]
+  assigneeId?: string | null
+  targetDate?: string | null
 }
 
 const splitList = (text: string, separator: string) =>

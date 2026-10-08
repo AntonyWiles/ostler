@@ -5,6 +5,7 @@ import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspac
 import {
   Button,
   Checkbox,
+  DateField,
   Dialog,
   Menu,
   Popover,
@@ -17,8 +18,34 @@ import {
   useToast,
   type MenuEntry
 } from '../../ui'
-import { Bookmark, Bot, Pencil, Plus, SlidersHorizontal, Tag, Trash2, X } from '../../ui/icons'
+import {
+  Bookmark,
+  Bot,
+  CalendarDays,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  User,
+  X
+} from '../../ui/icons'
 import { useFeatures } from '../../navigation/features'
+import { usePeople, type PeopleState } from '../../context/PeopleContext'
+
+/**
+ * People to offer for filtering or assigning: everyone not archived, plus
+ * archived people who still have work on this board.
+ */
+function peopleOptions(people: PeopleState, workItems: PlanningWorkItem[]) {
+  const assigned = new Set(workItems.map((item) => item.assigneeId))
+  return people.all
+    .filter((person) => person.archivedAt === null || assigned.has(person.id))
+    .map((person) => ({
+      value: person.id,
+      label: person.isMe ? `${person.name} (you)` : person.name
+    }))
+}
 
 type GroupBy = PlanningWorkspace['boardGroupBy']
 type SortBy = PlanningWorkspace['boardSortBy']
@@ -34,6 +61,9 @@ const PRIORITY_OPTIONS = [...TASK_PRIORITIES]
  */
 export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: ReactNode }) {
   const confirm = useConfirm()
+  const people = usePeople()
+  const me = people.me
+  const mine = me !== null && ws.boardAssigneeId === me.id
   const viewButtonRef = useRef<HTMLButtonElement | null>(null)
   const [viewOpen, setViewOpen] = useState(false)
   // Named in a small dialog: Electron implements no window.prompt().
@@ -156,6 +186,29 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
             ...ws.goals.map((goal) => ({ value: goal.id, label: goal.title }))
           ]}
         />
+        <Select
+          label="Assignee"
+          hideLabel
+          size="sm"
+          value={ws.boardAssigneeId}
+          onChange={(event) => ws.setBoardAssigneeId(event.target.value)}
+          options={[
+            { value: 'all', label: 'Anyone' },
+            { value: 'none', label: 'Unassigned' },
+            ...peopleOptions(people, ws.workItems)
+          ]}
+        />
+        {me && (
+          <Button
+            size="sm"
+            variant={mine ? 'secondary' : 'ghost'}
+            icon={User}
+            aria-pressed={mine}
+            onClick={() => ws.setBoardAssigneeId(mine ? 'all' : me.id)}
+          >
+            Assigned to me
+          </Button>
+        )}
         <div className="board-toolbar__presets">
           <Select
             label="Saved filters"
@@ -202,7 +255,8 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
             { value: 'none', label: 'None' },
             { value: 'milestone', label: 'Milestone' },
             { value: 'goal', label: 'Goal' },
-            { value: 'origin', label: 'Origin' }
+            { value: 'origin', label: 'Origin' },
+            { value: 'assignee', label: 'Assignee' }
           ]}
         />
         <Select
@@ -293,7 +347,11 @@ export function BoardBulkBar({
   onClear: () => void
 }) {
   const features = useFeatures()
+  const people = usePeople()
   const { toast } = useToast()
+  const dueButtonRef = useRef<HTMLButtonElement | null>(null)
+  const [dueOpen, setDueOpen] = useState(false)
+  const [due, setDue] = useState('')
   const labelsButtonRef = useRef<HTMLButtonElement | null>(null)
   const [labelsOpen, setLabelsOpen] = useState(false)
   const [label, setLabel] = useState('')
@@ -382,6 +440,68 @@ export function BoardBulkBar({
           ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
         ]}
       />
+      <Select
+        label="Assign to"
+        hideLabel
+        size="sm"
+        value=""
+        disabled={ws.busy}
+        onChange={(event) => {
+          const value = event.target.value
+          void ws
+            .bulkUpdateWorkItems(selectedIds, { assigneeId: value === 'none' ? null : value })
+            .then(finish)
+        }}
+        options={[
+          { value: '', label: 'Assign…', disabled: true },
+          { value: 'none', label: 'Unassigned' },
+          ...peopleOptions(people, [])
+        ]}
+      />
+      <Button
+        ref={dueButtonRef}
+        size="sm"
+        variant="ghost"
+        icon={CalendarDays}
+        aria-haspopup="dialog"
+        aria-expanded={dueOpen}
+        onClick={() => setDueOpen((open) => !open)}
+      >
+        Due date…
+      </Button>
+      <Popover
+        open={dueOpen}
+        onClose={() => setDueOpen(false)}
+        anchorRef={dueButtonRef}
+        label="Due date for the selected tasks"
+        className="board-bulk-labels"
+      >
+        <DateField label="Due date" value={due} onChange={setDue} />
+        <div className="board-bulk-labels__actions">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={ws.busy}
+            onClick={() => {
+              setDueOpen(false)
+              void ws.bulkUpdateWorkItems(selectedIds, { targetDate: null }).then(finish)
+            }}
+          >
+            Clear due date
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!due || ws.busy}
+            onClick={() => {
+              setDueOpen(false)
+              void ws.bulkUpdateWorkItems(selectedIds, { targetDate: due }).then(finish)
+            }}
+          >
+            Set due date
+          </Button>
+        </div>
+      </Popover>
       <Button
         ref={labelsButtonRef}
         size="sm"

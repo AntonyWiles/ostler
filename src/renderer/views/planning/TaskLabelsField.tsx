@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { paletteColorFor } from '@shared/project-colors'
 import { Chip, Combobox } from '../../ui'
 
 /**
@@ -8,12 +9,15 @@ import { Chip, Combobox } from '../../ui'
 export function TaskLabelsField({
   labels,
   known,
-  onChange
+  onChange,
+  colorOf = paletteColorFor
 }: {
   labels: string[]
   /** Every label used in the project, for the picker. */
   known: string[]
   onChange: (labels: string[]) => void
+  /** A label's colour: the project's chosen one, or its stable default. */
+  colorOf?: (label: string) => string
 }) {
   const headingId = useId()
   const add = (label: string) => {
@@ -30,6 +34,7 @@ export function TaskLabelsField({
           {labels.map((label) => (
             <Chip
               key={label}
+              color={colorOf(label)}
               removeLabel={`label ${label}`}
               onRemove={() => onChange(labels.filter((other) => other !== label))}
             >
@@ -44,7 +49,17 @@ export function TaskLabelsField({
         placeholder="Add a label"
         options={known
           .filter((label) => !labels.includes(label))
-          .map((label) => ({ value: label, label }))}
+          .map((label) => ({
+            value: label,
+            label,
+            prefix: (
+              <span
+                className="ui-chip__dot"
+                style={{ background: colorOf(label) }}
+                aria-hidden="true"
+              />
+            )
+          }))}
         value={null}
         onChange={(label) => {
           if (label) add(label)

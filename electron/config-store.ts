@@ -16,6 +16,8 @@ import {
   DENSITY_SETTINGS,
   ACCENT_SETTINGS,
   START_PAGE_SETTINGS,
+  ESTIMATE_UNITS,
+  type EstimateUnit,
   type StartPageSetting,
   type ThemeSetting,
   type DensitySetting,
@@ -24,20 +26,8 @@ import {
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
+import { PROJECT_COLORS } from '@shared/project-colors'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
-
-const PROJECT_COLORS = [
-  '#3b82f6', // blue
-  '#8b5cf6', // violet
-  '#ec4899', // pink
-  '#f59e0b', // amber
-  '#10b981', // emerald
-  '#ef4444', // red
-  '#06b6d4', // cyan
-  '#f97316', // orange
-  '#84cc16', // lime
-  '#6366f1' // indigo
-]
 
 /**
  * Deeply merges source into target.
@@ -149,6 +139,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
       if (!START_PAGE_SETTINGS.includes(ui.startPage as StartPageSetting)) ui.startPage = 'home'
       config.ui = ui
+    }
+  },
+  {
+    // Estimates (P5.1, D22): every project counts in points until it chooses hours.
+    version: 6,
+    name: 'estimate-unit',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && !ESTIMATE_UNITS.includes(project.estimateUnit as EstimateUnit)) {
+          project.estimateUnit = 'points'
+        }
+      }
     }
   }
 ]
@@ -453,7 +456,8 @@ export class ConfigStore {
       addedAt: Date.now(),
       lastActivity: null,
       harnessToken: randomBytes(24).toString('hex'),
-      harnessCommitRules: []
+      harnessCommitRules: [],
+      estimateUnit: 'points'
     }
 
     this.config.projects.push(newProject)
@@ -617,6 +621,12 @@ export class ConfigStore {
       throw new Error(`Project with ID ${id} not found`)
     }
 
+    if (
+      updates.estimateUnit !== undefined &&
+      !ESTIMATE_UNITS.includes(updates.estimateUnit as EstimateUnit)
+    ) {
+      throw new Error('Estimates count in points or hours')
+    }
     if (updates.harnessCommitRules !== undefined) {
       updates = {
         ...updates,

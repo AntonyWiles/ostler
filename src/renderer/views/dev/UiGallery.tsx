@@ -47,6 +47,9 @@ import {
   type MenuEntry
 } from '../../ui'
 import { Columns3, Copy, Inbox, Pencil, Plus, Settings, Sparkles, Trash2 } from '../../ui/icons'
+import { StaticPeopleProvider } from '../../context/PeopleContext'
+import { AssigneeField } from '../planning/AssigneeField'
+import { TaskChecklistEditor } from '../planning/TaskChecklistEditor'
 import './UiGallery.css'
 
 type Theme = 'light' | 'dark'
@@ -606,6 +609,10 @@ export function UiGallery() {
           <AvatarGroup people={PEOPLE} max={3} />
         </Specimen>
 
+        <Specimen name="AssigneeField, TaskChecklistEditor (P5.1)">
+          <TaskEssentialsSpecimen />
+        </Specimen>
+
         <Specimen name="Card, EmptyState">
           <Card className="ui-gallery__card">A plain card.</Card>
           <Card
@@ -706,5 +713,53 @@ export function UiGallery() {
         </Specimen>
       </div>
     </div>
+  )
+}
+
+const GALLERY_PEOPLE = [
+  {
+    id: 'me',
+    name: 'Ada Lovelace',
+    initials: 'AL',
+    color: '#8b5cf6',
+    isMe: true,
+    archivedAt: null,
+    createdAt: 0,
+    updatedAt: 0
+  },
+  {
+    id: 'grace',
+    name: 'Grace Hopper',
+    initials: 'GH',
+    color: '#10b981',
+    isMe: false,
+    archivedAt: null,
+    createdAt: 0,
+    updatedAt: 0
+  }
+]
+
+/** The task drawer's assignee picker and tickable checklist, with sample people. */
+function TaskEssentialsSpecimen() {
+  const [assignee, setAssignee] = useState<string | null>(null)
+  const [items, setItems] = useState(['Write the brief', 'Review with the team', 'Publish'])
+  const [checked, setChecked] = useState(['Write the brief'])
+  return (
+    <StaticPeopleProvider people={GALLERY_PEOPLE}>
+      <div className="ui-gallery__stack ui-gallery__wide">
+        <AssigneeField value={assignee} onChange={setAssignee} />
+        <TaskChecklistEditor
+          items={items}
+          onChange={setItems}
+          saved={['Write the brief', 'Review with the team', 'Publish']}
+          checked={checked}
+          onCheck={(text, on) =>
+            setChecked((current) =>
+              on ? [...current, text] : current.filter((entry) => entry !== text)
+            )
+          }
+        />
+      </div>
+    </StaticPeopleProvider>
   )
 }

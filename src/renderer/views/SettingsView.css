@@ -259,6 +259,75 @@
   gap: var(--space-100);
 }
 
+/* People */
+
+.nexus-settings-people {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.nexus-settings-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-300);
+  padding: var(--space-200) var(--space-300);
+}
+
+.nexus-settings-person + .nexus-settings-person {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.nexus-settings-person.is-editing {
+  padding: var(--space-300);
+}
+
+.nexus-settings-person-name {
+  flex: 1 1 10rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-200);
+  min-width: 0;
+  font-weight: var(--weight-medium);
+}
+
+.nexus-settings-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-100);
+}
+
+.nexus-settings-person-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.nexus-settings-person-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-300);
+}
+
+.nexus-settings-person-add {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.nexus-settings-person-add > .ui-field {
+  flex: 1;
+  max-width: calc(var(--space-1000) * 6);
+}
+
 /* Per-project agent tools */
 
 .nexus-settings-subsections {

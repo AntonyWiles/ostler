@@ -106,7 +106,20 @@ export interface PlanningWorkItem {
   labels: string[]
   acceptanceCriteria: string[]
   dependencyIds: string[]
+  /** The due date, `YYYY-MM-DD`. */
   targetDate: string | null
+  /** The start date, `YYYY-MM-DD`; never after `targetDate`. */
+  startDate: string | null
+  /** The person doing it (`Person.id`), or null. */
+  assigneeId: string | null
+  /** In the project's `estimateUnit`, 0 to 1000, or null. */
+  estimate: number | null
+  /**
+   * The acceptance criteria that are ticked: the checklist's state (D21).
+   * Derived from the checks table and never written directly; tick with
+   * `setChecklistItemChecked`.
+   */
+  checkedCriteria: string[]
   origin: PlanningWorkItemOrigin
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null
@@ -178,6 +191,9 @@ export interface CreatePlanningWorkItemInput {
   acceptanceCriteria?: string[]
   dependencyIds?: string[]
   targetDate?: string | null
+  startDate?: string | null
+  assigneeId?: string | null
+  estimate?: number | null
   autoQueue?: boolean
   parentWorkItemId?: string | null
   taskCode?: string
@@ -200,6 +216,9 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'acceptanceCriteria'
     | 'dependencyIds'
     | 'targetDate'
+    | 'startDate'
+    | 'assigneeId'
+    | 'estimate'
     | 'autoQueue'
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'

@@ -1,38 +1,12 @@
 /**
- * Calendar-date helpers for DateField. Dates are stored as `YYYY-MM-DD` in
- * local time; times and time zones never enter into it.
+ * Date words for DateField and cards. Dates are stored as `YYYY-MM-DD` in
+ * local time; times and time zones never enter into it (`@shared/dates`).
  */
 
-/** `YYYY-MM-DD` for a local date. */
-export function toIsoDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
+import { daysFromToday } from '@shared/dates'
 
-/** The local date `days` after `from`. */
-export function addDays(from: Date, days: number): Date {
-  const next = new Date(from.getFullYear(), from.getMonth(), from.getDate())
-  next.setDate(next.getDate() + days)
-  return next
-}
-
-/** Parses `YYYY-MM-DD` as a local date, or null when it is not one. */
-export function parseIsoDate(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return null
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-  return toIsoDate(date) === value ? date : null
-}
-
-/** Whole days from `today` to `value` (negative when it has passed). */
-export function daysFromToday(value: string, today: Date = new Date()): number | null {
-  const date = parseIsoDate(value)
-  if (!date) return null
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  return Math.round((date.getTime() - start.getTime()) / 86_400_000)
-}
+// The calendar-date helpers live in one module for main and the renderer.
+export { addDays, daysFromToday, parseIsoDate, toIsoDate } from '@shared/dates'
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`

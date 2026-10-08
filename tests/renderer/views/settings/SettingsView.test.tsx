@@ -77,14 +77,24 @@ describe('SettingsView', () => {
     install()
   })
 
-  it('lists the sections in order and hides People until P5.1', async () => {
+  it('lists the sections in order, People after Projects', async () => {
     renderSettings('general')
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
     expect(
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent)
-    ).toEqual(['General', 'Projects', 'Notifications', 'AI', 'Agents', 'Data', 'Advanced', 'About'])
+    ).toEqual([
+      'General',
+      'Projects',
+      'People',
+      'Notifications',
+      'AI',
+      'Agents',
+      'Data',
+      'Advanced',
+      'About'
+    ])
   })
 
   it('opens an old tab link at its new section', async () => {

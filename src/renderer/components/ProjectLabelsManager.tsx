@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { PlanningLabel } from '@shared/nexus-api'
+import { PROJECT_COLORS } from '@shared/project-colors'
+import { plural } from '@shared/plural'
+import { Button, IconButton, TextField, useToast } from '../ui'
+import { Pencil, Trash2 } from '../ui/icons'
+import { ProjectColorPicker } from './ProjectColorPicker'
+import './ProjectLabelsManager.css'
+
+/**
+ * A project's labels (P5.1): every label its tasks use, with its colour.
+ * Rename and recolour in place; delete takes the label off every task at
+ * once and offers undo, which puts it back where it was.
+ */
+export function ProjectLabelsManager({
+  projectId,
+  onError,
+  onSaved
+}: {
+  projectId: string
+  onError: (error: string | null) => void
+  onSaved: () => void
+}) {
+  const { toastUndo } = useToast()
+  const [labels, setLabels] = useState<PlanningLabel[] | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    const result = await window.nexusAPI.getPlanningLabels(projectId)
+    if (result.ok) setLabels(result.value)
+    else onError(result.error)
+  }, [projectId, onError])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const remove = async (label: PlanningLabel) => {
+    const result = await window.nexusAPI.deletePlanningLabel(projectId, label.name)
+    if (!result.ok) return onError(result.error)
+    await load()
+    onSaved()
+    const deletion = result.value
+    toastUndo(
+      `Deleted the label “${label.name}” from ${plural(deletion.workItemIds.length, 'task')}`,
+      async () => {
+        const restored = await window.nexusAPI.restorePlanningLabel(projectId, deletion)
+        if (restored.ok) setLabels(restored.value)
+        else onError(restored.error)
+      }
+    )
+  }
+
+  if (labels === null) return null
+  if (labels.length === 0) {
+    return (
+      <p className="nexus-project-settings-muted">
+        No labels yet. Add one to a task and it appears here.
+      </p>
+    )
+  }
+
+  return (
+    <ul className="project-labels" aria-label="Labels">
+      {labels.map((label) =>
+        editing === label.name ? (
+          <li key={label.name} className="project-labels__row is-editing">
+            <LabelEditor
+              label={label}
+              onCancel={() => setEditing(null)}
+              onSave={async (name, color) => {
+                if (color !== label.color || !label.hasColor) {
+                  const recoloured = await window.nexusAPI.setPlanningLabelColor(
+                    projectId,
+                    label.name,
+                    color
+                  )
+                  if (!recoloured.ok) return onError(recoloured.error)
+                }
+                if (name !== label.name) {
+                  const renamed = await window.nexusAPI.renamePlanningLabel(
+                    projectId,
+                    label.name,
+                    name
+                  )
+                  if (!renamed.ok) return onError(renamed.error)
+                }
+                onError(null)
+                setEditing(null)
+                await load()
+                onSaved()
+              }}
+            />
+          </li>
+        ) : (
+          <li key={label.name} className="project-labels__row">
+            <span
+              className="project-labels__dot"
+              style={{ background: label.color }}
+              aria-hidden="true"
+            />
+            <span className="project-labels__name">{label.name}</span>
+            <span className="project-labels__count">{plural(label.taskCount, 'task')}</span>
+            <IconButton
+              size="sm"
+              icon={Pencil}
+              label={`Edit label ${label.name}`}
+              onClick={() => setEditing(label.name)}
+            />
+            <IconButton
+              size="sm"
+              icon={Trash2}
+              label={`Delete label ${label.name}`}
+              onClick={() => void remove(label)}
+            />
+          </li>
+        )
+      )}
+    </ul>
+  )
+}
+
+function LabelEditor({
+  label,
+  onCancel,
+  onSave
+}: {
+  label: PlanningLabel
+  onCancel: () => void
+  onSave: (name: string, color: string) => Promise<void>
+}) {
+  const [name, setName] = useState(label.name)
+  const [color, setColor] = useState(label.color)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (!name.trim()) return
+    setBusy(true)
+    try {
+      await onSave(name.trim(), color)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form
+      className="project-labels__editor"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
+      <TextField
+        label="Label name"
+        value={name}
+        maxLength={80}
+        autoFocus
+        hint="Renaming changes it on every task in this project."
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onCancel()
+          }
+        }}
+      />
+      <ProjectColorPicker
+        colors={[...PROJECT_COLORS]}
+        value={color}
+        onChange={setColor}
+        name={`label-colour-${label.name}`}
+      />
+      <div className="project-labels__editor-actions">
+        <Button size="sm" variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="sm" variant="primary" type="submit" loading={busy} disabled={!name.trim()}>
+          Save label
+        </Button>
+      </div>
+    </form>
+  )
+}

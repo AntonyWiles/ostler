@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode
+} from 'react'
 import { Field, useFieldIds, type FieldChromeProps } from './Field'
 import { Portal } from './Portal'
 import { Check, ChevronDown, Icon, Plus } from './icons'
@@ -12,6 +20,8 @@ export interface ComboboxOption {
   /** A second, quieter line. */
   description?: string
   disabled?: boolean
+  /** Shown before the label in the list: an avatar or a colour dot. */
+  prefix?: ReactNode
 }
 
 export interface ComboboxProps extends FieldChromeProps {
@@ -21,6 +31,8 @@ export interface ComboboxProps extends FieldChromeProps {
   onChange: (value: string | null) => void
   /** Offers "Create '…'" when the typed text matches no option. */
   onCreate?: (text: string) => void
+  /** The create row's words. Defaults to Create “…”. */
+  createLabel?: (text: string) => string
   placeholder?: string
   disabled?: boolean
   /** Shown when nothing matches. */
@@ -50,6 +62,7 @@ export function Combobox({
   value,
   onChange,
   onCreate,
+  createLabel = (text) => `Create “${text}”`,
   placeholder,
   disabled,
   emptyText = 'No matches',
@@ -208,6 +221,7 @@ export function Combobox({
                   <span className="ui-combobox__check">
                     {option.value === value && <Icon icon={Check} />}
                   </span>
+                  {option.prefix && <span className="ui-combobox__prefix">{option.prefix}</span>}
                   <span className="ui-combobox__text">
                     <span>{option.label}</span>
                     {option.description && (
@@ -229,7 +243,7 @@ export function Combobox({
                   <span className="ui-combobox__check">
                     <Icon icon={Plus} />
                   </span>
-                  <span className="ui-combobox__text">Create “{trimmed}”</span>
+                  <span className="ui-combobox__text">{createLabel(trimmed)}</span>
                 </li>
               )}
               {count === 0 && <li className="ui-combobox__empty">{emptyText}</li>}

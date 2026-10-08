@@ -21,7 +21,8 @@ export interface ProjectStateUpdate {
    * (main sends it for every add, create, update, enable or disable, remove
    * and purge); `watcher` means the file watcher's status; `config` means a
    * settings change (projectId is empty); `ai` carries `{ activeRequests }`,
-   * the model requests waiting for a response (projectId is empty).
+   * the model requests waiting for a response (projectId is empty); `people`
+   * means the people list changed (projectId is empty: people are global).
    * Listeners reload only what the field names.
    */
   field:
@@ -36,6 +37,7 @@ export interface ProjectStateUpdate {
     | 'planning'
     | 'taskReview'
     | 'library'
+    | 'people'
   data: unknown
 }
 

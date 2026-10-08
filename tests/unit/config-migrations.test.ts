@@ -224,4 +224,79 @@ describe('config migrations', () => {
       expect(raw.ui).toEqual({ startPage: 'lastProject' })
     })
   })
+
+  describe('estimate unit (version 6)', () => {
+    const estimateUnit = CONFIG_MIGRATIONS.find((migration) => migration.version === 6)!
+
+    it('counts every existing project in points and keeps a unit a project already has', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          { id: 'a' },
+          { id: 'b', estimateUnit: 'hours' },
+          { id: 'c', estimateUnit: 'days' }
+        ]
+      }
+      estimateUnit.up(raw, { newInstall: false })
+      expect(raw.projects).toEqual([
+        { id: 'a', estimateUnit: 'points' },
+        { id: 'b', estimateUnit: 'hours' },
+        { id: 'c', estimateUnit: 'points' }
+      ])
+    })
+
+    it('upgrades a version 5 config on load', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 5,
+          projects: [
+            {
+              id: 'p1',
+              name: 'One',
+              path: null,
+              color: '#3b82f6',
+              enabled: true,
+              customIgnorePatterns: [],
+              notes: '',
+              tags: [],
+              addedAt: 1,
+              lastActivity: null,
+              harnessToken: 'token'
+            }
+          ]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.getProjects()[0].estimateUnit).toBe('points')
+      expect(onDisk().projects[0].estimateUnit).toBe('points')
+    })
+
+    it('refuses a unit other than points or hours', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          projects: [
+            {
+              id: 'p1',
+              name: 'One',
+              path: null,
+              color: '#3b82f6',
+              enabled: true,
+              customIgnorePatterns: [],
+              notes: '',
+              tags: [],
+              addedAt: 1,
+              lastActivity: null,
+              harnessToken: 'token'
+            }
+          ]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.updateProject('p1', { estimateUnit: 'hours' }).estimateUnit).toBe('hours')
+      expect(() =>
+        store.updateProject('p1', { estimateUnit: 'days' as unknown as 'hours' })
+      ).toThrow('Estimates count in points or hours')
+    })
+  })
 })

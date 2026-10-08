@@ -62,6 +62,8 @@ export interface BoardFilter {
   milestoneId: string
   /** A goal id, `all`, or `none` for work under no goal. */
   goalId: string
+  /** A person id, `all`, or `none` for unassigned work. Optional: older callers leave it out. */
+  assigneeId?: string
   hideDone: boolean
 }
 
@@ -89,8 +91,18 @@ export function matchesBoardFilter(
   const matchesGoal =
     filter.goalId === 'all' ||
     (filter.goalId === 'none' ? !goalIdForItem(item) : goalIdForItem(item) === filter.goalId)
+  const assignee = filter.assigneeId ?? 'all'
+  const matchesAssignee =
+    assignee === 'all' || (assignee === 'none' ? !item.assigneeId : item.assigneeId === assignee)
   const matchesVisibility = !filter.hideDone || projectedStatus(item) !== 'done'
-  return matchesQuery && matchesPriority && matchesMilestone && matchesGoal && matchesVisibility
+  return (
+    matchesQuery &&
+    matchesPriority &&
+    matchesMilestone &&
+    matchesGoal &&
+    matchesAssignee &&
+    matchesVisibility
+  )
 }
 
 /** Items per Board column, in the given order, keyed by every status in `statuses`. */
