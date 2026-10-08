@@ -1,4 +1,4 @@
-import { MONACO_THEME_NAME, type NexusMonacoTheme } from '../../lib/monaco-themes'
+import { MONACO_THEME_NAME, type NexusMonacoTheme } from '../../lib/monaco-theme-data'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import {
   normalizeAppearance,

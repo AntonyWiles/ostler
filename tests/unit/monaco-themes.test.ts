@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { MONACO_THEME_NAME, monacoThemeFromTokens } from '@renderer/lib/monaco-themes'
+import { MONACO_THEME_NAME, monacoThemeFromTokens } from '@renderer/lib/monaco-theme-data'
 
 /** Token values for one theme block of tokens.css. */
 function tokensFor(theme: 'light' | 'dark'): Map<string, string> {
