@@ -4,7 +4,11 @@ import * as os from 'os'
 import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase
+} from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 
 const OVERDUE = {
@@ -177,7 +181,7 @@ describe('board presets to saved views (migrations 6 and 7)', () => {
     before.close()
 
     const result = await migrate()
-    expect(result).toMatchObject({ from: 5, to: 7 })
+    expect(result).toMatchObject({ from: 5, to: LATEST_SCHEMA_VERSION })
     expect(result.backupPath).not.toBeNull()
 
     const db = new Database(dbPath, { readonly: true })

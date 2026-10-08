@@ -117,7 +117,10 @@ export interface PackageComment {
   body: string
 }
 
-export type PackageLibraryKind = 'brief' | 'guide' | 'note' | 'link'
+export type PackageLibraryKind = 'brief' | 'guide' | 'note' | 'link' | 'document' | 'image'
+
+/** The kinds that are text in the package itself; documents and images are files beside it. */
+export const PACKAGE_TEXT_KINDS: readonly PackageLibraryKind[] = ['brief', 'guide', 'note', 'link']
 
 export interface PackageLibraryItem {
   kind: PackageLibraryKind
@@ -127,7 +130,16 @@ export interface PackageLibraryItem {
   url: string | null
   aiAccess: LibraryAiAccess | null
   tags: string[]
+  /**
+   * A document's or image's file, relative to the package's folder:
+   * `library/<name>` (P6.1's full export). Null for text kinds.
+   */
+  file: string | null
 }
+
+/** A file path inside an export's `library/` folder: one plain name, no folders. */
+// eslint-disable-next-line no-control-regex
+const LIBRARY_FILE = /^library\/(?!\.{1,2}$)[^\\/:*?"<>|\u0000-\u001f]{1,200}$/
 
 /** What a template shows in the picker beside its name (`project.name`). */
 export interface PackageTemplateInfo {
@@ -211,7 +223,7 @@ const TASK_STATUSES: PlanningWorkItemStatus[] = [
   'done'
 ]
 const PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
-const LIBRARY_KINDS: PackageLibraryKind[] = ['brief', 'guide', 'note', 'link']
+const LIBRARY_KINDS: PackageLibraryKind[] = ['brief', 'guide', 'note', 'link', 'document', 'image']
 const AI_ACCESS: LibraryAiAccess[] = ['always', 'when-selected', 'human-only']
 const ESTIMATE_UNITS: EstimateUnit[] = ['points', 'hours']
 const HEX = /^#[0-9a-f]{6}$/i
@@ -485,10 +497,16 @@ function parseComment(value: unknown, path: string): PackageComment {
 
 function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
   const input = record(value, path)
-  fields(input, path, ['kind', 'title'], ['summary', 'body', 'url', 'aiAccess', 'tags'])
+  fields(input, path, ['kind', 'title'], ['summary', 'body', 'url', 'aiAccess', 'tags', 'file'])
   const kind = oneOf(input.kind, LIBRARY_KINDS, `${path}.kind`, 'note')
   const url = text(input.url, `${path}.url`, 2000)
   if (kind === 'link' && !url) fail(`${path}.url is missing: a link needs one`)
+  const isFile = !PACKAGE_TEXT_KINDS.includes(kind)
+  const file = text(input.file, `${path}.file`, 300)
+  if (isFile && !file) fail(`${path}.file is missing: a ${kind} needs one`)
+  if (!isFile && file) fail(`${path}.file is only for documents and images`)
+  if (isFile && !LIBRARY_FILE.test(file))
+    fail(`${path}.file ${describe(file)} must be a file name inside library/`)
   return {
     kind,
     title: text(input.title, `${path}.title`, 200, true),
@@ -499,7 +517,8 @@ function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
       input.aiAccess === undefined || input.aiAccess === null
         ? null
         : oneOf(input.aiAccess, AI_ACCESS, `${path}.aiAccess`, 'always'),
-    tags: textList(input.tags, `${path}.tags`, 20, 40)
+    tags: textList(input.tags, `${path}.tags`, 20, 40),
+    file: isFile ? file : null
   }
 }
 

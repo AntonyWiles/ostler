@@ -101,6 +101,7 @@ interface MilestoneRow {
 
 interface WorkItemRow {
   id: string
+  import_batch_id?: string | null
   project_id: string
   milestone_id: string | null
   title: string
@@ -709,7 +710,9 @@ export class PlanningService {
     projectId: string,
     input: CreatePlanningWorkItemInput,
     actor: PlanningActor,
-    origin: PlanningWorkItemOrigin = 'human'
+    origin: PlanningWorkItemOrigin = 'human',
+    /** The import this task comes in with (P6.1). */
+    importBatchId: string | null = null
   ): PlanningWorkItem {
     this.requireProject(projectId)
     const who = this.activity.requireActor(actor)
@@ -759,7 +762,8 @@ export class PlanningService {
       updatedAt: now,
       archivedAt: null,
       deletedAt: null,
-      recurring: false
+      recurring: false,
+      importBatchId
     }
     this.validateDateRange(item.startDate, item.targetDate)
     this.validateDependencies(item.id, projectId, item.dependencyIds, {
@@ -774,8 +778,9 @@ export class PlanningService {
              acceptance_criteria, target_date, start_date, assignee_id, estimate, origin,
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
-             verification_status, verified_by, verified_at, verification_notes, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
+             import_batch_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -807,7 +812,8 @@ export class PlanningService {
           item.verifiedAt,
           item.verificationNotes,
           item.createdAt,
-          item.updatedAt
+          item.updatedAt,
+          importBatchId
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
@@ -2077,6 +2083,9 @@ export class PlanningService {
     scope?: { parentWorkItemId: string | null; subtaskPhaseNumber: number | null }
   ): void {
     if (dependencyIds.includes(itemId)) throw new Error('A work item cannot depend on itself')
+    // Nothing to check without dependencies; skipping the project read keeps
+    // creating thousands of tasks in one import linear.
+    if (dependencyIds.length === 0) return
     const items = this.listKeptWorkItems(projectId)
     const itemIds = new Set(items.map((item) => item.id))
     for (const dependencyId of dependencyIds) {
@@ -2252,7 +2261,8 @@ export class PlanningService {
       updatedAt: row.updated_at,
       archivedAt: row.archived_at ?? null,
       deletedAt: row.deleted_at ?? null,
-      recurring
+      recurring,
+      importBatchId: row.import_batch_id ?? null
     }
   }
 

@@ -159,6 +159,8 @@ export interface PlanningWorkItem {
   repeatError?: string
   /** It has a repeat rule (P5.6); read for filters (P5.7), set with `setRecurrence`. */
   recurring?: boolean
+  /** The import it came in with (P6.1), or null; "Undo import" uses it. */
+  importBatchId?: string | null
 }
 
 /** Which slice of a project's work items to list. `live` is everything on the Board. */
