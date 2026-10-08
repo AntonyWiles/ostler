@@ -17,15 +17,7 @@ import {
 } from './PlanTaskTree'
 import { BRAND } from '@shared/brand'
 import { AiByline, AiWarnings } from '../../components/AiByline'
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  InlineAlert,
-  ProgressBar,
-  Spinner,
-  TextArea
-} from '../../ui'
+import { Button, Checkbox, Dialog, InlineAlert, ProgressBar, Spinner, TextArea } from '../../ui'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'
 import { LibrarySourcesStep } from './LibrarySourcesStep'
 import './planning-dialogs.css'
