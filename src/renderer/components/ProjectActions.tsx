@@ -7,10 +7,30 @@ import { ProjectRemovalWizard } from '../views/settings/ProjectRemovalWizard'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import { SaveTemplateDialog } from './SaveTemplateDialog'
-import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
-import { Archive, LayoutTemplate, Palette, Pencil, Settings, Trash2 } from '../ui/icons'
+import { useImportDialog } from './import/useImportDialog'
+import { Button, Checkbox, Dialog, TextField, useToast, type MenuItem } from '../ui'
+import {
+  Archive,
+  Download,
+  FileInput,
+  FolderOutput,
+  LayoutTemplate,
+  Palette,
+  Pencil,
+  Settings,
+  Trash2
+} from '../ui/icons'
 
-export type ProjectAction = 'rename' | 'colour' | 'settings' | 'template' | 'archive' | 'remove'
+export type ProjectAction =
+  | 'rename'
+  | 'colour'
+  | 'settings'
+  | 'template'
+  | 'import'
+  | 'exportProject'
+  | 'exportTasks'
+  | 'archive'
+  | 'remove'
 
 /**
  * The project actions the sidebar's context menu and the workspace's More
@@ -29,6 +49,8 @@ export function useProjectActions(): {
   const [removing, setRemoving] = useState<RendererProject | null>(null)
   const [configuring, setConfiguring] = useState<RendererProject | null>(null)
   const [templating, setTemplating] = useState<RendererProject | null>(null)
+  const [exporting, setExporting] = useState<RendererProject | null>(null)
+  const importer = useImportDialog()
 
   const leaveIfOpen = (project: RendererProject) => {
     const here = parseAppPath(location.pathname)
@@ -51,6 +73,17 @@ export function useProjectActions(): {
     })
   }
 
+  // Every task, every column, as CSV (P6.1); the List exports its own view.
+  const exportTasks = async (project: RendererProject) => {
+    const result = await window.nexusAPI.exportTasksCsv(project.id, {
+      fileName: `${project.name} tasks`
+    })
+    if (!result.ok)
+      toast({ title: "Couldn't export the tasks", body: result.error, tone: 'danger' })
+    else if (result.value)
+      toast({ title: `Exported the tasks of ${project.name}`, body: result.value, tone: 'success' })
+  }
+
   const all: Record<ProjectAction, (project: RendererProject) => MenuItem> = {
     rename: (project) => ({ label: 'Rename…', icon: Pencil, onSelect: () => setRenaming(project) }),
     colour: (project) => ({
@@ -67,6 +100,21 @@ export function useProjectActions(): {
       label: 'Save as template…',
       icon: LayoutTemplate,
       onSelect: () => setTemplating(project)
+    }),
+    import: (project) => ({
+      label: 'Import tasks…',
+      icon: FileInput,
+      onSelect: () => importer.open({ kind: 'project', projectId: project.id })
+    }),
+    exportProject: (project) => ({
+      label: 'Export project…',
+      icon: FolderOutput,
+      onSelect: () => setExporting(project)
+    }),
+    exportTasks: (project) => ({
+      label: 'Export all tasks',
+      icon: Download,
+      onSelect: () => void exportTasks(project)
     }),
     archive: (project) => ({
       label: 'Archive project',
@@ -105,6 +153,8 @@ export function useProjectActions(): {
       {templating && (
         <SaveTemplateDialog project={templating} onClose={() => setTemplating(null)} />
       )}
+      {exporting && <ExportProjectDialog project={exporting} onClose={() => setExporting(null)} />}
+      {importer.dialog}
       {renaming && (
         <RenameProjectDialog
           project={renaming}
@@ -268,6 +318,74 @@ function ProjectColourDialog({
         value={color}
         onChange={setColor}
         name={`project-colour-${project.id}`}
+      />
+      {error && (
+        <p className="ui-field__error" role="alert">
+          {error}
+        </p>
+      )}
+    </Dialog>
+  )
+}
+
+/**
+ * "Export project…" (P6.1): a `<project>.nexus-project` folder holding
+ * `project.json` and the Library's files, which imports back as a new
+ * project. Comments travel if chosen.
+ */
+function ExportProjectDialog({
+  project,
+  onClose
+}: {
+  project: RendererProject
+  onClose: () => void
+}) {
+  const { toast } = useToast()
+  const [comments, setComments] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = async () => {
+    setBusy(true)
+    const result = await window.nexusAPI.exportProject(project.id, { comments })
+    setBusy(false)
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    if (!result.value) return
+    toast({ title: `Exported ${project.name}`, body: result.value, tone: 'success' })
+    onClose()
+  }
+
+  return (
+    <Dialog
+      open
+      size="sm"
+      title={`Export ${project.name}`}
+      description="A folder you can keep, share or import on another computer."
+      onClose={onClose}
+      canDismiss={!busy}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>
+            Choose where…
+          </Button>
+        </>
+      }
+    >
+      <p>
+        Tasks, milestones, goals, labels, people, decisions and the Library, with its files. Agent
+        history and settings stay here.
+      </p>
+      <Checkbox
+        label="Include comments"
+        checked={comments}
+        onChange={(event) => setComments(event.target.checked)}
+        data-autofocus
       />
       {error && (
         <p className="ui-field__error" role="alert">

@@ -8,8 +8,8 @@ import { SettingsGroup } from '../settings-form'
 
 /**
  * Settings › Projects › Templates (P5.8): the templates saved from projects,
- * with rename, delete (at once, with undo) and "Export file…". Importing a
- * template file waits for P6.1's import flow.
+ * with rename, delete (at once, with undo) and "Export file…", and "Import
+ * template…" to add one from a file (P6.1).
  */
 export function TemplatesGroup() {
   const { toast, toastUndo } = useToast()
@@ -38,6 +38,16 @@ export function TemplatesGroup() {
     })
   }
 
+  const importFile = async () => {
+    const result = await window.nexusAPI.importTemplateFile()
+    if (!result.ok) {
+      toast({ title: "Couldn't import the template", body: result.error, tone: 'danger' })
+    } else if (result.value) {
+      await load()
+      toast({ title: `Imported the template ${result.value.name}`, tone: 'success' })
+    }
+  }
+
   const exportFile = async (template: ProjectTemplateSummary) => {
     const result = await window.nexusAPI.exportProjectTemplateFile(template.id)
     if (!result.ok) {
@@ -51,6 +61,7 @@ export function TemplatesGroup() {
     <SettingsGroup
       title="Templates"
       description="Templates you saved from a project. Save one from a project's More menu; start a project from one in New project."
+      actions={<Button onClick={() => void importFile()}>Import template…</Button>}
     >
       {templates.length === 0 ? (
         <EmptyState

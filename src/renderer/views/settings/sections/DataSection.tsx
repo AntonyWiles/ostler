@@ -5,8 +5,9 @@ import { formatBytes } from '../../../utils/format'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { ImportGroup } from './ImportGroup'
 
-/** Settings › Data: how much is stored, pruning old activity, and backups (P1.1). */
+/** Settings › Data: how much is stored, pruning old activity, imports (P6.1) and backups (P1.1). */
 export function DataSection() {
   const { config, saveConfig } = useSettings()
   const confirm = useConfirm()
@@ -60,6 +61,7 @@ export function DataSection() {
           <Stat label="AI conversations" value={stats?.conversationCount ?? '…'} />
         </dl>
       </SettingsGroup>
+      <ImportGroup />
       <BackupsSection config={config} saveConfig={saveConfig} />
     </>
   )

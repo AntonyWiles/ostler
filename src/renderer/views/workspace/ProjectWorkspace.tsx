@@ -1,4 +1,6 @@
-import { Suspense, useCallback, useEffect } from 'react'
+import { Suspense, useCallback, useEffect, useRef } from 'react'
+import type { PrintRequest } from '@shared/nexus-api'
+import { isPrintableView } from '@shared/print-route'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useNexus } from '../../context/NexusContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -11,8 +13,9 @@ import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
 import { useProjectActions } from '../../components/ProjectActions'
 import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { Button, EmptyState, InlineAlert, Spinner, Tabs, type MenuEntry } from '../../ui'
-import { FolderKanban } from '../../ui/icons'
+import { Button, EmptyState, InlineAlert, Spinner, Tabs, useToast, type MenuEntry } from '../../ui'
+import { FileDown, FileSpreadsheet, FolderKanban, Printer } from '../../ui/icons'
+import type { ViewOutput } from '../../navigation/view-props'
 import { ProjectHeader } from './ProjectHeader'
 import { AgentPlanWizard } from '../planning/AgentPlanWizard'
 import { AINextTasksModal } from '../planning/AINextTasksModal'
@@ -91,6 +94,34 @@ function Workspace({
   const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
   const actions = useProjectActions()
   const quickAdd = useQuickAdd()
+  const { toast } = useToast()
+  // What the List or Timeline shows now, for Print and Export (P6.1).
+  const viewOutput = useRef<ViewOutput | null>(null)
+  const reportView = useCallback((output: ViewOutput | null) => {
+    viewOutput.current = output
+  }, [])
+
+  const print = async (output: PrintRequest['output']) => {
+    if (!isPrintableView(view)) return
+    const result = await window.nexusAPI.printProjectView(projectId, {
+      view,
+      config: view === 'overview' ? undefined : viewOutput.current?.config,
+      output
+    })
+    if (!result.ok) toast({ title: "Couldn't print", body: result.error, tone: 'danger' })
+    else if (result.value) toast({ title: 'Saved as PDF', body: result.value, tone: 'success' })
+  }
+
+  const exportView = async () => {
+    const result = await window.nexusAPI.exportTasksCsv(projectId, {
+      taskIds: viewOutput.current?.taskIds,
+      columns: viewOutput.current?.columns,
+      fileName: `${project.name} - List`
+    })
+    if (!result.ok) toast({ title: "Couldn't export", body: result.error, tone: 'danger' })
+    else if (result.value)
+      toast({ title: 'Exported the List', body: result.value, tone: 'success' })
+  }
 
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
@@ -174,7 +205,26 @@ function Workspace({
       onSelect: () => setView(entry.id)
     })),
     { type: 'separator' as const },
-    ...actions.items(project, ['settings', 'template', 'remove'])
+    ...actions.items(project, ['settings', 'template']),
+    { type: 'separator' as const },
+    ...actions.items(project, ['import', 'exportProject', 'exportTasks']),
+    ...(view === 'list'
+      ? [
+          {
+            label: 'Export this view to CSV…',
+            icon: FileSpreadsheet,
+            onSelect: () => void exportView()
+          }
+        ]
+      : []),
+    ...(isPrintableView(view)
+      ? [
+          { label: 'Print…', icon: Printer, onSelect: () => void print('printer') },
+          { label: 'Save as PDF…', icon: FileDown, onSelect: () => void print('pdf') }
+        ]
+      : []),
+    { type: 'separator' as const },
+    ...actions.items(project, ['remove'])
   ]
 
   const current = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
@@ -235,6 +285,7 @@ function Workspace({
                   busy: nextTasks.nextTasksBusy,
                   start: () => void nextTasks.generateNextTasks()
                 }}
+                reportView={reportView}
               />
             </Suspense>
           )}

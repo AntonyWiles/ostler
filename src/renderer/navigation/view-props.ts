@@ -1,4 +1,4 @@
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject, SavedViewConfig } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../hooks/usePlanningWorkspace'
 import type { ViewContext } from './registry'
 
@@ -10,4 +10,15 @@ export interface ProjectViewProps {
   features: ViewContext
   /** AI task suggestions; the review dialog belongs to the workspace. */
   suggestTasks: { busy: boolean; start: () => void }
+  /** A view tells the workspace what it shows, for Print and Export (P6.1); null when it goes. */
+  reportView?: (output: ViewOutput | null) => void
+}
+
+/** What a view shows now: its filter, search and options, and for the List its rows and columns. */
+export interface ViewOutput {
+  config: SavedViewConfig
+  /** The List's tasks, in the order shown (collapsed groups and subtasks included). */
+  taskIds?: string[]
+  /** The List's visible columns, in order. */
+  columns?: string[]
 }

@@ -26,17 +26,19 @@ import './NewProjectWizard.css'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { TemplatePicker } from './TemplatePicker'
 import { WizardSteps } from './WizardSteps'
+import { ImportFlow } from './import/useImportDialog'
 
 /**
  * Creating a project (D4). It starts with how to start: blank, from a
- * template (P5.8), or the sample project; import waits for P6.1. Then where
+ * template (P5.8), the sample project, or an import (P6.1), which hands over
+ * to the import dialog. Then where
  * the project lives: only in Nexus (the default, for most projects), in a
  * folder already on this PC, or in a new folder Nexus creates. Name and
  * colour come next, then create. A new folder adds today's setup step
  * (README, .gitignore, `git init`) and a review of exactly what will be
  * written before anything touches the disk.
  */
-type Start = 'blank' | 'template' | 'sample'
+type Start = 'blank' | 'template' | 'sample' | 'import'
 type Place = 'nexus' | 'existing' | 'new'
 type Step = 'start' | 'template' | 'place' | 'details' | 'setup' | 'review' | 'done'
 
@@ -48,6 +50,7 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
 ]
 
 function stepsFor(start: Start, place: Place): Exclude<Step, 'done'>[] {
+  if (start === 'import') return ['start']
   const first: Exclude<Step, 'done'>[] = start === 'template' ? ['start', 'template'] : ['start']
   return [
     ...first,
@@ -114,6 +117,7 @@ export function NewProjectWizard({
 
   const [result, setResult] = useState<NewProjectResult | null>(null)
   const checkSeq = useRef(0)
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -257,12 +261,22 @@ export function NewProjectWizard({
 
   const next = () => {
     setError(null)
-    if (isLastStep) void create()
+    // Import has its own guided steps: the wizard hands over to it.
+    if (step === 'start' && start === 'import') setImporting(true)
+    else if (isLastStep) void create()
     else setStep(steps[stepIndex + 1])
   }
 
   const finished = step === 'done'
   const createdFolder = result ? projectFolder(result.project) : null
+  if (importing)
+    return (
+      <ImportFlow
+        target={{ kind: 'new' }}
+        onClose={() => setImporting(false)}
+        onImported={onClose}
+      />
+    )
 
   const footer = finished ? (
     <>
@@ -284,7 +298,7 @@ export function NewProjectWizard({
         </Button>
       )}
       <Button variant="primary" loading={busy} disabled={busy || !stepReady} onClick={next}>
-        {isLastStep ? 'Create project' : 'Next'}
+        {isLastStep && start !== 'import' ? 'Create project' : 'Next'}
       </Button>
     </>
   )
@@ -335,11 +349,10 @@ export function NewProjectWizard({
             />
             <Radio
               name="new-project-start"
-              label="Import"
-              hint="Coming soon: bring in a project from a file."
-              checked={false}
-              disabled
-              onChange={() => undefined}
+              label="Import into a new project"
+              hint={`From a spreadsheet (CSV), a Trello board, or a ${BRAND.name} project file.`}
+              checked={start === 'import'}
+              onChange={() => setStart('import')}
             />
           </RadioGroup>
         )}

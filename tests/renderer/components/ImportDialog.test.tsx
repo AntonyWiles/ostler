@@ -1,0 +1,323 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import type {
+  CsvImportOptions,
+  CsvImportPreview,
+  ImportRequest,
+  ImportResult,
+  ImportTarget,
+  InboxList,
+  RendererProject
+} from '@shared/nexus-api'
+import { ImportDialog } from '@renderer/components/import/ImportDialog'
+import { NewProjectWizard } from '@renderer/components/NewProjectWizard'
+import { InboxView } from '@renderer/views/inbox/InboxView'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { installNexusApi } from '../fixtures/nexus-api'
+import { withElementSize } from '../fixtures/layout'
+
+const website = {
+  id: 'web',
+  name: 'Website',
+  path: null,
+  color: '#3b82f6',
+  enabled: true,
+  customIgnorePatterns: [],
+  notes: '',
+  tags: [],
+  addedAt: 0,
+  lastActivity: null,
+  hasAutomationToken: false
+} as RendererProject
+
+vi.mock('@renderer/context/NexusContext', () => ({
+  useNexus: () => ({ projects: [website], loading: false, refreshProjects: async () => {} })
+}))
+
+function preview(options: CsvImportOptions): CsvImportPreview {
+  return {
+    encoding: options.encoding ?? 'windows-1252',
+    delimiter: options.delimiter ?? ';',
+    dateFormat: options.dateFormat ?? 'dmy',
+    headers: ['Summary', 'Status', 'Due Date'],
+    columns: {
+      title: 0,
+      description: null,
+      status: 1,
+      priority: null,
+      assignee: null,
+      labels: null,
+      start: null,
+      due: 2,
+      estimate: null,
+      milestone: null,
+      checklist: null,
+      ...options.columns
+    },
+    statuses: [{ value: 'Doing', count: 2, mapped: options.statusMap?.Doing ?? 'active' }],
+    priorities: [],
+    rowCount: 3,
+    importableCount: 2,
+    errorRowCount: 1,
+    warningRowCount: 1,
+    errorCount: 1,
+    warningCount: 1,
+    newMilestones: [],
+    newPeople: [],
+    rows: [
+      {
+        line: 2,
+        title: 'Café opening',
+        cells: { status: 'Doing', due: '20/10/2026' },
+        errors: [],
+        warnings: []
+      },
+      {
+        line: 3,
+        title: 'Naïve plan',
+        cells: { status: 'Doing', due: 'soon' },
+        errors: [],
+        warnings: [
+          {
+            field: 'due',
+            message: '“soon” is not a date in the chosen format, so it is left empty'
+          }
+        ]
+      },
+      {
+        line: 4,
+        title: '',
+        cells: { status: '', due: '' },
+        errors: [{ field: 'title', message: 'The title is empty' }],
+        warnings: []
+      }
+    ]
+  }
+}
+
+function wrap(element: React.ReactNode) {
+  return render(
+    <ToastProvider>
+      <ConfirmProvider>
+        <MemoryRouter>{element}</MemoryRouter>
+      </ConfirmProvider>
+    </ToastProvider>
+  )
+}
+
+function installImportApi() {
+  const previews: CsvImportOptions[] = []
+  const runs: { request: ImportRequest; target: ImportTarget }[] = []
+  const api = installNexusApi({
+    pickImportFile: async () => ({
+      ok: true,
+      value: { fileId: 'f1', fileName: 'Excel export.csv', kind: 'csv', sizeBytes: 120 }
+    }),
+    previewCsvImport: async (_fileId, options) => {
+      previews.push(options)
+      return { ok: true, value: preview(options) }
+    },
+    runImport: async (_fileId, request, target) => {
+      runs.push({ request, target })
+      return {
+        ok: true,
+        value: {
+          batch: {
+            id: 'b1',
+            projectId: 'new',
+            source: 'csv',
+            fileName: 'Excel export.csv',
+            createdAt: 0,
+            itemCount: 2,
+            undoneAt: null
+          },
+          projectId: 'new',
+          projectName: 'Café',
+          skipped: 1,
+          warnings: []
+        } satisfies ImportResult
+      }
+    },
+    forgetImportFile: async () => ({ ok: true, value: undefined })
+  })
+  return { api, previews, runs }
+}
+
+describe('ImportDialog', () => {
+  // The preview is a virtualised DataTable: give it room for every row.
+  withElementSize(1200, 800)
+
+  it('maps columns and values, previews the rows with their problems, then imports', async () => {
+    const { previews, runs } = installImportApi()
+    const onImported = vi.fn()
+    wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={onImported} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
+    await screen.findByText('Excel export.csv')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    // Mapping: the guesses show, and changing one previews again.
+    const title = await screen.findByLabelText('Title (required)')
+    expect(title).toHaveValue('0')
+    expect(screen.getByLabelText('Encoding')).toHaveValue('windows-1252')
+    expect(screen.getByLabelText('Separator')).toHaveValue(';')
+    fireEvent.change(screen.getByLabelText('Status “Doing” (2)'), { target: { value: 'review' } })
+    await waitFor(() => expect(previews.at(-1)?.statusMap).toEqual({ Doing: 'review' }))
+    fireEvent.change(screen.getByLabelText('Dates are written'), { target: { value: 'mdy' } })
+    await waitFor(() => expect(previews.at(-1)?.dateFormat).toBe('mdy'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText(/with errors will be skipped/)).toBeInTheDocument()
+    const grid = screen.getByRole('grid', { name: 'Import preview' })
+    expect(within(grid).getByText('Naïve plan')).toBeInTheDocument()
+    expect(within(grid).getAllByText(/Warning: “soon” is not a date/).length).toBeGreaterThan(0)
+    expect(within(grid).getAllByText(/Error: The title is empty/).length).toBeGreaterThan(0)
+
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Café' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 tasks' }))
+    await waitFor(() => expect(onImported).toHaveBeenCalled())
+    expect(runs[0].target).toEqual({ kind: 'new', name: 'Café' })
+    expect(runs[0].request).toMatchObject({
+      kind: 'csv',
+      options: { statusMap: { Doing: 'review' }, dateFormat: 'mdy' }
+    })
+  })
+
+  it('imports into the project it was opened from', async () => {
+    const { runs } = installImportApi()
+    wrap(
+      <ImportDialog
+        target={{ kind: 'project', projectId: 'web' }}
+        onClose={vi.fn()}
+        onImported={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('dialog', { name: 'Import tasks into Website' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
+    await screen.findByText('Excel export.csv')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByLabelText('Title (required)')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByLabelText('Project name')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Import 2 tasks' }))
+    await waitFor(() => expect(runs).toHaveLength(1))
+    expect(runs[0].target).toEqual({ kind: 'project', projectId: 'web' })
+  })
+
+  it('turns a project file into a new project', async () => {
+    const { runs } = installImportApi()
+    window.nexusAPI.pickImportFile = async () => ({
+      ok: true,
+      value: {
+        fileId: 'f2',
+        fileName: 'Party.nexus-project',
+        kind: 'package',
+        sizeBytes: 0,
+        packageSummary: {
+          name: 'Party',
+          milestoneCount: 2,
+          taskCount: 6,
+          fileCount: 1,
+          isTemplate: false
+        }
+      }
+    })
+    wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose an export folder…' }))
+    await screen.findByText('Party.nexus-project')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(/2 milestones, 6 tasks and 1 Library file/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Project name')).toHaveValue('Party')
+    fireEvent.click(screen.getByRole('button', { name: 'Import project' }))
+    await waitFor(() => expect(runs).toHaveLength(1))
+    expect(runs[0].request).toEqual({ kind: 'package' })
+  })
+})
+
+describe('the New project wizard', () => {
+  it('offers "Import into a new project" and hands over to the import dialog', async () => {
+    installImportApi()
+    Object.assign(window.nexusAPI, {
+      getNewProjectDefaults: async () => ({
+        ok: true,
+        value: {
+          parentPath: 'C:\\projects',
+          gitAvailable: true,
+          gitIdentityConfigured: true,
+          colors: ['#3b82f6']
+        }
+      }),
+      listProjectTemplates: async () => ({ ok: true, value: [] })
+    })
+    wrap(<NewProjectWizard onClose={vi.fn()} onCreated={vi.fn()} onOpen={vi.fn()} />)
+    const option = screen.getByRole('radio', { name: 'Import into a new project' })
+    expect(option).toHaveProperty('disabled', false)
+    fireEvent.click(option)
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('dialog', { name: 'Import' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose a file…' })).toBeInTheDocument()
+  })
+})
+
+describe('the Inbox', () => {
+  it('offers Undo import, keeps changed tasks unless confirmed, and can bring them back', async () => {
+    const inbox: InboxList = {
+      unreadCount: 1,
+      items: [
+        {
+          key: 'import:b1',
+          kind: 'import',
+          title: 'Imported 3 tasks into Website',
+          body: 'From tasks.csv',
+          projectId: 'web',
+          taskId: null,
+          createdAt: Date.now(),
+          readAt: null
+        }
+      ]
+    }
+    const undoImport = vi.fn(async (_batchId: string, includeChanged: boolean) => ({
+      ok: true as const,
+      value: {
+        batch: {
+          id: 'b1',
+          projectId: 'web',
+          source: 'csv' as const,
+          fileName: 'tasks.csv',
+          createdAt: 0,
+          itemCount: 3,
+          undoneAt: 1
+        },
+        movedIds: includeChanged ? ['t1', 't2', 't3'] : ['t1', 't2'],
+        kept: includeChanged ? [] : [{ id: 't3', title: 'Launch' }]
+      }
+    }))
+    const restoreImport = vi.fn(async () => ({ ok: true as const, value: {} as never }))
+    installNexusApi({
+      getInbox: async () => ({ ok: true, value: inbox }),
+      checkUndoImport: async () => ({
+        ok: true,
+        value: {
+          batch: {} as never,
+          taskCount: 3,
+          changed: [{ id: 't3', title: 'Launch' }]
+        }
+      }),
+      undoImport,
+      restoreImport
+    })
+    wrap(<InboxView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo import' }))
+    // Launch changed since: asked, and kept.
+    const question = await screen.findByRole('alertdialog')
+    expect(within(question).getByText(/Launch/)).toBeInTheDocument()
+    fireEvent.click(within(question).getByRole('button', { name: 'Keep them' }))
+    await waitFor(() => expect(undoImport).toHaveBeenCalledWith('b1', false))
+    expect(await screen.findByText('Moved 2 imported tasks to the recycle bin')).toBeInTheDocument()
+    expect(screen.getByText('Kept 1 changed task.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(restoreImport).toHaveBeenCalledWith('b1', ['t1', 't2']))
+  })
+})
