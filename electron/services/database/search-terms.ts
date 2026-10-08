@@ -26,5 +26,5 @@ export function ftsMatchExpression(terms: string[]): string {
 
 /** A LIKE pattern that finds `term` anywhere, with `\` as the escape character. */
 export function likePattern(term: string): string {
-  return `%${term.replace(/[\%_]/g, (char) => `\${char}`)}%`
+  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
 }

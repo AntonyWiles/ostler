@@ -61,7 +61,7 @@ describe('SearchService', () => {
         body,
         url: null,
         file: null,
-        aiAccess: 'ai',
+        aiAccess: 'when-selected',
         isPrimaryBrief: false,
         tags: [],
         revision: 1,
@@ -246,5 +246,15 @@ describe('SearchService', () => {
       { text: 'May', match: true }
     ])
     expect(likeSnippet('nothing here', ['colour'])).toEqual([])
+  })
+})
+
+describe('search terms', () => {
+  it('escapes LIKE wildcards and quotes FTS terms', async () => {
+    const { likePattern, ftsMatchExpression, searchTerms } =
+      await import('../../electron/services/database/search-terms')
+    expect(likePattern('50%_off\\')).toBe('%50\\%\\_off\\\\%')
+    expect(searchTerms('"quoted" AND -- x')).toEqual(['quoted', 'AND', 'x'])
+    expect(ftsMatchExpression(['a', 'AND'])).toBe('"a"* "AND"*')
   })
 })

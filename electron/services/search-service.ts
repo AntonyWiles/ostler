@@ -12,14 +12,6 @@ import { ftsMatchExpression, searchTerms } from './database/search-terms'
 /** The planning records `search_index` holds. */
 export type IndexedEntityType = Exclude<SearchEntityType, 'library'>
 
-const INDEXED_TYPES: readonly IndexedEntityType[] = [
-  'task',
-  'goal',
-  'milestone',
-  'decision',
-  'comment'
-]
-
 /** Marks around a match in FTS5's snippets; control characters no text contains. */
 const OPEN = '\u0001'
 const CLOSE = '\u0002'
