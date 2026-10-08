@@ -1,7 +1,7 @@
 import { app, BrowserWindow } from 'electron'
 import * as fs from 'fs'
 import { join } from 'path'
-import { applyLocale, bundledLanguages, resolveLocale } from '@shared/i18n'
+import { applyLocale, bundledLanguages, PSEUDO_LANGUAGE, resolveLocale } from '@shared/i18n'
 import { IPC_CHANNELS, LANGUAGE_SYSTEM, type LocaleInfo } from '@shared/nexus-api'
 
 /**
@@ -29,8 +29,26 @@ function systemLocales(): string[] {
   return [app.getLocale()]
 }
 
+/**
+ * Windows' regional format ("English (New Zealand)" can sit under an en-US
+ * display language): what dates and numbers should look like.
+ */
+function regionalFormat(): string | null {
+  try {
+    return app.getSystemLocale() || null
+  } catch {
+    return null
+  }
+}
+
 export function localeFor(setting: string): LocaleInfo {
-  return resolveLocale(setting, systemLocales(), { pseudo: pseudoLocaleAllowed() })
+  const locale = resolveLocale(setting, systemLocales(), { pseudo: pseudoLocaleAllowed() })
+  // Dates and numbers follow the regional format when it is in the language shown.
+  const region = regionalFormat()
+  const base = (tag: string) => tag.split('-')[0].toLowerCase()
+  if (region && (locale.language === PSEUDO_LANGUAGE || base(region) === base(locale.language)))
+    return { ...locale, formatLocale: region }
+  return locale
 }
 
 /** The locale in effect, for a new window. */
