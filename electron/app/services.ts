@@ -1,5 +1,6 @@
 import { app, powerMonitor, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
+import { existsSync } from 'fs'
 import { userInfo } from 'os'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
@@ -998,7 +999,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     importSource(planningService.database, () => configStore.getProjects())
   )
   updateService = new UpdateService({
-    offReason: updatesOffReason(process.env, app.isPackaged),
+    offReason: updatesOffReason(
+      process.env,
+      app.isPackaged,
+      app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml'))
+    ),
     loadUpdater: () => autoUpdater as unknown as Updater,
     settings: () => configStore.get().updates,
     agentsRunning: countWorkingAgents,

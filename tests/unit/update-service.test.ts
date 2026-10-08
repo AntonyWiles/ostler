@@ -55,6 +55,8 @@ describe('updatesOffReason', () => {
     expect(updatesOffReason({}, false)).toBe('development')
     expect(updatesOffReason({ PORTABLE_EXECUTABLE_DIR: 'C:\\x' }, true)).toBe('portable')
     expect(updatesOffReason({}, true)).toBeNull()
+    // An unpacked --dir build has no app-update.yml.
+    expect(updatesOffReason({}, true, false)).toBe('development')
   })
 })
 

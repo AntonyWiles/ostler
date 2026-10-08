@@ -52,13 +52,17 @@ export interface UpdateServiceDependencies {
  * Whether this copy may update itself (P10.1): never a development run, and
  * never the portable exe, which electron-builder starts with
  * `PORTABLE_EXECUTABLE_DIR` set and which has no installer to update with.
+ * An unpacked `--dir` build has no `app-update.yml` to say where updates come
+ * from, so it counts as development.
  */
 export function updatesOffReason(
   env: NodeJS.ProcessEnv,
-  packaged: boolean
+  packaged: boolean,
+  hasUpdateFeed = true
 ): UpdatesOffReason | null {
   if (!packaged) return 'development'
   if (env.PORTABLE_EXECUTABLE_DIR) return 'portable'
+  if (!hasUpdateFeed) return 'development'
   return null
 }
 
