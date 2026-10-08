@@ -27,6 +27,7 @@ import type { ProjectPackage } from '@shared/project-package'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { ProjectFolderService } from '../services/project-folder-service'
 import { handleIpc } from './handle-ipc'
+import { safeFileName } from '../app/file-names'
 import { projectFolder } from '@shared/project-folder'
 import { applyNativeTheme, assertValidAppearanceUpdate } from '../app/appearance'
 import {
@@ -341,15 +342,4 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     })
     return toRendererConfig(config)
   })
-}
-
-/** A project name made safe to use as a folder name in a save dialog's default path. */
-function safeFileName(name: string): string {
-  // Windows forbids these characters and the control characters in names.
-  const cleaned = name
-    // eslint-disable-next-line no-control-regex
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
-    .replace(/[. ]+$/, '')
-    .trim()
-  return cleaned || 'Project'
 }

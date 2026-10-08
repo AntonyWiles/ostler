@@ -78,14 +78,10 @@ export interface ImportKnownRecords {
  * endings, so nothing invisible or terminal-like lands in a task.
  */
 export function cleanImportedText(value: string): string {
-  return (
-    value
-      .replace(/\r\n?/g, '\n')
-      .replace(
-        // eslint-disable-next-line no-control-regex
-        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069]/g,
-        ''
-      )
+  return value.replace(/\r\n?/g, '\n').replace(
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069]/g,
+    ''
   )
 }
 

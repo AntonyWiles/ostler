@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import type { InboxItem, WatchedProject } from '@shared/nexus-api'
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
+import { plural } from '@shared/plural'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
 
@@ -133,5 +134,49 @@ export function agentSources(
         createdAt: review.at
       }))
     )
+  }
+}
+
+/** How long an import offers its undo in the Inbox (Settings › Data keeps it for good). */
+const IMPORT_INBOX_DAYS = 30
+
+/**
+ * Imports (P6.1): "Imported 214 tasks into Website relaunch", with Undo
+ * import, until it is undone or a month old.
+ */
+export function importSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[],
+  now: () => number = Date.now
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT id, project_id, file_name, created_at, item_count FROM import_batches
+         WHERE undone_at IS NULL AND item_count > 0 AND created_at >= ?
+           AND project_id IN (${placeholders(projects)})`
+      )
+      .all(
+        now() - IMPORT_INBOX_DAYS * 24 * 60 * 60 * 1000,
+        ...projects.map((project) => project.id)
+      ) as {
+      id: string
+      project_id: string
+      file_name: string
+      created_at: number
+      item_count: number
+    }[]
+    return rows.map((row): InboxItem => ({
+      key: `import:${row.id}`,
+      kind: 'import',
+      title: `Imported ${plural(row.item_count, 'task')} into ${names.get(row.project_id) ?? ''}`,
+      body: `From ${row.file_name}`,
+      projectId: row.project_id,
+      taskId: null,
+      createdAt: row.created_at
+    }))
   }
 }

@@ -46,7 +46,12 @@ function moment(value: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function cell(task: PlanningWorkItem, column: TaskCsvColumn, context: TaskCsvContext): string {
+/** One task's value in one column, as the export and the printed List write it. */
+export function taskCellText(
+  task: PlanningWorkItem,
+  column: TaskCsvColumn,
+  context: TaskCsvContext
+): string {
   switch (column) {
     case 'title':
       return task.title
@@ -111,7 +116,7 @@ export function tasksToCsv(
     )
   )
   const records = tasks.map((task) =>
-    csvRecord(columns.map((column) => cell(task, column, context)))
+    csvRecord(columns.map((column) => taskCellText(task, column, context)))
   )
   return `${UTF8_BOM}${[header, ...records].join('\r\n')}\r\n`
 }

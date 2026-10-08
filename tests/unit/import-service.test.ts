@@ -11,6 +11,7 @@ import { ProjectScaffoldService } from '../../electron/services/project-scaffold
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { ImportService } from '../../electron/services/import-service'
 import { buildTasksCsv } from '../../electron/services/export-service'
+import { importSource } from '../../electron/services/inbox-sources'
 import { projectScopedTables } from '../../electron/services/project-removal-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
@@ -313,6 +314,23 @@ describe('undoing an import', () => {
     expect(undone.movedIds).toHaveLength(3)
     expect(undone.kept).toEqual([])
     expect(planning.listWorkItems(project.id)).toEqual([])
+  })
+
+  it('shows in the Inbox, with its count and file, until it is undone', async () => {
+    const { batch } = await importedBatch()
+    const source = importSource(planning.database, () => store.getProjects())
+    expect(source()).toEqual([
+      expect.objectContaining({
+        key: 'import:' + batch.id,
+        kind: 'import',
+        title: 'Imported 3 tasks into Website',
+        body: 'From tasks.csv',
+        projectId: project.id,
+        taskId: null
+      })
+    ])
+    imports.undo(batch.id, true, planning.humanActor())
+    expect(source()).toEqual([])
   })
 
   it('lists the history of imports, newest first', async () => {

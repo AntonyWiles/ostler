@@ -1,0 +1,92 @@
+import { BrowserWindow } from 'electron'
+import { join } from 'path'
+import type { PrintRequest } from '@shared/nexus-api'
+import { encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
+import { printHashPath } from '@shared/print-route'
+
+const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
+
+/** Printouts are light: paper is white, whatever the app's theme. */
+const PRINT_APPEARANCE: InitialAppearance = {
+  theme: 'light',
+  density: 'comfortable',
+  accent: 'nexus',
+  windowsAccent: null,
+  systemDark: false
+}
+
+/** The print page sets this on `<html>` once every row is on the page, or 'error'. */
+const READY_SCRIPT = 'document.documentElement.dataset.printReady || ""'
+const READY_TIMEOUT_MS = 30_000
+
+/**
+ * Renders a project view for printing (P6.1) in an offscreen window with the
+ * main window's security settings and preload (sandboxed, isolated, no Node)
+ * and the same page and CSP: only the route differs. The print route draws
+ * the whole view, unvirtualised, in the light theme, with a header. The
+ * window is closed whatever happens.
+ */
+export async function renderPrintWindow<T>(
+  projectId: string,
+  request: PrintRequest,
+  use: (contents: Electron.WebContents) => Promise<T>
+): Promise<T> {
+  const win = new BrowserWindow({
+    show: false,
+    width: 1100,
+    height: 1400,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      additionalArguments: [encodeAppearanceArgument(PRINT_APPEARANCE)]
+    }
+  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' as const }))
+  win.webContents.on('will-navigate', (event) => event.preventDefault())
+  try {
+    const hash = printHashPath(projectId, request)
+    if (isDev && process.env['ELECTRON_RENDERER_URL']) {
+      await win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${hash}`)
+    } else {
+      await win.loadFile(join(__dirname, '../renderer/index.html'), { hash })
+    }
+    await waitUntilReady(win.webContents)
+    return await use(win.webContents)
+  } finally {
+    if (!win.isDestroyed()) win.destroy()
+  }
+}
+
+async function waitUntilReady(contents: Electron.WebContents): Promise<void> {
+  const started = Date.now()
+  for (;;) {
+    const state = (await contents.executeJavaScript(READY_SCRIPT)) as string
+    if (state === '1') return
+    if (state === 'error') throw new Error("The view couldn't be prepared for printing")
+    if (Date.now() - started > READY_TIMEOUT_MS)
+      throw new Error('Preparing the view for printing took too long')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+/** Opens the system print dialog for the page; resolves once it is printed or cancelled. */
+export function printContents(contents: Electron.WebContents): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    contents.print({ silent: false, printBackground: true }, (success, failureReason) => {
+      if (success || failureReason === 'cancelled') resolve(success)
+      else reject(new Error(`Printing failed: ${failureReason}`))
+    })
+  })
+}
+
+/** The page as an A4 PDF (Letter in the US), backgrounds included. */
+export function pdfOf(contents: Electron.WebContents, locale: string): Promise<Buffer> {
+  return contents.printToPDF({
+    printBackground: true,
+    pageSize: /-(US|CA|MX|PH)$/i.test(locale) ? 'Letter' : 'A4',
+    margins: { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 }
+  })
+}

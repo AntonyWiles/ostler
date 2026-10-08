@@ -49,7 +49,7 @@ export interface NeedsYouEntry {
   taskId: string | null
 }
 
-export type InboxItemKind = 'reminder' | 'question' | 'review' | 'blocker'
+export type InboxItemKind = 'reminder' | 'question' | 'review' | 'blocker' | 'import'
 
 /**
  * One thing that happened and wants attention. Every source returns this
