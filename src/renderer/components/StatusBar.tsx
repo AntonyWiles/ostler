@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { DatabaseStats } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { formatBytes } from '../utils/format'
+import { Eye, Icon, OctagonX, Pause, TriangleAlert } from '../ui/icons'
 import './StatusBar.css'
 
 /**
@@ -101,7 +102,7 @@ export function StatusBar() {
   const aiConfigured = ai?.configured ?? false
 
   return (
-    <footer className="nexus-statusbar">
+    <footer className="nexus-statusbar tabular-nums">
       <div className="statusbar-left">
         <span title={projects.map((project) => project.name).join('\n')}>
           {watchedCount}/{projects.length} watched
@@ -111,7 +112,8 @@ export function StatusBar() {
             className="statusbar-alert"
             title={watcherErrors.map((entry) => `${entry.projectId}: ${entry.error}`).join('\n')}
           >
-            ▲ {watcherErrors.length} watcher error{watcherErrors.length === 1 ? '' : 's'}
+            <Icon icon={TriangleAlert} />
+            {watcherErrors.length} watcher error{watcherErrors.length === 1 ? '' : 's'}
           </span>
         )}
         <span className="statusbar-hint">Ctrl+K commands</span>
@@ -129,8 +131,8 @@ export function StatusBar() {
             onClick={() => void resumeAi()}
             title="AI is halted: no agent sessions will start automatically. Click to resume."
           >
-            <span className="statusbar-stop-sign" aria-hidden="true" />
-            AI HALTED · Resume
+            <Icon icon={OctagonX} />
+            AI halted · Resume
           </button>
         ) : (
           <button
@@ -141,14 +143,16 @@ export function StatusBar() {
             title="Emergency stop: cancel every AI request, end all running agent sessions, and hold automatic dispatch until you resume"
             aria-label="Emergency stop all AI activity"
           >
-            <span className="statusbar-stop-sign" aria-hidden="true">
-              <span>STOP</span>
-            </span>
+            <Icon icon={OctagonX} className="statusbar-stop-sign" />
             {stopping ? 'Stopping…' : 'Stop AI'}
           </button>
         )}
-        <span title={`${eventCount.toLocaleString()} events seen this session`}>
-          {isWatching ? '● watching' : '○ paused'}
+        <span
+          className="statusbar-item"
+          title={`${eventCount.toLocaleString()} events seen this session`}
+        >
+          <Icon icon={isWatching ? Eye : Pause} />
+          {isWatching ? 'Watching' : 'Paused'}
         </span>
         <span
           title={

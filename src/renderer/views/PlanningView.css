@@ -1565,22 +1565,36 @@
   opacity: 1;
 }
 .nexus-planning-card-glyphs button {
-  width: 20px;
-  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
   padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 5px;
-  background: var(--bg-input);
-  color: var(--text-secondary);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 .nexus-planning-card-glyphs button:hover {
-  color: var(--text-primary);
-  border-color: #60a5fa;
+  color: var(--color-text);
+  border-color: var(--color-accent);
 }
 .nexus-planning-card-glyphs button.danger:hover {
-  color: #f87171;
-  border-color: #ef4444;
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+/* Icons beside text in the card's meta and signal rows. */
+.nexus-planning-card-meta > span > .nexus-icon,
+.nexus-planning-card-signals .nexus-icon,
+.nexus-auto-queue-badge .nexus-icon,
+.nexus-planning-start-button .nexus-icon {
+  width: var(--text-body);
+  height: var(--text-body);
+  margin-right: var(--space-050);
+  vertical-align: -0.15em;
 }
 
 .nexus-planning-context-menu {
@@ -1658,12 +1672,12 @@
 }
 .nexus-auto-queue-badge {
   width: fit-content;
-  padding: 2px 6px;
-  border-radius: 999px;
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.14);
-  font-size: 0.65rem;
-  font-weight: 700;
+  padding: var(--space-050) var(--space-150);
+  border-radius: var(--radius-full);
+  color: var(--color-link);
+  background: var(--color-accent-subtle);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .nexus-planning-priority {
@@ -1832,6 +1846,11 @@
   margin-bottom: 12px;
   color: var(--color-accent);
   font-size: 40px;
+}
+
+.nexus-planning-empty-mark .nexus-icon {
+  width: var(--space-1000);
+  height: var(--space-1000);
 }
 
 .nexus-planning-empty p {
@@ -3626,6 +3645,9 @@
 }
 
 .nexus-planning-handoff-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   width: 26px;
   border: 1px solid var(--color-border);

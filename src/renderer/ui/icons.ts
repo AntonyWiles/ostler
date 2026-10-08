@@ -1,0 +1,59 @@
+import { createElement, type ReactElement } from 'react'
+import type { LucideIcon, LucideProps } from 'lucide-react'
+import './icons.css'
+
+/**
+ * The one import point for icons (D9: lucide-react only). Add an icon here
+ * before using it, so the set the app uses stays visible in one place.
+ * Meanings follow design-system.md ("Icons").
+ */
+export {
+  Ban,
+  Check,
+  Columns3,
+  Copy,
+  Ellipsis,
+  Eye,
+  FileDiff,
+  Flag,
+  FolderKanban,
+  Hexagon,
+  OctagonX,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Settings,
+  Sparkles,
+  Target,
+  Trash2,
+  TriangleAlert
+} from 'lucide-react'
+export type { LucideIcon } from 'lucide-react'
+
+export interface IconProps extends Omit<LucideProps, 'ref' | 'size'> {
+  icon: LucideIcon
+  /** 'md' (16 px, beside text) or 'lg' (20 px, icon-only buttons and empty states). */
+  size?: 'md' | 'lg'
+  /** Names a meaningful icon for assistive tech; without it the icon is decorative. */
+  label?: string
+}
+
+/**
+ * An icon at the design-system size and stroke. Size comes from the
+ * --icon-size tokens (icons.css), so density applies; colour is currentColor.
+ */
+export function Icon({ icon, size = 'md', label, className, ...rest }: IconProps): ReactElement {
+  return createElement(icon, {
+    ...rest,
+    strokeWidth: 1.75,
+    absoluteStrokeWidth: false,
+    className: ['nexus-icon', size === 'lg' ? 'nexus-icon--lg' : '', className ?? '']
+      .filter(Boolean)
+      .join(' '),
+    focusable: 'false',
+    ...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })
+  })
+}

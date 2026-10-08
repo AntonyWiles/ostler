@@ -1,45 +1,61 @@
+/* The app's footer. Colours and sizes from tokens.css; nexus-theme.css sets
+   the surface, border and height. */
+
 .nexus-statusbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
-  background-color: var(--bg-statusbar, #007acc);
-  color: #fff;
-  font-size: var(--font-xs);
-  padding: 0 var(--space-4);
-  z-index: 100;
+  gap: var(--space-400);
+  font-size: var(--text-caption);
+  padding: 0 var(--space-200);
+  z-index: var(--z-dropdown);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .statusbar-left,
 .statusbar-right {
   display: flex;
   align-items: center;
-  gap: var(--space-7);
+  gap: var(--space-400);
+  min-width: 0;
+}
+
+.statusbar-left > span,
+.statusbar-right > span,
+.statusbar-item,
+.statusbar-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.statusbar-alert {
+  color: var(--color-warning);
 }
 
 .statusbar-hint {
-  opacity: 0.75;
+  color: var(--color-text-muted);
 }
 
-/* Emergency stop. The sign is an octagon, drawn with clip-path so it keeps its
-   shape at any size; the white rim is a second, slightly larger octagon
-   behind it. */
+/* Emergency stop: a quiet button with a danger icon that turns into a filled
+   danger state while AI is halted. */
 .statusbar-stop {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-100);
   height: 100%;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-200);
   border: 0;
   background: transparent;
-  color: #fff;
+  color: var(--color-text);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
 .statusbar-stop:hover:not(:disabled) {
-  background: rgb(0 0 0 / 22%);
+  background: var(--color-surface-hover);
 }
 
 .statusbar-stop:disabled {
@@ -48,45 +64,21 @@
 }
 
 .statusbar-stop-sign {
-  --octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  background: #fff;
-  clip-path: var(--octagon);
-  color: #fff;
-  font-size: 6px;
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
-.statusbar-stop-sign::before {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  background: #d32f2f;
-  clip-path: var(--octagon);
-}
-
-.statusbar-stop-sign {
-  z-index: 0;
-}
-
-.statusbar-stop-sign > * {
-  position: relative;
+  color: var(--color-danger);
 }
 
 .statusbar-stop--halted {
-  background: #d32f2f;
+  background: var(--color-danger-fill);
+  color: var(--color-accent-contrast);
 }
 
 .statusbar-stop--halted:hover:not(:disabled) {
-  background: #b71c1c;
+  background: var(--color-danger-fill);
+  filter: brightness(0.9);
 }
 
 .statusbar-stop-notice {
-  opacity: 0.9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-secondary);
 }

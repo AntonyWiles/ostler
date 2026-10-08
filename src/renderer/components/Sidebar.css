@@ -1,99 +1,95 @@
+/* App shell sidebar. Values from tokens.css; nexus-theme.css adds the
+   shared link and header look. */
+
 .nexus-sidebar {
   display: flex;
   flex-direction: column;
-  width: 176px;
+  width: 200px;
   flex: 0 0 auto;
-  background-color: var(--bg-sidebar, #1e1e1e);
-  color: var(--text-primary, #e0e0e0);
-  border-right: 1px solid var(--border-color, #333);
-  transition: width 0.2s ease;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border-right: var(--border-width) solid var(--color-border);
+  transition: width var(--motion-normal) var(--ease-standard);
   overflow-y: auto;
   overflow-x: hidden;
 }
 
 .nexus-sidebar.collapsed {
-  width: 40px;
+  width: var(--space-1200);
 }
 
 .nexus-sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--space-4);
-  height: 32px;
+  gap: var(--space-100);
+  padding: var(--space-100) var(--space-200) var(--space-100) var(--space-300);
+}
+
+.nexus-sidebar.collapsed .nexus-sidebar-header {
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-100);
 }
 
 .nexus-sidebar-logo {
-  font-size: var(--font-md);
-  font-weight: bold;
-  letter-spacing: 0.1em;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-200);
+  min-width: 0;
 }
 
 .logo-icon {
-  font-size: var(--font-lg);
+  color: var(--color-accent);
 }
 
 .nexus-sidebar-toggle {
-  background: none;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  padding: 0 var(--space-1);
-  font-size: var(--font-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  flex-shrink: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+}
+
+.nexus-sidebar-toggle:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .nexus-sidebar-nav {
   display: flex;
   flex-direction: column;
-  padding: var(--space-1) 0;
 }
 
 .nexus-sidebar-link {
   display: flex;
   align-items: center;
-  padding: var(--space-2) var(--space-4);
   text-decoration: none;
   color: inherit;
-  gap: var(--space-3);
-  font-size: var(--font-lg);
-  border-left: 3px solid transparent;
-  transition: background-color 0.2s;
+  gap: var(--space-200);
 }
 
-.nexus-sidebar-link:hover {
-  background-color: var(--bg-hover, #2d2d2d);
-}
-
-.nexus-sidebar-link.active {
-  background-color: var(--bg-active, #3d3d3d);
-  border-left-color: var(--accent-color, #007acc);
-}
-
-.nexus-sidebar-link .icon {
-  font-size: var(--font-lg);
-  min-width: 14px;
-  text-align: center;
+.nexus-sidebar.collapsed .nexus-sidebar-link {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .nexus-sidebar-divider {
-  height: 1px;
-  background-color: var(--border-color, #333);
-  margin: var(--space-1) 0;
+  height: var(--border-width);
+  background-color: var(--color-border);
+  margin: var(--space-100) 0;
 }
 
 .nexus-sidebar-projects {
   flex: 1;
+  padding: 0 var(--space-200);
 }
 
 .projects-title {
-  font-size: var(--font-xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: var(--space-1) var(--space-4);
-  color: var(--text-muted, #999);
   margin: 0;
 }
 
@@ -104,35 +100,28 @@
 }
 
 .project-link {
-  padding: var(--space-1) var(--space-4);
-  font-size: var(--font-md);
+  font-size: var(--text-body);
 }
 
 .nexus-sidebar-new-project {
   width: 100%;
-  box-sizing: border-box;
-  padding: var(--space-1) var(--space-4);
-  border-top: none;
-  border-right: none;
-  border-bottom: none;
   background: none;
   font-family: inherit;
-  font-size: var(--font-md);
-  color: var(--text-muted, #999);
+  color: var(--color-text-muted);
   cursor: pointer;
   text-align: left;
 }
 
 .nexus-sidebar-new-project:hover {
-  color: var(--text-primary, #e0e0e0);
+  color: var(--color-text);
 }
 
 .project-color {
   display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  min-width: 7px;
+  width: var(--space-200);
+  height: var(--space-200);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
 }
 
 .project-name {
@@ -142,28 +131,32 @@
 }
 
 .nexus-sidebar-footer {
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border-color, #333);
+  padding: var(--space-200) var(--space-300);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .watcher-status {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-sm);
-  color: var(--text-secondary, #999);
+  gap: var(--space-150);
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
 }
 
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.nexus-sidebar.collapsed .watcher-status {
+  justify-content: center;
+}
+
+.watcher-status .status-dot {
+  width: var(--space-150);
+  height: var(--space-150);
+  border-radius: var(--radius-full);
 }
 
 .status-dot.running {
-  background-color: #4caf50;
+  background-color: var(--color-success);
 }
 
 .status-dot.stopped {
-  background-color: #f44336;
+  background-color: var(--color-danger);
 }

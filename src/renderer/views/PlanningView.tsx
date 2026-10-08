@@ -22,6 +22,7 @@ import { WorkItemDrawer } from './planning/WorkItemDrawer'
 import { ArchiveView } from './planning/ArchiveView'
 import { isTypingTarget } from '../utils/dom'
 import './PlanningView.css'
+import { FolderKanban, Icon } from '../ui/icons'
 
 /** Left-to-right, matching the view switcher; the number shortcuts index into it. */
 const PLANNING_VIEWS = [
@@ -144,7 +145,9 @@ export function PlanningView() {
     <div className="nexus-planning-view">
       {projects.length === 0 ? (
         <section className="nexus-planning-empty">
-          <div className="nexus-planning-empty-mark">◇</div>
+          <div className="nexus-planning-empty-mark">
+            <Icon icon={FolderKanban} size="lg" />
+          </div>
           <h2>Add a project to begin planning</h2>
           <p>Planning records are scoped to watched projects and stored in Nexus user data.</p>
         </section>
