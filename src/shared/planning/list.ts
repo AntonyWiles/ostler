@@ -1,0 +1,269 @@
+import type {
+  CreatePlanningWorkItemInput,
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from '../nexus-api'
+import { addDays, daysFromToday, toIsoDate } from '../dates'
+import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
+
+/**
+ * The List view's rules (P5.3): how tasks group, which due bucket a date is
+ * in, and what a group's quick-add row fills in. Pure, so the view, its
+ * tests and any later surface (Home, P5.6) answer the same way.
+ */
+
+export type ListGroupBy =
+  'none' | 'status' | 'assignee' | 'milestone' | 'priority' | 'label' | 'due'
+
+export const LIST_GROUP_BY: readonly { value: ListGroupBy; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'status', label: 'Status' },
+  { value: 'assignee', label: 'Assignee' },
+  { value: 'milestone', label: 'Milestone' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'label', label: 'Label' },
+  { value: 'due', label: 'Due date' }
+]
+
+export function isListGroupBy(value: unknown): value is ListGroupBy {
+  return LIST_GROUP_BY.some((option) => option.value === value)
+}
+
+export type DueBucket = 'overdue' | 'today' | 'this-week' | 'next-week' | 'later' | 'none'
+
+export const DUE_BUCKETS: readonly { id: DueBucket; label: string }[] = [
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'today', label: 'Today' },
+  { id: 'this-week', label: 'This week' },
+  { id: 'next-week', label: 'Next week' },
+  { id: 'later', label: 'Later' },
+  { id: 'none', label: 'No date' }
+]
+
+/**
+ * Days from `today` to the last day of its week. Weeks run Monday to Sunday
+ * (ISO 8601), whatever the day `today` is.
+ */
+function daysToWeekEnd(today: Date): number {
+  return (7 - today.getDay()) % 7
+}
+
+/**
+ * Which bucket a due date (`YYYY-MM-DD`) falls in, seen from `today` in
+ * local time: before today, today, the rest of this week, next week, later,
+ * or no date. Done work is bucketed by its date like any other.
+ */
+export function dueBucket(targetDate: string | null, today: Date = new Date()): DueBucket {
+  if (!targetDate) return 'none'
+  const days = daysFromToday(targetDate, today)
+  if (days === null) return 'none'
+  if (days < 0) return 'overdue'
+  if (days === 0) return 'today'
+  const weekEnd = daysToWeekEnd(today)
+  if (days <= weekEnd) return 'this-week'
+  if (days <= weekEnd + 7) return 'next-week'
+  return 'later'
+}
+
+/**
+ * The due date a task added to a bucket gets: its first day. Null for "No
+ * date"; undefined where nothing can be added (Overdue, and This week on a
+ * Sunday, when no day of it is left).
+ */
+export function dueBucketStart(
+  bucket: DueBucket,
+  today: Date = new Date()
+): string | null | undefined {
+  const weekEnd = daysToWeekEnd(today)
+  switch (bucket) {
+    case 'today':
+      return toIsoDate(today)
+    case 'this-week':
+      return weekEnd >= 1 ? toIsoDate(addDays(today, 1)) : undefined
+    case 'next-week':
+      return toIsoDate(addDays(today, weekEnd + 1))
+    case 'later':
+      return toIsoDate(addDays(today, weekEnd + 8))
+    case 'none':
+      return null
+    default:
+      return undefined
+  }
+}
+
+export interface ListGroup {
+  /** Stable within a grouping: `status:ready`, `assignee:none`. */
+  key: string
+  label: string
+  items: PlanningWorkItem[]
+  /**
+   * What a task added at the end of this group starts with, so it lands in
+   * the group. Null when this group takes no new tasks (Overdue).
+   */
+  quickAdd: Partial<CreatePlanningWorkItemInput> | null
+}
+
+export interface ListGroupContext {
+  projectedStatus: (item: PlanningWorkItem) => PlanningWorkItemStatus
+  /** Every milestone, in the project's order. */
+  milestones: readonly { id: string; name: string }[]
+  /** People in display order (Me first), archived ones included. */
+  people: readonly { id: string; name: string; isMe: boolean }[]
+  today?: Date
+}
+
+const NO_LABEL = 'No label'
+
+/**
+ * Tasks in groups, in a fixed order per grouping. Statuses, priorities, due
+ * buckets and milestones always show every group, so there is a row to add
+ * to an empty one; assignees show Me and anyone with work here, and labels
+ * the ones in use. A task with several labels is grouped under its first.
+ */
+export function groupTasks(
+  items: readonly PlanningWorkItem[],
+  groupBy: ListGroupBy,
+  context: ListGroupContext
+): ListGroup[] {
+  const today = context.today ?? new Date()
+  const by = <K extends string>(keyOf: (item: PlanningWorkItem) => K) => {
+    const groups = new Map<K, PlanningWorkItem[]>()
+    for (const item of items) {
+      const key = keyOf(item)
+      groups.set(key, [...(groups.get(key) ?? []), item])
+    }
+    return (key: K) => groups.get(key) ?? []
+  }
+
+  switch (groupBy) {
+    case 'none':
+      return [{ key: 'all', label: 'All tasks', items: [...items], quickAdd: {} }]
+    case 'status': {
+      const of = by((item) => context.projectedStatus(item))
+      return TASK_STATUSES.map((status) => ({
+        key: `status:${status}`,
+        label: taskStatusLabel(status),
+        items: of(status),
+        quickAdd: { status }
+      }))
+    }
+    case 'priority': {
+      const of = by((item) => item.priority)
+      return [...TASK_PRIORITIES].reverse().map((priority: PlanningPriority) => ({
+        key: `priority:${priority}`,
+        label: taskPriorityLabel(priority),
+        items: of(priority),
+        quickAdd: { priority }
+      }))
+    }
+    case 'milestone': {
+      const known = new Set(context.milestones.map((milestone) => milestone.id))
+      const of = by((item) =>
+        item.milestoneId && known.has(item.milestoneId) ? item.milestoneId : ''
+      )
+      return [
+        ...context.milestones.map((milestone) => ({
+          key: `milestone:${milestone.id}`,
+          label: milestone.name,
+          items: of(milestone.id),
+          quickAdd: { milestoneId: milestone.id }
+        })),
+        {
+          key: 'milestone:none',
+          label: 'No milestone',
+          items: of(''),
+          quickAdd: { milestoneId: null }
+        }
+      ]
+    }
+    case 'assignee': {
+      const known = new Set(context.people.map((person) => person.id))
+      const of = by((item) =>
+        item.assigneeId && known.has(item.assigneeId) ? item.assigneeId : ''
+      )
+      return [
+        ...context.people
+          .filter((person) => person.isMe || of(person.id).length > 0)
+          .map((person) => ({
+            key: `assignee:${person.id}`,
+            label: person.isMe ? `${person.name} (you)` : person.name,
+            items: of(person.id),
+            quickAdd: { assigneeId: person.id }
+          })),
+        { key: 'assignee:none', label: 'Unassigned', items: of(''), quickAdd: { assigneeId: null } }
+      ]
+    }
+    case 'label': {
+      const of = by((item) => item.labels[0] ?? '')
+      const labels = [...new Set(items.flatMap((item) => item.labels.slice(0, 1)))].sort((a, b) =>
+        a.localeCompare(b)
+      )
+      return [
+        ...labels.map((label) => ({
+          key: `label:${label}`,
+          label,
+          items: of(label),
+          quickAdd: { labels: [label] }
+        })),
+        { key: 'label:none', label: NO_LABEL, items: of(''), quickAdd: {} }
+      ]
+    }
+    case 'due': {
+      const of = by((item) => dueBucket(item.targetDate, today))
+      return DUE_BUCKETS.map((bucket) => {
+        const start = dueBucketStart(bucket.id, today)
+        return {
+          key: `due:${bucket.id}`,
+          label: bucket.label,
+          items: of(bucket.id),
+          quickAdd: start === undefined ? null : { targetDate: start }
+        }
+      })
+    }
+  }
+}
+
+export interface ListTreeRow {
+  item: PlanningWorkItem
+  /** 0 for a task shown at the top level, 1 for its subtask, and so on. */
+  depth: number
+  /** Subtasks shown under it in this group. */
+  childCount: number
+}
+
+/**
+ * A group's tasks with subtasks under their parent, each level in `order`.
+ * A subtask whose parent is not in the group (another group, or filtered
+ * out) shows at the top level. Subtasks of a parent in `collapsed` are left
+ * out.
+ */
+export function nestSubtasks(
+  items: readonly PlanningWorkItem[],
+  order: (items: PlanningWorkItem[]) => PlanningWorkItem[],
+  collapsed: ReadonlySet<string> = new Set()
+): ListTreeRow[] {
+  const present = new Set(items.map((item) => item.id))
+  const children = new Map<string, PlanningWorkItem[]>()
+  const roots: PlanningWorkItem[] = []
+  for (const item of items) {
+    const parent = item.parentWorkItemId
+    if (parent && present.has(parent) && parent !== item.id) {
+      children.set(parent, [...(children.get(parent) ?? []), item])
+    } else roots.push(item)
+  }
+  const rows: ListTreeRow[] = []
+  const seen = new Set<string>()
+  const visit = (item: PlanningWorkItem, depth: number) => {
+    if (seen.has(item.id)) return
+    seen.add(item.id)
+    const own = children.get(item.id) ?? []
+    rows.push({ item, depth, childCount: own.length })
+    if (collapsed.has(item.id)) return
+    for (const child of order(own)) visit(child, depth + 1)
+  }
+  for (const root of order(roots)) visit(root, 0)
+  // A parent loop has no root: show what is left at the top level.
+  for (const item of order(items.filter((candidate) => !seen.has(candidate.id)))) visit(item, 0)
+  return rows
+}

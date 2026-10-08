@@ -1,0 +1,537 @@
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { CreatePlanningWorkItemInput, PlanningWorkItem } from '@shared/nexus-api'
+import {
+  groupTasks,
+  LIST_GROUP_BY,
+  nestSubtasks,
+  type ListGroupBy,
+  type ListTreeRow
+} from '@shared/planning/list'
+import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
+import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
+import { applyTaskFilters, useTaskFilters } from '../../../hooks/useTaskFilters'
+import { usePeople } from '../../../context/PeopleContext'
+import { useProjectEstimateUnit } from '../../../context/NexusContext'
+import {
+  Button,
+  Checkbox,
+  DataTable,
+  EmptyState,
+  IconButton,
+  Popover,
+  Select,
+  Skeleton,
+  sortRows,
+  TextField,
+  Toolbar,
+  type DataTableEntry,
+  type RowComparer,
+  type SortKey
+} from '../../../ui'
+import {
+  ArrowDown,
+  ArrowUp,
+  Columns3Cog,
+  List,
+  Plus,
+  SlidersHorizontal,
+  X
+} from '../../../ui/icons'
+import { TaskBulkBar } from '../TaskBulkBar'
+import { TaskFilterFields } from '../TaskFilterFields'
+import { EDITABLE_COLUMNS, LIST_COLUMN_LABELS, listColumns, type ListEditing } from './ListCells'
+import {
+  readListSettings,
+  writeListSettings,
+  type ListColumnId,
+  type ListViewSettings
+} from './list-settings'
+import '../TaskToolbar.css'
+import './ListView.css'
+
+/** A row of the table: a task with its place in the subtask tree. */
+type Row = ListTreeRow
+
+/** The quick-add row at the end of a group: a button, then a title field. */
+function QuickAddRow({
+  label,
+  open,
+  onOpen,
+  onClose,
+  onAdd
+}: {
+  label: string
+  open: boolean
+  onOpen: () => void
+  onClose: () => void
+  onAdd: (title: string) => Promise<boolean>
+}) {
+  const [title, setTitle] = useState('')
+  const [saving, setSaving] = useState(false)
+  if (!open) {
+    return (
+      <button type="button" tabIndex={-1} className="list-quick-add" onClick={onOpen}>
+        <Plus aria-hidden="true" className="list-quick-add__icon" />
+        {label}
+      </button>
+    )
+  }
+  const submit = async () => {
+    const text = title.trim()
+    if (!text || saving) return
+    setSaving(true)
+    const added = await onAdd(text)
+    setSaving(false)
+    if (added) setTitle('')
+  }
+  return (
+    <TextField
+      label={label}
+      hideLabel
+      autoFocus
+      placeholder="Task title, then Enter"
+      className="list-quick-add__field"
+      value={title}
+      maxLength={200}
+      disabled={saving}
+      onChange={(event) => setTitle(event.target.value)}
+      onBlur={() => {
+        if (!title.trim()) onClose()
+      }}
+      onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          void submit()
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          setTitle('')
+          onClose()
+        }
+      }}
+    />
+  )
+}
+
+/** Shows, hides and reorders the List's columns. The title always shows. */
+function ColumnPicker({
+  settings,
+  onChange
+}: {
+  settings: ListViewSettings
+  onChange: (columns: ListViewSettings['columns']) => void
+}) {
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const move = (index: number, step: -1 | 1) => {
+    const next = [...settings.columns]
+    const [column] = next.splice(index, 1)
+    next.splice(index + step, 0, column)
+    onChange(next)
+  }
+  return (
+    <>
+      <Button
+        ref={buttonRef}
+        size="sm"
+        variant="ghost"
+        icon={Columns3Cog}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        Columns
+      </Button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={buttonRef}
+        label="Columns"
+        placement="bottom-end"
+        className="list-columns"
+      >
+        <ul className="list-columns__list">
+          {settings.columns.map((column, index) => {
+            const name = LIST_COLUMN_LABELS[column.id]
+            return (
+              <li key={column.id} className="list-columns__item">
+                <Checkbox
+                  label={name}
+                  checked={column.visible}
+                  disabled={column.id === 'title'}
+                  onChange={(event) =>
+                    onChange(
+                      settings.columns.map((candidate) =>
+                        candidate.id === column.id
+                          ? { ...candidate, visible: event.target.checked }
+                          : candidate
+                      )
+                    )
+                  }
+                />
+                <span className="list-columns__moves">
+                  <IconButton
+                    size="sm"
+                    icon={ArrowUp}
+                    label={`Move ${name} up`}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  />
+                  <IconButton
+                    size="sm"
+                    icon={ArrowDown}
+                    label={`Move ${name} down`}
+                    disabled={index === settings.columns.length - 1}
+                    onClick={() => move(index, 1)}
+                  />
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </Popover>
+    </>
+  )
+}
+
+/** Group by, Hide done and the keys, under "View options" as on the Board. */
+function ListViewOptions({
+  groupBy,
+  onGroupBy,
+  hideDone,
+  onHideDone
+}: {
+  groupBy: ListGroupBy
+  onGroupBy: (value: ListGroupBy) => void
+  hideDone: boolean
+  onHideDone: (value: boolean) => void
+}) {
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        ref={buttonRef}
+        size="sm"
+        variant="ghost"
+        icon={SlidersHorizontal}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        View options
+      </Button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={buttonRef}
+        label="View options"
+        placement="bottom-end"
+        className="task-view-options"
+      >
+        <Select
+          label="Group by"
+          size="sm"
+          value={groupBy}
+          onChange={(event) => onGroupBy(event.target.value as ListGroupBy)}
+          options={LIST_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
+        />
+        <Checkbox
+          label="Hide done"
+          checked={hideDone}
+          onChange={(event) => onHideDone(event.target.checked)}
+        />
+        <p className="task-view-options__hint">
+          Arrow keys move between cells. E edits the title; Enter edits the cell, or opens the task
+          where there is nothing to edit; Ctrl+Enter always opens it. Space or X selects, Ctrl+A
+          selects all, Delete moves to the recycle bin. Alt with Left or Right moves a column, and
+          Shift with them resizes it.
+        </p>
+      </Popover>
+    </>
+  )
+}
+
+/** The estimate total of a group's tasks, as "12 pts", or nothing. */
+function estimateTotal(items: readonly PlanningWorkItem[], unit: string): string | undefined {
+  const estimated = items.filter((item) => item.estimate !== null)
+  if (estimated.length === 0) return undefined
+  const total = estimated.reduce((sum, item) => sum + (item.estimate ?? 0), 0)
+  return `${Math.round(total * 10) / 10} ${unit}`
+}
+
+/**
+ * The List view (P5.3): a project's tasks as a table. Sort by any column,
+ * group them, edit in place, add at the end of a group, select and change
+ * many at once, all by keyboard. The toolbar, filters and bulk bar are the
+ * Board's own. Column set, widths, sort and grouping are remembered per
+ * project.
+ */
+export function ListView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
+  const people = usePeople()
+  const estimateUnit = useProjectEstimateUnit(ws.projectId)
+  const filters = useTaskFilters(ws.projectId, 'list')
+  const [settings, setSettings] = useState(() => readListSettings(ws.projectId))
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
+  const [collapsedParents, setCollapsedParents] = useState<ReadonlySet<string>>(new Set())
+  const [editing, setEditing] = useState<ListEditing | null>(null)
+  const [focusRowId, setFocusRowId] = useState<string | null>(null)
+  const [adding, setAdding] = useState<string | null>(null)
+
+  const update = (next: Partial<ListViewSettings>) =>
+    setSettings((current) => {
+      const merged = { ...current, ...next }
+      writeListSettings(ws.projectId, merged)
+      return merged
+    })
+
+  const toggle = (set: ReadonlySet<string>, id: string) => {
+    const next = new Set(set)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  }
+
+  const knownLabels = useMemo(
+    () => [...new Set(ws.workItems.flatMap((item) => item.labels))].sort(),
+    [ws.workItems]
+  )
+
+  const columnsById = listColumns({
+    ws,
+    people,
+    estimateUnit,
+    editing,
+    setEditing,
+    refocus: setFocusRowId,
+    collapsedParents,
+    toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
+    knownLabels
+  })
+  const visibleColumns = settings.columns
+    .filter((column) => column.visible)
+    .map((column) => columnsById[column.id])
+  const widths = Object.fromEntries(
+    settings.columns.flatMap((column) => (column.width ? [[column.id, column.width]] : []))
+  )
+  const comparers: Record<string, RowComparer<Row> | undefined> = Object.fromEntries(
+    Object.values(columnsById).map((column) => [
+      column.id,
+      column.compare && { compare: column.compare, isEmpty: column.isEmpty }
+    ])
+  )
+  const order = (items: PlanningWorkItem[]) =>
+    sortRows(
+      items.map((item) => ({ item, depth: 0, childCount: 0 })),
+      settings.sort,
+      comparers
+    ).map((row) => row.item)
+
+  const filtered = applyTaskFilters(ws.workItems, filters, ws.projectedStatus, ws.goalIdForItem)
+  const groups = groupTasks(filtered, settings.groupBy, {
+    projectedStatus: ws.projectedStatus,
+    milestones: ws.milestones,
+    people: people.all
+  })
+  const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
+  const grouped = settings.groupBy !== 'none'
+
+  const quickAdd = async (input: Partial<CreatePlanningWorkItemInput>, title: string) => {
+    const created = await ws.quickAddWorkItem({ ...input, title })
+    return created !== null
+  }
+
+  const entries: DataTableEntry<Row>[] = groups.flatMap((group) => {
+    const collapsed = collapsedGroups.has(group.key)
+    const head: DataTableEntry<Row>[] = grouped
+      ? [
+          {
+            kind: 'group',
+            id: group.key,
+            label: group.label,
+            count: group.items.length,
+            aggregate: estimateTotal(group.items, unit),
+            collapsed
+          }
+        ]
+      : []
+    if (collapsed) return head
+    const rows: DataTableEntry<Row>[] = nestSubtasks(group.items, order, collapsedParents).map(
+      (row) => ({ kind: 'row', id: row.item.id, row, label: row.item.title })
+    )
+    const prefill = group.quickAdd
+    const addKey = `add:${group.key}`
+    const addLabel = grouped ? `Add task to ${group.label}` : 'Add task'
+    const add: DataTableEntry<Row>[] =
+      prefill === null
+        ? []
+        : [
+            {
+              kind: 'extra',
+              id: addKey,
+              onActivate: () => setAdding(addKey),
+              render: () => (
+                <QuickAddRow
+                  label={addLabel}
+                  open={adding === addKey}
+                  onOpen={() => setAdding(addKey)}
+                  onClose={() => {
+                    setAdding(null)
+                    setFocusRowId(addKey)
+                  }}
+                  onAdd={(title) => quickAdd(prefill, title)}
+                />
+              )
+            }
+          ]
+    return [...head, ...rows, ...add]
+  })
+
+  const moveColumn = (columnId: string, toIndex: number) => {
+    const visibleIds = settings.columns
+      .filter((column) => column.visible && column.id !== columnId)
+      .map((column) => column.id)
+    const moved = settings.columns.find((column) => column.id === columnId)
+    if (!moved) return
+    const rest = settings.columns.filter((column) => column.id !== columnId)
+    const before = visibleIds[toIndex]
+    const after = visibleIds[visibleIds.length - 1]
+    const at = before
+      ? rest.findIndex((column) => column.id === before)
+      : rest.findIndex((column) => column.id === after) + 1
+    rest.splice(at, 0, moved)
+    update({ columns: rest })
+  }
+
+  const onCellKeyDown = (event: KeyboardEvent<HTMLElement>, row: Row, columnId: string) => {
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey
+    const id = columnId as ListColumnId
+    if (plain && !event.shiftKey && event.key.toLowerCase() === 'e') {
+      setEditing({ rowId: row.item.id, columnId: 'title' })
+      return true
+    }
+    if (plain && (event.key === 'Enter' || event.key === 'F2') && EDITABLE_COLUMNS.includes(id)) {
+      setEditing({ rowId: row.item.id, columnId: id })
+      return true
+    }
+    if (plain && id === 'title' && row.childCount > 0) {
+      const collapsed = collapsedParents.has(row.item.id)
+      if ((event.key === 'ArrowRight' && collapsed) || (event.key === 'ArrowLeft' && !collapsed)) {
+        setCollapsedParents((current) => toggle(current, row.item.id))
+        return true
+      }
+    }
+    if (plain && event.key === 'Delete') {
+      void ws.deleteWorkItem(row.item)
+      return true
+    }
+    return false
+  }
+
+  const toolbar =
+    selectedIds.length > 0 ? (
+      <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
+    ) : (
+      <Toolbar
+        label="List filters"
+        className="task-toolbar"
+        end={
+          <>
+            <span className="task-toolbar__count" aria-live="polite">
+              {filtered.length} of {ws.workItems.length} tasks
+            </span>
+            <ColumnPicker settings={settings} onChange={(columns) => update({ columns })} />
+            <ListViewOptions
+              groupBy={settings.groupBy}
+              onGroupBy={(groupBy) => update({ groupBy })}
+              hideDone={filters.hideDone}
+              onHideDone={filters.setHideDone}
+            />
+            {toolbarEnd}
+          </>
+        }
+      >
+        <TaskFilterFields filters={filters} ws={ws} workItems={ws.workItems} />
+      </Toolbar>
+    )
+
+  let body: ReactNode
+  if (ws.loading && ws.workItems.length === 0) {
+    body = (
+      <div className="list-view__loading" aria-busy="true" aria-label="Loading tasks">
+        <Skeleton lines={8} />
+      </div>
+    )
+  } else if (ws.workItems.length === 0) {
+    body = (
+      <EmptyState
+        icon={List}
+        title="No tasks yet"
+        description="Tasks are the steps of your project. Add the first one, or press Ctrl+N from anywhere in the project."
+        action={
+          <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
+            New task
+          </Button>
+        }
+      />
+    )
+  } else if (filtered.length === 0 && !grouped) {
+    body = (
+      <EmptyState
+        icon={List}
+        title="No tasks match"
+        description={
+          filters.isFiltered
+            ? 'Nothing here matches these filters. Clear them to see every task.'
+            : 'Every task is done. Show done tasks to see them.'
+        }
+        action={
+          filters.isFiltered ? (
+            <Button icon={X} onClick={filters.clear}>
+              Clear filters
+            </Button>
+          ) : (
+            <Button onClick={() => filters.setHideDone(false)}>Show done tasks</Button>
+          )
+        }
+      />
+    )
+  } else {
+    body = (
+      <DataTable
+        label="Tasks"
+        className="list-view__table"
+        columns={visibleColumns}
+        entries={entries}
+        widths={widths}
+        onColumnResize={(columnId, width) =>
+          update({
+            columns: settings.columns.map((column) =>
+              column.id === columnId ? { ...column, width } : column
+            )
+          })
+        }
+        onColumnMove={moveColumn}
+        sort={settings.sort}
+        onSortChange={(sort: SortKey[]) => update({ sort })}
+        selectable
+        selectedIds={new Set(selectedIds)}
+        onSelectionChange={setSelectedIds}
+        onToggleGroup={(groupId) => setCollapsedGroups((current) => toggle(current, groupId))}
+        onRowActivate={(row) => ws.openWorkItem(row.item)}
+        onCellKeyDown={onCellKeyDown}
+        activeRowId={ws.selectedWorkItemId}
+        focusRowId={focusRowId}
+        onFocusRowDone={() => setFocusRowId(null)}
+      />
+    )
+  }
+
+  return (
+    <div className="list-view" aria-busy={ws.loading}>
+      {toolbar}
+      {body}
+    </div>
+  )
+}

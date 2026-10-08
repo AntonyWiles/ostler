@@ -1,6 +1,12 @@
 import React from 'react'
 import { assertResult } from '../../utils/unwrap-result'
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  CreatePlanningWorkItemInput,
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemStatus,
+  UpdatePlanningWorkItemInput
+} from '@shared/nexus-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
@@ -40,7 +46,7 @@ export function useWorkItemActions(
   aiDrafts: PlanningAiDrafts
 ) {
   const { setError } = runner
-  const { toastUndo } = useToast()
+  const { toast, toastUndo } = useToast()
   const { runBusy } = runner.internal
   const { workItems, loadPlanning } = records
   const { setWorkItems, setHarnessState } = records.internal
@@ -269,6 +275,52 @@ export function useWorkItemActions(
   }
 
   /**
+   * One field changed in place (the List's cells): shown at once, saved with
+   * one call through the same service as the drawer, so every rule (start
+   * after due, unknown assignee, dependencies) still applies. A refused save
+   * puts the old values back and says why in a toast. A queued task's status
+   * moves through the queue, as on the Board. Returns whether it saved.
+   */
+  const updateWorkItemInline = async (
+    item: PlanningWorkItem,
+    patch: UpdatePlanningWorkItemInput
+  ): Promise<boolean> => {
+    if (patch.status !== undefined && item.linkedHarnessTaskId) {
+      await moveLinkedWorkItem(item, patch.status)
+      return true
+    }
+    const previous = Object.fromEntries(
+      Object.keys(patch).map((key) => [key, item[key as keyof PlanningWorkItem]])
+    ) as Partial<PlanningWorkItem>
+    patchItem(item.id, patch as Partial<PlanningWorkItem>)
+    const result = await window.nexusAPI.updatePlanningWorkItem(item.id, patch)
+    if (result.ok) {
+      replaceItem(result.value)
+      return true
+    }
+    patchItem(item.id, previous)
+    toast({ title: `Couldn't change "${item.title}"`, body: result.error, tone: 'danger' })
+    return false
+  }
+
+  /**
+   * The List's quick-add row: a task with just a title and the group's
+   * values. Returns the new task, or null when it was refused.
+   */
+  const quickAddWorkItem = async (
+    input: CreatePlanningWorkItemInput
+  ): Promise<PlanningWorkItem | null> => {
+    if (!projectId) return null
+    const result = await window.nexusAPI.createPlanningWorkItem(projectId, input)
+    if (!result.ok) {
+      toast({ title: "Couldn't add the task", body: result.error, tone: 'danger' })
+      return null
+    }
+    setWorkItems((current) => [result.value, ...current])
+    return result.value
+  }
+
+  /**
    * Creates a new child work item under `parent`, in the given (1-based)
    * subtask phase. Enabling subtasks on a plain task is nothing more than
    * calling this once — there is no separate "enable" flag to flip first.
@@ -407,6 +459,8 @@ export function useWorkItemActions(
     createPlanningRecord,
     moveWorkItem,
     bulkUpdateWorkItems,
+    updateWorkItemInline,
+    quickAddWorkItem,
     createSubtask,
     deleteWorkItem,
     deleteWorkItems,

@@ -1,0 +1,144 @@
+/* The List view: toolbar, then the task table filling the rest of the page. */
+
+/* The table scrolls inside the page rather than the page scrolling round it. */
+.nexus-workspace:has(.list-view) {
+  height: 100%;
+}
+
+.list-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-300);
+  min-width: 0;
+  min-height: calc(var(--space-1200) * 6);
+}
+
+.list-view__table {
+  flex: 1;
+  min-height: 0;
+}
+
+.list-view__loading {
+  padding: var(--space-400);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.list-cell__value,
+.list-cell__title,
+.list-cell__person,
+.list-cell__labels {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-150);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.list-cell__title {
+  flex: 1;
+}
+
+.list-cell__title-text,
+.list-cell__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-cell__title-text {
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}
+
+.list-cell__title-editor {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Where a subtask's chevron would be, so titles line up. */
+.list-cell__twig {
+  flex: none;
+  width: var(--control-height-sm);
+}
+
+.list-cell__empty,
+.list-cell__more {
+  color: var(--color-text-muted);
+}
+
+.list-cell__due.is-overdue {
+  color: var(--color-danger);
+}
+
+.list-cell__due.is-soon {
+  color: var(--color-warning);
+}
+
+.list-cell__labels {
+  overflow: hidden;
+}
+
+.list-editor {
+  min-width: calc(var(--space-1200) * 5);
+}
+
+.list-editor__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.list-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-200);
+}
+
+.list-quick-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-150);
+  padding: 0 var(--space-100);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.list-quick-add:hover {
+  color: var(--color-text);
+}
+
+.list-quick-add__icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.list-quick-add__field {
+  width: calc(var(--space-1200) * 8);
+  max-width: 100%;
+}
+
+.list-columns__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-columns__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-400);
+}
+
+.list-columns__moves {
+  display: inline-flex;
+  gap: var(--space-050);
+}

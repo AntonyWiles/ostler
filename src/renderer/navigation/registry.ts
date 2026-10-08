@@ -7,6 +7,7 @@ import {
   Inbox,
   LayoutDashboard,
   Library,
+  List,
   Milestone,
   Scale,
   Settings,
@@ -145,6 +146,17 @@ export const PROJECT_VIEWS = [
     keywords: ['kanban', 'tasks', 'columns'],
     isAvailable: always,
     element: lazyView<ProjectViewProps>(() => import('../views/workspace/BoardTab'), 'BoardTab')
+  },
+  {
+    id: 'list',
+    scope: 'project',
+    label: 'List',
+    icon: List,
+    order: 3,
+    placement: 'tab',
+    keywords: ['table', 'tasks', 'rows', 'spreadsheet'],
+    isAvailable: always,
+    element: lazyView<ProjectViewProps>(() => import('../views/workspace/ListTab'), 'ListTab')
   },
   {
     id: 'milestones',
