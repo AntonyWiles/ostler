@@ -19,6 +19,8 @@ import type {
   WorkloadRow
 } from '@shared/nexus-api'
 import { TASK_STATUSES } from '@shared/task-labels'
+import { plural } from '@shared/plural'
+import { isoDaysBetween, parseIsoDate, shiftIsoDate, toIsoDate } from '@shared/dates'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { throughputWeekStart } from '@shared/planning/stats'
 import { lastEntryInto, metricsForItem, percentile } from './planning-metrics'
@@ -64,30 +66,15 @@ export interface ReportInput {
   now: number
 }
 
-/** `YYYY-MM-DD` in local time. */
+/** `YYYY-MM-DD` in local time, as every date in Nexus is. */
 export function localIsoDate(ms: number): string {
-  const date = new Date(ms)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  return toIsoDate(new Date(ms))
 }
 
-function parseLocal(iso: string): Date {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
-
-function addLocalDays(iso: string, days: number): string {
-  const date = parseLocal(iso)
-  date.setDate(date.getDate() + days)
-  return localIsoDate(date.getTime())
-}
-
-function daysBetween(fromIso: string, toIso: string): number {
-  return Math.round((parseLocal(toIso).getTime() - parseLocal(fromIso).getTime()) / DAY)
-}
-
-const plural = (count: number, word: string, many = `${word}s`) =>
-  `${count} ${count === 1 ? word : many}`
+/** Local midnight at the start of a calendar date. */
+const parseLocal = (iso: string): Date => parseIsoDate(iso)!
+const addLocalDays = shiftIsoDate
+const daysBetween = isoDaysBetween
 
 /** A duration in plain words: "under a day", "1 day", "4 days". */
 function durationWords(ms: number): string {
@@ -549,7 +536,13 @@ function buildWorkload(
   const unassigned = rows.get(null)?.openCount ?? 0
   const top = sorted.find((row) => row.personId !== null)
   if (!top)
-    return { rows: sorted, summary: `All ${plural(open.length, 'open task')} are unassigned.` }
+    return {
+      rows: sorted,
+      summary:
+        open.length === 1
+          ? 'The one open task is unassigned.'
+          : `All ${open.length} open tasks are unassigned.`
+    }
   const overdue = top.overdueCount > 0 ? `, ${top.overdueCount} overdue` : ''
   const nobody =
     unassigned > 0

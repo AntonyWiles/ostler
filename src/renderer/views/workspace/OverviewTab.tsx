@@ -8,6 +8,7 @@ import { OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
 import { RecentActivity } from '../planning/RecentActivity'
 import { AiSummarySection } from '../planning/AiSummarySection'
+import { OverviewInsights } from '../planning/insights/OverviewInsights'
 import { ProjectBriefCard } from '../project-detail/ProjectBriefCard'
 import { FolderOverview } from '../project-detail/FolderOverview'
 import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
@@ -31,8 +32,8 @@ function readAiTipDismissed(): boolean {
 /**
  * Overview, a calm dashboard. Four numbers, then in order: Needs you, In
  * progress, Up next, Milestones at a glance, Recent activity, the project brief, the AI
- * summary (AI on) and the notes chat; with a folder linked, its drift and Git
- * status after them.
+ * summary (AI on) and the notes chat; then Insights, the charts (P6.2); with a
+ * folder linked, its drift and Git status after them.
  */
 export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   const navigate = useNavigate()
@@ -102,6 +103,11 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           </Section>
         </div>
       </div>
+
+      <OverviewInsights
+        ws={ws}
+        onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
+      />
 
       {features.hasFolder && (
         <FolderOverview
