@@ -6,7 +6,6 @@ import type {
   AIDraftSource,
   AINextTaskApproval,
   AIPlanningSuggestionApproval,
-  CreatePlanningBoardPresetInput,
   CreatePlanningDecisionInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
@@ -19,7 +18,6 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
-  UpdatePlanningBoardPresetInput,
   UpdatePlanningDecisionInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
@@ -363,24 +361,6 @@ export function registerPlanningHandlers({
     (project, status: PlanningWorkItemStatus, limit: number | null) =>
       planningService.setWipLimit(project.id, status, limit)
   )
-  projectIpc(IPC_CHANNELS.GET_PLANNING_BOARD_PRESETS, (project) =>
-    planningService.listBoardPresets(project.id)
-  )
-  projectIpc(
-    IPC_CHANNELS.CREATE_PLANNING_BOARD_PRESET,
-    (project, input: CreatePlanningBoardPresetInput) =>
-      planningService.createBoardPreset(project.id, input)
-  )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_BOARD_PRESET,
-    async (_event, presetId: string, updates: UpdatePlanningBoardPresetInput) => {
-      return planningService.updateBoardPreset(presetId, updates)
-    }
-  )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_BOARD_PRESET, async (_event, presetId: string) => {
-    planningService.deleteBoardPreset(presetId)
-    return undefined
-  })
   mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, (project, workItemId: string) =>
     // Queuing is not starting: work joins the queue now and every claim path
     // re-checks its dependencies before an agent is given it.

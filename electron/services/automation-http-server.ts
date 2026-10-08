@@ -44,6 +44,9 @@ import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
+import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
+import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
+import type { SavedViewType, SearchEntityType } from '@shared/nexus-api'
 
 interface HelpRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -401,8 +404,73 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board. ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after).',
+      'List work items on the Board. ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
+    request:
+      '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response: '{ ok: true, value: PlanningWorkItem[] }'
+  },
+  {
+    method: 'GET',
+    path: '/search',
+    description:
+      "Search this project's tasks, comments, decisions, milestones, goals and Library items by their words. Each word matches as a prefix; every word must appear. Results are best first, a title match above a match in the text, with a snippet whose matching words are marked. Archived and recycle-bin items are left out unless ?includeArchived=true. ?types=task,comment,decision,milestone,goal,library narrows the kinds; ?limit= (1-200, default 50).",
+    request: '?q=colour+scheme',
+    response:
+      '{ ok: true, value: Array<{ type, id, projectId, title, snippet: Array<{ text, match }>, workItemId, score }> } (workItemId: the task a task or comment belongs to)'
+  },
+  {
+    method: 'GET',
+    path: '/views',
+    description:
+      "List the project's saved views: Board, List, Calendar and Timeline views with their filter, search text and options. The one view per type with isDefault: true is what that view opens with in the app. ?viewType=board|list|calendar|timeline narrows it.",
+    response: '{ ok: true, value: SavedView[] }'
+  },
+  {
+    method: 'GET',
+    path: '/views/:viewId',
+    description: 'Read one saved view.',
+    response: '{ ok: true, value: SavedView }'
+  },
+  {
+    method: 'POST',
+    path: '/views',
+    description:
+      "Save a view. config.filter is a TaskFilter, the same shape GET /work-items?filter= takes; config.query is the search box text; config.options holds the view's own settings as the app stores them (sort, grouping, columns, zoom, mode).",
+    request:
+      'JSON body: { name: string (up to 80 characters), viewType: "board" | "list" | "calendar" | "timeline", config: { filter?, query?, options? } }',
+    response: '{ ok: true, value: SavedView }',
+    exampleBody: {
+      name: 'Overdue',
+      viewType: 'list',
+      config: {
+        filter: { match: 'all', conditions: [{ field: 'due', op: 'is', value: 'overdue' }] },
+        query: '',
+        options: {}
+      }
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/views/:viewId',
+    description:
+      'Rename a saved view, change its configuration, or move it (position). The default view keeps its name; change its config to change what the view opens with.',
+    request: 'JSON body with any of { name, config, position }.',
+    response: '{ ok: true, value: SavedView }',
+    exampleBody: { name: 'Overdue, mine' }
+  },
+  {
+    method: 'POST',
+    path: '/views/:viewId/set-default',
+    description:
+      'Make this saved view\'s configuration what its view type opens with in this project (the app\'s "Set as default for this project"). The saved view itself is unchanged.',
+    response: '{ ok: true, value: SavedView } (the default view)'
+  },
+  {
+    method: 'DELETE',
+    path: '/views/:viewId',
+    description:
+      'Delete a saved view. The tasks it showed are not changed. The default view cannot be deleted.',
+    response: '{ ok: true, value: SavedView } (what was deleted)'
   },
   {
     method: 'POST',
@@ -1140,14 +1208,32 @@ export class AutomationHttpServer {
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
+      if (resource === 'search' || resource === 'views') {
+        return this.handleSearchAndViews(req, res, project, parts, body)
+      }
       if (req.method === 'GET' && resource === 'work-items') {
-        const scope = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('scope')
+        const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+        const scope = params.get('scope')
+        const items = this.projectedWorkItems(
+          project,
+          scope === 'archived' || scope === 'deleted' ? scope : 'live'
+        )
+        const filterText = params.get('filter')
+        if (filterText === null) return respondJson(res, 200, { ok: true, value: items })
+        let raw: unknown
+        try {
+          raw = JSON.parse(filterText)
+        } catch {
+          throw new Error(
+            'filter must be URL-encoded JSON, for example {"conditions":[{"field":"due","op":"is","value":"overdue"}]}'
+          )
+        }
+        const filter = parseTaskFilter(raw)
+        // Statuses here are already the projected ones, as the app shows them.
+        const context = this.planning.taskFilterContext(project.id)
         return respondJson(res, 200, {
           ok: true,
-          value: this.projectedWorkItems(
-            project,
-            scope === 'archived' || scope === 'deleted' ? scope : 'live'
-          )
+          value: items.filter((item) => matchesFilter(item, filter, context))
         })
       }
       if (req.method === 'GET' && resource === 'labels' && !id)
@@ -1436,6 +1522,81 @@ export class AutomationHttpServer {
       this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} planning comment`)
       this.onPlanningChange?.(project)
     }
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Search and saved views (P5.7): the same service calls the app makes, for
+   * this project only.
+   */
+  private handleSearchAndViews(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const planning = this.planning!
+    const [, , resource, id, action] = parts
+    if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    if (resource === 'search') {
+      if (req.method !== 'GET' || id)
+        return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+      const query = params.get('q') ?? ''
+      if (!query.trim()) throw new Error('Send the words to search for as ?q=')
+      const typesText = params.get('types')
+      const types = typesText ? typesText.split(',').map((type) => type.trim()) : undefined
+      const unknown = types?.find((type) => !SEARCH_ENTITY_TYPES.includes(type as SearchEntityType))
+      if (unknown)
+        throw new Error(`Unknown type "${unknown}". Use: ${SEARCH_ENTITY_TYPES.join(', ')}`)
+      const limitText = params.get('limit')
+      const limit = limitText === null ? undefined : Number(limitText)
+      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 200))
+        throw new Error('limit must be a whole number from 1 to 200')
+      return respondJson(res, 200, {
+        ok: true,
+        value: planning.search.search(query, {
+          projectId: project.id,
+          types: types as SearchEntityType[] | undefined,
+          limit,
+          includeArchived: params.get('includeArchived') === 'true'
+        })
+      })
+    }
+    const views = planning.views
+    const ownView = (viewId: string) => {
+      const view = views.get(viewId)
+      if (view.projectId !== project.id) throw new Error('Saved view not found')
+      return view
+    }
+    if (req.method === 'GET' && !id) {
+      const viewType = params.get('viewType')
+      return respondJson(res, 200, {
+        ok: true,
+        value: views.list(project.id, (viewType ?? undefined) as SavedViewType | undefined)
+      })
+    }
+    if (req.method === 'GET' && id && !action)
+      return respondJson(res, 200, { ok: true, value: ownView(id) })
+    let value: unknown
+    if (req.method === 'POST' && !id) {
+      value = views.create(project.id, body as never)
+    } else if (req.method === 'PATCH' && id && !action) {
+      ownView(id)
+      const { name, config, position } = body
+      if ([name, config, position].every((field) => field === undefined))
+        throw new Error('Send at least one of: name, config, position')
+      value = views.update(id, { name, config, position } as never)
+    } else if (req.method === 'POST' && id && action === 'set-default') {
+      const view = ownView(id)
+      value = views.setDefault(project.id, view.viewType, view.config)
+    } else if (req.method === 'DELETE' && id && !action) {
+      ownView(id)
+      value = views.delete(id)
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} saved view`)
+    this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }
 

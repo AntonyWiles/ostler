@@ -11,6 +11,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
 
 const PORT = 18935
 
@@ -1417,6 +1418,124 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       'web',
       'design'
     ])
+  })
+
+  it('filters work items by the shared filter, searches, and manages saved views (P5.7)', async () => {
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    for (const [method, route] of [
+      ['GET', '/search'],
+      ['GET', '/views'],
+      ['GET', '/views/:viewId'],
+      ['POST', '/views'],
+      ['PATCH', '/views/:viewId'],
+      ['POST', '/views/:viewId/set-default'],
+      ['DELETE', '/views/:viewId']
+    ]) {
+      expect(help.value.routes).toContainEqual(expect.objectContaining({ method, path: route }))
+    }
+
+    const me = await call<{ id: string }>('POST', '/people', { name: 'Ada' })
+    await call('PATCH', `/people/${me.value.id}`, { isMe: true })
+    const today = todayIsoDate()
+    const late = await call<{ id: string }>('POST', '/work-items', {
+      title: 'Send the invoice',
+      targetDate: shiftIsoDate(today, -2),
+      assigneeId: me.value.id,
+      priority: 'high'
+    })
+    const soon = await call<{ id: string }>('POST', '/work-items', {
+      title: 'Choose the colour scheme',
+      targetDate: shiftIsoDate(today, 3)
+    })
+    await call('POST', '/work-items', { title: 'Someday' })
+
+    const filtered = async (filter: unknown) => {
+      const result = await call<Array<{ id: string }>>(
+        'GET',
+        `/work-items?filter=${encodeURIComponent(JSON.stringify(filter))}`
+      )
+      expect(result.status).toBe(200)
+      return result.value.map((item) => item.id)
+    }
+    expect(await filtered({ conditions: [{ field: 'due', op: 'is', value: 'overdue' }] })).toEqual([
+      late.value.id
+    ])
+    expect(
+      await filtered({ conditions: [{ field: 'assignee', op: 'is', value: ['me'] }] })
+    ).toEqual([late.value.id])
+    expect(
+      (
+        await filtered({
+          match: 'any',
+          conditions: [
+            { field: 'due', op: 'is', value: 'overdue' },
+            { field: 'due', op: 'is', value: 'next7Days' }
+          ]
+        })
+      ).sort()
+    ).toEqual([late.value.id, soon.value.id].sort())
+
+    expect(await call('GET', '/work-items?filter=not-json')).toMatchObject({
+      status: 400,
+      error: expect.stringContaining('filter must be URL-encoded JSON')
+    })
+    expect(
+      await call(
+        'GET',
+        `/work-items?filter=${encodeURIComponent(JSON.stringify({ conditions: [{ field: 'due', op: 'is', value: 'soon' }] }))}`
+      )
+    ).toMatchObject({
+      status: 400,
+      error: expect.stringContaining('Filter condition 1: the value for "due is" must be one of')
+    })
+
+    // Search, through the API's own writes: a comment made here is found at once.
+    await call('POST', `/work-items/${late.value.id}/comments`, {
+      body: 'Wait for the colour proofs first'
+    })
+    const found = await call<Array<{ type: string; workItemId: string; snippet: unknown[] }>>(
+      'GET',
+      '/search?q=colour'
+    )
+    expect(found.value.map((hit) => hit.type).sort()).toEqual(['comment', 'task'])
+    expect(found.value.every((hit) => hit.snippet !== undefined)).toBe(true)
+    expect((await call<unknown[]>('GET', '/search?q=colour&types=comment')).value).toHaveLength(1)
+    expect(await call('GET', '/search?q=colour&types=widgets')).toMatchObject({ status: 400 })
+    expect(await call('GET', '/search')).toMatchObject({ status: 400 })
+    await call('PATCH', `/work-items/${soon.value.id}`, { title: 'Pick fonts' })
+    expect((await call<unknown[]>('GET', '/search?q=colour&types=task')).value).toEqual([])
+    await call('DELETE', `/work-items/${late.value.id}`)
+    expect((await call<unknown[]>('GET', '/search?q=colour')).value).toEqual([])
+
+    // Saved views.
+    const created = await call<{ id: string; name: string }>('POST', '/views', {
+      name: 'Overdue',
+      viewType: 'list',
+      config: { filter: { conditions: [{ field: 'due', op: 'is', value: 'overdue' }] } }
+    })
+    expect(created.status).toBe(200)
+    const viewId = created.value.id
+    expect((await call<unknown[]>('GET', '/views')).value).toHaveLength(1)
+    expect((await call<unknown[]>('GET', '/views?viewType=board')).value).toHaveLength(0)
+    expect((await call<{ name: string }>('GET', `/views/${viewId}`)).value.name).toBe('Overdue')
+    expect(
+      (await call<{ name: string }>('PATCH', `/views/${viewId}`, { name: 'Late' })).value.name
+    ).toBe('Late')
+    const def = await call<{ isDefault: boolean; config: unknown }>(
+      'POST',
+      `/views/${viewId}/set-default`
+    )
+    expect(def.value.isDefault).toBe(true)
+    expect(await call('DELETE', `/views/${viewId}`)).toMatchObject({ status: 200 })
+    expect((await call<unknown[]>('GET', '/views')).value).toHaveLength(1)
+    expect(await call('POST', '/views', { name: 'X', viewType: 'gantt' })).toMatchObject({
+      status: 400,
+      error: expect.stringContaining('board, list, calendar, timeline')
+    })
+    expect(await call('GET', '/views/nope')).toMatchObject({
+      status: 400,
+      error: 'Saved view not found'
+    })
   })
 })
 

@@ -88,7 +88,6 @@ import type {
   TaskSplitJob,
   AIWorkItemImprovement,
   CreatePlanningDecisionInput,
-  CreatePlanningBoardPresetInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
@@ -99,7 +98,6 @@ import type {
   PlanningDecision,
   PlanningAggregateMetrics,
   PlanningStatusTransition,
-  PlanningBoardPreset,
   PlanningGoal,
   PlanningHarnessHandoff,
   PlanningMilestone,
@@ -112,12 +110,20 @@ import type {
   TaskReview,
   TaskStatusReviewDraft,
   UpdatePlanningDecisionInput,
-  UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
   PlanningWorkItemScope
 } from './planning-types'
+import type {
+  CreateSavedViewInput,
+  SavedView,
+  SavedViewConfig,
+  SavedViewType,
+  SearchOptions,
+  SearchResult,
+  UpdateSavedViewInput
+} from './search-types'
 import type {
   EventQuery,
   EventStats,
@@ -299,10 +305,14 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_DECISION: 'nexus:delete-planning-decision',
   GET_PLANNING_WIP_LIMITS: 'nexus:get-planning-wip-limits',
   SET_PLANNING_WIP_LIMIT: 'nexus:set-planning-wip-limit',
-  GET_PLANNING_BOARD_PRESETS: 'nexus:get-planning-board-presets',
-  CREATE_PLANNING_BOARD_PRESET: 'nexus:create-planning-board-preset',
-  UPDATE_PLANNING_BOARD_PRESET: 'nexus:update-planning-board-preset',
-  DELETE_PLANNING_BOARD_PRESET: 'nexus:delete-planning-board-preset',
+  SEARCH: 'nexus:search',
+  LIST_SAVED_VIEWS: 'nexus:list-saved-views',
+  CREATE_SAVED_VIEW: 'nexus:create-saved-view',
+  UPDATE_SAVED_VIEW: 'nexus:update-saved-view',
+  DELETE_SAVED_VIEW: 'nexus:delete-saved-view',
+  RESTORE_SAVED_VIEW: 'nexus:restore-saved-view',
+  GET_DEFAULT_SAVED_VIEW: 'nexus:get-default-saved-view',
+  SET_DEFAULT_SAVED_VIEW: 'nexus:set-default-saved-view',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
   COPY_PLANNING_AGENT_HANDOFF: 'nexus:copy-planning-agent-handoff',
@@ -833,16 +843,22 @@ export interface NexusAPI {
     status: PlanningWorkItemStatus,
     limit: number | null
   ): Promise<Result<PlanningWipLimits>>
-  getPlanningBoardPresets(projectId: string): Promise<Result<PlanningBoardPreset[]>>
-  createPlanningBoardPreset(
+  /** Content search across tasks, comments, decisions, milestones, goals and the Library (P5.7). */
+  search(query: string, options?: SearchOptions): Promise<Result<SearchResult[]>>
+  /** A project's saved views, defaults included; with no project, every project's named views. */
+  listSavedViews(projectId?: string): Promise<Result<SavedView[]>>
+  createSavedView(projectId: string, input: CreateSavedViewInput): Promise<Result<SavedView>>
+  updateSavedView(viewId: string, updates: UpdateSavedViewInput): Promise<Result<SavedView>>
+  /** Returns the deleted view for undo (`restoreSavedView`). */
+  deleteSavedView(viewId: string): Promise<Result<SavedView>>
+  restoreSavedView(view: SavedView): Promise<Result<SavedView>>
+  /** What a project's view opens with, or null before it was first kept. */
+  getDefaultSavedView(projectId: string, viewType: SavedViewType): Promise<Result<SavedView | null>>
+  setDefaultSavedView(
     projectId: string,
-    input: CreatePlanningBoardPresetInput
-  ): Promise<Result<PlanningBoardPreset>>
-  updatePlanningBoardPreset(
-    presetId: string,
-    updates: UpdatePlanningBoardPresetInput
-  ): Promise<Result<PlanningBoardPreset>>
-  deletePlanningBoardPreset(presetId: string): Promise<Result<void>>
+    viewType: SavedViewType,
+    config: SavedViewConfig
+  ): Promise<Result<SavedView>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,
