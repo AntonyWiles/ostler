@@ -2,7 +2,7 @@
   "name": "nexus-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "A local-first project manager for Windows.",
+  "description": "A local-first project manager for Windows, with AI agents as an optional layer.",
   "author": "Nexus Dashboard",
   "main": "out/main/main.js",
   "postinstall": "npm run rebuild:native",
@@ -18,7 +18,7 @@
     "package:dir": "npm run build && electron-builder --dir --publish never",
     "package:win": "npm run build && electron-builder --win --x64 --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json",
-    "lint": "node scripts/check-brand.cjs && node scripts/check-design-tokens.cjs && node scripts/generate-shortcuts-doc.cjs --check && eslint .",
+    "lint": "node scripts/check-brand.cjs && node scripts/check-design-tokens.cjs && node scripts/generate-shortcuts-doc.cjs --check && node scripts/generate-third-party-notices.cjs --check && eslint .",
     "docs:shortcuts": "node scripts/generate-shortcuts-doc.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -34,7 +34,8 @@
     "ui:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.screenshots.config.ts",
     "verify": "node scripts/verify.cjs",
     "preview": "electron-vite preview",
-    "icons": "node scripts/generate-icons.cjs"
+    "icons": "node scripts/generate-icons.cjs",
+    "notices": "node scripts/generate-third-party-notices.cjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -100,7 +101,8 @@
       "uninstallerIcon": "build/icons/icon.ico",
       "installerHeaderIcon": "build/icons/icon.ico",
       "include": "build/installer.nsh",
-      "artifactName": "Nexus-Dashboard-Setup-${version}.${ext}"
+      "artifactName": "Nexus-Dashboard-Setup-${version}.${ext}",
+      "license": "LICENSE"
     },
     "portable": {
       "artifactName": "Nexus-Dashboard-${version}-${arch}-portable.${ext}"
@@ -124,6 +126,14 @@
           "*x*.png",
           "badge-*.png"
         ]
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
       }
     ],
     "protocols": [
@@ -175,8 +185,16 @@
     "type": "git",
     "url": "git+https://github.com/AntonyWiles/ostler.git"
   },
-  "keywords": [],
-  "license": "ISC",
+  "keywords": [
+    "project-management",
+    "kanban",
+    "electron",
+    "windows",
+    "local-first",
+    "ai-agents",
+    "desktop-app"
+  ],
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/AntonyWiles/ostler/issues"
