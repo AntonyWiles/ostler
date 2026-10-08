@@ -5,6 +5,7 @@ import { PlanningCard } from './PlanningCard'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { useConfirm } from '../../ui'
+import { useFeatures } from '../../navigation/features'
 
 function ColumnWipControl({
   status,
@@ -81,6 +82,7 @@ interface Swimlane {
  */
 export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
   const confirm = useConfirm()
+  const features = useFeatures()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkAction, setBulkAction] = useState('')
   const [bulkValue, setBulkValue] = useState('')
@@ -332,18 +334,18 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={ws.busy}
-                  title="Move every selected Backlog item to Ready. Auto-queue, or the Queue button, then orders them dependencies first."
+                  title="Move every selected Backlog task to Ready."
                   onClick={() => void promoteSelection()}
                 >
                   Move {promotableSelectionIds.length} to Ready
                 </button>
               )}
-              {queueableSelectionCount > 0 && (
+              {features.agents && queueableSelectionCount > 0 && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={ws.busy}
-                  title="Queue every selected Ready item, dependencies first. Work that is not runnable yet waits in the queue and starts on its own."
+                  title="Queue every selected Ready task for agents, dependencies first. A task that can't start yet waits in the queue and starts on its own."
                   onClick={() => void queueSelection()}
                 >
                   Queue {queueableSelectionCount} for agents

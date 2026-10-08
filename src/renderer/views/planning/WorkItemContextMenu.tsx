@@ -1,7 +1,9 @@
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Portal } from '../../ui'
+import { useFeatures } from '../../navigation/features'
 
 export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   if (!ws.workItemMenu) return null
   const item = ws.workItemsById.get(ws.workItemMenu.itemId)
   if (!item) return null
@@ -35,15 +37,17 @@ export function WorkItemContextMenu({ ws }: { ws: PlanningWorkspace }) {
         >
           Edit details
         </button>
-        <button
-          role="menuitem"
-          onClick={() => {
-            ws.setWorkItemMenu(null)
-            void ws.improveSpecificWorkItem(item)
-          }}
-        >
-          ✦ Edit with AI
-        </button>
+        {features.ai && (
+          <button
+            role="menuitem"
+            onClick={() => {
+              ws.setWorkItemMenu(null)
+              void ws.improveSpecificWorkItem(item)
+            }}
+          >
+            ✦ Edit with AI
+          </button>
+        )}
         <div className="nexus-planning-context-label">Move to</div>
         <div className="nexus-planning-context-grid">
           {COLUMNS.map((column) => (

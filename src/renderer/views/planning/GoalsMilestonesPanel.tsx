@@ -9,6 +9,7 @@ import type {
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { useConfirm, useToast } from '../../ui'
+import { useFeatures } from '../../navigation/features'
 
 /**
  * Inline editor shared by both lists. Goals and milestones each have a name
@@ -106,6 +107,7 @@ function splitBadgeLabel(job: TaskSplitJob): string {
 }
 
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   const confirm = useConfirm()
   const { toastUndo } = useToast()
   // One id at a time: editing two records at once has no meaning here, and a
@@ -217,14 +219,16 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                         {splitBadgeLabel(splitJobs.get(goal.id)!)}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm btn-ai"
-                      disabled={ws.busy}
-                      onClick={() => void ws.breakDownGoal(goal)}
-                    >
-                      {ws.isBusyOn(goal.id) ? 'Working…' : 'Break down with AI…'}
-                    </button>
+                    {features.ai && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm btn-ai"
+                        disabled={ws.busy}
+                        onClick={() => void ws.breakDownGoal(goal)}
+                      >
+                        {ws.isBusyOn(goal.id) ? 'Working…' : 'Break down with AI…'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"

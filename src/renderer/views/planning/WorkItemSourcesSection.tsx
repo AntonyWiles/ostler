@@ -6,6 +6,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
 import { KIND_LABEL } from '../project-detail/library/libraryUi'
 import { useWorkItemAttachments } from './useWorkItemAttachments'
+import { useFeatures } from '../../navigation/features'
 
 /**
  * The library items a work item was written from, each at the revision it was
@@ -19,6 +20,7 @@ export function WorkItemSourcesSection({
   ws: PlanningWorkspace
   workItem: PlanningWorkItem
 }) {
+  const features = useFeatures()
   const navigate = useNavigate()
   const [sources, setSources] = useState<WorkItemSource[]>([])
   const [library, setLibrary] = useState<LibraryItem[] | null>(null)
@@ -105,19 +107,21 @@ export function WorkItemSourcesSection({
               ? ` (r${changed[0].revisionAtLink} → r${changed[0].currentRevision})`
               : `: ${changed.length} sources`}
           </span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-ai"
-            disabled={ws.aiImproveBusy || aiSourceIds.length === 0}
-            title={
-              aiSourceIds.length === 0
-                ? 'None of these sources can be read by Nexus AI'
-                : 'Re-draft this task from the current version of its sources'
-            }
-            onClick={() => void ws.improveWorkItem(aiSourceIds)}
-          >
-            {ws.aiImproveBusy ? 'Re-drafting…' : 'Re-draft with AI'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-ai"
+              disabled={ws.aiImproveBusy || aiSourceIds.length === 0}
+              title={
+                aiSourceIds.length === 0
+                  ? 'None of these sources can be read by Nexus AI'
+                  : 'Re-draft this task from the current version of its sources'
+              }
+              onClick={() => void ws.improveWorkItem(aiSourceIds)}
+            >
+              {ws.aiImproveBusy ? 'Re-drafting…' : 'Re-draft with AI'}
+            </button>
+          )}
         </div>
       )}
       <div className="nexus-planning-linked-decisions-list">

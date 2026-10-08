@@ -7,6 +7,7 @@ import type {
 } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { buildReadinessReport } from '@shared/planning-readiness'
+import { useFeatures } from '../../navigation/features'
 
 /**
  * The one thing to do next on a milestone. Green metrics and a row of passing
@@ -134,6 +135,7 @@ function nextStepFor(
 }
 
 export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   // Cached advisories, keyed by milestone. Reviewing costs a model call, so
   // the last verdict is read back from disk and only refreshed on request.
   const [advisories, setAdvisories] = useState<Record<string, AIMilestoneAdvisory | null>>({})
@@ -344,69 +346,72 @@ export function MilestonesPortfolio({ ws }: { ws: PlanningWorkspace }) {
                   </button>
                 )}
               </div>
-              <div className="nexus-planning-milestone-advisory" aria-label="AI review">
-                <header>
-                  <span className="nexus-planning-milestone-next-kicker">AI REVIEW</span>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm btn-ai"
-                    disabled={reviewingId !== null}
-                    onClick={() => void reviewMilestone(milestone)}
-                  >
-                    {reviewingId === milestone.id
-                      ? 'Reviewing…'
-                      : advisory
-                        ? 'Review again'
-                        : 'Ask AI to review…'}
-                  </button>
-                </header>
-                {!advisory && (
-                  <p className="nexus-planning-milestone-advisory-empty">
-                    Not reviewed yet. The AI reads only this milestone and its linked items, and
-                    suggests nothing it cannot point at.
-                  </p>
-                )}
-                {advisory && (
-                  <>
-                    <div className="nexus-planning-milestone-advisory-head">
-                      <span
-                        className={`nexus-planning-milestone-risk nexus-planning-milestone-risk--${advisory.health === 'on-track' ? 'healthy' : 'risk'}`}
-                      >
-                        {advisory.health}
-                      </span>
-                      <strong>{advisory.headline}</strong>
-                    </div>
-                    <p>{advisory.summary}</p>
-                    {advisory.recommendations.map((recommendation) => (
-                      <div
-                        className="nexus-planning-milestone-advisory-item"
-                        key={recommendation.title}
-                      >
-                        <strong>{recommendation.title}</strong>
-                        <p>{recommendation.rationale}</p>
+              {features.ai && (
+                <div className="nexus-planning-milestone-advisory" aria-label="AI review">
+                  <header>
+                    <span className="nexus-planning-milestone-next-kicker">AI REVIEW</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm btn-ai"
+                      disabled={reviewingId !== null}
+                      onClick={() => void reviewMilestone(milestone)}
+                    >
+                      {reviewingId === milestone.id
+                        ? 'Reviewing…'
+                        : advisory
+                          ? 'Review again'
+                          : 'Ask AI to review…'}
+                    </button>
+                  </header>
+                  {!advisory && (
+                    <p className="nexus-planning-milestone-advisory-empty">
+                      Not reviewed yet. The AI reads only this milestone and its linked items, and
+                      suggests nothing it cannot point at.
+                    </p>
+                  )}
+                  {advisory && (
+                    <>
+                      <div className="nexus-planning-milestone-advisory-head">
+                        <span
+                          className={`nexus-planning-milestone-risk nexus-planning-milestone-risk--${advisory.health === 'on-track' ? 'healthy' : 'risk'}`}
+                        >
+                          {advisory.health}
+                        </span>
+                        <strong>{advisory.headline}</strong>
                       </div>
-                    ))}
-                    {advisory.risks.length > 0 && (
-                      <ul className="nexus-planning-milestone-advisory-risks">
-                        {advisory.risks.map((risk) => (
-                          <li key={risk}>{risk}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {advisory.warnings.length > 0 && (
-                      <ul className="nexus-planning-milestone-advisory-risks">
-                        {advisory.warnings.map((warning) => (
-                          <li key={warning}>{warning}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <footer>
-                      {advisoryStale ? 'Work has changed since this review · ' : ''}
-                      Reviewed {new Date(advisory.generatedAt).toLocaleString()} · {advisory.model}
-                    </footer>
-                  </>
-                )}
-              </div>
+                      <p>{advisory.summary}</p>
+                      {advisory.recommendations.map((recommendation) => (
+                        <div
+                          className="nexus-planning-milestone-advisory-item"
+                          key={recommendation.title}
+                        >
+                          <strong>{recommendation.title}</strong>
+                          <p>{recommendation.rationale}</p>
+                        </div>
+                      ))}
+                      {advisory.risks.length > 0 && (
+                        <ul className="nexus-planning-milestone-advisory-risks">
+                          {advisory.risks.map((risk) => (
+                            <li key={risk}>{risk}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {advisory.warnings.length > 0 && (
+                        <ul className="nexus-planning-milestone-advisory-risks">
+                          {advisory.warnings.map((warning) => (
+                            <li key={warning}>{warning}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <footer>
+                        {advisoryStale ? 'Work has changed since this review · ' : ''}
+                        Reviewed {new Date(advisory.generatedAt).toLocaleString()} ·{' '}
+                        {advisory.model}
+                      </footer>
+                    </>
+                  )}
+                </div>
+              )}
               <div className="nexus-planning-milestone-readiness" aria-label="Release readiness">
                 <strong>Release readiness</strong>
                 {readiness.checks.map((check) => (

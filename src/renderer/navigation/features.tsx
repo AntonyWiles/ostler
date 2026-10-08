@@ -49,6 +49,19 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
   return <FeaturesContext.Provider value={features}>{children}</FeaturesContext.Provider>
 }
 
+/** Fixed switches, for a component rendered on its own (tests, the component gallery). */
+export function StaticFeaturesProvider({
+  value,
+  children
+}: {
+  value: Pick<Features, 'agents' | 'ai'>
+  children: ReactNode
+}) {
+  return (
+    <FeaturesContext.Provider value={{ ...value, loaded: true }}>{children}</FeaturesContext.Provider>
+  )
+}
+
 /** The app's feature switches. */
 export function useFeatures(): Features {
   return useContext(FeaturesContext)

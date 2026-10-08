@@ -15,6 +15,7 @@ import { useConfirm } from '../../ui'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
+import { useFeatures } from '../../navigation/features'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -188,6 +189,7 @@ const VERIFICATION_LABELS: Record<string, string> = {
 }
 
 function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   const item = ws.selectedWorkItem
   const [busy, setBusy] = useState(false)
   const [finding, setFinding] = useState<TaskStatusReviewItem | null>(null)
@@ -239,15 +241,17 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
           </span>
         </div>
         <div className="nexus-planning-verification-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-ai"
-            title="Draft clearer scope and observable acceptance criteria"
-            disabled={ws.aiImproveBusy}
-            onClick={() => void ws.improveWorkItem()}
-          >
-            {ws.aiImproveBusy ? 'Improving…' : 'Improve scope'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-ai"
+              title="Draft a clearer scope and a checklist you can check off"
+              disabled={ws.aiImproveBusy}
+              onClick={() => void ws.improveWorkItem()}
+            >
+              {ws.aiImproveBusy ? 'Improving…' : 'Improve scope'}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -255,14 +259,16 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
           >
             Review history…
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={busy}
-            onClick={() => void runReview()}
-          >
-            {busy ? 'Reviewing…' : 'Review with AI'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-ai"
+              disabled={busy}
+              onClick={() => void runReview()}
+            >
+              {busy ? 'Reviewing…' : 'Review with AI'}
+            </button>
+          )}
         </div>
       </header>
 
@@ -327,6 +333,8 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
 }
 
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
+  // Agent and AI controls appear only while their feature is on (D10, D11).
+  const features = useFeatures()
   const [reportOpen, setReportOpen] = useState(false)
   const [commitMessage, setCommitMessage] = useState<string | null>(null)
   // Discard is destructive and irreversible, so it asks first.
@@ -364,7 +372,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         <header>
           <div className="nexus-planning-drawer-heading">
             <span className="nexus-planning-eyebrow">
-              {selectedWorkItem.taskCode ? selectedWorkItem.taskCode : 'WORK ITEM'}
+              {selectedWorkItem.taskCode ? selectedWorkItem.taskCode : 'TASK'}
             </span>
             <h2 id="planning-work-item-title" title={selectedWorkItem.title}>
               {selectedWorkItem.title}
@@ -381,7 +389,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                 {ws.error}
               </div>
             )}
-            {ws.selectedHarnessTask?.report && (
+            {features.agents && ws.selectedHarnessTask?.report && (
               <div className="nexus-planning-agent-handoff">
                 <div>
                   <strong>Agent report</strong>
@@ -398,7 +406,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             )}
             <VerificationSection ws={ws} />
             <SubtasksSection ws={ws} />
-            {selectedWorkItem.linkedHarnessTaskId &&
+            {features.agents &&
+              selectedWorkItem.linkedHarnessTaskId &&
               ws.harnessState?.taskQueue.some(
                 (task) =>
                   task.id === selectedWorkItem.linkedHarnessTaskId &&
@@ -408,10 +417,10 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               ) && (
                 <div className="nexus-planning-agent-handoff">
                   <div>
-                    <strong>External agent handoff</strong>
+                    <strong>Hand to a connected agent</strong>
                     <span>
-                      Copies the saved task scope, harness URL, and token as one paste-ready
-                      instruction.
+                      Copies the task and the connection details as one instruction to paste into
+                      your agent.
                     </span>
                   </div>
                   <button
@@ -423,7 +432,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   </button>
                 </div>
               )}
-            {selectedHarnessSession?.workspace && (
+            {features.agents && selectedHarnessSession?.workspace && (
               <section
                 className="nexus-planning-git-review"
                 aria-label="Git changes and merge options"
@@ -847,14 +856,16 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   <p>Architectural and project decisions related to this work item.</p>
                 </div>
                 <div className="nexus-planning-linked-decisions-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm btn-ai"
-                    disabled={ws.busy}
-                    onClick={() => void ws.draftAIDecision(selectedWorkItem.id)}
-                  >
-                    Draft with AI…
-                  </button>
+                  {features.ai && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-ai"
+                      disabled={ws.busy}
+                      onClick={() => void ws.draftAIDecision(selectedWorkItem.id)}
+                    >
+                      Draft with AI…
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"

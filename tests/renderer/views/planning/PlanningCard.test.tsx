@@ -5,6 +5,12 @@ import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { HarnessSession, PlanningWorkItem } from '@shared/nexus-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
+import { StaticFeaturesProvider } from '@renderer/navigation/features'
+import type { ReactElement } from 'react'
+
+const withAgents = (ui: ReactElement, ai = true) => (
+  <StaticFeaturesProvider value={{ agents: true, ai }}>{ui}</StaticFeaturesProvider>
+)
 
 function workItem(overrides: Partial<PlanningWorkItem> = {}): PlanningWorkItem {
   return {
@@ -115,10 +121,12 @@ describe('PlanningCard live agent', () => {
   it('opens the transcript for the agent working this card', () => {
     const setTranscriptSessionId = vi.fn()
     render(
-      <PlanningCard
-        item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
-        ws={workspace({ sessionForWorkItem: () => agent(), setTranscriptSessionId })}
-      />
+      withAgents(
+        <PlanningCard
+          item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
+          ws={workspace({ sessionForWorkItem: () => agent(), setTranscriptSessionId })}
+        />
+      )
     )
 
     fireEvent.click(screen.getByRole('button', { name: /Agent working/ }))
@@ -128,13 +136,35 @@ describe('PlanningCard live agent', () => {
 
   it('says the agent is waiting when it has asked a question', () => {
     render(
-      <PlanningCard
-        item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
-        ws={workspace({ sessionForWorkItem: () => agent({ blocked: true }) })}
-      />
+      withAgents(
+        <PlanningCard
+          item={workItem({ status: 'active', linkedHarnessTaskId: 'task-1' })}
+          ws={workspace({ sessionForWorkItem: () => agent({ blocked: true }) })}
+        />
+      )
     )
 
     expect(screen.getByRole('button', { name: /Agent waiting on you/ })).toBeTruthy()
+  })
+
+  it('shows no agent controls or AI action while agents are off and AI is not set up', () => {
+    render(
+      <PlanningCard
+        item={workItem({ status: 'ready' })}
+        ws={workspace({ sessionForWorkItem: () => agent() })}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: /Agent working/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Queue for agent' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /with AI/ })).toBeNull()
+  })
+
+  it('offers Queue for agent and Edit with AI when both are on', () => {
+    render(withAgents(<PlanningCard item={workItem({ status: 'ready' })} ws={workspace()} />))
+
+    expect(screen.getByRole('button', { name: 'Queue for agent' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /with AI/ })).toBeTruthy()
   })
 
   it('shows no watch control when no agent is on the item', () => {

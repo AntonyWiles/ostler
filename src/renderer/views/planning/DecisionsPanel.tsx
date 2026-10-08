@@ -1,7 +1,9 @@
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useFeatures } from '../../navigation/features'
 
 export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   return (
     <section className="nexus-planning-decisions" aria-label="Decision log">
       <header className="nexus-planning-decisions-header">
@@ -14,14 +16,16 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
           </p>
         </div>
         <div className="nexus-planning-decisions-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-ai"
-            disabled={ws.busy}
-            onClick={() => void ws.draftAIDecision()}
-          >
-            {ws.busy ? 'Working…' : 'Draft with AI…'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-ai"
+              disabled={ws.busy}
+              onClick={() => void ws.draftAIDecision()}
+            >
+              {ws.busy ? 'Working…' : 'Draft with AI…'}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-primary"
@@ -134,14 +138,16 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
               project notes and recent activity.
             </p>
             <div className="nexus-planning-decisions-empty-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-ai"
-                disabled={ws.busy}
-                onClick={() => void ws.draftAIDecision()}
-              >
-                Draft decision from notes with AI…
-              </button>
+              {features.ai && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-ai"
+                  disabled={ws.busy}
+                  onClick={() => void ws.draftAIDecision()}
+                >
+                  Draft decision from notes with AI…
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"

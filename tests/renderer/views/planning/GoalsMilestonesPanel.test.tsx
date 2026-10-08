@@ -5,6 +5,7 @@ import { GoalsMilestonesPanel } from '@renderer/views/planning/GoalsMilestonesPa
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { PlanningGoal, PlanningMilestone } from '@shared/nexus-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
+import { StaticFeaturesProvider } from '@renderer/navigation/features'
 
 describe('GoalsMilestonesPanel', async () => {
   // The real workspace, loaded with these goals and milestones through the API.
@@ -52,7 +53,11 @@ describe('GoalsMilestonesPanel', async () => {
       { breakDownGoal, setGoalStatus, setCreateMode }
     )
 
-    render(<GoalsMilestonesPanel ws={ws} />)
+    render(
+      <StaticFeaturesProvider value={{ agents: false, ai: true }}>
+        <GoalsMilestonesPanel ws={ws} />
+      </StaticFeaturesProvider>
+    )
 
     expect(screen.getByText('Launch v1')).toBeInTheDocument()
     expect(screen.getByText('Ship initial release to users')).toBeInTheDocument()
