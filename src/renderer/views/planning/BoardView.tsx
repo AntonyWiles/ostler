@@ -4,7 +4,8 @@ import { dropIndex } from '@shared/planning/board'
 import { taskStatusLabel } from '@shared/task-labels'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { PlanningCard } from './PlanningCard'
-import { BoardBulkBar, BoardFilterBar } from './BoardToolbar'
+import { BoardFilterBar } from './BoardToolbar'
+import { TaskBulkBar } from './TaskBulkBar'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
 import { Badge, Button, Dialog, IconButton, NumberField, StatusBadge } from '../../ui'
 import { ChevronDown, ChevronRight, ListChecks, Plus } from '../../ui/icons'
@@ -335,7 +336,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   return (
     <div className="board">
       {selecting ? (
-        <BoardBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
+        <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
       ) : (
         <BoardFilterBar ws={ws} end={toolbarEnd} />
       )}

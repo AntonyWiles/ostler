@@ -1396,3 +1396,84 @@ test('comments on a task, changes its priority, and sees both in its activity', 
   await activity.getByRole('radio', { name: 'Comments' }).click()
   await expect(activity.locator('.activity-row')).toHaveCount(1)
 })
+
+test('groups the List by status, changes a due date in place, and assigns two tasks at once', async () => {
+  await launchApp({
+    id: 'list-project',
+    name: 'Listing',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'harness-token',
+    estimateUnit: 'points'
+  })
+  const ada = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    for (const [title, status] of [
+      ['Book the venue', 'ready'],
+      ['Send the invitations', 'ready'],
+      ['Plan the menu', 'backlog']
+    ] as const) {
+      const created = await api.createPlanningWorkItem('list-project', { title, status })
+      if (!created.ok) throw new Error(created.error)
+    }
+    const person = await api.createPerson({ name: 'Ada Lovelace' })
+    if (!person.ok) throw new Error(person.error)
+    return person.value
+  })
+
+  await window.getByRole('link', { name: 'Listing' }).first().click()
+  await window.getByRole('tab', { name: 'List' }).click()
+  const grid = window.getByRole('grid', { name: 'Tasks' })
+  await expect(grid).toBeVisible()
+
+  // Group by status.
+  await window.getByRole('button', { name: 'View options' }).click()
+  await window
+    .getByRole('dialog', { name: 'View options' })
+    .getByLabel('Group by')
+    .selectOption('status')
+  await window.keyboard.press('Escape')
+  const groupRows = grid.locator('[role="row"][aria-expanded]')
+  await expect(groupRows.filter({ hasText: 'Ready' })).toContainText('2')
+  await expect(groupRows.filter({ hasText: 'Backlog' })).toContainText('1')
+
+  // The due date, in place: focus the cell, Enter, pick, save.
+  const venue = grid.getByRole('row', { name: /Book the venue/ })
+  const dueCell = venue.locator('[data-column="due"]')
+  await dueCell.click()
+  await dueCell.press('Enter')
+  const editor = window.getByRole('dialog', { name: 'Due date' })
+  await editor.getByLabel('Due date').fill('2030-01-15')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor).toBeHidden()
+  await expect(dueCell).toHaveText(/15 Jan 2030|Jan 15, 2030/)
+
+  // Two tasks, one bulk change.
+  await grid.getByRole('checkbox', { name: 'Select Book the venue' }).click()
+  await grid.getByRole('checkbox', { name: 'Select Send the invitations' }).click()
+  const bar = window.getByRole('toolbar', { name: 'Bulk actions' })
+  await expect(bar.getByText('2 selected')).toBeVisible()
+  await bar.getByLabel('Assign to').selectOption(ada.id)
+  await expect(bar).toBeHidden()
+
+  const saved = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('list-project')
+    return items.ok
+      ? Object.fromEntries(
+          items.value.map((item) => [item.title, [item.assigneeId, item.targetDate]])
+        )
+      : null
+  })
+  expect(saved).toEqual({
+    'Book the venue': [ada.id, '2030-01-15'],
+    'Send the invitations': [ada.id, null],
+    'Plan the menu': [null, null]
+  })
+})
