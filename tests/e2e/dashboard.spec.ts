@@ -1525,3 +1525,47 @@ test('drags a task to the next day on the Calendar and the drawer shows its new 
   const drawer = window.locator('.task-drawer')
   await expect(drawer.getByLabel('Due date')).toHaveValue(next)
 })
+
+test("extends a bar's due date on the Timeline by keyboard and the drawer agrees", async () => {
+  await launchApp({
+    id: 'timeline-project',
+    name: 'Stage build',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'harness-token',
+    estimateUnit: 'points'
+  })
+  const { later } = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const now = new Date()
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const created = await api.createPlanningWorkItem('timeline-project', {
+      title: 'Build the stage',
+      status: 'ready',
+      startDate: `${month}-10`,
+      targetDate: `${month}-12`
+    })
+    if (!created.ok) throw new Error(created.error)
+    return { later: `${month}-13` }
+  })
+
+  await window.getByRole('link', { name: 'Stage build' }).first().click()
+  await window.getByRole('tab', { name: 'Timeline' }).click()
+  const timeline = window.getByRole('group', { name: 'Timeline' })
+  await expect(timeline).toBeVisible()
+  const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
+  await bar.focus()
+  await window.keyboard.press('Alt+Shift+ArrowRight')
+  await expect(window.getByText(/"Build the stage" is now due/)).toBeVisible()
+  await expect(bar).toBeFocused()
+
+  await window.keyboard.press('Enter')
+  const drawer = window.locator('.task-drawer')
+  await expect(drawer.getByLabel('Due date')).toHaveValue(later)
+})
