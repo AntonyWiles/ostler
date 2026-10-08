@@ -37,7 +37,7 @@ desktop.ini
 release/
 
 # Imported source awaiting manual removal; the integrated harness lives in tools/.
-inbox/
+/inbox/
 
 # Developer-only debug logs (e.g. full AI call prompt/response traces). Never
 # shipped, never read by app code -- just local diagnostics.
