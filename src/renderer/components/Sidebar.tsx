@@ -9,6 +9,7 @@ import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navig
 import { homePath, inboxPath, parseAppPath, projectPath, settingsPath } from '../navigation/paths'
 import { shortcut } from '../navigation/shortcuts'
 import { useAgentActivity } from '../shell/AgentActivity'
+import { useHomeFeed } from '../hooks/useHomeFeed'
 import { useProjectActions } from './ProjectActions'
 import { dropProject, moveProject } from './sidebar-order'
 import { ContextMenu, IconButton, Kbd, Tooltip, VisuallyHidden, useToast } from '../ui'
@@ -47,6 +48,8 @@ export function Sidebar({
   const features = useFeatures()
   const activity = useAgentActivity()
   const views = globalViews(viewContext(features))
+  const inbox = useHomeFeed(() => window.nexusAPI.getInbox())
+  const unread = inbox.value?.unreadCount ?? 0
   const here = parseAppPath(location.pathname)
   const currentProjectId = here && 'projectId' in here ? here.projectId : null
 
@@ -70,8 +73,14 @@ export function Sidebar({
       icon={view.icon}
       active={isActive(view.id)}
       collapsed={collapsed}
-      count={view.id === 'agents' && activity.running > 0 ? activity.running : undefined}
-      countLabel={`${activity.running} running`}
+      count={
+        view.id === 'agents' && activity.running > 0
+          ? activity.running
+          : view.id === 'inbox' && unread > 0
+            ? unread
+            : undefined
+      }
+      countLabel={view.id === 'inbox' ? `${unread} unread` : `${activity.running} running`}
     />
   )
 

@@ -51,7 +51,8 @@ export class ReminderService {
     this.now = deps.now ?? Date.now
     this.timeZone =
       deps.timeZone ??
-      (() => `${Intl.DateTimeFormat().resolvedOptions().timeZone}|${new Date().getTimezoneOffset()}`)
+      (() =>
+        `${Intl.DateTimeFormat().resolvedOptions().timeZone}|${new Date().getTimezoneOffset()}`)
   }
 
   start(): void {
@@ -150,7 +151,9 @@ export class ReminderService {
       `${plural(due.length, 'reminder')} while ${BRAND.name} was closed`,
       task ? task.title : 'Open the Inbox to see them.',
       task ? first.projectId : null,
-      task ? { kind: 'task', projectId: first.projectId, taskId: first.workItemId } : { kind: 'inbox' }
+      task
+        ? { kind: 'task', projectId: first.projectId, taskId: first.workItemId }
+        : { kind: 'inbox' }
     )
     this.deps.onDelivered()
     return due.length

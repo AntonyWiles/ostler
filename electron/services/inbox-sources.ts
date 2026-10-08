@@ -14,11 +14,7 @@ function placeholders(values: unknown[]): string {
 }
 
 /** "Due today · Website", "Due tomorrow · Website", "Reminder · Website". */
-export function reminderText(
-  dueDate: string | null,
-  firedAt: number,
-  projectName: string
-): string {
+export function reminderText(dueDate: string | null, firedAt: number, projectName: string): string {
   const day = toIsoDate(new Date(firedAt))
   if (dueDate === day) return `Due today · ${projectName}`
   if (dueDate === shiftIsoDate(day, 1)) return `Due tomorrow · ${projectName}`
@@ -51,17 +47,15 @@ export function reminderSource(
       title: string
       target_date: string | null
     }[]
-    return rows.map(
-      (row): InboxItem => ({
-        key: `reminder:${row.id}`,
-        kind: 'reminder',
-        title: row.title,
-        body: reminderText(row.target_date, row.delivered_at, names.get(row.project_id) ?? ''),
-        projectId: row.project_id,
-        taskId: row.work_item_id,
-        createdAt: row.delivered_at
-      })
-    )
+    return rows.map((row): InboxItem => ({
+      key: `reminder:${row.id}`,
+      kind: 'reminder',
+      title: row.title,
+      body: reminderText(row.target_date, row.delivered_at, names.get(row.project_id) ?? ''),
+      projectId: row.project_id,
+      taskId: row.work_item_id,
+      createdAt: row.delivered_at
+    }))
   }
 }
 
@@ -89,17 +83,15 @@ export function blockerSource(
       project_id: string
       title: string
     }[]
-    return rows.map(
-      (row): InboxItem => ({
-        key: `blocker:${row.id}`,
-        kind: 'blocker',
-        title: row.title,
-        body: row.description,
-        projectId: row.project_id,
-        taskId: row.work_item_id,
-        createdAt: row.reported_at
-      })
-    )
+    return rows.map((row): InboxItem => ({
+      key: `blocker:${row.id}`,
+      kind: 'blocker',
+      title: row.title,
+      body: row.description,
+      projectId: row.project_id,
+      taskId: row.work_item_id,
+      createdAt: row.reported_at
+    }))
   }
 }
 

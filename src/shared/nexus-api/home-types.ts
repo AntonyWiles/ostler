@@ -15,6 +15,8 @@ export interface HomeTask {
   /** The due date, `YYYY-MM-DD`. */
   targetDate: string | null
   assigneeId: string | null
+  /** Queued for an agent: its status follows the agent run. */
+  linked: boolean
   /** Why it is in Today. Absent in Upcoming. */
   reason?: 'overdue' | 'today' | 'in-progress'
 }
@@ -118,5 +120,4 @@ export type DueReminderMode = (typeof DUE_REMINDER_MODES)[number]
  * builds the path itself (`navigation/paths.ts`).
  */
 export type NavigateRequest =
-  | { kind: 'task'; projectId: string; taskId: string }
-  | { kind: 'inbox' }
+  { kind: 'task'; projectId: string; taskId: string } | { kind: 'inbox' }

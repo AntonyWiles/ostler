@@ -304,7 +304,10 @@ describe('config migrations', () => {
     it('gives every config due-date reminders at 09:00, quiet hours off and every source on', () => {
       fs.writeFileSync(
         configPath,
-        JSON.stringify({ configVersion: 6, notifications: { enabled: false, onBuildFailure: false } })
+        JSON.stringify({
+          configVersion: 6,
+          notifications: { enabled: false, onBuildFailure: false }
+        })
       )
 
       const store = new ConfigStore(configPath)

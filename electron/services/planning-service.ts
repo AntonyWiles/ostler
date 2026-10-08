@@ -44,7 +44,13 @@ import type {
   PlanningReminder
 } from '@shared/nexus-api'
 import { DEFAULT_CONFIG, MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
-import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
+import {
+  compareIsoDates,
+  isIsoDate,
+  isoDaysBetween,
+  shiftIsoDate,
+  todayIsoDate
+} from '@shared/dates'
 import {
   advanceRecurrence,
   nextOccurrenceDate,
@@ -1740,7 +1746,13 @@ export class PlanningService {
          ON CONFLICT(work_item_id) DO UPDATE SET
            rule = excluded.rule, ends_on = excluded.ends_on, remaining = excluded.remaining`
       )
-      .run(item.id, item.projectId, JSON.stringify(settings.rule), settings.endsOn, settings.remaining)
+      .run(
+        item.id,
+        item.projectId,
+        JSON.stringify(settings.rule),
+        settings.endsOn,
+        settings.remaining
+      )
   }
 
   private toRecurrence(row: RecurrenceRow): PlanningRecurrence {

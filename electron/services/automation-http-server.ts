@@ -1368,7 +1368,11 @@ export class AutomationHttpServer {
       value = { id: extra, deleted: true }
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     if (mutated) {
-      this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} work item ${action}`)
+      this.recordMutation(
+        project,
+        `/${parts.slice(2).join('/')}`,
+        `${req.method} work item ${action}`
+      )
       this.onPlanningChange?.(project)
     }
     return respondJson(res, 200, { ok: true, value })

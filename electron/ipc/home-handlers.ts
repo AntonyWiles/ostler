@@ -1,9 +1,5 @@
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import type {
-  InboxSnooze,
-  PlanningRecurrenceInput,
-  WatchedProject
-} from '@shared/nexus-api'
+import type { InboxSnooze, PlanningRecurrenceInput, WatchedProject } from '@shared/nexus-api'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { localInstant } from '@shared/reminder-settings'
 import type { HomeService } from '../services/home-service'
@@ -74,21 +70,18 @@ export function registerHomeHandlers({
   handleIpc(IPC_CHANNELS.MARK_ALL_INBOX_READ, async () =>
     inboxChange(() => inboxService.markAllRead())
   )
-  handleIpc(
-    IPC_CHANNELS.SNOOZE_INBOX_REMINDER,
-    async (_event, key: string, until: InboxSnooze) => {
-      if (!SNOOZES.includes(until)) throw new Error('Snooze for an hour or until tomorrow')
-      const match = typeof key === 'string' ? /^reminder:(.+)$/.exec(key) : null
-      const reminder = match ? planningService.reminders.get(match[1]) : null
-      if (!reminder) throw new Error('Only a reminder can be snoozed')
-      getProject(reminder.projectId)
-      return inboxChange(() => {
-        planningService.reminders.reschedule(reminder.id, snoozeUntil(until, new Date()))
-        // It comes back as a new, unread item.
-        inboxService.forget(key)
-      })
-    }
-  )
+  handleIpc(IPC_CHANNELS.SNOOZE_INBOX_REMINDER, async (_event, key: string, until: InboxSnooze) => {
+    if (!SNOOZES.includes(until)) throw new Error('Snooze for an hour or until tomorrow')
+    const match = typeof key === 'string' ? /^reminder:(.+)$/.exec(key) : null
+    const reminder = match ? planningService.reminders.get(match[1]) : null
+    if (!reminder) throw new Error('Only a reminder can be snoozed')
+    getProject(reminder.projectId)
+    return inboxChange(() => {
+      planningService.reminders.reschedule(reminder.id, snoozeUntil(until, new Date()))
+      // It comes back as a new, unread item.
+      inboxService.forget(key)
+    })
+  })
 
   handleIpc(IPC_CHANNELS.GET_PLANNING_RECURRENCE, async (_event, workItemId: string) =>
     planningService.getRecurrence(task(workItemId).id)

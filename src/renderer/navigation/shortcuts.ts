@@ -27,13 +27,23 @@ export const SHORTCUTS = [
     allowInText: true,
     allowInDialog: true
   },
-  { id: 'new-task', keys: 'Ctrl+N', label: 'New task', allowInText: true },
-  { id: 'quick-add', keys: 'Ctrl+Shift+N', label: 'Quick add from anywhere', since: 'P5.6' },
+  {
+    id: 'new-task',
+    keys: 'Ctrl+N',
+    label: 'Quick add, in the current project if there is one',
+    allowInText: true
+  },
+  {
+    id: 'quick-add',
+    keys: 'Ctrl+Shift+N',
+    label: 'Quick add from anywhere',
+    allowInText: true
+  },
   { id: 'settings', keys: 'Ctrl+,', label: 'Settings', allowInText: true },
   { id: 'sidebar', keys: 'Ctrl+B', label: 'Collapse or expand the sidebar' },
   { id: 'project-view', keys: 'Ctrl+1–9', label: 'Project views, in order' },
   { id: 'go-home', keys: 'G then H', label: 'Go to Home' },
-  { id: 'go-inbox', keys: 'G then I', label: 'Go to Inbox', since: 'P5.6' },
+  { id: 'go-inbox', keys: 'G then I', label: 'Go to Inbox' },
   { id: 'focus-search', keys: '/', label: "Focus the view's search or filter" },
   { id: 'shortcut-help', keys: '?', label: 'Shortcut overlay', since: 'P8.2' },
   { id: 'next-task', keys: 'J', label: 'Move between tasks' },

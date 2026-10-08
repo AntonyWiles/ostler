@@ -277,7 +277,11 @@ export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddR
   let projectId: string | null = null
   let dueDate: string | null = null
 
-  const take = (from: number, length: number, token: Omit<QuickAddToken, 'text' | 'start' | 'end'>) => {
+  const take = (
+    from: number,
+    length: number,
+    token: Omit<QuickAddToken, 'text' | 'start' | 'end'>
+  ) => {
     const start = list[from].start
     const end = list[from + length - 1].end
     for (let index = from; index < from + length; index += 1) used.add(index)
@@ -300,7 +304,8 @@ export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddR
       continue
     }
     if (sigil === '@' && rest) {
-      const person: QuickAddPerson | null = assigneeId === null ? findPerson(rest, context.people) : null
+      const person: QuickAddPerson | null =
+        assigneeId === null ? findPerson(rest, context.people) : null
       if (person) {
         assigneeId = person.id
         take(index, 1, { kind: 'person', value: person.id, display: person.name })
@@ -308,7 +313,8 @@ export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddR
       continue
     }
     if (sigil === '+' && rest) {
-      const project: QuickAddProject | null = projectId === null ? findProject(rest, context.projects) : null
+      const project: QuickAddProject | null =
+        projectId === null ? findProject(rest, context.projects) : null
       if (project) {
         projectId = project.id
         take(index, 1, { kind: 'project', value: project.id, display: project.name })

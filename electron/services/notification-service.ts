@@ -80,7 +80,10 @@ export class NotificationService {
     const config = this.getConfig()
     const settings = config.notifications
     if (!settings.enabled) return false
-    if (projectId && !config.projects.some((project) => project.id === projectId && project.enabled))
+    if (
+      projectId &&
+      !config.projects.some((project) => project.id === projectId && project.enabled)
+    )
       return false
     if (inQuietHours(this.now(), settings)) return false
 

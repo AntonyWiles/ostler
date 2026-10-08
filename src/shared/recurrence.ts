@@ -55,7 +55,9 @@ export function normalizeRecurrence(value: unknown): RecurrenceSettings {
       input.remaining < 0 ||
       input.remaining > MAX_RECURRENCE_COUNT
     ) {
-      throw new Error(`The number of repeats must be a whole number from 0 to ${MAX_RECURRENCE_COUNT}`)
+      throw new Error(
+        `The number of repeats must be a whole number from 0 to ${MAX_RECURRENCE_COUNT}`
+      )
     }
     remaining = input.remaining
   }
@@ -218,7 +220,15 @@ function weekdayName(day: number, locale?: string): string {
 function ordinalDay(day: number): string {
   const tens = day % 100
   const suffix =
-    tens >= 11 && tens <= 13 ? 'th' : day % 10 === 1 ? 'st' : day % 10 === 2 ? 'nd' : day % 10 === 3 ? 'rd' : 'th'
+    tens >= 11 && tens <= 13
+      ? 'th'
+      : day % 10 === 1
+        ? 'st'
+        : day % 10 === 2
+          ? 'nd'
+          : day % 10 === 3
+            ? 'rd'
+            : 'th'
   return `${day}${suffix}`
 }
 
@@ -239,14 +249,14 @@ const SIMPLE: Record<RecurrenceUnit, string> = {
 /** "Weekly on Mon and Thu", "Every 2 weeks on Mon", "Monthly on the 31st", "Every 3 days". */
 export function describeRecurrence(rule: RecurrenceRule, locale?: string): string {
   const head =
-    rule.interval === 1
-      ? SIMPLE[rule.every]
-      : `Every ${rule.interval} ${UNIT_NAMES[rule.every][1]}`
+    rule.interval === 1 ? SIMPLE[rule.every] : `Every ${rule.interval} ${UNIT_NAMES[rule.every][1]}`
   if (rule.every === 'week' && rule.weekdays?.length) {
     if (rule.interval === 1 && rule.weekdays.join(',') === '1,2,3,4,5') return 'Every weekday'
     const names = rule.weekdays.map((day) => weekdayName(day, locale))
     const list =
-      names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+      names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
     return `${head} on ${list}`
   }
   if (rule.every === 'month' && rule.monthDay) return `${head} on the ${ordinalDay(rule.monthDay)}`

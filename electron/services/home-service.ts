@@ -35,6 +35,7 @@ interface HomeTaskRow {
   priority: PlanningPriority
   target_date: string | null
   assignee_id: string | null
+  linked_harness_task_id: string | null
 }
 
 const PRIORITY_ORDER: Record<PlanningPriority, number> = {
@@ -73,7 +74,8 @@ export class HomeService {
     const last = shiftIsoDate(today, UPCOMING_DAYS)
     const rows = this.deps.db
       .prepare(
-        `SELECT id, project_id, title, status, priority, target_date, assignee_id
+        `SELECT id, project_id, title, status, priority, target_date, assignee_id,
+                linked_harness_task_id
          FROM planning_work_items
          WHERE project_id IN (${projects.map(() => '?').join(', ')})
            AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'
@@ -175,6 +177,7 @@ function toHomeTask(row: HomeTaskRow, project: WatchedProject): HomeTask {
     status: row.status,
     priority: row.priority,
     targetDate: row.target_date,
-    assigneeId: row.assignee_id
+    assigneeId: row.assignee_id,
+    linked: row.linked_harness_task_id !== null
   }
 }

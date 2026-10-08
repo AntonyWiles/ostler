@@ -161,7 +161,10 @@ describe('parseQuickAdd', () => {
   })
 
   it('reads ISO dates', () => {
-    expect(parse('File 2027-01-15 taxes')).toMatchObject({ dueDate: '2027-01-15', title: 'File taxes' })
+    expect(parse('File 2027-01-15 taxes')).toMatchObject({
+      dueDate: '2027-01-15',
+      title: 'File taxes'
+    })
   })
 
   it('reads an ambiguous numeric date day-first in en-NZ', () => {
@@ -195,7 +198,10 @@ describe('parseQuickAdd', () => {
   })
 
   it('uses the first date and leaves a second in the title', () => {
-    expect(parse('Move today tomorrow')).toMatchObject({ dueDate: '2026-10-07', title: 'Move tomorrow' })
+    expect(parse('Move today tomorrow')).toMatchObject({
+      dueDate: '2026-10-07',
+      title: 'Move tomorrow'
+    })
   })
 
   it('matches dates as whole words', () => {

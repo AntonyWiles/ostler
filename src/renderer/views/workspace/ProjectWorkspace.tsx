@@ -9,6 +9,7 @@ import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
 import { useProjectActions } from '../../components/ProjectActions'
+import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Button, EmptyState, InlineAlert, Spinner, Tabs, type MenuEntry } from '../../ui'
 import { FolderKanban } from '../../ui/icons'
@@ -89,6 +90,7 @@ function Workspace({
   const ws = usePlanningWorkspace(projectId, navigate, { view, setView })
   const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
   const actions = useProjectActions()
+  const quickAdd = useQuickAdd()
 
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
@@ -160,7 +162,9 @@ function Workspace({
       const target = tabs[index]
       if (target) setView(target.id)
     },
-    'new-task': () => ws.openWorkItemCreate()
+    // Ctrl+N: quick add with this project chosen (P5.6). The header's
+    // New task button opens the full form.
+    'new-task': () => quickAdd.open({ projectId })
   })
 
   const moreItems: MenuEntry[] = [

@@ -1327,22 +1327,29 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       await call('POST', `/work-items/${id}/recurrence`, { rule: { every: 'hourly' } })
     ).toMatchObject({ status: 400 })
 
-    const reminder = await call<{ id: string; kind: string }>('POST', `/work-items/${id}/reminders`, {
-      remindAt: new Date(Date.now() + 86_400_000).toISOString()
-    })
+    const reminder = await call<{ id: string; kind: string }>(
+      'POST',
+      `/work-items/${id}/reminders`,
+      {
+        remindAt: new Date(Date.now() + 86_400_000).toISOString()
+      }
+    )
     expect(reminder.value.kind).toBe('custom')
-    const listed = await call<Array<{ id: string; kind: string }>>('GET', `/work-items/${id}/reminders`)
+    const listed = await call<Array<{ id: string; kind: string }>>(
+      'GET',
+      `/work-items/${id}/reminders`
+    )
     // The due-date reminder and the custom one.
     expect(listed.value.map((entry) => entry.kind).sort()).toEqual(['custom', 'due'])
     expect(
       await call('POST', `/work-items/${id}/reminders`, { remindAt: '2000-01-01T00:00:00Z' })
     ).toMatchObject({ status: 400, error: 'Choose a time in the future' })
     await call('DELETE', `/work-items/${id}/reminders/${reminder.value.id}`)
-    expect(
-      (await call<unknown[]>('GET', `/work-items/${id}/reminders`)).value
-    ).toHaveLength(1)
+    expect((await call<unknown[]>('GET', `/work-items/${id}/reminders`)).value).toHaveLength(1)
 
-    const done = await call<{ repeatedAs: string }>('PATCH', `/work-items/${id}`, { status: 'done' })
+    const done = await call<{ repeatedAs: string }>('PATCH', `/work-items/${id}`, {
+      status: 'done'
+    })
     expect(done.value.repeatedAs).toEqual(expect.any(String))
     const next = planning.getWorkItem(done.value.repeatedAs)
     expect(next).toMatchObject({ title: 'Water plants', targetDate: '2099-01-14' })

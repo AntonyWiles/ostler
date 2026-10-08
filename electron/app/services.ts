@@ -250,7 +250,9 @@ const attentionSeen = new Map<string, string>()
 function notifyHomeIfAttentionChanged(project: WatchedProject): void {
   const attention = agentAttention(project)
   const signature = attention
-    ? [...attention.questions.map((q) => q.id), '|', ...attention.reviews.map((r) => r.id)].join(',')
+    ? [...attention.questions.map((q) => q.id), '|', ...attention.reviews.map((r) => r.id)].join(
+        ','
+      )
     : ''
   if (attentionSeen.get(project.id) === signature) return
   attentionSeen.set(project.id, signature)

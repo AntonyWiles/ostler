@@ -9,6 +9,10 @@ import './icons.css'
  */
 export {
   ArrowDownToLine,
+  Bell,
+  CheckCheck,
+  Mail,
+  MailOpen,
   ArrowLeft,
   ArrowRight,
   ArrowUpToLine,

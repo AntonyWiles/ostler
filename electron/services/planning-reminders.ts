@@ -1,6 +1,11 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { NexusConfig, PlanningReminder, PlanningWorkItem, ReminderKind } from '@shared/nexus-api'
+import type {
+  NexusConfig,
+  PlanningReminder,
+  PlanningWorkItem,
+  ReminderKind
+} from '@shared/nexus-api'
 import { dueReminderInstants } from '@shared/reminder-settings'
 
 interface ReminderRow {

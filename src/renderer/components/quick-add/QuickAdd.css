@@ -1,0 +1,64 @@
+/* Quick add (P5.6). Tokens only. */
+
+.quick-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.quick-add__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.quick-add__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.quick-add__project {
+  flex: 0 1 12rem;
+  min-width: 8rem;
+}
+
+.quick-add__preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.quick-add__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-add__chip-kind {
+  color: var(--color-text-secondary);
+}
+
+.quick-add__unknown {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+@media (width < 1000px) {
+  .quick-add__row {
+    flex-wrap: wrap;
+  }
+
+  .quick-add__input {
+    flex-basis: 100%;
+  }
+
+  .quick-add__project {
+    flex: 1 1 auto;
+  }
+}

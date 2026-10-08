@@ -63,7 +63,11 @@ describe('reminders (P5.6)', () => {
   })
 
   it('fires a due reminder at the reminder time, as a notification that opens the task', () => {
-    const task = planning.createWorkItem('p1', { title: 'Pay invoice', targetDate: '2026-10-07' }, human)
+    const task = planning.createWorkItem(
+      'p1',
+      { title: 'Pay invoice', targetDate: '2026-10-07' },
+      human
+    )
     const reminders = service()
     reminders.start()
     expect(notify).not.toHaveBeenCalled()
@@ -85,7 +89,9 @@ describe('reminders (P5.6)', () => {
   it('reminds the day before, or both, by the setting', () => {
     settings.dueReminders = 'both'
     const task = planning.createWorkItem('p1', { title: 'Taxes', targetDate: '2026-10-09' }, human)
-    expect(planning.listReminders(task.id).map((r) => new Date(r.remindAt).getDate())).toEqual([8, 9])
+    expect(planning.listReminders(task.id).map((r) => new Date(r.remindAt).getDate())).toEqual([
+      8, 9
+    ])
     settings.dueReminders = 'off'
     planning.replanDueReminders()
     expect(planning.listReminders(task.id)).toEqual([])

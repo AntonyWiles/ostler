@@ -16,12 +16,12 @@ const repeat = (rule: RecurrenceSettings['rule'], extra: Partial<RecurrenceSetti
 
 describe('recurrence dates', () => {
   it('repeats daily and every N days', () => {
-    expect(nextOccurrenceDate(repeat({ every: 'day', interval: 1 }), '2026-10-07', '2026-10-07')).toBe(
-      '2026-10-08'
-    )
-    expect(nextOccurrenceDate(repeat({ every: 'day', interval: 3 }), '2026-10-07', '2026-10-07')).toBe(
-      '2026-10-10'
-    )
+    expect(
+      nextOccurrenceDate(repeat({ every: 'day', interval: 1 }), '2026-10-07', '2026-10-07')
+    ).toBe('2026-10-08')
+    expect(
+      nextOccurrenceDate(repeat({ every: 'day', interval: 3 }), '2026-10-07', '2026-10-07')
+    ).toBe('2026-10-10')
   })
 
   it('lands on the 30th for day 31 in a 30-day month, and back on the 31st after', () => {

@@ -21,9 +21,8 @@ const { PlanningService } = await import('../../electron/services/planning-servi
 const { PeopleService } = await import('../../electron/services/people-service')
 const { HomeService } = await import('../../electron/services/home-service')
 const { InboxService } = await import('../../electron/services/inbox-service')
-const { agentSources, blockerSource, reminderSource } = await import(
-  '../../electron/services/inbox-sources'
-)
+const { agentSources, blockerSource, reminderSource } =
+  await import('../../electron/services/inbox-sources')
 const { NotificationService } = await import('../../electron/services/notification-service')
 const { snoozeUntil } = await import('../../electron/ipc/home-handlers')
 const { createMigratedDatabase } = await import('../helpers/database')
@@ -106,16 +105,26 @@ describe('Home and the Inbox (P5.6)', () => {
     ])
 
     projects = [project('p1', 'Website'), project('p2', 'Garden', false), project('p3', 'Taxes')]
-    expect(home().getMyWork({ today: '2026-10-07' }).today.map((task) => task.title)).not.toContain(
-      'Due today, nobody'
-    )
+    expect(
+      home()
+        .getMyWork({ today: '2026-10-07' })
+        .today.map((task) => task.title)
+    ).not.toContain('Due today, nobody')
   })
 
   it('getNeedsYou lists blocked tasks, and agent questions and reviews only while agents are on', () => {
     planning.createWorkItem('p1', { title: 'Stuck', status: 'blocked' }, human)
-    expect(home().getNeedsYou().map((entry) => entry.kind)).toEqual(['blocked'])
+    expect(
+      home()
+        .getNeedsYou()
+        .map((entry) => entry.kind)
+    ).toEqual(['blocked'])
     agentsOn = true
-    expect(home().getNeedsYou().map((entry) => [entry.kind, entry.title])).toEqual([
+    expect(
+      home()
+        .getNeedsYou()
+        .map((entry) => [entry.kind, entry.title])
+    ).toEqual([
       ['blocked', 'Stuck'],
       ['question', 'Which colour?'],
       ['review', 'Fix the gate']
@@ -124,8 +133,14 @@ describe('Home and the Inbox (P5.6)', () => {
 
   const inbox = () => {
     const service = new InboxService(planning.database)
-    service.registerSource('reminders', reminderSource(planning.database, () => projects))
-    service.registerSource('blockers', blockerSource(planning.database, () => projects))
+    service.registerSource(
+      'reminders',
+      reminderSource(planning.database, () => projects)
+    )
+    service.registerSource(
+      'blockers',
+      blockerSource(planning.database, () => projects)
+    )
     const agents = agentSources(
       () => projects,
       () => agentsOn,
@@ -142,7 +157,11 @@ describe('Home and the Inbox (P5.6)', () => {
   }
 
   it('derives items from its sources, newest first, with read and archived state stored', () => {
-    const task = planning.createWorkItem('p1', { title: 'Pay invoice', targetDate: '2026-10-07' }, human)
+    const task = planning.createWorkItem(
+      'p1',
+      { title: 'Pay invoice', targetDate: '2026-10-07' },
+      human
+    )
     const blocked = planning.createWorkItem('p3', { title: 'Lodge return' }, human)
     planning.reportBlocker(blocked.id, 'Need the PAYE summary', 'human')
     vi.setSystemTime(new Date(2026, 9, 7, 9, 0))
@@ -228,10 +247,10 @@ describe('the notification gate', () => {
 
   it('shows reminders back to back, without the rate limit', () => {
     shown.length = 0
-    const service = new NotificationService(
-      () => config({}),
-      { isDestroyed: () => false, webContents: { send: () => {} } } as never
-    )
+    const service = new NotificationService(() => config({}), {
+      isDestroyed: () => false,
+      webContents: { send: () => {} }
+    } as never)
     service.notify('reminder', 'Due today · Website', 'One', 'p1')
     service.notify('reminder', 'Due today · Website', 'Two', 'p1')
     expect(shown.map((entry) => entry.body)).toEqual(['One', 'Two'])

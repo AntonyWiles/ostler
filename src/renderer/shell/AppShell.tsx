@@ -6,7 +6,8 @@ import { StatusBar } from '../components/StatusBar'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { NewProjectWizard } from '../components/NewProjectWizard'
 import { useNexus } from '../context/NexusContext'
-import { homePath, projectPath, settingsPath } from '../navigation/paths'
+import { homePath, inboxPath, projectPath, settingsPath, taskPath } from '../navigation/paths'
+import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
 import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
@@ -51,7 +52,9 @@ function useNarrowWindow(): boolean {
 export function AppShell() {
   return (
     <AgentActivityProvider>
-      <Shell />
+      <QuickAddProvider>
+        <Shell />
+      </QuickAddProvider>
     </AgentActivityProvider>
   )
 }
@@ -113,12 +116,28 @@ function Shell() {
     })
   }
 
+  const quickAdd = useQuickAdd()
   useShortcuts({
     palette: () => setPaletteOpen((open) => !open),
     settings: () => navigate(settingsPath()),
     sidebar: toggleSidebar,
-    'go-home': () => navigate(homePath())
+    'go-home': () => navigate(homePath()),
+    'go-inbox': () => navigate(inboxPath()),
+    'quick-add': () => quickAdd.open(),
+    // Outside a project; a project workspace handles Ctrl+N itself.
+    'new-task': () => quickAdd.open()
   })
+
+  // A clicked notification: main says what to open (P5.6).
+  useEffect(
+    () =>
+      window.nexusAPI.onNavigate((request) => {
+        navigate(
+          request.kind === 'task' ? taskPath(request.projectId, request.taskId) : inboxPath()
+        )
+      }),
+    [navigate]
+  )
 
   return (
     <div className="nexus-shell">

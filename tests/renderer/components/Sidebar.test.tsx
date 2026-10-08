@@ -99,12 +99,20 @@ describe('Sidebar', () => {
     await waitFor(() => expect(projectNames()).toEqual(['Alpha', 'Beta', 'Gamma']))
   })
 
-  it('shows Home and Settings, and no Agents entry while agents are off', () => {
+  it('shows Home, Inbox and Settings, and no Agents entry while agents are off', () => {
     installNexusApi()
     renderSidebar()
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: /^Inbox/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Agents/ })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Inbox' })).toBeNull()
+  })
+
+  it('shows the Inbox unread count', async () => {
+    installNexusApi({
+      getInbox: async () => ({ ok: true as const, value: { items: [], unreadCount: 3 } })
+    })
+    renderSidebar()
+    expect(await screen.findByLabelText('3 unread')).toHaveTextContent('3')
   })
 })

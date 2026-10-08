@@ -43,7 +43,11 @@ describe('recurring tasks (P5.6)', () => {
     const done1 = planning.updateWorkItem(first.id, { status: 'done' }, human)
     expect(done1.repeatedAs).toBeDefined()
     const second = planning.getWorkItem(done1.repeatedAs!)
-    expect(second).toMatchObject({ title: 'Water plants', targetDate: '2026-10-14', status: 'backlog' })
+    expect(second).toMatchObject({
+      title: 'Water plants',
+      targetDate: '2026-10-14',
+      status: 'backlog'
+    })
     expect(planning.getRecurrence(first.id)).toBeNull()
     expect(planning.getRecurrence(second.id)?.rule).toEqual({ every: 'week', interval: 1 })
 
@@ -54,7 +58,9 @@ describe('recurring tasks (P5.6)', () => {
 
     const items = planning.listWorkItems('p1')
     expect(items).toHaveLength(3)
-    expect(items.filter((item) => item.status !== 'done').map((item) => item.id)).toEqual([third.id])
+    expect(items.filter((item) => item.status !== 'done').map((item) => item.id)).toEqual([
+      third.id
+    ])
   })
 
   it('makes the next occurrence only once through Done, Ready, Done', () => {
@@ -92,7 +98,9 @@ describe('recurring tasks (P5.6)', () => {
     )
     planning.setChecklistItemChecked(task.id, 'Sent', true, human)
     planning.setRecurrence(task.id, { rule: { every: 'month', interval: 1, monthDay: 7 } }, human)
-    const next = planning.getWorkItem(planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!)
+    const next = planning.getWorkItem(
+      planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!
+    )
     expect(next).toMatchObject({
       title: 'Invoice run',
       description: 'Send them',
@@ -126,7 +134,9 @@ describe('recurring tasks (P5.6)', () => {
   it('catches up when finished late and records "Repeated as" on both tasks', () => {
     const task = planning.createWorkItem('p1', { title: 'Backup', targetDate: '2026-09-02' }, human)
     planning.setRecurrence(task.id, { rule: { every: 'week', interval: 1 } }, human)
-    const next = planning.getWorkItem(planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!)
+    const next = planning.getWorkItem(
+      planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!
+    )
     // Wednesdays from 2 Sep; today is Wednesday 7 Oct.
     expect(next.targetDate).toBe('2026-10-07')
     for (const id of [task.id, next.id]) {
@@ -145,7 +155,11 @@ describe('recurring tasks (P5.6)', () => {
   })
 
   it('keeps the status change and leaves nothing half-made when the next task fails', () => {
-    const task = planning.createWorkItem('p1', { title: 'Payroll', targetDate: '2026-10-07' }, human)
+    const task = planning.createWorkItem(
+      'p1',
+      { title: 'Payroll', targetDate: '2026-10-07' },
+      human
+    )
     planning.setRecurrence(task.id, { rule: { every: 'week', interval: 1 } }, human)
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const spy = vi
