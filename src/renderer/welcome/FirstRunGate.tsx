@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { homePath, projectPath } from '../navigation/paths'
 import { Welcome } from './Welcome'
 
@@ -10,10 +10,28 @@ import { Welcome } from './Welcome'
  */
 export function FirstRunGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
-  const [state, setState] = useState<{ phase: 'loading' | 'welcome' | 'app'; version: string }>({
-    phase: 'loading',
-    version: ''
-  })
+  const location = useLocation()
+  const [state, setState] = useState<{
+    phase: 'loading' | 'welcome' | 'leaving' | 'app'
+    version: string
+    /** Where the welcome sends you; the app appears once the router is there. */
+    target?: string
+  }>({ phase: 'loading', version: '' })
+
+  // The router may apply a navigation after other state (it uses a
+  // transition), so the app mounts only once it is at the target: otherwise
+  // it would start at `/` and its own redirect would win.
+  useEffect(() => {
+    if (state.phase !== 'leaving') return
+    const show = () => setState((current) => ({ ...current, phase: 'app' }))
+    if (location.pathname === state.target) {
+      show()
+      return
+    }
+    // Never leave the window blank if the router lands somewhere else.
+    const timer = setTimeout(show, 1000)
+    return () => clearTimeout(timer)
+  }, [state.phase, state.target, location.pathname])
 
   useEffect(() => {
     let cancelled = false
@@ -33,14 +51,15 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  if (state.phase === 'loading') return null
+  if (state.phase === 'loading' || state.phase === 'leaving') return null
   if (state.phase === 'welcome') {
     return (
       <Welcome
         version={state.version}
         onDone={(projectId) => {
-          navigate(projectId ? projectPath(projectId, 'overview') : homePath(), { replace: true })
-          setState((current) => ({ ...current, phase: 'app' }))
+          const target = projectId ? projectPath(projectId, 'overview') : homePath()
+          setState((current) => ({ ...current, phase: 'leaving', target }))
+          navigate(target, { replace: true })
         }}
       />
     )

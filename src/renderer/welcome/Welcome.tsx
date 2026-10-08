@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   ProjectTemplateSummary,
   RendererConfig,
@@ -77,6 +77,12 @@ export function Welcome({
   const [setup, setSetup] = useState<'ai' | 'agents' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const panelRef = useRef<HTMLElement | null>(null)
+
+  // Each step starts with focus on its first control, so it runs from the keyboard.
+  useEffect(() => {
+    panelRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+  }, [step, importing])
 
   // Me already exists, named after the Windows user; offer that name.
   useEffect(() => {
@@ -214,7 +220,7 @@ export function Welcome({
 
   return (
     <div className="nexus-welcome">
-      <main className="nexus-welcome-panel" aria-labelledby="nexus-welcome-title">
+      <main ref={panelRef} className="nexus-welcome-panel" aria-labelledby="nexus-welcome-title">
         <header className="nexus-welcome-header">
           <span className="nexus-welcome-logo">
             <Icon icon={Hexagon} size="lg" />
