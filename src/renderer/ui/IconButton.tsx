@@ -16,6 +16,8 @@ export interface IconButtonProps extends Omit<
   size?: 'sm' | 'md'
   variant?: 'ghost' | 'secondary' | 'danger'
   ref?: Ref<HTMLButtonElement>
+  /** The keys of its shortcut, from the shortcut table: shown in the tooltip. */
+  shortcut?: string
 }
 
 /** An icon-only button. Its label is both the tooltip and the `aria-label`. */
@@ -28,10 +30,11 @@ export function IconButton({
   type = 'button',
   className,
   ref,
+  shortcut,
   ...rest
 }: IconButtonProps) {
   return (
-    <Tooltip content={label} describe={false}>
+    <Tooltip content={label} describe={false} shortcut={shortcut}>
       <button
         {...rest}
         ref={ref}

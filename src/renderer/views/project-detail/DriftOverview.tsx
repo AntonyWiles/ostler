@@ -91,7 +91,12 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {!error && !loading && !nodes.length && (
-          <EmptyState icon={GitBranch} headingLevel={3} title="Nothing to compare yet" />
+          <EmptyState
+            icon={GitBranch}
+            headingLevel={3}
+            title="Nothing to compare yet"
+            description="Once the folder has commits, this shows how its branches differ, so you can see what isn't merged yet."
+          />
         )}
 
         {nodes.length > 0 && (

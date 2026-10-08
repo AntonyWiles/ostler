@@ -1,10 +1,12 @@
 import { app, clipboard } from 'electron'
 import * as os from 'os'
 import { IPC_CHANNELS, type RendererErrorReport } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
 import type { ConfigStore } from '../config-store'
 import { LATEST_SCHEMA_VERSION } from '../services/database/migrations'
 import { appLog, getLog } from '../app/logging'
 import { buildDiagnosticsText, configSecrets } from '../app/diagnostics'
+import { openExternalUrl } from '../app/security'
 import { handleIpc } from './handle-ipc'
 
 export interface DiagnosticsHandlerDependencies {
@@ -52,7 +54,7 @@ const clip = (text: unknown, max: number): string => {
   return value.length > max ? `${value.slice(0, max)}… [truncated]` : value
 }
 
-/** Registers renderer error forwarding and Copy diagnostics. */
+/** Registers renderer error forwarding, Copy diagnostics, Report a problem and the version. */
 export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerDependencies): void {
   const gate = createRendererErrorGate()
 
@@ -73,7 +75,7 @@ export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerD
     )
   })
 
-  handleIpc(IPC_CHANNELS.COPY_DIAGNOSTICS, () => {
+  const copyDiagnostics = () => {
     const config = configStore.get()
     const text = buildDiagnosticsText(
       {
@@ -88,5 +90,14 @@ export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerD
     )
     clipboard.writeText(text)
     appLog.info('Diagnostics copied to the clipboard')
+  }
+
+  handleIpc(IPC_CHANNELS.COPY_DIAGNOSTICS, copyDiagnostics)
+  // Help › Report a problem (P8.1): the diagnostics go to the clipboard, never
+  // into the page; the person decides whether to paste them.
+  handleIpc(IPC_CHANNELS.REPORT_PROBLEM, async () => {
+    copyDiagnostics()
+    await openExternalUrl(`${BRAND.issuesUrl}/new`)
   })
+  handleIpc(IPC_CHANNELS.GET_APP_VERSION, () => app.getVersion())
 }

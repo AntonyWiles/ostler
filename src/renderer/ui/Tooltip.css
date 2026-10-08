@@ -22,3 +22,15 @@
     border: var(--border-width) solid CanvasText;
   }
 }
+
+/* The trigger's shortcut, after the label. Keycaps on the inverted surface. */
+.ui-tooltip__kbd {
+  margin-inline-start: var(--space-200);
+  vertical-align: baseline;
+}
+
+.ui-tooltip__kbd .ui-kbd__key {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}

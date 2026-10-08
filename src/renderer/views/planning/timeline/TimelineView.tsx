@@ -14,7 +14,7 @@ import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
-import { useShortcuts } from '../../../navigation/shortcuts'
+import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
 import {
   Button,
@@ -35,12 +35,14 @@ import {
   type TimelineArrowSpec,
   type TimelineBarSpec,
   type TimelineGridHandle,
-  type TimelineZoom
+  type TimelineZoom,
+  Tooltip
 } from '../../../ui'
 import {
   ChartGantt,
   ChevronDown,
   ChevronRight,
+  Plus,
   RefreshCw,
   Table2,
   TriangleAlert
@@ -537,9 +539,11 @@ export function TimelineView({
 
   const nav = (
     <div className="timeline-view__nav">
-      <Button size="sm" onClick={goToday} title="Go to today (T)" disabled={showTable}>
-        Today
-      </Button>
+      <Tooltip content="Go to today" shortcut={shortcut('calendar-today').keys}>
+        <Button size="sm" onClick={goToday} disabled={showTable}>
+          Today
+        </Button>
+      </Tooltip>
       <SegmentedControl
         label="Timeline zoom"
         size="sm"
@@ -578,6 +582,19 @@ export function TimelineView({
         action={
           <Button icon={RefreshCw} onClick={() => void ws.loadPlanning()}>
             Try again
+          </Button>
+        }
+      />
+    )
+  } else if (ws.workItems.length === 0) {
+    body = (
+      <EmptyState
+        icon={ChartGantt}
+        title="No tasks yet"
+        description="The timeline shows each task as a bar from its start date to its due date, with milestones and what waits on what."
+        action={
+          <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
+            New task
           </Button>
         }
       />

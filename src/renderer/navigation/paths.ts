@@ -52,6 +52,11 @@ export function taskPath(projectId: string, taskId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`
 }
 
+/** A user guide page (P8.1), or the guide's first page. */
+export function helpPath(page?: string): string {
+  return page ? `/help/${encodeURIComponent(page)}` : '/help'
+}
+
 export function settingsPath(section?: SettingsSectionId): string {
   return section ? `/settings/${section}` : '/settings'
 }
@@ -64,6 +69,7 @@ export type AppLocation =
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
   | { kind: 'settings'; section: SettingsSectionId | null }
+  | { kind: 'help'; page: string | null }
 
 /** Reads a current (non-legacy) path. Unknown paths give null. */
 export function parseAppPath(pathname: string): AppLocation | null {
@@ -71,6 +77,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'home') return { kind: 'home' }
   if (parts.length === 1 && parts[0] === 'inbox') return { kind: 'inbox' }
   if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
+  if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }
   if (parts[0] === 'settings' && parts.length <= 2) {
     const section = parts[1] ?? null
     if (section !== null && !isSettingsSectionId(section)) return null

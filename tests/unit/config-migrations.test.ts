@@ -463,4 +463,45 @@ describe('config migrations', () => {
       )
     })
   })
+  describe('first run (version 10)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 10)!
+
+    it('starts a new install with the welcome and the checklist', () => {
+      const store = new ConfigStore(configPath)
+      expect(store.get().ui).toMatchObject({
+        firstRunCompleted: false,
+        lastSeenVersion: '',
+        gettingStarted: { dismissed: false, triedView: false, usedSearch: false, sawBackups: false }
+      })
+    })
+
+    it('marks an existing config with projects as past the welcome and the checklist', () => {
+      const raw: Record<string, unknown> = { projects: [{ id: 'p1' }], ui: { theme: 'dark' } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.ui).toMatchObject({
+        theme: 'dark',
+        firstRunCompleted: true,
+        lastSeenVersion: '',
+        gettingStarted: { dismissed: true }
+      })
+    })
+
+    it('still welcomes an existing config that never added a project', () => {
+      const raw: Record<string, unknown> = { projects: [] }
+      migration().up(raw, { newInstall: false })
+      expect(raw.ui).toMatchObject({
+        firstRunCompleted: false,
+        gettingStarted: { dismissed: false }
+      })
+    })
+
+    it('keeps values a config already has', () => {
+      const raw: Record<string, unknown> = {
+        projects: [{ id: 'p1' }],
+        ui: { firstRunCompleted: false, lastSeenVersion: '0.1.0' }
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.ui).toMatchObject({ firstRunCompleted: false, lastSeenVersion: '0.1.0' })
+    })
+  })
 })

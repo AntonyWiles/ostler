@@ -7,8 +7,8 @@ import { PlanningCard } from './PlanningCard'
 import { BoardFilterBar } from './BoardToolbar'
 import { TaskBulkBar } from './TaskBulkBar'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
-import { Badge, Button, Dialog, IconButton, NumberField, StatusBadge } from '../../ui'
-import { ChevronDown, ChevronRight, ListChecks, Plus } from '../../ui/icons'
+import { Badge, Button, Dialog, EmptyState, IconButton, NumberField, StatusBadge } from '../../ui'
+import { ChevronDown, ChevronRight, ListChecks, Plus, SquareKanban } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
 
@@ -339,6 +339,20 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
       ) : (
         <BoardFilterBar ws={ws} end={toolbarEnd} />
+      )}
+
+      {!ws.loading && ws.workItems.length === 0 && (
+        <EmptyState
+          className="board__empty"
+          icon={SquareKanban}
+          title="No tasks yet"
+          description="Tasks are the steps of your project. Each column is a stage: drag a task to the next one as work moves on."
+          action={
+            <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
+              New task
+            </Button>
+          }
+        />
       )}
 
       {ws.boardGroupBy === 'none' ? (

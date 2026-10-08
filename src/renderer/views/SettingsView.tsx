@@ -21,6 +21,7 @@ import { AgentsSection } from './settings/sections/AgentsSection'
 import { DataSection } from './settings/sections/DataSection'
 import { AdvancedSection } from './settings/sections/AdvancedSection'
 import { AboutSection } from './settings/sections/AboutSection'
+import { recordGettingStarted } from '../help/record-getting-started'
 import './SettingsView.css'
 
 const SECTION_CONTENT: Record<SettingsSectionId, () => ReactNode> = {
@@ -49,6 +50,11 @@ export function SettingsView() {
     resolved && sections.some((entry) => entry.id === resolved)
       ? resolved
       : DEFAULT_SETTINGS_SECTION
+
+  // "See where your backups are" on Home's getting-started checklist (P8.1).
+  useEffect(() => {
+    if (active === 'data') recordGettingStarted('sawBackups')
+  }, [active])
 
   const [config, setConfig] = useState<RendererConfig | null>(null)
   const [error, setError] = useState<string | null>(null)

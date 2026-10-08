@@ -11,6 +11,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
 
 const PORT = 18935
@@ -72,6 +73,29 @@ describe('automation-http-server.ts planning routes', () => {
   async function json<T>(response: Response): Promise<T> {
     return (await response.json()) as T
   }
+
+  it('ticks "Create a task" on getting started when a task is created through the API (P8.1)', async () => {
+    const gettingStarted = new GettingStartedService({
+      db: planning.database,
+      getProjectIds: () => [project.id],
+      aiConfigured: () => false,
+      getProgress: () => ({
+        dismissed: false,
+        triedView: false,
+        usedSearch: false,
+        sawBackups: false
+      }),
+      saveProgress: () => {}
+    })
+    const step = () => gettingStarted.read().steps.find((entry) => entry.id === 'createTask')!
+    expect(step().done).toBe(false)
+
+    const response = await call('POST', `/automation/${project.id}/work-items`, {
+      title: 'Write the agenda'
+    })
+    expect(response.ok).toBe(true)
+    expect(step().done).toBe(true)
+  })
 
   it('lists the planning routes with usable request and response examples', async () => {
     const response = await call('GET', `/automation/${project.id}/help`, undefined, '')

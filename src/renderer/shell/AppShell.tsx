@@ -11,6 +11,7 @@ import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddP
 import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
+import { HelpProvider } from '../help/HelpProvider'
 import './AppShell.css'
 
 /** Below this window width the sidebar collapses to icons by itself. */
@@ -53,7 +54,9 @@ export function AppShell() {
   return (
     <AgentActivityProvider>
       <QuickAddProvider>
-        <Shell />
+        <HelpProvider>
+          <Shell />
+        </HelpProvider>
       </QuickAddProvider>
     </AgentActivityProvider>
   )

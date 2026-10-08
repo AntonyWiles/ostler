@@ -7,6 +7,20 @@ import type { DueReminderMode } from './home-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
+/**
+ * The getting-started steps that are things the person did rather than state
+ * Nexus can read back (P8.1), and whether the checklist was dismissed.
+ */
+export interface GettingStartedProgress {
+  dismissed: boolean
+  /** Opened List, Calendar or Timeline. */
+  triedView: boolean
+  /** Opened the command palette. */
+  usedSearch: boolean
+  /** Opened Settings › Data, where the backups are. */
+  sawBackups: boolean
+}
+
 export const START_PAGE_SETTINGS = ['home', 'lastProject'] as const
 export type StartPageSetting = (typeof START_PAGE_SETTINGS)[number]
 
@@ -50,6 +64,12 @@ export interface NexusConfig {
     sendMessageOn: 'enter' | 'ctrlEnter'
     /** Where the app opens: Home, or the project open when it last closed. */
     startPage: StartPageSetting
+    /** The welcome (P8.1) has been finished or skipped; until then it fills the window. */
+    firstRunCompleted: boolean
+    /** The version whose What's new was last shown; '' before any. */
+    lastSeenVersion: string
+    /** Home's getting-started checklist (P8.1): what was done, and whether it was dismissed. */
+    gettingStarted: GettingStartedProgress
   }
   notifications: {
     enabled: boolean
@@ -202,7 +222,12 @@ export const DEFAULT_CONFIG: NexusConfig = {
     refreshIntervalMs: 2000,
     timelineMaxEvents: 10000,
     sendMessageOn: 'ctrlEnter',
-    startPage: 'home'
+    startPage: 'home',
+    // Config migration 10 writes these into every config (P8.1): a new
+    // install starts with the welcome, an existing one with projects skips it.
+    firstRunCompleted: false,
+    lastSeenVersion: '',
+    gettingStarted: { dismissed: false, triedView: false, usedSearch: false, sawBackups: false }
   },
   notifications: {
     enabled: true,

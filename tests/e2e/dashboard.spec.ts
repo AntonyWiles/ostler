@@ -15,6 +15,9 @@ import {
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
+const APP_VERSION = (
+  JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
+).version
 
 let app: ElectronApplication
 let window: Page
@@ -29,9 +32,16 @@ async function launchApp(
     environment?: Record<string, string>
     /** "Use AI agents" (D10); off, as on a new install, unless a test drives agents. */
     agents?: boolean
+    /** A brand-new install: no config.json at all, so the welcome shows (P8.1). */
+    fresh?: boolean
   }
 ) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
+  if (options?.fresh) {
+    launchEnvironment = options.environment
+    await startElectron()
+    return
+  }
   const reservePort = () =>
     new Promise<number>((resolve, reject) => {
       const probe = net.createServer()
@@ -58,6 +68,8 @@ async function launchApp(
       {
         ...DEFAULT_CONFIG,
         projects: project ? [project] : [],
+        // Past the welcome, with this version's What's new already seen (P8.1).
+        ui: { ...DEFAULT_CONFIG.ui, firstRunCompleted: true, lastSeenVersion: APP_VERSION },
         ai: { ...DEFAULT_CONFIG.ai, ...options?.ai },
         harness: { ...DEFAULT_CONFIG.harness, enabled: options?.agents ?? false, port },
         automationApi: {
@@ -125,6 +137,70 @@ test('opens on Home and navigates to AI settings', async () => {
 
   await window.getByRole('link', { name: 'AI', exact: true }).click()
   await expect(window.getByRole('heading', { name: 'AI', exact: true })).toBeVisible()
+})
+
+test('welcomes a new install by keyboard and lands on the sample project Overview', async () => {
+  await launchApp(undefined, { fresh: true })
+  const started = Date.now()
+  await expect(window.getByRole('heading', { name: 'Welcome to Nexus' })).toBeVisible()
+  const name = window.getByRole('textbox', { name: 'What should we call you?' })
+  await expect(name).toBeFocused()
+  await name.fill('Robin')
+  // Theme: Tab to the radios and choose Light with the arrow keys; it applies at once.
+  await window.getByRole('radio', { name: /System/ }).focus()
+  await window.keyboard.press('ArrowDown')
+  await expect(window.locator('html')).toHaveAttribute('data-theme', 'light')
+  await window.getByRole('button', { name: 'Continue' }).focus()
+  await window.keyboard.press('Enter')
+
+  await expect(window.getByRole('heading', { name: 'How do you want to start?' })).toBeVisible()
+  await expect(window.getByRole('radio', { name: /Explore the sample project/ })).toBeChecked()
+  await window.getByRole('button', { name: 'Create project' }).focus()
+  await window.keyboard.press('Enter')
+
+  await expect(window.getByRole('heading', { name: 'A few optional extras' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Use AI agents?' })).toHaveCount(0)
+  await expect(window.getByRole('button', { name: 'Open the project' })).toBeFocused()
+  await window.keyboard.press('Enter')
+
+  await expect(window.getByRole('heading', { name: 'Welcome to Nexus', level: 1 })).toBeVisible()
+  await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
+  // The whole path, from first window to a working project, is well under a minute.
+  expect(Date.now() - started).toBeLessThan(60_000)
+
+  // Home greets the new name and shows the getting-started checklist.
+  await window.getByRole('link', { name: 'Home' }).click()
+  await expect(window.getByRole('heading', { name: /, Robin$/ })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Getting started' })).toBeVisible()
+
+  // A restart opens the app, not the welcome again.
+  await relaunchApp()
+  await expect(
+    window.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ })
+  ).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'How do you want to start?' })).toHaveCount(0)
+})
+
+test("opens the user guide, the shortcut overlay and What's new from Help", async () => {
+  await launchApp()
+  await window.getByRole('button', { name: 'Help' }).click()
+  await window.getByRole('menuitem', { name: 'User guide' }).click()
+  await expect(
+    window.getByRole('heading', { name: 'Getting started', level: 2, exact: true })
+  ).toBeVisible()
+  await window.getByRole('link', { name: 'Keyboard shortcuts' }).click()
+  await expect(window.getByRole('heading', { name: 'Keyboard shortcuts', level: 2 })).toBeVisible()
+
+  await window.getByRole('heading', { name: 'Keyboard shortcuts', level: 2 }).click()
+  await window.keyboard.press('?')
+  const overlay = window.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(overlay).toBeVisible()
+  await expect(overlay.getByText('Command palette and search')).toBeVisible()
+  await window.keyboard.press('Escape')
+
+  await window.getByRole('button', { name: 'Help' }).click()
+  await window.getByRole('menuitem', { name: "What's new" }).click()
+  await expect(window.getByRole('dialog', { name: "What's new in Nexus" })).toBeVisible()
 })
 
 test('guides AI setup from a provider to a model, keeping the key write-only', async () => {
@@ -1244,7 +1320,7 @@ test('lands an old project link on the Library', async () => {
 test('creates a project with no folder and adds a task to it', async () => {
   await launchApp()
 
-  await window.getByRole('button', { name: 'New project' }).click()
+  await window.getByRole('button', { name: 'New project', exact: true }).click()
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()

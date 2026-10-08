@@ -12,11 +12,14 @@ import {
   settingsSections
 } from '../navigation/registry'
 import { projectViewKeys, shortcut } from '../navigation/shortcuts'
+import { recordGettingStarted } from '../help/record-getting-started'
+import { useOptionalHelp } from '../help/HelpProvider'
 import {
   homePath,
   inboxPath,
   parseAppPath,
   projectPath,
+  helpPath,
   searchPath,
   settingsPath
 } from '../navigation/paths'
@@ -27,8 +30,12 @@ import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
 import { Dialog, Kbd, SearchField } from '../ui'
 import {
+  Bug,
+  Copy,
   FolderKanban,
+  Gift,
   Icon,
+  Keyboard,
   Layers,
   Plus,
   Search,
@@ -82,9 +89,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
   const openSampleProject = useOpenSampleProject()
+  const help = useOptionalHelp()
   const navigate = useNavigate()
   const location = useLocation()
   const setOpen = onOpenChange
+  // "Find something with Ctrl+K" on Home's getting-started checklist (P8.1).
+  useEffect(() => {
+    if (open) recordGettingStarted('usedSearch')
+  }, [open])
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
@@ -210,7 +222,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
               ? settingsPath()
               : view.id === 'search'
                 ? searchPath()
-                : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+                : view.id === 'help'
+                  ? helpPath()
+                  : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,
@@ -222,6 +236,54 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         keywords: view.keywords,
         run: go(to)
       })
+    }
+
+    if (help) {
+      const helpCommands: [string, string, LucideIcon, string[], () => void, string?][] = [
+        [
+          'help:shortcuts',
+          'Keyboard shortcuts',
+          Keyboard,
+          ['keys', 'hotkeys'],
+          help.showShortcuts,
+          shortcut('shortcut-help').keys
+        ],
+        [
+          'help:whats-new',
+          "What's new",
+          Gift,
+          ['changelog', 'release notes', 'version'],
+          help.showWhatsNew
+        ],
+        [
+          'help:report',
+          'Report a problem…',
+          Bug,
+          ['bug', 'issue', 'feedback'],
+          () => void help.reportProblem()
+        ],
+        [
+          'help:diagnostics',
+          'Copy diagnostics',
+          Copy,
+          ['log', 'support'],
+          () => void help.copyDiagnostics()
+        ]
+      ]
+      for (const [id, label, icon, keywords, run, keys] of helpCommands) {
+        list.push({
+          id,
+          group: 'Help',
+          label,
+          icon,
+          keys,
+          keywords,
+          run: () => {
+            setOpen(false)
+            run()
+          }
+        })
+      }
     }
 
     for (const project of projects) {
@@ -312,7 +374,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     features,
     currentProject,
     activity.byProject,
-    openSampleProject
+    openSampleProject,
+    help
   ])
 
   /** Content results, grouped by type in the order search ranks the types' best. */

@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import type { HomeTask, NeedsYouEntry, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { parseIsoDate, todayIsoDate } from '@shared/dates'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
@@ -9,6 +10,7 @@ import { projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
 import {
   Avatar,
+  Button,
   EmptyState,
   IconButton,
   Menu,
@@ -18,7 +20,10 @@ import {
   relativeDateText,
   useToast
 } from '../../ui'
-import { FolderKanban } from '../../ui/icons'
+import { FolderKanban, Plus } from '../../ui/icons'
+import { NewProjectWizard } from '../../components/NewProjectWizard'
+import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
+import { GettingStartedCard } from './GettingStartedCard'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
 import './HomeView.css'
@@ -31,7 +36,10 @@ import './HomeView.css'
  * call and pushes `home` when any of it may have changed.
  */
 export function HomeView() {
-  const { projects, loading } = useNexus()
+  const { projects, loading, refreshProjects } = useNexus()
+  const navigate = useNavigate()
+  const openSampleProject = useOpenSampleProject()
+  const [creatingProject, setCreatingProject] = useState(false)
   const people = usePeople()
   const today = todayIsoDate()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
@@ -55,10 +63,19 @@ export function HomeView() {
         <EmptyState
           icon={FolderKanban}
           title="Add a project to begin"
-          description="A project holds tasks, milestones, decisions and documents. Use New project in the sidebar to create one."
+          description="A project holds your tasks, milestones, decisions and documents. Start one from scratch or a template, or look around the sample project first."
+          action={
+            <Button variant="primary" icon={Plus} onClick={() => setCreatingProject(true)}>
+              New project…
+            </Button>
+          }
+          secondaryAction={
+            <Button onClick={() => void openSampleProject()}>Open the sample project</Button>
+          }
         />
       ) : (
         <>
+          <GettingStartedCard />
           <QuickAddForm />
 
           <div className="nexus-home-columns">
@@ -106,6 +123,16 @@ export function HomeView() {
             <PortfolioView projects={projects} />
           </Section>
         </>
+      )}
+      {creatingProject && (
+        <NewProjectWizard
+          onClose={() => setCreatingProject(false)}
+          onCreated={() => void refreshProjects()}
+          onOpen={(project) => {
+            setCreatingProject(false)
+            navigate(projectPath(project.id))
+          }}
+        />
       )}
     </div>
   )

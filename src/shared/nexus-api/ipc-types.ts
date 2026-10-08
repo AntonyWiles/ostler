@@ -20,6 +20,7 @@ import type {
 } from './common-types'
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
+import type { GettingStarted, GettingStartedActivity } from '../getting-started'
 import type { ProjectReport, ReportRange } from './report-types'
 import type { ProjectTemplateSummary, SaveProjectTemplateInput } from './template-types'
 import type {
@@ -341,6 +342,9 @@ export const IPC_CHANNELS = {
   SET_ME: 'nexus:set-me',
   GET_MY_WORK: 'nexus:get-my-work',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
+  GET_GETTING_STARTED: 'nexus:get-getting-started',
+  RECORD_GETTING_STARTED: 'nexus:record-getting-started',
+  DISMISS_GETTING_STARTED: 'nexus:dismiss-getting-started',
   GET_INBOX: 'nexus:get-inbox',
   SET_INBOX_READ: 'nexus:set-inbox-read',
   ARCHIVE_INBOX_ITEMS: 'nexus:archive-inbox-items',
@@ -423,9 +427,12 @@ export const IPC_CHANNELS = {
   // Diagnostics
   LOG_RENDERER_ERROR: 'nexus:log-renderer-error',
   COPY_DIAGNOSTICS: 'nexus:copy-diagnostics',
+  REPORT_PROBLEM: 'nexus:report-problem',
+  GET_APP_VERSION: 'nexus:get-app-version',
 
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
+  OPEN_EXTERNAL_LINK: 'nexus:open-external-link',
   OPEN_CHECKOUT: 'nexus:open-checkout',
   COPY_TEXT: 'nexus:copy-text',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
@@ -938,6 +945,11 @@ export interface NexusAPI {
   getMyWork(today: string): Promise<Result<MyWork>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
+  /** Home's getting-started checklist (P8.1), worked out from real state in main. */
+  getGettingStarted(): Promise<Result<GettingStarted>>
+  /** Ticks something the person did: tried a view, searched, saw the backups. */
+  recordGettingStarted(activity: GettingStartedActivity): Promise<Result<GettingStarted>>
+  dismissGettingStarted(): Promise<Result<GettingStarted>>
   getInbox(): Promise<Result<InboxList>>
   setInboxRead(keys: string[], read: boolean): Promise<Result<InboxList>>
   /** `unarchiveInboxItems` is the undo. */
@@ -1156,9 +1168,18 @@ export interface NexusAPI {
   logRendererError(report: RendererErrorReport): Promise<Result<void>>
   /** Copies redacted diagnostics text for a bug report to the clipboard. */
   copyDiagnostics(): Promise<Result<void>>
+  /**
+   * Help › Report a problem: copies the same diagnostics, then opens the
+   * repository's new-issue page. The person decides whether to paste them.
+   */
+  reportProblem(): Promise<Result<void>>
+  /** The running version, for About and What's new. */
+  getAppVersion(): Promise<Result<string>>
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>
+  /** Opens an http or https link in the browser (a user guide link); anything else is refused. */
+  openExternalLink(url: string): Promise<Result<void>>
   openCheckout(path: string, mode: 'vscode' | 'other'): Promise<Result<void>>
   copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>
