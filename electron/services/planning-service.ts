@@ -56,7 +56,11 @@ import {
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
-import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
+import type {
+  PlanningAggregateMetrics,
+  PlanningStatusTransition,
+  PlanningWorkItemMetrics
+} from '@shared/nexus-api'
 import { PlanningWorkflowService } from './planning-workflow-service'
 import { PlanningActivity, type HarnessActivityResolver } from './planning-activity'
 import { PlanningReminders, type ReminderSettings } from './planning-reminders'
@@ -366,6 +370,28 @@ export class PlanningService {
         'SELECT work_item_id as workItemId, from_status as "from", to_status as "to", at FROM planning_status_history WHERE work_item_id = ? ORDER BY at, sequence'
       )
       .all(workItemId) as import('@shared/nexus-api').PlanningStatusTransition[]
+  }
+
+  /**
+   * Every status change of a project's kept tasks (live and archived, not the
+   * recycle bin), in one query, oldest first: the reports' input (P6.2).
+   */
+  listProjectStatusTransitions(projectId: string): PlanningStatusTransition[] {
+    this.requireProject(projectId)
+    return this.db
+      .prepare(
+        'SELECT history.work_item_id as workItemId, history.from_status as "from", history.to_status as "to", history.at ' +
+          'FROM planning_status_history history ' +
+          'JOIN planning_work_items item ON item.id = history.work_item_id ' +
+          'WHERE item.project_id = ? AND item.deleted_at IS NULL ' +
+          'ORDER BY history.at, history.sequence'
+      )
+      .all(projectId) as PlanningStatusTransition[]
+  }
+
+  /** Live and archived tasks, the ones whose history counts (the recycle bin does not). */
+  listKeptWorkItemsForReports(projectId: string): PlanningWorkItem[] {
+    return this.listKeptWorkItems(projectId)
   }
 
   /**

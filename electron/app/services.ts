@@ -23,6 +23,8 @@ import { ProjectRemovalService } from '../services/project-removal-service'
 import { ProjectScaffoldService } from '../services/project-scaffold-service'
 import { ProjectPackageService } from '../services/project-package-service'
 import { HarnessHttpServer } from '../services/harness-http-server'
+import { ReportService } from '../services/report-service'
+import { registerReportHandlers } from '../ipc/report-handlers'
 import {
   OpenCodeRunnerService,
   embeddedFailureNote,
@@ -106,6 +108,7 @@ let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
+let reportService!: ReportService
 let inboxService!: InboxService
 let reminderService!: ReminderService
 
@@ -508,6 +511,7 @@ function registerHandlers(): void {
   })
 
   registerSearchHandlers({ planningService, getProject })
+  registerReportHandlers({ reportService, getProject })
   registerImportHandlers({
     importService,
     projectPackageService,
@@ -898,6 +902,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  reportService = new ReportService({
+    planning: planningService,
+    listPeople: () => peopleService.list({ includeArchived: true }),
+    harnessState: (project) => harnessService.getState(project)
+  })
   // The board calls a dependency done as soon as its agent finishes, while the
   // planning row only reaches 'done' when a human moves it. Teaching planning
   // the same rule stops the Queue button from offering work that the main
@@ -1139,7 +1148,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         })
         notifyPeopleChanged()
       }
-    }
+    },
+    reportService
   )
 
   projectRuntimeController = new ProjectRuntimeController({
