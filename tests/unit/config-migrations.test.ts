@@ -1,0 +1,118 @@
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// A reversible stand-in for safeStorage, so the test can prove an encrypted
+// key survives a config upgrade byte for byte and still decrypts.
+vi.mock('../../electron/safe-storage', () => ({
+  isEncryptionAvailable: () => true,
+  encryptApiKey: (key: string) =>
+    key ? `nexus-secure:v1:${Buffer.from(key).toString('base64')}` : key,
+  decryptApiKey: (value: string) => {
+    if (!value.startsWith('nexus-secure:v1:')) throw new Error('not encrypted')
+    return Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+  }
+}))
+
+import { CONFIG_MIGRATIONS, ConfigStore, LATEST_CONFIG_VERSION } from '../../electron/config-store'
+import { DEFAULT_BACKUP_SETTINGS } from '../../src/shared/nexus-api'
+
+const ENCRYPTED_KEY = `nexus-secure:v1:${Buffer.from('sk-secret').toString('base64')}`
+
+describe('config migrations', () => {
+  let tempDir: string
+  let configPath: string
+  let backupDir: string
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-config-migrations-'))
+    configPath = path.join(tempDir, 'config.json')
+    backupDir = path.join(tempDir, 'backups')
+  })
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  const onDisk = () => JSON.parse(fs.readFileSync(configPath, 'utf-8'))
+
+  it('starts with a baseline that only stamps version 1', () => {
+    expect(CONFIG_MIGRATIONS[0]).toMatchObject({ version: 1, name: 'baseline' })
+    const raw: Record<string, unknown> = { ui: { theme: 'light' } }
+    CONFIG_MIGRATIONS[0].up(raw)
+    expect(raw).toEqual({ ui: { theme: 'light' } })
+  })
+
+  it('stamps a new install with the latest version and makes no backup', () => {
+    const store = new ConfigStore(configPath)
+
+    expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
+    expect(onDisk().configVersion).toBe(LATEST_CONFIG_VERSION)
+    expect(store.get().backups).toEqual(DEFAULT_BACKUP_SETTINGS)
+    expect(fs.existsSync(backupDir)).toBe(false)
+  })
+
+  it('upgrades an unversioned config, copying the old file to backups first', () => {
+    const original = JSON.stringify({ ui: { theme: 'light' }, ai: { apiKey: ENCRYPTED_KEY } })
+    fs.writeFileSync(configPath, original)
+
+    const store = new ConfigStore(configPath)
+
+    expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
+    expect(store.get().ui.theme).toBe('light')
+    expect(store.get().backups).toEqual(DEFAULT_BACKUP_SETTINGS)
+    expect(onDisk()).toMatchObject({
+      configVersion: LATEST_CONFIG_VERSION,
+      backups: DEFAULT_BACKUP_SETTINGS
+    })
+
+    const copies = fs.readdirSync(backupDir)
+    expect(copies).toHaveLength(1)
+    expect(copies[0]).toMatch(
+      new RegExp(`^pre-migration-config-v0-v${LATEST_CONFIG_VERSION}-\\d{8}-\\d{6}-\\d{3}\\.json$`)
+    )
+    expect(fs.readFileSync(path.join(backupDir, copies[0]), 'utf-8')).toBe(original)
+  })
+
+  it('keeps the secret encrypted on disk and still decrypts it after the upgrade', () => {
+    fs.writeFileSync(configPath, JSON.stringify({ ai: { apiKey: ENCRYPTED_KEY } }))
+
+    const store = new ConfigStore(configPath)
+
+    expect(store.get().ai.apiKey).toBe('sk-secret')
+    expect(onDisk().ai.apiKey).toBe(ENCRYPTED_KEY)
+    expect(new ConfigStore(configPath).get().ai.apiKey).toBe('sk-secret')
+  })
+
+  it('keeps backup settings a user already has', () => {
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ configVersion: 1, backups: { enabled: false, intervalHours: 6, keep: 3 } })
+    )
+
+    const store = new ConfigStore(configPath)
+
+    expect(store.get().backups).toEqual({ enabled: false, intervalHours: 6, keep: 3 })
+  })
+
+  it('leaves a current config alone', () => {
+    new ConfigStore(configPath)
+    const before = fs.readFileSync(configPath, 'utf-8')
+
+    new ConfigStore(configPath)
+
+    expect(fs.readFileSync(configPath, 'utf-8')).toBe(before)
+    expect(fs.existsSync(backupDir)).toBe(false)
+  })
+
+  it('does not migrate when the old file cannot be backed up', () => {
+    fs.writeFileSync(configPath, JSON.stringify({ ui: { theme: 'light' } }))
+    fs.writeFileSync(backupDir, 'a file where the backups folder should be')
+
+    const store = new ConfigStore(configPath)
+
+    expect(onDisk().configVersion).toBeUndefined()
+    expect(store.get().ui.theme).toBe('light')
+  })
+})

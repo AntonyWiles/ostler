@@ -8,10 +8,13 @@ import {
   WatchedProject,
   ProjectAutoDispatchConfig,
   DEFAULT_CONFIG,
+  DEFAULT_BACKUP_SETTINGS,
   AI_VISION_SETTINGS,
+  normalizeBackupSettings,
   normalizeHarnessCommitRules
 } from '@shared/nexus-api'
 import { encryptApiKey, decryptApiKey } from './safe-storage'
+import { backupTimestamp } from './services/database/backup-timestamp'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
 const PROJECT_COLORS = [
@@ -71,6 +74,49 @@ function deepMerge<T = unknown>(target: unknown, source: unknown): T {
 }
 
 /**
+ * One numbered change to the shape of `config.json`. `up` edits the parsed file
+ * in place, before secrets are decrypted or defaults merged in.
+ *
+ * Append only, and never edit one that has shipped. When a new setting must
+ * keep existing users' behaviour, add a migration that writes their current
+ * effective value, rather than changing `DEFAULT_CONFIG` alone.
+ */
+export interface ConfigMigration {
+  version: number
+  name: string
+  up(config: Record<string, unknown>): void
+}
+
+export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
+  // The shape every config had before versions existed.
+  { version: 1, name: 'baseline', up: () => {} },
+  {
+    version: 2,
+    name: 'backup-settings',
+    up: (config) => {
+      if (!isRecord(config.backups)) config.backups = { ...DEFAULT_BACKUP_SETTINGS }
+    }
+  }
+]
+
+export const LATEST_CONFIG_VERSION = CONFIG_MIGRATIONS[CONFIG_MIGRATIONS.length - 1].version
+
+/** Applies every pending config migration to `raw` and stamps the version. */
+function applyConfigMigrations(raw: Record<string, unknown>, from: number): void {
+  for (const migration of CONFIG_MIGRATIONS) {
+    if (migration.version > from) migration.up(raw)
+  }
+  raw.configVersion = LATEST_CONFIG_VERSION
+}
+
+/** A new install's config: the defaults, after every migration. */
+function freshConfig(): NexusConfig {
+  const raw: Record<string, unknown> = {}
+  applyConfigMigrations(raw, 0)
+  return deepMerge<NexusConfig>(DEFAULT_CONFIG, raw)
+}
+
+/**
  * A JSON-based configuration store for Nexus Dashboard.
  */
 export class ConfigStore {
@@ -92,7 +138,7 @@ export class ConfigStore {
    */
   private load(): NexusConfig {
     if (!fs.existsSync(this.configPath)) {
-      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      this.config = freshConfig()
       this.save()
       return this.config
     }
@@ -105,12 +151,14 @@ export class ConfigStore {
       // turn into a silent reset that the next save writes over the top of --
       // keep the original bytes aside so they can be recovered by hand.
       this.quarantineUnreadableConfig(error)
-      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      this.config = freshConfig()
       this.save()
       return this.config
     }
 
     try {
+      let needsSave = this.migrate(parsed as Record<string, unknown>)
+
       // A key that cannot be decrypted (secure storage unavailable on this
       // machine, or a key encrypted by a different OS user) costs the user
       // their API key, not their project list. Drop only the key.
@@ -128,9 +176,9 @@ export class ConfigStore {
       // Configs saved before the vision setting, or holding an unknown value,
       // fall back to 'auto'.
       if (!AI_VISION_SETTINGS.includes(merged.ai.vision)) merged.ai.vision = 'auto'
+      merged.backups = normalizeBackupSettings(merged.backups)
 
       // Backfill harness tokens for projects saved before the harness HTTP API existed
-      let needsSave = false
       for (const project of merged.projects) {
         if (!project.harnessToken) {
           project.harnessToken = randomBytes(24).toString('hex')
@@ -158,10 +206,37 @@ export class ConfigStore {
       // Structurally wrong contents (e.g. `projects` is not an array). Same
       // rule as unparseable JSON: keep the original file before replacing it.
       this.quarantineUnreadableConfig(error)
-      this.config = deepMerge<NexusConfig>({}, DEFAULT_CONFIG)
+      this.config = freshConfig()
       this.save()
       return this.config
     }
+  }
+
+  /**
+   * Runs pending config migrations on the parsed file. Before the first change,
+   * the file as it was is copied to
+   * `<dataDir>/backups/pre-migration-config-v<from>-v<to>-<timestamp>.json`. If
+   * that copy fails, nothing is migrated this time. Returns whether `raw` changed.
+   */
+  private migrate(raw: Record<string, unknown>): boolean {
+    const from = typeof raw.configVersion === 'number' ? raw.configVersion : 0
+    if (from >= LATEST_CONFIG_VERSION) return false
+    try {
+      const backupDir = path.join(path.dirname(this.configPath), 'backups')
+      fs.mkdirSync(backupDir, { recursive: true })
+      fs.copyFileSync(
+        this.configPath,
+        path.join(
+          backupDir,
+          `pre-migration-config-v${from}-v${LATEST_CONFIG_VERSION}-${backupTimestamp()}.json`
+        )
+      )
+    } catch (error) {
+      console.error('Could not back up config.json before updating it; leaving it as it is:', error)
+      return false
+    }
+    applyConfigMigrations(raw, from)
+    return true
   }
 
   /**
@@ -238,6 +313,7 @@ export class ConfigStore {
   public update(updates: NexusConfigUpdate): NexusConfig {
     const nextConfig = deepMerge<NexusConfig>(this.config, updates)
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
+    nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
     this.save(nextConfig)
     this.config = nextConfig
     return nextConfig
