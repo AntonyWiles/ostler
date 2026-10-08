@@ -333,14 +333,18 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, projectId),
   setPlanningWipLimit: (projectId, status, limit) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_WIP_LIMIT, projectId, status, limit),
-  getPlanningBoardPresets: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_BOARD_PRESETS, projectId),
-  createPlanningBoardPreset: (projectId, input) =>
-    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_BOARD_PRESET, projectId, input),
-  updatePlanningBoardPreset: (presetId, updates) =>
-    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_BOARD_PRESET, presetId, updates),
-  deletePlanningBoardPreset: (presetId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_BOARD_PRESET, presetId),
+  search: (query, options) => ipcRenderer.invoke(IPC_CHANNELS.SEARCH, query, options),
+  listSavedViews: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SAVED_VIEWS, projectId),
+  createSavedView: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_SAVED_VIEW, projectId, input),
+  updateSavedView: (viewId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_SAVED_VIEW, viewId, updates),
+  deleteSavedView: (viewId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_SAVED_VIEW, viewId),
+  restoreSavedView: (view) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_SAVED_VIEW, view),
+  getDefaultSavedView: (projectId, viewType) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_DEFAULT_SAVED_VIEW, projectId, viewType),
+  setDefaultSavedView: (projectId, viewType, config) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_DEFAULT_SAVED_VIEW, projectId, viewType, config),
   queuePlanningWorkItem: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
   queuePlanningWorkItems: (projectId, workItemIds) =>

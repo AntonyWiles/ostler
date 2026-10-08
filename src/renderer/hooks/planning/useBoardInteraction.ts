@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import {
   groupByProjectedStatus,
@@ -6,8 +6,9 @@ import {
   type BoardSortBy,
   type BoardSortDir
 } from '@shared/planning/board'
-import { applyTaskFilters, useTaskFilters } from '../useTaskFilters'
-import { unwrapResult } from '../../utils/unwrap-result'
+import { applyTaskFilters, useTaskView } from '../useTaskFilters'
+import type { TaskViewSpec } from '../task-view-spec'
+import { usePeople } from '../../context/PeopleContext'
 import { COLUMNS } from './columns'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
@@ -16,7 +17,7 @@ import type { WorkItemActions } from './useWorkItemActions'
 
 /**
  * Everything the Board does with the pointer and its toolbar: drag and drop,
- * filters, grouping, sorting, lane collapse, saved presets and
+ * filters, grouping, sorting, lane collapse, saved views and
  * WIP limits, and the filtered, sorted columns that result. Depends on the
  * runner, records, selectors and work item actions (a drop is a move).
  */
@@ -28,109 +29,30 @@ export function useBoardInteraction(
   actions: WorkItemActions
 ) {
   const { setError } = runner
-  const { setBusy } = runner.internal
-  const { workItems, boardPresets } = records
-  const { setBoardPresets, setWipLimits } = records.internal
+  const { workItems, commentCounts } = records
+  const { setWipLimits } = records.internal
   const { projectedStatus, goalIdForItem } = selectors
-
-  const [selectedBoardPresetId, setSelectedBoardPresetId] = useState('')
+  const people = usePeople()
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
-  const [boardGroupBy, setBoardGroupBy] = useState<
-    'none' | 'milestone' | 'goal' | 'origin' | 'assignee'
-  >('none')
-  const [boardSortBy, setBoardSortBy] = useState<BoardSortBy>('manual')
-  const [boardSortDir, setBoardSortDir] = useState<BoardSortDir>('asc')
   const [collapsedLaneIds, setCollapsedLaneIds] = useState<string[]>([])
   const [pendingMilestoneMove, setPendingMilestoneMove] = useState<{
     item: PlanningWorkItem
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
   } | null>(null)
-  // The same filters, hook and rule as every task view (`useTaskFilters`).
-  const boardFilter = useTaskFilters(projectId, 'board')
-  const boardQuery = boardFilter.query
-  const setBoardQuery = boardFilter.setQuery
-  const boardPriority = boardFilter.priority
-  const setBoardPriority = boardFilter.setPriority
-  const boardMilestoneId = boardFilter.milestoneId
-  const setBoardMilestoneId = boardFilter.setMilestoneId
-  const boardGoalId = boardFilter.goalId
-  const setBoardGoalId = boardFilter.setGoalId
-  /** A person id, `all`, or `none` for unassigned work. */
-  const boardAssigneeId = boardFilter.assigneeId
-  const setBoardAssigneeId = boardFilter.setAssigneeId
-  const boardHideDone = boardFilter.hideDone
-  const setBoardHideDone = boardFilter.setHideDone
-
-  // A workspace with no project has no presets to have selected.
-  useEffect(() => {
-    if (!projectId) setSelectedBoardPresetId('')
-  }, [projectId])
+  // The same view state, filters and rule as every task view (`useTaskView`).
+  const boardView = useTaskView(projectId, 'board', BOARD_VIEW_SPEC)
+  const { groupBy: boardGroupBy, sortBy: boardSortBy, sortDir: boardSortDir } = boardView.options
+  const setBoardGroupBy = (groupBy: BoardGroupBy) => boardView.setOptions({ groupBy })
+  const setBoardSortBy = (sortBy: BoardSortBy) => boardView.setOptions({ sortBy })
+  const setBoardSortDir = (sortDir: BoardSortDir) => boardView.setOptions({ sortDir })
 
   const toggleLaneCollapsed = (laneId: string) =>
     setCollapsedLaneIds((current) =>
       current.includes(laneId) ? current.filter((id) => id !== laneId) : [...current, laneId]
     )
-
-  const applyBoardPreset = (presetId: string) => {
-    const preset = boardPresets.find((candidate) => candidate.id === presetId)
-    setSelectedBoardPresetId(presetId)
-    if (preset) {
-      boardFilter.replace({
-        query: preset.criteria.query,
-        priority: preset.criteria.priority,
-        milestoneId: preset.criteria.milestoneId,
-        goalId: 'all',
-        assigneeId: 'all'
-      })
-    }
-  }
-
-  /** The presets' own busy/error handling: no busy subject, as before the split. */
-  const runPreset = async (fallback: string, action: () => Promise<void>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (error) {
-      setError(error instanceof Error ? error.message : fallback)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const saveBoardPreset = async (name: string) => {
-    if (!projectId) return
-    await runPreset("Couldn't save board preset. Try again.", async () => {
-      const preset = unwrapResult(
-        await window.nexusAPI.createPlanningBoardPreset(projectId, {
-          name,
-          criteria: { query: boardQuery, priority: boardPriority, milestoneId: boardMilestoneId }
-        })
-      )
-      setBoardPresets((current) => [preset, ...current])
-      setSelectedBoardPresetId(preset.id)
-    })
-  }
-
-  const renameBoardPreset = (presetId: string, name: string) =>
-    runPreset("Couldn't rename board preset. Try again.", async () => {
-      const preset = unwrapResult(
-        await window.nexusAPI.updatePlanningBoardPreset(presetId, { name })
-      )
-      setBoardPresets((current) =>
-        current.map((candidate) => (candidate.id === preset.id ? preset : candidate))
-      )
-    })
-
-  const deleteBoardPreset = (presetId: string) =>
-    runPreset("Couldn't delete board preset. Try again.", async () => {
-      unwrapResult(await window.nexusAPI.deletePlanningBoardPreset(presetId))
-      setBoardPresets((current) => current.filter((preset) => preset.id !== presetId))
-      if (selectedBoardPresetId === presetId) setSelectedBoardPresetId('')
-    })
 
   const setColumnWipLimit = useCallback(
     async (status: PlanningWorkItemStatus, limit: number | null) => {
@@ -143,7 +65,12 @@ export function useBoardInteraction(
   )
 
   const filteredWorkItems = sortWorkItems(
-    applyTaskFilters(workItems, boardFilter, projectedStatus, goalIdForItem),
+    applyTaskFilters(workItems, boardView, {
+      projectedStatus,
+      goalIdForItem,
+      commentCounts,
+      meId: people.me?.id ?? null
+    }),
     boardSortBy,
     boardSortDir
   )
@@ -195,11 +122,7 @@ export function useBoardInteraction(
   }
 
   return {
-    selectedBoardPresetId,
-    applyBoardPreset,
-    saveBoardPreset,
-    renameBoardPreset,
-    deleteBoardPreset,
+    boardView,
     setColumnWipLimit,
     draggingWorkItemId,
     setDraggingWorkItemId,
@@ -218,23 +141,40 @@ export function useBoardInteraction(
     setBoardSortBy,
     boardSortDir,
     setBoardSortDir,
-    boardHideDone,
-    setBoardHideDone,
+    boardHideDone: boardView.hideDone,
+    setBoardHideDone: boardView.setHideDone,
     collapsedLaneIds,
     toggleLaneCollapsed,
-    boardQuery,
-    setBoardQuery,
-    boardPriority,
-    setBoardPriority,
-    boardMilestoneId,
-    setBoardMilestoneId,
-    boardGoalId,
-    setBoardGoalId,
-    boardAssigneeId,
-    setBoardAssigneeId,
-    boardFiltersActive: boardFilter.isFiltered,
-    clearBoardFilters: boardFilter.clear,
+    boardFiltersActive: boardView.isFiltered,
+    clearBoardFilters: boardView.clear,
     filteredWorkItems,
     itemsByStatus
+  }
+}
+
+export type BoardGroupBy = 'none' | 'milestone' | 'goal' | 'origin' | 'assignee'
+
+/** The Board's own options in its saved views: grouping and sort. */
+export interface BoardViewOptions {
+  groupBy: BoardGroupBy
+  sortBy: BoardSortBy
+  sortDir: BoardSortDir
+}
+
+const BOARD_GROUPS: readonly BoardGroupBy[] = ['none', 'milestone', 'goal', 'origin', 'assignee']
+const BOARD_SORTS: readonly BoardSortBy[] = ['manual', 'priority', 'targetDate', 'title', 'created']
+
+export const BOARD_VIEW_SPEC: TaskViewSpec<BoardViewOptions> = {
+  normalize: (raw) => {
+    const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    return {
+      groupBy: BOARD_GROUPS.includes(value.groupBy as BoardGroupBy)
+        ? (value.groupBy as BoardGroupBy)
+        : 'none',
+      sortBy: BOARD_SORTS.includes(value.sortBy as BoardSortBy)
+        ? (value.sortBy as BoardSortBy)
+        : 'manual',
+      sortDir: value.sortDir === 'desc' ? 'desc' : 'asc'
+    }
   }
 }

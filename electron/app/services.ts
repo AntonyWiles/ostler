@@ -56,6 +56,7 @@ import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handl
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
+import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { InboxService } from '../services/inbox-service'
 import { agentSources, blockerSource, reminderSource } from '../services/inbox-sources'
@@ -494,6 +495,8 @@ function registerHandlers(): void {
     getProject,
     notifyHomeChanged
   })
+
+  registerSearchHandlers({ planningService, getProject })
 
   registerLibraryHandlers({
     libraryService,

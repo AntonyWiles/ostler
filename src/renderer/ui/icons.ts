@@ -66,6 +66,8 @@ export {
   Ellipsis,
   ExternalLink,
   Eye,
+  ListFilter,
+  Layers,
   FileDiff,
   FileText,
   Flag,

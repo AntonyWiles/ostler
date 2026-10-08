@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
 import { BRAND } from '@shared/brand'
 import { plural } from '@shared/plural'
 import type {
@@ -149,6 +150,23 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const { toastUndo } = useToast()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [archiveOpen, setArchiveOpen] = useState(false)
+  // `?edit=goal:<id>` or `?edit=milestone:<id>` (a search result, P5.7) opens its editor.
+  const [params, setParams] = useOptionalSearchParams()
+  const requestedEdit = params.get('edit')
+  useEffect(() => {
+    if (!requestedEdit) return
+    const [kind, id] = requestedEdit.split(':')
+    const goal = kind === 'goal' ? ws.goals.find((candidate) => candidate.id === id) : undefined
+    const milestone =
+      kind === 'milestone' ? ws.milestones.find((candidate) => candidate.id === id) : undefined
+    if (!goal && !milestone && ws.loading) return
+    if (goal) setEditing({ kind: 'goal', record: goal })
+    if (milestone) setEditing({ kind: 'milestone', record: milestone })
+    const next = new URLSearchParams(params)
+    next.delete('edit')
+    setParams(next, { replace: true })
+    // Runs when the requested record can be found.
+  }, [requestedEdit, ws.goals, ws.milestones, ws.loading])
   const { advisories, reviewingId, reviewError, setReviewError, review } =
     useMilestoneAdvisories(ws)
   const today = toIsoDate(new Date())

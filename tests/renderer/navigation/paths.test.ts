@@ -4,6 +4,7 @@ import {
   legacyRedirect,
   parseAppPath,
   projectPath,
+  searchPath,
   settingsPath,
   taskPath
 } from '@renderer/navigation/paths'
@@ -46,6 +47,14 @@ describe('path builders', () => {
       '/projects/p1/library?item=i+1'
     )
     expect(projectPath('p1', 'files', {})).toBe('/projects/p1/files')
+  })
+
+  it('builds and reads the search page (P5.7)', () => {
+    expect(searchPath('colour scheme', { type: 'comment' })).toBe(
+      '/search?q=colour+scheme&type=comment'
+    )
+    expect(searchPath()).toBe('/search')
+    expect(parseAppPath('/search')).toEqual({ kind: 'search' })
   })
 
   it('rejects unknown paths', () => {

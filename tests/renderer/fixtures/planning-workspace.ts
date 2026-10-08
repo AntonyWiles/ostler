@@ -2,6 +2,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { NexusAPI } from '@shared/nexus-api'
 import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { installNexusApi } from './nexus-api'
+import { fakeSavedViews } from './saved-views'
 
 export interface RenderPlanningWorkspaceOptions {
   projectId?: string
@@ -18,12 +19,12 @@ export function emptyPlanningReads(): Partial<NexusAPI> {
     getPlanningWorkItems: async () => ({ ok: true, value: [] }),
     getPlanningDecisions: async () => ({ ok: true, value: [] }),
     getPlanningWipLimits: async () => ({ ok: true, value: {} }),
-    getPlanningBoardPresets: async () => ({ ok: true, value: [] }),
     getPlanningLatestStatusChanges: async () => ({ ok: true, value: {} }),
     listOpenBlockers: async () => ({ ok: true, value: [] }),
     getAIProjectBrief: async () => ({ ok: true, value: null }),
     listWorkItemsWithChangedSources: async () => ({ ok: true, value: [] }),
-    countWorkItemAttachments: async () => ({ ok: true, value: {} })
+    countWorkItemAttachments: async () => ({ ok: true, value: {} }),
+    ...fakeSavedViews().api
   }
 }
 

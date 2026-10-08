@@ -9,7 +9,6 @@ import type {
 } from '@shared/nexus-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { TimelineView } from '@renderer/views/planning/timeline/TimelineView'
-import { TIMELINE_SETTINGS_KEY } from '@renderer/views/planning/timeline/timeline-settings'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider, dateToX, timelineRange } from '@renderer/ui'
@@ -17,6 +16,7 @@ import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
 import { installNexusApi } from '../../fixtures/nexus-api'
+import { fakeSavedViews } from '../../fixtures/saved-views'
 import { withElementSize } from '../../fixtures/layout'
 
 const ORIGINAL_TZ = process.env.TZ
@@ -56,8 +56,10 @@ function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
     current = current.map((candidate) => (candidate.id === id ? updated : candidate))
     return { ok: true as const, value: updated }
   })
+  const saved = fakeSavedViews()
   installNexusApi({
     ...emptyPlanningReads(),
+    ...saved.api,
     getPlanningWorkItems: async () => ({ ok: true, value: current }),
     getPlanningMilestones: async () => ({ ok: true, value: [milestone] }),
     updatePlanningWorkItem,
@@ -74,7 +76,7 @@ function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
       </ConfirmProvider>
     </ToastProvider>
   )
-  return { updatePlanningWorkItem }
+  return { updatePlanningWorkItem, saved }
 }
 
 const bar = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title},`) })
@@ -147,18 +149,20 @@ describe.each([
   })
 
   it('collapses a group, hides its arrows, and remembers it with the zoom and grouping', async () => {
-    renderView(plan())
+    const { saved } = renderView(plan())
     await screen.findByRole('button', { name: /^Design review,/ })
     act(() => screen.getByRole('button', { name: /^Collapse Launch/ }).click())
     expect(screen.queryByRole('button', { name: /^Design review,/ })).not.toBeInTheDocument()
     expect(document.querySelector('[data-arrow-id]')).toBeNull()
     act(() => screen.getByRole('radio', { name: 'Week' }).click())
     fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'assignee' } })
-    expect(JSON.parse(localStorage.getItem(TIMELINE_SETTINGS_KEY)!).projects.p1).toEqual({
-      zoom: 'week',
-      groupBy: 'assignee',
-      collapsed: ['milestone:m1']
-    })
+    await waitFor(() =>
+      expect(saved.defaultOf('p1', 'timeline')?.config.options).toMatchObject({
+        zoom: 'week',
+        groupBy: 'assignee',
+        collapsed: ['milestone:m1']
+      })
+    )
     expect(screen.getByRole('button', { name: /^Collapse Unassigned/ })).toBeInTheDocument()
   })
 

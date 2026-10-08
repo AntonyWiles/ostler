@@ -9,7 +9,7 @@ import {
 } from '@shared/planning/list'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
-import { applyTaskFilters, useTaskFilters } from '../../../hooks/useTaskFilters'
+import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { usePeople } from '../../../context/PeopleContext'
 import { useProjectEstimateUnit } from '../../../context/NexusContext'
 import {
@@ -40,12 +40,7 @@ import {
 import { TaskBulkBar } from '../TaskBulkBar'
 import { TaskFilterFields } from '../TaskFilterFields'
 import { EDITABLE_COLUMNS, LIST_COLUMN_LABELS, listColumns, type ListEditing } from './ListCells'
-import {
-  readListSettings,
-  writeListSettings,
-  type ListColumnId,
-  type ListViewSettings
-} from './list-settings'
+import { LIST_VIEW_SPEC, type ListColumnId, type ListViewSettings } from './list-settings'
 import '../TaskToolbar.css'
 import './ListView.css'
 
@@ -270,8 +265,8 @@ function estimateTotal(items: readonly PlanningWorkItem[], unit: string): string
 export function ListView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
   const people = usePeople()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
-  const filters = useTaskFilters(ws.projectId, 'list')
-  const [settings, setSettings] = useState(() => readListSettings(ws.projectId))
+  const filters = useTaskView(ws.projectId, 'list', LIST_VIEW_SPEC)
+  const settings = filters.options
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
   const [collapsedParents, setCollapsedParents] = useState<ReadonlySet<string>>(new Set())
@@ -279,12 +274,7 @@ export function ListView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd
   const [focusRowId, setFocusRowId] = useState<string | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
 
-  const update = (next: Partial<ListViewSettings>) =>
-    setSettings((current) => {
-      const merged = { ...current, ...next }
-      writeListSettings(ws.projectId, merged)
-      return merged
-    })
+  const update = (next: Partial<ListViewSettings>) => filters.setOptions(next)
 
   const toggle = (set: ReadonlySet<string>, id: string) => {
     const next = new Set(set)
@@ -328,7 +318,12 @@ export function ListView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd
       comparers
     ).map((row) => row.item)
 
-  const filtered = applyTaskFilters(ws.workItems, filters, ws.projectedStatus, ws.goalIdForItem)
+  const filtered = applyTaskFilters(ws.workItems, filters, {
+    projectedStatus: ws.projectedStatus,
+    goalIdForItem: ws.goalIdForItem,
+    commentCounts: ws.commentCounts,
+    meId: people.me?.id ?? null
+  })
   const groups = groupTasks(filtered, settings.groupBy, {
     projectedStatus: ws.projectedStatus,
     milestones: ws.milestones,

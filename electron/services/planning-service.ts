@@ -3,7 +3,6 @@ import { v4 as uuidv4 } from 'uuid'
 import type {
   AIPlanTaskNode,
   CreatePlanningDecisionInput,
-  CreatePlanningBoardPresetInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
@@ -12,8 +11,6 @@ import type {
   PlanningBlockerStatus,
   PlanningBlockerWithWorkItem,
   PlanningDecision,
-  PlanningBoardFilterCriteria,
-  PlanningBoardPreset,
   PlanningDecisionOrigin,
   PlanningGoal,
   PlanningGoalStatus,
@@ -30,7 +27,6 @@ import type {
   PlanningLabel,
   PlanningLabelDeletion,
   UpdatePlanningDecisionInput,
-  UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningVerificationInput,
@@ -64,6 +60,9 @@ import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/
 import { PlanningWorkflowService } from './planning-workflow-service'
 import { PlanningActivity, type HarnessActivityResolver } from './planning-activity'
 import { PlanningReminders, type ReminderSettings } from './planning-reminders'
+import { SearchService } from './search-service'
+import type { TaskFilterContext } from '@shared/task-filter'
+import { SavedViewsService } from './saved-views-service'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -183,15 +182,6 @@ interface DecisionRow {
   updated_at: number
 }
 
-interface BoardPresetRow {
-  id: string
-  project_id: string
-  name: string
-  criteria: string
-  created_at: number
-  updated_at: number
-}
-
 /**
  * Owns human-authored planning records. It deliberately has no HarnessService
  * or AI provider dependency; those boundaries are joined later by explicit
@@ -203,6 +193,10 @@ export class PlanningService {
   private readonly people: PeopleRepository
   private readonly activity: PlanningActivity
   readonly reminders: PlanningReminders
+  /** Content search (P5.7), kept at each write point below. */
+  readonly search: SearchService
+  /** Saved views (P5.7), on the same connection. */
+  readonly views: SavedViewsService
 
   constructor(
     dbPath: string,
@@ -216,6 +210,8 @@ export class PlanningService {
     this.people = new PeopleRepository(this.db)
     this.activity = new PlanningActivity(this.db, this.people)
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
+    this.search = new SearchService(this.db, getProjectIds)
+    this.views = new SavedViewsService(this.db, getProjectIds)
   }
 
   /** The open database, for the read-only cross-project queries (Home, Inbox). */
@@ -280,29 +276,70 @@ export class PlanningService {
 
   addComment(workItemId: string, body: string, actor: PlanningActor): PlanningComment {
     const item = this.getWorkItem(workItemId)
-    return this.activity.addComment(item, body, this.activity.requireActor(actor))
+    return this.withIndex('comment', () =>
+      this.activity.addComment(item, body, this.activity.requireActor(actor))
+    )
   }
 
   updateComment(commentId: string, body: string, actor: PlanningActor): PlanningComment {
     this.getComment(commentId)
-    return this.activity.updateComment(commentId, body, this.activity.requireActor(actor))
+    return this.withIndex('comment', () =>
+      this.activity.updateComment(commentId, body, this.activity.requireActor(actor))
+    )
   }
 
-  /** Soft delete; `restoreComment` undoes it. */
+  /** Soft delete; `restoreComment` undoes it. A deleted comment leaves the search index. */
   deleteComment(commentId: string, actor: PlanningActor): PlanningComment {
     this.getComment(commentId)
-    return this.activity.deleteComment(commentId, this.activity.requireActor(actor))
+    return this.withIndex('comment', () =>
+      this.activity.deleteComment(commentId, this.activity.requireActor(actor))
+    )
   }
 
   restoreComment(commentId: string, actor: PlanningActor): PlanningComment {
     this.getComment(commentId)
-    return this.activity.restoreComment(commentId, this.activity.requireActor(actor))
+    return this.withIndex('comment', () =>
+      this.activity.restoreComment(commentId, this.activity.requireActor(actor))
+    )
+  }
+
+  /**
+   * Runs a write and indexes the record it returns, in one transaction: the
+   * search index can never disagree with what was written (P5.7).
+   */
+  private withIndex<T extends { id: string }>(
+    type: 'task' | 'goal' | 'milestone' | 'decision' | 'comment',
+    write: () => T
+  ): T {
+    return this.db.transaction(() => {
+      const record = write()
+      this.search.indexEntity(type, record.id)
+      return record
+    })()
   }
 
   /** Comments on each of a project's tasks, for the cards. */
   commentCounts(projectId: string): Record<string, number> {
     this.requireProject(projectId)
     return this.activity.commentCounts(projectId)
+  }
+
+  /**
+   * What `matchesFilter` needs to know about a project beyond its tasks (P5.7):
+   * today, Me, each milestone's goal and each task's comments. The automation
+   * API builds its context here; the views build theirs from the same records.
+   */
+  taskFilterContext(projectId: string, today = todayIsoDate()): TaskFilterContext {
+    const goals = new Map(
+      this.listMilestones(projectId).map((milestone) => [milestone.id, milestone.goalId])
+    )
+    const comments = this.commentCounts(projectId)
+    return {
+      today,
+      meId: this.people.getMe()?.id ?? null,
+      goalIdForTask: (value) => (value.milestoneId ? (goals.get(value.milestoneId) ?? null) : null),
+      commentCount: (value) => comments[value.id] ?? 0
+    }
   }
 
   close(): void {
@@ -389,22 +426,24 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now
     }
-    this.db
-      .prepare(
-        `INSERT INTO planning_goals
+    return this.withIndex('goal', () => {
+      this.db
+        .prepare(
+          `INSERT INTO planning_goals
           (id, project_id, title, outcome, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        goal.id,
-        goal.projectId,
-        goal.title,
-        goal.outcome,
-        goal.status,
-        goal.createdAt,
-        goal.updatedAt
-      )
-    return goal
+        )
+        .run(
+          goal.id,
+          goal.projectId,
+          goal.title,
+          goal.outcome,
+          goal.status,
+          goal.createdAt,
+          goal.updatedAt
+        )
+      return goal
+    })
   }
 
   updateGoal(goalId: string, updates: UpdatePlanningGoalInput): PlanningGoal {
@@ -426,14 +465,16 @@ export class PlanningService {
           : this.enumValue(updates.status, GOAL_STATUSES, 'goal status'),
       updatedAt: Date.now()
     }
-    this.db
-      .prepare(
-        `UPDATE planning_goals
+    return this.withIndex('goal', () => {
+      this.db
+        .prepare(
+          `UPDATE planning_goals
          SET title = ?, outcome = ?, status = ?, updated_at = ?
          WHERE id = ?`
-      )
-      .run(goal.title, goal.outcome, goal.status, goal.updatedAt, goal.id)
-    return goal
+        )
+        .run(goal.title, goal.outcome, goal.status, goal.updatedAt, goal.id)
+      return goal
+    })
   }
 
   deleteGoal(goalId: string): void {
@@ -443,7 +484,10 @@ export class PlanningService {
       throw new Error(
         'This goal still has milestones. Delete or reassign them before deleting the goal.'
       )
-    this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
+    this.db.transaction(() => {
+      this.search.removeEntity('goal', goalId)
+      this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
+    })()
   }
 
   listMilestones(projectId: string): PlanningMilestone[] {
@@ -471,25 +515,27 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now
     }
-    this.db
-      .prepare(
-        `INSERT INTO planning_milestones
+    return this.withIndex('milestone', () => {
+      this.db
+        .prepare(
+          `INSERT INTO planning_milestones
           (id, project_id, goal_id, name, outcome, target_date, success_criteria, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        milestone.id,
-        milestone.projectId,
-        milestone.goalId,
-        milestone.name,
-        milestone.outcome,
-        milestone.targetDate,
-        JSON.stringify(milestone.successCriteria),
-        milestone.status,
-        milestone.createdAt,
-        milestone.updatedAt
-      )
-    return milestone
+        )
+        .run(
+          milestone.id,
+          milestone.projectId,
+          milestone.goalId,
+          milestone.name,
+          milestone.outcome,
+          milestone.targetDate,
+          JSON.stringify(milestone.successCriteria),
+          milestone.status,
+          milestone.createdAt,
+          milestone.updatedAt
+        )
+      return milestone
+    })
   }
 
   updateMilestone(milestoneId: string, updates: UpdatePlanningMilestoneInput): PlanningMilestone {
@@ -520,23 +566,25 @@ export class PlanningService {
           : this.enumValue(updates.status, MILESTONE_STATUSES, 'milestone status'),
       updatedAt: Date.now()
     }
-    this.db
-      .prepare(
-        `UPDATE planning_milestones
+    return this.withIndex('milestone', () => {
+      this.db
+        .prepare(
+          `UPDATE planning_milestones
          SET goal_id = ?, name = ?, outcome = ?, target_date = ?, success_criteria = ?, status = ?, updated_at = ?
          WHERE id = ?`
-      )
-      .run(
-        milestone.goalId,
-        milestone.name,
-        milestone.outcome,
-        milestone.targetDate,
-        JSON.stringify(milestone.successCriteria),
-        milestone.status,
-        milestone.updatedAt,
-        milestone.id
-      )
-    return milestone
+        )
+        .run(
+          milestone.goalId,
+          milestone.name,
+          milestone.outcome,
+          milestone.targetDate,
+          JSON.stringify(milestone.successCriteria),
+          milestone.status,
+          milestone.updatedAt,
+          milestone.id
+        )
+      return milestone
+    })
   }
 
   deleteMilestone(milestoneId: string): void {
@@ -548,7 +596,10 @@ export class PlanningService {
       throw new Error(
         'This milestone still has work items (archived ones count). Delete or reassign them before deleting the milestone.'
       )
-    this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
+    this.db.transaction(() => {
+      this.search.removeEntity('milestone', milestoneId)
+      this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
+    })()
   }
 
   /**
@@ -579,8 +630,20 @@ export class PlanningService {
       .all(projectId) as WorkItemRow[]
     const dependencies = this.dependenciesForProject(projectId)
     const checks = this.checksForProject(projectId)
+    const recurring = new Set(
+      (
+        this.db
+          .prepare('SELECT work_item_id FROM planning_recurrences WHERE project_id = ?')
+          .all(projectId) as { work_item_id: string }[]
+      ).map((row) => row.work_item_id)
+    )
     return rows.map((row) =>
-      this.toWorkItem(row, dependencies.get(row.id) ?? [], checks.get(row.id) ?? [])
+      this.toWorkItem(
+        row,
+        dependencies.get(row.id) ?? [],
+        checks.get(row.id) ?? [],
+        recurring.has(row.id)
+      )
     )
   }
 
@@ -686,7 +749,8 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now,
       archivedAt: null,
-      deletedAt: null
+      deletedAt: null,
+      recurring: false
     }
     this.validateDateRange(item.startDate, item.targetDate)
     this.validateDependencies(item.id, projectId, item.dependencyIds, {
@@ -740,6 +804,7 @@ export class PlanningService {
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
       this.reminders.syncTask(item, item.createdAt)
+      this.search.indexEntity('task', item.id)
     })
     insert()
     this.changed(projectId)
@@ -885,6 +950,7 @@ export class PlanningService {
         this.startMilestoneIfPlanned(item)
       }
       this.reminders.syncTask(item, item.updatedAt)
+      this.search.indexEntity('task', item.id)
       // Reaching Done makes a recurring task's next occurrence, in this same
       // transaction but in its own savepoint: if that fails, the status
       // change still stands and nothing half-made is left.
@@ -947,7 +1013,10 @@ export class PlanningService {
     if (current.linkedHarnessTaskId) {
       throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
-    this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
+    this.db.transaction(() => {
+      this.search.removeEntity('task', workItemId)
+      this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
+    })()
     this.changed(current.projectId)
   }
 
@@ -1031,11 +1100,19 @@ export class PlanningService {
   purgeRecycleBin(projectId: string, now = Date.now()): number {
     this.requireProject(projectId)
     const cutoff = now - RECYCLE_BIN_RETENTION_DAYS * 24 * 60 * 60 * 1000
-    return this.db
-      .prepare(
-        'DELETE FROM planning_work_items WHERE project_id = ? AND deleted_at IS NOT NULL AND deleted_at <= ?'
-      )
-      .run(projectId, cutoff).changes
+    return this.db.transaction(() => {
+      const expired = this.db
+        .prepare(
+          'SELECT id FROM planning_work_items WHERE project_id = ? AND deleted_at IS NOT NULL AND deleted_at <= ?'
+        )
+        .all(projectId, cutoff) as { id: string }[]
+      for (const { id } of expired) this.search.removeEntity('task', id)
+      return this.db
+        .prepare(
+          'DELETE FROM planning_work_items WHERE project_id = ? AND deleted_at IS NOT NULL AND deleted_at <= ?'
+        )
+        .run(projectId, cutoff).changes
+    })()
   }
 
   /** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. */
@@ -1270,27 +1347,29 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now
     }
-    this.db
-      .prepare(
-        `INSERT INTO planning_decisions
+    return this.withIndex('decision', () => {
+      this.db
+        .prepare(
+          `INSERT INTO planning_decisions
           (id, project_id, title, context, decision, alternatives_considered, consequences, date, linked_work_item_ids, origin, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        decision.id,
-        decision.projectId,
-        decision.title,
-        decision.context,
-        decision.decision,
-        decision.alternativesConsidered,
-        decision.consequences,
-        decision.date,
-        JSON.stringify(decision.linkedWorkItemIds),
-        decision.origin,
-        decision.createdAt,
-        decision.updatedAt
-      )
-    return decision
+        )
+        .run(
+          decision.id,
+          decision.projectId,
+          decision.title,
+          decision.context,
+          decision.decision,
+          decision.alternativesConsidered,
+          decision.consequences,
+          decision.date,
+          JSON.stringify(decision.linkedWorkItemIds),
+          decision.origin,
+          decision.createdAt,
+          decision.updatedAt
+        )
+      return decision
+    })
   }
 
   updateDecision(decisionId: string, updates: UpdatePlanningDecisionInput): PlanningDecision {
@@ -1328,30 +1407,35 @@ export class PlanningService {
       linkedWorkItemIds,
       updatedAt: Date.now()
     }
-    this.db
-      .prepare(
-        `UPDATE planning_decisions
+    return this.withIndex('decision', () => {
+      this.db
+        .prepare(
+          `UPDATE planning_decisions
          SET title = ?, context = ?, decision = ?, alternatives_considered = ?, consequences = ?, date = ?, linked_work_item_ids = ?, updated_at = ?
          WHERE id = ?`
-      )
-      .run(
-        decision.title,
-        decision.context,
-        decision.decision,
-        decision.alternativesConsidered,
-        decision.consequences,
-        decision.date,
-        JSON.stringify(decision.linkedWorkItemIds),
-        decision.updatedAt,
-        decision.id
-      )
-    return decision
+        )
+        .run(
+          decision.title,
+          decision.context,
+          decision.decision,
+          decision.alternativesConsidered,
+          decision.consequences,
+          decision.date,
+          JSON.stringify(decision.linkedWorkItemIds),
+          decision.updatedAt,
+          decision.id
+        )
+      return decision
+    })
   }
 
   deleteDecision(decisionId: string): void {
     const current = this.requireDecision(decisionId)
     this.requireProject(current.projectId)
-    this.db.prepare('DELETE FROM planning_decisions WHERE id = ?').run(decisionId)
+    this.db.transaction(() => {
+      this.search.removeEntity('decision', decisionId)
+      this.db.prepare('DELETE FROM planning_decisions WHERE id = ?').run(decisionId)
+    })()
   }
 
   getWipLimits(projectId: string): PlanningWipLimits {
@@ -1388,75 +1472,6 @@ export class PlanningService {
         .run(projectId, status, limit, Date.now())
     }
     return this.getWipLimits(projectId)
-  }
-
-  listBoardPresets(projectId: string): PlanningBoardPreset[] {
-    this.requireProject(projectId)
-    const rows = this.db
-      .prepare('SELECT * FROM planning_board_presets WHERE project_id = ? ORDER BY updated_at DESC')
-      .all(projectId) as BoardPresetRow[]
-    return rows.map((row) => this.toBoardPreset(row))
-  }
-
-  createBoardPreset(projectId: string, input: CreatePlanningBoardPresetInput): PlanningBoardPreset {
-    this.requireProject(projectId)
-    const now = Date.now()
-    const preset: PlanningBoardPreset = {
-      id: uuidv4(),
-      projectId,
-      name: this.requiredText(input.name, 'Board preset name', 120),
-      criteria: this.boardFilterCriteria(input.criteria),
-      createdAt: now,
-      updatedAt: now
-    }
-    this.db
-      .prepare(
-        `INSERT INTO planning_board_presets (id, project_id, name, criteria, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        preset.id,
-        preset.projectId,
-        preset.name,
-        JSON.stringify(preset.criteria),
-        preset.createdAt,
-        preset.updatedAt
-      )
-    return preset
-  }
-
-  updateBoardPreset(
-    presetId: string,
-    updates: UpdatePlanningBoardPresetInput
-  ): PlanningBoardPreset {
-    const current = this.requireBoardPreset(presetId)
-    this.requireProject(current.projectId)
-    const preset: PlanningBoardPreset = {
-      ...current,
-      name:
-        updates.name === undefined
-          ? current.name
-          : this.requiredText(updates.name, 'Board preset name', 120),
-      criteria:
-        updates.criteria === undefined
-          ? current.criteria
-          : this.boardFilterCriteria(updates.criteria),
-      updatedAt: Date.now()
-    }
-    this.db
-      .prepare(
-        `UPDATE planning_board_presets
-         SET name = ?, criteria = ?, updated_at = ?
-         WHERE id = ?`
-      )
-      .run(preset.name, JSON.stringify(preset.criteria), preset.updatedAt, preset.id)
-    return preset
-  }
-
-  deleteBoardPreset(presetId: string): void {
-    const preset = this.requireBoardPreset(presetId)
-    this.requireProject(preset.projectId)
-    this.db.prepare('DELETE FROM planning_board_presets WHERE id = ?').run(presetId)
   }
 
   /**
@@ -1675,6 +1690,7 @@ export class PlanningService {
     this.db
       .prepare('UPDATE planning_work_items SET labels = ? WHERE id = ?')
       .run(JSON.stringify(labels), item.id)
+    this.search.indexEntity('task', item.id)
     this.activity.recordChange(item, 'labels', item.labels, labels, actor, Date.now())
   }
 
@@ -1905,13 +1921,6 @@ export class PlanningService {
     return this.toDecision(row)
   }
 
-  private requireBoardPreset(id: string): PlanningBoardPreset {
-    const row = this.db.prepare('SELECT * FROM planning_board_presets WHERE id = ?').get(id) as
-      BoardPresetRow | undefined
-    if (!row) throw new Error('Planning board preset not found')
-    return this.toBoardPreset(row)
-  }
-
   private requireGoal(id: string): PlanningGoal {
     const row = this.db.prepare('SELECT * FROM planning_goals WHERE id = ?').get(id) as
       GoalRow | undefined
@@ -1936,10 +1945,14 @@ export class PlanningService {
     const checks = this.db
       .prepare('SELECT criterion_text FROM planning_checklist_checks WHERE work_item_id = ?')
       .all(id) as Pick<ChecklistCheckRow, 'criterion_text'>[]
+    const recurring = Boolean(
+      this.db.prepare('SELECT 1 FROM planning_recurrences WHERE work_item_id = ?').get(id)
+    )
     return this.toWorkItem(
       row,
       dependencies.map((dependency) => dependency.depends_on_id),
-      checks.map((check) => check.criterion_text)
+      checks.map((check) => check.criterion_text),
+      recurring
     )
   }
 
@@ -2174,43 +2187,11 @@ export class PlanningService {
     }
   }
 
-  private toBoardPreset(row: BoardPresetRow): PlanningBoardPreset {
-    return {
-      id: row.id,
-      projectId: row.project_id,
-      name: row.name,
-      criteria: this.boardFilterCriteria(JSON.parse(row.criteria) as unknown),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at
-    }
-  }
-
-  private boardFilterCriteria(value: unknown): PlanningBoardFilterCriteria {
-    if (!value || typeof value !== 'object') throw new Error('Board preset criteria are invalid')
-    const criteria = value as Record<string, unknown>
-    if (typeof criteria.query !== 'string' || criteria.query.length > 500) {
-      throw new Error('Board preset query is invalid')
-    }
-    if (
-      criteria.priority !== 'all' &&
-      !PRIORITIES.includes(criteria.priority as PlanningPriority)
-    ) {
-      throw new Error('Board preset priority is invalid')
-    }
-    if (typeof criteria.milestoneId !== 'string' || criteria.milestoneId.length > 200) {
-      throw new Error('Board preset milestone is invalid')
-    }
-    return {
-      query: criteria.query,
-      priority: criteria.priority as PlanningPriority | 'all',
-      milestoneId: criteria.milestoneId
-    }
-  }
-
   private toWorkItem(
     row: WorkItemRow,
     dependencyIds: string[],
-    checkedTexts: string[]
+    checkedTexts: string[],
+    recurring = false
   ): PlanningWorkItem {
     const acceptanceCriteria = this.jsonStringList(row.acceptance_criteria)
     const checked = new Set(checkedTexts)
@@ -2247,7 +2228,8 @@ export class PlanningService {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       archivedAt: row.archived_at ?? null,
-      deletedAt: row.deleted_at ?? null
+      deletedAt: row.deleted_at ?? null,
+      recurring
     }
   }
 

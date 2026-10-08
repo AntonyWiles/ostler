@@ -6,7 +6,14 @@ import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../context/NexusContext'
 import { useFeatures, viewContext } from '../navigation/features'
 import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navigation/registry'
-import { homePath, inboxPath, parseAppPath, projectPath, settingsPath } from '../navigation/paths'
+import {
+  homePath,
+  inboxPath,
+  parseAppPath,
+  projectPath,
+  searchPath,
+  settingsPath
+} from '../navigation/paths'
 import { shortcut } from '../navigation/shortcuts'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useHomeFeed } from '../hooks/useHomeFeed'
@@ -57,6 +64,7 @@ export function Sidebar({
     if (id === 'home') return homePath()
     if (id === 'inbox') return inboxPath()
     if (id === 'settings') return settingsPath()
+    if (id === 'search') return searchPath()
     return agentsDestination(projects, currentProjectId, activity.byProject)
   }
   const isActive = (id: GlobalViewId): boolean =>

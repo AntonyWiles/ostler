@@ -32,6 +32,11 @@ export function inboxPath(): string {
   return '/inbox'
 }
 
+/** The search page (P5.7), with its words and, optionally, a type and project. */
+export function searchPath(query?: string, params?: Params): string {
+  return withQuery('/search', { q: query, ...params })
+}
+
 /**
  * A project's workspace. Without a view it opens the project's last view
  * (or Overview). `params` carry a view's own hand-offs, such as the Library's
@@ -55,6 +60,7 @@ export function settingsPath(section?: SettingsSectionId): string {
 export type AppLocation =
   | { kind: 'home' }
   | { kind: 'inbox' }
+  | { kind: 'search' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
   | { kind: 'settings'; section: SettingsSectionId | null }
@@ -64,6 +70,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   const parts = pathname.split('/').filter(Boolean).map(safeDecode)
   if (parts.length === 1 && parts[0] === 'home') return { kind: 'home' }
   if (parts.length === 1 && parts[0] === 'inbox') return { kind: 'inbox' }
+  if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
   if (parts[0] === 'settings' && parts.length <= 2) {
     const section = parts[1] ?? null
     if (section !== null && !isSettingsSectionId(section)) return null

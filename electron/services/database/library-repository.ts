@@ -8,6 +8,7 @@ import type {
   LibraryQuery,
   LibraryRevision
 } from '@shared/nexus-api'
+import { ftsMatchExpression, likePattern, searchTerms } from './search-terms'
 
 /** Revisions kept per item; older ones are pruned on every save. */
 export const LIBRARY_REVISIONS_KEPT = 20
@@ -48,6 +49,18 @@ export interface LibraryLinkRow {
   attached_by?: LibraryAttachedBy
   work_item_title?: string
   work_item_code?: string
+}
+
+/** One Library match for cross-project search. */
+export interface LibrarySearchEntry {
+  itemId: string
+  projectId: string
+  title: string
+  /** The item's text, for a snippet made outside SQLite (the LIKE fallback). */
+  text: string
+  /** FTS5's snippet with marked matches, or null in the fallback. */
+  snippet: string | null
+  score: number
 }
 
 /** Text the search index holds for one item. */
@@ -393,40 +406,113 @@ export class LibraryRepository {
 
   /** Item ids matching `search`, best first. */
   search(projectId: string, search: string): string[] {
-    const terms = search
-      .split(/\s+/)
-      .map((term) => term.replace(/"/g, '').trim())
-      .filter(Boolean)
-      .slice(0, 12)
+    const terms = searchTerms(search)
     if (terms.length === 0) return []
     if (this.ftsAvailable) {
-      const match = terms.map((term) => `"${term}"*`).join(' ')
       const rows = this.db
         .prepare(
           `SELECT item_id FROM library_search
            WHERE library_search MATCH ? AND project_id = ?
            ORDER BY rank LIMIT 500`
         )
-        .all(match, projectId) as { item_id: string }[]
+        .all(ftsMatchExpression(terms), projectId) as { item_id: string }[]
       return rows.map((row) => row.item_id)
     }
-    // Fallback: every term must appear in the item's own text. Extracted
-    // document text lives in files, so it is not searchable here.
+    return this.likeSearch([projectId], terms, true, 500).map((row) => row.id)
+  }
+
+  /**
+   * Cross-project search for the search page and palette (P5.7): matches with
+   * a bm25 score (title first) and the raw snippet, whose matches are wrapped
+   * in `open` and `close`. Archived items only when asked.
+   */
+  searchEntries(
+    projectIds: string[],
+    search: string,
+    options: { includeArchived: boolean; limit: number; open: string; close: string }
+  ): LibrarySearchEntry[] {
+    const terms = searchTerms(search)
+    if (terms.length === 0 || projectIds.length === 0) return []
+    const inProjects = `(${projectIds.map(() => '?').join(', ')})`
+    if (!this.ftsAvailable) {
+      return this.likeSearch(projectIds, terms, options.includeArchived, options.limit).map(
+        (row) => ({
+          itemId: row.id,
+          projectId: row.project_id,
+          title: row.title,
+          text: [row.summary, row.body].filter(Boolean).join('\n'),
+          snippet: null,
+          score: row.score
+        })
+      )
+    }
+    const rows = this.db
+      .prepare(
+        `SELECT library_search.item_id AS item_id, library_search.project_id AS project_id,
+                item.title AS title,
+                snippet(library_search, -1, ?, ?, '…', 16) AS snippet,
+                bm25(library_search, 0, 0, 10.0, 2.0, 1.0, 2.0, 1.0) AS score
+         FROM library_search
+         JOIN library_items item ON item.id = library_search.item_id
+         WHERE library_search MATCH ? AND library_search.project_id IN ${inProjects}
+           ${options.includeArchived ? '' : 'AND item.archived_at IS NULL'}
+         ORDER BY score LIMIT ?`
+      )
+      .all(
+        options.open,
+        options.close,
+        ftsMatchExpression(terms),
+        ...projectIds,
+        options.limit
+      ) as { item_id: string; project_id: string; title: string; snippet: string; score: number }[]
+    return rows.map((row) => ({
+      itemId: row.item_id,
+      projectId: row.project_id,
+      title: row.title,
+      text: '',
+      snippet: row.snippet,
+      score: row.score
+    }))
+  }
+
+  /**
+   * The fallback without FTS5: every term must appear in the item's own text.
+   * Extracted document text lives in files, so it is not searchable here. A
+   * title hit scores ten times a hit elsewhere, as bm25's weights do.
+   */
+  private likeSearch(
+    projectIds: string[],
+    terms: string[],
+    includeArchived: boolean,
+    limit: number
+  ): (LibraryItemRow & { score: number })[] {
     const clauses = terms.map(
       () =>
         "(title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR tags_json LIKE ? ESCAPE '\\')"
     )
     const params = terms.flatMap((term) => {
-      const pattern = `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
+      const pattern = likePattern(term)
       return [pattern, pattern, pattern, pattern]
     })
     const rows = this.db
       .prepare(
-        `SELECT id FROM library_items WHERE project_id = ? AND ${clauses.join(' AND ')}
-         ORDER BY updated_at DESC LIMIT 500`
+        `SELECT * FROM library_items
+         WHERE project_id IN (${projectIds.map(() => '?').join(', ')})
+           ${includeArchived ? '' : 'AND archived_at IS NULL'}
+           AND ${clauses.join(' AND ')}
+         ORDER BY updated_at DESC LIMIT ?`
       )
-      .all(projectId, ...params) as { id: string }[]
-    return rows.map((row) => row.id)
+      .all(...projectIds, ...params, limit) as LibraryItemRow[]
+    return rows.map((row) => ({
+      ...row,
+      score: -terms.reduce(
+        (sum, term) =>
+          sum +
+          (row.title.toLowerCase().includes(term.toLowerCase()) ? 10 : 0) +
+          (`${row.summary}\n${row.body}`.toLowerCase().includes(term.toLowerCase()) ? 1 : 0),
+        0
+      )
+    }))
   }
 }
 

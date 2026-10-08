@@ -23,7 +23,6 @@ const EXPECTED_TABLES = [
   'library_work_item_sources',
   'people',
   'planning_blockers',
-  'planning_board_presets',
   'planning_checklist_checks',
   'planning_comments',
   'planning_decisions',
@@ -37,6 +36,8 @@ const EXPECTED_TABLES = [
   'planning_wip_limits',
   'planning_work_items',
   'reminders',
+  'saved_views',
+  'search_index',
   'session_transcripts',
   'watch_events'
 ]
@@ -54,7 +55,7 @@ function userTables(dbPath: string): string[] {
         .all() as { name: string }[]
     )
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('library_search_'))
+      .filter((name) => !name.startsWith('library_search_') && !name.startsWith('search_index_'))
   } finally {
     db.close()
   }

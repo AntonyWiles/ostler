@@ -9,6 +9,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
+import { matchesFilter, type FilterableTask, type TaskFilter } from '@shared/task-filter'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -34,8 +35,60 @@ interface HomeTaskRow {
   status: PlanningWorkItemStatus
   priority: PlanningPriority
   target_date: string | null
+  start_date: string | null
   assignee_id: string | null
+  milestone_id: string | null
+  estimate: number | null
+  created_at: number
+  updated_at: number
   linked_harness_task_id: string | null
+}
+
+/**
+ * Home's lists as filters (P5.7), through the one `matchesFilter` every view
+ * and the automation API use. Today: overdue, due today or in progress,
+ * assigned to Me or to nobody. Upcoming: due in the next seven days and
+ * assigned to Me.
+ */
+export const HOME_TODAY_FILTERS: readonly TaskFilter[] = [
+  {
+    match: 'any',
+    conditions: [
+      { field: 'due', op: 'is', value: 'overdue' },
+      { field: 'due', op: 'is', value: 'today' },
+      { field: 'status', op: 'is', value: ['active'] }
+    ]
+  },
+  { match: 'all', conditions: [{ field: 'assignee', op: 'is', value: ['me', 'nobody'] }] }
+]
+
+export const HOME_UPCOMING_FILTER: TaskFilter = {
+  match: 'all',
+  conditions: [
+    { field: 'assignee', op: 'is', value: ['me'] },
+    { field: 'due', op: 'is', value: 'next7Days' }
+  ]
+}
+
+/** Only the columns Home's filters read; the rest are empty. */
+function filterable(row: HomeTaskRow): FilterableTask {
+  return {
+    id: row.id,
+    title: row.title,
+    description: '',
+    status: row.status,
+    priority: row.priority,
+    labels: [],
+    acceptanceCriteria: [],
+    checkedCriteria: [],
+    milestoneId: row.milestone_id,
+    targetDate: row.target_date,
+    startDate: row.start_date,
+    assigneeId: row.assignee_id,
+    estimate: row.estimate,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }
 }
 
 const PRIORITY_ORDER: Record<PlanningPriority, number> = {
@@ -70,29 +123,33 @@ export class HomeService {
     const projects = this.enabledProjects()
     if (projects.length === 0) return { today: [], upcoming: [] }
     const byId = new Map(projects.map((project) => [project.id, project]))
-    const me = this.deps.getMeId()
-    const last = shiftIsoDate(today, UPCOMING_DAYS)
+    const context = { today, meId: this.deps.getMeId() }
+    // SQL narrows to open work that could be in either list; the filters decide.
     const rows = this.deps.db
       .prepare(
-        `SELECT id, project_id, title, status, priority, target_date, assignee_id,
-                linked_harness_task_id
+        `SELECT id, project_id, title, status, priority, target_date, start_date, assignee_id,
+                milestone_id, estimate, created_at, updated_at, linked_harness_task_id
          FROM planning_work_items
          WHERE project_id IN (${projects.map(() => '?').join(', ')})
            AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'
-           AND (assignee_id IS NULL OR assignee_id = ?)
            AND (status = 'active' OR (target_date IS NOT NULL AND target_date <= ?))`
       )
-      .all(...projects.map((project) => project.id), me ?? '', last) as HomeTaskRow[]
+      .all(
+        ...projects.map((project) => project.id),
+        shiftIsoDate(today, UPCOMING_DAYS)
+      ) as HomeTaskRow[]
 
     const todayTasks: HomeTask[] = []
     const upcoming = new Map<string, HomeTask[]>()
     for (const row of rows) {
+      const candidate = filterable(row)
       const task = toHomeTask(row, byId.get(row.project_id)!)
       const due = row.target_date
-      if (due !== null && due < today) todayTasks.push({ ...task, reason: 'overdue' })
-      else if (due === today) todayTasks.push({ ...task, reason: 'today' })
-      else if (row.status === 'active') todayTasks.push({ ...task, reason: 'in-progress' })
-      else if (due !== null && me !== null && row.assignee_id === me) {
+      if (HOME_TODAY_FILTERS.every((filter) => matchesFilter(candidate, filter, context))) {
+        const reason =
+          due !== null && due < today ? 'overdue' : due === today ? 'today' : 'in-progress'
+        todayTasks.push({ ...task, reason })
+      } else if (due !== null && matchesFilter(candidate, HOME_UPCOMING_FILTER, context)) {
         upcoming.set(due, [...(upcoming.get(due) ?? []), task])
       }
     }

@@ -1,3 +1,4 @@
+import type { TaskViewSpec } from '../../../hooks/task-view-spec'
 import { isListGroupBy, type ListGroupBy } from '@shared/planning/list'
 import type { SortKey } from '../../../ui'
 
@@ -101,32 +102,12 @@ export function normalizeListSettings(value: unknown): ListViewSettings {
   }
 }
 
-function readStore(): StoredListSettings {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(LIST_SETTINGS_KEY) ?? 'null') as unknown
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      (parsed as StoredListSettings).version === 1 &&
-      typeof (parsed as StoredListSettings).projects === 'object'
-    )
-      return parsed as StoredListSettings
-  } catch {
-    // Unreadable or unavailable: start from the defaults.
-  }
-  return { version: 1, projects: {} }
-}
-
-export function readListSettings(projectId: string): ListViewSettings {
-  return normalizeListSettings(readStore().projects[projectId])
-}
-
-export function writeListSettings(projectId: string, settings: ListViewSettings): void {
-  try {
-    const store = readStore()
-    store.projects[projectId] = settings
-    localStorage.setItem(LIST_SETTINGS_KEY, JSON.stringify(store))
-  } catch {
-    // ignore -- a convenience, as readListSettings says
-  }
+/**
+ * The List's state lives in its saved views (P5.7). `LIST_SETTINGS_KEY` is
+ * where P5.3 kept it in localStorage; the first load moves it into the
+ * project's default view.
+ */
+export const LIST_VIEW_SPEC: TaskViewSpec<ListViewSettings> = {
+  normalize: normalizeListSettings,
+  legacyKey: LIST_SETTINGS_KEY
 }

@@ -12,6 +12,7 @@ import {
   List,
   Milestone,
   Scale,
+  Search,
   Settings,
   SquareKanban,
   Trash2,
@@ -95,6 +96,18 @@ export const GLOBAL_VIEWS = [
     placement: 'tab',
     shortcut: 'go-inbox',
     keywords: ['notifications', 'updates', 'reminders', 'unread'],
+    isAvailable: always
+  },
+  {
+    // Reached from the command palette ("See all results") and Ctrl+K's
+    // "Go to"; the sidebar's search box opens the palette instead.
+    id: 'search',
+    scope: 'global',
+    label: 'Search',
+    icon: Search,
+    order: 30,
+    placement: 'more',
+    keywords: ['find', 'results', 'comments', 'decisions', 'library'],
     isAvailable: always
   },
   {
@@ -351,8 +364,14 @@ export function allProjectViews(ctx: ViewContext): ProjectViewDefinition[] {
   return [...projectViews(ctx, 'tab'), ...projectViews(ctx, 'more')]
 }
 
-export function globalViews(ctx: ViewContext): (typeof GLOBAL_VIEWS)[number][] {
-  return byOrder(GLOBAL_VIEWS).filter((view) => view.isAvailable(ctx))
+/** Global views: the sidebar's ('tab', the default), or every one ('all'). */
+export function globalViews(
+  ctx: ViewContext,
+  placement: 'tab' | 'all' = 'tab'
+): (typeof GLOBAL_VIEWS)[number][] {
+  return byOrder(GLOBAL_VIEWS).filter(
+    (view) => (placement === 'all' || view.placement === placement) && view.isAvailable(ctx)
+  )
 }
 
 /** The settings sections available in `ctx`, in order. */

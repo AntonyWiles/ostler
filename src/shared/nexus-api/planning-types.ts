@@ -157,6 +157,8 @@ export interface PlanningWorkItem {
    */
   repeatedAs?: string
   repeatError?: string
+  /** It has a repeat rule (P5.6); read for filters (P5.7), set with `setRecurrence`. */
+  recurring?: boolean
 }
 
 /** Which slice of a project's work items to list. `live` is everything on the Board. */
@@ -240,29 +242,6 @@ export interface UpdatePlanningVerificationInput {
 
 /** Optional per-project, per-column WIP limits for the Kanban board. Advisory only — never enforced as a hard gate. */
 export type PlanningWipLimits = Partial<Record<PlanningWorkItemStatus, number>>
-
-/** The filter criteria captured by a named, project-scoped board preset. */
-export interface PlanningBoardFilterCriteria {
-  query: string
-  priority: PlanningPriority | 'all'
-  milestoneId: string
-}
-
-export interface PlanningBoardPreset {
-  id: string
-  projectId: string
-  name: string
-  criteria: PlanningBoardFilterCriteria
-  createdAt: number
-  updatedAt: number
-}
-
-export interface CreatePlanningBoardPresetInput {
-  name: string
-  criteria: PlanningBoardFilterCriteria
-}
-
-export type UpdatePlanningBoardPresetInput = Partial<Pick<PlanningBoardPreset, 'name' | 'criteria'>>
 
 export type PlanningDecisionOrigin = 'human' | 'ai-approved'
 

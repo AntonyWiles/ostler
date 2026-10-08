@@ -70,6 +70,13 @@ async function launchApp(
       2
     )
   )
+  launchEnvironment = options?.environment
+  await startElectron()
+}
+
+let launchEnvironment: Record<string, string> | undefined
+
+async function startElectron() {
   const electronEnvironment = { ...process.env }
   delete electronEnvironment.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
@@ -80,12 +87,18 @@ async function launchApp(
       NODE_ENV: 'production',
       NEXUS_USER_DATA: dataDir,
       ELECTRON_DISABLE_GPU: '1',
-      ...options?.environment
+      ...launchEnvironment
     }
   })
   window = await app.firstWindow()
   await window.setViewportSize({ width: 1600, height: 1200 })
   await window.waitForLoadState('domcontentloaded')
+}
+
+/** Closes Nexus and starts it again on the same data folder: a restart. */
+async function relaunchApp() {
+  await app.close()
+  await startElectron()
 }
 
 test.afterEach(async () => {
@@ -225,13 +238,19 @@ test('creates and moves persistent work in a project workspace', async () => {
   await dialog.getByLabel('Title').fill('Define planning contract')
   await dialog.getByRole('button', { name: 'Create' }).click()
 
+  // A filter chip (P5.7): Priority is High, the first value offered.
+  await window.getByRole('button', { name: 'Add filter' }).click()
   await window
-    .locator('.nexus-planning-board-toolbar')
-    .getByRole('combobox', { name: /^Priority/ })
-    .selectOption('high')
+    .getByRole('dialog', { name: 'Add filter' })
+    .getByRole('button', { name: 'Priority' })
+    .click()
+  await window
+    .getByRole('dialog', { name: 'Edit filter: Priority' })
+    .getByRole('button', { name: 'Done' })
+    .click()
   await expect(window.getByRole('heading', { name: 'Render planning cards' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Define planning contract' })).toHaveCount(0)
-  await window.getByRole('button', { name: 'Clear filters' }).click()
+  await window.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(window.getByRole('heading', { name: 'Define planning contract' })).toBeVisible()
 
   // Verify Swimlanes grouping and cross-lane drag/drop with explicit confirmation.
@@ -1613,4 +1632,147 @@ test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under 
   // The task opens from Home.
   await upcoming.getByRole('link', { name: 'Pay invoice' }).click()
   await expect(window.getByRole('textbox', { name: 'Title' })).toHaveValue('Pay invoice')
+})
+
+const viewsProject: WatchedProject = {
+  id: 'views-project',
+  name: 'Website relaunch',
+  path: null,
+  color: '#3b82f6',
+  enabled: true,
+  customIgnorePatterns: [],
+  notes: '',
+  tags: [],
+  addedAt: Date.now(),
+  lastActivity: null,
+  harnessToken: 'harness-token'
+}
+
+test('builds a filter, saves it as a view, and reopens it after a restart', async () => {
+  test.setTimeout(60_000)
+  await launchApp(viewsProject)
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    for (const [title, priority] of [
+      ['Pay the invoice', 'high'],
+      ['Plan the party', 'low'],
+      ['Fix the footer', 'critical']
+    ] as const) {
+      const created = await api.createPlanningWorkItem('views-project', { title, priority })
+      if (!created.ok) throw new Error(created.error)
+    }
+  })
+
+  await window.getByRole('link', { name: 'Website relaunch' }).first().click()
+  await window.getByRole('tab', { name: 'List' }).click()
+  const count = window.locator('.task-toolbar__count')
+  await expect(count).toHaveText('3 of 3 tasks')
+
+  // Priority is High or Critical, as a chip.
+  await window.getByRole('button', { name: 'Add filter' }).click()
+  await window
+    .getByRole('dialog', { name: 'Add filter' })
+    .getByRole('button', { name: 'Priority' })
+    .click()
+  const editor = window.getByRole('dialog', { name: 'Edit filter: Priority' })
+  await editor.getByRole('checkbox', { name: 'Critical' }).check()
+  await editor.getByRole('button', { name: 'Done' }).click()
+  await expect(
+    window.getByRole('button', { name: 'Edit filter: Priority is High or Critical' })
+  ).toBeVisible()
+  await expect(count).toHaveText('2 of 3 tasks')
+
+  await window.getByRole('button', { name: /^Views: Default view/ }).click()
+  await window.getByRole('menuitem', { name: 'Save view…' }).click()
+  const naming = window.getByRole('dialog', { name: 'Save view' })
+  await naming.getByLabel('Name').fill('Urgent')
+  await naming.getByRole('button', { name: 'Save' }).click()
+  await expect(window.getByRole('button', { name: 'Views: Urgent' })).toBeVisible()
+
+  // Back to the default view, cleared.
+  await window.getByRole('button', { name: 'Views: Urgent' }).click()
+  await window.getByRole('menuitem', { name: 'Default view' }).click()
+  await window.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(count).toHaveText('3 of 3 tasks')
+
+  // Restart against the same data folder.
+  await relaunchApp()
+  await window.getByRole('link', { name: 'Website relaunch' }).first().click()
+  await window.getByRole('tab', { name: 'List' }).click()
+  await expect(window.locator('.task-toolbar__count')).toHaveText('3 of 3 tasks')
+  await window.getByRole('button', { name: /^Views: Default view/ }).click()
+  await window.getByRole('menuitem', { name: 'Urgent' }).click()
+  await expect(window.getByRole('button', { name: 'Views: Urgent' })).toBeVisible()
+  await expect(window.locator('.task-toolbar__count')).toHaveText('2 of 3 tasks')
+  await expect(window.getByText('Fix the footer')).toBeVisible()
+  await expect(window.getByText('Plan the party')).toHaveCount(0)
+
+  // The palette opens it too.
+  await window.keyboard.press('Control+K')
+  await window.getByRole('combobox', { name: 'Command palette search' }).fill('Urgent')
+  await expect(
+    window.getByRole('option', { name: /Open view.*Urgent.*Website relaunch/ })
+  ).toBeVisible()
+})
+
+test('finds a word in a comment, a decision and a Library note from the palette and the search page', async () => {
+  await launchApp(viewsProject)
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const task = await api.createPlanningWorkItem('views-project', { title: 'Homepage' })
+    if (!task.ok) throw new Error(task.error)
+    const comment = await api.addPlanningComment(
+      task.value.id,
+      'Where did we decide the turquoise palette?'
+    )
+    if (!comment.ok) throw new Error(comment.error)
+    const decision = await api.createPlanningDecision('views-project', {
+      title: 'Brand colours',
+      decision: 'We use the turquoise palette with sand accents'
+    })
+    if (!decision.ok) throw new Error(decision.error)
+    const note = await api.createLibraryItem('views-project', {
+      kind: 'note',
+      title: 'Style guide',
+      body: 'Fonts, spacing and the turquoise palette for print'
+    })
+    if (!note.ok) throw new Error(note.error)
+  })
+
+  await window.keyboard.press('Control+K')
+  const search = window.getByRole('combobox', { name: 'Command palette search' })
+  await search.fill('turquoise')
+  const results = window.getByRole('listbox', { name: 'Results' })
+  await expect(results.getByRole('option', { name: /Comment on Homepage/ })).toBeVisible()
+  await expect(results.getByRole('option', { name: /Brand colours/ })).toBeVisible()
+  await expect(results.getByRole('option', { name: /Style guide/ })).toBeVisible()
+  await expect(results.locator('.palette__snippet mark', { hasText: /^turquoise$/i })).toHaveCount(
+    3
+  )
+
+  await results.getByRole('option', { name: /See all results/ }).click()
+  await expect(window.getByRole('heading', { name: 'Search' })).toBeVisible()
+  const page = window.getByRole('listbox', { name: 'Results' })
+  await expect(page.getByRole('option')).toHaveCount(3)
+  await expect(page.locator('mark', { hasText: /^turquoise$/i })).toHaveCount(3)
+
+  // Keyboard: down to the decision and open it in place.
+  const field = window.getByRole('combobox', { name: 'Search for' })
+  await field.focus()
+  const decisionIndex = await page
+    .getByRole('option')
+    .evaluateAll((options) =>
+      options.findIndex((option) =>
+        (option as unknown as { getAttribute(name: string): string | null })
+          .getAttribute('aria-label')
+          ?.startsWith('Decision')
+      )
+    )
+  for (let step = 0; step < decisionIndex; step++) await field.press('ArrowDown')
+  await field.press('Enter')
+  await expect(window.getByRole('tab', { name: 'Decisions' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(window.getByRole('dialog', { name: /Brand colours|Edit decision/ })).toBeVisible()
 })

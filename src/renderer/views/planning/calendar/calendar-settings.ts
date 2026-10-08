@@ -1,3 +1,4 @@
+import type { TaskViewSpec } from '../../../hooks/task-view-spec'
 import type { CalendarMode } from '../../../ui'
 
 /**
@@ -35,32 +36,12 @@ export function normalizeCalendarSettings(value: unknown): CalendarViewSettings 
   }
 }
 
-function readStore(): StoredCalendarSettings {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CALENDAR_SETTINGS_KEY) ?? 'null') as unknown
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      (parsed as StoredCalendarSettings).version === 1 &&
-      typeof (parsed as StoredCalendarSettings).projects === 'object'
-    )
-      return parsed as StoredCalendarSettings
-  } catch {
-    // Unreadable or unavailable: start from the defaults.
-  }
-  return { version: 1, projects: {} }
-}
-
-export function readCalendarSettings(projectId: string): CalendarViewSettings {
-  return normalizeCalendarSettings(readStore().projects[projectId])
-}
-
-export function writeCalendarSettings(projectId: string, settings: CalendarViewSettings): void {
-  try {
-    const store = readStore()
-    store.projects[projectId] = settings
-    localStorage.setItem(CALENDAR_SETTINGS_KEY, JSON.stringify(store))
-  } catch {
-    // ignore -- a convenience, as readCalendarSettings says
-  }
+/**
+ * The Calendar's state lives in its saved views (P5.7). `CALENDAR_SETTINGS_KEY`
+ * is where P5.4 kept it in localStorage; the first load moves it into the
+ * project's default view.
+ */
+export const CALENDAR_VIEW_SPEC: TaskViewSpec<CalendarViewSettings> = {
+  normalize: normalizeCalendarSettings,
+  legacyKey: CALENDAR_SETTINGS_KEY
 }

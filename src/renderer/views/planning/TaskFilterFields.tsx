@@ -1,21 +1,34 @@
-import type { ReactNode } from 'react'
-import type { PlanningPriority, PlanningWorkItem } from '@shared/nexus-api'
-import type { TaskFilters } from '../../hooks/useTaskFilters'
+import { useMemo, type ReactNode } from 'react'
+import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { FilterNames, TaskFilterCondition } from '@shared/task-filter'
+import type { TaskView } from '../../hooks/useTaskFilters'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { Button, SearchField, Select } from '../../ui'
-import { User, X } from '../../ui/icons'
+import { Button, FilterBuilder, SearchField, type FilterChoices } from '../../ui'
+import { User } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
-import { peopleOptions, PRIORITY_OPTIONS } from './task-options'
+import { peopleOptions } from './task-options'
+import { ViewsMenu } from './ViewsMenu'
 import './TaskToolbar.css'
 
-/** What the filter fields read and set: a view's filters without the view options. */
-export type TaskFilterFieldsValue = Omit<TaskFilters, 'hideDone' | 'setHideDone' | 'replace'>
+/** "Assignee is me", the condition the "Assigned to me" toggle adds and removes. */
+function isMine(condition: TaskFilterCondition): boolean {
+  return (
+    condition.field === 'assignee' &&
+    condition.op === 'is' &&
+    Array.isArray(condition.value) &&
+    condition.value.length === 1 &&
+    condition.value[0] === 'me'
+  )
+}
+
+/** What the filter fields read and set: a view's filter, search and saved views. */
+export type TaskFilterFieldsValue = TaskView<object>
 
 /**
- * The filter fields every task view's toolbar starts with (the Board and the
- * List): search, priority, milestone, goal and assignee, "Assigned to me",
- * then the view's own extras (`children`) and "Clear filters" while anything
- * is filtered.
+ * What every task view's toolbar starts with (Board, List, Calendar,
+ * Timeline): the Views menu, the search box, "Assigned to me" (a shortcut
+ * for the chip "Assignee is me") and the filter chips (FilterBuilder), then
+ * the view's own extras (`children`).
  */
 export function TaskFilterFields({
   filters,
@@ -30,10 +43,29 @@ export function TaskFilterFields({
   children?: ReactNode
 }) {
   const people = usePeople()
-  const me = people.me
-  const mine = me !== null && filters.assigneeId === me.id
+  const choices: FilterChoices = useMemo(
+    () => ({
+      people: peopleOptions(people, workItems),
+      milestones: ws.milestones.map((milestone) => ({
+        value: milestone.id,
+        label: milestone.name
+      })),
+      goals: ws.goals.map((goal) => ({ value: goal.id, label: goal.title })),
+      labels: [...new Set(workItems.flatMap((item) => item.labels))]
+        .sort((a, b) => a.localeCompare(b))
+        .map((label) => ({ value: label, label }))
+    }),
+    [people, workItems, ws.milestones, ws.goals]
+  )
+  const mine = filters.filter.conditions.some(isMine)
+  const names: FilterNames = {
+    person: (id) => people.all.find((person) => person.id === id)?.name,
+    milestone: (id) => ws.milestones.find((milestone) => milestone.id === id)?.name,
+    goal: (id) => ws.goals.find((goal) => goal.id === id)?.title
+  }
   return (
     <>
+      <ViewsMenu view={filters} />
       <SearchField
         label="Search tasks"
         placeholder="Search tasks"
@@ -43,67 +75,31 @@ export function TaskFilterFields({
         onChange={(event) => filters.setQuery(event.target.value)}
         onClear={() => filters.setQuery('')}
       />
-      <Select
-        label="Priority"
-        hideLabel
-        size="sm"
-        value={filters.priority}
-        onChange={(event) => filters.setPriority(event.target.value as PlanningPriority | 'all')}
-        options={[{ value: 'all', label: 'All priorities' }, ...PRIORITY_OPTIONS]}
-      />
-      <Select
-        label="Milestone"
-        hideLabel
-        size="sm"
-        value={filters.milestoneId}
-        onChange={(event) => filters.setMilestoneId(event.target.value)}
-        options={[
-          { value: 'all', label: 'All milestones' },
-          { value: 'none', label: 'No milestone' },
-          ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
-        ]}
-      />
-      <Select
-        label="Goal"
-        hideLabel
-        size="sm"
-        value={filters.goalId}
-        onChange={(event) => filters.setGoalId(event.target.value)}
-        options={[
-          { value: 'all', label: 'All goals' },
-          { value: 'none', label: 'No goal' },
-          ...ws.goals.map((goal) => ({ value: goal.id, label: goal.title }))
-        ]}
-      />
-      <Select
-        label="Assignee"
-        hideLabel
-        size="sm"
-        value={filters.assigneeId}
-        onChange={(event) => filters.setAssigneeId(event.target.value)}
-        options={[
-          { value: 'all', label: 'Anyone' },
-          { value: 'none', label: 'Unassigned' },
-          ...peopleOptions(people, workItems)
-        ]}
-      />
-      {me && (
+      {people.me && (
         <Button
           size="sm"
           variant={mine ? 'secondary' : 'ghost'}
           icon={User}
           aria-pressed={mine}
-          onClick={() => filters.setAssigneeId(mine ? 'all' : me.id)}
+          onClick={() =>
+            filters.setFilter({
+              ...filters.filter,
+              conditions: mine
+                ? filters.filter.conditions.filter((condition) => !isMine(condition))
+                : [...filters.filter.conditions, { field: 'assignee', op: 'is', value: ['me'] }]
+            })
+          }
         >
           Assigned to me
         </Button>
       )}
+      <FilterBuilder
+        value={filters.filter}
+        onChange={filters.setFilter}
+        choices={choices}
+        names={names}
+      />
       {children}
-      {filters.isFiltered && (
-        <Button size="sm" variant="ghost" icon={X} onClick={filters.clear}>
-          Clear filters
-        </Button>
-      )}
     </>
   )
 }
