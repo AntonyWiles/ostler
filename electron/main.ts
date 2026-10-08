@@ -3,7 +3,13 @@ import { join } from 'path'
 import * as fs from 'fs'
 import { BRAND } from '@shared/brand'
 import { resolveDataDir } from './app/data-dir'
-import { createWindow, focusWindow, registerRefocusHandler } from './app/window'
+import {
+  createWindow,
+  focusWindow,
+  recoverFromRendererCrash,
+  registerRefocusHandler
+} from './app/window'
+import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import {
@@ -69,7 +75,7 @@ async function prepareDataFolder(databasePath: string): Promise<boolean> {
       appVersion: app.getVersion()
     })
     if (result.from !== result.to) {
-      console.log(
+      appLog.info(
         `Database updated from version ${result.from} to ${result.to}` +
           (result.backupPath ? `; the previous copy is at ${result.backupPath}` : '')
       )
@@ -109,6 +115,8 @@ if (!isPrimaryInstance) {
   // Another instance owns this data folder; it focuses itself on 'second-instance'.
   app.quit()
 } else {
+  initLogging(dataDir)
+  recordProcessFailures(app, recoverFromRendererCrash)
   app.on('second-instance', (_event, argv) => {
     if (mainWindow && !mainWindow.isDestroyed()) focusWindow(mainWindow)
     onSecondInstance(argv)

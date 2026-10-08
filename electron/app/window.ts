@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, Notification } from 'electron'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { join } from 'path'
 import { BRAND } from '@shared/brand'
@@ -81,4 +81,33 @@ export function focusWindow(win: BrowserWindow): void {
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
+}
+
+const RECOVERY_WINDOW_MS = 60_000
+const MAX_RECOVERIES_PER_WINDOW = 3
+let recoveries: number[] = []
+
+/**
+ * Reloads a window whose renderer died and tells the user once that Nexus
+ * recovered. A renderer that keeps dying is left alone after three reloads in
+ * a minute, so a crash loop cannot spin forever.
+ */
+export function recoverFromRendererCrash(
+  contents: Electron.WebContents,
+  details: Electron.RenderProcessGoneDetails
+): void {
+  if (details.reason === 'clean-exit') return
+  const win = BrowserWindow.fromWebContents(contents)
+  if (!win || win.isDestroyed()) return
+  const now = Date.now()
+  recoveries = recoveries.filter((time) => now - time < RECOVERY_WINDOW_MS)
+  if (recoveries.length >= MAX_RECOVERIES_PER_WINDOW) return
+  recoveries.push(now)
+  contents.reload()
+  if (Notification.isSupported()) {
+    new Notification({
+      title: BRAND.name,
+      body: `${BRAND.name} hit a problem and reloaded its window. Nothing you saved was lost.`
+    }).show()
+  }
 }
