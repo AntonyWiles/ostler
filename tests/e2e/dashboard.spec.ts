@@ -103,7 +103,7 @@ test('opens on Home and navigates to AI settings', async () => {
   await launchApp()
   // Home is the start page; with no project yet it asks for one.
   await expect(
-    window.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })
+    window.getByRole('heading', { name: /^Good (morning|afternoon|evening)(, .+)?$/ })
   ).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Add a project to begin' })).toBeVisible()
 
