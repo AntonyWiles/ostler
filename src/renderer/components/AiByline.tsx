@@ -53,7 +53,7 @@ export function AiWarnings({
   return (
     <InlineAlert
       tone={warnings.length > 0 ? 'warning' : 'info'}
-      title={warnings.length > 0 ? 'Check before you accept' : 'Assumptions'}
+      title={warnings.length > 0 ? 'Before you rely on this' : 'Assumptions'}
     >
       <ul className="ai-warnings">
         {warnings.map((warning) => (

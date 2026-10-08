@@ -25,6 +25,7 @@ import {
 } from '../../ui'
 import {
   CircleAlert,
+  ChevronRight,
   CircleCheck,
   Ellipsis,
   Icon,
@@ -272,6 +273,7 @@ export function MilestoneCard({
 
       <details className="milestone-card__disclosure">
         <summary>
+          <Icon icon={ChevronRight} className="milestone-card__chevron" />
           <Badge tone={verdict.tone} icon={verdict.icon}>
             {verdict.label}
           </Badge>
@@ -292,7 +294,10 @@ export function MilestoneCard({
 
       {progress.linked.length > 0 && (
         <details className="milestone-card__disclosure">
-          <summary>Tasks ({progress.linked.length})</summary>
+          <summary>
+            <Icon icon={ChevronRight} className="milestone-card__chevron" />
+            Tasks ({progress.linked.length})
+          </summary>
           <ul className="milestone-card__tasks">
             {progress.linked.map((item) => (
               <li key={item.id}>

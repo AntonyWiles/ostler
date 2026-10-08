@@ -110,7 +110,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (width < 1000px) {
+@media (width < 800px) {
   .overview-stats__tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -455,4 +455,20 @@
   .overview-commit {
     border-color: CanvasText;
   }
+}
+
+.overview-disclosure > summary {
+  list-style: none;
+}
+
+.overview-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.overview-disclosure__chevron {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.overview-disclosure[open] .overview-disclosure__chevron {
+  transform: rotate(90deg);
 }

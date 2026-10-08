@@ -167,3 +167,20 @@
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
 }
+
+.milestone-card__disclosure > summary {
+  list-style: none;
+}
+
+.milestone-card__disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.milestone-card__chevron {
+  flex: 0 0 auto;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.milestone-card__disclosure[open] .milestone-card__chevron {
+  transform: rotate(90deg);
+}

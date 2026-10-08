@@ -6,6 +6,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { AiWarnings } from '../../components/AiByline'
 import { Badge, Button, Card, InlineAlert, Section, TextArea } from '../../ui'
+import { ChevronRight, Icon } from '../../ui/icons'
 import { HealthBadge } from './HealthBadge'
 
 /** A summary older than this describes a project state the board has likely left behind. */
@@ -102,6 +103,7 @@ function BriefActions({ ws, brief }: { ws: PlanningWorkspace; brief: AIProjectBr
       }
     >
       <summary>
+        <Icon icon={ChevronRight} className="overview-disclosure__chevron" />
         Recommendations <Badge>{brief.nextActions.length}</Badge>
       </summary>
       {allCreated ? (
