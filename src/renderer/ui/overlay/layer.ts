@@ -1,0 +1,262 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject
+} from 'react'
+import { useDismissable, type DismissableBackdropProps } from '../../hooks/useDismissable'
+import { computePosition, type Placement } from './position'
+import './overlay.css'
+
+/*
+ * The one overlay layer every component in src/renderer/ui/ builds on.
+ *
+ * Escape, click-outside and the "which overlay is on top" question all go
+ * through useDismissable, the same stack the older modals use, so a Dialog
+ * opened over a legacy modal (or the reverse) closes in the right order. On
+ * top of that: a focus trap and scroll lock for modal layers, and anchored
+ * positioning for the non-modal ones.
+ */
+
+const TABBABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable="true"]'
+].join(',')
+
+/** Elements inside `root` that Tab can reach, in DOM order. */
+export function tabbableIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter(
+    (element) =>
+      !element.closest('[hidden], [inert]') && element.getAttribute('aria-hidden') !== 'true'
+  )
+}
+
+let scrollLocks = 0
+let savedOverflow = ''
+
+/** Stops the page behind a modal from scrolling. Counted, so nested modals unlock once. */
+function useScrollLock(): void {
+  useEffect(() => {
+    if (scrollLocks === 0) {
+      savedOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    scrollLocks += 1
+    return () => {
+      scrollLocks -= 1
+      if (scrollLocks === 0) document.body.style.overflow = savedOverflow
+    }
+  }, [])
+}
+
+export interface ModalLayerOptions {
+  onClose: () => void
+  /** False while busy: Escape and the backdrop do nothing (see useDismissable). */
+  canDismiss?: boolean
+  /** False when a stray backdrop click would lose work. Escape still closes. */
+  closeOnBackdrop?: boolean
+  /** What to focus first. Otherwise `[data-autofocus]`, then the first tabbable, then the panel. */
+  initialFocusRef?: RefObject<HTMLElement | null>
+}
+
+export interface ModalLayer {
+  backdropProps: DismissableBackdropProps
+  panelRef: RefObject<HTMLDivElement | null>
+  /** Spread onto the panel: keeps Tab and Shift+Tab inside it. */
+  onPanelKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void
+}
+
+/**
+ * Focus trap, Escape, backdrop click, scroll lock and focus return for a modal
+ * (Dialog, Drawer). Mount the component that calls this only while it is open.
+ */
+export function useModalLayer({
+  onClose,
+  canDismiss = true,
+  closeOnBackdrop = true,
+  initialFocusRef
+}: ModalLayerOptions): ModalLayer {
+  // Read during the first render, before anything inside the layer can take
+  // focus (an autoFocus field focuses during commit, ahead of every effect).
+  const [opener] = useState(() =>
+    typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)
+  )
+  const backdropProps = useDismissable(onClose, { canDismiss, closeOnBackdrop })
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  useScrollLock()
+
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    // A second candidate for where focus goes back to: what had focus once
+    // the layer mounted. It covers an opener that was itself removed in the
+    // same update (a menu item that opened this dialog and closed its menu,
+    // which hands focus back to the menu's button).
+    const settled = document.activeElement as HTMLElement | null
+    if (!panel.contains(document.activeElement)) {
+      const target =
+        initialFocusRef?.current ??
+        panel.querySelector<HTMLElement>('[data-autofocus]') ??
+        tabbableIn(panel)[0] ??
+        panel
+      target.focus()
+    }
+    return () => {
+      const back = [opener, settled].find(
+        (element) =>
+          element && element !== document.body && element.isConnected && !panel.contains(element)
+      )
+      back?.focus()
+    }
+    // Mount and unmount only: the layer lives exactly as long as it is open.
+  }, [])
+
+  const onPanelKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab' || !panelRef.current) return
+    const items = tabbableIn(panelRef.current)
+    if (items.length === 0) {
+      event.preventDefault()
+      return
+    }
+    const first = items[0]
+    const last = items[items.length - 1]
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === panelRef.current)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }, [])
+
+  return { backdropProps, panelRef, onPanelKeyDown }
+}
+
+export interface AnchoredLayerOptions {
+  open: boolean
+  onClose: () => void
+  anchorRef: RefObject<HTMLElement | null>
+  placement?: Placement
+  /** Make the overlay at least as wide as its anchor (combobox lists). */
+  matchWidth?: boolean
+  /** A fixed point instead of the anchor's box (context menus). */
+  point?: { x: number; y: number } | null
+}
+
+export interface AnchoredLayer {
+  floatingRef: RefObject<HTMLDivElement | null>
+  style: CSSProperties
+}
+
+/**
+ * The z-index an overlay opened from inside another layer needs: one above
+ * that layer, so a menu in a dialog is not drawn behind the dialog.
+ */
+function layerAbove(anchor: Element | null): number | undefined {
+  const host = anchor?.closest<HTMLElement>('[data-ui-layer]')
+  if (!host) return undefined
+  const z = Number.parseInt(getComputedStyle(host).zIndex, 10)
+  return Number.isFinite(z) ? z + 1 : undefined
+}
+
+/**
+ * Escape, click-outside and positioning for a non-modal overlay anchored to an
+ * element (Popover, Menu, Combobox list) or to a point (ContextMenu).
+ */
+export function useAnchoredLayer({
+  open,
+  onClose,
+  anchorRef,
+  placement = 'bottom-start',
+  matchWidth = false,
+  point = null
+}: AnchoredLayerOptions): AnchoredLayer {
+  const { ref: floatingRef } = useDismissable(onClose, { enabled: open })
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (floatingRef.current?.contains(target)) return
+      if (anchorRef.current?.contains(target)) return
+      closeRef.current()
+    }
+    document.addEventListener('mousedown', onMouseDown, true)
+    return () => document.removeEventListener('mousedown', onMouseDown, true)
+  }, [open, anchorRef, floatingRef])
+
+  const style = useAnchoredPosition(open, anchorRef, floatingRef, { placement, matchWidth, point })
+  return { floatingRef, style }
+}
+
+/**
+ * Fixed-position coordinates for `floatingRef` beside `anchorRef` (or at
+ * `point`), kept in the viewport and refreshed on resize and scroll.
+ */
+export function useAnchoredPosition(
+  open: boolean,
+  anchorRef: RefObject<HTMLElement | null>,
+  floatingRef: RefObject<HTMLElement | null>,
+  {
+    placement = 'bottom-start',
+    matchWidth = false,
+    point = null
+  }: Pick<AnchoredLayerOptions, 'placement' | 'matchWidth' | 'point'> = {}
+): CSSProperties {
+  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+  const pointX = point?.x
+  const pointY = point?.y
+  useLayoutEffect(() => {
+    if (!open) {
+      setStyle({ visibility: 'hidden' })
+      return
+    }
+    const update = () => {
+      const floating = floatingRef.current
+      const anchor = anchorRef.current
+      if (!floating || (!anchor && pointX === undefined)) return
+      const anchorRect =
+        pointX !== undefined && pointY !== undefined
+          ? { top: pointY, left: pointX, width: 0, height: 0 }
+          : anchor!.getBoundingClientRect()
+      const minWidth = matchWidth ? anchorRect.width : undefined
+      const position = computePosition(
+        anchorRect,
+        {
+          width: Math.max(floating.offsetWidth, minWidth ?? 0),
+          height: floating.offsetHeight
+        },
+        pointX !== undefined ? 'bottom-start' : placement,
+        { width: window.innerWidth, height: window.innerHeight }
+      )
+      setStyle({
+        top: position.top,
+        left: position.left,
+        minWidth,
+        zIndex: layerAbove(anchor)
+      })
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [open, placement, matchWidth, pointX, pointY, anchorRef, floatingRef])
+
+  return style
+}

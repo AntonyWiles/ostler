@@ -1,0 +1,32 @@
+.ui-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border-radius: var(--radius-full);
+  color: var(--color-surface);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  user-select: none;
+}
+
+.ui-avatar--sm {
+  width: var(--space-500);
+  height: var(--space-500);
+  font-size: var(--text-caption);
+}
+
+.ui-avatar--lg {
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  font-size: var(--text-body);
+}
+
+@media (forced-colors: active) {
+  .ui-avatar {
+    border: var(--border-width) solid CanvasText;
+  }
+}

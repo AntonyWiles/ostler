@@ -8,8 +8,18 @@ import './icons.css'
  * Meanings follow design-system.md ("Icons").
  */
 export {
+  ArrowDown,
+  ArrowUp,
   Ban,
+  CalendarDays,
   Check,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
   Columns3,
   Copy,
   Ellipsis,
@@ -18,18 +28,25 @@ export {
   Flag,
   FolderKanban,
   Hexagon,
+  Info,
+  Inbox,
+  Minus,
   OctagonX,
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   Sparkles,
   Target,
   Trash2,
-  TriangleAlert
+  TriangleAlert,
+  Undo2,
+  X
 } from 'lucide-react'
 export type { LucideIcon } from 'lucide-react'
 

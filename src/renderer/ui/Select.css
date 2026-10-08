@@ -1,0 +1,57 @@
+.ui-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ui-select > select {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 calc(var(--space-200) + var(--icon-size) + var(--space-100)) 0 var(--space-200);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  appearance: none;
+  cursor: pointer;
+}
+
+.ui-select--sm > select {
+  height: var(--control-height-sm);
+  font-size: var(--text-body-sm);
+}
+
+.ui-select > select:hover {
+  border-color: var(--color-text-muted);
+}
+
+.ui-select > select:focus {
+  border-color: var(--color-focus);
+}
+
+.is-invalid .ui-select > select {
+  border-color: var(--color-danger);
+}
+
+.ui-select > select:disabled {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.ui-select__chevron {
+  position: absolute;
+  right: var(--space-200);
+  display: inline-flex;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .ui-select > select {
+    border-color: CanvasText;
+  }
+}
