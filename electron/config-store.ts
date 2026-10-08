@@ -14,6 +14,8 @@ import {
   normalizeHarnessCommitRules,
   normalizeDesktopSettings,
   DEFAULT_DESKTOP_SETTINGS,
+  DEFAULT_UPDATE_SETTINGS,
+  normalizeUpdateSettings,
   MAX_PROJECT_CONVENTIONS_LENGTH,
   THEME_SETTINGS,
   DENSITY_SETTINGS,
@@ -272,6 +274,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       ui.zoom = normalizeZoomLevel(ui.zoom)
       config.ui = ui
     }
+  },
+  {
+    // Updates (P10.1): every install checks at start-up and downloads in the
+    // background, and stays off the beta channel.
+    version: 13,
+    name: 'updates',
+    up: (config) => {
+      const updates: Record<string, unknown> = isRecord(config.updates) ? config.updates : {}
+      for (const [key, value] of Object.entries(DEFAULT_UPDATE_SETTINGS)) {
+        if (typeof updates[key] !== typeof value) updates[key] = value
+      }
+      config.updates = updates
+    }
   }
 ]
 
@@ -370,6 +385,7 @@ export class ConfigStore {
       if (!AI_VISION_SETTINGS.includes(merged.ai.vision)) merged.ai.vision = 'auto'
       merged.backups = normalizeBackupSettings(merged.backups)
       merged.desktop = normalizeDesktopSettings(merged.desktop)
+      merged.updates = normalizeUpdateSettings(merged.updates)
 
       // Backfill harness tokens for projects saved before the harness HTTP API existed
       for (const project of merged.projects) {
@@ -543,6 +559,7 @@ export class ConfigStore {
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
     nextConfig.desktop = normalizeDesktopSettings(nextConfig.desktop)
+    nextConfig.updates = normalizeUpdateSettings(nextConfig.updates)
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
     nextConfig.ui = { ...nextConfig.ui, zoom: normalizeZoomLevel(nextConfig.ui.zoom) }

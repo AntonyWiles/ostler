@@ -53,6 +53,10 @@ import { registerSystemHandlers } from '../ipc/system-handlers'
 import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
 import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
+import { registerUpdateHandlers } from '../ipc/update-handlers'
+import { autoUpdater } from 'electron-updater'
+import { UpdateService, updatesOffReason, type Updater } from '../services/update-service'
+import { appLog } from './logging'
 import { registerCodeWorkspaceHandlers } from '../ipc/code-workspace-handlers'
 import { registerProjectHandlers } from '../ipc/project-handlers'
 import { registerHarnessHandlers } from '../ipc/harness-handlers'
@@ -123,6 +127,9 @@ let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
 let inboxService!: InboxService
 let reminderService!: ReminderService
+let updateService!: UpdateService
+/** Set by main.ts: marks the quit as real, so a hidden window cannot hold up the installer. */
+let beforeUpdateInstall: () => void = () => {}
 
 /**
  * Keeps a planning work item in step with the agent task it was handed off to.
@@ -189,6 +196,8 @@ function startServices(): void {
     runHousekeeping()
     housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
   })
+  // The start-up update check waits for the first screen too (P10.1).
+  void deferredStartup.run('update check', () => updateService.start())
   deferredStartup.arm()
 
   // What the Inbox holds now is not news; only what arrives after is.
@@ -272,6 +281,21 @@ function notifyNewInboxItems(): void {
         : { kind: 'inbox' }
     )
   }
+}
+
+/** Agent sessions working now, embedded or external: a restart to update would stop them. */
+function countWorkingAgents(): number {
+  if (!configStore.get().harness.enabled) return 0
+  let count = 0
+  for (const project of configStore.getProjects()) {
+    if (!project.enabled || !projectFolder(project)) continue
+    try {
+      count += harnessService.getState(project).activeSessions.length
+    } catch (error) {
+      console.error('Counting running agents failed:', error)
+    }
+  }
+  return count
 }
 
 /** The harness's questions and reviews for one project, with the task each is about. */
@@ -378,6 +402,7 @@ function notifyConfigChanged(): void {
   }
   notifyHomeChanged()
   desktopHooks?.configChanged()
+  updateService?.settingsChanged()
 }
 
 let lastReminderSettings = ''
@@ -483,6 +508,7 @@ async function stopServices(): Promise<void> {
   homePushTimer = null
   powerMonitor.removeListener('resume', onSystemResume)
   reminderService?.stop()
+  updateService?.stop()
   if (watcherStatusTimer) clearTimeout(watcherStatusTimer)
   watcherStatusTimer = null
   backupService?.stop()
@@ -626,6 +652,7 @@ function registerHandlers(): void {
   registerAgentPromptHandlers({ configStore, harnessService, getProject })
   registerDiagnosticsHandlers({ configStore })
   registerBackupHandlers({ backupService })
+  registerUpdateHandlers(updateService)
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
     sendCommandOutput: (output) => {
@@ -902,6 +929,8 @@ export interface AppServices {
   /** Clicks on notifications open through the deep-link route, with the app icon. */
   setNotificationShell: (shell: NotificationShell) => void
   unreadInboxCount: () => number
+  /** Main marks the quit as real before the update installer takes over (P10.1). */
+  setBeforeUpdateInstall: (hook: () => void) => void
   stopAllAi: () => Promise<unknown>
   pauseReminders: (until: number | null) => void
   /** Development only: writes the P9.1 scale dataset (`npm run seed:scale`). */
@@ -968,6 +997,22 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'imports',
     importSource(planningService.database, () => configStore.getProjects())
   )
+  updateService = new UpdateService({
+    offReason: updatesOffReason(process.env, app.isPackaged),
+    loadUpdater: () => autoUpdater as unknown as Updater,
+    settings: () => configStore.get().updates,
+    agentsRunning: countWorkingAgents,
+    beforeInstall: () => beforeUpdateInstall(),
+    onChange: (state) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_UPDATE_STATE, state)
+      notifyHomeChanged()
+    },
+    log: (message, error) => appLog.error(message, error)
+  })
+  inboxService.registerSource('updates', () => {
+    const item = updateService.inboxItem()
+    return item ? [item] : []
+  })
   reminderService = new ReminderService({
     reminders: planningService.reminders,
     getProjects: () => configStore.getProjects(),
@@ -1321,6 +1366,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       notificationService?.setShell(shell)
     },
     unreadInboxCount: () => inboxService.unreadCount(),
+    setBeforeUpdateInstall: (hook) => {
+      beforeUpdateInstall = hook
+    },
     stopAllAi,
     pauseReminders: (until) => reminderService.pauseUntil(until),
     remindersPausedUntil: () => reminderService.pausedUntil(),

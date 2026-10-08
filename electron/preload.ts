@@ -10,6 +10,7 @@ import {
   TaskSplitJob,
   NavigateRequest,
   AppCommand,
+  UpdateState,
   parseAppearanceArgument
 } from '@shared/nexus-api'
 
@@ -517,6 +518,10 @@ const api: NexusAPI = {
   copyDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.COPY_DIAGNOSTICS),
   reportProblem: () => ipcRenderer.invoke(IPC_CHANNELS.REPORT_PROBLEM),
   getAppVersion: () => ipcRenderer.invoke(IPC_CHANNELS.GET_APP_VERSION),
+  getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.GET_UPDATE_STATE),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.CHECK_FOR_UPDATES),
+  downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOAD_UPDATE),
+  restartToUpdate: (mode) => ipcRenderer.invoke(IPC_CHANNELS.RESTART_TO_UPDATE, mode),
   setMenuContext: (context) => ipcRenderer.invoke(IPC_CHANNELS.SET_MENU_CONTEXT, context),
   popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
   getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
@@ -621,6 +626,7 @@ const api: NexusAPI = {
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
+  onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
 
   // --- Values ---
   // Main passes it through webPreferences.additionalArguments (window.ts).

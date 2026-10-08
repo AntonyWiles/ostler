@@ -19,6 +19,7 @@ import { TitleBar, useCustomTitleBar } from './TitleBar'
 import { useWhereAmI } from './useWhereAmI'
 import { MAIN_CONTENT_ID, useRouteFocus } from './route-focus'
 import { SkipLink } from './SkipLink'
+import { useUpdateToast } from './useUpdateToast'
 import { useAppCommandChannel, useAppCommands } from './app-commands'
 import './AppShell.css'
 
@@ -104,6 +105,7 @@ function Shell() {
   const navigate = useNavigate()
   const { refreshProjects } = useNexus()
   useStartPage()
+  useUpdateToast()
   const narrow = useNarrowWindow()
   const [collapsedSetting, setCollapsedSetting] = useState(readCollapsed)
   // In a narrow window the sidebar is collapsed unless the user opens it;

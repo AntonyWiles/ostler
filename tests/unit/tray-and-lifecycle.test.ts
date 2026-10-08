@@ -126,4 +126,16 @@ describe('background mode', () => {
     expect(hide).not.toHaveBeenCalled()
     expect(controller.quitting).toBe(true)
   })
+
+  it('lets restart-to-update close the window with background mode on', () => {
+    const controller = createQuitController({
+      backgroundMode: () => true,
+      stopServices: async () => {},
+      quit: () => {}
+    })
+    controller.beginQuit()
+    const hide = vi.fn()
+    expect(controller.onWindowClose({ preventDefault: () => {} }, hide)).toBe(false)
+    expect(hide).not.toHaveBeenCalled()
+  })
 })

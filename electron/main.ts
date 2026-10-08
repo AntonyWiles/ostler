@@ -204,6 +204,7 @@ async function startApp(): Promise<void> {
   }
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()
+  services.setBeforeUpdateInstall(() => quitController.beginQuit())
   watchSystemAppearance()
   const started = services
   desktop = new DesktopIntegration({

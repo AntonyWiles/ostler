@@ -22,6 +22,11 @@ export interface QuitController {
   onWindowAllClosed(): void
   /** `before-quit`: holds the quit until the services have stopped, once. */
   onBeforeQuit(event: { preventDefault(): void }): void
+  /**
+   * Marks a real quit before one starts: restart-to-update (P10.1) closes the
+   * window first, which must not hide it to the tray instead.
+   */
+  beginQuit(): void
   /** A real quit is under way (Exit, the tray's Quit, Windows signing out). */
   readonly quitting: boolean
 }
@@ -33,6 +38,9 @@ export function createQuitController(deps: QuitControllerDependencies): QuitCont
   return {
     get quitting() {
       return quitting
+    },
+    beginQuit() {
+      quitting = true
     },
     onWindowClose(event, hide) {
       if (quitting || !deps.backgroundMode()) return false
