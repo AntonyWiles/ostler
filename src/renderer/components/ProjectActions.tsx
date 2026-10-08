@@ -8,7 +8,8 @@ import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import { SaveTemplateDialog } from './SaveTemplateDialog'
 import { useImportDialog } from './import/useImportDialog'
-import { Button, Checkbox, Dialog, TextField, useToast, type MenuItem } from '../ui'
+import { ExportProjectDialog } from './ExportProjectDialog'
+import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
 import {
   Archive,
   Download,
@@ -318,74 +319,6 @@ function ProjectColourDialog({
         value={color}
         onChange={setColor}
         name={`project-colour-${project.id}`}
-      />
-      {error && (
-        <p className="ui-field__error" role="alert">
-          {error}
-        </p>
-      )}
-    </Dialog>
-  )
-}
-
-/**
- * "Export project…" (P6.1): a `<project>.nexus-project` folder holding
- * `project.json` and the Library's files, which imports back as a new
- * project. Comments travel if chosen.
- */
-function ExportProjectDialog({
-  project,
-  onClose
-}: {
-  project: RendererProject
-  onClose: () => void
-}) {
-  const { toast } = useToast()
-  const [comments, setComments] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const save = async () => {
-    setBusy(true)
-    const result = await window.nexusAPI.exportProject(project.id, { comments })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    if (!result.value) return
-    toast({ title: `Exported ${project.name}`, body: result.value, tone: 'success' })
-    onClose()
-  }
-
-  return (
-    <Dialog
-      open
-      size="sm"
-      title={`Export ${project.name}`}
-      description="A folder you can keep, share or import on another computer."
-      onClose={onClose}
-      canDismiss={!busy}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>
-            Choose where…
-          </Button>
-        </>
-      }
-    >
-      <p>
-        Tasks, milestones, goals, labels, people, decisions and the Library, with its files. Agent
-        history and settings stay here.
-      </p>
-      <Checkbox
-        label="Include comments"
-        checked={comments}
-        onChange={(event) => setComments(event.target.checked)}
-        data-autofocus
       />
       {error && (
         <p className="ui-field__error" role="alert">

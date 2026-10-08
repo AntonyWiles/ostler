@@ -105,7 +105,11 @@ export function PrintPage({ route }: { route: PrintRoute }) {
     (id && data.milestones.find((milestone) => milestone.id === id)?.name) || ''
   const filter = normalizeTaskFilter(data.config?.filter ?? EMPTY_TASK_FILTER)
   const query = typeof data.config?.query === 'string' ? data.config.query : ''
-  const hideDone = data.config?.options?.hideDone === true
+  // The Timeline hides done work until "Show done" is ticked; the List shows it unless hidden.
+  const hideDone =
+    route.view === 'timeline'
+      ? data.config?.options?.hideDone !== false
+      : data.config?.options?.hideDone === true
   const filterWords = [
     ...filter.conditions.map((condition) =>
       describeCondition(condition, {

@@ -145,8 +145,25 @@ describe('the print route', () => {
       <PrintPage route={{ projectId: 'p1', view: 'timeline', config: null }} />
     )
     await screen.findByRole('table')
-    expect(screen.getAllByText(/^Task \d{3}$/)).toHaveLength(300)
+    // As on screen: done work shows only with "Show done".
+    expect(screen.getAllByText(/^Task \d{3}$/)).toHaveLength(270)
     unmount()
+    const shown = render(
+      <PrintPage
+        route={{
+          projectId: 'p1',
+          view: 'timeline',
+          config: {
+            filter: { match: 'all', conditions: [] },
+            query: '',
+            options: { hideDone: false }
+          }
+        }}
+      />
+    )
+    await screen.findByRole('table')
+    expect(screen.getAllByText(/^Task \d{3}$/)).toHaveLength(300)
+    shown.unmount()
     render(<PrintPage route={{ projectId: 'p1', view: 'overview', config: null }} />)
     expect(await screen.findByRole('heading', { name: 'Milestones' })).toBeInTheDocument()
     // Open tasks are listed by status (Done is counted, not listed).
