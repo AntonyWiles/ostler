@@ -243,6 +243,32 @@ describe('P5.2 comments and activity', () => {
       })
     })
 
+    it('tells open views about a task created over IPC, such as from Quick add', async () => {
+      handlers.clear()
+      const notifyPlanningChanged = vi.fn()
+      registerPlanningHandlers({
+        configStore: {} as never,
+        database: {} as never,
+        aiPlanningService: {} as never,
+        gitReader: {} as never,
+        harnessService: {} as never,
+        planningService: planning,
+        getProject: () => project,
+        queueWorkItemForHarness: vi.fn(),
+        formatPlanningAgentHandoff: vi.fn(),
+        notifyHarnessState: vi.fn(),
+        notifyPlanningChanged,
+        recordWorkItemSources: vi.fn(),
+        recordWorkItemAttachments: vi.fn()
+      })
+      const created = (await handlers.get(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM)!({}, PROJECT, {
+        title: 'Quick one'
+      })) as Result<{ id: string }>
+
+      expect(created.ok).toBe(true)
+      expect(notifyPlanningChanged).toHaveBeenCalledWith(project)
+    })
+
     it('agent status sync is the agent, and only a real move is recorded', () => {
       const item = planning.createWorkItem(PROJECT, { title: 'Run', status: 'ready' }, HUMAN)
       raw
