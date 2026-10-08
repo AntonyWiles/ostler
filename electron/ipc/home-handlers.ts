@@ -2,13 +2,16 @@ import { IPC_CHANNELS } from '@shared/nexus-api'
 import type { InboxSnooze, PlanningRecurrenceInput, WatchedProject } from '@shared/nexus-api'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { localInstant } from '@shared/reminder-settings'
+import type { GettingStartedActivity } from '@shared/getting-started'
 import type { HomeService } from '../services/home-service'
+import type { GettingStartedService } from '../services/getting-started-service'
 import type { InboxService } from '../services/inbox-service'
 import type { PlanningService } from '../services/planning-service'
 import { handleIpc } from './handle-ipc'
 
 export interface HomeHandlerDependencies {
   homeService: HomeService
+  gettingStartedService: GettingStartedService
   inboxService: InboxService
   planningService: PlanningService
   /** Resolves an enabled project or throws: the access check. */
@@ -33,6 +36,7 @@ export function snoozeUntil(until: InboxSnooze, now: Date): number {
  */
 export function registerHomeHandlers({
   homeService,
+  gettingStartedService,
   inboxService,
   planningService,
   getProject,
@@ -57,6 +61,11 @@ export function registerHomeHandlers({
     homeService.getMyWork({ today })
   )
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
+  handleIpc(IPC_CHANNELS.GET_GETTING_STARTED, async () => gettingStartedService.read())
+  handleIpc(IPC_CHANNELS.RECORD_GETTING_STARTED, async (_event, activity: unknown) =>
+    gettingStartedService.record(activity as GettingStartedActivity)
+  )
+  handleIpc(IPC_CHANNELS.DISMISS_GETTING_STARTED, async () => gettingStartedService.dismiss())
   handleIpc(IPC_CHANNELS.GET_INBOX, async () => inboxService.list())
   handleIpc(IPC_CHANNELS.SET_INBOX_READ, async (_event, list: string[], read: boolean) =>
     inboxChange(() => inboxService.setRead(keys(list), read === true))

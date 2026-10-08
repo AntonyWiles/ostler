@@ -220,6 +220,30 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         }
       }
     }
+  },
+  {
+    // First run and getting started (P8.1). A new install, or one that never
+    // added a project, starts with the welcome and the checklist; someone who
+    // already has projects sees neither. What's new waits for the next version
+    // anyone runs, so it starts unseen.
+    version: 10,
+    name: 'first-run',
+    up: (config, { newInstall }) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      const established =
+        !newInstall && Array.isArray(config.projects) && config.projects.length > 0
+      if (typeof ui.firstRunCompleted !== 'boolean') ui.firstRunCompleted = established
+      if (typeof ui.lastSeenVersion !== 'string') ui.lastSeenVersion = ''
+      if (!isRecord(ui.gettingStarted)) {
+        ui.gettingStarted = {
+          dismissed: established,
+          triedView: false,
+          usedSearch: false,
+          sawBackups: false
+        }
+      }
+      config.ui = ui
+    }
   }
 ]
 

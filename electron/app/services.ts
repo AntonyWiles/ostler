@@ -62,6 +62,8 @@ import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
+import { GettingStartedService } from '../services/getting-started-service'
+import { isAiConfigured } from '@shared/ai-configured'
 import { InboxService } from '../services/inbox-service'
 import {
   agentSources,
@@ -110,6 +112,7 @@ let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
+let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
 let inboxService!: InboxService
 let reminderService!: ReminderService
@@ -507,6 +510,7 @@ function registerHandlers(): void {
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
   registerHomeHandlers({
     homeService,
+    gettingStartedService,
     inboxService,
     planningService,
     getProject,
@@ -836,6 +840,20 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getMeId: () => planningService.humanActor().personId ?? null,
     agentsOn: () => configStore.get().harness.enabled,
     agentAttention
+  })
+  gettingStartedService = new GettingStartedService({
+    db: planningService.database,
+    getProjectIds: () =>
+      configStore
+        .getProjects()
+        .filter((project) => project.enabled)
+        .map((project) => project.id),
+    aiConfigured: () => {
+      const ai = configStore.get().ai
+      return isAiConfigured({ ...ai, hasApiKey: ai.apiKey !== '' })
+    },
+    getProgress: () => configStore.get().ui.gettingStarted,
+    saveProgress: (gettingStarted) => configStore.update({ ui: { gettingStarted } })
   })
   inboxService = new InboxService(planningService.database)
   const agentInbox = agentSources(

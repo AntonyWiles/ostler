@@ -349,6 +349,10 @@ const api: NexusAPI = {
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
   getNeedsYou: () => ipcRenderer.invoke(IPC_CHANNELS.GET_NEEDS_YOU),
+  getGettingStarted: () => ipcRenderer.invoke(IPC_CHANNELS.GET_GETTING_STARTED),
+  recordGettingStarted: (activity) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RECORD_GETTING_STARTED, activity),
+  dismissGettingStarted: () => ipcRenderer.invoke(IPC_CHANNELS.DISMISS_GETTING_STARTED),
   getInbox: () => ipcRenderer.invoke(IPC_CHANNELS.GET_INBOX),
   setInboxRead: (keys, read) => ipcRenderer.invoke(IPC_CHANNELS.SET_INBOX_READ, keys, read),
   archiveInboxItems: (keys) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_INBOX_ITEMS, keys),
@@ -508,6 +512,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.REVEAL_PROJECT_TOKEN, projectId, kind),
   logRendererError: (report) => ipcRenderer.invoke(IPC_CHANNELS.LOG_RENDERER_ERROR, report),
   copyDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.COPY_DIAGNOSTICS),
+  reportProblem: () => ipcRenderer.invoke(IPC_CHANNELS.REPORT_PROBLEM),
+  getAppVersion: () => ipcRenderer.invoke(IPC_CHANNELS.GET_APP_VERSION),
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),

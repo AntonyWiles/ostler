@@ -84,6 +84,19 @@ export function assertValidAppearanceUpdate(ui: NexusConfigUpdate['ui']): void {
   if (ui.startPage !== undefined && !START_PAGE_SETTINGS.includes(ui.startPage)) {
     throw new Error(`Unknown start page: ${String(ui.startPage)}`)
   }
+  if (ui.firstRunCompleted !== undefined && typeof ui.firstRunCompleted !== 'boolean') {
+    throw new Error('The welcome is either finished or not')
+  }
+  if (
+    ui.lastSeenVersion !== undefined &&
+    (typeof ui.lastSeenVersion !== 'string' || ui.lastSeenVersion.length > 64)
+  ) {
+    throw new Error('The last seen version is a short version string')
+  }
+  // The checklist changes through its own calls (recordGettingStarted), which only tick.
+  if (ui.gettingStarted !== undefined) {
+    throw new Error('Getting started changes through its own calls')
+  }
 }
 
 let watching = false
