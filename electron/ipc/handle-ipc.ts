@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { Result, WatchedProject } from '@shared/nexus-api'
 import { appLog } from '../app/logging'
+import { countIpcCall } from '../app/ipc-call-counter'
 
 type IpcHandler<TArgs extends unknown[], TValue> = (
   event: IpcMainInvokeEvent,
@@ -18,6 +19,7 @@ export function handleIpc<TArgs extends unknown[], TValue>(
   handler: IpcHandler<TArgs, TValue>
 ): void {
   ipcMain.handle(channel, async (event, ...args: TArgs): Promise<Result<TValue>> => {
+    countIpcCall(channel)
     try {
       return { ok: true, value: await handler(event, ...args) }
     } catch (error) {
