@@ -191,8 +191,20 @@ test('capture ui', async () => {
   const statusbar = await win.locator('.nexus-statusbar').innerText()
   console.log('STATUS BAR:', JSON.stringify(statusbar))
 
-  await shot('01-planning-default')
-  for (const tab of ['Portfolio', 'Today', 'Board', 'Milestones', 'Decisions']) {
+  await shot('01-home')
+  await win.getByRole('link', { name: /Nexus Dashboard/ }).click()
+  await win.waitForTimeout(1500)
+  const header = await win.locator('.nexus-workspace-header').innerText()
+  console.log('PROJECT HEADER:', JSON.stringify(header))
+  for (const tab of [
+    'Overview',
+    'Board',
+    'Milestones',
+    'Library',
+    'Decisions',
+    'Files',
+    'Agents'
+  ]) {
     try {
       await win.getByRole('tab', { name: tab }).click()
       await win.waitForTimeout(900)
@@ -219,9 +231,7 @@ test('capture ui', async () => {
 
   // Task queue: completed tasks hidden by default, revealed by the toggle.
   try {
-    await win.getByRole('tab', { name: 'Board' }).click()
-    await win.waitForTimeout(500)
-    await win.locator('.nexus-planning-queue-status').click()
+    await win.getByRole('tab', { name: /^Agents/ }).click()
     await win.waitForTimeout(1500)
     await shot('10-task-queue')
     const before = await win.locator('.nexus-execution-task-list li').count()
@@ -233,8 +243,6 @@ test('capture ui', async () => {
     const after = await win.locator('.nexus-execution-task-list li').count()
     console.log('QUEUE ROWS hidden/shown:', before, '/', after)
     await shot('11-task-queue-include-completed')
-    await win.keyboard.press('Escape')
-    await win.waitForTimeout(500)
   } catch (e) {
     console.log('queue fail', String(e))
   }
@@ -269,15 +277,15 @@ test('capture ui', async () => {
     const focusedTitle = await win.locator('.nexus-planning-card--focused h3').innerText()
     console.log('BOARD FOCUS AFTER j j l:', focusedTitle)
     await shot('09-board-keyboard-focus')
-    // 1-5 switch planning views, matching the tab row left to right.
+    // Ctrl+1–9 switch project views, matching the tab row left to right.
     await win.keyboard.press('Escape')
-    await win.keyboard.press('2')
+    await win.keyboard.press('Control+2')
     await win.waitForTimeout(500)
     const afterTwo = await win.locator('[role="tab"][aria-selected="true"]').innerText()
-    await win.keyboard.press('5')
+    await win.keyboard.press('Control+5')
     await win.waitForTimeout(500)
     const afterFive = await win.locator('[role="tab"][aria-selected="true"]').innerText()
-    console.log('VIEW KEYS 2 THEN 5:', afterTwo, '/', afterFive)
+    console.log('VIEW KEYS CTRL+2 THEN CTRL+5:', afterTwo, '/', afterFive)
     await win.getByRole('tab', { name: 'Board' }).click()
     await win.waitForTimeout(400)
     // Typing a digit into a filter must not switch views.
@@ -290,27 +298,6 @@ test('capture ui', async () => {
     console.log('board nav fail', String(e))
   }
 
-  // Project detail
-  try {
-    await win.getByRole('link', { name: /Nexus Dashboard/ }).click()
-    await win.waitForTimeout(2500)
-    await shot('04-project-detail')
-    const header = await win.locator('.nexus-project-header').innerText()
-    console.log('PROJECT HEADER:', JSON.stringify(header))
-    const tabs = await win.locator('.nexus-project-detail-tabs button').allInnerTexts()
-    console.log('PROJECT TABS:', JSON.stringify(tabs))
-    for (const t of tabs.slice(0, 8)) {
-      try {
-        await win.getByRole('button', { name: t, exact: true }).first().click()
-        await win.waitForTimeout(1200)
-        await shot('05-project-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
-      } catch {
-        console.log('tab shot skipped', t)
-      }
-    }
-  } catch (e) {
-    console.log('project fail', String(e))
-  }
   // settings
   try {
     await win.getByRole('link', { name: 'Settings' }).click()

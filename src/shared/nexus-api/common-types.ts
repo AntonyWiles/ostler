@@ -19,11 +19,15 @@ export interface ProjectStateUpdate {
   /**
    * What changed. `projects` means the project list or a project's config
    * (main sends it for every add, create, update, enable or disable, remove
-   * and purge); `watcher` means the file watcher's status. Listeners reload
-   * only what the field names.
+   * and purge); `watcher` means the file watcher's status; `config` means a
+   * settings change (projectId is empty); `ai` carries `{ activeRequests }`,
+   * the model requests waiting for a response (projectId is empty).
+   * Listeners reload only what the field names.
    */
   field:
     | 'projects'
+    | 'config'
+    | 'ai'
     | 'git'
     | 'harness'
     | 'watcher'

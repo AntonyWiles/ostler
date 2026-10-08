@@ -1,10 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
 import { taskStatusLabel } from '@shared/task-labels'
 import { useNexus } from '../context/NexusContext'
 import { useDismissable } from '../hooks/useDismissable'
 import { projectFolder } from '@shared/project-folder'
+import { useFeatures, viewContext } from '../navigation/features'
+import { allProjectViews, globalViews, settingsSections } from '../navigation/registry'
+import { homePath, parseAppPath, projectPath, settingsPath, taskPath } from '../navigation/paths'
+import { agentsDestination } from './Sidebar'
+import { useAgentActivity } from '../shell/AgentActivity'
+import { Portal } from '../ui'
 import './CommandPalette.css'
 
 interface Command {
@@ -14,42 +20,35 @@ interface Command {
   label: string
   /** Right-aligned context: a project name, a status, a path. */
   hint?: string
+  /** Extra words the search matches. */
+  keywords?: readonly string[]
+  /** Shown only when the search has text (records, and every project's views). */
+  searchOnly?: boolean
   run: () => void
 }
 
-const PLANNING_VIEWS = [
-  'today',
-  'board',
-  'milestones',
-  'decisions',
-  'portfolio',
-  'archive',
-  'bin'
-] as const
-const SETTINGS_TABS = [
-  'projects',
-  'appearance',
-  'ai',
-  'watcher',
-  'harness',
-  'notifications',
-  'git',
-  'database',
-  'about'
-] as const
+interface CommandPaletteProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Opens the new-project wizard. */
+  onNewProject: () => void
+}
 
 /**
- * Ctrl+K: jump to any project, planning view, settings tab or work item without
- * navigating there by hand.
+ * Ctrl+K: jump to any view, project, setting, task or Library item, or start
+ * a new task or project. Its entries come from the navigation registry; the
+ * only lists it holds are the records it searches.
  *
- * Work items are the reason this exists. Reaching one previously meant picking
- * its project, picking a view, then finding it in a column -- and there was no
- * way at all to reach an item in a project you were not already looking at.
+ * Tasks are the reason this exists: reaching one used to mean picking its
+ * project, picking a view, then finding it in a column.
  */
-export function CommandPalette() {
+export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
   const { projects } = useNexus()
+  const features = useFeatures()
+  const activity = useAgentActivity()
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+  const location = useLocation()
+  const setOpen = onOpenChange
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [workItems, setWorkItems] = useState<Array<{ item: PlanningWorkItem; project: string }>>([])
@@ -59,18 +58,8 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null)
   const activeRef = useRef<HTMLLIElement>(null)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.key === 'k' || event.key === 'K') || !(event.ctrlKey || event.metaKey)) return
-      event.preventDefault()
-      setOpen((wasOpen) => !wasOpen)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  // Work items are fetched when the palette opens rather than kept in sync:
-  // the palette is short-lived, and a stale list is worse than a 20ms query.
+  // Records are fetched when the palette opens rather than kept in sync: the
+  // palette is short-lived, and a stale list is worse than a 20ms query.
   useEffect(() => {
     if (!open) return
     setQuery('')
@@ -104,82 +93,158 @@ export function CommandPalette() {
   const close = () => setOpen(false)
   const backdropProps = useDismissable(close, { enabled: open })
 
+  const here = parseAppPath(location.pathname)
+  const currentProjectId = here && 'projectId' in here ? here.projectId : null
+  const currentProject = projects.find((project) => project.id === currentProjectId) ?? null
+
   const commands = useMemo<Command[]>(() => {
     const go = (to: string) => () => {
       navigate(to)
       setOpen(false)
     }
-    const firstProjectId = projects[0]?.id ?? ''
-    // Development builds only: the route does not exist in production.
-    const developer: Command[] = import.meta.env.DEV
-      ? [{ id: 'dev:ui', group: 'Developer', label: 'Developer: UI gallery', run: go('/dev/ui') }]
-      : []
-    return [
-      ...projects.map((project) => ({
+    const list: Command[] = []
+
+    if (currentProject) {
+      for (const view of allProjectViews(viewContext(features, currentProject))) {
+        list.push({
+          id: `current:${view.id}`,
+          group: currentProject.name,
+          label: view.label,
+          keywords: view.keywords,
+          run: go(projectPath(currentProject.id, view.id))
+        })
+      }
+      list.push({
+        id: 'current:new-task',
+        group: currentProject.name,
+        label: 'New task',
+        keywords: ['add', 'create'],
+        run: go(projectPath(currentProject.id, undefined, { newTask: '1' }))
+      })
+    }
+
+    list.push({
+      id: 'new-project',
+      group: 'Create',
+      label: 'New project',
+      keywords: ['add', 'create'],
+      run: () => {
+        setOpen(false)
+        onNewProject()
+      }
+    })
+
+    for (const view of globalViews(viewContext(features))) {
+      const to =
+        view.id === 'home'
+          ? homePath()
+          : view.id === 'settings'
+            ? settingsPath()
+            : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+      list.push({
+        id: `global:${view.id}`,
+        group: 'Go to',
+        label: view.label,
+        keywords: view.keywords,
+        run: go(to)
+      })
+    }
+
+    for (const project of projects) {
+      list.push({
         id: `project:${project.id}`,
         group: 'Projects',
         label: project.name,
         hint: projectFolder(project) ?? 'No folder',
-        run: go(`/project/${project.id}`)
-      })),
-      ...projects.map((project) => ({
-        id: `library:${project.id}`,
-        group: 'Library',
-        label: `Library: ${project.name}`,
-        run: go(`/project/${project.id}?tab=library`)
-      })),
-      ...projects.map((project) => ({
-        id: `note:${project.id}`,
-        group: 'Library',
-        label: `New note in ${project.name}`,
-        run: go(`/project/${project.id}?tab=library&new=note`)
-      })),
-      ...projects.map((project) => ({
-        id: `plan:${project.id}`,
-        group: 'Plan',
-        label: `Plan ${project.name}`,
-        run: go(`/?project=${project.id}`)
-      })),
-      ...PLANNING_VIEWS.map((view) => ({
-        id: `view:${view}`,
-        group: 'Planning views',
-        label: view === 'bin' ? 'Recycle bin' : view.charAt(0).toUpperCase() + view.slice(1),
-        run: go(`/?project=${firstProjectId}&view=${view}`)
-      })),
-      ...SETTINGS_TABS.map((tab) => ({
-        id: `settings:${tab}`,
+        run: go(projectPath(project.id))
+      })
+    }
+
+    for (const project of projects) {
+      if (project.id === currentProject?.id) continue
+      for (const view of allProjectViews(viewContext(features, project))) {
+        list.push({
+          id: `view:${project.id}:${view.id}`,
+          group: 'Project views',
+          label: `${project.name}: ${view.label}`,
+          keywords: view.keywords,
+          searchOnly: true,
+          run: go(projectPath(project.id, view.id))
+        })
+      }
+      list.push(
+        {
+          id: `new-task:${project.id}`,
+          group: 'Create',
+          label: `New task in ${project.name}`,
+          searchOnly: true,
+          run: go(projectPath(project.id, undefined, { newTask: '1' }))
+        },
+        {
+          id: `note:${project.id}`,
+          group: 'Create',
+          label: `New note in ${project.name}`,
+          searchOnly: true,
+          run: go(projectPath(project.id, 'library', { new: 'note' }))
+        }
+      )
+    }
+
+    for (const section of settingsSections()) {
+      list.push({
+        id: `settings:${section.id}`,
         group: 'Settings',
-        label: `Settings: ${tab.charAt(0).toUpperCase() + tab.slice(1)}`,
-        run: go(`/settings?tab=${tab}`)
-      })),
-      ...developer,
-      ...workItems.map(({ item, project }) => ({
+        label: `Settings: ${section.label}`,
+        keywords: section.keywords,
+        run: go(settingsPath(section.id))
+      })
+    }
+
+    // Development builds only: the route does not exist in production.
+    if (import.meta.env.DEV) {
+      list.push({
+        id: 'dev:ui',
+        group: 'Developer',
+        label: 'Developer: UI gallery',
+        run: go('/dev/ui')
+      })
+    }
+
+    for (const { item, project } of workItems) {
+      list.push({
         id: `item:${item.id}`,
-        group: 'Work items',
+        group: 'Tasks',
         label: item.title,
         hint: `${project} · ${taskStatusLabel(item.status)}`,
-        run: go(`/?project=${item.projectId}&item=${item.id}`)
-      })),
-      ...libraryItems.map(({ item, project }) => ({
+        searchOnly: true,
+        run: go(taskPath(item.projectId, item.id))
+      })
+    }
+    for (const { item, project } of libraryItems) {
+      list.push({
         id: `library-item:${item.id}`,
         group: 'Library items',
         label: item.title,
         hint: `${project} · ${item.kind}${item.summary ? ` · ${item.summary}` : ''}`,
-        run: go(`/project/${item.projectId}?tab=library&item=${item.id}`)
-      }))
-    ]
-  }, [projects, workItems, libraryItems, navigate])
+        searchOnly: true,
+        run: go(projectPath(item.projectId, 'library', { item: item.id }))
+      })
+    }
+    return list
+  }, [projects, workItems, libraryItems, navigate, features, currentProject, activity.byProject])
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    // No query: skip work items and library items, which would otherwise bury
-    // the navigation commands under every record in every project.
-    if (!needle)
-      return commands
-        .filter((command) => command.group !== 'Work items' && command.group !== 'Library items')
-        .slice(0, 40)
+    // No query: navigation only; records and every project's views would
+    // otherwise bury it.
+    if (!needle) return commands.filter((command) => !command.searchOnly).slice(0, 40)
     return commands
-      .filter((command) => `${command.label} ${command.hint ?? ''}`.toLowerCase().includes(needle))
+      .filter((command) =>
+        [command.label, command.hint ?? '', ...(command.keywords ?? [])]
+          .join(' ')
+          .toLowerCase()
+          .includes(needle)
+      )
       .slice(0, 40)
   }, [commands, query])
 
@@ -206,49 +271,51 @@ export function CommandPalette() {
 
   let lastGroup = ''
   return (
-    <div className="nexus-palette-backdrop" role="presentation" {...backdropProps}>
-      <div className="nexus-palette" role="dialog" aria-modal="true" aria-label="Command palette">
-        <input
-          ref={inputRef}
-          className="nexus-palette-input"
-          placeholder="Go to a project, view, setting, work item or library item…"
-          aria-label="Command palette search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setActiveIndex(0)
-          }}
-          onKeyDown={onInputKeyDown}
-        />
-        <ul className="nexus-palette-results" role="listbox">
-          {results.length === 0 && <li className="nexus-palette-empty">No matches</li>}
-          {results.map((command, index) => {
-            const heading = command.group === lastGroup ? null : command.group
-            lastGroup = command.group
-            return (
-              <React.Fragment key={command.id}>
-                {heading && <li className="nexus-palette-group">{heading}</li>}
-                <li
-                  ref={index === activeIndex ? activeRef : undefined}
-                  role="option"
-                  aria-selected={index === activeIndex}
-                  className={`nexus-palette-item${index === activeIndex ? ' is-active' : ''}`}
-                  onMouseMove={() => setActiveIndex(index)}
-                  onClick={command.run}
-                >
-                  <span className="nexus-palette-label">{command.label}</span>
-                  {command.hint && <span className="nexus-palette-hint">{command.hint}</span>}
-                </li>
-              </React.Fragment>
-            )
-          })}
-        </ul>
-        <footer className="nexus-palette-footer">
-          <span>↑↓ move</span>
-          <span>↵ open</span>
-          <span>esc close</span>
-        </footer>
+    <Portal>
+      <div className="nexus-palette-backdrop" role="presentation" {...backdropProps}>
+        <div className="nexus-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+          <input
+            ref={inputRef}
+            className="nexus-palette-input"
+            placeholder="Go to a project, view, setting, task or Library item…"
+            aria-label="Command palette search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setActiveIndex(0)
+            }}
+            onKeyDown={onInputKeyDown}
+          />
+          <ul className="nexus-palette-results" role="listbox" aria-label="Results">
+            {results.length === 0 && <li className="nexus-palette-empty">No matches</li>}
+            {results.map((command, index) => {
+              const heading = command.group === lastGroup ? null : command.group
+              lastGroup = command.group
+              return (
+                <React.Fragment key={command.id}>
+                  {heading && <li className="nexus-palette-group">{heading}</li>}
+                  <li
+                    ref={index === activeIndex ? activeRef : undefined}
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    className={`nexus-palette-item${index === activeIndex ? ' is-active' : ''}`}
+                    onMouseMove={() => setActiveIndex(index)}
+                    onClick={command.run}
+                  >
+                    <span className="nexus-palette-label">{command.label}</span>
+                    {command.hint && <span className="nexus-palette-hint">{command.hint}</span>}
+                  </li>
+                </React.Fragment>
+              )
+            })}
+          </ul>
+          <footer className="nexus-palette-footer">
+            <span>↑↓ move</span>
+            <span>↵ open</span>
+            <span>esc close</span>
+          </footer>
+        </div>
       </div>
-    </div>
+    </Portal>
   )
 }

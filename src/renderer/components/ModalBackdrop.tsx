@@ -1,5 +1,6 @@
 import React from 'react'
-import { useDismissable } from '../hooks/useDismissable'
+import { createPortal } from 'react-dom'
+import { DismissableScope, useDismissable } from '../hooks/useDismissable'
 
 interface ModalBackdropProps {
   /** The existing backdrop class for this overlay; styling is unchanged. */
@@ -21,8 +22,10 @@ interface ModalBackdropProps {
 
 /**
  * The backdrop every Nexus overlay sits on, with Escape, click-outside and
- * focus restoration attached. Replaces the bare `<div className="...-backdrop"
- * role="presentation">` each modal used to render for itself.
+ * focus restoration attached. Portalled to document.body, like every overlay
+ * (ui/Portal), so it stacks above the status bar by z-index alone. Replaces
+ * the bare `<div className="...-backdrop" role="presentation">` each modal
+ * used to render for itself.
  */
 export function ModalBackdrop({
   className,
@@ -32,9 +35,10 @@ export function ModalBackdrop({
   children
 }: ModalBackdropProps) {
   const backdropProps = useDismissable(onClose, { canDismiss, closeOnBackdrop })
-  return (
+  return createPortal(
     <div className={className} role="presentation" {...backdropProps}>
-      {children}
-    </div>
+      <DismissableScope of={backdropProps.ref}>{children}</DismissableScope>
+    </div>,
+    document.body
   )
 }

@@ -1,0 +1,328 @@
+import { Suspense, useCallback, useEffect } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNexus } from '../../context/NexusContext'
+import { usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
+import { useFeatures, useViewContext } from '../../navigation/features'
+import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
+import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
+import { readLastView, writeLastView } from '../../navigation/last-view'
+import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
+import { useProjectActions } from '../../components/ProjectActions'
+import { ErrorBoundary } from '../../components/ErrorBoundary'
+import { Button, EmptyState, Spinner, Tabs, type MenuEntry } from '../../ui'
+import { FolderKanban } from '../../ui/icons'
+import { ProjectHeader } from './ProjectHeader'
+import { AgentPlanWizard } from '../planning/AgentPlanWizard'
+import { AINextTasksModal } from '../planning/AINextTasksModal'
+import { AiBreakdownDialog } from '../planning/AiBreakdownDialog'
+import { AiDecisionDialog } from '../planning/AiDecisionDialog'
+import { CreateRecordModal } from '../planning/CreateRecordModal'
+import { LiveTranscriptModal } from '../planning/LiveTranscriptModal'
+import { SessionReviewModal } from '../planning/SessionReviewModal'
+import { WorkItemContextMenu } from '../planning/WorkItemContextMenu'
+import { WorkItemDrawer } from '../planning/WorkItemDrawer'
+import '../PlanningView.css'
+import './ProjectWorkspace.css'
+
+/**
+ * A project's workspace at `/projects/:projectId/:view` (and
+ * `/projects/:projectId/tasks/:taskId`): its header, its views as tabs from
+ * the registry, and the dialogs every view shares. The route is the one
+ * source of truth for which project and which view are current.
+ */
+export function ProjectWorkspace() {
+  const { projectId = '' } = useParams<{ projectId: string }>()
+  const { projects, loading, refreshProjects } = useNexus()
+  const project = projects.find((candidate) => candidate.id === projectId) ?? null
+
+  if (!project) {
+    if (loading) {
+      return (
+        <div className="nexus-workspace-loading">
+          <Spinner label="Loading project" />
+        </div>
+      )
+    }
+    return <ProjectNotFound />
+  }
+  // Keyed by project: switching projects starts a fresh workspace, as the
+  // old Planning page did when its drop-down changed.
+  return <Workspace key={project.id} project={project} onRenamed={() => void refreshProjects()} />
+}
+
+function ProjectNotFound() {
+  const navigate = useNavigate()
+  return (
+    <EmptyState
+      icon={FolderKanban}
+      title="Project not found"
+      description="It may have been removed or archived. Archived projects are listed in Settings › Projects."
+      action={<Button onClick={() => navigate(homePath())}>Go to Home</Button>}
+    />
+  )
+}
+
+function Workspace({
+  project,
+  onRenamed
+}: {
+  project: NonNullable<ReturnType<typeof useNexus>['projects'][number]>
+  onRenamed: () => void
+}) {
+  const projectId = project.id
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const features = useFeatures()
+  const ctx = useViewContext(project)
+
+  const here = parseAppPath(location.pathname)
+  const routeView = here?.kind === 'project' ? here.view : null
+  const taskId = here?.kind === 'task' ? here.taskId : null
+  // Without a view in the path (a bare project link, a task link): the view
+  // used last for this project, or Overview the first time.
+  const view: ProjectViewId = availableProjectView(routeView ?? readLastView(projectId), ctx)
+
+  const setView = useCallback(
+    (next: ProjectViewId) => navigate(projectPath(projectId, next)),
+    [navigate, projectId]
+  )
+  const ws = usePlanningWorkspace(projectId, navigate, { view, setView })
+  const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
+  const actions = useProjectActions()
+
+  const tabs = projectViews(ctx, 'tab')
+  const moreViews = projectViews(ctx, 'more')
+
+  // Remember the view, and put a usable view in the path: a bare project
+  // link gets its last view, and a view that is not available here (Files
+  // without a folder, Agents with agents off) falls back to Overview. Only
+  // once the feature switches are known, so nothing is hidden by mistake.
+  useEffect(() => {
+    if (here?.kind === 'project' && routeView === view) writeLastView(projectId, view)
+    if (!features.loaded || here?.kind === 'task') return
+    if (here?.kind !== 'project' || routeView !== view) {
+      const keep = routeView === null ? Object.fromEntries(searchParams) : undefined
+      navigate(projectPath(projectId, view, keep), { replace: true })
+    }
+  }, [features.loaded, here?.kind, routeView, view, projectId])
+
+  // A task link opens that task's drawer once its project's tasks have
+  // loaded, then settles on the view underneath it.
+  useEffect(() => {
+    if (!taskId) return
+    const item = ws.workItems.find((candidate) => candidate.id === taskId)
+    if (!item) return
+    ws.openWorkItem(item)
+    navigate(projectPath(projectId, view), { replace: true })
+  }, [taskId, ws.workItems])
+
+  // ?agentPlan=<goalId>&sources=<ids> is how the Library's "Plan work from
+  // these" hands its selection to the plan wizard. Opened once: the
+  // parameters leave the path as it opens.
+  const requestedPlanGoalId = searchParams.get('agentPlan')
+  const requestedSources = searchParams.get('sources')
+  useEffect(() => {
+    if (!requestedPlanGoalId) return
+    const goal = ws.goals.find((candidate) => candidate.id === requestedPlanGoalId)
+    if (!goal) return
+    ws.openAgentPlanWizard(goal, (requestedSources ?? '').split(',').filter(Boolean))
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('agentPlan')
+        next.delete('sources')
+        return next
+      },
+      { replace: true }
+    )
+  }, [requestedPlanGoalId, requestedSources, ws.goals])
+
+  // ?newTask=1 is how the command palette starts a task in this project.
+  const requestedNewTask = searchParams.get('newTask')
+  useEffect(() => {
+    if (!requestedNewTask || here?.kind !== 'project' || routeView === null) return
+    ws.openWorkItemCreate()
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('newTask')
+        return next
+      },
+      { replace: true }
+    )
+  }, [requestedNewTask, routeView])
+
+  useShortcuts({
+    'project-view': (index) => {
+      const target = tabs[index]
+      if (target) setView(target.id)
+    },
+    'new-task': () => ws.openWorkItemCreate()
+  })
+
+  const moreItems: MenuEntry[] = [
+    ...moreViews.map((entry) => ({
+      label: entry.label,
+      icon: entry.icon,
+      onSelect: () => setView(entry.id)
+    })),
+    { type: 'separator' as const },
+    ...actions.items(project, ['settings', 'remove'])
+  ]
+
+  const current = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
+  const ViewElement = current.element
+  const queueAttention = ws.queueSummary.running + ws.queueSummary.review
+
+  return (
+    <div className="nexus-workspace">
+      <ProjectHeader
+        project={project}
+        onNewTask={() => ws.openWorkItemCreate()}
+        moreItems={moreItems}
+        onRenamed={onRenamed}
+      />
+      <Tabs
+        label="Project views"
+        className="nexus-workspace-tabs"
+        value={current.placement === 'tab' ? current.id : ('' as ProjectViewId)}
+        onChange={setView}
+        items={tabs.map((entry, index) => ({
+          value: entry.id,
+          label: entry.label,
+          icon: entry.icon,
+          badge:
+            entry.id === 'agents' && queueAttention > 0 ? (
+              <span aria-label={`${queueAttention} running or to review`}>{queueAttention}</span>
+            ) : undefined,
+          title: projectViewKeys(index)
+        }))}
+      />
+
+      {ws.error && (
+        <div className="nexus-planning-error" role="alert">
+          {ws.error}
+        </div>
+      )}
+
+      <div
+        className={`nexus-workspace-view nexus-workspace-view--${current.id}`}
+        role="region"
+        aria-label={current.label}
+      >
+        {/* Keyed by view: a crashed view recovers when the user switches. */}
+        <ErrorBoundary key={current.id} scope="view">
+          {!features.loaded ? (
+            <div className="nexus-workspace-loading">
+              <Spinner label="Loading" />
+            </div>
+          ) : (
+            <Suspense
+              fallback={
+                <div className="nexus-workspace-loading">
+                  <Spinner label={`Loading ${current.label}`} />
+                </div>
+              }
+            >
+              <ViewElement
+                project={project}
+                ws={ws}
+                features={ctx}
+                suggestTasks={{
+                  busy: nextTasks.nextTasksBusy,
+                  start: () => void nextTasks.generateNextTasks()
+                }}
+              />
+            </Suspense>
+          )}
+        </ErrorBoundary>
+      </div>
+
+      <WorkItemContextMenu ws={ws} />
+      <CreateRecordModal ws={ws} selectedProject={project} />
+      <AiBreakdownDialog ws={ws} />
+      <AiDecisionDialog ws={ws} />
+      <AgentPlanWizard ws={ws} />
+      <WorkItemDrawer ws={ws} />
+      {nextTasks.nextTasksDraft && (
+        <AINextTasksModal
+          nextTasksDraft={nextTasks.nextTasksDraft}
+          nextTaskReviews={nextTasks.nextTaskReviews}
+          nextTasksBusy={nextTasks.nextTasksBusy}
+          nextTasksError={nextTasks.nextTasksError}
+          planningMilestones={ws.milestones}
+          updateNextTaskReview={nextTasks.updateNextTaskReview}
+          closeNextTasksDraft={nextTasks.closeNextTasksDraft}
+          generateNextTasks={() => void nextTasks.generateNextTasks()}
+          approveNextTasks={() => void nextTasks.approveNextTasks()}
+          setNextTaskReviews={nextTasks.setNextTaskReviews}
+        />
+      )}
+      {/* Opened from a board card parked in Review, so the accept/discard
+          decision is reachable from the board itself, not only from Agents. */}
+      {ws.reviewSessionId &&
+        (() => {
+          const session = [
+            ...(ws.harnessState?.reviewSessions ?? []),
+            ...(ws.harnessState?.activeSessions ?? [])
+          ].find((candidate) => candidate.id === ws.reviewSessionId)
+          if (!session) return null
+          return (
+            <SessionReviewModal
+              id={projectId}
+              session={session}
+              harnessBusy={ws.busy}
+              setHarnessError={ws.setError}
+              openCodeWorkspace={(root) =>
+                navigate(
+                  projectPath(projectId, 'files', { rootLabel: root.label, rootPath: root.path })
+                )
+              }
+              runHarnessAction={async (action) => {
+                const result = await action()
+                if (!result.ok) {
+                  ws.setError(result.error || 'Harness action failed')
+                  return false
+                }
+                await ws.loadPlanning()
+                return true
+              }}
+              onClose={() => ws.setReviewSessionId(null)}
+            />
+          )
+        })()}
+      {ws.transcriptSessionId &&
+        (() => {
+          // Sessions the Agents view can offer, plus the ones only a card
+          // knows about (already finished, or awaiting review).
+          const known = [
+            ...(ws.harnessState?.activeSessions ?? []),
+            ...(ws.harnessState?.reviewSessions ?? [])
+          ]
+          const session = known.find((candidate) => candidate.id === ws.transcriptSessionId)
+          // The session ended and dropped out of state while its transcript was
+          // open; closing beats holding an empty window open.
+          if (!session) return null
+          return (
+            <LiveTranscriptModal
+              projectId={projectId}
+              session={session}
+              // Only offer the switcher when this session is one of its own
+              // options: a card can open an external or already-reviewed
+              // session, which the watch list does not contain.
+              sessions={
+                ws.watchableSessions.some((candidate) => candidate.id === session.id)
+                  ? ws.watchableSessions
+                  : undefined
+              }
+              onSelectSession={ws.setTranscriptSessionId}
+              onClose={() => ws.setTranscriptSessionId(null)}
+            />
+          )
+        })()}
+      {actions.dialogs}
+    </div>
+  )
+}

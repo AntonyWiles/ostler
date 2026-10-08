@@ -9,69 +9,9 @@
 html,
 body,
 #root,
-.nexus-layout,
+.nexus-shell,
 .nexus-content {
   background: var(--color-bg);
-}
-
-/* Keeps the status bar painting over overlays inside the content area (see
-   --app-statusbar-height in tokens.css) until P3.2 rebuilds the shell. */
-.nexus-content {
-  isolation: isolate;
-}
-
-/* App chrome */
-.nexus-sidebar {
-  background: var(--color-surface);
-  border-right-color: var(--color-border);
-}
-
-.nexus-sidebar-header {
-  min-height: var(--space-1200);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.nexus-sidebar-logo {
-  font-size: var(--text-heading-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.nexus-sidebar-nav {
-  gap: var(--space-100);
-  padding: var(--space-200);
-}
-
-.nexus-sidebar-link {
-  min-height: var(--control-height);
-  padding: var(--space-150) var(--space-200);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-control);
-  color: var(--color-text-secondary);
-  font-size: var(--text-body);
-  font-weight: var(--weight-medium);
-}
-
-.nexus-sidebar-link:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.nexus-sidebar-link.active {
-  background: var(--color-surface-selected);
-  color: var(--color-text);
-}
-
-.nexus-sidebar-divider,
-.nexus-sidebar-footer {
-  border-color: var(--color-border);
-}
-
-.projects-title {
-  padding: var(--space-200) var(--space-400) var(--space-100);
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
 }
 
 .nexus-statusbar {

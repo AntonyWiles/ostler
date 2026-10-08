@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
+import { projectPath } from '../../navigation/paths'
 import { sessionOwnsTask } from '@shared/work-item-status'
 import {
   executionLabel as executionLabelFor,
@@ -315,7 +316,7 @@ export function useAgentQueue(
    * lists every workspace Nexus manages, with each one's branch and whether
    * it has uncommitted changes.
    */
-  const openAgentAttention = () => navigate(`/project/${projectId}?tab=overview`)
+  const openAgentAttention = () => navigate(projectPath(projectId, 'overview'))
 
   /**
    * Opens the drawer for the work item a review session belongs to, so a

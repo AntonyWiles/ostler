@@ -137,6 +137,7 @@ export const IPC_CHANNELS = {
   ARCHIVE_PROJECT_DATA: 'nexus:archive-project-data',
   PURGE_PROJECT_DATA: 'nexus:purge-project-data',
   UPDATE_PROJECT: 'nexus:update-project',
+  REORDER_PROJECTS: 'nexus:reorder-projects',
   BROWSE_FOR_FOLDER: 'nexus:browse-for-folder',
 
   // Watcher
@@ -401,6 +402,11 @@ export interface NexusAPI {
   /** Irreversible: deletes every Nexus-held record and directory, then forgets the project. */
   purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
   updateProject(id: string, updates: RendererProjectUpdate): Promise<Result<RendererProject>>
+  /**
+   * Saves the sidebar order: the named projects take that order in
+   * config.projects; projects left out keep their places.
+   */
+  reorderProjects(orderedIds: string[]): Promise<Result<RendererProject[]>>
   browseForFolder(title?: string): Promise<Result<string | null>>
 
   // --- Watcher ---

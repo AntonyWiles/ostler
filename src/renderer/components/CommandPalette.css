@@ -1,7 +1,7 @@
 .nexus-palette-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-dialog);
   display: flex;
   justify-content: center;
   /* Near the top rather than centred: the list grows downward, so a centred

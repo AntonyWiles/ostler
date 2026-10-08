@@ -1,86 +1,65 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { ProjectStateUpdate, RendererConfig } from '@shared/nexus-api'
 import { StatusBar } from '@renderer/components/StatusBar'
-import { type WatcherStatus } from '@shared/nexus-api'
+import { FeaturesProvider } from '@renderer/navigation/features'
 import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
 
-const watcherStatus: WatcherStatus = {
-  running: true,
-  projects: [
-    { projectId: 'p1', watching: true, eventCount: 12, lastEvent: Date.now(), error: null },
-    { projectId: 'p2', watching: false, eventCount: 0, lastEvent: null, error: 'ENOENT' }
-  ]
-}
-
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({
-    projects: [
-      { id: 'p1', name: 'Alpha' },
-      { id: 'p2', name: 'Beta' }
-    ],
-    watcherStatus
-  })
-}))
-
-function stubApi(overrides: { sizeBytes?: number; apiKey?: string; model?: string } = {}) {
+function setup(options: { agents: boolean; apiKey: boolean; activeRequests?: number }) {
+  const listeners: Array<(update: ProjectStateUpdate) => void> = []
+  const config: RendererConfig = {
+    ...RENDERER_DEFAULT_CONFIG,
+    harness: { ...RENDERER_DEFAULT_CONFIG.harness, enabled: options.agents },
+    ai: { ...RENDERER_DEFAULT_CONFIG.ai, hasApiKey: options.apiKey }
+  }
   installNexusApi({
-    getDatabaseStats: async () => ({
+    getConfig: async () => ({ ok: true, value: config }),
+    getAIHaltState: async () => ({
       ok: true,
-      value: {
-        sizeBytes: overrides.sizeBytes ?? 5 * 1024 * 1024,
-        watchEventCount: 100,
-        gitEventCount: 20,
-        harnessEventCount: 3,
-        conversationCount: 1,
-        oldestEvent: null
-      }
+      value: { halted: false, activeRequests: options.activeRequests ?? 0 }
     }),
-    getConfig: async () => ({
-      ok: true,
-      value: {
-        ...RENDERER_DEFAULT_CONFIG,
-        ai: {
-          ...RENDERER_DEFAULT_CONFIG.ai,
-          provider: 'openai',
-          hasApiKey: (overrides.apiKey ?? 'sk-test') !== '',
-          model: overrides.model ?? 'gpt-4o'
-        }
-      }
-    }),
-    getAIHaltState: async () => ({ ok: true, value: { halted: false } })
+    onProjectStateChange: (listener) => {
+      listeners.push(listener)
+      return () => {}
+    }
   })
+  render(
+    <FeaturesProvider>
+      <StatusBar />
+    </FeaturesProvider>
+  )
+  return {
+    push: (update: ProjectStateUpdate) =>
+      act(() => listeners.forEach((listener) => listener(update)))
+  }
 }
 
 describe('StatusBar', () => {
-  beforeEach(() => stubApi())
-
-  it('reports the real database size rather than a fixed string', async () => {
-    stubApi({ sizeBytes: 2_411_724 })
-    render(<StatusBar />)
-    await waitFor(() => expect(screen.getByText('DB: 2.3 MB')).toBeTruthy())
+  it('shows only background activity: no watcher, database size or AI setup', async () => {
+    setup({ agents: true, apiKey: true })
+    await screen.findByRole('button', { name: 'Stop all AI' })
+    expect(screen.queryByText(/watched|Watching|DB:|AI: /)).toBeNull()
   })
 
-  it('says the AI provider is unconfigured when no key is set', async () => {
-    stubApi({ apiKey: '' })
-    render(<StatusBar />)
-    await waitFor(() => expect(screen.getByText('AI: not configured')).toBeTruthy())
+  it('offers Stop all AI while AI is on, even with agents off', async () => {
+    setup({ agents: false, apiKey: true })
+    expect(await screen.findByRole('button', { name: 'Stop all AI' })).toBeInTheDocument()
   })
 
-  it('names the configured model when there is one', async () => {
-    stubApi({ model: 'gpt-4.1-mini' })
-    render(<StatusBar />)
-    await waitFor(() => expect(screen.getByText('AI: gpt-4.1-mini')).toBeTruthy())
+  it('hides Stop all AI while neither AI nor agents are on', async () => {
+    setup({ agents: false, apiKey: false })
+    await waitFor(() => expect(window.nexusAPI).toBeDefined())
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Stop all AI' })).toBeNull()
   })
 
-  it('counts only the projects actually being watched', async () => {
-    render(<StatusBar />)
-    await waitFor(() => expect(screen.getByText('1/2 watched')).toBeTruthy())
-  })
-
-  it('surfaces watcher errors that were previously invisible', async () => {
-    render(<StatusBar />)
-    const alert = await screen.findByText(/1 watcher error/)
-    expect(alert.getAttribute('title')).toContain('ENOENT')
+  it('says AI is busy while a model request is waiting, from the pushed count', async () => {
+    const { push } = setup({ agents: false, apiKey: true, activeRequests: 1 })
+    expect(await screen.findByText('AI busy')).toBeInTheDocument()
+    push({ projectId: '', field: 'ai', data: { activeRequests: 0 } })
+    expect(screen.queryByText('AI busy')).toBeNull()
+    push({ projectId: '', field: 'ai', data: { activeRequests: 2 } })
+    expect(screen.getByText('AI busy')).toBeInTheDocument()
   })
 })

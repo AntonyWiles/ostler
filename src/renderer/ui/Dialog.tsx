@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type RefObject } from 'react'
 import { IconButton } from './IconButton'
 import { Portal } from './Portal'
+import { DismissableScope } from '../hooks/useDismissable'
 import { X } from './icons'
 import { useModalLayer } from './overlay/layer'
 import { cx } from './cx'
@@ -63,39 +64,47 @@ function DialogLayer({
 
   return (
     <Portal>
-      <div
-        className="ui-backdrop ui-dialog-backdrop"
-        data-ui-layer=""
-        role="presentation"
-        {...backdropProps}
-      >
+      <DismissableScope of={backdropProps.ref}>
         <div
-          ref={panelRef}
-          role={role}
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={description ? descriptionId : undefined}
-          tabIndex={-1}
-          className={cx('ui-dialog', `ui-dialog--${size}`, className)}
-          onKeyDown={onPanelKeyDown}
+          className="ui-backdrop ui-dialog-backdrop"
+          data-ui-layer=""
+          role="presentation"
+          {...backdropProps}
         >
-          <header className="ui-dialog__header">
-            <div className="ui-dialog__titles">
-              <h2 id={titleId} className="ui-dialog__title">
-                {title}
-              </h2>
-              {description && (
-                <p id={descriptionId} className="ui-dialog__description">
-                  {description}
-                </p>
-              )}
-            </div>
-            <IconButton label="Close" icon={X} size="sm" onClick={onClose} disabled={!canDismiss} />
-          </header>
-          {children !== undefined && <div className="ui-dialog__body">{children}</div>}
-          {footer && <footer className="ui-dialog__footer">{footer}</footer>}
+          <div
+            ref={panelRef}
+            role={role}
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            tabIndex={-1}
+            className={cx('ui-dialog', `ui-dialog--${size}`, className)}
+            onKeyDown={onPanelKeyDown}
+          >
+            <header className="ui-dialog__header">
+              <div className="ui-dialog__titles">
+                <h2 id={titleId} className="ui-dialog__title">
+                  {title}
+                </h2>
+                {description && (
+                  <p id={descriptionId} className="ui-dialog__description">
+                    {description}
+                  </p>
+                )}
+              </div>
+              <IconButton
+                label="Close"
+                icon={X}
+                size="sm"
+                onClick={onClose}
+                disabled={!canDismiss}
+              />
+            </header>
+            {children !== undefined && <div className="ui-dialog__body">{children}</div>}
+            {footer && <footer className="ui-dialog__footer">{footer}</footer>}
+          </div>
         </div>
-      </div>
+      </DismissableScope>
     </Portal>
   )
 }

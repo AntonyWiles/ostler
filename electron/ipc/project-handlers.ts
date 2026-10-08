@@ -145,6 +145,12 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     return toRendererProject(project)
   })
 
+  // Only the order changes; ids are checked against the registered projects.
+  handleIpc(IPC_CHANNELS.REORDER_PROJECTS, (_event, orderedIds: unknown) => {
+    if (!Array.isArray(orderedIds)) throw new Error('Project order must be a list of project ids')
+    return configStore.reorderProjects(orderedIds as string[]).map(toRendererProject)
+  })
+
   handleIpc(IPC_CHANNELS.BROWSE_FOR_FOLDER, async (_event, title?: string) => {
     const mainWindow = getMainWindow()
     if (!mainWindow) throw new Error('Main window is not available')

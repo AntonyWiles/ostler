@@ -61,6 +61,8 @@ export interface AIHaltState {
   halted: boolean
   /** Embedded agent sessions the stop ended; only set by the stop itself. */
   stoppedSessions?: number
+  /** Model requests waiting for a response; set by getAIHaltState. */
+  activeRequests?: number
 }
 
 /** One model the configured provider reports as available to the current key. */

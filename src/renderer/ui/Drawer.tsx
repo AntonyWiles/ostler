@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { IconButton } from './IconButton'
 import { Portal } from './Portal'
+import { DismissableScope } from '../hooks/useDismissable'
 import { X } from './icons'
 import { useModalLayer } from './overlay/layer'
 import { cx } from './cx'
@@ -139,62 +140,64 @@ function DrawerLayer({
 
   return (
     <Portal>
-      <div
-        className="ui-backdrop ui-drawer-backdrop"
-        data-ui-layer=""
-        role="presentation"
-        {...backdropProps}
-      >
+      <DismissableScope of={backdropProps.ref}>
         <div
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={description ? descriptionId : undefined}
-          tabIndex={-1}
-          className={cx('ui-drawer', className)}
-          style={{ width }}
-          onKeyDown={onPanelKeyDown}
+          className="ui-backdrop ui-drawer-backdrop"
+          data-ui-layer=""
+          role="presentation"
+          {...backdropProps}
         >
-          <header className="ui-drawer__header">
-            <div className="ui-drawer__titles">
-              <h2 id={titleId} className="ui-drawer__title">
-                {title}
-              </h2>
-              {description && (
-                <p id={descriptionId} className="ui-drawer__description">
-                  {description}
-                </p>
-              )}
-            </div>
-            <div className="ui-drawer__actions">
-              {actions}
-              <IconButton
-                label="Close"
-                icon={X}
-                size="sm"
-                onClick={onClose}
-                disabled={!canDismiss}
-              />
-            </div>
-          </header>
-          <div className="ui-drawer__body">{children}</div>
-          {footer && <footer className="ui-drawer__footer">{footer}</footer>}
-          {/* Last in the DOM, so it is not where focus lands on open. */}
           <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize panel"
-            aria-valuenow={width}
-            aria-valuemin={DRAWER_MIN_WIDTH}
-            aria-valuemax={maxWidth()}
-            tabIndex={0}
-            className="ui-drawer__resize"
-            onKeyDown={onResizeKey}
-            onPointerDown={onResizeStart}
-          />
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            tabIndex={-1}
+            className={cx('ui-drawer', className)}
+            style={{ width }}
+            onKeyDown={onPanelKeyDown}
+          >
+            <header className="ui-drawer__header">
+              <div className="ui-drawer__titles">
+                <h2 id={titleId} className="ui-drawer__title">
+                  {title}
+                </h2>
+                {description && (
+                  <p id={descriptionId} className="ui-drawer__description">
+                    {description}
+                  </p>
+                )}
+              </div>
+              <div className="ui-drawer__actions">
+                {actions}
+                <IconButton
+                  label="Close"
+                  icon={X}
+                  size="sm"
+                  onClick={onClose}
+                  disabled={!canDismiss}
+                />
+              </div>
+            </header>
+            <div className="ui-drawer__body">{children}</div>
+            {footer && <footer className="ui-drawer__footer">{footer}</footer>}
+            {/* Last in the DOM, so it is not where focus lands on open. */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize panel"
+              aria-valuenow={width}
+              aria-valuemin={DRAWER_MIN_WIDTH}
+              aria-valuemax={maxWidth()}
+              tabIndex={0}
+              className="ui-drawer__resize"
+              onKeyDown={onResizeKey}
+              onPointerDown={onResizeStart}
+            />
+          </div>
         </div>
-      </div>
+      </DismissableScope>
     </Portal>
   )
 }

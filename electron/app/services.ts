@@ -52,6 +52,7 @@ import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
+import { setAiActivityListener } from '../services/ai-provider'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -178,6 +179,24 @@ function notifyWatcherStatus(projectId: string, { throttle = false } = {}): void
     watcherStatusTimer = null
     send()
   }, WATCHER_STATUS_THROTTLE_MS)
+}
+
+/** A settings change: the renderer re-reads the feature switches (agents, AI). */
+function notifyConfigChanged(): void {
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'config',
+    data: null
+  })
+}
+
+/** Model requests started or finished: the status bar's "AI busy". */
+function notifyAiActivity(activeRequests: number): void {
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'ai',
+    data: { activeRequests }
+  })
 }
 
 /** The project list or a project's config changed: the renderer re-reads its projects. */
@@ -589,6 +608,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   const databasePath = join(dataDir, 'nexus.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
   configStore.setProjectsChangedListener(notifyProjectsChanged)
+  configStore.setConfigChangedListener(notifyConfigChanged)
+  setAiActivityListener(notifyAiActivity)
   database = new EventDatabase(databasePath)
   planningService = new PlanningService(databasePath, () =>
     configStore.getProjects().map((project) => project.id)

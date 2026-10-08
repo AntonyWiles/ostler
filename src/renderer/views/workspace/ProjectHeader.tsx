@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react'
+import type { GitProjectState, RendererProject } from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
+import type { MenuEntry } from '../../ui'
+import { Button, Chip, Menu, Tooltip } from '../../ui'
+import { Folder, GitBranch, Icon, Plus } from '../../ui/icons'
+import { renameProject } from '../../components/ProjectActions'
+import { shortcut } from '../../navigation/shortcuts'
+
+interface ProjectHeaderProps {
+  project: RendererProject
+  onNewTask: () => void
+  /** The More menu: registry entries with placement 'more', then project actions. */
+  moreItems: readonly MenuEntry[]
+  onRenamed: () => void
+}
+
+/**
+ * The workspace header: the project's colour and name (rename inline), its
+ * folder chip when one is linked, "New task" and the More menu.
+ */
+export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: ProjectHeaderProps) {
+  const folder = projectFolder(project)
+  const gitState = useGitState(project.id, folder !== null)
+
+  return (
+    <header className="nexus-workspace-header">
+      <span
+        className="nexus-workspace-dot"
+        style={{ background: project.color || 'var(--color-accent)' }}
+        aria-hidden="true"
+      />
+      <InlineName project={project} onRenamed={onRenamed} />
+      {folder !== null && (
+        <Tooltip content={folder}>
+          <span className="nexus-workspace-folder" tabIndex={0}>
+            <Chip>
+              <Icon icon={Folder} />
+              <span className="nexus-workspace-folder-path">{folderName(folder)}</span>
+              {gitState?.isGitRepo && (
+                <>
+                  <Icon icon={GitBranch} label="Branch" />
+                  {gitState.currentBranch ?? 'detached'}
+                </>
+              )}
+            </Chip>
+          </span>
+        </Tooltip>
+      )}
+      <span className="nexus-workspace-header-spacer" />
+      <Tooltip content={shortcut('new-task').keys}>
+        <Button variant="primary" icon={Plus} onClick={onNewTask}>
+          New task
+        </Button>
+      </Tooltip>
+      <Menu label="More project actions" items={moreItems} placement="bottom-end" />
+    </header>
+  )
+}
+
+/** The last part of a folder path, for the chip; the tooltip has the whole path. */
+function folderName(path: string): string {
+  const parts = path.split(/[\\/]/).filter(Boolean)
+  return parts[parts.length - 1] ?? path
+}
+
+/** The name as a heading that becomes a text field to rename it. */
+function InlineName({ project, onRenamed }: { project: RendererProject; onRenamed: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(project.name)
+  const [error, setError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (!editing) setDraft(project.name)
+  }, [project.name, editing])
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select()
+  }, [editing])
+
+  const commit = async () => {
+    const problem = await renameProject(project, draft)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    setError(null)
+    setEditing(false)
+    onRenamed()
+  }
+
+  if (editing) {
+    return (
+      <span className="nexus-workspace-name-edit">
+        <input
+          ref={inputRef}
+          className="nexus-workspace-name-input"
+          aria-label="Project name"
+          aria-invalid={error ? true : undefined}
+          value={draft}
+          maxLength={80}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setError(null)
+          }}
+          onBlur={() => void commit()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void commit()
+            } else if (event.key === 'Escape') {
+              event.preventDefault()
+              event.stopPropagation()
+              setDraft(project.name)
+              setError(null)
+              setEditing(false)
+            }
+          }}
+        />
+        {error && (
+          <span className="nexus-workspace-name-error" role="alert">
+            {error}
+          </span>
+        )}
+      </span>
+    )
+  }
+
+  return (
+    <h1 className="nexus-workspace-name">
+      <Tooltip content="Rename">
+        <button
+          type="button"
+          className="nexus-workspace-name-button"
+          onClick={() => setEditing(true)}
+        >
+          {project.name}
+        </button>
+      </Tooltip>
+    </h1>
+  )
+}
+
+/** The folder's Git state for the chip, kept current by 'git' pushes. */
+function useGitState(projectId: string, hasFolder: boolean): GitProjectState | null {
+  const [state, setState] = useState<GitProjectState | null>(null)
+  useEffect(() => {
+    setState(null)
+    if (!hasFolder) return
+    let active = true
+    const load = async () => {
+      const result = await window.nexusAPI.getGitState(projectId)
+      if (active && result.ok) setState(result.value)
+    }
+    void load()
+    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+      if (update.projectId === projectId && update.field === 'git') void load()
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [projectId, hasFolder])
+  return state
+}

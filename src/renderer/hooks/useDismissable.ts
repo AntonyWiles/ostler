@@ -1,9 +1,26 @@
-import { useEffect, useRef } from 'react'
+import { createContext, createElement, useContext, useEffect, useRef, type ReactNode } from 'react'
+
+type BackdropRef = React.RefObject<HTMLDivElement | null>
 
 interface DismissableEntry {
   dismiss: () => void
   canDismiss: () => boolean
   element: () => HTMLElement | null
+  /** This overlay's backdrop ref, which overlays opened inside it name as their parent. */
+  ref: BackdropRef
+  /** The overlay this one was opened inside, by React tree (see DismissableScope). */
+  parent: BackdropRef | null
+}
+
+const ParentContext = createContext<BackdropRef | null>(null)
+
+/**
+ * Marks its children as opened inside the overlay whose backdrop ref is `of`.
+ * Overlays portal to document.body, so the DOM no longer shows which one is
+ * nested in which; React context does, through portals.
+ */
+export function DismissableScope({ of, children }: { of: BackdropRef; children?: ReactNode }) {
+  return createElement(ParentContext.Provider, { value: of }, children)
 }
 
 /**
@@ -19,15 +36,19 @@ const openStack: DismissableEntry[] = []
  *
  * Registration order does not answer this on its own. React runs child effects
  * before parent effects, so a modal nested inside another registers *first* --
- * the reverse of what "last registered is on top" would imply. Containment is
- * the reliable signal: an overlay whose element contains another overlay's
- * element is behind it. Among overlays that do not contain one another
- * (siblings opened independently), the most recently registered is on top.
+ * the reverse of what "last registered is on top" would imply. Nesting is the
+ * reliable signal: an overlay another one was opened inside (DismissableScope,
+ * which works through portals) or whose element contains another overlay's
+ * element is behind it. Among overlays that are not nested (siblings opened
+ * independently), the most recently registered is on top.
  */
 function topmostEntry(): DismissableEntry | undefined {
+  // An overlay another open overlay was opened inside is behind it.
+  const parents = new Set(openStack.map((entry) => entry.parent))
   const elements = openStack.map((entry) => entry.element())
   for (let i = openStack.length - 1; i >= 0; i--) {
     const candidate = elements[i]
+    if (parents.has(openStack[i].ref)) continue
     if (!candidate) continue
     const containsAnother = elements.some(
       (other, j) => j !== i && other !== null && candidate.contains(other)
@@ -83,13 +104,16 @@ export function useDismissable(
   const canDismissRef = useRef(canDismiss)
   canDismissRef.current = canDismiss
   const backdropRef = useRef<HTMLDivElement | null>(null)
+  const parent = useContext(ParentContext)
 
   useEffect(() => {
     if (!enabled) return
     const entry: DismissableEntry = {
       dismiss: () => dismissRef.current(),
       canDismiss: () => canDismissRef.current,
-      element: () => backdropRef.current
+      element: () => backdropRef.current,
+      ref: backdropRef,
+      parent
     }
     openStack.push(entry)
 

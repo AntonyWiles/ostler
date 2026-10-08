@@ -36,8 +36,6 @@ export function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
   return task.reservedBy ? 'starting' : 'queued'
 }
 
-export type ProjectDetailTab = 'overview' | 'code' | 'library'
-
 export interface CodeWorkspaceRoot {
   label: string
   path: string

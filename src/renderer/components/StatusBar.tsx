@@ -1,52 +1,19 @@
-import React, { useEffect, useState } from 'react'
-import type { DatabaseStats } from '@shared/nexus-api'
-import { useNexus } from '../context/NexusContext'
-import { formatBytes } from '../utils/format'
-import { Eye, Icon, OctagonX, Pause, TriangleAlert } from '../ui/icons'
+import { useEffect, useState } from 'react'
+import { useFeatures } from '../navigation/features'
+import { useAgentActivity } from '../shell/AgentActivity'
+import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'
 import './StatusBar.css'
 
 /**
- * The app's persistent footer.
- *
- * Everything here is read from the running system. It previously rendered
- * "AI: ● ready" and "DB: 5 MB" as literal strings -- a status bar that reported
- * the same thing whether or not a provider was configured, and a database size
- * that was simply invented.
+ * The app's footer: background activity only (information-architecture.md,
+ * "Navigation model"). Agents running, Nexus AI busy, and Stop all AI while
+ * AI or agents are on. The watcher, database size and AI setup live in
+ * Settings.
  */
 export function StatusBar() {
-  const { projects, watcherStatus } = useNexus()
-  const [dbStats, setDbStats] = useState<DatabaseStats | null>(null)
-  // Only the derived summary, never the config object: getConfig returns the
-  // provider API key in the clear, and there is no reason to park it in a
-  // second place just to render a model name.
-  const [ai, setAi] = useState<{ provider: string; model: string; configured: boolean } | null>(
-    null
-  )
-
-  // Polled rather than pushed: neither value has a change event, and both are
-  // cheap local reads. A minute is well inside "how stale would I notice".
-  useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      const [statsResult, configResult] = await Promise.all([
-        window.nexusAPI.getDatabaseStats(),
-        window.nexusAPI.getConfig()
-      ])
-      if (cancelled) return
-      if (statsResult.ok) setDbStats(statsResult.value)
-      if (configResult.ok) {
-        const { provider, model, hasApiKey } = configResult.value.ai
-        setAi({ provider, model, configured: hasApiKey && Boolean(model) })
-      }
-    }
-    void load()
-    const timer = setInterval(() => void load(), 60_000)
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-    }
-  }, [])
-
+  const features = useFeatures()
+  const activity = useAgentActivity()
+  const [activeRequests, setActiveRequests] = useState(0)
   // Latched until the human resumes, so it is read once and then only changed
   // by the two buttons below rather than polled.
   const [halted, setHalted] = useState(false)
@@ -55,7 +22,15 @@ export function StatusBar() {
 
   useEffect(() => {
     void window.nexusAPI.getAIHaltState().then((result) => {
-      if (result.ok) setHalted(result.value.halted)
+      if (!result.ok) return
+      setHalted(result.value.halted)
+      setActiveRequests(result.value.activeRequests ?? 0)
+    })
+    // Main pushes 'ai' whenever a model request starts or finishes.
+    return window.nexusAPI.onProjectStateChange((update) => {
+      if (update.field !== 'ai') return
+      const data = update.data as { activeRequests?: number } | null
+      setActiveRequests(data?.activeRequests ?? 0)
     })
   }, [])
 
@@ -93,30 +68,23 @@ export function StatusBar() {
     }
   }
 
-  const isWatching = watcherStatus?.running ?? false
-  const watchedCount = watcherStatus?.projects.filter((entry) => entry.watching).length ?? 0
-  const watcherErrors = watcherStatus?.projects.filter((entry) => entry.error) ?? []
-  const eventCount = watcherStatus?.projects.reduce((sum, e) => sum + e.eventCount, 0) ?? 0
-  // Configured, not reachable: proving reachability means a network round trip,
-  // which is not something a footer should do on a timer.
-  const aiConfigured = ai?.configured ?? false
+  const showStop = features.ai || features.agents
 
   return (
     <footer className="nexus-statusbar tabular-nums">
-      <div className="statusbar-left">
-        <span title={projects.map((project) => project.name).join('\n')}>
-          {watchedCount}/{projects.length} watched
-        </span>
-        {watcherErrors.length > 0 && (
-          <span
-            className="statusbar-alert"
-            title={watcherErrors.map((entry) => `${entry.projectId}: ${entry.error}`).join('\n')}
-          >
-            <Icon icon={TriangleAlert} />
-            {watcherErrors.length} watcher error{watcherErrors.length === 1 ? '' : 's'}
+      <div className="statusbar-left" role="status" aria-live="polite">
+        {features.agents && activity.running > 0 && (
+          <span className="statusbar-item">
+            <Icon icon={Bot} />
+            {activity.running} agent{activity.running === 1 ? '' : 's'} running
           </span>
         )}
-        <span className="statusbar-hint">Ctrl+K commands</span>
+        {activeRequests > 0 && (
+          <span className="statusbar-item">
+            <Icon icon={Sparkles} />
+            AI busy
+          </span>
+        )}
       </div>
       <div className="statusbar-right">
         {stopNotice && (
@@ -135,45 +103,19 @@ export function StatusBar() {
             AI halted · Resume
           </button>
         ) : (
-          <button
-            type="button"
-            className="statusbar-stop"
-            disabled={stopping}
-            onClick={() => void emergencyStop()}
-            title="Emergency stop: cancel every AI request, end all running agent sessions, and hold automatic dispatch until you resume"
-            aria-label="Emergency stop all AI activity"
-          >
-            <Icon icon={OctagonX} className="statusbar-stop-sign" />
-            {stopping ? 'Stopping…' : 'Stop AI'}
-          </button>
+          showStop && (
+            <button
+              type="button"
+              className="statusbar-stop"
+              disabled={stopping}
+              onClick={() => void emergencyStop()}
+              title="Emergency stop: cancel every AI request, end all running agent sessions, and hold automatic dispatch until you resume"
+            >
+              <Icon icon={OctagonX} className="statusbar-stop-sign" />
+              {stopping ? 'Stopping…' : 'Stop all AI'}
+            </button>
+          )
         )}
-        <span
-          className="statusbar-item"
-          title={`${eventCount.toLocaleString()} events seen this session`}
-        >
-          <Icon icon={isWatching ? Eye : Pause} />
-          {isWatching ? 'Watching' : 'Paused'}
-        </span>
-        <span
-          title={
-            aiConfigured
-              ? `${ai?.provider} · ${ai?.model}`
-              : 'No AI provider configured — set one in Settings › Ai'
-          }
-        >
-          AI: {aiConfigured ? (ai?.model ?? 'configured') : 'not configured'}
-        </span>
-        <span
-          title={
-            dbStats
-              ? `${dbStats.watchEventCount.toLocaleString()} watch · ` +
-                `${dbStats.gitEventCount.toLocaleString()} git · ` +
-                `${dbStats.harnessEventCount.toLocaleString()} harness events`
-              : undefined
-          }
-        >
-          DB: {dbStats ? formatBytes(dbStats.sizeBytes) : '—'}
-        </span>
       </div>
     </footer>
   )

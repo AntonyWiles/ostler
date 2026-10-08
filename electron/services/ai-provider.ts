@@ -164,9 +164,41 @@ export function abortAllAiRequests(): void {
   current.abort(new Error('Stopped by the emergency stop.'))
 }
 
-function aiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+/**
+ * Model requests waiting for a response, for the status bar's "AI busy". A
+ * request counts until its response arrives: a non-streamed reply arrives
+ * whole, and a streamed one is visible where it is streaming.
+ */
+let activeAiRequests = 0
+let aiActivityListener: ((activeRequests: number) => void) | null = null
+
+/** How many model requests are waiting for a response right now. */
+export function activeAiRequestCount(): number {
+  return activeAiRequests
+}
+
+/** Called whenever `activeAiRequestCount` changes. */
+export function setAiActivityListener(listener: ((activeRequests: number) => void) | null): void {
+  aiActivityListener = listener
+}
+
+function changeAiActivity(delta: number): void {
+  activeAiRequests = Math.max(0, activeAiRequests + delta)
+  try {
+    aiActivityListener?.(activeAiRequests)
+  } catch (error) {
+    console.error('AI activity listener failed:', error)
+  }
+}
+
+async function aiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const signals = init.signal ? [emergencyStop.signal, init.signal] : [emergencyStop.signal]
-  return fetch(input, { ...init, signal: AbortSignal.any(signals) })
+  changeAiActivity(1)
+  try {
+    return await fetch(input, { ...init, signal: AbortSignal.any(signals) })
+  } finally {
+    changeAiActivity(-1)
+  }
 }
 
 function normalizeBaseUrl(baseUrl: string): string {

@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
+import {
+  DEFAULT_SETTINGS_SECTION,
+  isSettingsSectionId,
+  settingsSections,
+  type SettingsSectionId
+} from '../navigation/registry'
+import { projectPath, settingsPath } from '../navigation/paths'
 import './SettingsView.css'
 import type {
   RendererProject,
@@ -34,31 +41,16 @@ import { NewProjectWizard } from '../components/NewProjectWizard'
 import { Button, useToast } from '../ui'
 import { projectFolder } from '@shared/project-folder'
 
-const SETTINGS_TABS = [
-  'projects',
-  'appearance',
-  'ai',
-  'watcher',
-  'harness',
-  'notifications',
-  'git',
-  'database',
-  'about'
-] as const
-
-type TabId = (typeof SETTINGS_TABS)[number]
-
 export function SettingsView() {
   const { projects, refreshProjects } = useNexus()
-  const [searchParams] = useSearchParams()
+  const { section } = useParams<{ section?: string }>()
   const navigate = useNavigate()
   const { toast, toastUndo } = useToast()
-  // ?tab= lets the command palette land directly on a settings pane instead of
-  // opening Settings and leaving the user to find the tab.
-  const [activeTab, setActiveTab] = useState<TabId>(() => {
-    const requested = searchParams.get('tab')
-    return SETTINGS_TABS.includes(requested as TabId) ? (requested as TabId) : 'projects'
-  })
+  // The section is in the path (/settings/:section), so the command palette
+  // and other screens can link straight to it.
+  const activeTab: SettingsSectionId = isSettingsSectionId(section)
+    ? section
+    : DEFAULT_SETTINGS_SECTION
   const [config, setConfig] = useState<RendererConfig | null>(null)
   const [editingProject, setEditingProject] = useState<string | null>(null)
   const [editFormData, setEditFormData] = useState<Partial<RendererProject>>({})
@@ -269,13 +261,14 @@ export function SettingsView() {
       </header>
 
       <nav className="nexus-settings-tabs">
-        {SETTINGS_TABS.map((tab) => (
+        {settingsSections().map((entry) => (
           <button
-            key={tab}
-            className={`nexus-settings-tab ${activeTab === tab ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab)}
+            key={entry.id}
+            className={`nexus-settings-tab ${activeTab === entry.id ? 'active' : ''}`}
+            aria-current={activeTab === entry.id ? 'page' : undefined}
+            onClick={() => navigate(settingsPath(entry.id))}
           >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            {entry.label}
           </button>
         ))}
       </nav>
@@ -655,7 +648,7 @@ export function SettingsView() {
           onCreated={() => loadData()}
           onOpen={(project) => {
             setCreatingProject(false)
-            navigate(`/project/${project.id}`)
+            navigate(projectPath(project.id))
           }}
         />
       )}

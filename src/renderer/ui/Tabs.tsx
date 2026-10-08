@@ -11,6 +11,8 @@ export interface TabItem<T extends string> {
   /** A count or badge after the label. */
   badge?: ReactNode
   disabled?: boolean
+  /** A tooltip, such as the tab's shortcut. */
+  title?: string
   /** The panel. Leave out to render panels yourself with `tabPanelProps`. */
   content?: ReactNode
 }
@@ -70,7 +72,10 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
               role="tab"
               aria-selected={isSelected}
               aria-controls={item.content !== undefined ? panelId(base, item.value) : undefined}
-              tabIndex={isSelected ? 0 : -1}
+              // With no tab selected (the page shows something else), the first
+              // tab keeps the list reachable by Tab.
+              tabIndex={isSelected || (!selected && index === 0) ? 0 : -1}
+              title={item.title}
               disabled={item.disabled}
               className="ui-tabs__tab"
               onClick={() => onChange(item.value)}
