@@ -38,6 +38,7 @@ import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
+import { dependencyConflicts } from '@shared/planning/timeline'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
@@ -688,6 +689,14 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/dependency-conflicts',
+    description:
+      "List every task that starts before one of its dependencies is due, as the Timeline flags them. A task starts on its startDate, or its targetDate when it has none; a pair with a date missing is no conflict, and starting on the day a dependency is due is fine. Fix one by PATCHing the task's or the dependency's dates.",
+    response:
+      '{ ok: true, value: Array<{ taskId, dependencyId, start: YYYY-MM-DD, dependencyDue: YYYY-MM-DD }> }'
+  },
+  {
+    method: 'GET',
     path: '/blockers',
     description: 'List every open blocker for the project, newest-reported last.',
     response: '{ ok: true, value: PlanningBlockerWithWorkItem[] }'
@@ -1095,6 +1104,11 @@ export class AutomationHttpServer {
         return respondJson(res, 200, {
           ok: true,
           value: this.planning.listProjectLabels(project.id)
+        })
+      if (req.method === 'GET' && resource === 'dependency-conflicts' && !id)
+        return respondJson(res, 200, {
+          ok: true,
+          value: dependencyConflicts(this.projectedWorkItems(project, 'live'))
         })
       if (req.method === 'GET' && resource === 'blockers')
         return respondJson(res, 200, {
