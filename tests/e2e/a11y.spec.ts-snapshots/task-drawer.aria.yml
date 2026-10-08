@@ -1,0 +1,101 @@
+- dialog "Buy the food":
+  - banner:
+    - text: Status
+    - combobox "Status":
+      - option "Backlog" [selected]
+      - option "Ready"
+      - option "In progress"
+      - option "Blocked"
+      - option "In review"
+      - option "Done"
+    - heading "Buy the food" [level=2]:
+      - textbox "Title": Buy the food
+    - button "Task actions"
+    - button "Close"
+  - text: Assignee
+  - combobox "Assignee": Unassigned
+  - button "Assign to me"
+  - text: Priority
+  - combobox "Priority":
+    - option "Low"
+    - option "Medium" [selected]
+    - option "High"
+    - option "Critical"
+  - text: Milestone
+  - combobox "Milestone":
+    - option "No milestone"
+    - option "Plan a small party" [selected]
+    - option "Getting started"
+  - text: Start date
+  - textbox "Start date"
+  - button "Quick dates"
+  - text: Due date
+  - textbox "Due date"
+  - button "Quick dates"
+  - text: Estimate
+  - spinbutton "Estimate"
+  - text: pts
+  - paragraph: In points
+  - group "Labels":
+    - text: Labels example
+    - button "Remove label example"
+    - text: Add a label
+    - combobox "Add a label"
+  - region "Description":
+    - heading "Description" [level=3]
+    - radiogroup "Description view":
+      - radio "Write" [checked]
+      - radio "Preview"
+    - text: ""
+    - textbox "Description":
+      - /placeholder: What this task is, and what done looks like. Markdown works.
+  - region "Checklist":
+    - heading "Checklist" [level=3]
+    - button "Add item"
+  - region "Subtasks":
+    - heading "Subtasks" [level=3]
+    - button "Add subtask"
+    - paragraph: No subtasks. Split this task into steps.
+  - region "Dependencies":
+    - heading "Dependencies" [level=3]
+    - paragraph: Tasks that must be done before this one.
+    - list "Waits on":
+      - listitem:
+        - img "Backlog"
+        - button "Send the invitations"
+        - button "Remove Send the invitations from dependencies"
+    - text: Add a dependency
+    - combobox "Add a dependency"
+  - region "Repeat":
+    - heading "Repeat" [level=3]
+    - button "Repeat…"
+    - paragraph: When you mark this task done, the next one is created with the same title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone. Dependencies, agent links, subtasks, comments and attachments are not copied.
+    - paragraph: Does not repeat.
+  - region "Reminders":
+    - heading "Reminders" [level=3]
+    - button "Remind me…"
+    - paragraph: Reminders arrive as a Windows notification and in your Inbox, while Nexus is running.
+  - region "Decisions":
+    - heading "Decisions" [level=3]
+    - button "Record…"
+    - paragraph: No decisions linked to this task.
+  - region "Sources":
+    - heading "Sources" [level=3]
+    - button "Add source"
+    - paragraph: Library items this task was written from.
+    - paragraph: No Library sources.
+  - region "Activity":
+    - heading "Activity" [level=3]
+    - radiogroup "Show":
+      - radio "All" [checked]
+      - radio "Comments"
+      - radio "Changes"
+    - text: Comment
+    - textbox "Comment":
+      - /placeholder: Write a comment. Markdown works. Ctrl+Enter sends.
+    - button "Comment" [disabled]
+    - text: Write something first
+  - contentinfo:
+    - button "Cancel"
+    - button "Save changes"
+  - separator "Resize panel"

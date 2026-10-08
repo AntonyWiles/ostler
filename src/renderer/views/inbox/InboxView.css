@@ -68,7 +68,7 @@
 }
 
 .nexus-inbox__icon--reminder {
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .nexus-inbox__icon--blocker {

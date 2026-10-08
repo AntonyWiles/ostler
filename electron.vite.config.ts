@@ -4,12 +4,19 @@ import { resolve } from 'path'
 import type { Plugin, PluginOption } from 'vite'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { BRAND } from './src/shared/brand'
+import { APP_LANGUAGE } from './src/shared/app-language'
 
-/** Fills index.html's `%BRAND_FULL_NAME%` from the brand module, the one source of the name. */
+/**
+ * Fills index.html's `%BRAND_FULL_NAME%` from the brand module, the one source
+ * of the name, and `%APP_LANGUAGE%` from the app language (P9.2).
+ */
 function brandHtml(): Plugin {
   return {
     name: 'nexus-brand-html',
-    transformIndexHtml: (html) => html.replaceAll('%BRAND_FULL_NAME%', BRAND.fullName)
+    transformIndexHtml: (html) =>
+      html
+        .replaceAll('%BRAND_FULL_NAME%', BRAND.fullName)
+        .replaceAll('%APP_LANGUAGE%', APP_LANGUAGE)
   }
 }
 

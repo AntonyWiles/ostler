@@ -41,7 +41,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-200);
-  color: var(--color-accent);
+  color: var(--color-link);
   font-size: var(--text-heading-sm);
   font-weight: var(--weight-semibold);
 }
@@ -206,7 +206,7 @@
 .nexus-welcome-extra-icon {
   display: inline-flex;
   flex: 0 0 auto;
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .nexus-welcome-extra-text {

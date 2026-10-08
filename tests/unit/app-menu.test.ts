@@ -93,4 +93,25 @@ describe('buildMenuTemplate', () => {
     board?.click?.({} as never, undefined, {} as never)
     expect(sent).toEqual([{ kind: 'open-view', view: 'board' }])
   })
+
+  it('zooms in main, with Ctrl+=, Ctrl+- and Ctrl+0 registered, and Ctrl++ and the number pad too', () => {
+    const steps: unknown[] = []
+    const template = toElectronTemplate(
+      buildMenuTemplate({ context: EMPTY_MENU_CONTEXT, theme: 'system', isDev: false }),
+      () => {},
+      (step) => steps.push(step)
+    )
+    const view = (template.find((item) => item.label === '&View')?.submenu ??
+      []) as Electron.MenuItemConstructorOptions[]
+    const zoomItems = view.filter((item) => /zoom/i.test(String(item.label)))
+    expect(
+      zoomItems.filter((item) => item.visible !== false).map((item) => item.accelerator)
+    ).toEqual(['CmdOrCtrl+=', 'CmdOrCtrl+-', 'CmdOrCtrl+0'])
+    for (const item of zoomItems) {
+      expect(item.role).toBeUndefined()
+      expect(item.registerAccelerator).not.toBe(false)
+      item.click?.({} as never, undefined, {} as never)
+    }
+    expect(steps).toEqual(['in', 'out', 'reset', 'in', 'in', 'out', 'reset'])
+  })
 })

@@ -399,7 +399,15 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
       <div
         ref={scrollRef}
         className="ui-timeline__scroll"
-        style={{ '--timeline-label-width': `${labelWidth}px` } as CSSProperties}
+        style={
+          {
+            '--timeline-label-width': `${labelWidth}px`,
+            // A bar that takes focus scrolls clear of the sticky scale and
+            // labels, never under them (P9.2, WCAG 2.4.11).
+            scrollPaddingTop: HEADER_HEIGHT,
+            scrollPaddingLeft: labelWidth
+          } as CSSProperties
+        }
         onDragOver={onDragOver}
         onDrop={onDrop}
       >

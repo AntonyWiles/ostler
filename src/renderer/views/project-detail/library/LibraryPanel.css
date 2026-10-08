@@ -220,6 +220,11 @@
   cursor: pointer;
 }
 
+/* Inert: the click lands on the tick itself, which toggles the item. */
+.nexus-library-tick__box {
+  pointer-events: none;
+}
+
 .nexus-library-tile:hover .nexus-library-tick,
 .nexus-library-row:hover .nexus-library-tick,
 .selected .nexus-library-tick {
@@ -590,7 +595,7 @@
 }
 
 .nexus-library-drop__card .nexus-icon {
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .nexus-library-link-button {

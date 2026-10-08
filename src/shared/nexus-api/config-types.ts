@@ -71,6 +71,11 @@ export interface NexusConfig {
     lastSeenVersion: string
     /** Home's getting-started checklist (P8.1): what was done, and whether it was dismissed. */
     gettingStarted: GettingStartedProgress
+    /**
+     * Page zoom as a Chromium zoom level (P9.2): 0 is 100%. Ctrl+=, Ctrl+- and
+     * Ctrl+0 change it; `src/shared/zoom.ts` holds the steps.
+     */
+    zoom: number
   }
   notifications: {
     enabled: boolean
@@ -231,7 +236,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     // install starts with the welcome, an existing one with projects skips it.
     firstRunCompleted: false,
     lastSeenVersion: '',
-    gettingStarted: { dismissed: false, triedView: false, usedSearch: false, sawBackups: false }
+    gettingStarted: { dismissed: false, triedView: false, usedSearch: false, sawBackups: false },
+    // Config migration 12 writes this into every config (P9.2).
+    zoom: 0
   },
   notifications: {
     enabled: true,

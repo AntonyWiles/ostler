@@ -169,6 +169,9 @@ export function MenuList({
         tabIndex={own === active ? 0 : -1}
         aria-disabled={item.disabled || undefined}
         title={item.hint}
+        // The hint (often why an item is unavailable) reaches the keyboard and
+        // screen readers too, not only a mouse hover (P9.2).
+        aria-description={item.hint}
         className={cx('ui-menu__item', item.tone === 'danger' && 'is-danger')}
         onClick={() => choose(item)}
         onMouseMove={() => {
@@ -176,7 +179,14 @@ export function MenuList({
         }}
       >
         <span className="ui-menu__icon">{item.icon && <Icon icon={item.icon} />}</span>
-        <span className="ui-menu__label">{item.label}</span>
+        <span className="ui-menu__text">
+          <span className="ui-menu__label">{item.label}</span>
+          {item.hint && (
+            <span className="ui-menu__hint" aria-hidden="true">
+              {item.hint}
+            </span>
+          )}
+        </span>
         {item.shortcut && <span className="ui-menu__shortcut">{item.shortcut}</span>}
       </div>
     )

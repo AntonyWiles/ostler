@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TOAST_DURATION_MS, ToastProvider, useToast, type ToastApi } from '@renderer/ui'
+import {
+  AnnouncerProvider,
+  TOAST_DURATION_MS,
+  ToastProvider,
+  useToast,
+  type ToastApi
+} from '@renderer/ui'
 
 function setup() {
   let api!: ToastApi
@@ -10,9 +16,11 @@ function setup() {
     return <input aria-label="Notes" />
   }
   render(
-    <ToastProvider>
-      <Grab />
-    </ToastProvider>
+    <AnnouncerProvider>
+      <ToastProvider>
+        <Grab />
+      </ToastProvider>
+    </AnnouncerProvider>
   )
   return () => api
 }
@@ -21,14 +29,21 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('useToast', () => {
-  it('shows toasts in a polite live region named Notifications', () => {
+  it('shows toasts in a region named Notifications and says each one once, without taking focus', () => {
     const api = setup()
+    const notes = screen.getByRole('textbox', { name: 'Notes' })
+    notes.focus()
     act(() => {
-      api().toast({ title: 'Pruned 12 events.', tone: 'success' })
+      api().toast({ title: 'Pruned 12 events', body: 'Older activity is gone.', tone: 'success' })
     })
     const region = screen.getByRole('region', { name: 'Notifications' })
-    expect(region.querySelector('[aria-live="polite"]')).not.toBeNull()
-    expect(within(region).getByText('Pruned 12 events.')).toBeInTheDocument()
+    expect(within(region).getByText('Pruned 12 events')).toBeInTheDocument()
+    // The stack itself is not live, so a toast is not read a second time.
+    expect(region.querySelector('[aria-live]')).toBeNull()
+    const live = document.querySelector('[data-announcer]')!
+    expect(live).toHaveAttribute('aria-live', 'polite')
+    expect(live.textContent?.trim()).toBe('Pruned 12 events. Older activity is gone.')
+    expect(notes).toHaveFocus()
   })
 
   it('dismisses itself after 6 s, and from its dismiss button', () => {

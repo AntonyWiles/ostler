@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode
 } from 'react'
+import { useAnnounce } from './Announcer'
 import { Button } from './Button'
 import { ErrorText } from './ErrorText'
 import { IconButton } from './IconButton'
@@ -68,8 +69,9 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 /**
- * Hosts the toast stack: bottom right, above the status bar, in a polite live
- * region. Mounted once, in App.tsx; anything below it calls `useToast()`.
+ * Hosts the toast stack: bottom right, above the status bar. Each toast is
+ * said once, through the app's live region (P9.2), and never takes focus.
+ * Mounted once, in App.tsx; anything below it calls `useToast()`.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([])
@@ -79,11 +81,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((list) => list.filter((entry) => entry.id !== id))
   }, [])
 
-  const show = useCallback((options: Omit<ToastEntry, 'id'>) => {
-    const id = nextId.current++
-    setToasts((list) => [...list, { tone: 'info', ...options, id }])
-    return id
-  }, [])
+  const announce = useAnnounce()
+  const show = useCallback(
+    (options: Omit<ToastEntry, 'id'>) => {
+      const id = nextId.current++
+      setToasts((list) => [...list, { tone: 'info', ...options, id }])
+      announce(toastWords(options))
+      return id
+    },
+    [announce]
+  )
 
   const toastUndo = useCallback(
     (title: string, undo: () => void | Promise<unknown>, body?: ReactNode) =>
@@ -119,7 +126,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <Portal>
         <section className="ui-toaster" aria-label="Notifications">
-          <ol className="ui-toaster__list" aria-live="polite" aria-relevant="additions text">
+          <ol className="ui-toaster__list">
             {toasts.map((entry) => (
               <ToastItem key={entry.id} entry={entry} onDismiss={() => dismiss(entry.id)} />
             ))}
@@ -128,6 +135,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </Portal>
     </ToastContext.Provider>
   )
+}
+
+/** What a toast says aloud: its title, its body when that is text, and its action. */
+export function toastWords(options: Pick<ToastOptions, 'title' | 'body' | 'action'>): string {
+  const body = typeof options.body === 'string' ? options.body : ''
+  const action = options.action ? `${options.action.label} is available.` : ''
+  return [options.title, body, action]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => (/[.!?]$/.test(part) ? part : `${part}.`))
+    .join(' ')
 }
 
 function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => void }) {

@@ -149,7 +149,9 @@ export function SettingsView() {
         </ul>
       </nav>
 
-      <main className="nexus-settings-main" aria-labelledby="nexus-settings-heading">
+      {/* A region, not a second <main>: the shell's content area is the one
+          main landmark (P9.2). */}
+      <section className="nexus-settings-main" aria-labelledby="nexus-settings-heading">
         <header className="nexus-settings-header">
           <h2 id="nexus-settings-heading" className="nexus-settings-heading">
             {activeEntry?.label}
@@ -174,7 +176,7 @@ export function SettingsView() {
         <SettingsProvider value={api}>
           <div className="nexus-settings-body">{SECTION_CONTENT[active]()}</div>
         </SettingsProvider>
-      </main>
+      </section>
     </div>
   )
 }

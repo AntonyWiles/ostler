@@ -1,4 +1,5 @@
 import { cx } from './cx'
+import { VisuallyHidden } from './VisuallyHidden'
 import './Kbd.css'
 
 export interface KbdProps {
@@ -19,11 +20,15 @@ export function shortcutKeys(shortcut: string): string[] {
     .filter(Boolean)
 }
 
-/** A keyboard shortcut, one keycap per key. */
+/**
+ * A keyboard shortcut, one keycap per key. Assistive tech reads it as words
+ * ("Ctrl plus K") from hidden text: `kbd` may not carry an aria-label (P9.2).
+ */
 export function Kbd({ shortcut, className }: KbdProps) {
   const keys = shortcutKeys(shortcut)
   return (
-    <kbd className={cx('ui-kbd', className)} aria-label={keys.join(' plus ')}>
+    <kbd className={cx('ui-kbd', className)}>
+      <VisuallyHidden>{keys.join(' plus ')}</VisuallyHidden>
       {keys.map((key, index) => (
         <kbd key={`${key}-${index}`} className="ui-kbd__key" aria-hidden="true">
           {key}

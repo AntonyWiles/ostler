@@ -125,6 +125,7 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@electron/rebuild": "^4.2.0",
     "@eslint/js": "^9.0.0",
     "@playwright/test": "^1.62.1",

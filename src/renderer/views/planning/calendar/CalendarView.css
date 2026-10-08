@@ -186,7 +186,7 @@
   padding: 0 var(--space-150);
   border-radius: var(--radius-control);
   background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  color: var(--color-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
 }

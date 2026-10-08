@@ -1,6 +1,7 @@
 import { useRepeatNotice } from './useRepeatNotice'
 import React, { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
+import { useAnnounce } from '../../ui'
 import type {
   AIWorkItemImprovement,
   PlanningPriority,
@@ -33,6 +34,7 @@ export function useWorkItemDrawer(
   const { workItems, loadPlanning } = records
   const { setWorkItems } = records.internal
   const noticeRepeat = useRepeatNotice(loadPlanning)
+  const announce = useAnnounce()
 
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
@@ -241,6 +243,8 @@ export function useWorkItemDrawer(
       }
       setPendingLibraryChanges(null)
       setSelectedWorkItemId(null)
+      // The drawer closes on save; say so, since nothing else on screen does.
+      if (errors.length === 0) announce(`Saved "${result.value.title}"`)
       if (errors.length > 0) throw new Error(`Saved, but: ${errors.join('; ')}`)
     })
   }

@@ -172,17 +172,41 @@ exports[`buildMenuTemplate > builds File, Edit, View, Go and Help from the share
       {
         "accelerator": "CmdOrCtrl+=",
         "label": "Zoom in",
-        "role": "zoomIn",
+        "zoom": "in",
       },
       {
         "accelerator": "CmdOrCtrl+-",
         "label": "Zoom out",
-        "role": "zoomOut",
+        "zoom": "out",
       },
       {
         "accelerator": "CmdOrCtrl+0",
         "label": "Reset zoom",
-        "role": "resetZoom",
+        "zoom": "reset",
+      },
+      {
+        "accelerator": "CmdOrCtrl+Plus",
+        "label": "Zoom in",
+        "visible": false,
+        "zoom": "in",
+      },
+      {
+        "accelerator": "CmdOrCtrl+numadd",
+        "label": "Zoom in",
+        "visible": false,
+        "zoom": "in",
+      },
+      {
+        "accelerator": "CmdOrCtrl+numsub",
+        "label": "Zoom out",
+        "visible": false,
+        "zoom": "out",
+      },
+      {
+        "accelerator": "CmdOrCtrl+num0",
+        "label": "Reset zoom",
+        "visible": false,
+        "zoom": "reset",
       },
       {
         "type": "separator",

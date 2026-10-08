@@ -212,6 +212,10 @@ async function startApp(): Promise<void> {
     stopAllAi: () => started.stopAllAi(),
     pauseReminders: (until) => started.pauseReminders(until),
     remindersPausedUntil: () => started.remindersPausedUntil(),
+    saveZoom: (level) => {
+      const ui = started.configStore.get().ui
+      started.configStore.update({ ui: { ...ui, zoom: level } })
+    },
     dataDir,
     isDev
   })

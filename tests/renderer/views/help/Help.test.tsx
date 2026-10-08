@@ -184,7 +184,7 @@ describe('the shortcut overlay (P8.1)', () => {
     render(<IconButton label="Collapse sidebar" icon={X} shortcut="Ctrl+B" />)
     fireEvent.focus(screen.getByRole('button', { name: 'Collapse sidebar' }))
     const tooltip = screen.getByRole('tooltip')
-    expect(within(tooltip).getByLabelText('Ctrl plus B')).toBeTruthy()
+    expect(within(tooltip).getByText('Ctrl plus B')).toBeTruthy()
   })
 })
 

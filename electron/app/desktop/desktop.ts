@@ -22,6 +22,7 @@ import {
   type NexusConfig
 } from '@shared/nexus-api'
 import { isAiConfigured } from '@shared/ai-configured'
+import { normalizeZoomLevel, stepZoomLevel, type ZoomStep } from '@shared/zoom'
 import { appLog } from '../logging'
 import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
@@ -49,6 +50,8 @@ export interface DesktopDependencies {
   stopAllAi(): Promise<unknown>
   pauseReminders(until: number | null): void
   remindersPausedUntil(): number | null
+  /** Saves the page zoom as `ui.zoom` (P9.2). */
+  saveZoom(level: number): void
   /** The data folder, for development runs that register the shell (`--nexus-user-data`). */
   dataDir: string
   isDev: boolean
@@ -129,6 +132,8 @@ export class DesktopIntegration {
     win.webContents.on('did-start-loading', () => {
       this.rendererReady = false
     })
+    // The saved zoom, on every load: Chromium does not keep it across restarts.
+    win.webContents.on('did-finish-load', () => this.applyZoom())
     nativeTheme.on('updated', () => this.paintTitleBar())
     this.refreshBadge()
     this.refreshProgress()
@@ -144,8 +149,31 @@ export class DesktopIntegration {
       isDev: this.deps.isDev
     })
     Menu.setApplicationMenu(
-      Menu.buildFromTemplate(toElectronTemplate(template, (command) => this.send(command)))
+      Menu.buildFromTemplate(
+        toElectronTemplate(
+          template,
+          (command) => this.send(command),
+          (step) => this.zoom(step)
+        )
+      )
     )
+  }
+
+  // ─── Zoom ──────────────────────────────────────────────────────────────────
+
+  /** Ctrl+=, Ctrl+- and Ctrl+0, from the View menu (P9.2): applies the step and saves it. */
+  zoom(step: ZoomStep): void {
+    const win = this.window
+    if (!win || win.isDestroyed()) return
+    const level = stepZoomLevel(this.deps.getConfig().ui.zoom, step)
+    win.webContents.setZoomLevel(level)
+    this.deps.saveZoom(level)
+  }
+
+  private applyZoom(): void {
+    const win = this.window
+    if (!win || win.isDestroyed()) return
+    win.webContents.setZoomLevel(normalizeZoomLevel(this.deps.getConfig().ui.zoom))
   }
 
   /** Sends a menu, tray or key command to the renderer, showing the window first. */

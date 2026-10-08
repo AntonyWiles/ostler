@@ -40,7 +40,7 @@
 }
 
 .ui-calendar__weekday.is-today {
-  color: var(--color-accent);
+  color: var(--color-link);
   font-weight: var(--weight-semibold);
 }
 
@@ -117,7 +117,8 @@
 }
 
 .ui-calendar__day.is-outside .ui-calendar__day-number {
-  color: var(--color-text-disabled);
+  /* Muted, not disabled: the date is still read (P9.2, contrast). */
+  color: var(--color-text-muted);
 }
 
 .ui-calendar__day.is-today .ui-calendar__day-number {

@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { BRAND } from '@shared/brand'
 import { SHORTCUTS, menuAccelerator, type ShortcutId } from '@shared/shortcuts'
 import type { AppCommand, MenuContext, ThemeSetting } from '@shared/nexus-api'
+import type { ZoomStep } from '@shared/zoom'
 
 /**
  * The application menu (P8.2), built from the shared shortcut table so a key
@@ -12,12 +13,15 @@ import type { AppCommand, MenuContext, ThemeSetting } from '@shared/nexus-api'
  *
  * Keys from the shortcut table are shown, not registered: the renderer's one
  * keyboard handler handles them (see src/shared/shortcuts.ts). The roles
- * (Edit, zoom, full screen, and Reload and DevTools in development) keep their
- * own keys.
+ * (Edit, full screen, and Reload and DevTools in development) keep their own
+ * keys. Zoom is main's own (P9.2): its items register their keys and carry a
+ * `zoom` step, which main applies and saves as `ui.zoom`.
  */
 
 export type MenuTemplateItem = Omit<MenuItemConstructorOptions, 'click' | 'submenu'> & {
   command?: AppCommand
+  /** A zoom item: main changes the page zoom itself. */
+  zoom?: ZoomStep
   submenu?: MenuTemplateItem[]
 }
 
@@ -42,15 +46,22 @@ function shortcutItem(id: ShortcutId, label: string): MenuTemplateItem {
   }
 }
 
-/** A role that keeps its own behaviour, with the table's key where the table has one. */
-function roleItem(
-  role: NonNullable<MenuItemConstructorOptions['role']>,
-  label: string,
-  id?: ShortcutId
-): MenuTemplateItem {
-  const accelerator = id ? menuAccelerator(keysOf(id)) : null
-  return { role, label, ...(accelerator ? { accelerator } : {}) }
+/** A zoom item, with the table's key registered: nothing else handles zoom keys. */
+function zoomItem(zoom: ZoomStep, label: string, id: ShortcutId): MenuTemplateItem {
+  const accelerator = menuAccelerator(keysOf(id))
+  return { label, zoom, ...(accelerator ? { accelerator } : {}) }
 }
+
+/**
+ * The same steps on the other keys people press for them: Ctrl++ (Shift and
+ * =) and the number pad. Hidden, so the menu shows one key per item.
+ */
+const ZOOM_ALTERNATIVES: MenuTemplateItem[] = [
+  { label: 'Zoom in', zoom: 'in', accelerator: 'CmdOrCtrl+Plus', visible: false },
+  { label: 'Zoom in', zoom: 'in', accelerator: 'CmdOrCtrl+numadd', visible: false },
+  { label: 'Zoom out', zoom: 'out', accelerator: 'CmdOrCtrl+numsub', visible: false },
+  { label: 'Reset zoom', zoom: 'reset', accelerator: 'CmdOrCtrl+num0', visible: false }
+]
 
 const separator: MenuTemplateItem = { type: 'separator' }
 
@@ -113,9 +124,10 @@ export function buildMenuTemplate({
         }))
       },
       separator,
-      roleItem('zoomIn', 'Zoom in', 'zoom-in'),
-      roleItem('zoomOut', 'Zoom out', 'zoom-out'),
-      roleItem('resetZoom', 'Reset zoom', 'zoom-reset'),
+      zoomItem('in', 'Zoom in', 'zoom-in'),
+      zoomItem('out', 'Zoom out', 'zoom-out'),
+      zoomItem('reset', 'Reset zoom', 'zoom-reset'),
+      ...ZOOM_ALTERNATIVES,
       separator,
       { role: 'togglefullscreen', label: 'Full screen' },
       ...(isDev
@@ -160,14 +172,16 @@ export function buildMenuTemplate({
   return [file, edit, view, go, help]
 }
 
-/** Wires each item's command to `send`, for `Menu.buildFromTemplate`. */
+/** Wires each item's command to `send`, and each zoom item to `zoom`, for `Menu.buildFromTemplate`. */
 export function toElectronTemplate(
   items: MenuTemplateItem[],
-  send: (command: AppCommand) => void
+  send: (command: AppCommand) => void,
+  zoom: (step: ZoomStep) => void = () => {}
 ): MenuItemConstructorOptions[] {
-  return items.map(({ command, submenu, ...item }) => ({
+  return items.map(({ command, zoom: step, submenu, ...item }) => ({
     ...item,
     ...(command ? { click: () => send(command) } : {}),
-    ...(submenu ? { submenu: toElectronTemplate(submenu, send) } : {})
+    ...(step ? { click: () => zoom(step) } : {}),
+    ...(submenu ? { submenu: toElectronTemplate(submenu, send, zoom) } : {})
   }))
 }

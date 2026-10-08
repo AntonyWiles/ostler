@@ -160,14 +160,18 @@ function KeyNumbers({ report }: { report: ProjectReport }) {
     }
   ]
   return (
-    <dl className="insights__numbers" role="group" aria-label="Key numbers">
-      {tiles.map((tile) => (
-        <div key={tile.label} className="insights__tile" data-tone={tile.tone}>
-          <dt>{tile.label}</dt>
-          <dd className="insights__value">{tile.value}</dd>
-          {tile.hint && <dd className="insights__hint">{tile.hint}</dd>}
-        </div>
-      ))}
-    </dl>
+    // The group's role sits on a wrapper: on the <dl> itself it would strip
+    // the terms and values of their list (P9.2).
+    <div role="group" aria-label="Key numbers">
+      <dl className="insights__numbers">
+        {tiles.map((tile) => (
+          <div key={tile.label} className="insights__tile" data-tone={tile.tone}>
+            <dt>{tile.label}</dt>
+            <dd className="insights__value">{tile.value}</dd>
+            {tile.hint && <dd className="insights__hint">{tile.hint}</dd>}
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }

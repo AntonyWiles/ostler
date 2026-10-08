@@ -55,12 +55,16 @@ export function useBoardKeyboardNav({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (isTypingTarget(event.target)) return
-      // An open overlay owns the keyboard; the board is behind it.
-      if (document.querySelector('[role="dialog"]')) return
+      if (event.defaultPrevented || isTypingTarget(event.target)) return
+      // An open overlay or menu owns the keyboard; the board is behind it.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
 
       const { columns: cols, onOpen: open, onMove: move } = stateRef.current
       const key = event.key
+      // Enter and the arrow keys belong to whatever control has focus (a
+      // button, a tab, a checkbox); the board takes them only on a card or
+      // when nothing has focus (P9.2). h, j, k and l work from anywhere.
+      if ((key === 'Enter' || key.startsWith('Arrow')) && !isBoardTarget(event.target)) return
       const vertical =
         key === 'j' || key === 'ArrowDown' ? 1 : key === 'k' || key === 'ArrowUp' ? -1 : 0
       const horizontal =
@@ -137,4 +141,10 @@ export function useBoardKeyboardNav({
   }, [columns, focusedItemId, locate])
 
   return enabled ? focusedItemId : null
+}
+
+/** Nothing in particular, or a card itself: where the board's Enter and arrows apply. */
+function isBoardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement) || target === document.body) return true
+  return target.matches('.task-card')
 }

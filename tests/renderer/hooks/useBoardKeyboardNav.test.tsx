@@ -132,6 +132,36 @@ describe('useBoardKeyboardNav', () => {
     expect(getByTestId('focused').textContent).toBe('none')
   })
 
+  it('leaves Enter and the arrows to a focused control, and every key to an open menu', () => {
+    const onOpen = vi.fn()
+    const { getByTestId, getByRole, rerender } = render(
+      <>
+        <Harness onOpen={onOpen} />
+        <button>More actions</button>
+      </>
+    )
+    press('j')
+    const button = getByRole('button', { name: 'More actions' })
+    fireEvent.keyDown(button, { key: 'Enter' })
+    fireEvent.keyDown(button, { key: 'ArrowDown' })
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(getByTestId('focused').textContent).toBe('a1')
+    // j still moves the cursor from a button.
+    fireEvent.keyDown(button, { key: 'j' })
+    expect(getByTestId('focused').textContent).toBe('a2')
+
+    rerender(
+      <>
+        <Harness onOpen={onOpen} />
+        <div role="menu">a menu</div>
+      </>
+    )
+    press('j')
+    press('Enter')
+    expect(getByTestId('focused').textContent).toBe('a2')
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
   it('stays inert when disabled, as it is for the grouped board', () => {
     const { getByTestId } = render(<Harness enabled={false} />)
     press('j')

@@ -75,6 +75,9 @@
 }
 
 .list-cell__due.is-overdue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
   color: var(--color-danger);
 }
 

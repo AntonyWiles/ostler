@@ -132,6 +132,17 @@
     border-color: ButtonText;
   }
 
+  /* Highlight behind HighlightText, as the tokens say, without the backplate
+     Windows puts behind text, which hid the label (P9.2). */
+  .ui-button--primary:not(:disabled):not([aria-disabled='true']) {
+    forced-color-adjust: none;
+  }
+
+  /* A danger fill is ButtonFace here, so its text is ButtonText. */
+  .ui-button--danger {
+    color: ButtonText;
+  }
+
   .ui-button:disabled,
   .ui-button[aria-disabled='true'] {
     border-color: GrayText;
