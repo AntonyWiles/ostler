@@ -293,5 +293,28 @@
     "linkFolderBrowseFiles": "Link its folder to browse files and Git activity here, and to hand tasks to agents.",
     "linkFolderBrowseFiles2": "Link its folder to browse files and Git activity here.",
     "setUpAi": "Set up AI"
+  },
+  "useWorkspaceComparison": {
+    "lineUpCopyProject": "Line up the {{brand}} copy of your project with your latest commit?",
+    "removesOnlyExtraImport": "This removes only an extra import commit that changes nothing from the {{brand}} copy. It never touches your folder.",
+    "lineUpCopy": "Line up the {{brand}} copy",
+    "bringCommittedWorkInto": "Bring your committed work into the {{brand}} copy of your project?",
+    "readsOnlyCommittedChanges": "This reads only committed changes and never touches your folder. It stops if your work conflicts with the {{brand}} copy.",
+    "bringCommittedWork": "Bring in committed work"
+  },
+  "agentAnnouncements": {
+    "in": "\"{{runTitle}}\" in {{projectName}}",
+    "run": "a run in {{projectName}}",
+    "agentStarted": "Agent started {{runName}}.",
+    "agentBlocked": "Agent is blocked on {{runName}}.",
+    "agentResumed": "Agent resumed {{runName}}.",
+    "agentRunEnded": "Agent run ended: {{runName}}."
+  },
+  "useUpdateToast": {
+    "updateReadyRestartUpdate": "Update ready. Restart to update",
+    "agentsWorkingCanRestart": "Agents are working. You can restart when they finish.",
+    "versionInstallsWhenRestart": "Version {{version}} installs when you restart.",
+    "restartOptions": "Restart options",
+    "restartNow": "Restart now"
   }
 }

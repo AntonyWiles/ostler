@@ -20,6 +20,7 @@ import { VisuallyHidden } from './VisuallyHidden'
 import { nextSort, type SortKey } from './data-table-sort'
 import { cx } from './cx'
 import './DataTable.css'
+import { t } from '@shared/i18n'
 
 export { nextSort, sortRows, type SortKey, type SortDirection } from './data-table-sort'
 export type { RowComparer } from './data-table-sort'
@@ -258,8 +259,10 @@ export function DataTable<Row>({
     const key = next.find((candidate) => candidate.columnId === column.id)
     announce(
       key
-        ? `Sorted by ${column.header}, ${key.direction === 'asc' ? 'ascending' : 'descending'}`
-        : `${column.header} is no longer sorted`
+        ? key.direction === 'asc'
+          ? t('common:dataTable.sortedAscending', { header: column.header })
+          : t('common:dataTable.sortedDescending', { header: column.header })
+        : t('common:dataTable.noLongerSorted', { header: column.header })
     )
   }
 
@@ -268,7 +271,13 @@ export function DataTable<Row>({
     const to = index + step
     if (!column || !onColumnMove || to < 0 || to >= columns.length) return
     onColumnMove(column.id, to)
-    announce(`${column.header} moved to column ${to + 1} of ${columns.length}`)
+    announce(
+      t('common:dataTable.movedColumn', {
+        header: column.header,
+        to: to + 1,
+        columnCount: columns.length
+      })
+    )
     moveFocus({ entry: entryIndex, col: to + offset })
   }
 
@@ -276,7 +285,7 @@ export function DataTable<Row>({
     if (!onColumnResize) return
     const width = Math.max(column.minWidth ?? DEFAULT_MIN_WIDTH, widthOf(column) + step)
     onColumnResize(column.id, width)
-    announce(`${column.header} is ${width} pixels wide`)
+    announce(t('common:dataTable.pixelsWide', { header: column.header, width }))
   }
 
   const pageSize = Math.max(
@@ -310,7 +319,7 @@ export function DataTable<Row>({
       }
       if (ctrl && key.toLowerCase() === 'a' && selectable) {
         setSelection(rowIds)
-        announce(`${rowIds.length} selected`)
+        announce(t('common:dataTable.selected', { rowIdCount: rowIds.length }))
         return true
       }
       if (entry?.kind === 'group') {
@@ -429,7 +438,13 @@ export function DataTable<Row>({
     const from = columns.findIndex((column) => column.id === id)
     if (from === -1 || from === toIndex) return
     onColumnMove(id, toIndex)
-    announce(`${columns[from].header} moved to column ${toIndex + 1} of ${columns.length}`)
+    announce(
+      t('common:dataTable.movedColumn2', {
+        header: columns[from].header,
+        number: toIndex + 1,
+        columnCount: columns.length
+      })
+    )
   }
 
   const allSelected = rowIds.length > 0 && rowIds.every((id) => selected.has(id))
@@ -467,7 +482,11 @@ export function DataTable<Row>({
               type="checkbox"
               tabIndex={-1}
               className="ui-data-table__checkbox"
-              aria-label={allSelected ? 'Deselect all rows' : 'Select all rows'}
+              aria-label={
+                allSelected
+                  ? t('common:dataTable.deselectAllRows')
+                  : t('common:dataTable.selectAllRows')
+              }
               checked={allSelected}
               ref={(node) => {
                 if (node) node.indeterminate = someSelected
@@ -523,7 +542,7 @@ export function DataTable<Row>({
               onClick={(event: MouseEvent) => sortBy(column, event.shiftKey)}
               title={
                 column.compare
-                  ? `Sort by ${column.header}. Shift+click adds it as another sort.`
+                  ? t('common:dataTable.sortShiftClickAdds', { header: column.header })
                   : undefined
               }
             >
@@ -536,7 +555,10 @@ export function DataTable<Row>({
                   )}
                   {keyIndex > 0 && (
                     <VisuallyHidden>
-                      , sort {keyIndex + 1}, {key.direction === 'asc' ? 'ascending' : 'descending'}
+                      {', '}
+                      {key.direction === 'asc'
+                        ? t('common:dataTable.sortRankAscending', { rank: keyIndex + 1 })
+                        : t('common:dataTable.sortRankDescending', { rank: keyIndex + 1 })}
                     </VisuallyHidden>
                   )}
                 </span>
@@ -644,7 +666,7 @@ export function DataTable<Row>({
               type="checkbox"
               tabIndex={-1}
               className="ui-data-table__checkbox"
-              aria-label={`Select ${entry.label}`}
+              aria-label={t('common:dataTable.select', { entryLabel: entry.label })}
               checked={isSelected}
               onChange={() => {}}
               onClick={(event) => {

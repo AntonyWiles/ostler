@@ -8,6 +8,7 @@ import React, {
   ReactNode
 } from 'react'
 import type { EstimateUnit, RendererProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 interface NexusContextValue {
   projects: RendererProject[]
@@ -49,7 +50,7 @@ export function NexusProvider({ children }: { children: ReactNode }) {
         setError(res.error)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      setError(err instanceof Error ? err.message : t('common:nexusContext.unknownError'))
     } finally {
       hasLoadedOnce.current = true
       setLoading(false)

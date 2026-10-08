@@ -14,6 +14,7 @@ import { X } from './icons'
 import { useModalLayer } from './overlay/layer'
 import { cx } from './cx'
 import './Drawer.css'
+import { t } from '@shared/i18n'
 
 export const DRAWER_MIN_WIDTH = 320
 export const DRAWER_DEFAULT_WIDTH = 480
@@ -176,7 +177,7 @@ function DrawerLayer({
               <div className="ui-drawer__actions">
                 {actions}
                 <IconButton
-                  label="Close"
+                  label={t('common:drawer.close')}
                   icon={X}
                   size="sm"
                   onClick={onClose}
@@ -190,7 +191,7 @@ function DrawerLayer({
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label="Resize panel"
+              aria-label={t('common:drawer.resizePanel')}
               aria-valuenow={width}
               aria-valuemin={DRAWER_MIN_WIDTH}
               aria-valuemax={maxWidth()}

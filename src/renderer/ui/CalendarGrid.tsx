@@ -26,6 +26,7 @@ import {
   type Weekday
 } from './calendar-layout'
 import './CalendarGrid.css'
+import { t } from '@shared/i18n'
 
 /** Where an item is being drawn: a bar piece in a day, or a row in a "+N more" list. */
 export interface CalendarItemPlace<T extends CalendarSpan> {
@@ -244,7 +245,11 @@ export function CalendarGrid<T extends CalendarSpan>({
                 const dayLabel = [
                   longDate(date),
                   isToday ? 'today' : null,
-                  total === 1 ? '1 item' : total > 1 ? `${total} items` : null
+                  total === 1
+                    ? t('common:calendarGrid.n1Item')
+                    : total > 1
+                      ? t('common:calendarGrid.items', { total })
+                      : null
                 ]
                   .filter(Boolean)
                   .join(', ')
@@ -326,10 +331,13 @@ export function CalendarGrid<T extends CalendarSpan>({
                         className="ui-calendar__more"
                         aria-haspopup="dialog"
                         aria-expanded={moreDate === date}
-                        aria-label={`${more.length} more on ${longDate(date)}`}
+                        aria-label={t('common:calendarGrid.more2', {
+                          moreCount: more.length,
+                          longDate: longDate(date)
+                        })}
                         onClick={() => setMoreDate(date)}
                       >
-                        +{more.length} more
+                        {t('common:calendarGrid.more', { moreCount: more.length })}
                       </button>
                     )}
                   </div>

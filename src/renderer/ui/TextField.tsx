@@ -4,6 +4,7 @@ import { Icon, X } from './icons'
 import { assignRef } from './assign-ref'
 import { cx } from './cx'
 import './TextField.css'
+import { t } from '@shared/i18n'
 
 export interface TextFieldProps
   extends FieldChromeProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix' | 'className'> {
@@ -74,8 +75,8 @@ export function TextField({
           <button
             type="button"
             className="ui-input-box__clear"
-            aria-label="Clear"
-            title="Clear"
+            aria-label={t('common:textField.clear')}
+            title={t('common:textField.clear')}
             onClick={clear}
           >
             <Icon icon={X} />

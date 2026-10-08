@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn } from '../DataTable'
 import { BarChart3, Table2 } from '../icons'
 import { chartColor } from './chart-core'
 import './charts.css'
+import { t } from '@shared/i18n'
 
 export interface ChartLegendItem {
   label: string
@@ -70,7 +71,7 @@ export function ChartFrame<Row>({
               onClick={() => setAsTable((value) => !value)}
               className="ui-chart-frame__toggle"
             >
-              {asTable ? 'Show as chart' : 'Show as table'}
+              {asTable ? t('common:chartFrame.showChart') : t('common:chartFrame.showTable')}
             </Button>
           )}
         </div>
@@ -83,7 +84,7 @@ export function ChartFrame<Row>({
       ) : asTable ? (
         <div className="ui-chart-frame__table">
           <DataTable
-            label={`${title} as a table`}
+            label={t('common:chartFrame.table', { title })}
             columns={table.columns}
             entries={table.rows.map((row) => ({ kind: 'row' as const, ...row }))}
           />
@@ -91,7 +92,7 @@ export function ChartFrame<Row>({
       ) : (
         <>
           {legend && legend.length > 0 && (
-            <ul className="ui-chart-frame__legend" aria-label="Legend">
+            <ul className="ui-chart-frame__legend" aria-label={t('common:chartFrame.legend')}>
               {legend.map((item) => (
                 <li key={item.label}>
                   <span

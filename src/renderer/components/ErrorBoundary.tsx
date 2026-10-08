@@ -3,6 +3,7 @@ import { reportRendererError } from '../lib/report-renderer-errors'
 import { CopyDiagnosticsButton } from './CopyDiagnosticsButton'
 import { Button } from '../ui'
 import './ErrorBoundary.css'
+import { t } from '@shared/i18n'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -30,7 +31,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentDidCatch(error: Error, info: ErrorInfo): void {
     reportRendererError({
       kind: 'boundary',
-      message: `${this.props.scope === 'view' ? 'View' : 'App'} crashed: ${error.message}`,
+      message:
+        this.props.scope === 'view'
+          ? t('common:errorBoundary.viewCrashed', { message: error.message })
+          : t('common:errorBoundary.appCrashed', { message: error.message }),
       stack: `${error.stack ?? ''}${info.componentStack ? `\nComponent stack:${info.componentStack}` : ''}`
     })
   }
@@ -59,16 +63,18 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       >
         <h2 id="nexus-error-boundary-title">
           {this.props.scope === 'view'
-            ? 'Something went wrong in this view'
-            : 'Something went wrong'}
+            ? t('common:errorBoundary.somethingWentWrongView')
+            : t('common:errorBoundary.somethingWentWrong')}
         </h2>
         <p className="nexus-error-boundary-message">{error.message}</p>
         <p className="nexus-error-boundary-note">
-          The details are in the log. Copy diagnostics to include them in a bug report.
+          {t('common:errorBoundary.detailsLogCopyDiagnostics')}
         </p>
         <div className="nexus-error-boundary-actions">
           <Button variant="primary" onClick={this.reload}>
-            {this.props.scope === 'view' ? 'Reload view' : 'Reload'}
+            {this.props.scope === 'view'
+              ? t('common:errorBoundary.reloadView')
+              : t('common:errorBoundary.reload')}
           </Button>
           <CopyDiagnosticsButton />
         </div>

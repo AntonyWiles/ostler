@@ -2,6 +2,7 @@ import { Avatar } from './Avatar'
 import { cx } from './cx'
 import './Avatar.css'
 import './AvatarGroup.css'
+import { t } from '@shared/i18n'
 
 export interface AvatarGroupProps {
   people: Array<{ name: string; color?: string }>
@@ -18,7 +19,7 @@ export function AvatarGroup({ people, max = 3, size = 'md', className }: AvatarG
   return (
     <span
       role="group"
-      aria-label={`${people.length} people`}
+      aria-label={t('common:avatarGroup.people', { peopleCount: people.length })}
       className={cx('ui-avatar-group', className)}
     >
       {shown.map((person, index) => (
@@ -32,7 +33,10 @@ export function AvatarGroup({ people, max = 3, size = 'md', className }: AvatarG
       {rest.length > 0 && (
         <span
           role="img"
-          aria-label={`${rest.length} more: ${rest.map((person) => person.name).join(', ')}`}
+          aria-label={t('common:avatarGroup.more', {
+            count: rest.length,
+            names: rest.map((person) => person.name).join(', ')
+          })}
           title={rest.map((person) => person.name).join(', ')}
           className={cx('ui-avatar', `ui-avatar--${size}`, 'ui-avatar--more')}
         >

@@ -7,13 +7,7 @@
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 
 // The calendar-date helpers live in one module for main and the renderer.
-export {
-  addDays,
-  daysFromToday,
-  parseIsoDate,
-  relativeDateText,
-  toIsoDate
-} from '@shared/dates'
+export { addDays, daysFromToday, parseIsoDate, relativeDateText, toIsoDate } from '@shared/dates'
 
 /**
  * When something happened, in words for the near term ("just now", "5

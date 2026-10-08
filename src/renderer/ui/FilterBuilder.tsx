@@ -25,6 +25,7 @@ import { Select } from './Select'
 import { TextField } from './TextField'
 import { Icon, ListFilter, Plus, X } from './icons'
 import './FilterBuilder.css'
+import { t } from '@shared/i18n'
 
 export interface FilterChoice {
   value: string
@@ -94,12 +95,12 @@ export function FilterBuilder({
   return (
     <div
       role="group"
-      aria-label="Filters"
+      aria-label={t('common:filterBuilder.filters')}
       className={['ui-filter-builder', className].filter(Boolean).join(' ')}
     >
       {value.conditions.length > 1 && (
         <Select
-          label="Match"
+          label={t('common:filterBuilder.match')}
           hideLabel
           size="sm"
           value={value.match}
@@ -107,8 +108,8 @@ export function FilterBuilder({
             onChange({ ...value, match: event.target.value === 'any' ? 'any' : 'all' })
           }
           options={[
-            { value: 'all', label: 'All filters' },
-            { value: 'any', label: 'Any filter' }
+            { value: 'all', label: t('common:filterBuilder.allFilters') },
+            { value: 'any', label: t('common:filterBuilder.anyFilter') }
           ]}
         />
       )}
@@ -124,7 +125,7 @@ export function FilterBuilder({
               className="ui-filter-chip__edit"
               aria-haspopup="dialog"
               aria-expanded={editing === index}
-              aria-label={`Edit filter: ${words}`}
+              aria-label={t('common:filterBuilder.editFilter', { words })}
               onClick={() => setEditing(editing === index ? null : index)}
             >
               {words}
@@ -132,8 +133,8 @@ export function FilterBuilder({
             <button
               type="button"
               className="ui-chip__remove"
-              aria-label={`Remove filter: ${words}`}
-              title="Remove filter"
+              aria-label={t('common:filterBuilder.removeFilter', { words })}
+              title={t('common:filterBuilder.removeFilter2')}
               onClick={() => removeAt(index)}
             >
               <Icon icon={X} />
@@ -150,7 +151,7 @@ export function FilterBuilder({
         aria-expanded={adding}
         onClick={() => setAdding((open) => !open)}
       >
-        Add filter
+        {t('common:filterBuilder.addFilter')}
       </Button>
       {value.conditions.length > 0 && (
         <Button
@@ -162,7 +163,7 @@ export function FilterBuilder({
             onChange({ match: 'all', conditions: [] })
           }}
         >
-          Clear
+          {t('common:filterBuilder.clear')}
         </Button>
       )}
 
@@ -170,7 +171,7 @@ export function FilterBuilder({
         open={adding}
         onClose={() => setAdding(false)}
         anchorRef={addRef}
-        label="Add filter"
+        label={t('common:filterBuilder.addFilter')}
         className="ui-filter-builder__fields"
       >
         <ul className="ui-filter-builder__field-list">
@@ -193,7 +194,9 @@ export function FilterBuilder({
           open
           onClose={() => setEditing(null)}
           anchorRef={editingRef}
-          label={`Edit filter: ${fieldSpec(value.conditions[editing].field)?.label ?? ''}`}
+          label={t('common:filterBuilder.editFilterField', {
+            field: fieldSpec(value.conditions[editing].field)?.label ?? ''
+          })}
           className="ui-filter-builder__editor"
         >
           <ConditionEditor
@@ -204,10 +207,10 @@ export function FilterBuilder({
           />
           <div className="ui-filter-builder__editor-actions">
             <Button size="sm" variant="ghost" onClick={() => removeAt(editing)}>
-              Remove
+              {t('common:filterBuilder.remove')}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setEditing(null)}>
-              Done
+              {t('common:filterBuilder.done')}
             </Button>
           </div>
         </Popover>
@@ -252,16 +255,19 @@ function ConditionEditor({
         }))
       case 'people':
         return [
-          { value: 'me', label: 'Me' },
-          { value: 'nobody', label: 'Nobody' },
+          { value: 'me', label: t('common:filterBuilder.me') },
+          { value: 'nobody', label: t('common:filterBuilder.nobody') },
           ...choices.people
         ]
       case 'labels':
         return choices.labels
       case 'milestones':
-        return [{ value: 'none', label: 'No milestone' }, ...choices.milestones]
+        return [
+          { value: 'none', label: t('common:filterBuilder.noMilestone') },
+          ...choices.milestones
+        ]
       case 'goals':
-        return [{ value: 'none', label: 'No goal' }, ...choices.goals]
+        return [{ value: 'none', label: t('common:filterBuilder.noGoal') }, ...choices.goals]
       default:
         return []
     }
@@ -291,7 +297,7 @@ function ConditionEditor({
       )}
       {operator.kind === 'text' && (
         <TextField
-          label="Words"
+          label={t('common:filterBuilder.words')}
           hideLabel
           data-autofocus
           maxLength={200}
@@ -320,11 +326,11 @@ function ConditionEditor({
         </fieldset>
       )}
       {['labels'].includes(operator.kind) && options.length === 0 && (
-        <p className="ui-filter-builder__label">No task in this project has a label yet.</p>
+        <p className="ui-filter-builder__label">{t('common:filterBuilder.noTaskProjectHas')}</p>
       )}
       {operator.kind === 'relativeDate' && (
         <Select
-          label="When"
+          label={t('common:filterBuilder.when')}
           hideLabel
           size="sm"
           value={String(condition.value)}
@@ -337,7 +343,7 @@ function ConditionEditor({
       )}
       {operator.kind === 'date' && (
         <DateField
-          label="Date"
+          label={t('common:filterBuilder.date')}
           hideLabel
           value={String(condition.value)}
           onChange={(date) => onChange({ ...condition, value: date })}
@@ -345,7 +351,7 @@ function ConditionEditor({
       )}
       {operator.kind === 'number' && (
         <NumberField
-          label="Estimate"
+          label={t('common:filterBuilder.estimate')}
           hideLabel
           min={0}
           max={1000}
@@ -355,7 +361,7 @@ function ConditionEditor({
       )}
       {operator.kind === 'estimatePresence' && (
         <Select
-          label="Estimate"
+          label={t('common:filterBuilder.estimate')}
           hideLabel
           size="sm"
           value={String(condition.value)}
@@ -368,7 +374,7 @@ function ConditionEditor({
       )}
       {operator.kind === 'checklist' && (
         <Select
-          label="Checklist"
+          label={t('common:filterBuilder.checklist')}
           hideLabel
           size="sm"
           value={String(condition.value)}

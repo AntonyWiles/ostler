@@ -11,6 +11,7 @@ import {
 import { VisuallyHidden } from '../VisuallyHidden'
 import { cx } from '../cx'
 import './charts.css'
+import { joinSentences, t } from '@shared/i18n'
 
 /** One series: a label and a value per category (null: no value, not zero). */
 export interface ChartSeries {
@@ -301,7 +302,8 @@ export function ChartSurface({
             ))}
             {stacked && series.length > 1 && (
               <span className="ui-chart__tooltip-row">
-                Total<span className="ui-chart__tooltip-value">{formatValue(totals[active])}</span>
+                {t('common:chartCore.total')}
+                <span className="ui-chart__tooltip-value">{formatValue(totals[active])}</span>
               </span>
             )}
           </div>
@@ -311,6 +313,13 @@ export function ChartSurface({
     </div>
   )
 }
+
+/** Each chart kind's name, for its accessible description. */
+const CHART_KIND_KEYS = {
+  'Bar chart': 'common:chartCore.kind.bar',
+  'Line chart': 'common:chartCore.kind.line',
+  'Stacked area chart': 'common:chartCore.kind.stackedArea'
+} as const
 
 /**
  * The chart's accessible name, generated from its data: what kind of chart,
@@ -324,25 +333,56 @@ export function describeChart(
   formatValue: (value: number) => string = plain,
   formatCategory: (category: string) => string = (category) => category
 ): string {
-  if (categories.length === 0) return `${kind} with no data.`
+  const kindName = t(CHART_KIND_KEYS[kind])
+  if (categories.length === 0) return t('common:chartCore.noData', { kind: kindName })
   const span =
-    categories.length === 1
-      ? formatCategory(categories[0])
-      : `${categories.length} points from ${formatCategory(categories[0])} to ${formatCategory(categories[categories.length - 1])}`
+    kind === 'Bar chart'
+      ? t('common:chartCore.bars', { count: categories.length })
+      : categories.length === 1
+        ? formatCategory(categories[0])
+        : t('common:chartCore.points', {
+            count: categories.length,
+            first: formatCategory(categories[0]),
+            last: formatCategory(categories[categories.length - 1])
+          })
   const parts = series.map((item) => {
     const values = item.values.filter((value): value is number => value !== null)
-    if (values.length === 0) return `${item.label}: no values`
+    if (values.length === 0) return t('common:chartCore.noValues', { series: item.label })
     if (kind === 'Bar chart' && categories.length <= 12)
-      return `${item.label}: ${categories
-        .map((category, index) => {
-          const value = item.values[index]
-          return `${formatCategory(category)} ${value === null || value === undefined ? 'no value' : formatValue(value)}`
-        })
-        .join(', ')}`
+      return t('common:chartCore.barValues', {
+        series: item.label,
+        values: categories
+          .map((category, index) => {
+            const value = item.values[index]
+            return value === null || value === undefined
+              ? t('common:chartCore.categoryNoValue', { category: formatCategory(category) })
+              : t('common:chartCore.categoryValue', {
+                  category: formatCategory(category),
+                  value: formatValue(value)
+                })
+          })
+          .join(', ')
+      })
     const first = values[0]
     const last = values[values.length - 1]
     const peak = Math.max(...values)
-    return `${item.label} ${first === last ? `stays at ${formatValue(last)}` : `goes from ${formatValue(first)} to ${formatValue(last)}`}${peak > Math.max(first, last) ? `, peaking at ${formatValue(peak)}` : ''}`
+    const peaks = peak > Math.max(first, last)
+    return first === last
+      ? t(peaks ? 'common:chartCore.staysAtPeaking' : 'common:chartCore.staysAt', {
+          series: item.label,
+          value: formatValue(last),
+          peak: formatValue(peak)
+        })
+      : t(peaks ? 'common:chartCore.goesFromPeaking' : 'common:chartCore.goesFrom', {
+          series: item.label,
+          from: formatValue(first),
+          to: formatValue(last),
+          peak: formatValue(peak)
+        })
   })
-  return `${kind}, ${kind === 'Bar chart' ? `${categories.length} bars` : span}. ${parts.join('. ')}.`
+  return t('common:chartCore.summary', {
+    kind: kindName,
+    span,
+    details: joinSentences(parts)
+  })
 }

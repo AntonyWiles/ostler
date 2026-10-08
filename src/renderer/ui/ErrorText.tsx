@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { splitErrorDetails } from '@shared/error-details'
 import './ErrorText.css'
+import { t } from '@shared/i18n'
 
 /**
  * A message that may carry the raw technical text behind it
@@ -15,7 +16,7 @@ export function ErrorText({ children }: { children: ReactNode }) {
     <>
       {message}
       <details className="ui-error-details">
-        <summary>Details</summary>
+        <summary>{t('common:errorText.details')}</summary>
         <p className="ui-error-details__raw">{details}</p>
       </details>
     </>

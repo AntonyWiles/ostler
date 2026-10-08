@@ -991,5 +991,8 @@
     "hours_other": "{{estimate}} hours",
     "points_one": "{{estimate}} point",
     "points_other": "{{estimate}} points"
+  },
+  "useTaskFilters": {
+    "deletedView": "Deleted the view \"{{deletedName}}\""
   }
 }

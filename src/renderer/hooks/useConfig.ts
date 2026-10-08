@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 export function useConfig() {
   const [config, setConfig] = useState<RendererConfig | null>(null)
@@ -17,7 +18,7 @@ export function useConfig() {
           setError(result.error)
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unknown error')
+        setError(err instanceof Error ? err.message : t('common:useConfig.unknownError'))
       } finally {
         setLoading(false)
       }
@@ -37,7 +38,7 @@ export function useConfig() {
         return false
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      setError(err instanceof Error ? err.message : t('common:useConfig.unknownError'))
       return false
     } finally {
       setLoading(false)

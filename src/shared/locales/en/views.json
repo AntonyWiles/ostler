@@ -365,5 +365,14 @@
     "milestone": "Milestone",
     "goals": "Goals",
     "goal": "Goal"
+  },
+  "needsYouList": {
+    "blockedTask": "Blocked task",
+    "agentQuestion": "Agent question",
+    "waitingReview": "Waiting for review",
+    "needs": "Needs you"
+  },
+  "useOpenSampleProject": {
+    "couldntOpenSampleProject": "Couldn't open the sample project"
   }
 }

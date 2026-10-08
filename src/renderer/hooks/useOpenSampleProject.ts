@@ -5,6 +5,7 @@ import { SAMPLE_TEMPLATE_ID } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { projectPath } from '../navigation/paths'
 import { useToast } from '../ui'
+import { t } from '@shared/i18n'
 
 /**
  * "Open the sample project" (P5.8): opens the sample project if there is one,
@@ -32,7 +33,11 @@ export function useOpenSampleProject(): () => Promise<void> {
       templateId: SAMPLE_TEMPLATE_ID
     })
     if (!result.ok) {
-      toast({ title: "Couldn't open the sample project", body: result.error, tone: 'danger' })
+      toast({
+        title: t('views:useOpenSampleProject.couldntOpenSampleProject'),
+        body: result.error,
+        tone: 'danger'
+      })
       return
     }
     await refreshProjects()
