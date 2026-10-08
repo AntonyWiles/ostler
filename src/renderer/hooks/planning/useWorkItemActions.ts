@@ -1,0 +1,332 @@
+import React from 'react'
+import { assertResult } from '../../utils/unwrap-result'
+import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningRunner } from './usePlanningRunner'
+import type { PlanningRecords } from './usePlanningRecords'
+import type { PlanningSelectors } from './usePlanningSelectors'
+import type { WorkItemDrawer } from './useWorkItemDrawer'
+import type { PlanningCreateForm } from './usePlanningCreateForm'
+import type { PlanningAiDrafts } from './usePlanningAiDrafts'
+
+type BulkUpdate = {
+  milestoneId?: string | null
+  priority?: PlanningPriority
+  labels?: string[]
+}
+
+const splitList = (text: string, separator: string) =>
+  text
+    .split(separator)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+
+/**
+ * Changing planning records: creating any of them from the create form, and
+ * moving, bulk-editing, deleting, archiving and re-assigning work items.
+ * Depends on the runner, records, selectors, drawer, create form and AI
+ * drafts (a goal or milestone created from a brief recommendation is recorded
+ * against it).
+ */
+export function useWorkItemActions(
+  projectId: string,
+  runner: PlanningRunner,
+  records: PlanningRecords,
+  selectors: PlanningSelectors,
+  drawer: WorkItemDrawer,
+  createForm: PlanningCreateForm,
+  aiDrafts: PlanningAiDrafts
+) {
+  const { setError } = runner
+  const { runBusy } = runner.internal
+  const { workItems, loadPlanning } = records
+  const { setWorkItems, setHarnessState } = records.internal
+  const { projectedStatus, harnessTaskFor, deletionBlocker } = selectors
+
+  const replaceItem = (updated: PlanningWorkItem) =>
+    setWorkItems((current) =>
+      current.map((candidate) => (candidate.id === updated.id ? updated : candidate))
+    )
+  const patchItem = (itemId: string, patch: Partial<PlanningWorkItem>) =>
+    setWorkItems((current) =>
+      current.map((candidate) => (candidate.id === itemId ? { ...candidate, ...patch } : candidate))
+    )
+
+  const recordBriefCreation = async (type: 'goal' | 'milestone', createdId: string) => {
+    const { briefCreationDraft } = createForm.internal
+    if (briefCreationDraft?.type !== type) return
+    const briefResult = await window.nexusAPI.recordAIProjectBriefActionCreation(
+      projectId,
+      briefCreationDraft.actionId,
+      type,
+      createdId
+    )
+    assertResult(briefResult)
+    aiDrafts.internal.setProjectBrief(briefResult.value)
+  }
+
+  const createPlanningRecord = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const { createMode } = createForm
+    if (!projectId || !createMode) return
+    await runBusy('Failed to create planning record', async () => {
+      if (createMode === 'goal') {
+        const result = await window.nexusAPI.createPlanningGoal(projectId, {
+          title: createForm.goalTitle,
+          outcome: createForm.goalOutcome
+        })
+        assertResult(result)
+        await recordBriefCreation('goal', result.value.id)
+      } else if (createMode === 'milestone') {
+        const result = await window.nexusAPI.createPlanningMilestone(projectId, {
+          name: createForm.milestoneName,
+          outcome: createForm.milestoneOutcome,
+          goalId: createForm.milestoneGoalId || null,
+          targetDate: createForm.milestoneTargetDate || null
+        })
+        assertResult(result)
+        await recordBriefCreation('milestone', result.value.id)
+      } else if (createMode === 'decision') {
+        const result = await window.nexusAPI.createPlanningDecision(projectId, {
+          title: createForm.decisionTitle,
+          context: createForm.decisionContext,
+          decision: createForm.decisionBody,
+          alternativesConsidered: createForm.decisionAlternatives,
+          consequences: createForm.decisionConsequences,
+          date: createForm.decisionDate || undefined,
+          linkedWorkItemIds: createForm.decisionLinkedWorkItemIds
+        })
+        assertResult(result)
+      } else {
+        const result = await window.nexusAPI.createPlanningWorkItem(projectId, {
+          title: createForm.itemTitle,
+          description: createForm.itemDescription,
+          status: createForm.itemStatus,
+          milestoneId: createForm.itemMilestoneId || null,
+          priority: createForm.itemPriority,
+          labels: splitList(createForm.itemLabels, ','),
+          acceptanceCriteria: splitList(createForm.itemCriteria, '\n'),
+          autoQueue: createForm.itemAutoQueue
+        })
+        assertResult(result)
+      }
+      createForm.closeCreate()
+      await loadPlanning()
+    })
+  }
+
+  /**
+   * Moving a card that already has a queue entry. The board must never claim a
+   * state the harness contradicts, so these moves change the harness rather
+   * than the stored status: Blocked holds the queue entry, moving back out
+   * releases it. Anything with an agent actually running says what to do first
+   * instead of quietly lying about it.
+   *
+   * Returns true when it handled the move.
+   */
+  const moveLinkedWorkItem = async (
+    item: PlanningWorkItem,
+    status: PlanningWorkItemStatus
+  ): Promise<boolean> => {
+    const task = harnessTaskFor(item)
+    if (!item.linkedHarnessTaskId || !projectId) return false
+    if (!task) return true
+    const current = projectedStatus(item)
+    if (current === status) return true
+
+    if (task.status === 'claimed') {
+      setError(
+        status === 'blocked'
+          ? `An agent is working on "${item.title}". Stop the agent from its session first, then block it.`
+          : `An agent is working on "${item.title}". Stop or finish the session before moving it.`
+      )
+      return true
+    }
+    if (task.status === 'complete') {
+      setError(
+        current === 'review'
+          ? `"${item.title}" is finished and waiting on your accept or discard. Decide that first — discarding returns it to the queue.`
+          : `"${item.title}" is already done. Move it back to Ready or Backlog to pick it up again.`
+      )
+      return true
+    }
+
+    // Pending: hold and release are exactly Blocked and un-Blocked.
+    if (status === 'blocked' || current === 'blocked') {
+      await runBusy(
+        status === 'blocked' ? 'Failed to hold this queued task' : 'Failed to release this task',
+        async () => {
+          const result = await window.nexusAPI.setHarnessTaskHold(
+            projectId,
+            task.id,
+            status === 'blocked'
+          )
+          assertResult(result)
+          const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+          if (harnessResult.ok) setHarnessState(harnessResult.value)
+        },
+        { subject: item.id }
+      )
+      return true
+    }
+
+    setError(
+      `"${item.title}" is queued for an agent. Block it to hold it, or cancel it from the queue to move it freely.`
+    )
+    return true
+  }
+
+  const moveWorkItem = async (item: PlanningWorkItem, status: PlanningWorkItemStatus) => {
+    if (item.linkedHarnessTaskId) {
+      await moveLinkedWorkItem(item, status)
+      return
+    }
+    if (item.status === status) return
+    const previous = item.status
+    await runBusy(
+      'Failed to move work item',
+      async () => {
+        patchItem(item.id, { status })
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
+        assertResult(result)
+        replaceItem(result.value)
+      },
+      { subject: item.id, onFailure: () => patchItem(item.id, { status: previous }) }
+    )
+  }
+
+  /** Moves an item to another milestone and column together, rolling both back on failure. */
+  const moveWorkItemToMilestone = async (
+    item: PlanningWorkItem,
+    targetMilestoneId: string | null,
+    targetStatus: PlanningWorkItemStatus,
+    beforeSave: () => void
+  ) => {
+    const previous = { milestoneId: item.milestoneId, status: item.status }
+    await runBusy(
+      'Failed to move work item',
+      async () => {
+        patchItem(item.id, { milestoneId: targetMilestoneId, status: targetStatus })
+        beforeSave()
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+          milestoneId: targetMilestoneId,
+          status: targetStatus
+        })
+        assertResult(result)
+        replaceItem(result.value)
+      },
+      { subject: item.id, onFailure: () => patchItem(item.id, previous) }
+    )
+  }
+
+  const bulkUpdateWorkItems = async (
+    itemIds: string[],
+    updates:
+      (BulkUpdate & { status?: PlanningWorkItemStatus }) | ((item: PlanningWorkItem) => BulkUpdate)
+  ) => {
+    if (itemIds.length === 0) return
+    await runBusy('Failed to update the selected work items', async () => {
+      const succeeded: string[] = []
+      const failed: string[] = []
+      for (const itemId of itemIds) {
+        const item = workItems.find((candidate) => candidate.id === itemId)
+        if (!item) {
+          failed.push(itemId)
+          continue
+        }
+        const result = await window.nexusAPI.updatePlanningWorkItem(
+          itemId,
+          typeof updates === 'function' ? updates(item) : updates
+        )
+        if (result.ok) {
+          succeeded.push(item.title)
+          replaceItem(result.value)
+        } else {
+          failed.push(`${item.title}: ${result.error}`)
+        }
+      }
+      if (failed.length > 0) {
+        setError(
+          `Bulk update: ${succeeded.length} succeeded; ${failed.length} failed — ${failed.join('; ')}`
+        )
+      }
+    })
+  }
+
+  /**
+   * Creates a new child work item under `parent`, in the given (1-based)
+   * subtask phase. Enabling subtasks on a plain task is nothing more than
+   * calling this once — there is no separate "enable" flag to flip first.
+   */
+  const createSubtask = async (
+    parent: PlanningWorkItem,
+    title: string,
+    subtaskPhaseNumber: number,
+    subtaskPhaseName: string
+  ): Promise<PlanningWorkItem | null> =>
+    (await runBusy('Failed to add subtask', async () => {
+      const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
+        title,
+        parentWorkItemId: parent.id,
+        subtaskPhaseNumber,
+        subtaskPhaseName
+      })
+      assertResult(result)
+      setWorkItems((current) => [result.value, ...current])
+      return result.value
+    })) ?? null
+
+  const removeFromBoard = (item: PlanningWorkItem) => {
+    setWorkItems((current) => current.filter((candidate) => candidate.id !== item.id))
+    if (drawer.selectedWorkItemId === item.id) drawer.closeWorkItem()
+  }
+
+  const deleteWorkItem = async (item: PlanningWorkItem) => {
+    const blocker = deletionBlocker(item)
+    if (blocker) {
+      setError(blocker)
+      return
+    }
+    // No confirm(): deleting only moves the item to the recycle bin, where it
+    // can be restored for 30 days.
+    await runBusy('Failed to delete work item', async () => {
+      const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+      assertResult(result)
+      removeFromBoard(item)
+    })
+  }
+
+  /** Same gate as delete: finished work only. The item leaves the Board for the archive. */
+  const archiveWorkItem = async (item: PlanningWorkItem) => {
+    const blocker = deletionBlocker(item)
+    if (blocker) {
+      setError(blocker.replace('deleted', 'archived'))
+      return
+    }
+    await runBusy('Failed to archive work item', async () => {
+      const result = await window.nexusAPI.archivePlanningWorkItem(item.id)
+      assertResult(result)
+      removeFromBoard(item)
+    })
+  }
+
+  const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
+    await runBusy('Failed to assign milestone', async () => {
+      const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
+      assertResult(result)
+      replaceItem(result.value)
+    })
+  }
+
+  return {
+    createPlanningRecord,
+    moveWorkItem,
+    bulkUpdateWorkItems,
+    createSubtask,
+    deleteWorkItem,
+    archiveWorkItem,
+    assignWorkItemMilestone,
+    internal: { moveLinkedWorkItem, moveWorkItemToMilestone }
+  }
+}
+
+export type WorkItemActions = ReturnType<typeof useWorkItemActions>

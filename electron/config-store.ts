@@ -297,6 +297,25 @@ export class ConfigStore {
     }
   }
 
+  private projectsChangedListener: ((projectId: string) => void) | null = null
+
+  /**
+   * Called after the project list or any project's config is saved, with the
+   * project that changed. The one place main learns of it, whichever caller
+   * made the change (IPC, the new-project wizard, the automation API).
+   */
+  public setProjectsChangedListener(listener: ((projectId: string) => void) | null): void {
+    this.projectsChangedListener = listener
+  }
+
+  private projectsChanged(projectId: string): void {
+    try {
+      this.projectsChangedListener?.(projectId)
+    } catch (error) {
+      console.error('Projects-changed listener failed:', error)
+    }
+  }
+
   /**
    * Retrieves the current configuration.
    * @returns The current NexusConfig.
@@ -367,6 +386,7 @@ export class ConfigStore {
 
     this.config.projects.push(newProject)
     this.save()
+    this.projectsChanged(newProject.id)
     return newProject
   }
 
@@ -409,6 +429,7 @@ export class ConfigStore {
     }
     project.harnessToken = randomBytes(24).toString('hex')
     this.save()
+    this.projectsChanged(project.id)
     return project
   }
 
@@ -417,6 +438,7 @@ export class ConfigStore {
     if (!project) throw new Error(`Project with ID ${id} not found`)
     project.automationToken = randomBytes(24).toString('hex')
     this.save()
+    this.projectsChanged(project.id)
     return project
   }
 
@@ -425,6 +447,7 @@ export class ConfigStore {
     if (!project) throw new Error(`Project with ID ${id} not found`)
     delete project.automationToken
     this.save()
+    this.projectsChanged(project.id)
     return project
   }
 
@@ -437,6 +460,7 @@ export class ConfigStore {
     if (index !== -1) {
       this.config.projects.splice(index, 1)
       this.save()
+      this.projectsChanged(id)
     }
   }
 
@@ -460,6 +484,7 @@ export class ConfigStore {
     }
     Object.assign(project, updates)
     this.save()
+    this.projectsChanged(project.id)
     return project
   }
 
@@ -524,6 +549,7 @@ export class ConfigStore {
     }
     project.autoDispatch = next
     this.save()
+    this.projectsChanged(project.id)
     return next
   }
 }

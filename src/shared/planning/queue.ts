@@ -1,0 +1,94 @@
+import type { HarnessProjectState, HarnessTask, PlanningWorkItem } from '../nexus-api'
+import { sessionOwnsTask } from '../work-item-status'
+
+type QueueHarness = Pick<HarnessProjectState, 'taskQueue' | 'reviewSessions'> | null | undefined
+
+/** What a linked card says about its agent work, or null for unlinked work. */
+export function executionLabel(item: PlanningWorkItem, harness: QueueHarness): string | null {
+  if (!item.linkedHarnessTaskId) return null
+  const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
+  if (!task) return 'Preparing queue'
+  if (task.status === 'cancelled') return 'Cancelled — Ready to requeue'
+  if (task.status === 'pending')
+    return task.hold
+      ? 'Held — no agent will take it'
+      : task.reservedBy
+        ? 'Agent starting'
+        : 'Queued'
+  if (task.status === 'claimed') return 'Agent active'
+  const awaitingReview = harness?.reviewSessions.some((session) => sessionOwnsTask(session, task))
+  return awaitingReview ? 'Awaiting merge' : 'Completed'
+}
+
+/**
+ * Tasks an agent could claim right now, in queue order. Mirrors the harness
+ * dialog so the board and the dialog agree on what is next.
+ */
+export function runnableHarnessTasks(harness: QueueHarness): HarnessTask[] {
+  return (
+    harness?.taskQueue.filter(
+      (task) =>
+        task.status === 'pending' && !task.reservedBy && !task.hold && !task.waitingOnDependencies
+    ) ?? []
+  )
+}
+
+/**
+ * Queued but not yet runnable: waiting on dependencies rather than on a
+ * person. These need no action, so they are counted apart from the queue
+ * proper and never offered a Start button.
+ */
+export function waitingHarnessTasks(harness: QueueHarness): HarnessTask[] {
+  return (
+    harness?.taskQueue.filter(
+      (task) => task.status === 'pending' && (task.waitingOnDependencies ?? 0) > 0
+    ) ?? []
+  )
+}
+
+/** 0 when this item is next to run, -1 when it is not waiting in the queue. */
+export function queuePosition(item: PlanningWorkItem, runnable: HarnessTask[]): number {
+  return item.linkedHarnessTaskId
+    ? runnable.findIndex((task) => task.id === item.linkedHarnessTaskId)
+    : -1
+}
+
+/**
+ * Dependencies still holding a queued task back. The card says so instead of
+ * showing a queue position, because there is nothing for the reader to do:
+ * the queue releases it once the work ahead lands.
+ */
+export function queueWait(item: PlanningWorkItem, waiting: HarnessTask[]): number {
+  return waiting.find((task) => task.id === item.linkedHarnessTaskId)?.waitingOnDependencies ?? 0
+}
+
+export interface QueueSummary {
+  running: number
+  starting: number
+  queued: number
+  waiting: number
+  review: number
+  sessions: number
+  capacity: { used: number; maximum: number }
+}
+
+/**
+ * At-a-glance execution state for the Planning toolbar.
+ *
+ * `running` counts claimed tasks, not active sessions: a session can be open
+ * without holding a task (an idle or orphaned workspace), and counting those
+ * as "running" made the toolbar disagree with the harness dialog's
+ * "In progress" tile. Sessions are reported separately in the tooltip.
+ */
+export function queueSummary(harness: HarnessProjectState | null | undefined): QueueSummary {
+  return {
+    running: harness?.taskQueue.filter((task) => task.status === 'claimed').length ?? 0,
+    starting:
+      harness?.taskQueue.filter((task) => task.status === 'pending' && task.reservedBy).length ?? 0,
+    queued: runnableHarnessTasks(harness).length,
+    waiting: waitingHarnessTasks(harness).length,
+    review: harness?.reviewSessions.length ?? 0,
+    sessions: harness?.activeSessions.length ?? 0,
+    capacity: harness?.workspaceCapacity ?? { used: 0, maximum: 4 }
+  }
+}

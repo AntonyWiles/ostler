@@ -30,12 +30,12 @@ export function NexusProvider({ children }: { children: ReactNode }) {
 
   const hasLoadedOnce = useRef(false)
 
+  /**
+   * Reads the project list. Only the very first load shows the loading state:
+   * toggling it on a background refresh made the whole project view flash to
+   * a bare "Loading..." screen.
+   */
   const refreshProjects = useCallback(async () => {
-    // Only show the loading state for the very first load. Later calls
-    // (from the poll-driven onProjectStateChange listener) happen silently
-    // in the background - toggling this back to true made the whole
-    // project view flash to a bare "Loading..." screen on every refresh,
-    // even while the project was completely idle.
     if (!hasLoadedOnce.current) setLoading(true)
     try {
       const res = await window.nexusAPI.getProjects()
@@ -48,16 +48,17 @@ export function NexusProvider({ children }: { children: ReactNode }) {
       } else {
         setError(res.error)
       }
-      const statusRes = await window.nexusAPI.getWatcherStatus()
-      if (statusRes.ok) {
-        setWatcherStatus(statusRes.value)
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
     } finally {
       hasLoadedOnce.current = true
       setLoading(false)
     }
+  }, [])
+
+  const refreshWatcherStatus = useCallback(async () => {
+    const statusRes = await window.nexusAPI.getWatcherStatus()
+    if (statusRes.ok) setWatcherStatus(statusRes.value)
   }, [])
 
   const getProjectById = useCallback(
@@ -68,14 +69,19 @@ export function NexusProvider({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => {
-    refreshProjects()
+    void refreshProjects().then(() => refreshWatcherStatus())
 
     const cleanupWatchEvent = window.nexusAPI.onWatchEvent((event) => {
       setRecentEvents((prev) => [event, ...prev].slice(0, 100))
     })
 
-    const cleanupProjectState = window.nexusAPI.onProjectStateChange((_state) => {
-      refreshProjects()
+    // Main pushes 'projects' for every change to the project list or a
+    // project's config, and 'watcher' when the watcher's status moves. Every
+    // other push (a harness poll, say) has nothing for this context, and
+    // re-reading on each of them was most of the app's idle IPC traffic.
+    const cleanupProjectState = window.nexusAPI.onProjectStateChange((update) => {
+      if (update.field === 'projects') void refreshProjects()
+      else if (update.field === 'watcher') void refreshWatcherStatus()
     })
 
     const cleanupNotification = window.nexusAPI.onNotification((notification) => {
@@ -87,7 +93,7 @@ export function NexusProvider({ children }: { children: ReactNode }) {
       cleanupProjectState()
       cleanupNotification()
     }
-  }, [refreshProjects])
+  }, [refreshProjects, refreshWatcherStatus])
 
   return (
     <NexusContext.Provider

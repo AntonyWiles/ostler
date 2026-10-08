@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { StrictMode, type ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import type { NexusAPI, ProjectStateUpdate } from '@shared/nexus-api'
+import {
+  harnessOutpacesBoard,
+  REFRESH_COALESCE_MS,
+  usePlanningRecords
+} from '@renderer/hooks/planning/usePlanningRecords'
+import { installNexusApi } from '../fixtures/nexus-api'
+import { makeHarnessState, makeTask, makeWorkItem } from '../fixtures/planning-records'
+
+/** A fake API whose pushes the test sends, with every planning read counted. */
+function setup() {
+  const listeners = new Set<(update: ProjectStateUpdate) => void>()
+  const reads = {
+    getPlanningGoals: vi.fn(async () => ({ ok: true as const, value: [] })),
+    getPlanningMilestones: vi.fn(async () => ({ ok: true as const, value: [] })),
+    getPlanningWorkItems: vi.fn(async () => ({
+      ok: true as const,
+      value: [makeWorkItem('w1', { linkedHarnessTaskId: 't1' })]
+    })),
+    getPlanningDecisions: vi.fn(async () => ({ ok: true as const, value: [] })),
+    getPlanningWipLimits: vi.fn(async () => ({ ok: true as const, value: {} })),
+    getPlanningBoardPresets: vi.fn(async () => ({ ok: true as const, value: [] })),
+    getPlanningLatestStatusChanges: vi.fn(async () => ({ ok: true as const, value: {} })),
+    listOpenBlockers: vi.fn(async () => ({ ok: true as const, value: [] })),
+    getHarnessState: vi.fn(async () => ({ ok: true as const, value: makeHarnessState() })),
+    listWorkItemsWithChangedSources: vi.fn(async () => ({ ok: true as const, value: [] })),
+    countWorkItemAttachments: vi.fn(async () => ({ ok: true as const, value: {} }))
+  }
+  const api: Partial<NexusAPI> = {
+    ...reads,
+    onProjectStateChange: (callback) => {
+      listeners.add(callback)
+      return () => listeners.delete(callback)
+    }
+  }
+  installNexusApi(api)
+  const push = (update: ProjectStateUpdate) =>
+    act(() => {
+      for (const listener of [...listeners]) listener(update)
+    })
+  return { reads, push, listeners }
+}
+
+async function renderRecords(
+  projectId = 'p1',
+  wrapper?: (props: { children: ReactNode }) => ReactNode
+) {
+  const env = setup()
+  const view = renderHook(() => usePlanningRecords(projectId, () => {}), { wrapper })
+  await waitFor(() => expect(view.result.current.workItems).toHaveLength(1))
+  await waitFor(() => expect(view.result.current.loading).toBe(false))
+  vi.clearAllMocks()
+  return { ...env, view }
+}
+
+/** Long enough for any coalesced reload to have fired and finished. */
+const settle = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, REFRESH_COALESCE_MS * 3)))
+
+describe('usePlanningRecords refresh routing', () => {
+  it('ignores a harness push for another project', async () => {
+    const { reads, push, view } = await renderRecords()
+    const before = view.result.current.harnessState
+    push({ projectId: 'other', field: 'harness', data: makeHarnessState({ projectId: 'other' }) })
+    push({ projectId: 'other', field: 'planning', data: null })
+    await settle()
+    expect(reads.getPlanningWorkItems).not.toHaveBeenCalled()
+    expect(reads.getHarnessState).not.toHaveBeenCalled()
+    expect(view.result.current.harnessState).toBe(before)
+  })
+
+  it('takes a harness push for this project as it is, without reloading', async () => {
+    const { reads, push, view } = await renderRecords()
+    const state = makeHarnessState({
+      taskQueue: [makeTask('t1', { planningWorkItemId: 'w1' })]
+    })
+    push({ projectId: 'p1', field: 'harness', data: state })
+    await settle()
+    expect(view.result.current.harnessState).toBe(state)
+    expect(reads.getPlanningWorkItems).not.toHaveBeenCalled()
+    expect(reads.getHarnessState).not.toHaveBeenCalled()
+  })
+
+  it('reloads work items once for three planning pushes arriving together', async () => {
+    const { reads, push } = await renderRecords()
+    push({ projectId: 'p1', field: 'planning', data: null })
+    push({ projectId: 'p1', field: 'planning', data: null })
+    push({ projectId: 'p1', field: 'taskReview', data: null })
+    await settle()
+    expect(reads.getPlanningWorkItems).toHaveBeenCalledTimes(1)
+    // A planning push says nothing about the harness, so its state is not re-read.
+    expect(reads.getHarnessState).not.toHaveBeenCalled()
+    expect(reads.listWorkItemsWithChangedSources).not.toHaveBeenCalled()
+  })
+
+  it('keeps the loaded records on screen while a reload is in flight', async () => {
+    const { reads, push, view } = await renderRecords()
+    let release: () => void = () => {}
+    reads.getPlanningWorkItems.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, value: [makeWorkItem('w2')] })
+        })
+    )
+    push({ projectId: 'p1', field: 'planning', data: null })
+    await settle()
+    expect(view.result.current.workItems.map((item) => item.id)).toEqual(['w1'])
+    expect(view.result.current.loading).toBe(false)
+    await act(async () => release())
+    await waitFor(() =>
+      expect(view.result.current.workItems.map((item) => item.id)).toEqual(['w2'])
+    )
+  })
+
+  it('reloads only the library markers for a library push', async () => {
+    const { reads, push } = await renderRecords()
+    push({ projectId: 'p1', field: 'library', data: null })
+    push({ projectId: 'p1', field: 'library', data: null })
+    await settle()
+    expect(reads.listWorkItemsWithChangedSources).toHaveBeenCalledTimes(1)
+    expect(reads.countWorkItemAttachments).toHaveBeenCalledTimes(1)
+    expect(reads.getPlanningWorkItems).not.toHaveBeenCalled()
+  })
+
+  it('reloads records when the harness queues work the board has not loaded', async () => {
+    const { reads, push } = await renderRecords()
+    push({
+      projectId: 'p1',
+      field: 'harness',
+      data: makeHarnessState({ taskQueue: [makeTask('t9', { planningWorkItemId: 'w9' })] })
+    })
+    await settle()
+    expect(reads.getPlanningWorkItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('subscribes exactly once under StrictMode and unsubscribes on unmount', async () => {
+    const { listeners, view } = await renderRecords('p1', StrictMode)
+    expect(listeners.size).toBe(1)
+    view.unmount()
+    expect(listeners.size).toBe(0)
+  })
+})
+
+describe('harnessOutpacesBoard', () => {
+  const links = new Map<string, string | null>([
+    ['w1', 't1'],
+    ['w2', null]
+  ])
+  it('is false when every queued item is loaded and linked to its task', () => {
+    const state = makeHarnessState({
+      taskQueue: [
+        makeTask('t1', { planningWorkItemId: 'w1' }),
+        makeTask('t0', { planningWorkItemId: null }),
+        makeTask('t5', { planningWorkItemId: 'w5', status: 'complete' })
+      ]
+    })
+    expect(harnessOutpacesBoard(state, links)).toBe(false)
+  })
+  it('is true for an unloaded item or a link the board has not seen', () => {
+    expect(
+      harnessOutpacesBoard(
+        makeHarnessState({ taskQueue: [makeTask('t9', { planningWorkItemId: 'w9' })] }),
+        links
+      )
+    ).toBe(true)
+    expect(
+      harnessOutpacesBoard(
+        makeHarnessState({
+          taskQueue: [makeTask('t2', { planningWorkItemId: 'w2', status: 'claimed' })]
+        }),
+        links
+      )
+    ).toBe(true)
+  })
+})

@@ -184,6 +184,26 @@ export function reviewSessionsAwaitingDecision(state: StoredHarnessState): Store
   )
 }
 
+/**
+ * Whether a task's work is finished and no longer awaiting a merge decision,
+ * read from stored state. Main's half of a rule the Board holds too: the
+ * renderer calls the same work done when `projectWorkItemStatus` projects it
+ * into the Done column. Both are tested against one table of cases
+ * (tests/unit/planning-rules.test.ts); main alone also knows `sessionId`, so a
+ * session chaining its own work never waits on itself.
+ */
+export function storedTaskWorkComplete(
+  stored: StoredHarnessState,
+  taskId: string,
+  sessionId?: string
+): boolean {
+  const task = stored.tasks.find((candidate) => candidate.id === taskId)
+  if (task?.status !== 'complete') return false
+  // Work this same session did is already in its workspace, merged or not.
+  if (sessionId && task.claimedBy === sessionId) return true
+  return !reviewSessionsAwaitingDecision(stored).some((session) => session.id === task.claimedBy)
+}
+
 export function normalizeRelativePath(relativePath: string): string {
   const normalized = path.normalize(relativePath.trim()).replaceAll('\\', '/')
   if (

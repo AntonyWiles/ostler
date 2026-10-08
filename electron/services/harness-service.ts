@@ -39,7 +39,7 @@ import type {
   HarnessFilePresenceAction,
   HarnessTaskAction
 } from './harness/types'
-import { reviewSessionsAwaitingDecision } from './harness/types'
+import { storedTaskWorkComplete } from './harness/types'
 
 export type {
   HarnessFilePresenceAction,
@@ -86,12 +86,7 @@ export class HarnessService {
    */
   isTaskWorkComplete(project: WatchedProject, taskId: string, sessionId?: string): boolean {
     const stored = this.ctx.loadState(project.id)
-    if (!stored) return false
-    const task = stored.tasks.find((candidate) => candidate.id === taskId)
-    if (task?.status !== 'complete') return false
-    // Work this same session did is already in its workspace, merged or not.
-    if (sessionId && task.claimedBy === sessionId) return true
-    return !reviewSessionsAwaitingDecision(stored).some((session) => session.id === task.claimedBy)
+    return stored ? storedTaskWorkComplete(stored, taskId, sessionId) : false
   }
 
   /**
