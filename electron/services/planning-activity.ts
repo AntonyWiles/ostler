@@ -200,7 +200,10 @@ export class PlanningActivity {
     return {
       kind: actor.kind,
       ...(personId && this.people.get(personId) ? { personId } : {}),
-      ...(typeof actor.draftId === 'string' && actor.draftId ? { draftId: actor.draftId } : {})
+      ...(typeof actor.draftId === 'string' && actor.draftId ? { draftId: actor.draftId } : {}),
+      ...(typeof actor.template === 'string' && actor.template
+        ? { template: actor.template.slice(0, 80) }
+        : {})
     }
   }
 
@@ -228,7 +231,11 @@ export class PlanningActivity {
         to === undefined ? null : JSON.stringify(to),
         actor.kind,
         actor.personId ?? null,
-        actor.draftId ? JSON.stringify({ draftId: actor.draftId }) : null,
+        actor.draftId
+          ? JSON.stringify({ draftId: actor.draftId })
+          : actor.template && field === 'created'
+            ? JSON.stringify({ template: actor.template })
+            : null,
         at
       )
   }
@@ -570,7 +577,7 @@ export class PlanningActivity {
             field: row.field,
             from: parseJson(row.from_value),
             to: parseJson(row.to_value),
-            metadata: parseJson(row.metadata) as { draftId?: string } | null
+            metadata: parseJson(row.metadata) as { draftId?: string; template?: string } | null
           }
         }
       ],

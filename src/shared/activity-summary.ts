@@ -30,7 +30,7 @@ export type ActivityRecord =
       field: PlanningChangeField
       from: unknown
       to: unknown
-      metadata: { draftId?: string } | null
+      metadata: { draftId?: string; template?: string } | null
     }
   | { kind: 'comment'; comment: PlanningComment }
   | { kind: 'agent'; action: AgentActivityAction }
@@ -113,9 +113,11 @@ function changeSummary(
   const { from, to } = record
   switch (record.field) {
     case 'created':
-      return record.metadata?.draftId
-        ? `${who} created the task from a ${BRAND.aiName} suggestion`
-        : `${who} created the task`
+      if (record.metadata?.draftId)
+        return `${who} created the task from a ${BRAND.aiName} suggestion`
+      if (record.metadata?.template)
+        return `${who} created the task from template ${quoted(record.metadata.template)}`
+      return `${who} created the task`
     case 'title':
       return `${who} renamed the task from ${quoted(String(from ?? ''))} to ${quoted(String(to ?? ''))}`
     case 'description':

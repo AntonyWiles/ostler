@@ -468,12 +468,17 @@ export class ConfigStore {
     color?: string
     notes?: string
     tags?: string[]
+    /** Chosen in advance when the project's records are written first (P5.8). */
+    id?: string
+    estimateUnit?: EstimateUnit
   }): WatchedProject {
+    if (details.id !== undefined && this.config.projects.some((p) => p.id === details.id))
+      throw new Error('A project with that id already exists')
     const folder = details.folder === null ? null : this.validateProjectFolder(details.folder)
     const color = details.color || PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
 
     const newProject: WatchedProject = {
-      id: uuidv4(),
+      id: details.id ?? uuidv4(),
       name: details.name,
       path: folder,
       color,
@@ -485,7 +490,7 @@ export class ConfigStore {
       lastActivity: null,
       harnessToken: randomBytes(24).toString('hex'),
       harnessCommitRules: [],
-      estimateUnit: 'points'
+      estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points'
     }
 
     this.config.projects.push(newProject)

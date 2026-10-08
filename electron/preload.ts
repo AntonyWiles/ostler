@@ -25,6 +25,17 @@ const api: NexusAPI = {
   checkNewProjectLocation: (parentPath, folderName) =>
     ipcRenderer.invoke(IPC_CHANNELS.CHECK_NEW_PROJECT_LOCATION, parentPath, folderName),
   createProject: (request) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PROJECT, request),
+  listProjectTemplates: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_PROJECT_TEMPLATES),
+  saveProjectAsTemplate: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_AS_TEMPLATE, projectId, input),
+  renameProjectTemplate: (templateId, name) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RENAME_PROJECT_TEMPLATE, templateId, name),
+  deleteProjectTemplate: (templateId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PROJECT_TEMPLATE, templateId),
+  restoreProjectTemplate: (templateId, pkg) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PROJECT_TEMPLATE, templateId, pkg),
+  exportProjectTemplateFile: (templateId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_PROJECT_TEMPLATE_FILE, templateId),
   linkProjectFolder: (id, path) => ipcRenderer.invoke(IPC_CHANNELS.LINK_PROJECT_FOLDER, id, path),
   unlinkProjectFolder: (id) => ipcRenderer.invoke(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, id),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),

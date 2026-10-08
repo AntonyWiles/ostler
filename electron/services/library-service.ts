@@ -90,6 +90,59 @@ type FileClass =
   | { kind: 'document'; text: 'pdf' | 'utf8' | null; extension: string; mimeType: string }
 
 /**
+ * Creates a brief, guide, note or link through `repository`, inside the
+ * caller's transaction. The one rule for every way such an item is made:
+ * `createItem`, and a project package's Library items (P5.8), which write on
+ * planning's connection so the whole project is one transaction.
+ */
+export function insertLibraryTextItem(
+  repository: LibraryRepository,
+  projectId: string,
+  input: CreateLibraryItemInput
+): LibraryItem {
+  if (!input || !CREATABLE_KINDS.includes(input.kind)) {
+    throw new Error('Only briefs, guides, notes and links can be created directly')
+  }
+  const now = new Date().toISOString()
+  const item: LibraryItem = {
+    id: uuidv4(),
+    projectId,
+    kind: input.kind,
+    title: cleanTitle(input.title),
+    summary: cleanText(input.summary, MAX_SUMMARY_CHARS, 'Summary'),
+    body: cleanText(input.body, MAX_BODY_CHARS, 'Body'),
+    url: input.kind === 'link' ? cleanUrl(input.url) : null,
+    file: null,
+    aiAccess:
+      input.aiAccess === undefined ? DEFAULT_AI_ACCESS[input.kind] : cleanAccess(input.aiAccess),
+    isPrimaryBrief: false,
+    tags: cleanTags(input.tags),
+    revision: 1,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null
+  }
+  repository.insertItem(item)
+  repository.insertRevision(item)
+  if (input.isPrimaryBrief && item.kind === 'brief') {
+    repository.clearPrimaryBrief(projectId)
+    repository.setPrimaryBriefFlag(item.id)
+    item.isPrimaryBrief = true
+  }
+  repository.indexItem({
+    itemId: item.id,
+    projectId: item.projectId,
+    title: item.title,
+    summary: item.summary,
+    body: item.url ? `${item.url}
+${item.body}` : item.body,
+    tags: item.tags,
+    extractedText: ''
+  })
+  return item
+}
+
+/**
  * The Project Library: items, their files, their links to work items, and
  * the one gate (`aiVisibleItem`) and one builder (`buildLibraryAiContext`)
  * that decide what Nexus's own AI sees.
@@ -191,39 +244,9 @@ export class LibraryService {
 
   createItem(projectId: string, input: CreateLibraryItemInput): LibraryItem {
     validateProjectId(projectId, STORAGE_LABEL)
-    if (!input || !CREATABLE_KINDS.includes(input.kind)) {
-      throw new Error('Only briefs, guides, notes and links can be created directly')
-    }
-    const now = new Date().toISOString()
-    const item: LibraryItem = {
-      id: uuidv4(),
-      projectId,
-      kind: input.kind,
-      title: cleanTitle(input.title),
-      summary: cleanText(input.summary, MAX_SUMMARY_CHARS, 'Summary'),
-      body: cleanText(input.body, MAX_BODY_CHARS, 'Body'),
-      url: input.kind === 'link' ? cleanUrl(input.url) : null,
-      file: null,
-      aiAccess:
-        input.aiAccess === undefined ? DEFAULT_AI_ACCESS[input.kind] : cleanAccess(input.aiAccess),
-      isPrimaryBrief: false,
-      tags: cleanTags(input.tags),
-      revision: 1,
-      createdAt: now,
-      updatedAt: now,
-      archivedAt: null
-    }
-    this.db.transaction(() => {
-      this.repository.insertItem(item)
-      this.repository.insertRevision(item)
-      if (input.isPrimaryBrief && item.kind === 'brief') {
-        this.repository.clearPrimaryBrief(projectId)
-        this.repository.setPrimaryBriefFlag(item.id)
-        item.isPrimaryBrief = true
-      }
-      this.index(item, '')
-    })()
-    return item
+    return this.db.transaction(() =>
+      insertLibraryTextItem(this.repository, projectId, input)
+    )()
   }
 
   /** Bumps the revision and stores one when title, summary or body change. */

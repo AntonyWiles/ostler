@@ -1,0 +1,352 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import Database from 'better-sqlite3'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfigStore } from '../../electron/config-store'
+import { PlanningService } from '../../electron/services/planning-service'
+import { PeopleService } from '../../electron/services/people-service'
+import { LibraryService } from '../../electron/services/library-service'
+import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
+import { ProjectPackageService } from '../../electron/services/project-package-service'
+import { projectScopedTables } from '../../electron/services/project-removal-service'
+import {
+  validateProjectPackage,
+  type ProjectPackage
+} from '../../src/shared/project-package'
+import { createMigratedDatabase } from '../helpers/database'
+
+const TODAY = '2026-10-09'
+
+let tempDir: string
+let databasePath: string
+let store: ConfigStore
+let planning: PlanningService
+let people: PeopleService
+let library: LibraryService
+let service: ProjectPackageService
+let registerFails = false
+
+function packageOf(json: Record<string, unknown>): ProjectPackage {
+  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  if (!result.ok) throw new Error(result.error)
+  return result.value
+}
+
+const PARTY = packageOf({
+  project: { name: 'Party', color: '#ec4899', estimateUnit: 'hours' },
+  people: [
+    { ref: 'p1', name: 'Sam Rivera' },
+    { ref: 'p2', name: 'Jo Park', initials: 'JP', color: '#22c55e' }
+  ],
+  labels: [{ name: 'venue', color: '#8b5cf6' }],
+  goals: [{ ref: 'g1', title: 'A good party', outcome: 'Everyone has fun' }],
+  milestones: [
+    { ref: 'm1', goalRef: 'g1', name: 'Venue booked', targetDate: '+14d' },
+    { ref: 'm2', name: 'Party day', targetDate: '+2w', successCriteria: ['Food ready'] }
+  ],
+  tasks: [
+    {
+      ref: 't1',
+      title: 'Book the hall',
+      milestoneRef: 'm1',
+      labels: ['venue'],
+      priority: 'high',
+      assigneeRef: 'p1',
+      dueDate: '+7d',
+      estimate: 2,
+      checklist: [
+        { text: 'Call the hall', checked: true },
+        { text: 'Pay the deposit', checked: false }
+      ]
+    },
+    { ref: 't2', title: 'Send invites', milestoneRef: 'm2', dependsOnRefs: ['t1'], dueDate: '+10d' },
+    { ref: 't3', title: 'Plan the food', assigneeRef: 'p2', startDate: '-3d', dueDate: '+12d' },
+    { ref: 't4', title: 'Buy drinks', parentRef: 't3', status: 'ready' },
+    { ref: 't5', title: 'Buy snacks', parentRef: 't3', dependsOnRefs: ['t4'] },
+    {
+      ref: 't6',
+      title: 'Water the plants',
+      dueDate: '+1d',
+      recurrence: { rule: { every: 'week', interval: 1 }, endsOn: '+8w' }
+    }
+  ],
+  decisions: [
+    { title: 'Venue', decision: 'The village hall', date: '-1d', taskRefs: ['t1'] }
+  ],
+  library: [{ kind: 'note', title: 'Ideas', body: 'Fancy dress?' }]
+})
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-package-'))
+  databasePath = await createMigratedDatabase(tempDir)
+  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
+  people = new PeopleService(databasePath)
+  library = new LibraryService(databasePath, tempDir)
+  people.ensureMe('Me')
+  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  registerFails = false
+  service = new ProjectPackageService({
+    planning,
+    registerProject: async (request, fixed) => {
+      if (registerFails) throw new Error('The disk is full')
+      return scaffold.createProject(request, fixed)
+    },
+    getProject: (projectId) => {
+      const project = store.getProjects().find((entry) => entry.id === projectId)
+      if (!project) throw new Error('Project not found')
+      return project
+    },
+    dataDir: tempDir,
+    appVersion: 'test'
+  })
+})
+
+afterEach(() => {
+  planning.close()
+  people.close()
+  library.close()
+  vi.useRealTimers()
+  fs.rmSync(tempDir, { recursive: true, force: true })
+})
+
+function rowCounts(): Record<string, number> {
+  const db = new Database(databasePath, { readonly: true })
+  try {
+    const counts: Record<string, number> = {}
+    for (const table of projectScopedTables(db)) {
+      counts[table] = (db.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).get() as { n: number }).n
+    }
+    counts.people = (db.prepare('SELECT COUNT(*) AS n FROM people').get() as { n: number }).n
+    return counts
+  } finally {
+    db.close()
+  }
+}
+
+/** A package with what differs on every run taken out: export time, dates. */
+function comparable(pkg: ProjectPackage): unknown {
+  return {
+    ...pkg,
+    exportedAt: null,
+    milestones: pkg.milestones.map((milestone) => ({ ...milestone, targetDate: null })),
+    tasks: pkg.tasks.map((task) => ({
+      ...task,
+      startDate: null,
+      dueDate: null,
+      recurrence: task.recurrence ? { ...task.recurrence, endsOn: null } : null
+    })),
+    decisions: pkg.decisions.map((decision) => ({ ...decision, date: null }))
+  }
+}
+
+describe('createProjectFromPackage', () => {
+  it('creates every record, with refs as new ids and relative dates resolved', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    expect(project).toMatchObject({ name: 'Party', color: '#ec4899', estimateUnit: 'hours' })
+
+    const milestones = planning.listMilestones(project.id)
+    const booked = milestones.find((m) => m.name === 'Venue booked')!
+    expect(booked.targetDate).toBe('2026-10-23')
+    expect(booked.goalId).toBe(planning.listGoals(project.id)[0].id)
+
+    const items = planning.listWorkItems(project.id)
+    const byTitle = (title: string) => items.find((item) => item.title === title)!
+    const hall = byTitle('Book the hall')
+    expect(hall).toMatchObject({
+      milestoneId: booked.id,
+      targetDate: '2026-10-16',
+      priority: 'high',
+      labels: ['venue'],
+      estimate: 2,
+      acceptanceCriteria: ['Call the hall', 'Pay the deposit'],
+      checkedCriteria: ['Call the hall']
+    })
+    expect(byTitle('Send invites').dependencyIds).toEqual([hall.id])
+    const food = byTitle('Plan the food')
+    expect(food.startDate).toBe('2026-10-06')
+    expect(byTitle('Buy drinks')).toMatchObject({ parentWorkItemId: food.id, status: 'ready' })
+    expect(byTitle('Buy snacks').dependencyIds).toEqual([byTitle('Buy drinks').id])
+    const recurrence = planning.getRecurrence(byTitle('Water the plants').id)
+    expect(recurrence).toMatchObject({ rule: { every: 'week', interval: 1 }, endsOn: '2026-12-04' })
+
+    expect(planning.listProjectLabels(project.id)).toEqual([
+      expect.objectContaining({ name: 'venue', color: '#8b5cf6', hasColor: true })
+    ])
+    expect(planning.listDecisions(project.id)[0]).toMatchObject({
+      decision: 'The village hall',
+      date: '2026-10-08',
+      linkedWorkItemIds: [hall.id]
+    })
+    expect(library.listItems(project.id).map((item) => item.title)).toEqual(['Ideas'])
+  })
+
+  it('records each task as created by the human, from the template', async () => {
+    const { project } = await service.createProjectFromTemplate('event-planning', {}, TODAY)
+    const item = planning.listWorkItems(project.id)[0]
+    const entries = planning.listActivity(project.id, item.id).entries
+    const created = entries.find((entry) => entry.summary.includes('created the task'))!
+    expect(created.summary).toBe('Me created the task from template “Event planning”')
+    expect(created.actor.kind).toBe('human')
+  })
+
+  it('matches people by exact name, and creates the ones it cannot match', async () => {
+    const sam = people.create({ name: 'Sam Rivera' })
+    people.create({ name: 'jo park' })
+    const before = people.list().length
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const items = planning.listWorkItems(project.id)
+    expect(items.find((item) => item.title === 'Book the hall')!.assigneeId).toBe(sam.id)
+    const jo = people.list().find((person) => person.name === 'Jo Park')!
+    expect(jo).toMatchObject({ initials: 'JP', color: '#22c55e' })
+    expect(items.find((item) => item.title === 'Plan the food')!.assigneeId).toBe(jo.id)
+    expect(people.list()).toHaveLength(before + 1)
+  })
+
+  it('leaves no rows and no config entry when a record fails part-way', async () => {
+    const before = rowCounts()
+    // The validator allows it; the service refuses a start after the due date
+    // on the third task, after the goal, milestones and two tasks exist.
+    const broken = packageOf({
+      ...PARTY,
+      tasks: PARTY.tasks.map((task) =>
+        task.ref === 't3' ? { ...task, startDate: '+30d' } : task
+      )
+    } as unknown as Record<string, unknown>)
+    await expect(service.createProjectFromPackage(broken, {}, TODAY)).rejects.toThrow(
+      'The start date is after the due date'
+    )
+    expect(rowCounts()).toEqual(before)
+    expect(store.getProjects()).toEqual([])
+  })
+
+  it('removes every record when the config entry cannot be written', async () => {
+    const before = rowCounts()
+    registerFails = true
+    await expect(service.createProjectFromPackage(PARTY, {}, TODAY)).rejects.toThrow(
+      'The disk is full'
+    )
+    expect(rowCounts()).toEqual(before)
+    expect(store.getProjects()).toEqual([])
+  })
+
+  it('takes the name and colour the wizard chose', async () => {
+    const { project } = await service.createProjectFromTemplate(
+      'sample',
+      { name: 'Try it out', color: '#3b82f6' },
+      TODAY
+    )
+    expect(project).toMatchObject({ name: 'Try it out', color: '#3b82f6', path: null })
+    expect(planning.listWorkItems(project.id).map((item) => item.title)).toContain(
+      'Drag me to In progress'
+    )
+  })
+
+  it.each([
+    'blank',
+    'software-project',
+    'website-launch',
+    'marketing-campaign',
+    'event-planning',
+    'content-calendar',
+    'product-launch',
+    'moving-house',
+    'study-plan',
+    'sample'
+  ])('creates a project from the built-in template %s', async (templateId) => {
+    const pkg = service.getTemplatePackage(templateId)
+    const { project } = await service.createProjectFromTemplate(templateId, {}, TODAY)
+    expect(planning.listWorkItems(project.id)).toHaveLength(pkg.tasks.length)
+    expect(planning.listMilestones(project.id)).toHaveLength(pkg.milestones.length)
+    const recurring = pkg.tasks.filter((task) => task.recurrence).length
+    expect(planning.listWorkItems(project.id).filter((item) => item.recurring)).toHaveLength(
+      recurring
+    )
+  })
+})
+
+describe('exportProjectAsPackage', () => {
+  it('round trips: export, create, export again gives an equal package apart from ids and dates', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const first = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    vi.setSystemTime(new Date(2026, 9, 20, 10, 0))
+    const { project: copy } = await service.createProjectFromPackage(first, {}, '2026-10-20')
+    const second = service.exportProjectAsPackage(copy.id, { kind: 'export', relativeDates: false })
+    expect(comparable(second)).toEqual(comparable(first))
+    expect(first.tasks.find((task) => task.title === 'Book the hall')!.checklist).toEqual([
+      { text: 'Call the hall', checked: true },
+      { text: 'Pay the deposit', checked: false }
+    ])
+  })
+
+  it('makes a template: relative dates, no completed state, no comments', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    planning.updateWorkItem(hall.id, { status: 'done' }, planning.humanActor())
+    planning.addComment(hall.id, 'Booked!', planning.humanActor())
+
+    const template = service.exportProjectAsPackage(project.id, {
+      kind: 'template',
+      relativeDates: true
+    })
+    const exported = template.tasks.find((task) => task.title === 'Book the hall')!
+    expect(exported.status).toBe('backlog')
+    expect(exported.checklist.every((entry) => !entry.checked)).toBe(true)
+    expect(exported.dueDate).toBe('+7d')
+    expect(template.comments).toEqual([])
+    expect(template.milestones[0].targetDate).toBe('+14d')
+  })
+
+  it('leaves out what is not included', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const pkg = service.exportProjectAsPackage(project.id, {
+      kind: 'template',
+      relativeDates: true,
+      include: { people: false, decisions: false, library: false, milestones: false }
+    })
+    expect(pkg.people).toEqual([])
+    expect(pkg.decisions).toEqual([])
+    expect(pkg.library).toEqual([])
+    expect(pkg.milestones).toEqual([])
+    expect(pkg.tasks.every((task) => task.assigneeRef === null && task.milestoneRef === null)).toBe(
+      true
+    )
+    expect(validateProjectPackage(pkg).ok).toBe(true)
+  })
+})
+
+describe('saved templates', () => {
+  it('saves a project as a template, and a new project can start from it', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const saved = service.saveProjectAsTemplate(project.id, {
+      name: 'Our party',
+      description: 'How we plan parties'
+    })
+    expect(saved).toMatchObject({ source: 'saved', name: 'Our party', taskCount: 6 })
+    expect(fs.existsSync(path.join(tempDir, 'templates', `${saved.id}.json`))).toBe(true)
+    expect(service.listTemplates().map((entry) => entry.name)).toContain('Our party')
+
+    const { project: reused } = await service.createProjectFromTemplate(saved.id, {}, TODAY)
+    expect(reused.name).toBe('Our party')
+    expect(planning.listWorkItems(reused.id)).toHaveLength(6)
+  })
+
+  it('renames, deletes and restores a saved template', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Our party' })
+    expect(service.renameTemplate(saved.id, 'Parties').name).toBe('Parties')
+    const removed = service.deleteTemplate(saved.id)
+    expect(service.listTemplates().some((entry) => entry.id === saved.id)).toBe(false)
+    service.restoreTemplate(saved.id, removed)
+    expect(service.listTemplates().find((entry) => entry.id === saved.id)?.name).toBe('Parties')
+  })
+
+  it('refuses to change a built-in template', () => {
+    expect(() => service.renameTemplate('sample', 'Mine')).toThrow('Template not found')
+    expect(() => service.deleteTemplate('event-planning')).toThrow('Template not found')
+  })
+})

@@ -37,6 +37,7 @@ import type { PlanningService } from './planning-service'
 import type { PeopleService } from './people-service'
 import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
+import type { ProjectPackageService } from './project-package-service'
 import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
@@ -645,6 +646,47 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/templates',
+    description:
+      'List the project templates: the built-in ones (source "built-in", the sample project among them with id "sample") and the ones saved from projects (source "saved"), each with its description, icon, milestone and task counts and its first few tasks. Templates are shared by every project.',
+    response:
+      '{ ok: true, value: Array<{ id, source, name, description, icon, milestoneCount, taskCount, firstTasks }> }'
+  },
+  {
+    method: 'POST',
+    path: '/templates',
+    description:
+      'Save this project as a template, like "Save as template…" in the app. Comments, activity, agent links and completed state are never saved: Done tasks go back to the backlog and ticks are cleared. include chooses what travels (each defaults to true): tasks, milestones (with goals), labels, people (assignees, matched by name when used), decisions, library (briefs, guides, notes and links). relativeDates (default true) turns dates into offsets from today, so the plan starts on the day the template is used.',
+    request:
+      'JSON body: { name: string (up to 80 characters), description?: string (up to 200), include?: { tasks?, milestones?, labels?, people?, decisions?, library? }, relativeDates?: boolean }',
+    response: '{ ok: true, value: ProjectTemplateSummary }',
+    exampleBody: { name: 'Quarterly launch', description: 'Our usual launch plan' }
+  },
+  {
+    method: 'PATCH',
+    path: '/templates/:templateId',
+    description: 'Rename a saved template. Built-in templates cannot be changed.',
+    request: 'JSON body: { name: string }',
+    response: '{ ok: true, value: ProjectTemplateSummary }',
+    exampleBody: { name: 'Launch plan' }
+  },
+  {
+    method: 'DELETE',
+    path: '/templates/:templateId',
+    description: 'Delete a saved template. Projects made from it are not changed.',
+    response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'POST',
+    path: '/templates/:templateId/create-project',
+    description:
+      'Create a new project from a template, with no folder, as the New project wizard does: its milestones, tasks (with subtasks, checklists, dependencies and repeats), labels, decisions and Library notes, dates counted from today. Every task’s activity says "created the task from template". Nothing is left behind if it fails. The new project has its own automation token, set in the app.',
+    request: 'JSON body: { name?: string (defaults to the template’s), color?: "#rrggbb" }',
+    response: '{ ok: true, value: { id, name } }',
+    exampleBody: { name: 'Summer party' }
+  },
+  {
+    method: 'GET',
     path: '/people',
     description:
       'List the people work can be assigned to. People are shared by every project; isMe marks the person Nexus treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true.',
@@ -890,6 +932,11 @@ export class AutomationHttpServer {
       service: PeopleService
       /** Pushes ON_PROJECT_STATE_CHANGE with field 'people'. */
       notify(): void
+    },
+    private readonly templates?: {
+      service: ProjectPackageService
+      /** Starts watching a project created from a template, as the wizard does. */
+      projectCreated(project: WatchedProject): void
     }
   ) {}
 
@@ -990,6 +1037,9 @@ export class AutomationHttpServer {
       }
       if (resource === 'people') {
         return await this.handlePeople(req, res, project, parts, body)
+      }
+      if (resource === 'templates') {
+        return await this.handleTemplates(req, res, project, parts, body)
       }
       if (req.method === 'GET' && resource === 'status' && !id && !action) {
         return respondJson(res, 200, { ok: true, value: await this.getStatus(project) })
@@ -1598,6 +1648,64 @@ export class AutomationHttpServer {
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} saved view`)
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Templates (P5.8): shared by every project, like people, so any project's
+   * token may list and change them. Saving reads this project; creating from
+   * a template makes a new project, exactly as the wizard does.
+   */
+  private async handleTemplates(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): Promise<void> {
+    if (!this.templates) throw new Error('Templates API unavailable')
+    const templates = this.templates.service
+    const [, , , id, action] = parts
+    const done = (value: unknown, summary: string) => {
+      this.recordMutation(project, `/${parts.slice(2).join('/')}`, `automation-api ${summary}`)
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'GET' && !id) {
+      return respondJson(res, 200, { ok: true, value: templates.listTemplates() })
+    }
+    if (req.method === 'POST' && !id) {
+      const include = body.include
+      return done(
+        templates.saveProjectAsTemplate(project.id, {
+          name: body.name as string,
+          description: body.description as string | undefined,
+          include:
+            include && typeof include === 'object' && !Array.isArray(include)
+              ? (include as Record<string, boolean>)
+              : undefined,
+          relativeDates: body.relativeDates !== false
+        }),
+        'save template'
+      )
+    }
+    if (req.method === 'PATCH' && id && !action) {
+      return done(templates.renameTemplate(id, body.name as string), 'rename template')
+    }
+    if (req.method === 'DELETE' && id && !action) {
+      templates.deleteTemplate(id)
+      return done({ id, deleted: true }, 'delete template')
+    }
+    if (req.method === 'POST' && id && action === 'create-project') {
+      const result = await templates.createProjectFromTemplate(id, {
+        name: typeof body.name === 'string' ? body.name : undefined,
+        color: typeof body.color === 'string' ? body.color : undefined
+      })
+      this.templates.projectCreated(result.project)
+      return done(
+        { id: result.project.id, name: result.project.name },
+        'create project from template'
+      )
+    }
+    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
   }
 
   /**

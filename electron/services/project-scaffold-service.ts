@@ -2,6 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import type {
+  EstimateUnit,
   NewProjectDefaults,
   NewProjectGitignoreTemplate,
   NewProjectLocationCheck,
@@ -196,7 +197,11 @@ export class ProjectScaffoldService {
     return { projectPath, problem: null }
   }
 
-  async createProject(request: NewProjectRequest): Promise<NewProjectResult<WatchedProject>> {
+  /** `fixed` is set when the project's records were written first (P5.8). */
+  async createProject(
+    request: NewProjectRequest,
+    fixed: { id?: string; estimateUnit?: EstimateUnit } = {}
+  ): Promise<NewProjectResult<WatchedProject>> {
     const name = (request?.name ?? '').trim()
     if (!name) throw new Error('A project name is required.')
     if (name.length > MAX_NAME_LENGTH) {
@@ -206,7 +211,8 @@ export class ProjectScaffoldService {
       name,
       color: /^#[0-9a-f]{6}$/i.test(request.color ?? '') ? request.color : undefined,
       notes: typeof request.notes === 'string' ? request.notes.trim() : '',
-      tags: normalizeTags(request.tags)
+      tags: normalizeTags(request.tags),
+      ...fixed
     }
     const folder = request.folder ?? null
     const empty = { createdFiles: [], gitInitialized: false, committed: false, warnings: [] }
@@ -227,7 +233,14 @@ export class ProjectScaffoldService {
   }
 
   private async createInNewFolder(
-    details: { name: string; color?: string; notes: string; tags: string[] },
+    details: {
+      name: string
+      color?: string
+      notes: string
+      tags: string[]
+      id?: string
+      estimateUnit?: EstimateUnit
+    },
     request: NewProjectScaffold
   ): Promise<NewProjectResult<WatchedProject>> {
     const { name } = details

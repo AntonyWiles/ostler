@@ -16,6 +16,8 @@ import type {
 } from './common-types'
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
+import type { ProjectTemplateSummary, SaveProjectTemplateInput } from './template-types'
+import type { ProjectPackage } from '../project-package'
 import type { InitialAppearance } from './appearance-types'
 import type {
   CreateLibraryItemInput,
@@ -154,6 +156,12 @@ export const IPC_CHANNELS = {
   GET_NEW_PROJECT_DEFAULTS: 'nexus:get-new-project-defaults',
   CHECK_NEW_PROJECT_LOCATION: 'nexus:check-new-project-location',
   CREATE_PROJECT: 'nexus:create-project',
+  LIST_PROJECT_TEMPLATES: 'nexus:list-project-templates',
+  SAVE_PROJECT_AS_TEMPLATE: 'nexus:save-project-as-template',
+  RENAME_PROJECT_TEMPLATE: 'nexus:rename-project-template',
+  DELETE_PROJECT_TEMPLATE: 'nexus:delete-project-template',
+  RESTORE_PROJECT_TEMPLATE: 'nexus:restore-project-template',
+  EXPORT_PROJECT_TEMPLATE_FILE: 'nexus:export-project-template-file',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
   UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
   REMOVE_PROJECT: 'nexus:remove-project',
@@ -449,6 +457,23 @@ export interface NexusAPI {
    * (which it creates and may scaffold and `git init`) (D4).
    */
   createProject(request: NewProjectRequest): Promise<Result<NewProjectResult>>
+  // --- Templates (P5.8) ---
+  /** Built-in templates (the sample project among them), then saved ones. */
+  listProjectTemplates(): Promise<Result<ProjectTemplateSummary[]>>
+  /** "Save as template…": saved to `<dataDir>/templates/`. */
+  saveProjectAsTemplate(
+    projectId: string,
+    input: SaveProjectTemplateInput
+  ): Promise<Result<ProjectTemplateSummary>>
+  renameProjectTemplate(templateId: string, name: string): Promise<Result<ProjectTemplateSummary>>
+  /** Deletes a saved template; the package it returns is what Undo restores. */
+  deleteProjectTemplate(templateId: string): Promise<Result<ProjectPackage>>
+  restoreProjectTemplate(
+    templateId: string,
+    pkg: ProjectPackage
+  ): Promise<Result<ProjectTemplateSummary>>
+  /** Saves the template's package file where the person chooses; null when cancelled. */
+  exportProjectTemplateFile(templateId: string): Promise<Result<string | null>>
   /** Links a folder to a project without one; refused if agent history came from another folder. */
   linkProjectFolder(id: string, path: string): Promise<Result<RendererProject>>
   /** Unlinks the project's folder; refused while agent work is queued, open or in review. */
