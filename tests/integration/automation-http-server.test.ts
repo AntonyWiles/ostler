@@ -9,6 +9,7 @@ import { HarnessService } from '../../electron/services/harness-service'
 import { PlanningService } from '../../electron/services/planning-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 const PORT = 18935
 
@@ -35,7 +36,10 @@ describe('automation-http-server.ts planning routes', () => {
       automationToken: 'automation-token'
     }
     fs.mkdirSync(project.path, { recursive: true })
-    planning = new PlanningService(path.join(root, 'nexus.db'), () => [project.id, 'other-project'])
+    planning = new PlanningService(await createMigratedDatabase(root), () => [
+      project.id,
+      'other-project'
+    ])
     server = new AutomationHttpServer(
       () => [project],
       path.join(root, 'runtime'),
@@ -403,9 +407,11 @@ describe('automation-http-server.ts task queue routes', () => {
       automationToken: 'automation-token'
     }
     fs.mkdirSync(project.path, { recursive: true })
-    database = new EventDatabase(path.join(root, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(root))
     harness = new HarnessService(path.join(root, 'harness'), database)
-    planning = new PlanningService(path.join(root, 'planning.db'), () => [project.id])
+    planning = new PlanningService(await createMigratedDatabase(root, 'planning.db'), () => [
+      project.id
+    ])
     server = new AutomationHttpServer(
       () => [project],
       path.join(root, 'runtime'),

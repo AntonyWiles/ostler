@@ -4,7 +4,7 @@ import { formatBytes } from '../../utils/format'
 
 type SaveConfig = (updates: NexusConfigUpdate) => Promise<void>
 
-interface ConfigPanelProps {
+export interface ConfigPanelProps {
   config: NexusConfig
   saveConfig: SaveConfig
 }
@@ -16,7 +16,7 @@ interface ToggleSettingProps {
   onChange(checked: boolean): void
 }
 
-function ToggleSetting({ label, checked, disabled, onChange }: ToggleSettingProps) {
+export function ToggleSetting({ label, checked, disabled, onChange }: ToggleSettingProps) {
   return (
     <div className="nexus-settings-form-group nexus-settings-switch-group">
       <label>{label}</label>

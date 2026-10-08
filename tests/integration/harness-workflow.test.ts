@@ -5,13 +5,14 @@ import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 describe('Nexus harness workflow', () => {
   let root: string
   let project: WatchedProject
   let database: EventDatabase
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-workflow-'))
     const projectPath = path.join(root, 'project')
     fs.mkdirSync(path.join(projectPath, 'src'), { recursive: true })
@@ -29,7 +30,7 @@ describe('Nexus harness workflow', () => {
       lastActivity: null,
       harnessToken: 'workflow-token'
     }
-    database = new EventDatabase(path.join(root, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(root))
   })
 
   afterEach(() => {

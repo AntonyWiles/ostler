@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
+import { createMigratedDatabase } from '../helpers/database'
 
 describe('PlanningService', () => {
   let tempDir: string
@@ -10,9 +11,9 @@ describe('PlanningService', () => {
   let service: PlanningService
   const projectIds = ['project-one', 'project-two']
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-planning-'))
-    databasePath = path.join(tempDir, 'nexus.db')
+    databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => projectIds)
   })
 

@@ -14,6 +14,7 @@ import type {
   Result
 } from './common-types'
 import type { NexusConfig, NexusConfigUpdate, NexusNotification } from './config-types'
+import type { BackupEntry } from './backup-types'
 import type {
   CreateLibraryItemInput,
   ImportLibraryFileInput,
@@ -299,6 +300,13 @@ export const IPC_CHANNELS = {
   COPY_TEXT: 'nexus:copy-text',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
   PRUNE_DATABASE: 'nexus:prune-database',
+
+  // Backups
+  LIST_BACKUPS: 'nexus:list-backups',
+  CREATE_BACKUP: 'nexus:create-backup',
+  RESTORE_BACKUP: 'nexus:restore-backup',
+  DELETE_BACKUP: 'nexus:delete-backup',
+  OPEN_BACKUPS_FOLDER: 'nexus:open-backups-folder',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'nexus:code-list-directory',
@@ -835,6 +843,16 @@ export interface NexusAPI {
   copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>
   pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>
+
+  // --- Backups ---
+  /** Every backup in the data folder, newest first. */
+  listBackups(): Promise<Result<BackupEntry[]>>
+  /** Backs up now (a `manual` backup, never deleted automatically). */
+  createBackup(): Promise<Result<BackupEntry>>
+  /** Saves the current data as a backup, then restarts Nexus and restores `backupId`. */
+  restoreBackup(backupId: string): Promise<Result<void>>
+  deleteBackup(backupId: string): Promise<Result<void>>
+  openBackupsFolder(): Promise<Result<void>>
 
   // --- Code workspace ---
   listCodeDirectory(

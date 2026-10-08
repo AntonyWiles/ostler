@@ -1,0 +1,323 @@
+import Database from 'better-sqlite3'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  DatabaseTooNewError,
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase,
+  type Migration
+} from '../../electron/services/database/migrations'
+
+const EXPECTED_TABLES = [
+  'ai_conversations',
+  'git_events',
+  'harness_events',
+  'library_item_revisions',
+  'library_items',
+  'library_search',
+  'library_work_item_attachments',
+  'library_work_item_sources',
+  'planning_blockers',
+  'planning_board_presets',
+  'planning_decisions',
+  'planning_dependencies',
+  'planning_goals',
+  'planning_milestones',
+  'planning_status_history',
+  'planning_wip_limits',
+  'planning_work_items',
+  'session_transcripts',
+  'watch_events'
+]
+
+const DROPPED_TABLES = ['projects', 'project_knowledge', 'agent_conversations']
+
+function userTables(dbPath: string): string[] {
+  const db = new Database(dbPath, { readonly: true })
+  try {
+    return (
+      db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )
+        .all() as { name: string }[]
+    )
+      .map(({ name }) => name)
+      .filter((name) => !name.startsWith('library_search_'))
+  } finally {
+    db.close()
+  }
+}
+
+function schemaDump(dbPath: string): string {
+  const db = new Database(dbPath, { readonly: true })
+  try {
+    return JSON.stringify(
+      db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all()
+    )
+  } finally {
+    db.close()
+  }
+}
+
+function userVersion(dbPath: string): number {
+  const db = new Database(dbPath, { readonly: true })
+  try {
+    return db.pragma('user_version', { simple: true }) as number
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * A database as an early build left it: no runner, `user_version` 0, the
+ * unused tables present, `git_events` without `body` (and with a duplicate),
+ * and `planning_work_items` missing every column added after its first release.
+ */
+function writePreRunnerDatabase(dbPath: string): void {
+  const db = new Database(dbPath)
+  db.pragma('journal_mode = WAL')
+  db.exec(`
+    CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE,
+      color TEXT, enabled INTEGER DEFAULT 1, notes TEXT DEFAULT '', tags TEXT DEFAULT '[]',
+      added_at INTEGER NOT NULL, last_activity INTEGER);
+    CREATE TABLE project_knowledge (id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+      relative_path TEXT NOT NULL, extension TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL, modified_at INTEGER NOT NULL, indexed_at INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'needs-review', feedback TEXT NOT NULL DEFAULT '',
+      UNIQUE(project_id, relative_path));
+    CREATE TABLE agent_conversations (id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+      source_path TEXT NOT NULL, source_file TEXT NOT NULL, provider TEXT NOT NULL, title TEXT NOT NULL,
+      content TEXT NOT NULL, message_count INTEGER NOT NULL, modified_at INTEGER NOT NULL,
+      imported_at INTEGER NOT NULL, UNIQUE(project_id, source_file));
+    CREATE TABLE watch_events (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, timestamp INTEGER NOT NULL,
+      type TEXT NOT NULL, relative_path TEXT NOT NULL, extension TEXT DEFAULT '', size_bytes INTEGER,
+      category TEXT NOT NULL);
+    CREATE TABLE git_events (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, timestamp INTEGER NOT NULL,
+      hash TEXT NOT NULL, abbreviated_hash TEXT DEFAULT '', author TEXT DEFAULT '', message TEXT DEFAULT '',
+      date TEXT DEFAULT '', files_changed INTEGER DEFAULT 0, insertions INTEGER DEFAULT 0,
+      deletions INTEGER DEFAULT 0, branch TEXT DEFAULT '');
+    CREATE TABLE planning_goals (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, title TEXT NOT NULL,
+      outcome TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL);
+    CREATE TABLE planning_work_items (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, milestone_id TEXT,
+      title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, priority TEXT NOT NULL,
+      labels TEXT NOT NULL DEFAULT '[]', acceptance_criteria TEXT NOT NULL DEFAULT '[]', target_date TEXT,
+      origin TEXT NOT NULL, linked_harness_task_id TEXT, created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL);
+  `)
+  db.prepare(
+    "INSERT INTO projects VALUES ('p1', 'Old', 'C:/old', NULL, 1, '', '[]', 1, NULL)"
+  ).run()
+  db.prepare(
+    "INSERT INTO watch_events VALUES ('w1', 'p1', 10, 'add', 'a.ts', '.ts', 3, 'source')"
+  ).run()
+  const insertGit = db.prepare(
+    "INSERT INTO git_events (id, project_id, timestamp, hash, message) VALUES (?, 'p1', ?, ?, ?)"
+  )
+  insertGit.run('g1', 1, 'abc', 'first sighting')
+  insertGit.run('g2', 2, 'abc', 'second sighting')
+  insertGit.run('g3', 3, 'def', 'other commit')
+  db.prepare("INSERT INTO planning_goals VALUES ('goal1', 'p1', 'Ship', '', 'active', 1, 1)").run()
+  db.prepare(
+    `INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at)
+     VALUES ('item1', 'p1', 'Write it', 'ready', 'high', 'human', 1, 2)`
+  ).run()
+  db.close()
+}
+
+describe('migrateNexusDatabase', () => {
+  let tempDir: string
+  let dbPath: string
+  let backupDir: string
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-migrations-'))
+    dbPath = path.join(tempDir, 'nexus.db')
+    backupDir = path.join(tempDir, 'backups')
+  })
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  const migrate = (migrations?: readonly Migration[]) =>
+    migrateNexusDatabase(dbPath, { backupDir, appVersion: '9.9.9' }, migrations)
+
+  it('brings a brand-new file to the latest version with the expected tables, without a backup', async () => {
+    const result = await migrate()
+
+    expect(result).toEqual({ from: 0, to: LATEST_SCHEMA_VERSION, backupPath: null })
+    expect(userVersion(dbPath)).toBe(LATEST_SCHEMA_VERSION)
+    expect(userTables(dbPath)).toEqual(EXPECTED_TABLES)
+    expect(fs.existsSync(backupDir)).toBe(false)
+  })
+
+  it('upgrades a pre-runner file without losing rows, and backs it up first', async () => {
+    writePreRunnerDatabase(dbPath)
+
+    const result = await migrate()
+
+    expect(result.from).toBe(0)
+    expect(result.to).toBe(LATEST_SCHEMA_VERSION)
+    expect(userTables(dbPath)).toEqual(EXPECTED_TABLES)
+    const db = new Database(dbPath, { readonly: true })
+    try {
+      expect(db.prepare('SELECT id, relative_path FROM watch_events').all()).toEqual([
+        { id: 'w1', relative_path: 'a.ts' }
+      ])
+      // Duplicate observations collapse to the newest, as the services always did.
+      expect(db.prepare('SELECT id, body FROM git_events ORDER BY id').all()).toEqual([
+        { id: 'g2', body: '' },
+        { id: 'g3', body: '' }
+      ])
+      expect(db.prepare('SELECT title FROM planning_goals').all()).toEqual([{ title: 'Ship' }])
+      expect(
+        db
+          .prepare(
+            'SELECT id, title, auto_queue, verification_status, parent_work_item_id, deleted_at FROM planning_work_items'
+          )
+          .all()
+      ).toEqual([
+        {
+          id: 'item1',
+          title: 'Write it',
+          auto_queue: 0,
+          verification_status: 'unverified',
+          parent_work_item_id: null,
+          deleted_at: null
+        }
+      ])
+    } finally {
+      db.close()
+    }
+
+    // The backup is the file as it was: version 0, unused tables and all.
+    expect(result.backupPath).not.toBeNull()
+    const backupPath = result.backupPath!
+    expect(path.dirname(path.dirname(backupPath))).toBe(backupDir)
+    expect(path.basename(path.dirname(backupPath))).toMatch(
+      new RegExp(`^pre-migration-v0-v${LATEST_SCHEMA_VERSION}-\\d{8}-\\d{6}-\\d{3}$`)
+    )
+    expect(userVersion(backupPath)).toBe(0)
+    expect(userTables(backupPath)).toContain('projects')
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(path.dirname(backupPath), 'manifest.json'), 'utf-8')
+    )
+    expect(manifest).toMatchObject({
+      reason: 'pre-migration',
+      schemaVersion: 0,
+      appVersion: '9.9.9'
+    })
+  })
+
+  it('drops only the unused tables', async () => {
+    writePreRunnerDatabase(dbPath)
+    await migrate()
+    const tables = userTables(dbPath)
+    for (const dropped of DROPPED_TABLES) expect(tables).not.toContain(dropped)
+  })
+
+  it('changes nothing when run a second time', async () => {
+    writePreRunnerDatabase(dbPath)
+    await migrate()
+    const before = schemaDump(dbPath)
+    const backupsBefore = fs.readdirSync(backupDir)
+
+    const again = await migrate()
+
+    expect(again).toEqual({
+      from: LATEST_SCHEMA_VERSION,
+      to: LATEST_SCHEMA_VERSION,
+      backupPath: null
+    })
+    expect(schemaDump(dbPath)).toBe(before)
+    expect(fs.readdirSync(backupDir)).toEqual(backupsBefore)
+  })
+
+  it('gives an old file and a new file the same schema', async () => {
+    writePreRunnerDatabase(dbPath)
+    await migrate()
+    const freshPath = path.join(tempDir, 'fresh.db')
+    await migrateNexusDatabase(freshPath, { backupDir, appVersion: 'test' })
+
+    // Columns added by ALTER TABLE sit in a different place in the stored SQL,
+    // so compare the shape rather than the text.
+    const shape = (file: string) => {
+      const db = new Database(file, { readonly: true })
+      try {
+        return userTables(file).map((table) => ({
+          table,
+          columns: (db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[])
+            .map(({ name }) => name)
+            .sort(),
+          indexes: (db.prepare(`PRAGMA index_list("${table}")`).all() as { name: string }[])
+            .map(({ name }) => name)
+            .sort()
+        }))
+      } finally {
+        db.close()
+      }
+    }
+    expect(shape(dbPath)).toEqual(shape(freshPath))
+  })
+
+  it('refuses a file written by a newer build and leaves it untouched', async () => {
+    const db = new Database(dbPath)
+    db.exec('CREATE TABLE future (id TEXT)')
+    db.pragma(`user_version = ${LATEST_SCHEMA_VERSION + 1}`)
+    db.close()
+    const bytes = fs.readFileSync(dbPath)
+    const filesBefore = fs.readdirSync(tempDir)
+
+    await expect(migrate()).rejects.toBeInstanceOf(DatabaseTooNewError)
+
+    expect(fs.readFileSync(dbPath).equals(bytes)).toBe(true)
+    expect(fs.readdirSync(tempDir)).toEqual(filesBefore)
+    expect(userVersion(dbPath)).toBe(LATEST_SCHEMA_VERSION + 1)
+  })
+
+  it('rolls back a migration that throws, leaving version and data unchanged', async () => {
+    await migrate()
+    const db = new Database(dbPath)
+    db.prepare(
+      "INSERT INTO planning_goals (id, project_id, title, status, created_at, updated_at) VALUES ('g', 'p', 'Keep me', 'active', 1, 1)"
+    ).run()
+    db.close()
+
+    const broken: Migration = {
+      version: LATEST_SCHEMA_VERSION + 1,
+      name: 'broken',
+      up(target) {
+        target.exec("UPDATE planning_goals SET title = 'Changed'")
+        target.exec('CREATE TABLE half_done (id TEXT)')
+        throw new Error('migration failed part-way')
+      }
+    }
+
+    await expect(migrate([...MIGRATIONS, broken])).rejects.toThrow('migration failed part-way')
+
+    expect(userVersion(dbPath)).toBe(LATEST_SCHEMA_VERSION)
+    expect(userTables(dbPath)).not.toContain('half_done')
+    const check = new Database(dbPath, { readonly: true })
+    try {
+      expect(check.prepare('SELECT title FROM planning_goals').get()).toEqual({ title: 'Keep me' })
+    } finally {
+      check.close()
+    }
+  })
+
+  it('does not migrate when the backup cannot be written', async () => {
+    writePreRunnerDatabase(dbPath)
+    // A file where the backup folder should be makes the backup fail.
+    fs.writeFileSync(backupDir, 'not a folder')
+
+    await expect(migrate()).rejects.toThrow(/Could not back up/)
+
+    expect(userVersion(dbPath)).toBe(0)
+    expect(userTables(dbPath)).toContain('projects')
+  })
+})

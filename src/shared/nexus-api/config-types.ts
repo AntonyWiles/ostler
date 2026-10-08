@@ -1,10 +1,13 @@
 import type { AIProvider, AIVisionSetting } from './ai-types'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { WatchedProject } from './project-types'
+import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
 export interface NexusConfig {
+  /** Which config migrations (`CONFIG_MIGRATIONS` in config-store.ts) this file has had. */
+  configVersion: number
   projects: WatchedProject[]
   ai: {
     provider: AIProvider
@@ -61,6 +64,8 @@ export interface NexusConfig {
     maxToolCallsPerMinute: number
   }
   automationApi: { enabled: boolean; port: number }
+  /** Automatic backups of the data folder (backup-service.ts). */
+  backups: BackupSettings
 }
 
 /** Partial nested configuration update used by the settings UI. */
@@ -73,6 +78,7 @@ export type NexusConfigUpdate = {
   git?: Partial<NexusConfig['git']>
   harness?: Partial<NexusConfig['harness']>
   automationApi?: Partial<NexusConfig['automationApi']>
+  backups?: Partial<NexusConfig['backups']>
 }
 
 // ─── Notification Types ─────────────────────────────────────────────────────
@@ -92,6 +98,9 @@ export interface NexusNotification {
 // ─── Default Configuration ──────────────────────────────────────────────────
 
 export const DEFAULT_CONFIG: NexusConfig = {
+  // Stamped by the config migrations on load; never edit defaults here alone
+  // when existing users must keep their behaviour (see data-model.md).
+  configVersion: 0,
   projects: [],
   ai: {
     provider: 'openai',
@@ -154,5 +163,6 @@ export const DEFAULT_CONFIG: NexusConfig = {
     port: 8934,
     maxToolCallsPerMinute: 50
   },
-  automationApi: { enabled: true, port: 8935 }
+  automationApi: { enabled: true, port: 8935 },
+  backups: { ...DEFAULT_BACKUP_SETTINGS }
 }

@@ -8,6 +8,7 @@ import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
+import { createMigratedDatabase } from '../helpers/database'
 
 const PORT = 18934
 
@@ -35,7 +36,7 @@ describe('harness-http-server.ts', () => {
       lastActivity: null,
       harnessToken: 'agent-secret-token'
     }
-    database = new EventDatabase(path.join(root, 'nexus.db'))
+    database = new EventDatabase(await createMigratedDatabase(root))
     harnessService = new HarnessService(path.join(root, 'data'), database)
     server = new HarnessHttpServer(
       () => [project],
@@ -376,7 +377,10 @@ describe('harness-http-server.ts', () => {
     let planningService: PlanningService
 
     beforeEach(async () => {
-      planningService = new PlanningService(path.join(root, 'planning.db'), () => [project.id])
+      planningService = new PlanningService(
+        await createMigratedDatabase(root, 'planning.db'),
+        () => [project.id]
+      )
       server.stop()
       server = new HarnessHttpServer(
         () => [project],
