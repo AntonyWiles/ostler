@@ -18,6 +18,12 @@
   width: calc(var(--space-1200) + var(--space-200));
 }
 
+/* When the window is short or zoomed, the sidebar scrolls; its parts keep
+   their height instead of being squeezed over each other (P9.2). */
+.nexus-sidebar > * {
+  flex-shrink: 0;
+}
+
 .nexus-sidebar-header {
   display: flex;
   align-items: center;

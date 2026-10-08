@@ -109,6 +109,13 @@ time {
    in the system highlight colour (P9.2). Components may draw their own
    border as well; this is the floor for every one of them. */
 @media (forced-colors: active) {
+  /* Accent fills keep Highlight behind HighlightText: without this, Windows
+     draws a Canvas backplate behind the text and hides it (P9.2). */
+  .ui-calendar__day.is-today .ui-calendar__day-number,
+  .wizard-steps__step.is-current .wizard-steps__number {
+    forced-color-adjust: none;
+  }
+
   [aria-current]:not([aria-current='false']),
   [role='option'][aria-selected='true'],
   [aria-pressed='true'],

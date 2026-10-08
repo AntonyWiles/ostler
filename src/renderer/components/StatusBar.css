@@ -72,6 +72,12 @@
   color: var(--color-accent-contrast);
 }
 
+@media (forced-colors: active) {
+  .statusbar-stop--halted {
+    color: ButtonText;
+  }
+}
+
 .statusbar-stop--halted:hover:not(:disabled) {
   background: var(--color-danger-fill);
   filter: brightness(0.9);
