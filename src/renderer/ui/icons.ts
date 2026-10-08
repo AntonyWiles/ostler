@@ -67,6 +67,7 @@ export {
   Ban,
   Bot,
   CalendarDays,
+  CalendarX2,
   ChartGantt,
   Table2,
   BarChart3,

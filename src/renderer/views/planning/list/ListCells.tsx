@@ -29,11 +29,12 @@ import {
   STATUS_ICONS,
   StatusBadge,
   TextField,
+  VisuallyHidden,
   type DataTableColumn,
   type MenuEntry
 } from '../../../ui'
 import { absoluteTimeText, relativeTimeText } from '../../../ui/date-text'
-import { ChevronDown, ChevronRight } from '../../../ui/icons'
+import { CalendarX2, ChevronDown, ChevronRight, Icon } from '../../../ui/icons'
 import { AssigneeField, PersonAvatar } from '../AssigneeField'
 import { TaskLabelsField } from '../TaskLabelsField'
 import { cardDue } from '../card-due'
@@ -87,7 +88,10 @@ function dateText(value: string, done: boolean, due: boolean) {
       className={shown.tone !== 'plain' ? `list-cell__due is-${shown.tone}` : undefined}
       title={title}
     >
+      {/* Overdue has its own icon and words, not only its colour (P9.2, WCAG 1.4.1). */}
+      {shown.tone === 'overdue' && <Icon icon={CalendarX2} />}
       {shown.text}
+      {shown.tone === 'overdue' && <VisuallyHidden> (overdue)</VisuallyHidden>}
     </span>
   )
 }

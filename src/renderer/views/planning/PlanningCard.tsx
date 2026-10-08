@@ -24,6 +24,7 @@ import {
 import {
   Ban,
   CalendarDays,
+  CalendarX2,
   Clock,
   Ellipsis,
   FileDiff,
@@ -264,7 +265,8 @@ export function PlanningCard({
           {item.priority !== 'medium' && <PriorityIcon priority={item.priority} />}
           {due && (
             <span className={`task-card__due is-${due.tone}`} title={rangeTitle ?? due.title}>
-              <Icon icon={CalendarDays} />
+              {/* Overdue has its own icon, not only its colour (P9.2, WCAG 1.4.1). */}
+              <Icon icon={due.tone === 'overdue' ? CalendarX2 : CalendarDays} />
               {due.text}
               {due.tone === 'overdue' && <VisuallyHidden> (overdue)</VisuallyHidden>}
             </span>

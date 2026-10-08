@@ -55,7 +55,9 @@
 .ui-input-box.is-disabled {
   background: var(--color-surface-sunken);
   border-color: var(--color-border);
-  color: var(--color-text-disabled);
+  /* Muted, not disabled grey: a value shown in a disabled field is still
+     read (P9.2, contrast); the sunken fill marks it as unavailable. */
+  color: var(--color-text-muted);
 }
 
 /* The control itself is borderless: the box draws the border and focus. */

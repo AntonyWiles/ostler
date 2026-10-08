@@ -50,6 +50,26 @@
   color: inherit;
 }
 
+.ui-menu__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Shown under the item that has keyboard focus; the mouse gets it as a tooltip. */
+.ui-menu__hint {
+  display: none;
+  padding-bottom: var(--space-100);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  white-space: normal;
+}
+
+.ui-menu__item:focus-visible .ui-menu__hint {
+  display: block;
+}
+
 .ui-menu__label {
   flex: 1;
   min-width: 0;
