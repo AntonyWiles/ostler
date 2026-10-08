@@ -1,21 +1,34 @@
 import { useMemo, type ReactNode } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
-import type { FilterNames } from '@shared/task-filter'
+import type { FilterNames, TaskFilterCondition } from '@shared/task-filter'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { FilterBuilder, SearchField, type FilterChoices } from '../../ui'
+import { Button, FilterBuilder, SearchField, type FilterChoices } from '../../ui'
+import { User } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions } from './task-options'
 import { ViewsMenu } from './ViewsMenu'
 import './TaskToolbar.css'
+
+/** "Assignee is me", the condition the "Assigned to me" toggle adds and removes. */
+function isMine(condition: TaskFilterCondition): boolean {
+  return (
+    condition.field === 'assignee' &&
+    condition.op === 'is' &&
+    Array.isArray(condition.value) &&
+    condition.value.length === 1 &&
+    condition.value[0] === 'me'
+  )
+}
 
 /** What the filter fields read and set: a view's filter, search and saved views. */
 export type TaskFilterFieldsValue = TaskView<object>
 
 /**
  * What every task view's toolbar starts with (Board, List, Calendar,
- * Timeline): the Views menu, the search box and the filter chips
- * (FilterBuilder), then the view's own extras (`children`).
+ * Timeline): the Views menu, the search box, "Assigned to me" (a shortcut
+ * for the chip "Assignee is me") and the filter chips (FilterBuilder), then
+ * the view's own extras (`children`).
  */
 export function TaskFilterFields({
   filters,
@@ -44,6 +57,7 @@ export function TaskFilterFields({
     }),
     [people, workItems, ws.milestones, ws.goals]
   )
+  const mine = filters.filter.conditions.some(isMine)
   const names: FilterNames = {
     person: (id) => people.all.find((person) => person.id === id)?.name,
     milestone: (id) => ws.milestones.find((milestone) => milestone.id === id)?.name,
@@ -61,6 +75,24 @@ export function TaskFilterFields({
         onChange={(event) => filters.setQuery(event.target.value)}
         onClear={() => filters.setQuery('')}
       />
+      {people.me && (
+        <Button
+          size="sm"
+          variant={mine ? 'secondary' : 'ghost'}
+          icon={User}
+          aria-pressed={mine}
+          onClick={() =>
+            filters.setFilter({
+              ...filters.filter,
+              conditions: mine
+                ? filters.filter.conditions.filter((condition) => !isMine(condition))
+                : [...filters.filter.conditions, { field: 'assignee', op: 'is', value: ['me'] }]
+            })
+          }
+        >
+          Assigned to me
+        </Button>
+      )}
       <FilterBuilder
         value={filters.filter}
         onChange={filters.setFilter}

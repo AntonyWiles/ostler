@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useOptionalSearchParams } from './useOptionalSearchParams'
 import type {
   PlanningWorkItem,
@@ -35,8 +35,6 @@ import type { TaskViewSpec } from './task-view-spec'
 
 /** Where a view's Hide done lives inside its options. */
 const HIDE_DONE = 'hideDone'
-/** How long a change waits before the default view is written. */
-const SAVE_DELAY_MS = 400
 
 export type { TaskViewSpec } from './task-view-spec'
 
@@ -153,8 +151,11 @@ export function useTaskView<O extends object>(
     })
   const current = state.owner === owner ? state : { ...state, loaded: false, working: blank() }
 
+  const lastWritten = useRef<string | null>(null)
+
   // Load the default view and the saved views.
   useEffect(() => {
+    lastWritten.current = null
     if (!projectId) return
     let cancelled = false
     void (async () => {
@@ -222,28 +223,17 @@ export function useTaskView<O extends object>(
     setParams(next, { replace: true })
   }, [requested, current.loaded, current.views, params, setParams])
 
-  // The default view keeps its state as it changes: written shortly after.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pending = useRef<(() => void) | null>(null)
-  const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
-    const run = pending.current
-    pending.current = null
-    run?.()
-  }, [])
-  useEffect(() => flush, [owner, flush])
-
+  // The default view keeps its state as it changes, written at once: a
+  // write is one row, and nothing is lost when the window closes.
   const persistDefault = (working: Working<O>) => {
     const config = toConfig(working, false)
-    pending.current = () => {
-      void window.nexusAPI
-        .setDefaultSavedView(projectId, viewType, config)
-        .then(unwrapResult)
-        .catch((error) => console.error('Could not keep the view settings:', error))
-    }
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(flush, SAVE_DELAY_MS)
+    const text = JSON.stringify(config)
+    if (text === lastWritten.current) return
+    lastWritten.current = text
+    void window.nexusAPI
+      .setDefaultSavedView(projectId, viewType, config)
+      .then(unwrapResult)
+      .catch((error) => console.error('Could not keep the view settings:', error))
   }
 
   const change = (patch: (working: Working<O>) => Working<O>, persist = true) =>
@@ -293,7 +283,6 @@ export function useTaskView<O extends object>(
     isChanged,
     loaded: current.loaded,
     selectView: (viewId) => {
-      flush()
       setState((previous) => {
         const view = previous.views.find((candidate) => candidate.id === viewId)
         return view
@@ -347,7 +336,6 @@ export function useTaskView<O extends object>(
       })
     },
     setAsDefault: async () => {
-      flush()
       const saved = unwrapResult(
         await window.nexusAPI.setDefaultSavedView(projectId, viewType, toConfig(working, true))
       )
