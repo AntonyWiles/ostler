@@ -1,4 +1,5 @@
 import React from 'react'
+import { Badge } from '../ui'
 import type { HarnessEmbeddedRuntime, HarnessSessionProvenance } from '@shared/nexus-api'
 
 export interface ProvenanceBadgeProps {
@@ -61,30 +62,30 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
     embeddedRuntime.modelResponded === false &&
     (embeddedRuntime.stopReason === 'no-response' || embeddedRuntime.stopReason === 'error')
 
-  const badgeClass =
-    `badge ${isEmbedded ? 'badge-embedded' : 'badge-external'} ${noResponse ? 'badge-no-response' : ''} ${className}`.trim()
-
   if (noResponse) {
     return (
-      <span
-        className={badgeClass}
+      <Badge
+        tone="danger"
+        className={className || undefined}
         title={`${tooltip} · The AI never responded: no assistant output and no tool calls. Nothing ran.`}
         data-provenance={provenance}
         aria-label="Built-in agent: the AI never responded"
       >
         AI never responded
-      </span>
+      </Badge>
     )
   }
 
+  const stalled = isEmbedded && Boolean(embeddedRuntime?.stall)
   return (
-    <span
-      className={badgeClass}
+    <Badge
+      tone={stalled ? 'warning' : isEmbedded ? 'info' : 'neutral'}
+      className={className || undefined}
       title={tooltip}
       data-provenance={provenance}
       aria-label={isEmbedded ? 'Built-in agent' : 'Connected agent'}
     >
-      {isEmbedded ? (embeddedRuntime?.stall ? 'Built-in · stalled' : 'Built-in') : 'Connected'}
-    </span>
+      {isEmbedded ? (stalled ? 'Built-in · stalled' : 'Built-in') : 'Connected'}
+    </Badge>
   )
 }

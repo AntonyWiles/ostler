@@ -1,8 +1,8 @@
-import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { HarnessTask } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { Button, Dialog, InlineAlert } from '../../ui'
+import './planning-dialogs.css'
 
 interface AgentReportModalProps {
   task: HarnessTask
@@ -17,65 +17,58 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
   const report = task.report
   if (!report) return null
 
-  return (
-    <ModalBackdrop className="nexus-project-detail-modal-backdrop" onClose={onClose}>
-      <section
-        className="nexus-project-detail-modal nexus-agent-report-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="agent-report-title"
-      >
-        <header className="nexus-harness-automation-header">
-          <div>
-            <span className="nexus-project-task-kicker">
-              {report.missing
-                ? 'Built-in agent sent no report: review needed'
-                : report.inconsistent
-                  ? "The agent's report doesn't match its changes: review needed"
-                  : task.report?.toolsRun
-                    ? 'Built-in agent report'
-                    : `The agent's own report, not written by ${BRAND.name}`}
-            </span>
-            <h2 id="agent-report-title" className="overlay-ellipsis">
-              {task.title}
-            </h2>
-          </div>
-        </header>
+  const source = report.missing
+    ? 'The built-in agent sent no report, so this needs your review.'
+    : report.inconsistent
+      ? "The agent's report doesn't match its changes, so this needs your review."
+      : report.toolsRun
+        ? 'Report from the built-in agent.'
+        : `The agent's own report, not written by ${BRAND.name}.`
 
-        <p className="nexus-improvement-review-meta">
-          Submitted {formatDistanceToNow(new Date(report.submittedAt))} ago by the agent that
-          completed this task.
+  return (
+    <Dialog
+      open
+      size="lg"
+      onClose={onClose}
+      title={task.title}
+      description={source}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <div className="dialog-form">
+        <p className="dialog-muted">
+          Sent {formatDistanceToNow(new Date(report.submittedAt), { addSuffix: true })} by the agent
+          that finished this task.
         </p>
 
         {report.inconsistent && (
-          <p className="nexus-project-tasks-error" role="alert">
+          <InlineAlert tone="danger">
             {report.inconsistentReason ??
               `This report doesn't match what ${BRAND.name} saw in the agent workspace.`}
-          </p>
+          </InlineAlert>
         )}
 
-        <p
-          className={
-            report.missing || report.inconsistent
-              ? 'nexus-project-tasks-error nexus-harness-report-summary'
-              : 'nexus-harness-report-summary'
-          }
-        >
-          {report.summary}
-        </p>
+        {report.missing ? (
+          <InlineAlert tone="warning">{report.summary}</InlineAlert>
+        ) : (
+          <p className="dialog-report">{report.summary}</p>
+        )}
 
         {report.filesChangedSource === 'nexus' && (
-          <p className="nexus-project-detail-empty">
+          <InlineAlert tone="info">
             The agent named no files. {BRAND.name} rebuilt this list from the agent workspace&apos;s
             changes, so it shows what changed, not the agent&apos;s account of what it did.
-          </p>
+          </InlineAlert>
         )}
 
         {report.toolsRun && (
-          <>
-            <h3>Tools run</h3>
+          <section className="dialog-section">
+            <h3 className="dialog-section__title">Tools run</h3>
             {report.toolsRun.length ? (
-              <ul className="nexus-project-detail-diff-file-list">
+              <ul className="dialog-list dialog-list--code">
                 {report.toolsRun.map((tool) => (
                   <li key={tool}>
                     <code>{tool}</code>
@@ -83,30 +76,26 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
                 ))}
               </ul>
             ) : (
-              <p className="nexus-project-detail-empty">No intercepted tool calls were recorded.</p>
+              <p className="dialog-muted">No tool calls were recorded.</p>
             )}
-          </>
+          </section>
         )}
 
-        <h3>Files changed</h3>
-        {report.filesChanged.length > 0 ? (
-          <ul className="nexus-project-detail-diff-file-list">
-            {report.filesChanged.map((path) => (
-              <li key={path}>
-                <code>{path}</code>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="nexus-project-detail-empty">No changed files were detected.</p>
-        )}
-
-        <div className="nexus-project-detail-modal-actions">
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </section>
-    </ModalBackdrop>
+        <section className="dialog-section">
+          <h3 className="dialog-section__title">Files changed</h3>
+          {report.filesChanged.length > 0 ? (
+            <ul className="dialog-list dialog-list--code">
+              {report.filesChanged.map((path) => (
+                <li key={path}>
+                  <code>{path}</code>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="dialog-muted">No changed files were found.</p>
+          )}
+        </section>
+      </div>
+    </Dialog>
   )
 }

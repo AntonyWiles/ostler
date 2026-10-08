@@ -10,7 +10,7 @@ import { readLastView, writeLastView, writeLastProject } from '../../navigation/
 import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
 import { useProjectActions } from '../../components/ProjectActions'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { Button, EmptyState, Spinner, Tabs, type MenuEntry } from '../../ui'
+import { Button, EmptyState, InlineAlert, Spinner, Tabs, type MenuEntry } from '../../ui'
 import { FolderKanban } from '../../ui/icons'
 import { ProjectHeader } from './ProjectHeader'
 import { AgentPlanWizard } from '../planning/AgentPlanWizard'
@@ -203,11 +203,7 @@ function Workspace({
         }))}
       />
 
-      {ws.error && (
-        <div className="nexus-planning-error" role="alert">
-          {ws.error}
-        </div>
-      )}
+      {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
 
       <div
         className={`nexus-workspace-view nexus-workspace-view--${current.id}`}

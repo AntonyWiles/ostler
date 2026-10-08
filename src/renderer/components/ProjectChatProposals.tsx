@@ -6,6 +6,11 @@ import {
   toWorkItemInput,
   type ChatProposal
 } from '@shared/nexus-api'
+import { TASK_PRIORITY_LABELS } from '@shared/task-labels'
+import { Badge, Button, InlineAlert } from '../ui'
+import { Check } from '../ui/icons'
+
+const PRIORITY_LABEL: Record<string, string> = TASK_PRIORITY_LABELS
 
 /** What the project already tracks, lower-cased, so a suggestion is not added twice. */
 export interface TrackedPlanning {
@@ -106,63 +111,60 @@ export function ProposalCards({
   if (visible.length === 0) return null
 
   return (
-    <div className="nexus-chat-proposals" aria-label="Suggested planning records">
+    <ul className="chat-proposals" aria-label="Suggested planning records">
       {visible.map((proposal) => {
         const key = keyOf(proposal)
         const state = states[key] ?? 'idle'
         const alreadyThere = state === 'added' || isTracked(proposal, tracked)
         const detail = proposal.type === 'work_item' ? proposal.description : proposal.outcome
+        const meta =
+          proposal.type === 'work_item'
+            ? `${PRIORITY_LABEL[proposal.priority] ?? proposal.priority} priority${proposal.milestone ? ` · ${proposal.milestone}` : ''} · added to the backlog, not queued for agents`
+            : proposal.type === 'milestone'
+              ? [proposal.targetDate && `Due ${proposal.targetDate}`, ...proposal.successCriteria]
+                  .filter(Boolean)
+                  .join(' · ')
+              : ''
         return (
-          <div key={key} className="nexus-chat-proposal">
-            <div className="nexus-chat-proposal-main">
-              <span className="nexus-chat-proposal-kind">{KIND_LABEL[proposal.type]}</span>
-              <strong>{proposalTitle(proposal)}</strong>
+          <li key={key} className="chat-proposal">
+            <div className="chat-proposal__main">
+              <span className="chat-proposal__title">
+                <Badge tone="accent">{KIND_LABEL[proposal.type]}</Badge>
+                <strong>{proposalTitle(proposal)}</strong>
+              </span>
               {detail && <p>{detail}</p>}
-              <small>
-                {proposal.type === 'work_item' &&
-                  `${proposal.priority} priority${proposal.milestone ? ` · ${proposal.milestone}` : ''} · added to the backlog, not queued for agents`}
-                {proposal.type === 'milestone' &&
-                  [
-                    proposal.targetDate && `target ${proposal.targetDate}`,
-                    ...proposal.successCriteria
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-              </small>
-              {errors[key] && (
-                <span className="nexus-chat-proposal-error" role="alert">
-                  {errors[key]}
-                </span>
-              )}
+              {meta && <p className="chat-proposal__meta">{meta}</p>}
+              {errors[key] && <InlineAlert tone="danger">{errors[key]}</InlineAlert>}
             </div>
-            <div className="nexus-chat-proposal-actions">
+            <div className="chat-proposal__actions">
               {alreadyThere ? (
-                <span className="nexus-chat-proposal-done">
-                  {state === 'added' ? 'Added' : 'Already in Planning'}
-                </span>
+                <Badge tone={state === 'added' ? 'success' : 'neutral'} icon={Check}>
+                  {state === 'added' ? 'Added' : 'Already in this project'}
+                </Badge>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    disabled={state === 'adding'}
-                    onClick={() => void add(proposal)}
-                  >
-                    {state === 'adding' ? 'Adding…' : 'Add'}
-                  </button>
-                  <button
-                    type="button"
-                    className="nexus-chat-proposal-dismiss"
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     disabled={state === 'adding'}
                     onClick={() => setState(key, 'dismissed')}
                   >
                     Dismiss
-                  </button>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={state === 'adding'}
+                    onClick={() => void add(proposal)}
+                  >
+                    Add
+                  </Button>
                 </>
               )}
             </div>
-          </div>
+          </li>
         )
       })}
-    </div>
+    </ul>
   )
 }

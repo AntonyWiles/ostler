@@ -7,9 +7,20 @@ import type {
 import { buildReadinessReport } from '@shared/planning-readiness'
 import { plural } from '@shared/plural'
 import { useFeatures } from '../../navigation/features'
+import { useNavigate } from 'react-router-dom'
+import { projectHealth } from '@shared/planning/health'
+import { projectPath } from '../../navigation/paths'
+import { Card, InlineAlert, ProgressBar, Skeleton } from '../../ui'
 import { aggregatePortfolio, type PortfolioSummary } from './portfolio-aggregation'
+import { HealthBadge } from './HealthBadge'
+import './PortfolioView.css'
 
+/**
+ * Home's project cards: the colour dot, health, progress across the project's
+ * tasks, and the counts in words. A card opens the project.
+ */
 export function PortfolioView({ projects }: { projects: RendererProject[] }) {
+  const navigate = useNavigate()
   const features = useFeatures()
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -73,84 +84,60 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
       cancelled = true
     }
   }, [projects])
-  if (error)
-    return (
-      <div className="nexus-planning-error" role="alert">
-        {error}
-      </div>
-    )
-  if (!summary)
-    return (
-      <section className="nexus-planning-milestones-view">
-        <h2>Portfolio</h2>
-        <p>Loading your projects…</p>
-      </section>
-    )
+  if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
+  if (!summary) return <Skeleton lines={3} />
+  const colorOf = new Map(projects.map((project) => [project.id, project.color]))
   return (
-    <section className="nexus-planning-milestones-view" aria-label="Cross-project portfolio">
-      {/* No title banner: the view switcher already says Portfolio, and the
-          static caption cost ~70px of every screen to repeat it. */}
-      <section className="nexus-planning-summary" aria-label="Portfolio summary">
-        <div>
-          <span>Projects</span>
-          <strong>{summary.projects.length}</strong>
-        </div>
-        {features.agents && (
-          <>
-            <div>
-              <span>Agents running</span>
-              <strong>{summary.activeSessions}</strong>
-            </div>
-            <div>
-              <span>Agent workspaces in use</span>
-              <strong>
-                {summary.capacityUsed}/{summary.capacityMaximum}
-              </strong>
-            </div>
-          </>
-        )}
-        <div>
-          <span>Risk flags</span>
-          <strong>{summary.risks}</strong>
-        </div>
-      </section>
-      <div className="nexus-planning-milestone-grid">
-        {summary.projects.map((project) => (
-          <article className="nexus-planning-milestone-card" key={project.projectId}>
-            <header>
-              <div>
-                <h3>{project.projectName}</h3>
-                <span className="nexus-planning-milestone-risk nexus-planning-milestone-risk--risk">
-                  {project.risks.length ? plural(project.risks.length, 'risk flag') : 'On track'}
-                </span>
+    <ul className="portfolio" aria-label="Projects">
+      {summary.projects.map((project) => {
+        const health = projectHealth({ blockedCount: project.blockedCount, risks: project.risks })
+        const open = project.taskCount - project.doneCount
+        return (
+          <li key={project.projectId}>
+            <Card
+              as="article"
+              interactive
+              aria-label={project.projectName}
+              className="portfolio__card"
+              onClick={() => navigate(projectPath(project.projectId, 'overview'))}
+            >
+              <div className="portfolio__head">
+                <span
+                  className="portfolio__dot"
+                  style={{ background: colorOf.get(project.projectId) }}
+                  aria-hidden="true"
+                />
+                <h3 className="portfolio__name" title={project.projectName}>
+                  {project.projectName}
+                </h3>
+                <HealthBadge verdict={health} />
               </div>
-            </header>
-            <div className="nexus-planning-milestone-metrics">
-              <span>
-                <strong>{project.metrics.completedCount}</strong> completed
-              </span>
-              <span>
-                <strong>{project.metrics.itemCount}</strong> tasks
-              </span>
-              {features.agents && (
-                <span>
-                  <strong>{project.activeSessions}</strong> agents running
-                </span>
-              )}
-            </div>
-            <p>
-              {features.agents &&
-                `Agent workspaces ${project.capacityUsed}/${project.capacityMaximum} · `}
-              Readiness {project.readiness.fail} fail, {project.readiness.warning} warning
-            </p>
-            {project.risks.map((risk) => (
-              <p key={risk.code} title={risk.evidence}>
-                ⚠ {risk.label}: {risk.evidence}
+              <ProgressBar
+                label={`${project.projectName} progress`}
+                value={project.doneCount}
+                max={Math.max(project.taskCount, 1)}
+                valueText={`${project.doneCount} of ${plural(project.taskCount, 'task')} done`}
+                tone={health.health === 'on-track' ? 'success' : 'accent'}
+              />
+              <p className="portfolio__counts">
+                {plural(open, 'open task')} · {project.doneCount} done
+                {project.blockedCount > 0 && ` · ${project.blockedCount} blocked`}
+                {features.agents &&
+                  ` · ${plural(project.activeSessions, 'agent')} running, ${project.capacityUsed} of ${project.capacityMaximum} workspaces in use`}
               </p>
-            ))}
-          </article>
-        ))}
-      </div>
-    </section>
+              {project.risks.length > 0 && (
+                <ul className="portfolio__risks">
+                  {project.risks.map((risk) => (
+                    <li key={risk.code}>
+                      <strong>{risk.label}.</strong> {risk.evidence}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

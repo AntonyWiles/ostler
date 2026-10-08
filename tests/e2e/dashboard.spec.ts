@@ -164,28 +164,30 @@ test('creates and moves persistent work in a project workspace', async () => {
     'aria-selected',
     'true'
   )
-  await expect(window.getByRole('region', { name: 'Today coordinator view' })).toBeVisible()
-  await expect(window.getByRole('heading', { name: 'Needs a decision' })).toBeVisible()
-  // The project brief is an AI feature; it stays hidden until AI is set up.
-  await expect(window.getByRole('heading', { name: 'Project brief' })).toHaveCount(0)
+  await expect(window.getByRole('heading', { name: 'Needs you' })).toBeVisible()
+  await expect(window.getByRole('group', { name: 'Project numbers' })).toBeVisible()
+  // The AI summary is an AI feature; it stays hidden until AI is set up.
+  await expect(window.getByRole('heading', { name: 'AI summary' })).toHaveCount(0)
 
   // Goals and milestones are made in the Milestones view.
   await window.getByRole('tab', { name: 'Milestones' }).click()
-  await window.getByRole('button', { name: 'New goal', exact: true }).click()
+  await window.getByRole('button', { name: 'Goal', exact: true }).click()
   let dialog = window.getByRole('dialog', { name: 'New goal' })
   await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
   await dialog.getByLabel('Outcome').fill('Project work is visible and organized')
-  await dialog.getByRole('button', { name: 'Create' }).click()
+  await dialog.getByRole('button', { name: 'Create goal' }).click()
   await expect(dialog).not.toBeVisible()
 
   // AI actions stay hidden until AI is set up.
   await expect(window.getByRole('button', { name: 'Break down with AI…' })).toHaveCount(0)
 
-  await window.getByRole('button', { name: 'New milestone', exact: true }).click()
+  await window.getByRole('button', { name: 'Milestone', exact: true }).click()
   dialog = window.getByRole('dialog', { name: 'New milestone' })
   await dialog.getByLabel('Milestone name').fill('First usable board')
-  await dialog.getByLabel('Goal').selectOption({ label: 'Ship the planning workspace' })
-  await dialog.getByRole('button', { name: 'Create' }).click()
+  await dialog
+    .getByLabel('Goal', { exact: true })
+    .selectOption({ label: 'Ship the planning workspace' })
+  await dialog.getByRole('button', { name: 'Create milestone' }).click()
 
   await window.getByRole('button', { name: 'New task' }).click()
   dialog = window.getByRole('dialog', { name: 'New task' })
@@ -582,12 +584,11 @@ test('creates and moves persistent work in a project workspace', async () => {
     )
     .toEqual({ goal: 'achieved', milestone: 'complete' })
 
-  const milestonePortfolio = window.getByRole('region', { name: 'Milestone portfolio' })
-  await expect(
-    milestonePortfolio.getByRole('heading', { name: 'First usable board' })
-  ).toBeVisible()
-  await expect(milestonePortfolio.getByText('100%')).toBeVisible()
-  await expect(milestonePortfolio.getByText('1 of 1 complete')).toBeVisible()
+  // Goals head their milestones; the card shows progress from its linked task.
+  const goalGroup = window.getByRole('region', { name: 'Goal: Ship the planning workspace' })
+  const milestoneCard = goalGroup.getByRole('article', { name: 'First usable board' })
+  await expect(milestoneCard.getByRole('heading', { name: 'First usable board' })).toBeVisible()
+  await expect(milestoneCard.getByText('1 of 1 task done')).toBeVisible()
 })
 
 test('shows agent connection details and lets a human queue a task', async () => {
@@ -815,8 +816,9 @@ test('keeps the project views within the available width while resizing', async 
         return { clientWidth: container.clientWidth, scrollWidth: container.scrollWidth }
       })
       expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth + 1)
+      // Overview lays out its own columns; Files and Library share the project-detail grid.
       const gridColumnCount = await window
-        .locator('.nexus-project-detail-grid')
+        .locator(tabName === 'Overview' ? '.overview__columns' : '.nexus-project-detail-grid')
         .evaluate((element) => {
           const layoutElement = element as unknown as {
             ownerDocument: {
@@ -918,23 +920,23 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
     .getByRole('button', { name: 'Suggest tasks…' })
 
   await suggestTasks.click()
-  let review = window.getByRole('dialog', { name: 'Review the next five tasks' })
+  let review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
   await expect(review).toBeVisible()
-  await expect(review.getByText('1Project tasks')).toBeVisible()
+  await expect(review.getByText(/0 milestones, 1 task, /)).toBeVisible()
   expect(providerRequestBody).toContain('Existing database task')
   expect(providerRequestBody).toContain('Nexus database evidence')
-  await review.getByRole('button', { name: 'Reject task' }).nth(1).click()
-  await expect(review.getByText('4 of 5 selected')).toBeVisible()
-  await review.getByRole('button', { name: 'Cancel draft' }).click()
+  await review.getByRole('button', { name: 'Reject', exact: true }).nth(1).click()
+  await expect(review.getByText('4 of 5 kept')).toBeVisible()
+  await review.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(review).not.toBeVisible()
 
   await suggestTasks.click()
-  review = window.getByRole('dialog', { name: 'Review the next five tasks' })
+  review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
   await review.getByLabel('Task title').first().fill('Human-edited first task')
   await review.getByLabel('Priority').first().selectOption('critical')
   await review.getByLabel('Initial status').first().selectOption('ready')
-  await review.getByRole('button', { name: 'Reject task' }).nth(1).click()
-  await review.getByRole('button', { name: 'Approve 4 tasks' }).click()
+  await review.getByRole('button', { name: 'Reject', exact: true }).nth(1).click()
+  await review.getByRole('button', { name: 'Add 4 tasks' }).click()
   await expect(review).not.toBeVisible()
 
   const persisted = await window.evaluate(async (projectId) => {
@@ -1021,8 +1023,9 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   // Pending questions show on Overview (and in the Agents view).
   await window.getByRole('tab', { name: 'Overview' }).click()
   const question = window
-    .getByRole('region', { name: 'Today coordinator view' })
-    .locator('.nexus-planning-question-text', { hasText: 'Should I deploy to staging first?' })
+    .getByRole('region', { name: 'Agent questions' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Should I deploy to staging first?' })
   await expect(question).toBeVisible()
   await expect(question).toContainText('Live agent session')
 })

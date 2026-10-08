@@ -8,7 +8,7 @@ describe('ProvenanceBadge', () => {
     const { container } = render(<ProvenanceBadge provenance="external" />)
     const badge = screen.getByText('Connected')
     expect(badge).toBeInTheDocument()
-    expect(container.firstChild).toHaveClass('badge', 'badge-external')
+    expect(container.firstChild).toHaveClass('ui-badge', 'ui-badge--neutral')
     expect(container.firstChild).toHaveAttribute(
       'title',
       'Connected agent, linked through the Agent API'
@@ -20,7 +20,7 @@ describe('ProvenanceBadge', () => {
     const { container } = render(<ProvenanceBadge provenance="embedded" />)
     const badge = screen.getByText('Built-in')
     expect(badge).toBeInTheDocument()
-    expect(container.firstChild).toHaveClass('badge', 'badge-embedded')
+    expect(container.firstChild).toHaveClass('ui-badge', 'ui-badge--info')
     expect(container.firstChild).toHaveAttribute('title', 'Built-in agent')
     expect(container.firstChild).toHaveAttribute('data-provenance', 'embedded')
   })

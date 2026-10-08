@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import type { AIPlanTaskNode, PlanningPriority } from '@shared/nexus-api'
 import { agentPlanTaskDescription, doneWhenSection } from '@shared/agent-plan-briefing'
+import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
+import { Badge, Checkbox, IconButton, Select, TextArea, TextField } from '../../ui'
+import { ChevronDown, ChevronRight } from '../../ui/icons'
 
 export interface PlanTaskTreeEdit {
   included: boolean
@@ -55,14 +58,14 @@ export function PlanTaskTree({
   disabled?: boolean
 }) {
   return (
-    <div className="nexus-plan-task-tree">
+    <div className="plan-tree">
       {phases.map((phase) => (
-        <div key={phase.code} className="nexus-plan-task-tree-phase">
-          <header>
-            <span className="nexus-plan-task-tree-code">{phase.code}</span>
-            <strong>{phase.name}</strong>
-          </header>
-          <div className="nexus-plan-task-tree-nodes">
+        <section key={phase.code} className="plan-tree__phase" aria-label={`Phase ${phase.code}`}>
+          <h3 className="plan-tree__phase-title">
+            <span className="plan-wizard__code">{phase.code}</span>
+            {phase.name}
+          </h3>
+          <ul className="plan-tree__nodes">
             {phase.tasks.map((node) => (
               <PlanTaskTreeNode
                 key={node.code}
@@ -74,12 +77,17 @@ export function PlanTaskTree({
                 disabled={disabled}
               />
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       ))}
     </div>
   )
 }
+
+const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
+  value: priority,
+  label: taskPriorityLabel(priority)
+}))
 
 function PlanTaskTreeNode({
   projectId,
@@ -100,90 +108,89 @@ function PlanTaskTreeNode({
   const edit = edits.get(node.code)
   if (!edit) return null
   const hasChildren = node.subtasks.length > 0
+  const locked = disabled || !edit.included
 
   return (
-    <div className={`nexus-plan-task-tree-node depth-${node.depth}`}>
-      <div className="nexus-plan-task-tree-row">
+    <li className={`plan-tree__node${edit.included ? '' : ' is-excluded'}`}>
+      <div className="plan-tree__row">
         {hasChildren ? (
-          <button
-            type="button"
-            className="nexus-plan-task-tree-toggle"
-            aria-label={expanded ? `Collapse ${node.code}` : `Expand ${node.code}`}
+          <IconButton
+            label={expanded ? `Collapse ${node.code}` : `Expand ${node.code}`}
+            icon={expanded ? ChevronDown : ChevronRight}
+            size="sm"
+            aria-expanded={expanded}
             onClick={() => setExpanded((current) => !current)}
-          >
-            {expanded ? '▾' : '▸'}
-          </button>
+          />
         ) : (
-          <span className="nexus-plan-task-tree-toggle-spacer" />
+          <span className="plan-tree__spacer" />
         )}
-        <input
-          type="checkbox"
+        <Checkbox
+          label={null}
+          aria-label={`Include ${node.code}`}
           checked={edit.included}
           disabled={disabled}
           onChange={(event) => onToggle(node.code, event.target.checked)}
-          aria-label={`Include ${node.code}`}
         />
-        <span className="nexus-plan-task-tree-code">{node.code}</span>
-        <input
-          className="nexus-plan-task-tree-title"
+        <span className="plan-wizard__code">{node.code}</span>
+        <TextField
+          label={`${node.code} title`}
+          hideLabel
+          className="plan-tree__title"
           value={edit.title}
-          disabled={disabled || !edit.included}
+          disabled={locked}
           onChange={(event) => onEdit(node.code, { title: event.target.value })}
-          aria-label={`${node.code} title`}
         />
-        <select
+        <Select
+          label={`${node.code} priority`}
+          hideLabel
+          size="sm"
           value={edit.priority}
-          disabled={disabled || !edit.included}
+          disabled={locked}
+          options={PRIORITY_OPTIONS}
           onChange={(event) =>
             onEdit(node.code, { priority: event.target.value as PlanningPriority })
           }
-          aria-label={`${node.code} priority`}
-        >
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-          <option value="critical">Critical</option>
-        </select>
+        />
+      </div>
+      <div className="plan-tree__body">
         {node.reliesOn.length > 0 && (
-          <span className="nexus-plan-task-tree-reliance">
+          <div className="plan-tree__relies">
             {node.reliesOn.map((code) => (
-              <span key={code} className="nexus-plan-task-tree-chip">
-                relies on {code}
-              </span>
+              <Badge key={code}>Relies on {code}</Badge>
             ))}
-          </span>
+          </div>
+        )}
+        <TextArea
+          label={`${node.code} task detail`}
+          hideLabel
+          value={edit.task}
+          disabled={locked}
+          rows={2}
+          onChange={(event) => onEdit(node.code, { task: event.target.value })}
+        />
+        <details className="dialog-disclosure">
+          <summary>What the agent will read</summary>
+          <pre className="plan-tree__briefing">
+            {[
+              agentPlanTaskDescription({ ...node, task: edit.task }),
+              doneWhenSection(node.acceptanceCriteria)
+            ]
+              .filter(Boolean)
+              .join('\n\n')}
+          </pre>
+        </details>
+        {projectId && (
+          <ProposedAttachments
+            projectId={projectId}
+            proposed={node.attachments}
+            selected={edit.attachments}
+            disabled={locked}
+            onChange={(ids) => onEdit(node.code, { attachments: ids })}
+          />
         )}
       </div>
-      <textarea
-        className="nexus-plan-task-tree-task"
-        value={edit.task}
-        disabled={disabled || !edit.included}
-        rows={2}
-        onChange={(event) => onEdit(node.code, { task: event.target.value })}
-        aria-label={`${node.code} task detail`}
-      />
-      <details className="nexus-plan-task-tree-briefing">
-        <summary>What the agent will read</summary>
-        <pre>
-          {[
-            agentPlanTaskDescription({ ...node, task: edit.task }),
-            doneWhenSection(node.acceptanceCriteria)
-          ]
-            .filter(Boolean)
-            .join('\n\n')}
-        </pre>
-      </details>
-      {projectId && (
-        <ProposedAttachments
-          projectId={projectId}
-          proposed={node.attachments}
-          selected={edit.attachments}
-          disabled={disabled || !edit.included}
-          onChange={(ids) => onEdit(node.code, { attachments: ids })}
-        />
-      )}
       {expanded && hasChildren && (
-        <div className="nexus-plan-task-tree-children">
+        <ul className="plan-tree__nodes plan-tree__children">
           {node.subtasks.map((child) => (
             <PlanTaskTreeNode
               key={child.code}
@@ -195,8 +202,8 @@ function PlanTaskTreeNode({
               disabled={disabled}
             />
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </li>
   )
 }

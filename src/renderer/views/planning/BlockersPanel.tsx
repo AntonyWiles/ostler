@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import { plural } from '@shared/plural'
 import type { PlanningBlockerWithWorkItem } from '@shared/nexus-api'
 import { assertResult } from '../../utils/unwrap-result'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { Badge, Button, Card, InlineAlert } from '../../ui'
 
 /**
  * Every open `planning_blockers` row for the project, so agent-reported blockers
- * can be resolved from Planning instead of the project Agents tab.
+ * can be resolved from the Overview instead of the project Agents view.
  */
 export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projectId: string }) {
   const [blockers, setBlockers] = useState<PlanningBlockerWithWorkItem[]>([])
@@ -49,25 +51,18 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
   if (blockers.length === 0 && !error) return null
 
   return (
-    <article
-      className="nexus-planning-focus nexus-planning-focus--blocked nexus-blockers-overview"
-      aria-label="Blockers"
-    >
-      <header>
-        <div>
-          <span className="nexus-planning-eyebrow">Agent reported</span>
-          <h2>Blockers</h2>
-        </div>
-        <strong>{blockers.length}</strong>
-      </header>
-      {error && <p className="nexus-planning-error">{error}</p>}
-      <div className="nexus-blockers-overview-list">
+    <Card as="section" aria-label="Blockers" className="overview-panel">
+      <h3 className="overview-panel__title">
+        Blockers reported by agents <Badge>{blockers.length}</Badge>
+      </h3>
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      <ul className="overview-panel__list">
         {blockers.map((blocker) => (
-          <article key={blocker.id} className="nexus-blockers-overview-item">
-            <header>
-              <button
-                type="button"
-                className="nexus-blockers-overview-task-link"
+          <li key={blocker.id} className="overview-blocker">
+            <div className="overview-blocker__head">
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   const item = ws.workItems.find((candidate) => candidate.id === blocker.workItemId)
                   if (item) ws.openWorkItem(item)
@@ -75,47 +70,43 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
               >
                 {blocker.workItemCode ? `${blocker.workItemCode} · ` : ''}
                 {blocker.workItemTitle}
-              </button>
-              <span className="nexus-blockers-overview-age">
-                {formatAge(Date.now() - blocker.reportedAt)}
-              </span>
-            </header>
+              </Button>
+              <span className="overview-muted">{formatAge(Date.now() - blocker.reportedAt)}</span>
+            </div>
             <p>{blocker.description}</p>
-            {blocker.resolutionOptions.length > 0 ? (
-              <div className="nexus-blockers-overview-options">
-                {blocker.resolutionOptions.map((option) => (
-                  <button
+            <div className="overview-blocker__options">
+              {blocker.resolutionOptions.length > 0 ? (
+                blocker.resolutionOptions.map((option) => (
+                  <Button
                     key={option}
-                    type="button"
-                    className="btn btn-secondary btn-sm"
+                    size="sm"
                     disabled={busyId === blocker.id}
                     onClick={() => void resolve(blocker.id, option)}
                   >
                     {option}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={busyId === blocker.id}
-                onClick={() => void resolve(blocker.id, 'resolved')}
-              >
-                Mark resolved
-              </button>
-            )}
-          </article>
+                  </Button>
+                ))
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={busyId === blocker.id}
+                  onClick={() => void resolve(blocker.id, 'resolved')}
+                >
+                  Mark resolved
+                </Button>
+              )}
+            </div>
+          </li>
         ))}
-      </div>
-    </article>
+      </ul>
+    </Card>
   )
 }
 
 function formatAge(milliseconds: number): string {
   const minutes = Math.floor(milliseconds / 60000)
-  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 60) return `${minutes} min ago`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  return `${Math.floor(hours / 24)}d ago`
+  if (hours < 24) return `${hours} h ago`
+  return `${plural(Math.floor(hours / 24), 'day')} ago`
 }

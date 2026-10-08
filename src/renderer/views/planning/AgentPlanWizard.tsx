@@ -15,8 +15,22 @@ import {
   type PlanTaskTreeEdit,
   type PlanTaskTreeEdits
 } from './PlanTaskTree'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { BRAND } from '@shared/brand'
+import { AiByline, AiWarnings } from '../../components/AiByline'
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  InlineAlert,
+  ProgressBar,
+  Spinner,
+  TextArea,
+  VisuallyHidden
+} from '../../ui'
+import { Check, ChevronLeft, ChevronRight, Icon } from '../../ui/icons'
 import { LibrarySourcesStep } from './LibrarySourcesStep'
+import './planning-dialogs.css'
+import './AgentPlanWizard.css'
 
 type WizardStep = 'sources' | 'master-plan' | 'splitting' | 'task-split' | 'done'
 
@@ -263,285 +277,284 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     }
   }
 
+  const stage = stageOf(step)
+  const phasesDone = job ? job.phases.filter((phase) => phase.status === 'done').length : 0
+
+  const footer = (
+    <>
+      {step === 'sources' && (
+        <>
+          <Button onClick={close} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" iconEnd={ChevronRight} onClick={() => setStep('master-plan')}>
+            Next
+          </Button>
+        </>
+      )}
+      {step === 'master-plan' && (
+        <>
+          <Button icon={ChevronLeft} onClick={() => setStep('sources')} disabled={busy}>
+            Back
+          </Button>
+          {!masterPlan ? (
+            <Button variant="ai" loading={busy} onClick={() => void generateMasterPlan()}>
+              Draft the plan
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={includedPhaseCount === 0}
+              disabledReason="Include at least one phase"
+              onClick={() => void approveMasterPlanAndSplit()}
+            >
+              {`Approve and split ${plural(includedPhaseCount, 'phase')}`}
+            </Button>
+          )}
+        </>
+      )}
+      {step === 'splitting' && job && (
+        <>
+          <Button icon={ChevronLeft} onClick={() => void cancelSplit()}>
+            {job.status === 'running' ? 'Stop splitting' : 'Back'}
+          </Button>
+          {taskSplit && (
+            <Button iconEnd={ChevronRight} onClick={() => setStep('task-split')}>
+              Next
+            </Button>
+          )}
+          <Button variant="primary" onClick={close}>
+            Close and keep it running
+          </Button>
+        </>
+      )}
+      {step === 'task-split' && (
+        <>
+          <Button icon={ChevronLeft} onClick={() => setStep('splitting')} disabled={busy || !job}>
+            Back
+          </Button>
+          <Button onClick={close} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            loading={busy}
+            disabled={includedCount === 0}
+            disabledReason="Tick at least one task"
+            onClick={() => void createTasks()}
+          >
+            {`Create ${plural(includedCount, 'task')}`}
+          </Button>
+        </>
+      )}
+      {step === 'done' && (
+        <Button variant="primary" onClick={close}>
+          Close
+        </Button>
+      )}
+    </>
+  )
+
   return (
-    <ModalBackdrop className="nexus-planning-modal-backdrop" onClose={close} canDismiss={!busy}>
-      <section
-        className="nexus-planning-modal nexus-planning-ai-review nexus-agent-plan-wizard"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="agent-plan-wizard-title"
-      >
-        <header>
-          <div>
-            <span className="nexus-planning-eyebrow">
-              AGENT PLAN &amp; SPLIT · STEP {stepNumber(step)} / 5
-            </span>
-            <h2 id="agent-plan-wizard-title">Agent plan for “{goal.title}”</h2>
-          </div>
-          <button aria-label="Close agent plan wizard" onClick={close} disabled={busy}>
-            ×
-          </button>
-        </header>
-
-        <div className="nexus-planning-ai-review-body">
-          {error && (
-            <div className="nexus-planning-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          {step === 'sources' && (
-            <LibrarySourcesStep
-              projectId={goal.projectId}
-              selectedIds={sourceIds}
-              onChange={setSourceIds}
-              disabled={busy}
-            />
-          )}
-
-          {step === 'master-plan' && !masterPlan && (
-            <div className="nexus-agent-plan-wizard-intro">
-              <p>
-                Nexus will draft a master plan for this goal: a summary, an audit against existing
-                work, non-negotiable rules, and a phase list — no tasks yet. Review and approve it
-                before the (more expensive) full task split runs.
-              </p>
-              <button
-                className="btn btn-primary btn-ai"
-                onClick={() => void generateMasterPlan()}
-                disabled={busy}
+    <Dialog
+      open
+      size="lg"
+      onClose={close}
+      canDismiss={!busy}
+      closeOnBackdrop={false}
+      title={`Plan "${goal.title}" and split it into tasks`}
+      description={STAGE_DESCRIPTION[stage]}
+      footer={footer}
+      className="plan-wizard"
+    >
+      <div className="dialog-form">
+        <ol className="plan-wizard__steps" aria-label="Steps">
+          {STAGES.map((name, index) => {
+            const position = STAGES.indexOf(stage)
+            const state = index < position ? 'done' : index === position ? 'current' : 'next'
+            return (
+              <li
+                key={name}
+                className={`plan-wizard__step is-${state}`}
+                aria-current={state === 'current' ? 'step' : undefined}
               >
-                {busy ? 'Drafting…' : 'Draft master plan'}
-              </button>
-            </div>
-          )}
+                <span className="plan-wizard__step-number" aria-hidden="true">
+                  {state === 'done' ? <Icon icon={Check} /> : index + 1}
+                </span>
+                <span>{name}</span>
+                {state === 'done' && <VisuallyHidden>(done)</VisuallyHidden>}
+              </li>
+            )
+          })}
+        </ol>
 
-          {step === 'master-plan' && masterPlan && (
-            <div className="nexus-agent-plan-wizard-master-plan">
-              <label className="nexus-agent-plan-field">
-                <span>Summary</span>
-                <textarea
-                  value={summary}
-                  rows={3}
-                  disabled={busy}
-                  onChange={(event) => setSummary(event.target.value)}
-                />
-              </label>
-              {auditFindings.length > 0 && (
-                <div className="nexus-agent-plan-list">
-                  <span>Audit findings</span>
-                  <ul>
-                    {auditFindings.map((finding, index) => (
-                      <li key={`audit-${index}`}>{finding}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {masterPlan.warnings.length > 0 && (
-                <div className="nexus-agent-plan-list">
-                  <span>Warnings</span>
-                  <ul>
-                    {masterPlan.warnings.map((warning, index) => (
-                      <li key={`warning-${index}`}>{warning}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {nonNegotiableRules.length > 0 && (
-                <div className="nexus-agent-plan-list nexus-agent-plan-rules">
-                  <span>Non-negotiable rules (read-only)</span>
-                  <ul>
-                    {nonNegotiableRules.map((rule, index) => (
-                      <li key={`rule-${index}`}>{rule}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="nexus-agent-plan-list">
-                <span>Phases</span>
-                <ul className="nexus-agent-plan-phase-list">
-                  {masterPlan.phases.map((phase) => (
-                    <li key={phase.code}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={phaseIncluded.get(phase.code) ?? true}
-                          disabled={busy}
-                          onChange={(event) =>
-                            setPhaseIncluded((current) => {
-                              const next = new Map(current)
-                              next.set(phase.code, event.target.checked)
-                              return next
-                            })
-                          }
-                        />
-                        <span className="nexus-plan-task-tree-code">{phase.code}</span>
-                        <strong>{phase.name}</strong>
-                      </label>
-                      <p>{phase.objective}</p>
-                    </li>
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+
+        {step === 'sources' && (
+          <LibrarySourcesStep
+            projectId={goal.projectId}
+            selectedIds={sourceIds}
+            onChange={setSourceIds}
+            disabled={busy}
+          />
+        )}
+
+        {step === 'master-plan' && !masterPlan && (
+          <p>
+            {BRAND.aiName} drafts a plan for this goal: a summary, an audit against the work that
+            already exists, rules every task must keep, and a list of phases. No tasks yet: you
+            approve the plan before the longer task split runs.
+          </p>
+        )}
+
+        {step === 'master-plan' && masterPlan && (
+          <>
+            <AiByline model={masterPlan.model} at={masterPlan.generatedAt} />
+            <AiWarnings warnings={masterPlan.warnings} />
+            <TextArea
+              label="Summary"
+              value={summary}
+              rows={3}
+              disabled={busy}
+              onChange={(event) => setSummary(event.target.value)}
+            />
+            {auditFindings.length > 0 && (
+              <section className="dialog-section">
+                <h3 className="dialog-section__title">What already exists</h3>
+                <ul className="dialog-list">
+                  {auditFindings.map((finding, index) => (
+                    <li key={`audit-${index}`}>{finding}</li>
                   ))}
                 </ul>
-              </div>
-            </div>
-          )}
+              </section>
+            )}
+            {nonNegotiableRules.length > 0 && (
+              <section className="dialog-section">
+                <h3 className="dialog-section__title">Rules every task keeps</h3>
+                <ul className="dialog-list">
+                  {nonNegotiableRules.map((rule, index) => (
+                    <li key={`rule-${index}`}>{rule}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <fieldset className="dialog-checklist__fieldset">
+              <legend>Phases</legend>
+              {masterPlan.phases.map((phase) => (
+                <Checkbox
+                  key={phase.code}
+                  label={`${phase.code} · ${phase.name}`}
+                  hint={phase.objective}
+                  checked={phaseIncluded.get(phase.code) ?? true}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setPhaseIncluded((current) => {
+                      const next = new Map(current)
+                      next.set(phase.code, event.target.checked)
+                      return next
+                    })
+                  }
+                />
+              ))}
+            </fieldset>
+          </>
+        )}
 
-          {step === 'splitting' && job && (
-            <div className="nexus-agent-plan-wizard-progress">
-              <p>
-                Splitting one phase at a time, each seeded with what the earlier phases already
-                planned. This runs in the background — you can close this window and you'll be
-                notified as each phase lands.
-              </p>
-              <ol className="nexus-agent-plan-progress-list">
-                {job.phases.map((phase) => (
-                  <li key={phase.code} data-status={phase.status}>
-                    <span className="nexus-plan-task-tree-code">{phase.code}</span>
-                    <strong>{phase.name}</strong>
-                    <span className="nexus-agent-plan-progress-status">
-                      {phase.status === 'pending' && 'Waiting'}
-                      {phase.status === 'running' && 'Planning…'}
-                      {phase.status === 'done' &&
-                        `${phase.taskCount} task${phase.taskCount === 1 ? '' : 's'}`}
-                      {phase.status === 'failed' && (phase.error ?? 'Failed')}
-                    </span>
-                    {phase.status === 'failed' && (
-                      <button
-                        className="btn btn-secondary"
-                        onClick={() => void retryPhase(phase.code)}
-                      >
-                        Retry this phase
-                      </button>
+        {step === 'splitting' && job && (
+          <>
+            <p>
+              Each phase is split in turn, seeded with what the earlier phases already planned. It
+              runs in the background: you can close this window, and you are told as each phase
+              lands.
+            </p>
+            <ProgressBar
+              label="Phases split"
+              showLabel
+              value={phasesDone}
+              max={Math.max(job.phases.length, 1)}
+              valueText={`${phasesDone} of ${plural(job.phases.length, 'phase')}`}
+            />
+            <ol className="plan-wizard__phases">
+              {job.phases.map((phase) => (
+                <li key={phase.code} data-status={phase.status}>
+                  <span className="plan-wizard__code">{phase.code}</span>
+                  <strong>{phase.name}</strong>
+                  <span className="plan-wizard__phase-state">
+                    {phase.status === 'pending' && 'Waiting'}
+                    {phase.status === 'running' && (
+                      <>
+                        <Spinner size="sm" /> Planning…
+                      </>
                     )}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
+                    {phase.status === 'done' && plural(phase.taskCount, 'task')}
+                    {phase.status === 'failed' && (phase.error ?? 'Failed')}
+                  </span>
+                  {phase.status === 'failed' && (
+                    <Button size="sm" onClick={() => void retryPhase(phase.code)}>
+                      Retry this phase
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
 
-          {step === 'task-split' && taskSplit && (
-            <div className="nexus-agent-plan-wizard-review">
-              <p>
-                Review the generated tasks as a tree. Uncheck anything you don't want created; a
-                relies-on reference to an unchecked task is dropped automatically.
-              </p>
-              {(taskSplit.warnings ?? []).length > 0 && (
-                <div className="nexus-agent-plan-list">
-                  <span>Warnings</span>
-                  <ul>
-                    {(taskSplit.warnings ?? []).map((warning, index) => (
-                      <li key={`warning-${index}`}>{warning}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <PlanTaskTree
-                projectId={goal.projectId}
-                phases={taskSplit.phases}
-                edits={edits}
-                onToggle={toggleNode}
-                onEdit={editNode}
-                disabled={busy}
-              />
-            </div>
-          )}
-
-          {step === 'done' && createdItems && (
-            <div className="nexus-agent-plan-wizard-done">
-              <p>
-                Created {plural(createdItems.length, 'task')}. Tasks with nothing left to wait for
-                were queued straight away; the rest will queue on their own once the tasks they
-                depend on are done.
-              </p>
-              <ul>
-                {createdItems.map((item) => (
-                  <li key={item.id}>
-                    <span className="nexus-plan-task-tree-code">{item.taskCode}</span> {item.title}
-                    {item.linkedHarnessTaskId ? ' · queued' : ''}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        <footer>
-          {step === 'sources' && (
-            <>
-              <button className="btn btn-secondary" onClick={close} disabled={busy}>
-                Cancel
-              </button>
-              <button className="btn btn-primary" onClick={() => setStep('master-plan')}>
-                Next: master plan
-              </button>
-            </>
-          )}
-          {step === 'master-plan' && !masterPlan && (
-            <button
-              className="btn btn-secondary"
-              onClick={() => setStep('sources')}
+        {step === 'task-split' && taskSplit && (
+          <>
+            <AiByline model={taskSplit.model} at={taskSplit.generatedAt} />
+            <p>
+              Untick anything you don&apos;t want created. A task that relies on an unticked one
+              loses that link.
+            </p>
+            <AiWarnings warnings={taskSplit.warnings ?? []} />
+            <PlanTaskTree
+              projectId={goal.projectId}
+              phases={taskSplit.phases}
+              edits={edits}
+              onToggle={toggleNode}
+              onEdit={editNode}
               disabled={busy}
-            >
-              Back to sources
-            </button>
-          )}
-          {step === 'master-plan' && masterPlan && (
-            <>
-              <button className="btn btn-secondary" onClick={close} disabled={busy}>
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary btn-ai"
-                onClick={() => void approveMasterPlanAndSplit()}
-                disabled={busy || [...phaseIncluded.values()].every((included) => !included)}
-              >
-                {busy
-                  ? 'Starting…'
-                  : `Approve & split ${includedPhaseCount} phase${includedPhaseCount === 1 ? '' : 's'}`}
-              </button>
-            </>
-          )}
-          {step === 'splitting' && job && (
-            <>
-              <button className="btn btn-secondary" onClick={() => void cancelSplit()}>
-                {job.status === 'running' ? 'Stop splitting' : 'Back'}
-              </button>
-              <button className="btn btn-primary" onClick={close}>
-                Close — keep it running
-              </button>
-            </>
-          )}
-          {step === 'task-split' && (
-            <>
-              <button className="btn btn-secondary" onClick={close} disabled={busy}>
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={() => void createTasks()}
-                disabled={busy || includedCount === 0}
-              >
-                {busy
-                  ? 'Creating…'
-                  : `Done — create ${includedCount} task${includedCount === 1 ? '' : 's'}`}
-              </button>
-            </>
-          )}
-          {step === 'done' && (
-            <button className="btn btn-primary" onClick={close}>
-              Close
-            </button>
-          )}
-        </footer>
-      </section>
-    </ModalBackdrop>
+            />
+          </>
+        )}
+
+        {step === 'done' && createdItems && (
+          <>
+            <InlineAlert tone="success" title={`Created ${plural(createdItems.length, 'task')}`}>
+              Tasks with nothing left to wait for were queued straight away; the rest queue on their
+              own once the tasks they depend on are done.
+            </InlineAlert>
+            <ul className="dialog-list">
+              {createdItems.map((item) => (
+                <li key={item.id}>
+                  <span className="plan-wizard__code">{item.taskCode}</span> {item.title}
+                  {item.linkedHarnessTaskId ? ' · queued' : ''}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </Dialog>
   )
 }
 
-function stepNumber(step: WizardStep): number {
-  if (step === 'sources') return 1
-  if (step === 'master-plan') return 2
-  if (step === 'splitting') return 3
-  if (step === 'task-split') return 4
-  return 5
+const STAGES = ['Sources', 'Plan', 'Tasks', 'Review'] as const
+type Stage = (typeof STAGES)[number]
+
+const STAGE_DESCRIPTION: Record<Stage, string> = {
+  Sources: 'Choose what Nexus AI reads while it plans.',
+  Plan: 'Review the plan and the phases before any task is written.',
+  Tasks: 'The phases are being split into tasks.',
+  Review: 'Check the tasks, then create them.'
+}
+
+/** Which of the four steps a wizard state belongs to. */
+function stageOf(step: WizardStep): Stage {
+  if (step === 'sources') return 'Sources'
+  if (step === 'master-plan') return 'Plan'
+  if (step === 'splitting') return 'Tasks'
+  return 'Review'
 }

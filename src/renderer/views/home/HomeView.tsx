@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import type { RendererProject } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../../context/NexusContext'
@@ -7,26 +6,9 @@ import { useFeatures } from '../../navigation/features'
 import { projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
 import { EmptyState, Section, Skeleton } from '../../ui'
-import { Ban, CircleAlert, Eye, FolderKanban, Icon, type LucideIcon } from '../../ui/icons'
-import '../PlanningView.css'
+import { FolderKanban } from '../../ui/icons'
+import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import './HomeView.css'
-
-/** One thing across all projects that is waiting for the human. */
-export interface NeedsYouItem {
-  id: string
-  kind: 'blocked' | 'question' | 'review'
-  title: string
-  projectName: string
-  projectColor: string
-  /** Its task drawer, or the project's Agents view. */
-  to: string
-}
-
-const KIND: Record<NeedsYouItem['kind'], { label: string; icon: LucideIcon }> = {
-  blocked: { label: 'Blocked task', icon: Ban },
-  question: { label: 'Agent question', icon: CircleAlert },
-  review: { label: 'Waiting for review', icon: Eye }
-}
 
 /**
  * Home, the start page (information-architecture.md, "Home and Inbox"): a
@@ -66,24 +48,7 @@ export function HomeView() {
             ) : needsYou.length === 0 ? (
               <p className="nexus-home-quiet">Nothing is waiting for you.</p>
             ) : (
-              <ul className="nexus-home-needs" aria-label="Needs you">
-                {needsYou.map((item) => (
-                  <li key={item.id}>
-                    <Link to={item.to} className="nexus-home-need">
-                      <Icon icon={KIND[item.kind].icon} />
-                      <span className="nexus-home-need-title">{item.title}</span>
-                      <span className="nexus-home-need-meta">
-                        <span
-                          className="nexus-home-dot"
-                          style={{ background: item.projectColor }}
-                          aria-hidden="true"
-                        />
-                        {item.projectName} · {KIND[item.kind].label}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <NeedsYouList items={needsYou} />
             )}
           </Section>
 
@@ -138,7 +103,7 @@ function useNeedsYou(projects: RendererProject[], agents: boolean): NeedsYouItem
 }
 
 async function needsYouFor(project: RendererProject, agents: boolean): Promise<NeedsYouItem[]> {
-  const base = { projectName: project.name, projectColor: project.color }
+  const base = { context: project.name, color: project.color }
   const [itemsResult, harnessResult] = await Promise.all([
     window.nexusAPI.getPlanningWorkItems(project.id),
     agents ? window.nexusAPI.getHarnessState(project.id) : Promise.resolve(null)

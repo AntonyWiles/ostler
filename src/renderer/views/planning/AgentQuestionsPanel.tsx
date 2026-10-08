@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { Badge, Button, Card, InlineAlert, TextField } from '../../ui'
 
 /**
  * Pending agent questions, answerable in place. These used to live only in the
@@ -30,51 +31,47 @@ export function AgentQuestionsPanel({ ws }: { ws: PlanningWorkspace }) {
   }
 
   return (
-    <article className="nexus-planning-focus nexus-planning-questions" aria-label="Agent questions">
-      <header>
-        <div>
-          <span className="nexus-planning-eyebrow">Agent waiting</span>
-          <h2>Questions</h2>
-        </div>
-        <strong>{questions.length}</strong>
-      </header>
-
-      {error && (
-        <p className="nexus-planning-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <div className="nexus-planning-questions-list">
+    <Card as="section" aria-label="Agent questions" className="overview-panel">
+      <h3 className="overview-panel__title">
+        Agent questions <Badge>{questions.length}</Badge>
+      </h3>
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      <ul className="overview-panel__list">
         {questions.map((question) => (
-          <div key={question.id} className="nexus-planning-question">
-            <p className="nexus-planning-question-text">
+          <li key={question.id} className="overview-question">
+            <p>
               <strong>{question.sessionTitle}</strong> asked: {question.question}
             </p>
-            <div className="nexus-planning-question-form">
-              <input
+            <form
+              className="overview-question__form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void answer(question.id)
+              }}
+            >
+              <TextField
+                label={`Answer for ${question.sessionTitle}`}
+                hideLabel
+                className="overview-question__field"
                 value={drafts[question.id] || ''}
                 onChange={(event) =>
                   setDrafts((prev) => ({ ...prev, [question.id]: event.target.value }))
                 }
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void answer(question.id)
-                }}
                 placeholder="Your answer"
-                aria-label={`Answer for ${question.sessionTitle}`}
               />
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={busyId === question.id || !(drafts[question.id] || '').trim()}
-                onClick={() => void answer(question.id)}
+              <Button
+                type="submit"
+                variant="primary"
+                loading={busyId === question.id}
+                disabled={!(drafts[question.id] || '').trim()}
+                disabledReason="Write an answer first"
               >
-                {busyId === question.id ? 'Sending…' : 'Answer'}
-              </button>
-            </div>
-          </div>
+                Answer
+              </Button>
+            </form>
+          </li>
         ))}
-      </div>
-    </article>
+      </ul>
+    </Card>
   )
 }
