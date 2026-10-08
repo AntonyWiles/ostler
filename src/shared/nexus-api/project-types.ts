@@ -33,6 +33,9 @@ export interface WatchedProject {
   agentConventions?: string
 }
 
+/** The longest project conventions text a project may hold (D25). */
+export const MAX_PROJECT_CONVENTIONS_LENGTH = 20_000
+
 /**
  * A project as the renderer sees it: no tokens. The harness and automation
  * tokens stay in the main process (built by `toRendererProject`), which

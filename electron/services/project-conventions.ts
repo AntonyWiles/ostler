@@ -3,9 +3,6 @@ import type { WatchedProject } from '@shared/nexus-api'
 /** The file an embedded agent finds its project's conventions in, beside NEXUS_AGENT_INSTRUCTIONS.md. */
 export const PROJECT_CONVENTIONS_FILE = 'NEXUS_PROJECT_CONVENTIONS.md'
 
-/** The longest conventions text a project may hold. */
-export const MAX_PROJECT_CONVENTIONS_LENGTH = 20_000
-
 /**
  * The one resolver of a project's agent conventions (D25), for every coding
  * agent: the embedded runner writes this exact text into the slot as

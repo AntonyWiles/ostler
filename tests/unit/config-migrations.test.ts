@@ -396,8 +396,20 @@ describe('config migrations', () => {
     })
   })
 
-  describe('agent conventions (version 9)', () => {
+  describe('agent experience (version 9)', () => {
     const conventions = CONFIG_MIGRATIONS.find((migration) => migration.version === 9)!
+
+    it("keeps the built-in agent on Nexus AI's model, one at a time, starting nothing by itself", () => {
+      const raw: Record<string, unknown> = { harness: { enabled: true, agentModel: 'kept' } }
+      conventions.up(raw, { newInstall: false })
+      expect(raw.harness).toEqual({
+        enabled: true,
+        agentProvider: '',
+        agentModel: 'kept',
+        maxConcurrentAgents: 1,
+        autoRunQueued: false
+      })
+    })
 
     it('gives every project empty conventions, and keeps what a project has', () => {
       const raw: Record<string, unknown> = {

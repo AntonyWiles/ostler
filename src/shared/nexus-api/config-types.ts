@@ -86,6 +86,14 @@ export interface NexusConfig {
     port: number
     /** Maximum tool calls allowed within any rolling 60-second window before stopping for human review. */
     maxToolCallsPerMinute: number
+    /** The built-in agent's provider; '' uses Nexus AI's (P7.2). A project's own override wins. */
+    agentProvider: string
+    /** The built-in agent's model; '' is "Same as Nexus AI" (P7.2). */
+    agentModel: string
+    /** How many built-in agents may run at once in a project that has not chosen its own (1 to 4). */
+    maxConcurrentAgents: number
+    /** Whether queued tasks start by themselves in a project that has not chosen for itself. */
+    autoRunQueued: boolean
   }
   automationApi: { enabled: boolean; port: number }
   /** Automatic backups of the data folder (backup-service.ts). */
@@ -227,7 +235,11 @@ export const DEFAULT_CONFIG: NexusConfig = {
     staleSessionThresholdMs: 30 * 60 * 1000,
     reportRetentionDays: 30,
     port: 8934,
-    maxToolCallsPerMinute: 50
+    maxToolCallsPerMinute: 50,
+    agentProvider: '',
+    agentModel: '',
+    maxConcurrentAgents: 1,
+    autoRunQueued: false
   },
   automationApi: { enabled: false, port: 8935 },
   backups: { ...DEFAULT_BACKUP_SETTINGS }

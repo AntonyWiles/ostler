@@ -131,13 +131,20 @@ export function resolveOpenCodeTarget(
   config: NexusConfig,
   project: WatchedProject
 ): { providerID: string; modelID: string; provider: NexusConfig['ai']['provider'] } {
+  // A project's own override wins; then the built-in agent's choice in
+  // Settings › Agents; then Nexus AI's ("Same as Nexus AI").
   const override = project.autoDispatch
+  const agent = config.harness
   const provider =
     override?.aiOverrideEnabled && override.defaultProvider
       ? (override.defaultProvider as NexusConfig['ai']['provider'])
-      : config.ai.provider
+      : agent.agentProvider
+        ? (agent.agentProvider as NexusConfig['ai']['provider'])
+        : config.ai.provider
   const model =
-    override?.aiOverrideEnabled && override.defaultModel ? override.defaultModel : config.ai.model
+    override?.aiOverrideEnabled && override.defaultModel
+      ? override.defaultModel
+      : agent.agentModel || config.ai.model
 
   switch (provider) {
     case 'openai':
@@ -389,7 +396,8 @@ async function defaultLaunch(
   })
 }
 
-function defaultResolveBinary(): string {
+/** The bundled agent runtime (opencode) this build ships with. */
+export function defaultResolveBinary(): string {
   const pkgPath = require.resolve('opencode-ai/package.json')
   const pkgDir = path.dirname(pkgPath)
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { bin?: Record<string, string> }

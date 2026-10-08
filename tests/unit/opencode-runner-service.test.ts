@@ -171,6 +171,24 @@ describe('opencode-runner-service.ts', () => {
     })
   })
 
+  it("uses the built-in agent's own model from Settings › Agents, else Nexus AI's", () => {
+    config.ai = { ...config.ai, provider: 'openai', model: 'gpt-global' }
+    config.harness = { ...config.harness, agentProvider: '', agentModel: '' }
+    expect(resolveOpenCodeTarget(config, project)).toMatchObject({ modelID: 'gpt-global' })
+
+    config.harness = { ...config.harness, agentModel: 'gpt-agent' }
+    expect(resolveOpenCodeTarget(config, project)).toMatchObject({
+      providerID: 'openai',
+      modelID: 'gpt-agent'
+    })
+
+    config.harness = { ...config.harness, agentProvider: 'anthropic', agentModel: 'claude-agent' }
+    expect(resolveOpenCodeTarget(config, project)).toMatchObject({
+      providerID: 'anthropic',
+      modelID: 'claude-agent'
+    })
+  })
+
   it('lets the agent open its attachments folder without a permission prompt nobody can answer', () => {
     const rules = slotPermissions('C:\\data\\runtime\\slot-1\\opencode-home\\attachments') as {
       external_directory: Record<string, string>

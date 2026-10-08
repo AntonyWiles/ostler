@@ -16,6 +16,11 @@ import { formatHarnessReportMarkdown, type HarnessService } from '../services/ha
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import { embeddedFailureNote, embeddedRunPhase } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
+import {
+  checkAgentRequirements,
+  probeGitVersion,
+  probeRuntime
+} from '../services/agent-requirements'
 import { toRendererProject, toRendererSession } from '@shared/renderer-config'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
@@ -393,6 +398,13 @@ export function registerHarnessHandlers({
       validateProjectRelativePath(project, relativePath)
     )
   })
+  handleIpc(IPC_CHANNELS.CHECK_AGENT_REQUIREMENTS, async () =>
+    checkAgentRequirements({
+      gitVersion: probeGitVersion,
+      runtimePresent: probeRuntime,
+      getConfig: () => configStore.get()
+    })
+  )
   handleIpc(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, async (_event, projectId: string) =>
     configStore.getProjectAutoDispatchConfig(projectId)
   )

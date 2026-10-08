@@ -596,3 +596,13 @@ export type HarnessEventType =
   | 'task_queued'
   /** An agent filed its completion report for a task (P5.2). */
   | 'task_report_submitted'
+
+/** What the guided agent setup checks before agents go on (P7.2). */
+export interface AgentRequirements {
+  /** `git --version`, or null when Git could not be run. */
+  gitVersion: string | null
+  /** Nexus AI has a model and a key, or a keyless local provider. */
+  aiConfigured: boolean
+  /** The built-in agent's runtime ships with this copy of the app. */
+  runtimePresent: boolean
+}
