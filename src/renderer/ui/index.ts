@@ -122,3 +122,4 @@ export {
   type TimelineTick
 } from './timeline-scale'
 export * from './charts'
+export { ErrorText } from './ErrorText'

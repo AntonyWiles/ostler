@@ -100,6 +100,8 @@ export function registerPlanningWorkflowHandlers({
   projectIpc(
     IPC_CHANNELS.START_AI_TASK_SPLIT,
     (project, goalId: string, masterPlanDraftId: string, selectedItemIds?: string[]) => {
+      // The split calls the model in the background: refuse now, not later.
+      aiPlanningService.assertAiAvailable(project.id)
       const masterPlan = aiPlanningService.getMasterPlanDraft(project.id, masterPlanDraftId)
       if (masterPlan.goalId !== goalId)
         throw new Error('AI master plan draft belongs to another goal')
@@ -279,6 +281,8 @@ export function registerPlanningWorkflowHandlers({
     IPC_CHANNELS.REVIEW_TASK_STATUS,
     async (_event, projectId: string, workItemIds: string[]) => {
       const project = getProject(projectId)
+      // The AI gate before any evidence is gathered.
+      aiPlanningService.assertAiAvailable(projectId)
       if (!Array.isArray(workItemIds) || workItemIds.length === 0) {
         throw new Error('Choose at least one task to review.')
       }

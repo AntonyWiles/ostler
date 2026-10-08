@@ -6,9 +6,12 @@ import type {
   AIConversation,
   NexusConfig,
   AIStreamChunk,
+  AIConnectionDraft,
   AIConnectionTest,
   AIModelInfo
 } from '@shared/nexus-api'
+import type { AiProfile } from '@shared/ai-profile'
+import { splitErrorDetails } from '@shared/error-details'
 import {
   appendSessionTranscriptEvidence,
   buildProjectChatAddendum,
@@ -17,12 +20,8 @@ import {
   type ProjectChatPlanningSnapshot
 } from '@shared/nexus-api'
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import {
-  chatWithImageFallback,
-  createProvider,
-  listProviderModels,
-  type AIChatMessage
-} from './ai-provider'
+import { chatWithImageFallback, type AIChatMessage } from './ai-provider'
+import { aiReadableProjects, listAiModels, requireAi, testAiConnection } from './ai-access'
 import {
   contentWithImages,
   libraryContextHasContent,
@@ -31,7 +30,6 @@ import {
 } from './library-ai-parts'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
-import { getRuntimeApiKey } from './runtime-credentials'
 
 /**
  * Built-in AI is intentionally a text-only reporting surface. It must not
@@ -49,7 +47,9 @@ export class AIService {
     private getPlanningSnapshot?: (projectId: string) => ProjectChatPlanningSnapshot,
     private getLibrary: () => LibraryAiReader | null = () => null,
     /** Read-only: how much merged agent work the owner's checkout is missing. */
-    private readCommitsNotInCheckout?: (projectId: string) => Promise<number | null>
+    private readCommitsNotInCheckout?: (projectId: string) => Promise<number | null>,
+    /** `projectAiProfile`, for the notes chat's library rule. */
+    private getProjectProfile: (projectId: string) => Promise<AiProfile> = async () => 'software'
   ) {
     this.contextBuilder = new AIContextBuilder()
   }
@@ -73,10 +73,8 @@ export class AIService {
       if (!conv) throw new Error('Conversation not found')
 
       const config = this.getConfig()
-      const apiKey = getRuntimeApiKey(config)
-      if (!config.ai.provider || !apiKey) {
-        throw new Error('AI Provider or API Key not configured')
-      }
+      // The gate: refuses a project kept out of AI before anything is read.
+      const { provider, model } = requireAi(config, projectScope)
 
       // Only the project notes chat reads the library, and an attachment is
       // stored by id and revision only: image data never enters the history.
@@ -101,11 +99,9 @@ export class AIService {
       this.database.updateConversationMessages(conversationId, conv.messages)
       conversation = conv
 
-      const model = config.ai.model || 'gpt-4o'
-      const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
-
-      const filteredProjects = config.projects.filter(
-        (project) => project.enabled && (!projectScope || project.id === projectScope)
+      // A cross-project chat describes only the projects Nexus AI may read.
+      const filteredProjects = aiReadableProjects(config).filter(
+        (project) => !projectScope || project.id === projectScope
       )
       if (projectScope && filteredProjects.length === 0) {
         throw new Error('Project is disabled or unavailable')
@@ -186,7 +182,8 @@ export class AIService {
           projectName: notesProject.name,
           planning: this.getPlanningSnapshot(notesProject.id),
           library: useLibrary ? useLibrary.context.markdown : undefined,
-          commitsNotInCheckout
+          commitsNotInCheckout,
+          profile: await this.getProjectProfile(notesProject.id)
         })}`
       }
 
@@ -257,7 +254,11 @@ export class AIService {
       }
     } catch (error) {
       console.error('AI Error:', error)
-      const errMessage = error instanceof Error ? error.message : String(error)
+      // The chat shows the advice; the provider's own words stay in the log
+      // and behind Details where the call's error is shown.
+      const errMessage = splitErrorDetails(
+        error instanceof Error ? error.message : String(error)
+      ).message
       // The reader watched this text stream in; dropping it on the floor left
       // the stored conversation ending on an unanswered user message, which
       // the next turn would then send back to the model as-is.
@@ -281,29 +282,13 @@ export class AIService {
     }
   }
 
-  async testConnection(): Promise<AIConnectionTest> {
-    const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!apiKey) {
-      throw new Error('API Key is missing')
-    }
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(
-      config.ai.provider || 'openai',
-      config.ai.baseUrl || '',
-      apiKey,
-      model
-    )
-    return provider.testConnection(model)
+  /** The saved settings, or a draft from the setup dialog. */
+  async testConnection(draft?: AIConnectionDraft): Promise<AIConnectionTest> {
+    return testAiConnection(this.getConfig(), draft)
   }
 
-  async listModels(): Promise<AIModelInfo[]> {
-    const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!apiKey) {
-      throw new Error('API Key is missing')
-    }
-    return listProviderModels(config.ai.provider || 'openai', config.ai.baseUrl || '', apiKey)
+  async listModels(draft?: AIConnectionDraft): Promise<AIModelInfo[]> {
+    return listAiModels(this.getConfig(), draft)
   }
 
   async createConversation(

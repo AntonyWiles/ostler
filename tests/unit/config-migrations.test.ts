@@ -343,4 +343,56 @@ describe('config migrations', () => {
       })
     })
   })
+
+  describe('project AI (version 8)', () => {
+    const projectAi = CONFIG_MIGRATIONS.find((migration) => migration.version === 8)!
+
+    it('keeps every project readable by AI with an Auto profile, and keeps what a project has', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          { id: 'a' },
+          { id: 'b', aiAccess: false, aiProfile: 'general' },
+          { id: 'c', aiAccess: 'yes', aiProfile: 'robots' }
+        ]
+      }
+      projectAi.up(raw, { newInstall: false })
+      expect(raw.projects).toEqual([
+        { id: 'a', aiAccess: true, aiProfile: 'auto' },
+        { id: 'b', aiAccess: false, aiProfile: 'general' },
+        { id: 'c', aiAccess: true, aiProfile: 'auto' }
+      ])
+    })
+
+    it('upgrades a version 7 config on load, and refuses a bad value later', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 7,
+          projects: [
+            {
+              id: 'p1',
+              name: 'One',
+              path: null,
+              color: '#3b82f6',
+              enabled: true,
+              customIgnorePatterns: [],
+              notes: '',
+              tags: [],
+              addedAt: 1,
+              lastActivity: null,
+              harnessToken: 'token',
+              estimateUnit: 'points'
+            }
+          ]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.getProjects()[0]).toMatchObject({ aiAccess: true, aiProfile: 'auto' })
+      expect(onDisk().projects[0]).toMatchObject({ aiAccess: true, aiProfile: 'auto' })
+      expect(store.updateProject('p1', { aiAccess: false }).aiAccess).toBe(false)
+      expect(() =>
+        store.updateProject('p1', { aiProfile: 'robots' as unknown as 'general' })
+      ).toThrow('Auto, Software or General')
+    })
+  })
 })

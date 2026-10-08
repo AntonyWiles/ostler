@@ -127,28 +127,30 @@ test('opens on Home and navigates to AI settings', async () => {
   await expect(window.getByRole('heading', { name: 'AI', exact: true })).toBeVisible()
 })
 
-test('offers model presets and saves the selected model', async () => {
+test('guides AI setup from a provider to a model, keeping the key write-only', async () => {
   await launchApp()
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('link', { name: 'AI', exact: true }).click()
-  // AI is optional and starts unset; its form opens from Set up AI.
+  // AI is optional and starts unset; the guided setup opens from Set up AI.
   await window.getByRole('button', { name: 'Set up AI' }).click()
-
-  // Exact: "Model can read images" is a second control whose label starts the same way.
-  const modelSelect = window.getByLabel('Model', { exact: true })
-  await expect(modelSelect.locator('option')).toContainText(['GPT-4o', 'GPT-4.1 mini'])
-  await modelSelect.selectOption('gpt-4.1-mini')
-
-  await expect
-    .poll(async () => {
-      const result = await window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-        const configResult = await api.getConfig()
-        return configResult.ok ? configResult.value.ai.model : null
-      })
-      return result
-    })
-    .toBe('gpt-4.1-mini')
+  const dialog = window.getByRole('dialog', { name: 'Set up Nexus AI' })
+  await dialog.getByRole('radio', { name: 'OpenAI', exact: true }).check()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  const key = dialog.getByLabel('API key')
+  await expect(key).toHaveAttribute('type', 'password')
+  await key.fill('temporary-test-key')
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  // Offline the provider cannot list its models; the built-in list stands in,
+  // with the model already chosen.
+  await expect(dialog.getByRole('combobox', { name: 'Model' })).toHaveValue('GPT-4o')
+  await expect(dialog.getByRole('button', { name: 'Next' })).toBeEnabled()
+  // Nothing is saved before Done.
+  const hasKey = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const result = await api.getConfig()
+    return result.ok ? result.value.ai.hasApiKey : null
+  })
+  expect(hasKey).toBe(false)
 })
 
 test('creates and moves persistent work in a project workspace', async () => {
@@ -1288,10 +1290,6 @@ test('creates a project from the Event planning template and finds its first mil
 
 test('preserves the API key while changing another AI setting', async () => {
   await launchApp()
-  await window.getByRole('link', { name: 'Settings' }).click()
-  await window.getByRole('link', { name: 'AI', exact: true }).click()
-  await window.getByRole('button', { name: 'Set up AI' }).click()
-
   // The renderer only ever sees whether a key is saved and its last four
   // characters; the key itself stays in main.
   const readApiKey = () =>
@@ -1303,14 +1301,17 @@ test('preserves the API key while changing another AI setting', async () => {
       return { hasApiKey: ai.hasApiKey, apiKeyHint: ai.apiKeyHint, apiKey: ai.apiKey }
     })
   const saved = { hasApiKey: true, apiKeyHint: '-key', apiKey: undefined }
-
-  await window.locator('input[type="password"]').fill('temporary-test-key')
-  await window.getByRole('button', { name: 'Save key' }).click()
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    await api.updateConfig({ ai: { apiKey: 'temporary-test-key', model: 'gpt-4o' } })
+  })
   await expect.poll(readApiKey).toEqual(saved)
-  await expect(window.getByText('Key saved ••••-key')).toBeVisible()
 
-  await window.getByRole('combobox', { name: 'Provider' }).selectOption('custom')
-  await window.getByLabel('Address', { exact: true }).fill('https://example.test/v1')
+  await window.getByRole('link', { name: 'Settings' }).click()
+  await window.getByRole('link', { name: 'AI', exact: true }).click()
+  await expect(window.getByText('Saved, ending -key')).toBeVisible()
+  await window.getByLabel('Longest answer').fill('2048')
+  await window.getByLabel('Longest answer').blur()
   await expect.poll(readApiKey).toEqual(saved)
 })
 

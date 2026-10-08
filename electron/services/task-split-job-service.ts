@@ -84,6 +84,7 @@ export class TaskSplitJobService {
     selectedItemIds?: string[]
   }): TaskSplitJob {
     if (input.phases.length === 0) throw new Error('Approve at least one phase before splitting')
+    this.deps.aiPlanningService.assertAiAvailable(input.projectId)
     const existing = this.getJob(input.projectId, input.goalId)
     if (existing && existing.status === 'running') {
       throw new Error('A task split is already running for this goal')
@@ -155,6 +156,7 @@ export class TaskSplitJobService {
   retryPhase(jobId: string, phaseCode: string): TaskSplitJob {
     const context = this.requireJob(jobId)
     if (context.running) throw new Error('The split is still running; wait for it to stop')
+    this.deps.aiPlanningService.assertAiAvailable(context.job.projectId)
     const phase = context.job.phases.find((entry) => entry.code === phaseCode)
     if (!phase) throw new Error('That phase is not part of this split')
     context.cancelled = false

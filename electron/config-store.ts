@@ -26,6 +26,7 @@ import {
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
+import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeNotificationSettings } from '@shared/reminder-settings'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
@@ -179,6 +180,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof notifications[key] !== typeof defaults[key]) notifications[key] = defaults[key]
       }
       config.notifications = notifications
+    }
+  },
+  {
+    // "Nexus AI can read this project" and its planning profile (P7.1): every
+    // project stays readable, as it was, and its profile follows the project.
+    version: 8,
+    name: 'project-ai',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        if (typeof project.aiAccess !== 'boolean') project.aiAccess = true
+        if (!AI_PROFILE_SETTINGS.includes(project.aiProfile as AiProfileSetting)) {
+          project.aiProfile = 'auto'
+        }
+      }
     }
   }
 ]
@@ -490,7 +507,9 @@ export class ConfigStore {
       lastActivity: null,
       harnessToken: randomBytes(24).toString('hex'),
       harnessCommitRules: [],
-      estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points'
+      estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points',
+      aiAccess: true,
+      aiProfile: 'auto'
     }
 
     this.config.projects.push(newProject)
@@ -659,6 +678,15 @@ export class ConfigStore {
       !ESTIMATE_UNITS.includes(updates.estimateUnit as EstimateUnit)
     ) {
       throw new Error('Estimates count in points or hours')
+    }
+    if (updates.aiAccess !== undefined && typeof updates.aiAccess !== 'boolean') {
+      throw new Error('Whether AI can read this project is on or off')
+    }
+    if (
+      updates.aiProfile !== undefined &&
+      !AI_PROFILE_SETTINGS.includes(updates.aiProfile as AiProfileSetting)
+    ) {
+      throw new Error('The AI profile is Auto, Software or General')
     }
     if (updates.harnessCommitRules !== undefined) {
       updates = {

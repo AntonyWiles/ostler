@@ -9,6 +9,7 @@ import {
   type ReactNode
 } from 'react'
 import { Button } from './Button'
+import { ErrorText } from './ErrorText'
 import { IconButton } from './IconButton'
 import { Portal } from './Portal'
 import { CircleAlert, CircleCheck, Icon, Info, TriangleAlert, Undo2, X } from './icons'
@@ -164,7 +165,11 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => v
       </span>
       <div className="ui-toast__text">
         <p className="ui-toast__title">{entry.title}</p>
-        {entry.body && <div className="ui-toast__body">{entry.body}</div>}
+        {entry.body && (
+          <div className="ui-toast__body">
+            <ErrorText>{entry.body}</ErrorText>
+          </div>
+        )}
       </div>
       {action && (
         <Button

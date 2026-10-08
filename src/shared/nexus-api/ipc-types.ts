@@ -1,6 +1,10 @@
 import type {
+  AIConnectionDraft,
   AIConnectionTest,
   AIModelInfo,
+  AIPrivacyStatement,
+  LocalAiDetection,
+  ProjectAiSettings,
   AIHaltState,
   AIConversation,
   AIStreamChunk,
@@ -282,6 +286,11 @@ export const IPC_CHANNELS = {
   EMERGENCY_STOP_AI: 'nexus:emergency-stop-ai',
   RESUME_AI: 'nexus:resume-ai',
   GET_AI_HALT_STATE: 'nexus:get-ai-halt-state',
+  FIND_LOCAL_AI: 'nexus:find-local-ai',
+  OPEN_AI_PROVIDER_PAGE: 'nexus:open-ai-provider-page',
+  GET_AI_PRIVACY: 'nexus:get-ai-privacy',
+  GET_PROJECT_AI_SETTINGS: 'nexus:get-project-ai-settings',
+  UPDATE_PROJECT_AI_SETTINGS: 'nexus:update-project-ai-settings',
 
   // Planning
   GET_PLANNING_GOALS: 'nexus:get-planning-goals',
@@ -787,9 +796,25 @@ export interface NexusAPI {
   deleteConversation(id: string): Promise<Result<void>>
   /** Saves an AI-authored project status note outside the watched project directory. */
   saveProjectStatusNote(projectId: string, content: string): Promise<Result<string>>
-  testAIConnection(): Promise<Result<AIConnectionTest>>
-  /** Asks the configured provider which models the current key can use. */
-  listAIModels(): Promise<Result<AIModelInfo[]>>
+  /** Tests the saved settings, or a connection being set up (`draft`). */
+  testAIConnection(draft?: AIConnectionDraft): Promise<Result<AIConnectionTest>>
+  /** Asks the provider which models the key can use: the saved settings, or `draft`. */
+  listAIModels(draft?: AIConnectionDraft): Promise<Result<AIModelInfo[]>>
+  /**
+   * "Find it": asks a local provider (Ollama, LM Studio) at its one default
+   * address which models it has. Only on this call; nothing scans by itself.
+   */
+  findLocalAI(presetId: string): Promise<Result<LocalAiDetection>>
+  /** Opens a provider's official download or key page (its preset's https link) in the browser. */
+  openAIProviderPage(presetId: string): Promise<Result<void>>
+  /** Settings › AI "What Nexus AI sends". */
+  getAIPrivacy(): Promise<Result<AIPrivacyStatement>>
+  /** "Nexus AI can read this project" and its profile (Auto, Software, General). */
+  getProjectAISettings(projectId: string): Promise<Result<ProjectAiSettings>>
+  updateProjectAISettings(
+    projectId: string,
+    updates: { access?: boolean; profileSetting?: ProjectAiSettings['profileSetting'] }
+  ): Promise<Result<ProjectAiSettings>>
   /**
    * Cancels every in-flight AI request, ends every running embedded agent
    * session, and holds automatic dispatch off until `resumeAI`.

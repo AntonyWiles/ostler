@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from './Button'
+import { ErrorText } from './ErrorText'
 import { IconButton } from './IconButton'
 import { CircleAlert, CircleCheck, Icon, Info, TriangleAlert, X } from './icons'
 import { cx } from './cx'
@@ -42,7 +43,11 @@ export function InlineAlert({
       </span>
       <div className="ui-inline-alert__text">
         {title && <p className="ui-inline-alert__title">{title}</p>}
-        {children && <div className="ui-inline-alert__body">{children}</div>}
+        {children && (
+          <div className="ui-inline-alert__body">
+            <ErrorText>{children}</ErrorText>
+          </div>
+        )}
       </div>
       {action && (
         <Button size="sm" variant="secondary" onClick={action.onClick}>

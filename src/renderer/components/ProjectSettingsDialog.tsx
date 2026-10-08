@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   normalizeHarnessCommitRules,
   type EstimateUnit,
+  type ProjectAiSettings,
   type ProjectAutoDispatchConfig,
   type RendererProject
 } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useFeatures } from '../navigation/features'
 import {
@@ -62,6 +64,10 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   const [nameError, setNameError] = useState<string | null>(null)
   const [colors, setColors] = useState<string[]>([])
   const [autoRun, setAutoRun] = useState<ProjectAutoDispatchConfig | null>(null)
+  const [aiSettings, setAiSettings] = useState<ProjectAiSettings | null>(null)
+  // AI is set up. Inside a project kept out of AI, features.ai is off there,
+  // and this is where it is turned back on.
+  const aiSetUp = features.ai || features.aiKeptOut === true
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const folder = projectFolder(current)
@@ -72,6 +78,9 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     })
     void window.nexusAPI.getProjectAutoDispatchConfig(project.id).then((result) => {
       if (result.ok) setAutoRun(result.value)
+    })
+    void window.nexusAPI.getProjectAISettings(project.id).then((result) => {
+      if (result.ok) setAiSettings(result.value)
     })
   }, [project.id])
 
@@ -137,6 +146,20 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     setError(null)
     setSaved(true)
   }, [])
+
+  const saveAiSettings = async (updates: {
+    access?: boolean
+    profileSetting?: ProjectAiSettings['profileSetting']
+  }) => {
+    const result = await window.nexusAPI.updateProjectAISettings(current.id, updates)
+    if (!result.ok) return setError(result.error)
+    setAiSettings(result.value)
+    done({
+      ...current,
+      aiAccess: result.value.access,
+      aiProfile: result.value.profileSetting
+    })
+  }
 
   const saveAutoRun = async (updates: Partial<ProjectAutoDispatchConfig>) => {
     const result = await window.nexusAPI.updateProjectAutoDispatchConfig(current.id, updates)
@@ -233,6 +256,36 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
             ]}
           />
         </Group>
+
+        {aiSetUp && aiSettings && (
+          <Group title={BRAND.aiName}>
+            <Switch
+              label={`${BRAND.aiName} can read this project`}
+              hint={`When off, ${BRAND.aiName} never reads or sends anything from this project, and its AI buttons are hidden.`}
+              checked={aiSettings.access}
+              onChange={(event) => void saveAiSettings({ access: event.target.checked })}
+            />
+            <SegmentedControl
+              label="Kind of project"
+              value={aiSettings.profileSetting}
+              onChange={(profileSetting) => void saveAiSettings({ profileSetting })}
+              options={(
+                [
+                  {
+                    value: 'auto',
+                    label: `Auto (${aiSettings.profile === 'software' ? 'software' : 'general'})`
+                  },
+                  { value: 'software', label: 'Software' },
+                  { value: 'general', label: 'General' }
+                ] as const
+              ).map((option) => ({ ...option, disabled: !aiSettings.access }))}
+            />
+            <p className="nexus-project-settings-muted">
+              Auto is software when the linked folder is a Git repository. For software projects AI
+              writes tasks for coding agents; for general ones, for the person doing them.
+            </p>
+          </Group>
+        )}
 
         <Group
           title="Labels"

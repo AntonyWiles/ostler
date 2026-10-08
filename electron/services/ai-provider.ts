@@ -406,6 +406,15 @@ export function resolveCustomProviderModelId(baseUrl: string, model: string): st
   return normalizeOpenCodeModelId(baseUrl, model)
 }
 
+/**
+ * The OpenAI-style key header, or none at all without a key: a keyless local
+ * server (Ollama, LM Studio) is sent no Authorization header (P7.1).
+ */
+export function bearerHeader(apiKey: string): Record<string, string> {
+  const key = apiKey.trim()
+  return key ? { Authorization: `Bearer ${key}` } : {}
+}
+
 async function throwProviderError(
   response: Response,
   providerName: string,
@@ -557,7 +566,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
+          ...bearerHeader(this.apiKey),
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody),
@@ -672,7 +681,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
+          ...bearerHeader(this.apiKey),
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody),
@@ -795,7 +804,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`,
+        ...bearerHeader(this.apiKey),
         ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
       body: JSON.stringify({
@@ -900,7 +909,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
+          ...bearerHeader(this.apiKey),
           ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
         },
         body: JSON.stringify(requestBody),
@@ -1366,7 +1375,7 @@ export async function listProviderModels(
     if (!resolved.trim()) throw new Error('Enter a base URL before refreshing the model list.')
     const base = normalizeProviderBaseUrl(resolved)
     const res = await aiFetch(`${base}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: bearerHeader(apiKey),
       signal
     })
     if (!res.ok) await throwProviderError(res, provider === 'openai' ? 'OpenAI' : 'Custom provider')

@@ -77,11 +77,16 @@ export function usePlanningAiDrafts(
     setAgentPlanSourceIds([])
   }
 
-  const breakDownGoal = async (goal: PlanningGoal) => {
+  /** `sourceIds`: library items chosen up front, as the Library's "Plan work from these" does. */
+  const breakDownGoal = async (goal: PlanningGoal, sourceIds: string[] = []) => {
     await runBusy(
       "Couldn't break down goal. Try again.",
       async () => {
-        const result = await window.nexusAPI.breakDownPlanningGoal(goal.projectId, goal.id)
+        const result = await window.nexusAPI.breakDownPlanningGoal(
+          goal.projectId,
+          goal.id,
+          sourceIds.length > 0 ? sourceIds : undefined
+        )
         assertResult(result)
         setAiGoalTitle(goal.title)
         setAiDraft(result.value)

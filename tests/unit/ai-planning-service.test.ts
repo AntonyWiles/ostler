@@ -62,8 +62,29 @@ const existingItem: PlanningWorkItem = {
   updatedAt: 0
 }
 
+function withProject(config: NexusConfig): NexusConfig {
+  config.projects = [
+    {
+      id: 'project-one',
+      name: 'Project One',
+      path: null,
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: 0,
+      lastActivity: null,
+      harnessToken: 'token',
+      aiAccess: true,
+      aiProfile: 'auto'
+    }
+  ]
+  return config
+}
+
 function configured(): NexusConfig {
-  const config = structuredClone(DEFAULT_CONFIG)
+  const config = withProject(structuredClone(DEFAULT_CONFIG))
   config.ai.provider = 'openai'
   config.ai.apiKey = 'encrypted-key-loaded-in-memory'
   config.ai.model = 'test-model'
@@ -77,10 +98,19 @@ function response(value: string): AsyncGenerator<string> {
   })()
 }
 
-function createService(config: () => NexusConfig = configured): AIPlanningService {
+function createService(
+  config: () => NexusConfig = configured,
+  profile: 'software' | 'general' = 'software'
+): AIPlanningService {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-'))
   directories.push(directory)
-  return new AIPlanningService(directory, config)
+  return new AIPlanningService(
+    directory,
+    config,
+    () => null,
+    async () => null,
+    async () => profile
+  )
 }
 
 beforeEach(() => chat.mockReset())
@@ -134,7 +164,7 @@ describe('AIPlanningService', () => {
 
     expect(draft).toMatchObject({
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: 2,
       projectId: 'project-one',
       provider: 'openai',
       model: 'test-model',
@@ -188,7 +218,7 @@ describe('AIPlanningService', () => {
           windowDays: 14
         }
       )
-    ).rejects.toThrow('exactly five valid next tasks')
+    ).rejects.toThrow("The model's answer couldn't be used")
   })
 
   it('validates and stores a bounded structured draft without changing planning state', async () => {
@@ -225,7 +255,7 @@ describe('AIPlanningService', () => {
 
     expect(draft).toMatchObject({
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: 2,
       projectId: 'project-one',
       goalId: goal.id,
       provider: 'openai',
@@ -252,14 +282,14 @@ describe('AIPlanningService', () => {
     chat.mockReturnValue(response('This is not JSON.'))
     const service = createService()
     await expect(service.breakDownGoal('project-one', 'Project One', goal, [])).rejects.toThrow(
-      'invalid planning draft'
+      "The model's answer couldn't be used; try again or pick a stronger model."
     )
   })
 
   it('requires an API key before contacting a provider', async () => {
-    const service = createService(() => structuredClone(DEFAULT_CONFIG))
+    const service = createService(() => withProject(structuredClone(DEFAULT_CONFIG)))
     await expect(service.breakDownGoal('project-one', 'Project One', goal, [])).rejects.toThrow(
-      'API key'
+      "isn't set up"
     )
     expect(chat).not.toHaveBeenCalled()
   })
@@ -416,8 +446,56 @@ describe('AIPlanningService', () => {
     const service = createService()
 
     await expect(service.draftDecision('project-one', 'Project One', {})).rejects.toThrow(
-      'AI returned an invalid decision draft'
+      "The model's answer couldn't be used"
     )
+  })
+
+  it('refuses a project kept out of AI before contacting a provider', async () => {
+    const service = createService(() => {
+      const config = configured()
+      config.projects[0].aiAccess = false
+      return config
+    })
+    await expect(service.breakDownGoal('project-one', 'Project One', goal, [])).rejects.toThrow(
+      "can't read this project"
+    )
+    expect(chat).not.toHaveBeenCalled()
+  })
+
+  it('writes tasks for a person when the project is not software', async () => {
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          summary: 'Plan the party',
+          assumptions: [],
+          warnings: [],
+          suggestions: [
+            {
+              title: 'Book the hall',
+              description: 'The hall is booked. Call the hall first.',
+              priority: 'high',
+              acceptanceCriteria: ['Booking confirmed'],
+              rationale: 'Needed first',
+              evidence: ['goal']
+            }
+          ]
+        })
+      )
+    )
+    const service = createService(configured, 'general')
+    const draft = await service.breakDownGoal('project-one', 'Project One', goal, [])
+    const prompt = chat.mock.calls[0][0][1].content as string
+    expect(prompt).toContain('The person doing this task sees the task text and its attachments')
+    expect(prompt).not.toMatch(/coding agent|repositor/i)
+    expect(draft.promptVersion).toBe(2)
+  })
+
+  it('keeps plan and split to software projects', async () => {
+    const service = createService(configured, 'general')
+    await expect(service.draftMasterPlan('project-one', 'Project One', goal, [])).rejects.toThrow(
+      'for software projects'
+    )
+    expect(chat).not.toHaveBeenCalled()
   })
 
   it('drafts a master plan and assigns single-letter phase codes in order', async () => {

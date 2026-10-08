@@ -26,7 +26,7 @@ import {
   useToast
 } from '../../ui'
 import { Archive, Ellipsis, Milestone, Pencil, Plus, Target, Trash2 } from '../../ui/icons'
-import { useFeatures } from '../../navigation/features'
+import { canPlanAndSplit, useFeatures } from '../../navigation/features'
 import { MilestoneCard } from './MilestoneCard'
 import { milestoneProgress } from './milestone-progress'
 import './GoalsMilestonesPanel.css'
@@ -331,7 +331,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                 )}
               </div>
               <div className="goal-header__actions">
-                {job && (
+                {job && canPlanAndSplit(features) && (
                   <Button
                     size="sm"
                     variant={job.status === 'failed' ? 'danger' : 'ghost'}
@@ -352,7 +352,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                     Break down with AI…
                   </Button>
                 )}
-                {features.ai && (
+                {canPlanAndSplit(features) && (
                   <Button size="sm" disabled={ws.busy} onClick={() => ws.openAgentPlanWizard(goal)}>
                     Plan and split…
                   </Button>
