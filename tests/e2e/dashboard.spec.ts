@@ -107,6 +107,12 @@ async function startElectron() {
   await window.waitForLoadState('domcontentloaded')
 }
 
+/**
+ * The toast stack. A toast's words are also in the app's live region (P9.2),
+ * so a toast is looked for here, not on the whole page.
+ */
+const notifications = () => window.getByRole('region', { name: 'Notifications' })
+
 /** Closes Nexus and starts it again on the same data folder: a restart. */
 async function relaunchApp() {
   await app.close()
@@ -1671,7 +1677,7 @@ test('drags a task to the next day on the Calendar and the drawer shows its new 
 
   await chip.dragTo(grid.locator(`[data-date="${next}"]`))
   await expect(grid.locator(`[data-date="${next}"]`)).toContainText('Book the venue')
-  await expect(window.getByText(/"Book the venue" is now due/)).toBeVisible()
+  await expect(notifications().getByText(/"Book the venue" is now due/)).toBeVisible()
 
   await grid
     .locator(`[data-date="${next}"]`)
@@ -1717,7 +1723,7 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
   const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
   await bar.focus()
   await window.keyboard.press('Alt+Shift+ArrowRight')
-  await expect(window.getByText(/"Build the stage" is now due/)).toBeVisible()
+  await expect(notifications().getByText(/"Build the stage" is now due/)).toBeVisible()
   await expect(bar).toBeFocused()
 
   await window.keyboard.press('Enter')
@@ -1950,7 +1956,7 @@ test('imports a small CSV into a new project, then undoes the import from the In
   await window.getByRole('link', { name: /^Inbox/ }).click()
   await expect(window.getByText('Imported 3 tasks into Summer party')).toBeVisible()
   await window.getByRole('button', { name: 'Undo import' }).click()
-  await expect(window.getByText('Moved 3 imported tasks to the recycle bin')).toBeVisible()
+  await expect(notifications().getByText('Moved 3 imported tasks to the recycle bin')).toBeVisible()
 
   const remaining = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
