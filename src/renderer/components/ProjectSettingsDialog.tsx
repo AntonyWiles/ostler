@@ -433,7 +433,7 @@ function AgentGroup({
         />
         <Switch
           label="Use a different AI model for this project"
-          hint="Agents normally use the provider and model in Settings › AI. Keys and addresses still come from there."
+          hint="Agents normally use the model chosen in Settings › Agents. Keys and addresses still come from Settings › AI."
           checked={autoRun.aiOverrideEnabled}
           onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.checked })}
         />

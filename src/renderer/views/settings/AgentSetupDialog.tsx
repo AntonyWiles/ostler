@@ -271,8 +271,8 @@ export function AgentSetupDialog({
               hint="In each project, up to 4. Each run needs its own copy of the project."
             />
             <Switch
-              label="Start queued tasks automatically"
-              hint="Off: an agent starts only when you press Start. Each project can change this in its settings."
+              label="Run queued tasks automatically"
+              hint="Off: an agent starts only when you press Start this task in the queue. Each project can change this in its settings."
               checked={autoRun}
               onChange={(event) => setAutoRun(event.target.checked)}
             />

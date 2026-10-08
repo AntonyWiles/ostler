@@ -163,7 +163,7 @@ function BuiltInAgentGroup() {
         onCommit={(maxConcurrentAgents) => void saveConfig({ harness: { maxConcurrentAgents } })}
       />
       <Switch
-        label="Start queued tasks automatically"
+        label="Run queued tasks automatically"
         checked={harness.autoRunQueued}
         onChange={(event) => void saveConfig({ harness: { autoRunQueued: event.target.checked } })}
       />

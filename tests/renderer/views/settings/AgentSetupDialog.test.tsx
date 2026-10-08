@@ -83,9 +83,7 @@ describe('AgentSetupDialog', () => {
     })
     next()
     expect(screen.getByRole('spinbutton', { name: 'Agents at once' })).toHaveValue(1)
-    expect(
-      screen.getByRole('switch', { name: 'Start queued tasks automatically' })
-    ).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Run queued tasks automatically' })).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Turn on agents' }))
     await waitFor(() =>
       expect(saveConfig).toHaveBeenCalledWith({
