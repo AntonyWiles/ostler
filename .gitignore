@@ -43,6 +43,8 @@ inbox/
 # shipped, never read by app code -- just local diagnostics.
 logs/
 .claude/settings.json
+.claude/settings.local.json
+.claude/*.lock
 
 # Screenshots produced by tools/window-screenshot are local artifacts.
 tools/window-screenshot/*.png
