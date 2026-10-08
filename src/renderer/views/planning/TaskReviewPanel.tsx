@@ -218,9 +218,9 @@ export function TaskReviewPanel({
             <p className="dialog-muted">{t('tasks:taskReviewPanel.noReviewYetCan')}</p>
           ) : (
             <>
-              <AiByline verb="Reviewed" at={latest.generatedAt} />
+              <AiByline verb="reviewed" at={latest.generatedAt} />
               <p className="dialog-muted">
-                {t('tasks:taskReviewPanel.status', { REVIEW_STATUS: REVIEW_STATUS[latest.status] })}
+                {t('tasks:taskReviewPanel.status', { status: REVIEW_STATUS[latest.status] })}
               </p>
               {latest.error ? (
                 <InlineAlert tone="danger">{latest.error}</InlineAlert>

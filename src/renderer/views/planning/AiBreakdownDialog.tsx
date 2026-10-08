@@ -7,6 +7,7 @@ import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { AiByline, AiWarnings } from '../../components/AiByline'
 import { Button, Checkbox, Dialog, InlineAlert, Select, TextArea, TextField } from '../../ui'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
@@ -30,21 +31,21 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
       onClose={ws.closeAiDraft}
       canDismiss={!ws.busy}
       closeOnBackdrop={false}
-      title={`Break down "${ws.aiGoalTitle}"`}
-      description="Only the tasks you tick are added to the backlog. Nothing is queued for an agent."
+      title={t('ai:aiBreakdownDialog.breakDown', { aiGoalTitle: ws.aiGoalTitle })}
+      description={t('ai:aiBreakdownDialog.onlyTasksTickAdded')}
       footer={
         <>
           <Button onClick={ws.closeAiDraft} disabled={ws.busy}>
-            Cancel
+            {t('ai:aiBreakdownDialog.cancel')}
           </Button>
           <Button
             variant="primary"
             loading={ws.busy}
             disabled={count === 0}
-            disabledReason="Tick at least one task"
+            disabledReason={t('ai:aiBreakdownDialog.tickLeastOneTask')}
             onClick={() => void ws.addAiSuggestions(attachments)}
           >
-            {`Add ${plural(count, 'task')}`}
+            {t('ai:aiBreakdownDialog.addTasks', { count })}
           </Button>
         </>
       }
@@ -55,7 +56,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
         {aiDraft.summary && <p>{aiDraft.summary}</p>}
         <AiWarnings warnings={aiDraft.warnings} assumptions={aiDraft.assumptions} />
         {aiDraft.suggestions.length === 0 ? (
-          <p className="dialog-muted">Nexus AI did not suggest any more work for this goal.</p>
+          <p className="dialog-muted">{t('ai:aiBreakdownDialog.nexusAiDidNot')}</p>
         ) : (
           <ol className="suggestion__list">
             {aiDraft.suggestions.map((suggestion, index) => {
@@ -64,7 +65,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                 <li key={`${index}`} className={`suggestion${included ? '' : ' is-excluded'}`}>
                   <div className="suggestion__head">
                     <Checkbox
-                      label={`Add suggestion ${index + 1}`}
+                      label={t('ai:aiBreakdownDialog.addSuggestion', { number: index + 1 })}
                       checked={included}
                       disabled={ws.busy}
                       onChange={(event) =>
@@ -78,7 +79,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                   </div>
                   <div className="dialog-form__row">
                     <TextField
-                      label={`Suggestion ${index + 1} title`}
+                      label={t('ai:aiBreakdownDialog.suggestionTitle', { number: index + 1 })}
                       value={suggestion.title}
                       disabled={ws.busy}
                       onChange={(event) =>
@@ -86,7 +87,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                       }
                     />
                     <Select
-                      label={`Suggestion ${index + 1} priority`}
+                      label={t('ai:aiBreakdownDialog.suggestionPriority', { number: index + 1 })}
                       value={suggestion.priority}
                       disabled={ws.busy}
                       options={PRIORITY_OPTIONS}
@@ -98,7 +99,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                     />
                   </div>
                   <TextArea
-                    label={`Suggestion ${index + 1} description`}
+                    label={t('ai:aiBreakdownDialog.suggestionDescription', { number: index + 1 })}
                     value={suggestion.description}
                     disabled={ws.busy}
                     rows={3}
@@ -107,8 +108,8 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                     }
                   />
                   <TextArea
-                    label={`Suggestion ${index + 1} checklist`}
-                    hint="One thing to check per line."
+                    label={t('ai:aiBreakdownDialog.suggestionChecklist', { number: index + 1 })}
+                    hint={t('ai:aiBreakdownDialog.oneThingCheckPer')}
                     value={suggestion.acceptanceCriteria.join('\n')}
                     disabled={ws.busy}
                     rows={2}
@@ -120,7 +121,11 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                   />
                   {suggestion.rationale && <p className="dialog-muted">{suggestion.rationale}</p>}
                   {suggestion.evidence.length > 0 && (
-                    <p className="dialog-muted">Evidence: {suggestion.evidence.join(' · ')}</p>
+                    <p className="dialog-muted">
+                      {t('ai:aiBreakdownDialog.evidence', {
+                        join: suggestion.evidence.join(' · ')
+                      })}
+                    </p>
                   )}
                   <ProposedAttachments
                     projectId={aiDraft.projectId}

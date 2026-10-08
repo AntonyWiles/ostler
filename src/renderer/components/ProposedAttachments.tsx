@@ -3,6 +3,7 @@ import type { LibraryItem } from '@shared/nexus-api'
 import { KIND_LABEL } from '../views/project-detail/library/libraryUi'
 import { Checkbox } from '../ui'
 import './ProposedAttachments.css'
+import { t } from '@shared/i18n'
 
 // One library listing per project for every toggle on screen: a task-split
 // review can show sixty of them. Cleared when the library changes.
@@ -64,14 +65,23 @@ export function ProposedAttachments({
   if (!proposed || proposed.length === 0) return null
   return (
     <fieldset className="proposed-attachments">
-      <legend>Attach for agent</legend>
+      <legend>{t('ai:proposedAttachments.attachAgent')}</legend>
       {proposed.map((id) => {
         const item = items.find((candidate) => candidate.id === id)
         return (
           <Checkbox
             key={id}
-            label={item ? KIND_LABEL[item.kind] + ' · ' + item.title : 'Library item'}
-            hint={item ? 'Revision ' + String(item.revision) : undefined}
+            label={
+              item
+                ? t('ai:proposedAttachments.kindTitle', {
+                    kind: KIND_LABEL[item.kind],
+                    title: item.title
+                  })
+                : t('ai:proposedAttachments.libraryItem')
+            }
+            hint={
+              item ? t('ai:proposedAttachments.revision', { revision: item.revision }) : undefined
+            }
             checked={selected.includes(id)}
             disabled={disabled}
             onChange={(event) =>

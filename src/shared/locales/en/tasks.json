@@ -767,7 +767,7 @@
     "sReviewHowTask": "{{aiName}}'s review of how this task went and what it affects.",
     "close": "Close",
     "noReviewYetCan": "No review yet. {{aiName}} can look at what happened while this task was worked and what it affects downstream.",
-    "status": "Status: {{REVIEW_STATUS}}",
+    "status": "Status: {{status}}",
     "proposedTask": "Proposed task",
     "acceptProposal": "Accept proposal…",
     "acceptedNewTaskWas": "Accepted: a new task was created.",

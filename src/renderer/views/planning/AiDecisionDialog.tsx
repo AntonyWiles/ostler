@@ -4,6 +4,7 @@ import { AiByline, AiWarnings } from '../../components/AiByline'
 import { Button, Dialog, InlineAlert } from '../../ui'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 const EMPTY: DecisionDraftFields = {
   title: '',
@@ -43,15 +44,15 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
       onClose={ws.closeAiDecisionDraft}
       canDismiss={!ws.busy}
       closeOnBackdrop={false}
-      title="Review the drafted decision"
-      description="Edit anything that is wrong. Nothing is added to the decision log until you save it."
+      title={t('ai:aiDecisionDialog.reviewDraftedDecision')}
+      description={t('ai:aiDecisionDialog.editAnythingWrongNothing')}
       footer={
         <>
           <Button onClick={ws.closeAiDecisionDraft} disabled={ws.busy}>
-            Discard
+            {t('ai:aiDecisionDialog.discard')}
           </Button>
           <Button variant="primary" type="submit" form="ai-decision-form" loading={ws.busy}>
-            Save decision
+            {t('ai:aiDecisionDialog.saveDecision')}
           </Button>
         </>
       }

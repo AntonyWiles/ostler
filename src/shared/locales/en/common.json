@@ -23,7 +23,19 @@
     "agent_one": "{{count}} agent",
     "agent_other": "{{count}} agents",
     "run_one": "{{count}} run",
-    "run_other": "{{count}} runs"
+    "run_other": "{{count}} runs",
+    "goal_one": "{{count}} goal",
+    "goal_other": "{{count}} goals",
+    "milestone_one": "{{count}} milestone",
+    "milestone_other": "{{count}} milestones",
+    "fileEvent_one": "{{count}} file event",
+    "fileEvent_other": "{{count}} file events",
+    "commit_one": "{{count}} commit",
+    "commit_other": "{{count}} commits",
+    "agentEvent_one": "{{count}} agent event",
+    "agentEvent_other": "{{count}} agent events",
+    "day_one": "{{count}} day",
+    "day_other": "{{count}} days"
   },
   "keys": {
     "plus": "plus",

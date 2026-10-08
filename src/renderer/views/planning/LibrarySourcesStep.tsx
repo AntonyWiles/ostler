@@ -8,6 +8,8 @@ import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
 import { KIND_LABEL } from '../project-detail/library/libraryUi'
 import { Badge, Button, IconButton, InlineAlert } from '../../ui'
 import { Plus, X } from '../../ui/icons'
+import { t } from '@shared/i18n'
+import { formatNumber } from '@shared/format'
 
 interface LibrarySourcesStepProps {
   projectId: string
@@ -75,17 +77,12 @@ export function LibrarySourcesStep({
 
   return (
     <>
-      <p>
-        {BRAND.aiName} reads these while it plans. Coding agents can&apos;t see the Library, so each
-        task it writes says in words what it needs from them.
-      </p>
+      <p>{t('ai:librarySourcesStep.readsTheseWhilePlans')}</p>
 
       <section className="dialog-section">
-        <h3 className="dialog-section__title">Always included</h3>
+        <h3 className="dialog-section__title">{t('ai:librarySourcesStep.alwaysIncluded')}</h3>
         {always.length === 0 ? (
-          <p className="dialog-muted">
-            Nothing is set to Always. Briefs and guides are by default.
-          </p>
+          <p className="dialog-muted">{t('ai:librarySourcesStep.nothingSetAlwaysBriefs')}</p>
         ) : (
           <ul className="plan-sources">
             {always.map((item) => (
@@ -94,7 +91,9 @@ export function LibrarySourcesStep({
                 <span className="plan-sources__title" title={item.title}>
                   {item.title}
                 </span>
-                <span className="dialog-muted">Revision {item.revision}</span>
+                <span className="dialog-muted">
+                  {t('ai:librarySourcesStep.revision', { revision: item.revision })}
+                </span>
               </li>
             ))}
           </ul>
@@ -102,9 +101,9 @@ export function LibrarySourcesStep({
       </section>
 
       <section className="dialog-section">
-        <h3 className="dialog-section__title">Chosen for this plan</h3>
+        <h3 className="dialog-section__title">{t('ai:librarySourcesStep.chosenPlan')}</h3>
         {selected.length === 0 ? (
-          <p className="dialog-muted">Nothing chosen yet.</p>
+          <p className="dialog-muted">{t('ai:librarySourcesStep.nothingChosenYet')}</p>
         ) : (
           <ul className="plan-sources">
             {selected.map((item) => (
@@ -114,7 +113,7 @@ export function LibrarySourcesStep({
                   {item.title}
                 </span>
                 <IconButton
-                  label={`Remove ${item.title}`}
+                  label={t('ai:librarySourcesStep.remove', { itemTitle: item.title })}
                   icon={X}
                   size="sm"
                   onClick={() => remove(item.id)}
@@ -132,7 +131,7 @@ export function LibrarySourcesStep({
             onClick={() => setPickerOpen((open) => !open)}
             disabled={disabled}
           >
-            Add from Library
+            {t('ai:librarySourcesStep.addLibrary')}
           </Button>
           {pickerOpen && (
             <LibraryAttachPicker
@@ -148,18 +147,31 @@ export function LibrarySourcesStep({
       {summary && (
         <>
           <p className="dialog-muted">
-            {plural(summary.imageCount, 'image')} will be sent to the AI provider
-            {summary.imagesDropped > 0 ? ` (${summary.imagesDropped} over the limit left out)` : ''}
-            {' · '}
-            {summary.totalChars.toLocaleString()} of {summary.budgetChars.toLocaleString()}{' '}
-            characters
-            {summary.overBudget ? ' (over budget, trimmed)' : ''}
-            {vision === null && ' · Checking whether the model reads images…'}
-            {vision === true && ' · Images are sent as images'}
+            {[
+              summary.imagesDropped > 0
+                ? t('ai:librarySourcesStep.imagesSentSomeLeftOut', {
+                    count: summary.imageCount,
+                    dropped: summary.imagesDropped
+                  })
+                : t('ai:librarySourcesStep.imagesWillSentAi', { count: summary.imageCount }),
+              summary.overBudget
+                ? t('ai:librarySourcesStep.charactersOverBudget', {
+                    used: formatNumber(summary.totalChars),
+                    budget: formatNumber(summary.budgetChars)
+                  })
+                : t('ai:librarySourcesStep.charactersOfBudget', {
+                    used: formatNumber(summary.totalChars),
+                    budget: formatNumber(summary.budgetChars)
+                  }),
+              vision === null && t('ai:librarySourcesStep.checkingWhetherModelReads'),
+              vision === true && t('ai:librarySourcesStep.imagesSentImages')
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           {vision === false && summary.imageCount > 0 && (
             <InlineAlert tone="warning">
-              Images will be sent as descriptions: this model can&apos;t read images.
+              {t('ai:librarySourcesStep.imagesWillSentDescriptions')}
             </InlineAlert>
           )}
         </>

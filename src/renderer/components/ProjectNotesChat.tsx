@@ -13,6 +13,7 @@ import { useStickToBottom } from '../hooks/useStickToBottom'
 import { isChatSendShortcut } from '../utils/chatSendKey'
 import { EMPTY_TRACKED_PLANNING, ProposalCards, type TrackedPlanning } from './ProjectChatProposals'
 import './ProjectNotesChat.css'
+import { t } from '@shared/i18n'
 
 interface ProjectNotesChatProps {
   projectId: string
@@ -137,7 +138,10 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     if (streaming) return
     setError(null)
     setSavedPath(null)
-    const result = await window.nexusAPI.createConversation(`${projectName} notes`, projectId)
+    const result = await window.nexusAPI.createConversation(
+      t('ai:projectNotesChat.notes', { projectName }),
+      projectId
+    )
     if (!result.ok) {
       setError(result.error)
       return
@@ -158,9 +162,9 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   const deleteConversation = async (selected: AIConversation) => {
     if (streaming) return
     const ok = await confirm({
-      title: `Delete the chat “${selected.title}”?`,
-      body: 'The conversation and its messages are deleted permanently.',
-      confirmLabel: 'Delete chat',
+      title: t('ai:projectNotesChat.deleteChat', { selectedTitle: selected.title }),
+      body: t('ai:projectNotesChat.conversationMessagesDeletedPermanently'),
+      confirmLabel: t('ai:projectNotesChat.deleteChat2'),
       tone: 'danger'
     })
     if (!ok) return
@@ -235,13 +239,13 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
       .split('\n')
       .map((line) => line.replace(/^#+\s*|[*_`]/g, '').trim())
       .find(Boolean)
-    const title = (firstLine || `${projectName} chat note`).slice(0, 120)
+    const title = (firstLine || t('ai:projectNotesChat.chatNote', { projectName })).slice(0, 120)
     const result = await window.nexusAPI.createLibraryItem(projectId, { kind: 'note', title, body })
     if (!result.ok) {
       setError(result.error)
       return
     }
-    setLibraryNotice(`Saved to Library as the note "${result.value.title}".`)
+    setLibraryNotice(t('ai:projectNotesChat.savedLibraryNote', { valueTitle: result.value.title }))
     void loadLibrary()
   }
 
@@ -260,18 +264,28 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   }
 
   return (
-    <Card padding="none" as="section" className="notes-chat" aria-label="Project notes chat">
-      <aside className="notes-chat__history" aria-label="Project chat history">
+    <Card
+      padding="none"
+      as="section"
+      className="notes-chat"
+      aria-label={t('ai:projectNotesChat.projectNotesChat')}
+    >
+      <aside
+        className="notes-chat__history"
+        aria-label={t('ai:projectNotesChat.projectChatHistory')}
+      >
         <Button
           size="sm"
           icon={Plus}
           onClick={() => void createConversation()}
           disabled={streaming}
         >
-          New chat
+          {t('ai:projectNotesChat.newChat')}
         </Button>
         <ul className="notes-chat__history-list">
-          {conversations.length === 0 && <li className="notes-chat__muted">No chats yet.</li>}
+          {conversations.length === 0 && (
+            <li className="notes-chat__muted">{t('ai:projectNotesChat.noChatsYet')}</li>
+          )}
           {conversations.map((item) => (
             <li
               key={item.id}
@@ -288,7 +302,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                 {item.title}
               </button>
               <IconButton
-                label={`Delete ${item.title}`}
+                label={t('ai:projectNotesChat.delete', { itemTitle: item.title })}
                 icon={Trash2}
                 size="sm"
                 onClick={() => void deleteConversation(item)}
@@ -301,27 +315,24 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
       <div className="notes-chat__main">
         <div className="notes-chat__heading">
           <div>
-            <h3>{conversation?.title || 'Project notes'}</h3>
-            <p className="notes-chat__muted">
-              Ask {BRAND.aiName} about this project, then save a reply as a status note.
-            </p>
+            <h3>{conversation?.title || t('ai:projectNotesChat.projectNotes')}</h3>
+            <p className="notes-chat__muted">{t('ai:projectNotesChat.askAboutProjectThen')}</p>
           </div>
           <Button
             size="sm"
             onClick={() => void saveLatestStatus()}
             disabled={streaming || !messages.some((m) => m.role === 'assistant')}
-            disabledReason="Wait for a reply to save"
+            disabledReason={t('ai:projectNotesChat.waitReplySave')}
           >
-            Save latest as status
+            {t('ai:projectNotesChat.saveLatestStatus')}
           </Button>
         </div>
         <div ref={messagesPaneRef} onScroll={onMessagesScroll} className="notes-chat__messages">
-          {!conversation && <p className="notes-chat__muted">Start a new chat to begin.</p>}
+          {!conversation && (
+            <p className="notes-chat__muted">{t('ai:projectNotesChat.startNewChatBegin')}</p>
+          )}
           {conversation && messages.length === 0 && (
-            <p className="notes-chat__muted">
-              Start with a note, question or status update. {BRAND.aiName} can also suggest goals,
-              milestones and tasks for you to add.
-            </p>
+            <p className="notes-chat__muted">{t('ai:projectNotesChat.startNoteQuestionStatus')}</p>
           )}
           {messages.map((message, index) => {
             const isAssistant = message.role === 'assistant'
@@ -342,7 +353,10 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                     message.content
                   )}
                   {message.attachments && message.attachments.length > 0 && (
-                    <ul className="notes-chat__attachments" aria-label="Attached from Library">
+                    <ul
+                      className="notes-chat__attachments"
+                      aria-label={t('ai:projectNotesChat.attachedLibrary')}
+                    >
                       {message.attachments.map((attachment) => {
                         const item = libraryById.get(attachment.libraryItemId)
                         return (
@@ -351,14 +365,17 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                             className="notes-chat__attachment"
                             title={
                               item
-                                ? `${item.title} (revision ${attachment.revision})`
-                                : 'Removed from the library'
+                                ? t('ai:projectNotesChat.revision', {
+                                    itemTitle: item.title,
+                                    revision: attachment.revision
+                                  })
+                                : t('ai:projectNotesChat.removedLibrary')
                             }
                           >
                             {item?.file?.hasThumbnail && (
                               <img src={libraryFileUrl(item, 'thumb')} alt="" />
                             )}
-                            <span>{item?.title ?? 'Removed item'}</span>
+                            <span>{item?.title ?? t('ai:projectNotesChat.removedItem')}</span>
                           </li>
                         )
                       })}
@@ -378,9 +395,9 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                         size="sm"
                         variant="ghost"
                         onClick={() => void saveToLibrary(message)}
-                        title="Save this reply to the Library as a human-only note"
+                        title={t('ai:projectNotesChat.saveReplyLibraryHuman')}
                       >
-                        Save to Library
+                        {t('ai:projectNotesChat.saveLibrary')}
                       </Button>
                     </div>
                   )}
@@ -390,7 +407,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
           })}
           {streaming && (
             <p className="notes-chat__muted" role="status">
-              {BRAND.aiName} is writing…
+              {t('ai:projectNotesChat.writing')}
             </p>
           )}
         </div>
@@ -398,16 +415,21 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
         {visionWarning && <InlineAlert tone="warning">{visionWarning}</InlineAlert>}
         {libraryNotice && <InlineAlert tone="success">{libraryNotice}</InlineAlert>}
         {savedPath && (
-          <InlineAlert tone="success">Saved outside the project: {savedPath}</InlineAlert>
+          <InlineAlert tone="success">
+            {t('ai:projectNotesChat.savedOutsideProject', { savedPath })}
+          </InlineAlert>
         )}
         {attachedIds.length > 0 && (
-          <ul className="notes-chat__attachments" aria-label="Attached to the next message">
+          <ul
+            className="notes-chat__attachments"
+            aria-label={t('ai:projectNotesChat.attachedNextMessage')}
+          >
             {attachedIds.map((id) => {
               const item = libraryById.get(id)
               return (
                 <li key={id}>
                   <Chip
-                    removeLabel={item?.title ?? 'attachment'}
+                    removeLabel={item?.title ?? t('ai:projectNotesChat.attachment')}
                     onRemove={() =>
                       setAttachedIds((previous) => previous.filter((entry) => entry !== id))
                     }
@@ -421,7 +443,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
         )}
         <div className="notes-chat__composer">
           <TextArea
-            label="Message"
+            label={t('ai:projectNotesChat.message')}
             hideLabel
             rows={2}
             maxRows={8}
@@ -429,8 +451,8 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
             onChange={(event) => setInput(event.target.value)}
             placeholder={
               sendMessageOn === 'enter'
-                ? `Add a note or ask ${BRAND.aiName} about this project (Enter sends, Shift+Enter adds a line)`
-                : `Add a note or ask ${BRAND.aiName} about this project (Ctrl+Enter sends)`
+                ? t('ai:projectNotesChat.addNoteAskAbout')
+                : t('ai:projectNotesChat.addNoteAskAbout2')
             }
             disabled={!conversation || streaming}
             onKeyDown={(event) => {
@@ -452,9 +474,11 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
                 }}
                 disabled={!conversation || streaming}
                 aria-expanded={pickerOpen}
-                title="Attach Library items to your next message"
+                title={t('ai:projectNotesChat.attachLibraryItemsNext')}
               >
-                Attach from Library{attachedIds.length > 0 ? ` (${attachedIds.length})` : ''}
+                {attachedIds.length > 0
+                  ? t('ai:projectNotesChat.attachLibraryCount', { count: attachedIds.length })
+                  : t('ai:projectNotesChat.attachLibrary')}
               </Button>
               {pickerOpen && (
                 <LibraryAttachPicker
@@ -470,7 +494,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
               onClick={() => void send()}
               disabled={!conversation || streaming || !input.trim()}
             >
-              Send
+              {t('ai:projectNotesChat.send')}
             </Button>
           </div>
         </div>

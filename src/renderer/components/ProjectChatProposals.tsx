@@ -9,6 +9,8 @@ import {
 import { TASK_PRIORITY_LABELS } from '@shared/task-labels'
 import { Badge, Button, InlineAlert } from '../ui'
 import { Check } from '../ui/icons'
+import { t } from '@shared/i18n'
+import { formatIsoDate } from '@shared/dates'
 
 const PRIORITY_LABEL: Record<string, string> = TASK_PRIORITY_LABELS
 
@@ -27,9 +29,15 @@ export const EMPTY_TRACKED_PLANNING: TrackedPlanning = {
 }
 
 const KIND_LABEL: Record<ChatProposal['type'], string> = {
-  goal: 'Goal',
-  milestone: 'Milestone',
-  work_item: 'Task'
+  get goal() {
+    return t('ai:projectChatProposals.kind.goal')
+  },
+  get milestone() {
+    return t('ai:projectChatProposals.kind.milestone')
+  },
+  get work_item() {
+    return t('ai:projectChatProposals.kind.work_item')
+  }
 }
 
 function isTracked(proposal: ChatProposal, tracked: TrackedPlanning): boolean {
@@ -111,7 +119,10 @@ export function ProposalCards({
   if (visible.length === 0) return null
 
   return (
-    <ul className="chat-proposals" aria-label="Suggested planning records">
+    <ul
+      className="chat-proposals"
+      aria-label={t('ai:projectChatProposals.suggestedPlanningRecords')}
+    >
       {visible.map((proposal) => {
         const key = keyOf(proposal)
         const state = states[key] ?? 'idle'
@@ -119,9 +130,20 @@ export function ProposalCards({
         const detail = proposal.type === 'work_item' ? proposal.description : proposal.outcome
         const meta =
           proposal.type === 'work_item'
-            ? `${PRIORITY_LABEL[proposal.priority] ?? proposal.priority} priority${proposal.milestone ? ` · ${proposal.milestone}` : ''} · added to the backlog, not queued for agents`
+            ? proposal.milestone
+              ? t('ai:projectChatProposals.priorityAddedBacklogNot', {
+                  priority: PRIORITY_LABEL[proposal.priority] ?? proposal.priority,
+                  milestone: proposal.milestone
+                })
+              : t('ai:projectChatProposals.priorityAddedBacklogNot2', {
+                  priority: PRIORITY_LABEL[proposal.priority] ?? proposal.priority
+                })
             : proposal.type === 'milestone'
-              ? [proposal.targetDate && `Due ${proposal.targetDate}`, ...proposal.successCriteria]
+              ? [
+                  proposal.targetDate &&
+                    t('ai:projectChatProposals.due', { date: formatIsoDate(proposal.targetDate) }),
+                  ...proposal.successCriteria
+                ]
                   .filter(Boolean)
                   .join(' · ')
               : ''
@@ -139,7 +161,9 @@ export function ProposalCards({
             <div className="chat-proposal__actions">
               {alreadyThere ? (
                 <Badge tone={state === 'added' ? 'success' : 'neutral'} icon={Check}>
-                  {state === 'added' ? 'Added' : 'Already in this project'}
+                  {state === 'added'
+                    ? t('ai:projectChatProposals.added')
+                    : t('ai:projectChatProposals.alreadyProject')}
                 </Badge>
               ) : (
                 <>
@@ -149,7 +173,7 @@ export function ProposalCards({
                     disabled={state === 'adding'}
                     onClick={() => setState(key, 'dismissed')}
                   >
-                    Dismiss
+                    {t('ai:projectChatProposals.dismiss')}
                   </Button>
                   <Button
                     size="sm"
@@ -157,7 +181,7 @@ export function ProposalCards({
                     loading={state === 'adding'}
                     onClick={() => void add(proposal)}
                   >
-                    Add
+                    {t('ai:projectChatProposals.add')}
                   </Button>
                 </>
               )}

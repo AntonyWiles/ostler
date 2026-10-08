@@ -1,4 +1,5 @@
 import type { AIProvider } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 /**
  * Built-in model lists, offered in the setup dialog when a cloud provider
@@ -11,99 +12,489 @@ export type ModelOption = {
 }
 
 const OPENAI_MODEL_OPTIONS: ModelOption[] = [
-  { value: 'gpt-5.6-sol', label: 'GPT 5.6 Sol (Responses)' },
-  { value: 'gpt-5.6-terra', label: 'GPT 5.6 Terra (Responses)' },
-  { value: 'gpt-5.6-luna', label: 'GPT 5.6 Luna (Responses)' },
-  { value: 'gpt-5.5', label: 'GPT 5.5 (Responses)' },
-  { value: 'gpt-5.4', label: 'GPT 5.4 (Responses)' },
-  { value: 'gpt-5.3-codex', label: 'GPT 5.3 Codex (Responses)' },
-  { value: 'gpt-5.2', label: 'GPT 5.2 (Responses)' },
-  { value: 'gpt-5', label: 'GPT 5 (Responses)' },
-  { value: 'gpt-4o', label: 'GPT-4o' },
-  { value: 'gpt-4o-mini', label: 'GPT-4o mini' },
-  { value: 'gpt-4.1', label: 'GPT-4.1' },
-  { value: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }
+  {
+    value: 'gpt-5.6-sol',
+    get label() {
+      return t('ai:modelOptions.gpt56Sol')
+    }
+  },
+  {
+    value: 'gpt-5.6-terra',
+    get label() {
+      return t('ai:modelOptions.gpt56Terra')
+    }
+  },
+  {
+    value: 'gpt-5.6-luna',
+    get label() {
+      return t('ai:modelOptions.gpt56Luna')
+    }
+  },
+  {
+    value: 'gpt-5.5',
+    get label() {
+      return t('ai:modelOptions.gpt55Responses')
+    }
+  },
+  {
+    value: 'gpt-5.4',
+    get label() {
+      return t('ai:modelOptions.gpt54Responses')
+    }
+  },
+  {
+    value: 'gpt-5.3-codex',
+    get label() {
+      return t('ai:modelOptions.gpt53Codex')
+    }
+  },
+  {
+    value: 'gpt-5.2',
+    get label() {
+      return t('ai:modelOptions.gpt52Responses')
+    }
+  },
+  {
+    value: 'gpt-5',
+    get label() {
+      return t('ai:modelOptions.gpt5Responses')
+    }
+  },
+  {
+    value: 'gpt-4o',
+    get label() {
+      return t('ai:modelOptions.gptO')
+    }
+  },
+  {
+    value: 'gpt-4o-mini',
+    get label() {
+      return t('ai:modelOptions.gptOMini')
+    }
+  },
+  {
+    value: 'gpt-4.1',
+    get label() {
+      return t('ai:modelOptions.gpt41')
+    }
+  },
+  {
+    value: 'gpt-4.1-mini',
+    get label() {
+      return t('ai:modelOptions.gpt41Mini')
+    }
+  }
 ]
 
 const ANTHROPIC_MODEL_OPTIONS: ModelOption[] = [
-  { value: 'claude-3-5-sonnet-20240620', label: 'Claude 3.5 Sonnet' },
-  { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku' },
-  { value: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet' },
-  { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
-  { value: 'claude-opus-4-20250514', label: 'Claude Opus 4' }
+  {
+    value: 'claude-3-5-sonnet-20240620',
+    get label() {
+      return t('ai:modelOptions.claude35Sonnet')
+    }
+  },
+  {
+    value: 'claude-3-5-haiku-20241022',
+    get label() {
+      return t('ai:modelOptions.claude35Haiku')
+    }
+  },
+  {
+    value: 'claude-3-7-sonnet-20250219',
+    get label() {
+      return t('ai:modelOptions.claude37Sonnet')
+    }
+  },
+  {
+    value: 'claude-sonnet-4-20250514',
+    get label() {
+      return t('ai:modelOptions.claudeSonnet4')
+    }
+  },
+  {
+    value: 'claude-opus-4-20250514',
+    get label() {
+      return t('ai:modelOptions.claudeOpus4')
+    }
+  }
 ]
 
 const GOOGLE_MODEL_OPTIONS: ModelOption[] = [
-  { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' },
-  { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' },
-  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
+  {
+    value: 'gemini-1.5-pro',
+    get label() {
+      return t('ai:modelOptions.gemini15Pro')
+    }
+  },
+  {
+    value: 'gemini-1.5-flash',
+    get label() {
+      return t('ai:modelOptions.gemini15Flash')
+    }
+  },
+  {
+    value: 'gemini-2.0-flash',
+    get label() {
+      return t('ai:modelOptions.gemini20Flash')
+    }
+  },
+  {
+    value: 'gemini-2.5-pro',
+    get label() {
+      return t('ai:modelOptions.gemini25Pro')
+    }
+  },
+  {
+    value: 'gemini-2.5-flash',
+    get label() {
+      return t('ai:modelOptions.gemini25Flash')
+    }
+  }
 ]
 
 const OPEN_CODE_GO_MODEL_OPTIONS: ModelOption[] = [
-  { value: 'grok-4.5', label: 'Grok 4.5 (Responses)' },
-  { value: 'gpt-5.6-luna', label: 'GPT 5.6 Luna (Responses)' },
-  { value: 'muse-spark-1.2-contributor', label: 'Muse Spark 1.2 Contributor (Responses)' },
-  { value: 'glm-5.3', label: 'GLM 5.3' },
-  { value: 'glm-5.2', label: 'GLM 5.2' },
-  { value: 'glm-5.1', label: 'GLM 5.1' },
-  { value: 'kimi-k3', label: 'Kimi K3' },
-  { value: 'kimi-k2.7-code', label: 'Kimi K2.7 Code' },
-  { value: 'kimi-k2.6', label: 'Kimi K2.6' },
-  { value: 'kimi-k2.5', label: 'Kimi K2.5' },
-  { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
-  { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
-  { value: 'mimo-v2.5', label: 'MiMo V2.5' },
-  { value: 'mimo-v2.5-pro', label: 'MiMo V2.5 Pro' },
-  { value: 'mimo-v2-pro', label: 'MiMo V2 Pro' },
-  { value: 'mimo-v2-omni', label: 'MiMo V2 Omni' },
-  { value: 'glm-5', label: 'GLM 5' },
-  { value: 'hy3-preview', label: 'Hy3 Preview' },
-  { value: 'hy3', label: 'Hy3' },
-  { value: 'minimax-m3', label: 'MiniMax M3 (Messages)' },
-  { value: 'minimax-m2.7', label: 'MiniMax M2.7 (Messages)' },
-  { value: 'minimax-m2.5', label: 'MiniMax M2.5 (Messages)' },
-  { value: 'qwen3.8-max', label: 'Qwen 3.8 Max (Messages)' },
-  { value: 'qwen3.7-max', label: 'Qwen 3.7 Max (Messages)' },
-  { value: 'qwen3.7-plus', label: 'Qwen 3.7 Plus (Messages)' },
-  { value: 'qwen3.6-plus', label: 'Qwen 3.6 Plus (Messages)' },
-  { value: 'qwen3.5-plus', label: 'Qwen 3.5 Plus (Messages)' }
+  {
+    value: 'grok-4.5',
+    get label() {
+      return t('ai:modelOptions.grok45Responses')
+    }
+  },
+  {
+    value: 'gpt-5.6-luna',
+    get label() {
+      return t('ai:modelOptions.gpt56Luna')
+    }
+  },
+  {
+    value: 'muse-spark-1.2-contributor',
+    get label() {
+      return t('ai:modelOptions.museSpark12')
+    }
+  },
+  {
+    value: 'glm-5.3',
+    get label() {
+      return t('ai:modelOptions.glm53')
+    }
+  },
+  {
+    value: 'glm-5.2',
+    get label() {
+      return t('ai:modelOptions.glm52')
+    }
+  },
+  {
+    value: 'glm-5.1',
+    get label() {
+      return t('ai:modelOptions.glm51')
+    }
+  },
+  {
+    value: 'kimi-k3',
+    get label() {
+      return t('ai:modelOptions.kimiK3')
+    }
+  },
+  {
+    value: 'kimi-k2.7-code',
+    get label() {
+      return t('ai:modelOptions.kimiK27Code')
+    }
+  },
+  {
+    value: 'kimi-k2.6',
+    get label() {
+      return t('ai:modelOptions.kimiK26')
+    }
+  },
+  {
+    value: 'kimi-k2.5',
+    get label() {
+      return t('ai:modelOptions.kimiK25')
+    }
+  },
+  {
+    value: 'deepseek-v4-pro',
+    get label() {
+      return t('ai:modelOptions.deepseekV4Pro')
+    }
+  },
+  {
+    value: 'deepseek-v4-flash',
+    get label() {
+      return t('ai:modelOptions.deepseekV4Flash')
+    }
+  },
+  {
+    value: 'mimo-v2.5',
+    get label() {
+      return t('ai:modelOptions.mimoV25')
+    }
+  },
+  {
+    value: 'mimo-v2.5-pro',
+    get label() {
+      return t('ai:modelOptions.mimoV25Pro')
+    }
+  },
+  {
+    value: 'mimo-v2-pro',
+    get label() {
+      return t('ai:modelOptions.mimoV2Pro')
+    }
+  },
+  {
+    value: 'mimo-v2-omni',
+    get label() {
+      return t('ai:modelOptions.mimoV2Omni')
+    }
+  },
+  {
+    value: 'glm-5',
+    get label() {
+      return t('ai:modelOptions.glm5')
+    }
+  },
+  {
+    value: 'hy3-preview',
+    get label() {
+      return t('ai:modelOptions.hy3Preview')
+    }
+  },
+  {
+    value: 'hy3',
+    get label() {
+      return t('ai:modelOptions.hy3')
+    }
+  },
+  {
+    value: 'minimax-m3',
+    get label() {
+      return t('ai:modelOptions.minimaxM3Messages')
+    }
+  },
+  {
+    value: 'minimax-m2.7',
+    get label() {
+      return t('ai:modelOptions.minimaxM27Messages')
+    }
+  },
+  {
+    value: 'minimax-m2.5',
+    get label() {
+      return t('ai:modelOptions.minimaxM25Messages')
+    }
+  },
+  {
+    value: 'qwen3.8-max',
+    get label() {
+      return t('ai:modelOptions.qwen38Max')
+    }
+  },
+  {
+    value: 'qwen3.7-max',
+    get label() {
+      return t('ai:modelOptions.qwen37Max')
+    }
+  },
+  {
+    value: 'qwen3.7-plus',
+    get label() {
+      return t('ai:modelOptions.qwen37Plus')
+    }
+  },
+  {
+    value: 'qwen3.6-plus',
+    get label() {
+      return t('ai:modelOptions.qwen36Plus')
+    }
+  },
+  {
+    value: 'qwen3.5-plus',
+    get label() {
+      return t('ai:modelOptions.qwen35Plus')
+    }
+  }
 ]
 
 const OPEN_CODE_ZEN_MODEL_OPTIONS: ModelOption[] = [
-  { value: 'gpt-5.6-sol', label: 'GPT 5.6 Sol (Responses)' },
-  { value: 'gpt-5.6-terra', label: 'GPT 5.6 Terra (Responses)' },
-  { value: 'gpt-5.6-luna', label: 'GPT 5.6 Luna (Responses)' },
-  { value: 'gpt-5.5', label: 'GPT 5.5 (Responses)' },
-  { value: 'gpt-5.4', label: 'GPT 5.4 (Responses)' },
-  { value: 'gpt-5.3-codex', label: 'GPT 5.3 Codex (Responses)' },
-  { value: 'gpt-5.2', label: 'GPT 5.2 (Responses)' },
-  { value: 'gpt-5', label: 'GPT 5 (Responses)' },
-  { value: 'grok-4.6', label: 'Grok 4.6 (Responses)' },
-  { value: 'grok-4.5', label: 'Grok 4.5 (Responses)' },
-  { value: 'muse-spark-1.2', label: 'Muse Spark 1.2 (Responses)' },
-  { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
-  { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
-  { value: 'glm-5.2', label: 'GLM 5.2' },
-  { value: 'glm-5.1', label: 'GLM 5.1' },
-  { value: 'kimi-k3', label: 'Kimi K3' },
-  { value: 'kimi-k2.7-code', label: 'Kimi K2.7 Code' },
-  { value: 'claude-opus-5', label: 'Claude Opus 5 (Messages)' },
-  { value: 'claude-opus-4-6', label: 'Claude Opus 4.6 (Messages)' },
-  { value: 'claude-sonnet-5', label: 'Claude Sonnet 5 (Messages)' },
-  { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 (Messages)' },
-  { value: 'claude-haiku-4-5', label: 'Claude Haiku 4.5 (Messages)' },
-  { value: 'qwen3.7-max', label: 'Qwen 3.7 Max (Messages)' },
-  { value: 'qwen3.7-plus', label: 'Qwen 3.7 Plus (Messages)' },
-  { value: 'qwen3.6-plus', label: 'Qwen 3.6 Plus (Messages)' },
-  { value: 'qwen3.5-plus', label: 'Qwen 3.5 Plus (Messages)' }
+  {
+    value: 'gpt-5.6-sol',
+    get label() {
+      return t('ai:modelOptions.gpt56Sol')
+    }
+  },
+  {
+    value: 'gpt-5.6-terra',
+    get label() {
+      return t('ai:modelOptions.gpt56Terra')
+    }
+  },
+  {
+    value: 'gpt-5.6-luna',
+    get label() {
+      return t('ai:modelOptions.gpt56Luna')
+    }
+  },
+  {
+    value: 'gpt-5.5',
+    get label() {
+      return t('ai:modelOptions.gpt55Responses')
+    }
+  },
+  {
+    value: 'gpt-5.4',
+    get label() {
+      return t('ai:modelOptions.gpt54Responses')
+    }
+  },
+  {
+    value: 'gpt-5.3-codex',
+    get label() {
+      return t('ai:modelOptions.gpt53Codex')
+    }
+  },
+  {
+    value: 'gpt-5.2',
+    get label() {
+      return t('ai:modelOptions.gpt52Responses')
+    }
+  },
+  {
+    value: 'gpt-5',
+    get label() {
+      return t('ai:modelOptions.gpt5Responses')
+    }
+  },
+  {
+    value: 'grok-4.6',
+    get label() {
+      return t('ai:modelOptions.grok46Responses')
+    }
+  },
+  {
+    value: 'grok-4.5',
+    get label() {
+      return t('ai:modelOptions.grok45Responses')
+    }
+  },
+  {
+    value: 'muse-spark-1.2',
+    get label() {
+      return t('ai:modelOptions.museSpark122')
+    }
+  },
+  {
+    value: 'deepseek-v4-pro',
+    get label() {
+      return t('ai:modelOptions.deepseekV4Pro')
+    }
+  },
+  {
+    value: 'deepseek-v4-flash',
+    get label() {
+      return t('ai:modelOptions.deepseekV4Flash')
+    }
+  },
+  {
+    value: 'glm-5.2',
+    get label() {
+      return t('ai:modelOptions.glm52')
+    }
+  },
+  {
+    value: 'glm-5.1',
+    get label() {
+      return t('ai:modelOptions.glm51')
+    }
+  },
+  {
+    value: 'kimi-k3',
+    get label() {
+      return t('ai:modelOptions.kimiK3')
+    }
+  },
+  {
+    value: 'kimi-k2.7-code',
+    get label() {
+      return t('ai:modelOptions.kimiK27Code')
+    }
+  },
+  {
+    value: 'claude-opus-5',
+    get label() {
+      return t('ai:modelOptions.claudeOpus5Messages')
+    }
+  },
+  {
+    value: 'claude-opus-4-6',
+    get label() {
+      return t('ai:modelOptions.claudeOpus46')
+    }
+  },
+  {
+    value: 'claude-sonnet-5',
+    get label() {
+      return t('ai:modelOptions.claudeSonnet5Messages')
+    }
+  },
+  {
+    value: 'claude-sonnet-4-6',
+    get label() {
+      return t('ai:modelOptions.claudeSonnet46')
+    }
+  },
+  {
+    value: 'claude-haiku-4-5',
+    get label() {
+      return t('ai:modelOptions.claudeHaiku45')
+    }
+  },
+  {
+    value: 'qwen3.7-max',
+    get label() {
+      return t('ai:modelOptions.qwen37Max')
+    }
+  },
+  {
+    value: 'qwen3.7-plus',
+    get label() {
+      return t('ai:modelOptions.qwen37Plus')
+    }
+  },
+  {
+    value: 'qwen3.6-plus',
+    get label() {
+      return t('ai:modelOptions.qwen36Plus')
+    }
+  },
+  {
+    value: 'qwen3.5-plus',
+    get label() {
+      return t('ai:modelOptions.qwen35Plus')
+    }
+  }
 ]
 
 const CUSTOM_MODEL_OPTIONS: ModelOption[] = [
-  { value: 'gpt-4o', label: 'GPT-4o' },
-  { value: 'gpt-4o-mini', label: 'GPT-4o mini' },
-  { value: 'gpt-4.1', label: 'GPT-4.1' }
+  {
+    value: 'gpt-4o',
+    get label() {
+      return t('ai:modelOptions.gptO')
+    }
+  },
+  {
+    value: 'gpt-4o-mini',
+    get label() {
+      return t('ai:modelOptions.gptOMini')
+    }
+  },
+  {
+    value: 'gpt-4.1',
+    get label() {
+      return t('ai:modelOptions.gpt41')
+    }
+  }
 ]
 
 export function getModelOptions(provider: AIProvider, baseUrl: string): ModelOption[] {

@@ -23,6 +23,7 @@ import { LibrarySourcesStep } from './LibrarySourcesStep'
 import './planning-dialogs.css'
 import { WizardSteps } from '../../components/WizardSteps'
 import './AgentPlanWizard.css'
+import { t } from '@shared/i18n'
 
 type WizardStep = 'sources' | 'master-plan' | 'splitting' | 'task-split' | 'done'
 
@@ -65,7 +66,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         setError(
           draftError instanceof Error
             ? draftError.message
-            : "Couldn't load the finished split. Try again."
+            : t('ai:agentPlanWizard.couldntLoadFinishedSplit')
         )
       }
     },
@@ -130,7 +131,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setPhaseIncluded(new Map(result.value.phases.map((phase) => [phase.code, true])))
     } catch (planError) {
       setError(
-        planError instanceof Error ? planError.message : "Couldn't generate the plan. Try again."
+        planError instanceof Error
+          ? planError.message
+          : t('ai:agentPlanWizard.couldntGeneratePlanTry')
       )
     } finally {
       setBusy(false)
@@ -165,7 +168,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setStep('splitting')
     } catch (splitError) {
       setError(
-        splitError instanceof Error ? splitError.message : "Couldn't split into tasks. Try again."
+        splitError instanceof Error
+          ? splitError.message
+          : t('ai:agentPlanWizard.couldntSplitIntoTasks')
       )
     } finally {
       setBusy(false)
@@ -181,7 +186,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setJob(result.value)
     } catch (retryError) {
       setError(
-        retryError instanceof Error ? retryError.message : "Couldn't retry that phase. Try again."
+        retryError instanceof Error
+          ? retryError.message
+          : t('ai:agentPlanWizard.couldntRetryPhaseTry')
       )
     }
   }
@@ -195,7 +202,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setStep('master-plan')
     } catch (cancelError) {
       setError(
-        cancelError instanceof Error ? cancelError.message : "Couldn't cancel the split. Try again."
+        cancelError instanceof Error
+          ? cancelError.message
+          : t('ai:agentPlanWizard.couldntCancelSplitTry')
       )
     }
   }
@@ -262,7 +271,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setError(
         createError instanceof Error
           ? createError.message
-          : "Couldn't create plan tasks. Try again."
+          : t('ai:agentPlanWizard.couldntCreatePlanTasks')
       )
     } finally {
       setBusy(false)
@@ -277,31 +286,31 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       {step === 'sources' && (
         <>
           <Button onClick={close} disabled={busy}>
-            Cancel
+            {t('ai:agentPlanWizard.cancel')}
           </Button>
           <Button variant="primary" iconEnd={ChevronRight} onClick={() => setStep('master-plan')}>
-            Next
+            {t('ai:agentPlanWizard.next')}
           </Button>
         </>
       )}
       {step === 'master-plan' && (
         <>
           <Button icon={ChevronLeft} onClick={() => setStep('sources')} disabled={busy}>
-            Back
+            {t('ai:agentPlanWizard.back')}
           </Button>
           {!masterPlan ? (
             <Button variant="ai" loading={busy} onClick={() => void generateMasterPlan()}>
-              Draft the plan
+              {t('ai:agentPlanWizard.draftPlan')}
             </Button>
           ) : (
             <Button
               variant="primary"
               loading={busy}
               disabled={includedPhaseCount === 0}
-              disabledReason="Include at least one phase"
+              disabledReason={t('ai:agentPlanWizard.includeLeastOnePhase')}
               onClick={() => void approveMasterPlanAndSplit()}
             >
-              {`Approve and split ${plural(includedPhaseCount, 'phase')}`}
+              {t('ai:agentPlanWizard.approveSplitPhases', { count: includedPhaseCount })}
             </Button>
           )}
         </>
@@ -309,40 +318,42 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       {step === 'splitting' && job && (
         <>
           <Button icon={ChevronLeft} onClick={() => void cancelSplit()}>
-            {job.status === 'running' ? 'Stop splitting' : 'Back'}
+            {job.status === 'running'
+              ? t('ai:agentPlanWizard.stopSplitting')
+              : t('ai:agentPlanWizard.back')}
           </Button>
           {taskSplit && (
             <Button iconEnd={ChevronRight} onClick={() => setStep('task-split')}>
-              Next
+              {t('ai:agentPlanWizard.next')}
             </Button>
           )}
           <Button variant="primary" onClick={close}>
-            Close and keep it running
+            {t('ai:agentPlanWizard.closeKeepRunning')}
           </Button>
         </>
       )}
       {step === 'task-split' && (
         <>
           <Button icon={ChevronLeft} onClick={() => setStep('splitting')} disabled={busy || !job}>
-            Back
+            {t('ai:agentPlanWizard.back')}
           </Button>
           <Button onClick={close} disabled={busy}>
-            Cancel
+            {t('ai:agentPlanWizard.cancel')}
           </Button>
           <Button
             variant="primary"
             loading={busy}
             disabled={includedCount === 0}
-            disabledReason="Tick at least one task"
+            disabledReason={t('ai:agentPlanWizard.tickLeastOneTask')}
             onClick={() => void createTasks()}
           >
-            {`Create ${plural(includedCount, 'task')}`}
+            {t('ai:agentPlanWizard.createTasks', { count: includedCount })}
           </Button>
         </>
       )}
       {step === 'done' && (
         <Button variant="primary" onClick={close}>
-          Close
+          {t('ai:agentPlanWizard.close')}
         </Button>
       )}
     </>
@@ -355,13 +366,13 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       onClose={close}
       canDismiss={!busy}
       closeOnBackdrop={false}
-      title={`Plan "${goal.title}" and split it into tasks`}
+      title={t('ai:agentPlanWizard.planSplitIntoTasks', { goalTitle: goal.title })}
       description={STAGE_DESCRIPTION[stage]}
       footer={footer}
       className="plan-wizard"
     >
       <div className="dialog-form">
-        <WizardSteps steps={STAGES} current={STAGES.indexOf(stage)} />
+        <WizardSteps steps={STAGES.map(stageName)} current={STAGES.indexOf(stage)} />
 
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
@@ -375,11 +386,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         )}
 
         {step === 'master-plan' && !masterPlan && (
-          <p>
-            {BRAND.aiName} drafts a plan for this goal: a summary, an audit against the work that
-            already exists, rules every task must keep, and a list of phases. No tasks yet: you
-            approve the plan before the longer task split runs.
-          </p>
+          <p>{t('ai:agentPlanWizard.draftsPlanGoalSummary')}</p>
         )}
 
         {step === 'master-plan' && masterPlan && (
@@ -387,7 +394,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             <AiByline model={masterPlan.model} at={masterPlan.generatedAt} />
             <AiWarnings warnings={masterPlan.warnings} />
             <TextArea
-              label="Summary"
+              label={t('ai:agentPlanWizard.summary')}
               value={summary}
               rows={3}
               disabled={busy}
@@ -395,7 +402,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             />
             {auditFindings.length > 0 && (
               <section className="dialog-section">
-                <h3 className="dialog-section__title">What already exists</h3>
+                <h3 className="dialog-section__title">
+                  {t('ai:agentPlanWizard.whatAlreadyExists')}
+                </h3>
                 <ul className="dialog-list">
                   {auditFindings.map((finding, index) => (
                     <li key={`audit-${index}`}>{finding}</li>
@@ -405,7 +414,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             )}
             {nonNegotiableRules.length > 0 && (
               <section className="dialog-section">
-                <h3 className="dialog-section__title">Rules every task keeps</h3>
+                <h3 className="dialog-section__title">
+                  {t('ai:agentPlanWizard.rulesEveryTaskKeeps')}
+                </h3>
                 <ul className="dialog-list">
                   {nonNegotiableRules.map((rule, index) => (
                     <li key={`rule-${index}`}>{rule}</li>
@@ -414,7 +425,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
               </section>
             )}
             <fieldset className="dialog-checklist__fieldset">
-              <legend>Phases</legend>
+              <legend>{t('ai:agentPlanWizard.phases')}</legend>
               {masterPlan.phases.map((phase) => (
                 <Checkbox
                   key={phase.code}
@@ -437,17 +448,13 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
 
         {step === 'splitting' && job && (
           <>
-            <p>
-              Each phase is split in turn, seeded with what the earlier phases already planned. It
-              runs in the background: you can close this window, and you are told as each phase
-              lands.
-            </p>
+            <p>{t('ai:agentPlanWizard.eachPhaseSplitTurn')}</p>
             <ProgressBar
-              label="Phases split"
+              label={t('ai:agentPlanWizard.phasesSplit')}
               showLabel
               value={phasesDone}
               max={Math.max(job.phases.length, 1)}
-              valueText={`${phasesDone} of ${plural(job.phases.length, 'phase')}`}
+              valueText={t('ai:agentPlanWizard.phases2', { count: job.phases.length, phasesDone })}
             />
             <ol className="plan-wizard__phases">
               {job.phases.map((phase) => (
@@ -455,18 +462,18 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
                   <span className="plan-wizard__code">{phase.code}</span>
                   <strong>{phase.name}</strong>
                   <span className="plan-wizard__phase-state">
-                    {phase.status === 'pending' && 'Waiting'}
+                    {phase.status === 'pending' && t('ai:agentPlanWizard.waiting')}
                     {phase.status === 'running' && (
                       <>
-                        <Spinner size="sm" /> Planning…
+                        <Spinner size="sm" /> {t('ai:agentPlanWizard.planning')}
                       </>
                     )}
-                    {phase.status === 'done' && plural(phase.taskCount, 'task')}
-                    {phase.status === 'failed' && (phase.error ?? 'Failed')}
+                    {phase.status === 'done' && t('common:count.task', { count: phase.taskCount })}
+                    {phase.status === 'failed' && (phase.error ?? t('ai:agentPlanWizard.failed'))}
                   </span>
                   {phase.status === 'failed' && (
                     <Button size="sm" onClick={() => void retryPhase(phase.code)}>
-                      Retry this phase
+                      {t('ai:agentPlanWizard.retryPhase')}
                     </Button>
                   )}
                 </li>
@@ -478,10 +485,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         {step === 'task-split' && taskSplit && (
           <>
             <AiByline model={taskSplit.model} at={taskSplit.generatedAt} />
-            <p>
-              Untick anything you don&apos;t want created. A task that relies on an unticked one
-              loses that link.
-            </p>
+            <p>{t('ai:agentPlanWizard.untickAnythingDontWant')}</p>
             <AiWarnings warnings={taskSplit.warnings ?? []} />
             <PlanTaskTree
               projectId={goal.projectId}
@@ -496,15 +500,17 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
 
         {step === 'done' && createdItems && (
           <>
-            <InlineAlert tone="success" title={`Created ${plural(createdItems.length, 'task')}`}>
-              Tasks with nothing left to wait for were queued straight away; the rest queue on their
-              own once the tasks they depend on are done.
+            <InlineAlert
+              tone="success"
+              title={t('ai:agentPlanWizard.createdTasks', { count: createdItems.length })}
+            >
+              {t('ai:agentPlanWizard.tasksNothingLeftWait')}
             </InlineAlert>
             <ul className="dialog-list">
               {createdItems.map((item) => (
                 <li key={item.id}>
                   <span className="plan-wizard__code">{item.taskCode}</span> {item.title}
-                  {item.linkedHarnessTaskId ? ' · queued' : ''}
+                  {item.linkedHarnessTaskId ? t('ai:agentPlanWizard.queued') : ''}
                 </li>
               ))}
             </ul>
@@ -518,11 +524,24 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
 const STAGES = ['Sources', 'Plan', 'Tasks', 'Review'] as const
 type Stage = (typeof STAGES)[number]
 
+/** A stage's name as the step list shows it. */
+function stageName(stage: Stage): string {
+  return t(`ai:agentPlanWizard.stage.${stage}`)
+}
+
 const STAGE_DESCRIPTION: Record<Stage, string> = {
-  Sources: 'Choose what Nexus AI reads while it plans.',
-  Plan: 'Review the plan and the phases before any task is written.',
-  Tasks: 'The phases are being split into tasks.',
-  Review: 'Check the tasks, then create them.'
+  get Sources() {
+    return t('ai:agentPlanWizard.chooseWhatNexusAi')
+  },
+  get Plan() {
+    return t('ai:agentPlanWizard.reviewPlanPhasesBefore')
+  },
+  get Tasks() {
+    return t('ai:agentPlanWizard.phasesBeingSplitInto')
+  },
+  get Review() {
+    return t('ai:agentPlanWizard.checkTasksThenCreate')
+  }
 }
 
 /** Which of the four steps a wizard state belongs to. */

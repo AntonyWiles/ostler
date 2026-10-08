@@ -8,6 +8,7 @@ import { AiWarnings } from '../../components/AiByline'
 import { Badge, Button, Card, InlineAlert, Section, TextArea } from '../../ui'
 import { ChevronRight, Icon } from '../../ui/icons'
 import { HealthBadge } from './HealthBadge'
+import { t } from '@shared/i18n'
 
 /** A summary older than this describes a project state the board has likely left behind. */
 export const SUMMARY_STALE_AFTER_MS = 24 * 60 * 60 * 1000
@@ -31,47 +32,46 @@ export function AiSummarySection({ ws }: { ws: PlanningWorkspace }) {
 
   return (
     <Section
-      title="AI summary"
+      title={t('ai:aiSummarySection.aiSummary')}
       description={
         brief ? (
           <span title={new Date(brief.generatedAt).toLocaleString()}>
-            Summary from {formatDistanceToNow(new Date(brief.generatedAt), { addSuffix: true })} ·{' '}
-            {brief.model}
+            {t('ai:aiSummarySection.summary', {
+              distanceToNow: formatDistanceToNow(new Date(brief.generatedAt), { addSuffix: true }),
+              model: brief.model
+            })}
           </span>
         ) : undefined
       }
       actions={
         <Button variant="ai" loading={ws.busy} onClick={() => void ws.generateProjectBrief()}>
-          {brief ? 'Refresh summary' : 'Write a summary'}
+          {brief ? t('ai:aiSummarySection.refreshSummary') : t('ai:aiSummarySection.writeSummary')}
         </Button>
       }
     >
       {!brief ? (
         <Card>
-          <p className="overview-quiet">
-            {BRAND.aiName} can sum up your plan and agent activity as risks and next steps. It
-            can&apos;t queue tasks or control agents.
-          </p>
+          <p className="overview-quiet">{t('ai:aiSummarySection.canSumUpPlan')}</p>
         </Card>
       ) : (
         <Card className="overview-summary">
           {stale && (
-            <InlineAlert tone="warning" title="Out of date">
-              This summary describes the project as it was{' '}
-              {formatDistanceToNow(new Date(brief.generatedAt), { addSuffix: true })}, not as it is
-              now. Refresh it before acting on it.
+            <InlineAlert tone="warning" title={t('ai:aiSummarySection.outDate')}>
+              {t('ai:aiSummarySection.summaryDescribesProjectWas', {
+                distanceToNow: formatDistanceToNow(new Date(brief.generatedAt), { addSuffix: true })
+              })}
             </InlineAlert>
           )}
           <div className="overview-summary__head">
             <h3>{brief.headline}</h3>
             <HealthBadge
-              verdict={{ health: brief.health, reason: `${BRAND.aiName}'s view of the project` }}
+              verdict={{ health: brief.health, reason: t('ai:aiSummarySection.sViewProject') }}
             />
           </div>
           <p>{brief.summary}</p>
           {brief.risks.length > 0 && (
             <div>
-              <h4 className="overview-summary__label">Risks</h4>
+              <h4 className="overview-summary__label">{t('ai:aiSummarySection.risks')}</h4>
               <ul className="overview-summary__list">
                 {brief.risks.map((risk) => (
                   <li key={risk}>{risk}</li>
@@ -104,16 +104,17 @@ function BriefActions({ ws, brief }: { ws: PlanningWorkspace; brief: AIProjectBr
     >
       <summary>
         <Icon icon={ChevronRight} className="overview-disclosure__chevron" />
-        Recommendations <Badge>{brief.nextActions.length}</Badge>
+        {t('ai:aiSummarySection.recommendations')} <Badge>{brief.nextActions.length}</Badge>
       </summary>
       {allCreated ? (
-        <InlineAlert tone="success" title="All recommendations created">
-          Every recommendation in this summary was approved and added.
+        <InlineAlert tone="success" title={t('ai:aiSummarySection.allRecommendationsCreated')}>
+          {t('ai:aiSummarySection.everyRecommendationSummaryWas')}
         </InlineAlert>
       ) : (
         <p className="overview-muted">
-          {plural(brief.nextActions.length, 'recommendation')}. Approve one before you create a
-          goal, milestone or task from it.
+          {t('ai:aiSummarySection.recommendationsApproveOneBefore', {
+            count: brief.nextActions.length
+          })}
         </p>
       )}
       <ol className="overview-actions">
@@ -126,10 +127,30 @@ function BriefActions({ ws, brief }: { ws: PlanningWorkspace; brief: AIProjectBr
 }
 
 const REVIEW_BADGE = {
-  created: { tone: 'success', label: 'Created' },
-  approved: { tone: 'info', label: 'Approved' },
-  rejected: { tone: 'neutral', label: 'Rejected' },
-  pending: { tone: 'neutral', label: 'Not reviewed' }
+  created: {
+    tone: 'success',
+    get label() {
+      return t('ai:aiSummarySection.created2')
+    }
+  },
+  approved: {
+    tone: 'info',
+    get label() {
+      return t('ai:aiSummarySection.approved')
+    }
+  },
+  rejected: {
+    tone: 'neutral',
+    get label() {
+      return t('ai:aiSummarySection.rejected')
+    }
+  },
+  pending: {
+    tone: 'neutral',
+    get label() {
+      return t('ai:aiSummarySection.notReviewed')
+    }
+  }
 } as const
 
 function BriefActionItem({ ws, action }: { ws: PlanningWorkspace; action: BriefAction }) {
@@ -146,16 +167,18 @@ function BriefActionItem({ ws, action }: { ws: PlanningWorkspace; action: BriefA
       </div>
       <p>{action.rationale}</p>
       {action.evidence.length > 0 && (
-        <p className="overview-muted">Evidence: {action.evidence.join(' · ')}</p>
+        <p className="overview-muted">
+          {t('ai:aiSummarySection.evidence', { join: action.evidence.join(' · ') })}
+        </p>
       )}
       <TextArea
-        label={`Notes for ${BRAND.aiName}`}
+        label={t('ai:aiSummarySection.notes')}
         rows={2}
         value={ws.briefActionNotes[action.id] ?? action.reviewNotes ?? ''}
         onChange={(event) =>
           ws.setBriefActionNotes((current) => ({ ...current, [action.id]: event.target.value }))
         }
-        placeholder="Constraints or feedback before you regenerate it"
+        placeholder={t('ai:aiSummarySection.constraintsFeedbackBeforeRegenerate')}
       />
       <div className="overview-action__buttons">
         <Button
@@ -163,14 +186,14 @@ function BriefActionItem({ ws, action }: { ws: PlanningWorkspace; action: BriefA
           disabled={locked}
           onClick={() => void ws.reviewBriefAction(action, 'approved')}
         >
-          Approve
+          {t('ai:aiSummarySection.approve')}
         </Button>
         <Button
           size="sm"
           disabled={locked}
           onClick={() => void ws.reviewBriefAction(action, 'rejected')}
         >
-          Reject
+          {t('ai:aiSummarySection.reject')}
         </Button>
         <Button
           size="sm"
@@ -178,14 +201,17 @@ function BriefActionItem({ ws, action }: { ws: PlanningWorkspace; action: BriefA
           disabled={locked}
           onClick={() => void ws.regenerateBriefAction(action)}
         >
-          Regenerate
+          {t('ai:aiSummarySection.regenerate')}
         </Button>
       </div>
-      <div className="overview-action__buttons" aria-label={`Create from ${action.title}`}>
+      <div
+        className="overview-action__buttons"
+        aria-label={t('ai:aiSummarySection.create', { actionTitle: action.title })}
+      >
         {action.creation ? (
           <>
             <span className="overview-muted">
-              Created as a {action.creation.type === 'work-item' ? 'task' : action.creation.type}
+              {t(`ai:aiSummarySection.createdAs.${action.creation.type}`)}
             </span>
             <Button
               size="sm"
@@ -193,37 +219,37 @@ function BriefActionItem({ ws, action }: { ws: PlanningWorkspace; action: BriefA
               disabled={ws.busy}
               onClick={() => void ws.undoBriefActionCreation(action)}
             >
-              Undo creation
+              {t('ai:aiSummarySection.undoCreation')}
             </Button>
           </>
         ) : (
           <>
-            <span className="overview-muted">Create as</span>
+            <span className="overview-muted">{t('ai:aiSummarySection.create2')}</span>
             <Button
               size="sm"
               disabled={ws.busy || !approved}
-              disabledReason={approved ? undefined : 'Approve it first'}
+              disabledReason={approved ? undefined : t('ai:aiSummarySection.approveFirst')}
               onClick={() => void ws.createFromBriefAction(action, 'goal')}
             >
-              Goal
+              {t('ai:aiSummarySection.goal')}
             </Button>
             <Button
               size="sm"
               disabled={ws.busy || !approved}
-              disabledReason={approved ? undefined : 'Approve it first'}
+              disabledReason={approved ? undefined : t('ai:aiSummarySection.approveFirst')}
               onClick={() => void ws.createFromBriefAction(action, 'milestone')}
             >
-              Milestone
+              {t('ai:aiSummarySection.milestone')}
             </Button>
             {features.agents && (
               <Button
                 size="sm"
                 disabled={ws.busy || !approved}
-                disabledReason={approved ? undefined : 'Approve it first'}
-                title="Create a task, queue it for an agent and show its prompt"
+                disabledReason={approved ? undefined : t('ai:aiSummarySection.approveFirst')}
+                title={t('ai:aiSummarySection.createTaskQueueAgent')}
                 onClick={() => void ws.createFromBriefAction(action, 'work-item')}
               >
-                Task for an agent
+                {t('ai:aiSummarySection.taskAgent')}
               </Button>
             )}
           </>

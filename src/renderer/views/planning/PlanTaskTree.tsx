@@ -5,6 +5,7 @@ import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { Badge, Checkbox, IconButton, Select, TextArea, TextField } from '../../ui'
 import { ChevronDown, ChevronRight } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 export interface PlanTaskTreeEdit {
   included: boolean
@@ -60,7 +61,11 @@ export function PlanTaskTree({
   return (
     <div className="plan-tree">
       {phases.map((phase) => (
-        <section key={phase.code} className="plan-tree__phase" aria-label={`Phase ${phase.code}`}>
+        <section
+          key={phase.code}
+          className="plan-tree__phase"
+          aria-label={t('ai:planTaskTree.phase', { code: phase.code })}
+        >
           <h3 className="plan-tree__phase-title">
             <span className="plan-wizard__code">{phase.code}</span>
             {phase.name}
@@ -115,7 +120,11 @@ function PlanTaskTreeNode({
       <div className="plan-tree__row">
         {hasChildren ? (
           <IconButton
-            label={expanded ? `Collapse ${node.code}` : `Expand ${node.code}`}
+            label={
+              expanded
+                ? t('ai:planTaskTree.collapse', { code: node.code })
+                : t('ai:planTaskTree.expand', { code: node.code })
+            }
             icon={expanded ? ChevronDown : ChevronRight}
             size="sm"
             aria-expanded={expanded}
@@ -126,14 +135,14 @@ function PlanTaskTreeNode({
         )}
         <Checkbox
           label={null}
-          aria-label={`Include ${node.code}`}
+          aria-label={t('ai:planTaskTree.include', { code: node.code })}
           checked={edit.included}
           disabled={disabled}
           onChange={(event) => onToggle(node.code, event.target.checked)}
         />
         <span className="plan-wizard__code">{node.code}</span>
         <TextField
-          label={`${node.code} title`}
+          label={t('ai:planTaskTree.title', { code: node.code })}
           hideLabel
           className="plan-tree__title"
           value={edit.title}
@@ -141,7 +150,7 @@ function PlanTaskTreeNode({
           onChange={(event) => onEdit(node.code, { title: event.target.value })}
         />
         <Select
-          label={`${node.code} priority`}
+          label={t('ai:planTaskTree.priority', { code: node.code })}
           hideLabel
           size="sm"
           value={edit.priority}
@@ -156,12 +165,12 @@ function PlanTaskTreeNode({
         {node.reliesOn.length > 0 && (
           <div className="plan-tree__relies">
             {node.reliesOn.map((code) => (
-              <Badge key={code}>Relies on {code}</Badge>
+              <Badge key={code}>{t('ai:planTaskTree.relies', { code })}</Badge>
             ))}
           </div>
         )}
         <TextArea
-          label={`${node.code} task detail`}
+          label={t('ai:planTaskTree.taskDetail', { code: node.code })}
           hideLabel
           value={edit.task}
           disabled={locked}
@@ -169,7 +178,7 @@ function PlanTaskTreeNode({
           onChange={(event) => onEdit(node.code, { task: event.target.value })}
         />
         <details className="dialog-disclosure">
-          <summary>What the agent will read</summary>
+          <summary>{t('ai:planTaskTree.whatAgentWillRead')}</summary>
           <pre className="plan-tree__briefing">
             {[
               agentPlanTaskDescription({ ...node, task: edit.task }),
