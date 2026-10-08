@@ -109,7 +109,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           recentCommits={gitState?.recentCommits ?? []}
         />
       )}
-      <AutomationPromptCard project={project} />
+      {features.agents && <AutomationPromptCard project={project} />}
     </div>
   )
 }

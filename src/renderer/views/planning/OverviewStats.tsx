@@ -37,7 +37,7 @@ export function OverviewStats({ ws }: { ws: PlanningWorkspace }) {
 
   return (
     <div className="overview-stats">
-      <dl className="overview-stats__tiles" aria-label="Project numbers">
+      <dl className="overview-stats__tiles" role="group" aria-label="Project numbers">
         <StatTile label="Open" value={String(stats.open)} />
         <StatTile label="Done this week" value={String(stats.doneThisWeek)} />
         <StatTile
