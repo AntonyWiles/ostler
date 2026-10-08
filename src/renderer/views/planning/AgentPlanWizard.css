@@ -1,55 +1,6 @@
 /* The plan and split wizard: step indicator, sources, phases and the task
    tree. Tokens only. */
 
-.plan-wizard__steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-200) var(--space-400);
-  margin: 0;
-  padding: 0 0 var(--space-300);
-  border-bottom: var(--border-width) solid var(--color-border);
-  list-style: none;
-}
-
-.plan-wizard__step {
-  display: flex;
-  align-items: center;
-  gap: var(--space-200);
-  color: var(--color-text-muted);
-  font-size: var(--text-body-sm);
-}
-
-.plan-wizard__step.is-current {
-  color: var(--color-text);
-  font-weight: var(--weight-semibold);
-}
-
-.plan-wizard__step.is-done {
-  color: var(--color-text-secondary);
-}
-
-.plan-wizard__step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-600);
-  height: var(--space-600);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-full);
-  font-variant-numeric: tabular-nums;
-}
-
-.plan-wizard__step.is-current .plan-wizard__step-number {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-}
-
-.plan-wizard__step.is-done .plan-wizard__step-number {
-  border-color: var(--color-success);
-  color: var(--color-success);
-}
-
 .plan-wizard__code {
   display: inline-block;
   margin-right: var(--space-100);

@@ -16,7 +16,6 @@ import { InlineAlert, Section } from '../../ui'
 import { BRAND } from '@shared/brand'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../planning/Overview.css'
-import '../ProjectDetailView.css'
 
 const AI_TIP_KEY = 'nexus.tip.setUpAi.dismissed'
 

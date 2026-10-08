@@ -3,16 +3,16 @@
 }
 
 .nexus-error-boundary {
-  max-width: 560px;
-  margin: var(--space-7) auto;
-  padding: var(--space-7);
+  max-width: 35rem;
+  margin: var(--space-400) auto;
+  padding: var(--space-400);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-200);
 }
 
 .nexus-error-boundary-message {
-  font-family: monospace;
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
 }
 
@@ -24,5 +24,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-200);
 }

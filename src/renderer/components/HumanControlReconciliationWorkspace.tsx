@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'
 import { useMonacoTheme } from '../ui/theme/ThemeProvider'
-import { useConfirm } from '../ui'
+import { defineNexusMonacoThemes } from '../lib/monaco-themes'
+import { Badge, Button, EmptyState, InlineAlert, Spinner, useConfirm } from '../ui'
+import { CircleCheck, CircleDot, FileCode } from '../ui/icons'
 import type { HumanControlConflict, HumanControlReconciliation } from '@shared/nexus-api'
 
 interface Props {
@@ -241,7 +243,8 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   if (loading) {
     return (
-      <div className="nexus-reconciliation-empty" role="status">
+      <div className="reconcile__empty" role="status">
+        <Spinner />
         <strong>Loading…</strong>
         <span>Checking your committed work and the {BRAND.name} copy.</span>
       </div>
@@ -250,29 +253,32 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
 
   if (!state?.active) {
     return (
-      <div className="nexus-reconciliation-empty">
+      <div className="reconcile__empty">
         <strong>{notice ?? 'Nothing to resolve.'}</strong>
         <span>Returning to Agents → Workspace.</span>
-        <button type="button" className="btn btn-primary" onClick={onComplete}>
+        <Button variant="primary" onClick={onComplete}>
           Return to Agents
-        </button>
-        {error && <p className="nexus-project-tasks-error">{error}</p>}
+        </Button>
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       </div>
     )
   }
 
+  const choices = [
+    { side: 'human' as const, choice: decision?.human },
+    { side: 'nexus' as const, choice: decision?.nexus },
+    { side: 'both' as const, choice: decision?.both }
+  ]
+
   return (
-    <section
-      className="nexus-reconciliation"
-      aria-label={`Resolve your folder and the ${BRAND.name} copy`}
-    >
-      <header className="nexus-reconciliation-header">
+    <section className="reconcile" aria-label={`Resolve your folder and the ${BRAND.name} copy`}>
+      <header className="reconcile__header">
         <div>
-          <span className="nexus-private-workspace-eyebrow">Resolve conflicts</span>
+          <span className="reconcile__eyebrow">Resolve conflicts</span>
           <h3>Choose how {BRAND.name} should resolve this change</h3>
           <p>This changes only the {BRAND.name} copy of your project. Your folder is unchanged.</p>
         </div>
-        <div className="nexus-reconciliation-progress">
+        <div className="reconcile__progress">
           <strong>
             {unresolvedCount} {unresolvedCount === 1 ? 'conflict' : 'conflicts'} remaining
           </strong>
@@ -280,81 +286,79 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
         </div>
       </header>
 
-      {state.stale && <p className="nexus-project-tasks-error">{state.message}</p>}
-      {error && <p className="nexus-project-tasks-error">{error}</p>}
-      {notice && <p className="nexus-reconciliation-notice">{notice}</p>}
+      {state.stale && <InlineAlert tone="danger">{state.message}</InlineAlert>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      {notice && <InlineAlert tone="info">{notice}</InlineAlert>}
 
-      <div className="nexus-reconciliation-body">
-        <aside className="nexus-reconciliation-files">
+      <div className="reconcile__body">
+        <nav className="reconcile__files" aria-label="Conflicting files">
           <strong>Step 1: select a file</strong>
-          {state.conflictFiles.map((file) => (
-            <button
-              key={file.path}
-              type="button"
-              className={file.path === selectedPath ? 'active' : ''}
-              onClick={() => {
-                setSelectedPath(file.path)
-                void loadConflict(file.path)
-              }}
-            >
-              <span>{file.path}</span>
-              <em className={`is-${file.state}`}>{file.state}</em>
-            </button>
-          ))}
-        </aside>
-
-        <div className="nexus-reconciliation-editor">
-          {conflict && decision ? (
-            <>
-              <section className="nexus-reconciliation-decision">
-                <span className="nexus-private-workspace-eyebrow">Step 2: choose the result</span>
-                <h4>{decision.title}</h4>
-                <p>{decision.explanation}</p>
-                <div className="nexus-reconciliation-choice-grid">
-                  <button
-                    type="button"
-                    className="nexus-reconciliation-choice"
-                    disabled={busy || selectedState !== 'unresolved'}
-                    onClick={() => void acceptSide('human')}
-                  >
-                    <strong>{decision.human.label}</strong>
-                    <span>{decision.human.detail}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nexus-reconciliation-choice"
-                    disabled={busy || selectedState !== 'unresolved'}
-                    onClick={() => void acceptSide('nexus')}
-                  >
-                    <strong>{decision.nexus.label}</strong>
-                    <span>{decision.nexus.detail}</span>
-                  </button>
-                  {decision.both && (
-                    <button
-                      type="button"
-                      className="nexus-reconciliation-choice"
-                      disabled={busy || selectedState !== 'unresolved'}
-                      onClick={() => void acceptSide('both')}
-                    >
-                      <strong>{decision.both.label}</strong>
-                      <span>{decision.both.detail}</span>
-                    </button>
-                  )}
-                </div>
+          <ul>
+            {state.conflictFiles.map((file) => (
+              <li key={file.path}>
                 <button
                   type="button"
-                  className="nexus-reconciliation-link"
-                  onClick={() => setShowTechnicalDetails((visible) => !visible)}
+                  className="reconcile__file"
+                  aria-current={file.path === selectedPath ? 'true' : undefined}
+                  onClick={() => {
+                    setSelectedPath(file.path)
+                    void loadConflict(file.path)
+                  }}
                 >
-                  {showTechnicalDetails
-                    ? 'Hide the full comparison'
-                    : 'Review or edit the full comparison'}
+                  <span>{file.path}</span>
+                  <Badge
+                    tone={file.state === 'unresolved' ? 'warning' : 'success'}
+                    icon={file.state === 'unresolved' ? CircleDot : CircleCheck}
+                  >
+                    {file.state}
+                  </Badge>
                 </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="reconcile__editor">
+          {conflict && decision ? (
+            <>
+              <section className="reconcile__decision">
+                <span className="reconcile__eyebrow">Step 2: choose the result</span>
+                <h4>{decision.title}</h4>
+                <p>{decision.explanation}</p>
+                <div className="reconcile__choices">
+                  {choices.map(
+                    ({ side, choice }) =>
+                      choice && (
+                        <button
+                          key={side}
+                          type="button"
+                          className="reconcile__choice"
+                          disabled={busy || selectedState !== 'unresolved'}
+                          onClick={() => void acceptSide(side)}
+                        >
+                          <strong>{choice.label}</strong>
+                          <span>{choice.detail}</span>
+                        </button>
+                      )
+                  )}
+                </div>
+                <div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={showTechnicalDetails}
+                    onClick={() => setShowTechnicalDetails((visible) => !visible)}
+                  >
+                    {showTechnicalDetails
+                      ? 'Hide the full comparison'
+                      : 'Review or edit the full comparison'}
+                  </Button>
+                </div>
               </section>
 
               {showTechnicalDetails && (
-                <section className="nexus-reconciliation-technical">
-                  <div className="nexus-reconciliation-versions">
+                <section className="reconcile__technical">
+                  <div className="reconcile__versions">
                     {versions.map((version) => (
                       <article key={version.label}>
                         <strong>{version.label}</strong>
@@ -362,34 +366,35 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                       </article>
                     ))}
                   </div>
-                  <div className="nexus-reconciliation-result-header">
+                  <div className="reconcile__result-header">
                     <div>
                       <strong>Manual result</strong>
                       <span>Edit the result, then mark it resolved.</span>
                     </div>
-                    <div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
+                    <div className="reconcile__actions">
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={busy || !dirty}
                         onClick={() => void save()}
                       >
                         Save draft
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
                         disabled={busy || state.stale || selectedState !== 'unresolved'}
                         onClick={() => void markResolved()}
                       >
                         Use this result
-                      </button>
+                      </Button>
                     </div>
                   </div>
-                  <div className="nexus-reconciliation-result-editor">
+                  <div className="reconcile__result-editor">
                     <Editor
                       value={draft}
                       onChange={(value) => setDraft(value ?? '')}
+                      beforeMount={defineNexusMonacoThemes}
                       theme={monacoTheme}
                       options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
                     />
@@ -397,40 +402,39 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
                 </section>
               )}
 
-              <div className="nexus-reconciliation-next-step">
+              <div className="reconcile__next">
                 <span>
                   {selectedState === 'unresolved'
                     ? 'Choose one of the options above, or edit the result manually.'
                     : 'Step 3: this file is resolved. Apply the resolution when you are ready.'}
                 </span>
-                <span className={`nexus-reconciliation-file-state is-${selectedState}`}>
+                <Badge tone={selectedState === 'unresolved' ? 'warning' : 'success'}>
                   {selectedState === 'unresolved' ? 'Needs decision' : 'Resolved'}
-                </span>
+                </Badge>
               </div>
             </>
           ) : (
-            <p className="nexus-code-empty">Select a conflicting file.</p>
+            <EmptyState icon={FileCode} title="Select a conflicting file." />
           )}
         </div>
       </div>
 
-      <footer className="nexus-reconciliation-footer">
-        <button
-          type="button"
-          className="btn btn-secondary"
+      <footer className="reconcile__footer">
+        <Button
+          variant="ghost"
+          className="code-workspace__danger"
           disabled={busy}
           onClick={() => void discard()}
         >
           Discard resolution
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
+        </Button>
+        <Button
+          variant="primary"
           disabled={busy || state.stale || unresolvedCount > 0}
           onClick={() => void apply()}
         >
           Apply resolution
-        </button>
+        </Button>
       </footer>
     </section>
   )

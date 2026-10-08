@@ -1,11 +1,9 @@
 @import './tokens.css';
-@import './legacy-aliases.css';
 @import './base.css';
 
 /*
- * Shared legacy classes (.btn, .card, .badge, .status-dot), kept so screens
- * not yet on src/renderer/ui/ stay coherent. Their values come straight from
- * tokens.css. P4 moves screens onto the components; P4.3 deletes these.
+ * Native control resets under the components in src/renderer/ui/. Screens
+ * use the components; the old .btn, .card and .badge classes are gone (P4.3).
  */
 
 /* ─── Button Base ────────────────────────────────────────────────────────── */
@@ -21,102 +19,6 @@ button {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-150);
-  padding: var(--space-100) var(--space-300);
-  border-radius: var(--radius-control);
-  font-size: var(--text-body-sm);
-  font-weight: var(--weight-medium);
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-  white-space: nowrap;
-}
-
-.btn-primary {
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-}
-
-.btn-primary:hover {
-  background: var(--color-accent-hover);
-}
-
-.btn-secondary {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: var(--border-width) solid var(--color-border);
-}
-
-.btn-secondary:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--color-border-strong);
-}
-
-.btn-ghost {
-  color: var(--color-text-secondary);
-}
-
-.btn-ghost:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.btn-sm {
-  padding: var(--space-050) var(--space-200);
-  font-size: var(--text-caption);
-}
-
-.btn.busy {
-  cursor: progress;
-}
-
-.btn.busy::before {
-  width: var(--space-300);
-  height: var(--space-300);
-  flex-shrink: 0;
-  border: var(--space-050) solid currentColor;
-  border-top-color: transparent;
-  border-radius: var(--radius-full);
-  animation: nexus-btn-spin 700ms linear infinite;
-  content: '';
-}
-
-.btn-secondary[aria-pressed='true'] {
-  background: var(--color-surface-selected);
-  border-color: var(--color-accent);
-  color: var(--color-link);
-}
-
-@keyframes nexus-btn-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/*
- * Marks a button that triggers a Nexus AI call — the app-wide visual cue for
- * "this uses AI", not for buttons that merely approve/save AI-drafted
- * content. Layers on top of whichever base button class is already present
- * (.btn-primary, etc.).
- */
-.btn-ai {
-  background: var(--color-accent) !important;
-  color: var(--color-accent-contrast) !important;
-  border: none !important;
-}
-
-.btn-ai:hover:not(:disabled) {
-  background: var(--color-accent-hover) !important;
-}
-
-.btn-ai:disabled {
-  opacity: 0.6;
 }
 
 /* ─── Input Base ─────────────────────────────────────────────────────────── */
@@ -142,90 +44,4 @@ select:focus {
 input::placeholder,
 textarea::placeholder {
   color: var(--color-text-muted);
-}
-
-/* ─── Card ───────────────────────────────────────────────────────────────── */
-
-.card {
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-300);
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
-}
-
-.card:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-sm);
-}
-
-/* ─── Badge ──────────────────────────────────────────────────────────────── */
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-050) var(--space-200);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  border-radius: var(--radius-full);
-}
-
-.badge-success {
-  background: var(--color-success-subtle);
-  color: var(--color-success);
-}
-
-.badge-warning {
-  background: var(--color-warning-subtle);
-  color: var(--color-warning);
-}
-
-.badge-error {
-  background: var(--color-danger-subtle);
-  color: var(--color-danger);
-}
-
-.badge-info {
-  background: var(--color-accent-subtle);
-  color: var(--color-link);
-}
-
-.badge-embedded {
-  background: var(--color-surface-sunken);
-  color: var(--status-active);
-  border: var(--border-width) solid var(--status-active);
-}
-
-.badge-external {
-  background: var(--color-surface-sunken);
-  color: var(--color-link);
-  border: var(--border-width) solid var(--color-link);
-}
-
-/* ─── Status Dot ─────────────────────────────────────────────────────────── */
-
-.status-dot {
-  display: inline-block;
-  width: var(--space-200);
-  height: var(--space-200);
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
-}
-
-.status-dot-active {
-  background: var(--color-success);
-}
-
-.status-dot-warning {
-  background: var(--color-warning);
-}
-
-.status-dot-error {
-  background: var(--color-error);
-}
-
-.status-dot-inactive {
-  background: var(--color-text-muted);
 }

@@ -25,7 +25,7 @@ export function AboutSection() {
         description="Copies versions, counts and the end of the log for a bug report. Your name, keys and tokens are removed, and project names are never included. Nothing is sent anywhere."
       >
         <div>
-          <CopyDiagnosticsButton className="ui-button ui-button--secondary ui-button--md" />
+          <CopyDiagnosticsButton />
         </div>
       </SettingsGroup>
     </>

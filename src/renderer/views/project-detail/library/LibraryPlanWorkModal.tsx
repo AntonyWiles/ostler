@@ -1,6 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { AILibraryGoalProposal, LibraryItem, PlanningGoal } from '@shared/nexus-api'
-import { ModalBackdrop } from '../../../components/ModalBackdrop'
+import {
+  Badge,
+  Button,
+  Dialog,
+  InlineAlert,
+  SegmentedControl,
+  Select,
+  TextArea,
+  TextField
+} from '../../../ui'
+import { Sparkles } from '../../../ui/icons'
+import { AiWarnings } from '../../../components/AiByline'
+import '../../planning/planning-dialogs.css'
 
 interface LibraryPlanWorkModalProps {
   projectId: string
@@ -102,121 +114,107 @@ export function LibraryPlanWorkModal({
     !busy &&
     (mode === 'existing' ? Boolean(existingId) : Boolean(title.trim()))
 
+  const formId = useId()
+
   return (
-    <ModalBackdrop className="nexus-library-modal-backdrop" onClose={onClose} canDismiss={!busy}>
+    <Dialog
+      open
+      onClose={onClose}
+      canDismiss={!busy}
+      title="Plan work from these"
+      description="Nexus AI proposes a goal from these items. Nothing is created until you confirm."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={saving}
+            disabled={!canConfirm}
+          >
+            {saving ? 'Creating goal…' : mode === 'new' ? 'Create goal and plan' : 'Plan this goal'}
+          </Button>
+        </>
+      }
+    >
       <form
-        className="nexus-library-modal nexus-library-plan-modal nexus-project-detail-card"
-        role="dialog"
-        aria-label="Plan work from these"
+        id={formId}
+        className="dialog-form"
         onSubmit={(event) => {
           event.preventDefault()
           void confirm()
         }}
       >
-        <div className="nexus-project-task-kicker">Plan work from these</div>
-        <ul className="nexus-library-links">
+        <ul className="dialog-list">
           {items.map((item) => (
             <li key={item.id}>
-              {item.title}
-              {item.aiAccess === 'human-only' && (
-                <span className="badge badge-warning">not read by AI</span>
-              )}
+              {item.title}{' '}
+              {item.aiAccess === 'human-only' && <Badge tone="warning">not read by AI</Badge>}
             </li>
           ))}
         </ul>
         {skipped > 0 && (
-          <p className="nexus-library-muted">
+          <p className="dialog-muted">
             {skipped} human-only or archived item{skipped === 1 ? ' is' : 's are'} never sent to
             Nexus AI and will be left out.
           </p>
         )}
 
-        <div className="nexus-library-segmented" role="radiogroup" aria-label="Goal">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={mode === 'new'}
-            className={mode === 'new' ? 'active' : ''}
-            onClick={() => setMode('new')}
-          >
-            Proposed goal
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={mode === 'existing'}
-            className={mode === 'existing' ? 'active' : ''}
-            onClick={() => setMode('existing')}
-            disabled={goals.length === 0}
-          >
-            Existing goal
-          </button>
-        </div>
+        <SegmentedControl
+          label="Goal"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'new', label: 'Proposed goal' },
+            { value: 'existing', label: 'Existing goal', disabled: goals.length === 0 }
+          ]}
+        />
 
         {mode === 'new' ? (
           <>
-            <label className="nexus-library-field">
-              <span className="nexus-library-field-label">Title</span>
-              <input
-                type="text"
-                value={title}
-                maxLength={200}
-                disabled={proposing}
-                placeholder={proposing ? 'Nexus AI is proposing a goal…' : 'Goal title'}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            </label>
-            <label className="nexus-library-field">
-              <span className="nexus-library-field-label">Outcome</span>
-              <textarea
-                rows={3}
-                value={outcome}
-                disabled={proposing}
-                onChange={(event) => setOutcome(event.target.value)}
-              />
-            </label>
-            {proposal?.warnings.map((warning, index) => (
-              <p key={index} className="nexus-library-muted">
-                {warning}
-              </p>
-            ))}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm btn-ai"
-              onClick={() => void propose()}
-              disabled={busy || readable.length === 0}
-            >
-              {proposing ? 'Proposing…' : 'Propose again'}
-            </button>
+            <TextField
+              label="Title"
+              value={title}
+              maxLength={200}
+              disabled={proposing}
+              placeholder={proposing ? 'Nexus AI is proposing a goal…' : 'Goal title'}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <TextArea
+              label="Outcome"
+              rows={3}
+              value={outcome}
+              disabled={proposing}
+              onChange={(event) => setOutcome(event.target.value)}
+            />
+            {proposal && <AiWarnings warnings={proposal.warnings} />}
+            <div>
+              <Button
+                variant="ai"
+                size="sm"
+                icon={Sparkles}
+                loading={proposing}
+                onClick={() => void propose()}
+                disabled={busy || readable.length === 0}
+              >
+                {proposing ? 'Proposing…' : 'Propose again'}
+              </Button>
+            </div>
           </>
         ) : (
-          <label className="nexus-library-field">
-            <span className="nexus-library-field-label">Goal</span>
-            <select value={existingId} onChange={(event) => setExistingId(event.target.value)}>
-              {goals.map((goal) => (
-                <option key={goal.id} value={goal.id}>
-                  {goal.title}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Goal"
+            value={existingId}
+            onChange={(event) => setExistingId(event.target.value)}
+            options={goals.map((goal) => ({ value: goal.id, label: goal.title }))}
+          />
         )}
 
-        {error && <div className="nexus-library-error">{error}</div>}
-        <div className="nexus-library-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!canConfirm}>
-            {saving ? 'Creating goal…' : mode === 'new' ? 'Create goal and plan' : 'Plan this goal'}
-          </button>
-        </div>
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       </form>
-    </ModalBackdrop>
+    </Dialog>
   )
 }

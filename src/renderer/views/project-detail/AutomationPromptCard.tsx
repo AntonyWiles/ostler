@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RendererProject } from '@shared/nexus-api'
 import { isHarnessPort } from '@shared/harness-url'
+import { Button, Card, InlineAlert, Section, TextArea } from '../../ui'
+import { Copy } from '../../ui/icons'
+import '../planning/planning-dialogs.css'
 
 export function AutomationPromptCard({ project }: { project: RendererProject }) {
   const [automationPort, setAutomationPort] = useState<number | null>(null)
@@ -17,83 +20,90 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
 
   const canGenerate = project.hasAutomationToken && isHarnessPort(automationPort) && task.trim()
 
+  const markCopied = () => {
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
   return (
-    <div className="nexus-project-detail-card">
-      <div className="nexus-knowledge-toolbar">
-        <h2>Agent task prompt</h2>
-      </div>
-      {!project.hasAutomationToken ? (
-        <p className="nexus-project-detail-empty">
-          Generate an automation token for this project first, in Settings › Agents under Automation
-          API.
-        </p>
-      ) : (
-        <>
-          <p className="nexus-project-detail-harness-help">
-            Describe what you want an external AI to do, then generate a ready-to-paste prompt that
-            includes the connection details and API instructions it needs.
+    <Card as="section">
+      <Section
+        title="Agent task prompt"
+        headingLevel={2}
+        description={
+          project.hasAutomationToken
+            ? 'Describe what you want an external AI to do, then generate a ready-to-paste prompt that includes the connection details and API instructions it needs.'
+            : undefined
+        }
+      >
+        {!project.hasAutomationToken ? (
+          <p className="dialog-muted">
+            Generate an automation token for this project first, in Settings › Agents under
+            Automation API.
           </p>
-          <textarea
-            style={{ width: '100%' }}
-            rows={3}
-            placeholder="e.g. Create a new task that checks the weather"
-            value={task}
-            onChange={(e) => {
-              setTask(e.target.value)
-              setGeneratedPrompt('')
-            }}
-          />
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={!canGenerate}
-            onClick={async () => {
-              if (!isHarnessPort(automationPort)) {
-                setError('Automation API port is unavailable')
-                return
-              }
-              setError(null)
-              // Main builds the prompt (it holds the token) and copies it.
-              const r = await window.nexusAPI.copyAutomationTaskPrompt(project.id, task)
-              if (!r.ok) {
-                setError(r.error)
-                return
-              }
-              setGeneratedPrompt(r.value)
-              setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
-            }}
-          >
-            Generate and copy
-          </button>
-          {error && <p className="nexus-project-tasks-error">{error}</p>}
-          {generatedPrompt && (
-            <>
-              <textarea
-                style={{ width: '100%' }}
-                rows={12}
-                readOnly
-                aria-label="Prompt preview, token hidden"
-                value={generatedPrompt}
-              />
-              <button
-                type="button"
-                className="btn btn-secondary"
+        ) : (
+          <div className="dialog-form">
+            <TextArea
+              label="What should the AI do?"
+              rows={3}
+              placeholder="e.g. Create a new task that checks the weather"
+              value={task}
+              onChange={(e) => {
+                setTask(e.target.value)
+                setGeneratedPrompt('')
+              }}
+            />
+            <div>
+              <Button
+                variant="secondary"
+                icon={Copy}
+                disabled={!canGenerate}
                 onClick={async () => {
-                  const r = await window.nexusAPI.copyAutomationTaskPrompt(project.id, task)
-                  if (!r.ok) setError(r.error)
-                  else {
-                    setCopied(true)
-                    setTimeout(() => setCopied(false), 2000)
+                  if (!isHarnessPort(automationPort)) {
+                    setError('Automation API port is unavailable')
+                    return
                   }
+                  setError(null)
+                  // Main builds the prompt (it holds the token) and copies it.
+                  const r = await window.nexusAPI.copyAutomationTaskPrompt(project.id, task)
+                  if (!r.ok) {
+                    setError(r.error)
+                    return
+                  }
+                  setGeneratedPrompt(r.value)
+                  markCopied()
                 }}
               >
-                {copied ? 'Copied' : 'Copy prompt'}
-              </button>
-            </>
-          )}
-        </>
-      )}
-    </div>
+                Generate and copy
+              </Button>
+            </div>
+            {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+            {generatedPrompt && (
+              <>
+                <TextArea
+                  label="Prompt preview, token hidden"
+                  rows={12}
+                  readOnly
+                  value={generatedPrompt}
+                />
+                <div>
+                  <Button
+                    variant="secondary"
+                    icon={Copy}
+                    onClick={async () => {
+                      const r = await window.nexusAPI.copyAutomationTaskPrompt(project.id, task)
+                      if (!r.ok) setError(r.error)
+                      else markCopied()
+                    }}
+                  >
+                    {copied ? 'Copied' : 'Copy prompt'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Section>
+    </Card>
   )
 }

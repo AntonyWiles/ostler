@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { GitGraphCommit } from '@shared/nexus-api'
+import { Badge, InlineAlert, Skeleton } from '../../ui'
+import './BranchGraphView.css'
 
 interface BranchGraphViewProps {
   projectId: string
@@ -21,8 +23,8 @@ interface LaidOutEdge {
 const ROW_HEIGHT = 34
 const COL_WIDTH = 22
 const MARGIN = 16
-const LANE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
-const SESSION_COLOR = '#a855f7'
+/** Lanes take the six chart colours in turn (tokens.css), so both themes fit. */
+const LANE_COUNT = 6
 
 /**
  * Assigns each commit a (row, column) lane position from Git's own commit
@@ -85,8 +87,8 @@ function buildEdges(nodes: LaidOutNode[]): LaidOutEdge[] {
   return edges
 }
 
-function laneColor(col: number): string {
-  return LANE_COLORS[col % LANE_COLORS.length]
+function laneClass(col: number): string {
+  return `branch-graph__lane-${(col % LANE_COUNT) + 1}`
 }
 
 export function BranchGraphView({ projectId }: BranchGraphViewProps) {
@@ -122,16 +124,16 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
     return [MARGIN + col * COL_WIDTH, MARGIN + row * ROW_HEIGHT]
   }
 
-  if (loading) return <p className="nexus-project-detail-empty">Loading branch graph…</p>
-  if (error) return <p className="nexus-project-detail-empty">{error}</p>
+  if (loading) return <Skeleton lines={4} />
+  if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
   if (!commits || commits.length === 0) {
-    return <p className="nexus-project-detail-empty">No commits to graph.</p>
+    return <p className="branch-graph__empty">No commits to graph.</p>
   }
 
   return (
-    <div className="nexus-branch-graph">
+    <div className="branch-graph">
       <svg
-        className="nexus-branch-graph-svg"
+        className="branch-graph__svg"
         width={width}
         height={height}
         role="img"
@@ -147,9 +149,7 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke={laneColor(edge.x1)}
-              strokeWidth={2}
-              opacity={0.7}
+              className={`branch-graph__edge ${laneClass(edge.x1)}`}
             />
           )
         })}
@@ -162,9 +162,11 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
               cx={x}
               cy={y}
               r={5}
-              fill={isSession ? SESSION_COLOR : laneColor(col)}
-              stroke={isSession ? SESSION_COLOR : 'none'}
-              strokeWidth={isSession ? 2 : 0}
+              className={
+                isSession
+                  ? 'branch-graph__node branch-graph__node--session'
+                  : `branch-graph__node ${laneClass(col)}`
+              }
             >
               <title>
                 {commit.abbreviatedHash} {commit.message}
@@ -174,27 +176,24 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
         })}
       </svg>
 
-      <ul className="nexus-branch-graph-list">
+      <ul className="branch-graph__list">
         {nodes.map(({ commit }) => (
           <li key={commit.hash} style={{ height: ROW_HEIGHT }}>
-            <span className="nexus-project-detail-commit-hash">{commit.abbreviatedHash}</span>
+            <span className="branch-graph__hash">{commit.abbreviatedHash}</span>
             {commit.refs.length > 0 && (
-              <span className="nexus-branch-graph-refs">
+              <span className="branch-graph__refs">
                 {commit.refs.map((ref) => (
-                  <span
+                  <Badge
                     key={ref.name}
-                    className={
-                      'nexus-branch-graph-ref' +
-                      (ref.isSessionBranch ? ' nexus-branch-graph-ref-session' : '') +
-                      (ref.isHead ? ' nexus-branch-graph-ref-head' : '')
-                    }
+                    tone={ref.isSessionBranch ? 'accent' : 'neutral'}
+                    className={ref.isHead ? 'branch-graph__ref--head' : undefined}
                   >
                     {ref.name}
-                  </span>
+                  </Badge>
                 ))}
               </span>
             )}
-            <span className="nexus-project-detail-commit-msg" title={commit.message}>
+            <span className="branch-graph__message" title={commit.message}>
               {commit.message}
             </span>
           </li>

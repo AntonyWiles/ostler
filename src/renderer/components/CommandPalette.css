@@ -1,103 +1,117 @@
-.nexus-palette-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-dialog);
-  display: flex;
-  justify-content: center;
+/* Ctrl+K: a Dialog with a search field and a grouped list. Tokens only. */
+
+.palette.ui-dialog {
   /* Near the top rather than centred: the list grows downward, so a centred
      panel would jump as results change. */
-  padding-top: 12vh;
-  background: rgb(0 0 0 / 45%);
+  align-self: flex-start;
+  width: min(40rem, 90vw);
+  max-height: 70vh;
+  margin-top: 12vh;
 }
 
-.nexus-palette {
+.palette .ui-dialog__body {
   display: flex;
   flex-direction: column;
-  width: min(620px, 90vw);
-  max-height: 60vh;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  gap: var(--space-200);
+  min-height: 0;
 }
 
-.nexus-palette-input {
-  padding: var(--space-4) var(--space-6);
-  color: var(--color-text);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-lg);
-  outline: none;
-}
-
-.nexus-palette-results {
-  /* min-height:0 is what actually lets this scroll: a flex item defaults to
-     min-height:auto and refuses to shrink below its content, which would push
-     the footer out of the panel once the list is long. */
+.palette__results {
+  /* min-height: 0 is what lets this scroll inside the dialog body. */
   flex: 1 1 auto;
   min-height: 0;
+  max-height: 50vh;
   margin: 0;
-  padding: var(--space-1) 0;
+  padding: 0;
   overflow-y: auto;
   list-style: none;
 }
 
-.nexus-palette-group {
-  padding: var(--space-2) var(--space-4) var(--space-1);
+.palette__group {
+  padding: var(--space-200) var(--space-200) var(--space-100);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
 }
 
-.nexus-palette-item {
+.palette__item {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-1) var(--space-4);
+  align-items: center;
+  gap: var(--space-200);
+  min-height: var(--row-height);
+  padding: 0 var(--space-200);
+  border-radius: var(--radius-control);
   cursor: pointer;
-  font-size: var(--font-lg);
+  font-size: var(--text-body);
 }
 
-.nexus-palette-item.is-active {
-  background: var(--color-accent-bg);
+.palette__item[aria-selected='true'] {
+  background: var(--color-surface-selected);
 }
 
-.nexus-palette-label {
+.palette__icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.palette__item[aria-selected='true'] .palette__icon {
+  color: var(--color-link);
+}
+
+.palette__label {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-palette-hint {
-  flex: 0 1 auto;
-  overflow: hidden;
+.palette__label mark {
+  border-radius: var(--radius-control);
+  background: var(--color-warning-subtle);
+  color: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+.palette__hint {
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
   color: var(--color-text-muted);
-  font-size: var(--font-sm);
+  font-size: var(--text-caption);
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
   /* Truncate the hint before the label: the name is what identifies the row. */
   direction: rtl;
-  text-align: right;
 }
 
-.nexus-palette-empty {
-  padding: var(--space-4);
+.palette__kbd {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.palette__hint + .palette__kbd {
+  margin-left: 0;
+}
+
+.palette__empty {
+  padding: var(--space-400);
   color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
   text-align: center;
-  font-size: var(--font-md);
 }
 
-.nexus-palette-footer {
+.palette__keys {
   display: flex;
-  gap: var(--space-6);
-  padding: var(--space-1) var(--space-4);
-  border-top: 1px solid var(--color-border);
+  gap: var(--space-400);
+  margin-right: auto;
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--text-caption);
+}
+
+.palette__keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
 }

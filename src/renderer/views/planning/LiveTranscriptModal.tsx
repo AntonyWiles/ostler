@@ -1,7 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FC } from 'react'
 import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  InlineAlert,
+  SegmentedControl,
+  Select,
+  Skeleton
+} from '../../ui'
+import { ChevronRight, Icon, RefreshCw } from '../../ui/icons'
+import { transcriptEntryKind, TRANSCRIPT_KIND_LABEL } from './transcript-entry'
+import './LiveTranscriptModal.css'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 
 export interface LiveTranscriptModalProps {
@@ -18,7 +30,7 @@ export interface LiveTranscriptModalProps {
   onSelectSession?: (sessionId: string) => void
 }
 
-export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
+export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
   projectId,
   session,
   onClose,
@@ -99,371 +111,180 @@ export const LiveTranscriptModal: React.FC<LiveTranscriptModalProps> = ({
   const runtime = session.embeddedRuntime
 
   return (
-    <ModalBackdrop className="nexus-project-detail-modal-backdrop" onClose={onClose}>
-      <div
-        className="nexus-project-detail-modal"
-        style={{
-          width: 'min(900px, 94vw)',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: 0,
-          overflow: 'hidden'
-        }}
-      >
-        <header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '16px 20px',
-            borderBottom: '1px solid var(--border-color, #333)',
-            background: 'var(--bg-secondary, #252526)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h2 id="live-transcript-title" style={{ margin: 0, fontSize: '1.1rem' }}>
-              {isEmbedded ? 'Live agent transcript' : 'Agent transcript'}
-            </h2>
-            <ProvenanceBadge
-              provenance={session.provenance ?? 'external'}
-              embeddedRuntime={runtime}
-            />
-            {session.status !== 'done' && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '0.75rem',
-                  color: '#10b981',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  fontWeight: 600
-                }}
-              >
-                <span className="status-dot status-dot-active" />
-                Live
-              </span>
-            )}
-            {sessions && sessions.length > 1 && onSelectSession ? (
-              <select
-                aria-label="Agent run"
-                value={session.id}
-                onChange={(event) => onSelectSession(event.target.value)}
-                style={{ fontSize: '0.78rem', maxWidth: '260px' }}
-              >
-                {sessions.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.title}
-                    {candidate.blocked ? ' (waiting on you)' : ''}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #a0a0a0)' }}>
-                {session.title}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            onClick={onClose}
-            aria-label="Close transcript modal"
-            style={{ fontSize: '1.2rem', lineHeight: 1, padding: '4px 8px' }}
-          >
-            ×
-          </button>
-        </header>
+    <Dialog
+      open
+      size="lg"
+      onClose={onClose}
+      className="transcript"
+      title={isEmbedded ? 'Live agent transcript' : 'Agent transcript'}
+      description={
+        <span className="transcript__heading">
+          <ProvenanceBadge
+            provenance={session.provenance ?? 'external'}
+            embeddedRuntime={runtime}
+          />
+          {session.status !== 'done' && <Badge tone="success">Live</Badge>}
+          {!(sessions && sessions.length > 1 && onSelectSession) && <span>{session.title}</span>}
+        </span>
+      }
+      footer={
+        <>
+          <span className="transcript__count">
+            Showing {filteredEntries.length} of {entries.length} entries
+          </span>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </>
+      }
+    >
+      <div className="transcript__body">
+        {sessions && sessions.length > 1 && onSelectSession && (
+          <Select
+            label="Agent run"
+            size="sm"
+            value={session.id}
+            onChange={(event) => onSelectSession(event.target.value)}
+            options={sessions.map((candidate) => ({
+              value: candidate.id,
+              label: `${candidate.title}${candidate.blocked ? ' (waiting on you)' : ''}`
+            }))}
+          />
+        )}
 
         {runtime && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px',
-              padding: '8px 20px',
-              background: 'rgba(15, 23, 42, 0.45)',
-              borderBottom: '1px solid var(--border-color, #333)',
-              fontSize: '0.78rem',
-              color: 'var(--text-secondary, #a0a0a0)',
-              flexWrap: 'wrap'
-            }}
-          >
-            <span>
-              Port: <strong>{runtime.processPort}</strong>
-            </span>
-            <span>
-              Tool Calls: <strong>{runtime.toolCallCount ?? 0}</strong>
-            </span>
+          <dl className="transcript__stats">
+            <div>
+              <dt>Port</dt>
+              <dd>{runtime.processPort}</dd>
+            </div>
+            <div>
+              <dt>Tool calls</dt>
+              <dd>{runtime.toolCallCount ?? 0}</dd>
+            </div>
             {runtime.maxToolCallsPerMinute && (
-              <span>
-                Rate:{' '}
-                <strong>
+              <div>
+                <dt>Rate</dt>
+                <dd>
                   {runtime.toolCallsInLastMinute ?? 0} / {runtime.maxToolCallsPerMinute} per minute
-                </strong>
-              </span>
+                </dd>
+              </div>
             )}
-            <span>
-              Turns: <strong>{runtime.turnCount ?? 0}</strong>
-            </span>
+            <div>
+              <dt>Turns</dt>
+              <dd>{runtime.turnCount ?? 0}</dd>
+            </div>
             {runtime.usage?.totalTokens && (
-              <span>
-                Tokens: <strong>{runtime.usage.totalTokens.toLocaleString()}</strong>
-              </span>
+              <div>
+                <dt>Tokens</dt>
+                <dd>{runtime.usage.totalTokens.toLocaleString()}</dd>
+              </div>
             )}
-            {runtime.stoppedForReview && (
-              <span style={{ color: '#f59e0b', fontWeight: 600 }}>Stopped for review</span>
-            )}
-          </div>
+            {runtime.stoppedForReview && <Badge tone="warning">Stopped for review</Badge>}
+          </dl>
         )}
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 20px',
-            borderBottom: '1px solid var(--border-color, #333)',
-            background: 'var(--bg-secondary, #1f2937)',
-            fontSize: '0.8rem',
-            gap: '10px',
-            flexWrap: 'wrap'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>Filter:</span>
-            {(['all', 'user', 'assistant', 'tool', 'system'] as const).map((role) => (
-              <button
-                key={role}
-                type="button"
-                className={filterRole === role ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
-                style={{ fontSize: '0.72rem', padding: '2px 8px', textTransform: 'capitalize' }}
-                onClick={() => setFilterRole(role)}
-              >
-                {role}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                cursor: 'pointer',
-                fontSize: '0.75rem'
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={autoScroll}
-                onChange={(e) => (e.target.checked ? followFeed() : setAutoScroll(false))}
-              />
-              Auto-scroll
-            </label>
-            {session.status !== 'done' && (
-              <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                  fontSize: '0.75rem'
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={liveStreaming}
-                  onChange={(e) => setLiveStreaming(e.target.checked)}
-                />
-                Live stream
-              </label>
-            )}
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              style={{ fontSize: '0.75rem' }}
-              onClick={() => void fetchTranscript()}
-              title="Refresh transcript"
-            >
-              Refresh
-            </button>
-          </div>
+        <div className="transcript__toolbar">
+          <SegmentedControl
+            label="Show"
+            size="sm"
+            value={filterRole}
+            onChange={setFilterRole}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'user', label: 'User' },
+              { value: 'assistant', label: 'Assistant' },
+              { value: 'tool', label: 'Tool' },
+              { value: 'system', label: 'System' }
+            ]}
+          />
+          <span className="transcript__spacer" />
+          <Checkbox
+            label="Auto-scroll"
+            checked={autoScroll}
+            onChange={(e) => (e.target.checked ? followFeed() : setAutoScroll(false))}
+          />
+          {session.status !== 'done' && (
+            <Checkbox
+              label="Live stream"
+              checked={liveStreaming}
+              onChange={(e) => setLiveStreaming(e.target.checked)}
+            />
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={RefreshCw}
+            title="Refresh transcript"
+            onClick={() => void fetchTranscript()}
+          >
+            Refresh
+          </Button>
         </div>
 
-        {error && (
-          <div
-            style={{
-              padding: '8px 20px',
-              color: '#f87171',
-              background: 'rgba(239, 68, 68, 0.15)',
-              fontSize: '0.8rem'
-            }}
-          >
-            {error}
-          </div>
-        )}
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         <div
           ref={feedRef}
           onScroll={onFeedScroll}
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '16px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            minHeight: '280px',
-            maxHeight: '520px',
-            background: 'var(--bg-primary, #18181b)'
-          }}
+          className="transcript__feed"
+          role="log"
+          aria-label="Transcript"
         >
           {loading && entries.length === 0 ? (
-            <p
-              className="nexus-project-detail-empty"
-              style={{ textAlign: 'center', margin: 'auto' }}
-            >
-              Loading transcript…
-            </p>
+            <Skeleton lines={4} />
           ) : filteredEntries.length === 0 ? (
-            <p
-              className="nexus-project-detail-empty"
-              style={{ textAlign: 'center', margin: 'auto' }}
-            >
-              No transcript activity recorded yet.
-            </p>
+            <p className="transcript__empty">No transcript activity recorded yet.</p>
           ) : (
-            filteredEntries.map((entry, index) => {
-              const isTool = entry.role === 'tool'
-              const isUser = entry.role === 'user'
-              const isAssistant = entry.role === 'assistant'
-              const isQuestion =
-                entry.content.startsWith('[Question to human]') ||
-                entry.content.startsWith('[Agent Question]')
-              const isAnswer =
-                entry.content.startsWith('[Human Answer]') ||
-                entry.content.startsWith('[User answer]')
-              const isBlocked =
-                entry.content.startsWith('[Defense-in-depth blocked]') ||
-                entry.content.startsWith('[Security Violation]')
-
-              let roleBg = 'rgba(100, 116, 139, 0.2)'
-              let roleColor = '#cbd5e1'
-              let roleLabel: string = entry.role
-
-              if (isTool) {
-                roleBg = 'rgba(34, 197, 94, 0.16)'
-                roleColor = '#86efac'
-                // A call and what it returned are recorded separately, so the
-                // feed reads as command then output rather than two Tool rows.
-                roleLabel = entry.content.split('\n')[0].endsWith(' →')
-                  ? 'Tool result'
-                  : 'Tool call'
-              } else if (isUser) {
-                roleBg = isAnswer ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)'
-                roleColor = isAnswer ? '#fde68a' : '#93c5fd'
-                roleLabel = isAnswer ? 'Answer' : 'Task / User'
-              } else if (isAssistant) {
-                roleBg = isQuestion ? 'rgba(234, 179, 8, 0.2)' : 'rgba(168, 85, 247, 0.2)'
-                roleColor = isQuestion ? '#fef08a' : '#c084fc'
-                roleLabel = isQuestion ? 'Agent question' : 'Assistant'
-              } else if (isBlocked) {
-                roleBg = 'rgba(239, 68, 68, 0.2)'
-                roleColor = '#fca5a5'
-                roleLabel = 'Security alert'
-              }
-
-              return (
-                <div
-                  key={`${entry.timestamp}-${index}`}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    padding: '10px 12px',
-                    borderRadius: '6px',
-                    background: isBlocked
-                      ? 'rgba(239, 68, 68, 0.08)'
-                      : isQuestion
-                        ? 'rgba(234, 179, 8, 0.08)'
-                        : 'rgba(255, 255, 255, 0.03)',
-                    border: `1px solid ${
-                      isBlocked
-                        ? 'rgba(239, 68, 68, 0.3)'
-                        : isQuestion
-                          ? 'rgba(234, 179, 8, 0.3)'
-                          : 'rgba(255, 255, 255, 0.06)'
-                    }`
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      fontSize: '0.72rem'
-                    }}
-                  >
-                    <span
-                      style={{
-                        background: roleBg,
-                        color: roleColor,
-                        padding: '1px 6px',
-                        borderRadius: '4px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em'
-                      }}
-                    >
-                      {roleLabel}
-                    </span>
-                    <span style={{ color: 'var(--text-secondary, #71717a)' }}>
-                      {new Date(entry.timestamp).toLocaleTimeString()}
-                    </span>
-                  </div>
-
-                  <pre
-                    style={{
-                      margin: 0,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      fontSize: '0.82rem',
-                      fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-                      color: isBlocked ? '#fca5a5' : isTool ? '#86efac' : '#e4e4e7',
-                      lineHeight: 1.45
-                    }}
-                  >
-                    {entry.content}
-                  </pre>
-                </div>
-              )
-            })
+            filteredEntries.map((entry, index) => (
+              <TranscriptEntry key={`${entry.timestamp}-${index}`} entry={entry} />
+            ))
           )}
         </div>
-
-        <footer
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '12px 20px',
-            borderTop: '1px solid var(--border-color, #333)',
-            background: 'var(--bg-secondary, #252526)'
-          }}
-        >
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #a0a0a0)' }}>
-            Showing {filteredEntries.length} of {entries.length} entries
-          </span>
-          <button type="button" className="btn-secondary btn-sm" onClick={onClose}>
-            Close
-          </button>
-        </footer>
       </div>
-    </ModalBackdrop>
+    </Dialog>
+  )
+}
+
+/**
+ * One message as a bubble. A tool call or its result is collapsed to its first
+ * line: the feed reads as conversation, with the commands one click away.
+ */
+const NEWLINE = '\n'
+
+function TranscriptEntry({ entry }: { entry: SessionTranscriptEntry }) {
+  const kind = transcriptEntryKind(entry)
+  const time = new Date(entry.timestamp).toLocaleTimeString()
+  if (kind === 'tool-call' || kind === 'tool-result') {
+    const [firstLine, ...rest] = entry.content.split(NEWLINE)
+    const body = (
+      <>
+        <span className="transcript__label">{TRANSCRIPT_KIND_LABEL[kind]}</span>
+        <code className="transcript__tool-line">{firstLine}</code>
+        <time className="transcript__time">{time}</time>
+      </>
+    )
+    return rest.length === 0 ? (
+      <div className="transcript__entry" data-kind={kind}>
+        <div className="transcript__tool-summary">{body}</div>
+      </div>
+    ) : (
+      <details className="transcript__entry" data-kind={kind}>
+        <summary className="transcript__tool-summary">
+          <Icon icon={ChevronRight} className="transcript__chevron" />
+          {body}
+        </summary>
+        <pre className="transcript__text">{rest.join(NEWLINE)}</pre>
+      </details>
+    )
+  }
+  return (
+    <div className="transcript__entry" data-kind={kind}>
+      <div className="transcript__meta">
+        <span className="transcript__label">{TRANSCRIPT_KIND_LABEL[kind]}</span>
+        <time className="transcript__time">{time}</time>
+      </div>
+      <pre className="transcript__text">{entry.content}</pre>
+    </div>
   )
 }

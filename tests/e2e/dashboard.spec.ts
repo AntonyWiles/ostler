@@ -675,7 +675,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .fill('Find the failing check and report the evidence.')
   await executionQueue.getByLabel('Agent run priority').selectOption('critical')
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
-  await expect(executionQueue.getByText('Investigate deployment alert')).toBeVisible()
+  await expect(
+    executionQueue.getByText('Investigate deployment alert', { exact: true })
+  ).toBeVisible()
   await expect(
     executionQueue
       .getByRole('list', { name: 'Agent run list' })
@@ -707,7 +709,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .poll(() => executionList.locator('h4').allTextContents())
     .toEqual(['E2E managed task', 'Investigate deployment alert', 'Write release notes'])
 
-  await managedExecution.getByRole('button', { name: 'Cancel task' }).click()
+  // Cancelling is in the row's More menu, beside the main action.
+  await managedExecution.getByRole('button', { name: 'More actions for E2E managed task' }).click()
+  await window.getByRole('menuitem', { name: 'Cancel task' }).click()
   const cancelConfirm = window.getByRole('alertdialog', { name: 'Cancel "E2E managed task"?' })
   await expect(
     cancelConfirm.getByText(/The task goes back to Ready, so you can queue it again later/)
@@ -1109,7 +1113,7 @@ test('opens a working agent transcript straight from the planning board', async 
   await card.getByRole('button', { name: 'More actions for Rework the export pipeline' }).click()
   await window.getByRole('menuitem', { name: 'Watch agent run' }).click()
 
-  const transcript = window.locator('.nexus-project-detail-modal', { hasText: 'Transcript' })
+  const transcript = window.getByRole('dialog', { name: /transcript/i })
   await expect(transcript).toBeVisible()
   await expect(transcript.getByText('Export pipeline agent')).toBeVisible()
 })

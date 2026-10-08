@@ -1,4 +1,5 @@
 import type { LibraryAiAccess, LibraryItem, LibraryItemKind } from '@shared/nexus-api'
+import type { BadgeTone } from '../../../ui'
 
 /** Left-rail sections. 'image' is shown to people as References. */
 export type LibrarySection = 'all' | LibraryItemKind
@@ -34,10 +35,10 @@ export const ACCESS_LABEL: Record<LibraryAiAccess, string> = {
   'human-only': 'Human only'
 }
 
-export const ACCESS_BADGE: Record<LibraryAiAccess, string> = {
-  always: 'badge badge-info',
-  'when-selected': 'badge',
-  'human-only': 'badge badge-warning'
+export const ACCESS_TONE: Record<LibraryAiAccess, BadgeTone> = {
+  always: 'info',
+  'when-selected': 'neutral',
+  'human-only': 'warning'
 }
 
 /** Briefs, guides and notes are written in Nexus; everything else is captured. */

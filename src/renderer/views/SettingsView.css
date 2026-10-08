@@ -333,9 +333,6 @@
 }
 
 /* Old form rows still used by panels outside Settings until P4 restyles them. */
-.nexus-settings-form-group {
-  margin-bottom: var(--space-400);
-}
 
 @media (max-width: 1100px) {
   .nexus-settings-nav {

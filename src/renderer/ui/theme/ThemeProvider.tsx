@@ -1,3 +1,4 @@
+import { MONACO_THEME_NAME, type NexusMonacoTheme } from '../../lib/monaco-theme-data'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import {
   normalizeAppearance,
@@ -125,7 +126,10 @@ export function useAppearance(): Appearance {
   }
 }
 
-/** Monaco's built-in theme for the current appearance. */
-export function useMonacoTheme(): 'vs' | 'vs-dark' {
-  return useAppearance().resolvedTheme === 'dark' ? 'vs-dark' : 'vs'
+/**
+ * The Monaco theme for the current appearance: generated from the tokens
+ * (lib/monaco-themes.ts), defined in each editor's `beforeMount`.
+ */
+export function useMonacoTheme(): NexusMonacoTheme {
+  return MONACO_THEME_NAME[useAppearance().resolvedTheme === 'dark' ? 'dark' : 'light']
 }

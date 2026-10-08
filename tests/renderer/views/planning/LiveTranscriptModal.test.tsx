@@ -111,8 +111,7 @@ describe('LiveTranscriptModal', () => {
       expect(screen.getByText('Executed tool: read_file')).toBeInTheDocument()
     })
 
-    // Click 'tool' filter button
-    fireEvent.click(screen.getByRole('button', { name: /^tool$/i }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tool' }))
 
     expect(screen.getByText('Executed tool: read_file')).toBeInTheDocument()
     expect(
@@ -120,7 +119,7 @@ describe('LiveTranscriptModal', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('calls onClose when close button or backdrop is clicked', async () => {
+  it('calls onClose from the Close button', async () => {
     const onClose = vi.fn()
     render(<LiveTranscriptModal projectId="proj-1" session={mockSession} onClose={onClose} />)
 
@@ -128,7 +127,29 @@ describe('LiveTranscriptModal', () => {
       expect(screen.getByText('Live agent transcript')).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByLabelText('Close transcript modal'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads as bubbles with each tool call collapsed to its first line', async () => {
+    installNexusApi({
+      getHarnessSessionTranscript: vi.fn().mockResolvedValue({
+        ok: true,
+        value: [
+          {
+            role: 'tool',
+            content: 'bash: npm test\n12 passed\n0 failed',
+            timestamp: '2026-08-27T10:00:05.000Z'
+          }
+        ]
+      })
+    })
+    render(<LiveTranscriptModal projectId="proj-1" session={mockSession} onClose={vi.fn()} />)
+
+    const firstLine = await screen.findByText('bash: npm test')
+    const entry = firstLine.closest('details')
+    expect(entry).not.toBeNull()
+    expect(entry!.open).toBe(false)
+    expect(screen.getByText('Tool call')).toBeInTheDocument()
   })
 })

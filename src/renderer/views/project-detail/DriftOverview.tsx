@@ -3,6 +3,9 @@ import type {
   ProjectDriftNode,
   ProjectDriftOverview as ProjectDriftOverviewState
 } from '@shared/nexus-api'
+import { Badge, Button, Card, EmptyState, InlineAlert, Section, type BadgeTone } from '../../ui'
+import { GitBranch, RefreshCw } from '../../ui/icons'
+import './DriftOverview.css'
 
 interface DriftOverviewProps {
   projectId: string
@@ -19,6 +22,13 @@ const KIND_SUFFIX: Record<ProjectDriftNode['kind'], string> = {
   human: '',
   session: '',
   review: ' · review'
+}
+
+const SEVERITY_TONE: Record<string, BadgeTone> = {
+  ok: 'success',
+  warning: 'warning',
+  critical: 'danger',
+  unavailable: 'neutral'
 }
 
 function scaleWidth(count: number, maxLog: number): number {
@@ -60,157 +70,158 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
   const maxLog = Math.max(1, ...nodes.map((n) => Math.log2(Math.max(n.ahead, n.behind) + 1)))
 
   return (
-    <div className="nexus-project-detail-card nexus-drift-overview">
-      <div className="nexus-knowledge-toolbar">
-        <div>
-          <h2>Code drift overview</h2>
-          <p className="nexus-drift-subtitle">
-            Distance from {drift?.defaultBranch ?? 'the default branch'} across your folder, the
-            Nexus copy and every agent workspace for this project.
-          </p>
-        </div>
-        <button
-          className={`btn btn-secondary${loading ? ' busy' : ''}`}
-          disabled={loading}
-          onClick={() => void load()}
-        >
-          {loading ? 'Refreshing…' : 'Refresh'}
-        </button>
-      </div>
+    <Card as="section" className="drift">
+      <Section
+        title="Code drift overview"
+        headingLevel={2}
+        description={`Distance from ${drift?.defaultBranch ?? 'the default branch'} across your folder, the Nexus copy and every agent workspace for this project.`}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={RefreshCw}
+            loading={loading}
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        }
+      >
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
-      {error && <p className="nexus-project-tasks-error">{error}</p>}
+        {!error && !loading && !nodes.length && (
+          <EmptyState icon={GitBranch} headingLevel={3} title="Nothing to compare yet" />
+        )}
 
-      {!error && !loading && !nodes.length && (
-        <p className="nexus-project-detail-empty">Nothing to compare yet.</p>
-      )}
+        {nodes.length > 0 && (
+          <>
+            <div className="drift__legend" aria-hidden="true">
+              <span>
+                <span className="drift__dot" data-tone="success" /> ok
+              </span>
+              <span>
+                <span className="drift__dot" data-tone="warning" /> warning
+              </span>
+              <span>
+                <span className="drift__dot" data-tone="danger" /> critical
+              </span>
+              <span className="drift__axis">behind ← trunk → ahead</span>
+            </div>
 
-      {nodes.length > 0 && (
-        <>
-          <div className="nexus-drift-legend">
-            <span>
-              <span className="nexus-drift-dot ok" /> ok
-            </span>
-            <span>
-              <span className="nexus-drift-dot warning" /> warning
-            </span>
-            <span>
-              <span className="nexus-drift-dot critical" /> critical
-            </span>
-            <span className="nexus-drift-legend-axis">behind ← trunk → ahead</span>
-          </div>
-
-          <div className="nexus-drift-rows">
-            {nodes.map((node) => {
-              const check = conflictChecks[node.id]
-              const showConflictAction = node.kind === 'session' || node.kind === 'review'
-              const isUnavailable = node.relationship === 'unavailable'
-              return (
-                <div key={node.id}>
-                  <div className="nexus-drift-row">
-                    <div className="nexus-drift-row-label">
-                      <div className="nexus-drift-row-title">
-                        {node.label}
-                        {KIND_SUFFIX[node.kind] && (
-                          <span className="nexus-drift-row-kind">{KIND_SUFFIX[node.kind]}</span>
+            <ul className="drift__rows">
+              {nodes.map((node) => {
+                const check = conflictChecks[node.id]
+                const showConflictAction = node.kind === 'session' || node.kind === 'review'
+                const isUnavailable = node.relationship === 'unavailable'
+                const severity = isUnavailable ? 'unavailable' : node.severity
+                const tree = node.workingTree
+                const clean =
+                  tree &&
+                  tree.modified === 0 &&
+                  tree.untracked === 0 &&
+                  tree.staged === 0 &&
+                  tree.conflicted === 0
+                return (
+                  <li key={node.id} className="drift__item">
+                    <div className="drift__row">
+                      <div className="drift__label">
+                        <div className="drift__title">
+                          {node.label}
+                          {KIND_SUFFIX[node.kind] && (
+                            <span className="drift__kind">{KIND_SUFFIX[node.kind]}</span>
+                          )}
+                        </div>
+                        <div className="drift__branch">{node.branch ?? '—'}</div>
+                      </div>
+                      <div
+                        className="drift__bar"
+                        role="img"
+                        aria-label={`${node.behind} behind, ${node.ahead} ahead`}
+                      >
+                        <div className="drift__trunk" />
+                        {node.behind > 0 && (
+                          <div
+                            className="drift__behind"
+                            style={{ width: `${scaleWidth(node.behind, maxLog)}%` }}
+                          >
+                            <span>-{node.behind}</span>
+                          </div>
+                        )}
+                        {node.ahead > 0 && (
+                          <div
+                            className="drift__ahead"
+                            style={{ width: `${scaleWidth(node.ahead, maxLog)}%` }}
+                          >
+                            <span>+{node.ahead}</span>
+                          </div>
                         )}
                       </div>
-                      <div className="nexus-drift-row-branch">{node.branch ?? '—'}</div>
-                    </div>
-                    <div className="nexus-drift-bar">
-                      <div className="nexus-drift-bar-trunk" />
-                      {node.behind > 0 && (
-                        <div
-                          className="nexus-drift-bar-behind"
-                          style={{ width: `${scaleWidth(node.behind, maxLog)}%` }}
-                        >
-                          <span>-{node.behind}</span>
-                        </div>
-                      )}
-                      {node.ahead > 0 && (
-                        <div
-                          className="nexus-drift-bar-ahead"
-                          style={{ width: `${scaleWidth(node.ahead, maxLog)}%` }}
-                        >
-                          <span>+{node.ahead}</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="nexus-drift-chips">
-                      {node.workingTree ? (
-                        <>
-                          {node.workingTree.conflicted > 0 && (
-                            <span className="nexus-drift-chip danger">
-                              C {node.workingTree.conflicted}
-                            </span>
-                          )}
-                          {node.workingTree.modified > 0 && (
-                            <span className="nexus-drift-chip">M {node.workingTree.modified}</span>
-                          )}
-                          {node.workingTree.untracked > 0 && (
-                            <span className="nexus-drift-chip">U {node.workingTree.untracked}</span>
-                          )}
-                          {node.workingTree.staged > 0 && (
-                            <span className="nexus-drift-chip">S {node.workingTree.staged}</span>
-                          )}
-                          {node.workingTree.modified === 0 &&
-                            node.workingTree.untracked === 0 &&
-                            node.workingTree.staged === 0 &&
-                            node.workingTree.conflicted === 0 && (
-                              <span className="nexus-drift-chip">clean</span>
+                      <div className="drift__chips">
+                        {tree ? (
+                          <>
+                            {tree.conflicted > 0 && (
+                              <Badge tone="danger">C {tree.conflicted}</Badge>
                             )}
-                        </>
-                      ) : (
-                        <span className="nexus-drift-chip">—</span>
-                      )}
-                    </div>
-                    <div
-                      className={`nexus-drift-severity ${isUnavailable ? 'unavailable' : node.severity}`}
-                    >
-                      {isUnavailable ? 'unavailable' : node.severity}
-                    </div>
-                  </div>
-
-                  {node.severity === 'critical' && !isUnavailable && (
-                    <div className="nexus-drift-alert">
-                      <span>
-                        {node.relationship === 'diverged'
-                          ? 'Diverged from the default branch — history has split both ways, reconciling will take real work.'
-                          : 'Far behind the default branch — reconciling will take real work.'}
-                      </span>
-                      {showConflictAction && (
-                        <button
-                          className={`btn btn-secondary${check?.loading ? ' busy' : ''}`}
-                          disabled={check?.loading}
-                          onClick={() => void checkConflicts(node.id)}
-                        >
-                          {check?.loading ? 'Checking…' : 'Check conflicts'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {check && !check.loading && (
-                    <div className="nexus-drift-conflict-result">
-                      {check.error && (
-                        <span className="nexus-project-tasks-error">{check.error}</span>
-                      )}
-                      {check.files &&
-                        (check.files.length ? (
-                          <span>
-                            {check.files.length} file{check.files.length === 1 ? '' : 's'} would
-                            conflict: {check.files.join(', ')}
-                          </span>
+                            {tree.modified > 0 && <Badge>M {tree.modified}</Badge>}
+                            {tree.untracked > 0 && <Badge>U {tree.untracked}</Badge>}
+                            {tree.staged > 0 && <Badge>S {tree.staged}</Badge>}
+                            {clean && <Badge>clean</Badge>}
+                          </>
                         ) : (
-                          <span>No conflicts — this branch merges cleanly right now.</span>
-                        ))}
+                          <Badge>—</Badge>
+                        )}
+                      </div>
+                      <Badge
+                        tone={SEVERITY_TONE[severity] ?? 'neutral'}
+                        className="drift__severity"
+                      >
+                        {severity}
+                      </Badge>
                     </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </>
-      )}
-    </div>
+
+                    {node.severity === 'critical' && !isUnavailable && (
+                      <div className="drift__alert">
+                        <span>
+                          {node.relationship === 'diverged'
+                            ? 'Diverged from the default branch — history has split both ways, reconciling will take real work.'
+                            : 'Far behind the default branch — reconciling will take real work.'}
+                        </span>
+                        {showConflictAction && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={check?.loading}
+                            disabled={check?.loading}
+                            onClick={() => void checkConflicts(node.id)}
+                          >
+                            {check?.loading ? 'Checking…' : 'Check conflicts'}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    {check && !check.loading && (
+                      <div className="drift__result">
+                        {check.error && <InlineAlert tone="danger">{check.error}</InlineAlert>}
+                        {check.files &&
+                          (check.files.length ? (
+                            <span>
+                              {check.files.length} file{check.files.length === 1 ? '' : 's'} would
+                              conflict: {check.files.join(', ')}
+                            </span>
+                          ) : (
+                            <span>No conflicts — this branch merges cleanly right now.</span>
+                          ))}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+      </Section>
+    </Card>
   )
 }

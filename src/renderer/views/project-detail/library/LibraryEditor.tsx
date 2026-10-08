@@ -6,7 +6,8 @@ import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
 import { LIBRARY_BRIEF_TEMPLATE, LIBRARY_GUIDE_TEMPLATE } from '@shared/library-templates'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { KIND_LABEL, relativeTime } from './libraryUi'
-import { useConfirm } from '../../../ui'
+import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
+import { RotateCcw } from '../../../ui/icons'
 
 export type WrittenKind = 'brief' | 'guide' | 'note'
 
@@ -168,7 +169,7 @@ export function LibraryEditor({
 
   return (
     <div
-      className="nexus-library-editor nexus-project-detail-card"
+      className="nexus-library-editor"
       role="dialog"
       aria-label={item ? `Edit ${item.title}` : `New ${KIND_LABEL[kind].toLowerCase()}`}
       {...dismissProps}
@@ -180,54 +181,44 @@ export function LibraryEditor({
       }}
     >
       <header className="nexus-library-editor-header">
-        <div className="nexus-project-task-kicker">
+        <div className="nexus-library-kicker">
           {item
-            ? `EDIT ${KIND_LABEL[kind].toUpperCase()}`
-            : `NEW ${KIND_LABEL[kind].toUpperCase()}`}
+            ? `Edit ${KIND_LABEL[kind].toLowerCase()}`
+            : `New ${KIND_LABEL[kind].toLowerCase()}`}
         </div>
-        <input
+        <TextField
           ref={titleRef}
-          className="nexus-library-editor-title"
-          type="text"
+          label="Title"
+          hideLabel
+          inputClassName="nexus-library-editor-title"
           value={title}
           maxLength={200}
           placeholder="Title"
-          onChange={(event) => {
-            setTitle(event.target.value)
-          }}
+          onChange={(event) => setTitle(event.target.value)}
         />
-        <div className="nexus-library-segmented" role="tablist" aria-label="Editor mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'write'}
-            className={mode === 'write' ? 'active' : ''}
-            onClick={() => setMode('write')}
-          >
-            Write
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'preview'}
-            className={mode === 'preview' ? 'active' : ''}
-            onClick={() => setMode('preview')}
-          >
-            Preview
-          </button>
-        </div>
+        <SegmentedControl
+          label="Editor mode"
+          size="sm"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'write', label: 'Write' },
+            { value: 'preview', label: 'Preview' }
+          ]}
+        />
       </header>
+
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
       <div className="nexus-library-editor-body">
         {mode === 'write' ? (
           <textarea
             className="nexus-library-editor-text"
+            aria-label="Text, in Markdown"
             value={body}
             spellCheck
-            placeholder="Markdown"
-            onChange={(event) => {
-              setBody(event.target.value)
-            }}
+            placeholder="Write here. Markdown works."
+            onChange={(event) => setBody(event.target.value)}
           />
         ) : (
           <div className="nexus-library-editor-preview nexus-library-markdown">
@@ -241,7 +232,7 @@ export function LibraryEditor({
 
         {item && (
           <aside className="nexus-library-revisions" aria-label="Revisions">
-            <div className="nexus-project-task-kicker">Revisions</div>
+            <div className="nexus-library-kicker">Revisions</div>
             {revisions.length === 0 && <span className="nexus-library-muted">None yet</span>}
             {revisions.map((revision) => (
               <div key={revision.revision} className="nexus-library-revision">
@@ -252,15 +243,16 @@ export function LibraryEditor({
                 {revision.revision === item.revision ? (
                   <span className="nexus-library-muted">Current</span>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={RotateCcw}
                     disabled={saving || dirty}
-                    title={dirty ? 'Save or discard your edits first' : undefined}
+                    disabledReason={dirty ? 'Save or discard your edits first' : undefined}
                     onClick={() => void restore(revision.revision)}
                   >
                     Restore
-                  </button>
+                  </Button>
                 )}
               </div>
             ))}
@@ -270,27 +262,23 @@ export function LibraryEditor({
 
       <footer className="nexus-library-editor-footer">
         <span className="nexus-library-muted">
-          {error ? (
-            <span className="nexus-library-error">{error}</span>
-          ) : sourceCount > 0 ? (
-            `Saving marks ${plural(sourceCount, 'task')} as changed.`
-          ) : dirty ? (
-            'Unsaved changes'
-          ) : (
-            ''
-          )}
+          {sourceCount > 0
+            ? `Saving marks ${plural(sourceCount, 'task')} as changed.`
+            : dirty
+              ? 'Unsaved changes'
+              : ''}
         </span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void requestClose()}>
+        <Button variant="ghost" onClick={() => void requestClose()}>
           Close
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
+        </Button>
+        <Button
+          variant="primary"
+          loading={saving}
           disabled={saving || (!dirty && Boolean(item))}
           onClick={() => void save()}
         >
           {saving ? 'Saving…' : 'Save'}
-        </button>
+        </Button>
       </footer>
     </div>
   )

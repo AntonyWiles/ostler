@@ -1,4 +1,5 @@
 import { Button, Dialog, InlineAlert, Skeleton } from '../../ui'
+import { DiffPatch } from '../../components/DiffPatch'
 import '../planning/planning-dialogs.css'
 
 interface GitDiffModalProps {
@@ -34,7 +35,7 @@ export function GitDiffModal({
     >
       {loading && <Skeleton lines={6} />}
       {!loading && error && <InlineAlert tone="danger">{error}</InlineAlert>}
-      {!loading && !error && diff && <pre className="dialog-code">{diff}</pre>}
+      {!loading && !error && diff && <DiffPatch patch={diff} />}
       {!loading && !error && !diff && (
         <p className="dialog-muted">There are no changes to show for this file.</p>
       )}

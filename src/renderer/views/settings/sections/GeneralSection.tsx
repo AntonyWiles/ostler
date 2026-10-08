@@ -15,11 +15,9 @@ interface Choice<T extends string> {
   label: string
 }
 
-// Light stays "preview" until P4.3 has moved every screen onto the tokens:
-// feature screens still hold hard-coded dark colours.
 const THEME_CHOICES: Choice<ThemeSetting>[] = [
   { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light (preview)' },
+  { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' }
 ]
 
@@ -90,7 +88,7 @@ export function GeneralSection() {
         <ChoiceGroup
           name="theme"
           legend="Theme"
-          hint="System follows Windows' light or dark mode. Light is a preview: some screens are still dark until they are restyled."
+          hint="System follows Windows' light or dark mode."
           choices={THEME_CHOICES}
           value={theme}
           onChange={(value) => void saveAppearance({ theme: value })}
