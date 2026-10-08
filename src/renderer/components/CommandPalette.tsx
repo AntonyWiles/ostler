@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
+import { taskStatusLabel } from '@shared/task-labels'
 import { useNexus } from '../context/NexusContext'
 import { useDismissable } from '../hooks/useDismissable'
 import './CommandPalette.css'
@@ -108,6 +109,10 @@ export function CommandPalette() {
       setOpen(false)
     }
     const firstProjectId = projects[0]?.id ?? ''
+    // Development builds only: the route does not exist in production.
+    const developer: Command[] = import.meta.env.DEV
+      ? [{ id: 'dev:ui', group: 'Developer', label: 'Developer: UI gallery', run: go('/dev/ui') }]
+      : []
     return [
       ...projects.map((project) => ({
         id: `project:${project.id}`,
@@ -146,11 +151,12 @@ export function CommandPalette() {
         label: `Settings: ${tab.charAt(0).toUpperCase() + tab.slice(1)}`,
         run: go(`/settings?tab=${tab}`)
       })),
+      ...developer,
       ...workItems.map(({ item, project }) => ({
         id: `item:${item.id}`,
         group: 'Work items',
         label: item.title,
-        hint: `${project} · ${item.status}`,
+        hint: `${project} · ${taskStatusLabel(item.status)}`,
         run: go(`/?project=${item.projectId}&item=${item.id}`)
       })),
       ...libraryItems.map(({ item, project }) => ({

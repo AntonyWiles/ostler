@@ -1,0 +1,703 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { TASK_PRIORITIES, TASK_STATUSES } from '@shared/task-labels'
+import {
+  Avatar,
+  AvatarGroup,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  Combobox,
+  ContextMenu,
+  DateField,
+  Dialog,
+  Drawer,
+  EmptyState,
+  IconButton,
+  InlineAlert,
+  Kbd,
+  Menu,
+  NumberField,
+  PageHeader,
+  Popover,
+  PriorityIcon,
+  ProgressBar,
+  Radio,
+  RadioGroup,
+  SearchField,
+  Section,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  Spinner,
+  StatusBadge,
+  Switch,
+  Tabs,
+  TextArea,
+  TextField,
+  Toolbar,
+  Tooltip,
+  VisuallyHidden,
+  toIsoDate,
+  addDays,
+  useConfirm,
+  useToast,
+  type MenuEntry
+} from '../../ui'
+import { Columns3, Copy, Inbox, Pencil, Plus, Settings, Sparkles, Trash2 } from '../../ui/icons'
+import './UiGallery.css'
+
+type Theme = 'light' | 'dark'
+type Density = 'comfortable' | 'compact'
+
+/**
+ * Previews a theme and density on <html> while the gallery is open (overlays
+ * render into document.body, so a wrapper attribute would miss them), and
+ * puts the app's own appearance back on the way out. Nothing is saved.
+ */
+function usePreviewAppearance(theme: Theme, density: Density) {
+  const saved = useRef<{ theme?: string; density?: string; scheme: string } | null>(null)
+  useEffect(() => {
+    const root = document.documentElement
+    saved.current = {
+      theme: root.dataset.theme,
+      density: root.dataset.density,
+      scheme: root.style.colorScheme
+    }
+    return () => {
+      const before = saved.current
+      if (!before) return
+      if (before.theme) root.dataset.theme = before.theme
+      if (before.density) root.dataset.density = before.density
+      root.style.colorScheme = before.scheme
+    }
+  }, [])
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = theme
+    root.dataset.density = density
+    root.style.colorScheme = theme
+  }, [theme, density])
+}
+
+function Specimen({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <Section title={name} headingLevel={2} className="ui-gallery__specimen">
+      <div className="ui-gallery__row">{children}</div>
+    </Section>
+  )
+}
+
+const MENU_ITEMS: MenuEntry[] = [
+  { label: 'Edit', icon: Pencil, shortcut: 'E', onSelect: () => {} },
+  { label: 'Duplicate', icon: Copy, shortcut: 'Ctrl+D', onSelect: () => {} },
+  { label: 'Move to board', icon: Columns3, disabled: true, onSelect: () => {} },
+  { type: 'separator' },
+  {
+    type: 'group',
+    label: 'Danger zone',
+    items: [{ label: 'Delete', icon: Trash2, tone: 'danger', onSelect: () => {} }]
+  }
+]
+
+const PEOPLE = [
+  { name: 'Ada Lovelace' },
+  { name: 'Grace Hopper' },
+  { name: 'Alan Turing' },
+  { name: 'Katherine Johnson' },
+  { name: 'Edsger Dijkstra' }
+]
+
+const LABEL_OPTIONS = [
+  { value: 'design', label: 'Design', description: 'Look and feel' },
+  { value: 'bug', label: 'Bug' },
+  { value: 'docs', label: 'Documentation' },
+  { value: 'perf', label: 'Performance' },
+  { value: 'legacy', label: 'Legacy', disabled: true }
+]
+
+/**
+ * Every component in src/renderer/ui/ in every variant and state. Development
+ * builds only (/dev/ui, or "Developer: UI gallery" in Ctrl+K). A package that
+ * adds or changes a component adds it here.
+ */
+export function UiGallery() {
+  const [theme, setTheme] = useState<Theme>(
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+  )
+  const [density, setDensity] = useState<Density>(
+    document.documentElement.dataset.density === 'compact' ? 'compact' : 'comfortable'
+  )
+  usePreviewAppearance(theme, density)
+
+  const confirm = useConfirm()
+  const { toast, toastUndo } = useToast()
+  const [segment, setSegment] = useState<'board' | 'list' | 'calendar'>('board')
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'files' | 'archived'>('overview')
+  const [text, setText] = useState('Ship the gallery')
+  const [search, setSearch] = useState('')
+  const [notes, setNotes] = useState('Grows as you type, up to a maximum.')
+  const [points, setPoints] = useState<number | null>(3)
+  const [label, setLabel] = useState<string | null>('design')
+  const [labels, setLabels] = useState(LABEL_OPTIONS)
+  const [due, setDue] = useState(toIsoDate(addDays(new Date(), 1)))
+  const [overdue, setOverdue] = useState(toIsoDate(addDays(new Date(), -2)))
+  const [checked, setChecked] = useState(true)
+  const [on, setOn] = useState(true)
+  const [radio, setRadio] = useState('weekly')
+  const [pressed, setPressed] = useState(false)
+  const [dialogSize, setDialogSize] = useState<'sm' | 'md' | 'lg' | 'full' | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [chips, setChips] = useState(['Design', 'Frontend', 'Accessibility'])
+  const [alertShown, setAlertShown] = useState(true)
+  const [lastConfirm, setLastConfirm] = useState<string>('Not asked yet')
+  const popoverAnchor = useRef<HTMLButtonElement>(null)
+
+  return (
+    <div className="ui-gallery">
+      <PageHeader
+        title="UI gallery"
+        subtitle="Every component in src/renderer/ui/, in every variant and state. Development builds only."
+        actions={
+          <>
+            <SegmentedControl
+              label="Theme"
+              size="sm"
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' }
+              ]}
+            />
+            <SegmentedControl
+              label="Density"
+              size="sm"
+              value={density}
+              onChange={setDensity}
+              options={[
+                { value: 'comfortable', label: 'Comfortable' },
+                { value: 'compact', label: 'Compact' }
+              ]}
+            />
+          </>
+        }
+      />
+
+      <div className="ui-gallery__body">
+        <Specimen name="Button">
+          <div className="ui-gallery__grid">
+            {(['primary', 'secondary', 'ghost', 'danger', 'ai'] as const).map((variant) => (
+              <div key={variant} className="ui-gallery__row">
+                <Button variant={variant}>
+                  {variant === 'ai'
+                    ? 'Draft with AI'
+                    : `${variant[0].toUpperCase()}${variant.slice(1)}`}
+                </Button>
+                <Button variant={variant} size="sm" icon={Plus}>
+                  Small
+                </Button>
+                <Button variant={variant} size="lg">
+                  Large
+                </Button>
+                <Button variant={variant} loading>
+                  Loading
+                </Button>
+                <Button variant={variant} disabled>
+                  Disabled
+                </Button>
+                <Button variant={variant} disabled disabledReason="Add a title first">
+                  With reason
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Specimen>
+
+        <Specimen name="IconButton">
+          <IconButton label="Settings" icon={Settings} />
+          <IconButton label="Settings" icon={Settings} size="sm" />
+          <IconButton label="Copy" icon={Copy} variant="secondary" />
+          <IconButton label="Delete" icon={Trash2} variant="danger" />
+          <IconButton
+            label="Show AI suggestions"
+            icon={Sparkles}
+            pressed={pressed}
+            onClick={() => setPressed(!pressed)}
+          />
+          <IconButton label="Disabled" icon={Pencil} disabled />
+        </Specimen>
+
+        <Specimen name="SegmentedControl">
+          <SegmentedControl
+            label="View"
+            value={segment}
+            onChange={setSegment}
+            options={[
+              { value: 'board', label: 'Board', icon: Columns3 },
+              { value: 'list', label: 'List' },
+              { value: 'calendar', label: 'Calendar', disabled: true }
+            ]}
+          />
+          <SegmentedControl
+            label="View (small)"
+            size="sm"
+            value={segment}
+            onChange={setSegment}
+            options={[
+              { value: 'board', label: 'Board' },
+              { value: 'list', label: 'List' },
+              { value: 'calendar', label: 'Calendar' }
+            ]}
+          />
+        </Specimen>
+
+        <Specimen name="TextField, TextArea, NumberField, SearchField">
+          <div className="ui-gallery__fields">
+            <TextField
+              label="Title"
+              hint="Shown on the card."
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              clearable
+            />
+            <TextField label="Budget" prefix="£" suffix="per month" defaultValue="120" />
+            <TextField label="Name" error="A name is required." defaultValue="" />
+            <TextField label="Disabled" disabled defaultValue="Read only for now" />
+            <TextArea
+              label="Notes"
+              hint="Auto-grows up to six lines."
+              maxRows={6}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+            <TextArea label="With an error" error="Too long." defaultValue="…" rows={2} />
+            <NumberField
+              label="Estimate"
+              unit="pts"
+              min={0}
+              max={100}
+              value={points}
+              onChange={setPoints}
+            />
+            <NumberField label="Disabled number" unit="h" value={2} onChange={() => {}} disabled />
+            <SearchField
+              label="Search tasks"
+              placeholder="Search tasks"
+              slashShortcut
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+        </Specimen>
+
+        <Specimen name="Select, Combobox, DateField">
+          <div className="ui-gallery__fields">
+            <Select
+              label="Priority"
+              defaultValue="medium"
+              options={TASK_PRIORITIES.map((value) => ({ value, label: value }))}
+            />
+            <Select label="Small select" size="sm" options={[{ value: 'a', label: 'Option A' }]} />
+            <Select label="Error" error="Pick one." options={[{ value: '', label: 'Choose…' }]} />
+            <Select
+              label="Disabled select"
+              disabled
+              options={[{ value: 'a', label: 'Option A' }]}
+            />
+            <Combobox
+              label="Label"
+              hint="Type to filter, or create a new one."
+              options={labels}
+              value={label}
+              onChange={setLabel}
+              onCreate={(name) => {
+                const value = name.toLowerCase()
+                setLabels((current) => [...current, { value, label: name }])
+                setLabel(value)
+              }}
+            />
+            <Combobox
+              label="Disabled combobox"
+              options={labels}
+              value={null}
+              onChange={() => {}}
+              disabled
+            />
+            <DateField label="Due date" value={due} onChange={setDue} />
+            <DateField label="Overdue" value={overdue} onChange={setOverdue} />
+            <DateField label="Disabled date" value="" onChange={() => {}} disabled />
+          </div>
+        </Specimen>
+
+        <Specimen name="Checkbox, Switch, Radio">
+          <div className="ui-gallery__stack">
+            <Checkbox
+              label="Checked"
+              checked={checked}
+              onChange={(event) => setChecked(event.target.checked)}
+            />
+            <Checkbox label="Indeterminate" indeterminate readOnly checked={false} />
+            <Checkbox label="With a hint" hint="Helper text under the label." />
+            <Checkbox label="Disabled" disabled />
+            <Switch
+              label="Auto-dispatch"
+              checked={on}
+              onChange={(event) => setOn(event.target.checked)}
+            />
+            <Switch label="Disabled switch" disabled />
+          </div>
+          <RadioGroup legend="Digest">
+            {['daily', 'weekly', 'never'].map((value) => (
+              <Radio
+                key={value}
+                name="gallery-digest"
+                value={value}
+                label={value[0].toUpperCase() + value.slice(1)}
+                checked={radio === value}
+                onChange={() => setRadio(value)}
+              />
+            ))}
+            <Radio name="gallery-digest" value="hourly" label="Hourly (disabled)" disabled />
+          </RadioGroup>
+        </Specimen>
+
+        <Specimen name="Tabs">
+          <Tabs
+            label="Project sections"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'overview', label: 'Overview', content: <p>Overview panel.</p> },
+              { value: 'tasks', label: 'Tasks', badge: 12, content: <p>Tasks panel.</p> },
+              { value: 'files', label: 'Files', content: <p>Files panel.</p> },
+              { value: 'archived', label: 'Archived', disabled: true, content: null }
+            ]}
+          />
+        </Specimen>
+
+        <Specimen name="Dialog, Drawer, Popover, confirm">
+          {(['sm', 'md', 'lg', 'full'] as const).map((size) => (
+            <Button key={size} onClick={() => setDialogSize(size)}>
+              Dialog {size}
+            </Button>
+          ))}
+          <Button onClick={() => setDrawerOpen(true)}>Drawer</Button>
+          <Button ref={popoverAnchor} onClick={() => setPopoverOpen((open) => !open)}>
+            Popover
+          </Button>
+          <Button
+            onClick={async () =>
+              setLastConfirm(
+                (await confirm({
+                  title: 'Delete decision "Use SQLite"?',
+                  body: 'This removes the record permanently.',
+                  confirmLabel: 'Delete decision',
+                  tone: 'danger'
+                }))
+                  ? 'Confirmed'
+                  : 'Cancelled'
+              )
+            }
+          >
+            Confirm (danger)
+          </Button>
+          <Button
+            onClick={async () =>
+              setLastConfirm(
+                (await confirm({
+                  title: 'Apply this reconciliation?',
+                  body: 'Your checkout will remain unchanged.',
+                  confirmLabel: 'Apply reconciliation'
+                }))
+                  ? 'Confirmed'
+                  : 'Cancelled'
+              )
+            }
+          >
+            Confirm (default)
+          </Button>
+          <span className="ui-gallery__note">Last answer: {lastConfirm}</span>
+          <Dialog
+            open={dialogSize !== null}
+            onClose={() => setDialogSize(null)}
+            size={dialogSize ?? 'md'}
+            title="New milestone"
+            description="A dated checkpoint for a group of tasks."
+            footer={
+              <>
+                <Button onClick={() => setDialogSize(null)}>Cancel</Button>
+                <Button variant="primary" onClick={() => setDialogSize(null)}>
+                  Create milestone
+                </Button>
+              </>
+            }
+          >
+            <div className="ui-gallery__fields">
+              <TextField label="Milestone name" data-autofocus />
+              <DateField label="Target date" value={due} onChange={setDue} />
+            </div>
+          </Dialog>
+          <Drawer
+            id="gallery"
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            title="Render planning cards"
+            description="Drag the left edge to resize; the width is remembered."
+            actions={<Menu label="Task actions" items={MENU_ITEMS} />}
+            footer={<Button onClick={() => setDrawerOpen(false)}>Close</Button>}
+          >
+            <StatusBadge status="active" />
+          </Drawer>
+          <Popover
+            open={popoverOpen}
+            onClose={() => setPopoverOpen(false)}
+            anchorRef={popoverAnchor}
+            label="Filter options"
+          >
+            <div className="ui-gallery__stack">
+              <Checkbox label="Only mine" />
+              <Checkbox label="Hide done" />
+            </div>
+          </Popover>
+        </Specimen>
+
+        <Specimen name="Menu, ContextMenu, Tooltip">
+          <Menu label="More actions" items={MENU_ITEMS} />
+          <Menu
+            label="Sort by"
+            items={MENU_ITEMS}
+            renderTrigger={(props) => <Button {...props}>Custom trigger</Button>}
+          />
+          <ContextMenu label="Card actions" items={MENU_ITEMS}>
+            <Card
+              interactive
+              tabIndex={0}
+              aria-label="Right-click me"
+              className="ui-gallery__context"
+            >
+              Right-click, Shift+F10 or the Menu key
+            </Card>
+          </ContextMenu>
+          <Tooltip content="Opens on hover after 400 ms, at once on focus">
+            <Button variant="ghost">Hover or focus me</Button>
+          </Tooltip>
+        </Specimen>
+
+        <Specimen name="Toast">
+          <Button onClick={() => toast({ title: 'Saved', tone: 'success' })}>Success</Button>
+          <Button
+            onClick={() =>
+              toast({ title: 'Heads up', body: 'Something worth knowing.', tone: 'info' })
+            }
+          >
+            Info
+          </Button>
+          <Button onClick={() => toast({ title: 'Disk almost full', tone: 'warning' })}>
+            Warning
+          </Button>
+          <Button
+            onClick={() =>
+              toast({
+                title: 'Could not sync',
+                body: 'The data folder is read-only.',
+                tone: 'danger',
+                action: { label: 'Retry', onClick: () => {} }
+              })
+            }
+          >
+            Danger with action
+          </Button>
+          <Button
+            onClick={() =>
+              toastUndo('Moved "Render cards" to the recycle bin', () => {
+                toast({ title: 'Restored' })
+              })
+            }
+          >
+            Undo (Ctrl+Z)
+          </Button>
+        </Specimen>
+
+        <Specimen name="InlineAlert">
+          <div className="ui-gallery__stack ui-gallery__wide">
+            <InlineAlert tone="info" title="Info">
+              Agents are off for this project.
+            </InlineAlert>
+            <InlineAlert tone="success">Backup created.</InlineAlert>
+            <InlineAlert
+              tone="warning"
+              title="Unsaved changes"
+              action={{ label: 'Save', onClick: () => {} }}
+            >
+              Your edits are only in this window.
+            </InlineAlert>
+            {alertShown && (
+              <InlineAlert
+                tone="danger"
+                title="Could not load the board"
+                onDismiss={() => setAlertShown(false)}
+              >
+                The database is locked by another process.
+              </InlineAlert>
+            )}
+          </div>
+        </Specimen>
+
+        <Specimen name="Badge, StatusBadge, PriorityIcon">
+          <div className="ui-gallery__stack">
+            <div className="ui-gallery__row">
+              {(['neutral', 'accent', 'info', 'success', 'warning', 'danger'] as const).map(
+                (tone) => (
+                  <Badge key={tone} tone={tone}>
+                    {tone}
+                  </Badge>
+                )
+              )}
+              <Badge tone="accent" icon={Sparkles}>
+                With icon
+              </Badge>
+            </div>
+            <div className="ui-gallery__row">
+              {TASK_STATUSES.map((status: PlanningWorkItemStatus) => (
+                <StatusBadge key={status} status={status} />
+              ))}
+            </div>
+            <div className="ui-gallery__row">
+              {TASK_STATUSES.map((status) => (
+                <StatusBadge key={status} status={status} iconOnly />
+              ))}
+            </div>
+            <div className="ui-gallery__row">
+              {TASK_PRIORITIES.map((priority: PlanningPriority) => (
+                <PriorityIcon key={priority} priority={priority} showLabel />
+              ))}
+              {TASK_PRIORITIES.map((priority) => (
+                <PriorityIcon key={`${priority}-icon`} priority={priority} />
+              ))}
+            </div>
+          </div>
+        </Specimen>
+
+        <Specimen name="Chip, Avatar, AvatarGroup">
+          {chips.map((chip, index) => (
+            <Chip
+              key={chip}
+              color={`var(--chart-${index + 1})`}
+              onRemove={() => setChips((current) => current.filter((c) => c !== chip))}
+            >
+              {chip}
+            </Chip>
+          ))}
+          <Chip selected>Selected</Chip>
+          <Avatar name="Ada Lovelace" size="sm" />
+          <Avatar name="Grace Hopper" />
+          <Avatar name="Nexus" size="lg" />
+          <AvatarGroup people={PEOPLE} max={3} />
+        </Specimen>
+
+        <Specimen name="Card, EmptyState">
+          <Card className="ui-gallery__card">A plain card.</Card>
+          <Card
+            interactive
+            className="ui-gallery__card"
+            onClick={() => toast({ title: 'Card opened' })}
+            aria-label="Open card"
+          >
+            Interactive: hover, focus, Enter.
+          </Card>
+          <Card selected className="ui-gallery__card">
+            Selected
+          </Card>
+          <Card className="ui-gallery__wide" padding="none">
+            <EmptyState
+              icon={Inbox}
+              title="No tasks yet"
+              description="Tasks are the steps of your project."
+              action={
+                <Button variant="primary" icon={Plus}>
+                  New task
+                </Button>
+              }
+              secondaryAction={<Button variant="ghost">Import from a file</Button>}
+            />
+          </Card>
+        </Specimen>
+
+        <Specimen name="Skeleton, Spinner, ProgressBar">
+          <div className="ui-gallery__stack ui-gallery__wide">
+            <Skeleton lines={3} />
+            <div className="ui-gallery__row">
+              <Skeleton shape="circle" />
+              <Skeleton shape="block" width="12rem" />
+            </div>
+            <div className="ui-gallery__row">
+              <Spinner size="sm" label="Saving" />
+              <Spinner label="Loading" />
+              <Spinner size="lg" label="Working" />
+            </div>
+            <ProgressBar label="Checklist" value={3} max={5} valueText="3 of 5" showLabel />
+            <ProgressBar label="Upload" value={80} tone="success" showLabel />
+            <ProgressBar label="Over budget" value={100} tone="danger" />
+            <ProgressBar label="Indexing" showLabel />
+          </div>
+        </Specimen>
+
+        <Specimen name="Kbd">
+          <Kbd shortcut="Ctrl+K" />
+          <Kbd shortcut="Ctrl+Shift+P" />
+          <Kbd shortcut="/" />
+          <Kbd shortcut="Ctrl++" />
+        </Specimen>
+
+        <Specimen name="PageHeader, Toolbar, Section">
+          <div className="ui-gallery__stack ui-gallery__wide">
+            <Card padding="none">
+              <PageHeader
+                title="Website relaunch"
+                subtitle="12 open tasks · due Friday"
+                actions={
+                  <Button variant="primary" icon={Plus}>
+                    New task
+                  </Button>
+                }
+              />
+            </Card>
+            <Toolbar
+              label="Board filters"
+              overflow={MENU_ITEMS}
+              end={<span className="ui-gallery__note">12 tasks</span>}
+            >
+              <SearchField label="Filter tasks" placeholder="Filter tasks" />
+              <Button size="sm">Assignee</Button>
+              <Button size="sm">Label</Button>
+            </Toolbar>
+            <Section
+              title="Milestones"
+              description="Dated checkpoints."
+              actions={
+                <Button size="sm" variant="ghost" icon={Plus}>
+                  Add
+                </Button>
+              }
+              headingLevel={3}
+            >
+              <p>Section content.</p>
+            </Section>
+          </div>
+        </Specimen>
+
+        <Specimen name="VisuallyHidden, Portal">
+          <p>
+            Screen readers hear more here:{' '}
+            <VisuallyHidden>(this text is visually hidden)</VisuallyHidden>
+            Portal renders every overlay above into document.body.
+          </p>
+        </Specimen>
+      </div>
+    </div>
+  )
+}
