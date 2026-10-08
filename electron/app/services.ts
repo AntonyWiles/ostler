@@ -1175,13 +1175,12 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         configStore.get().git.maxCommitsToFetch
       )
       const unexportedCommits = await harnessService.unexportedControlCommits(project)
+      // Every task's metrics from one history query, not one per task (P9.1).
+      const allItems = planningService.listWorkItems(project.id)
+      const allMetrics = planningService.getProjectWorkItemMetrics(project.id)
       return planningService.listMilestones(project.id).map((milestone) => {
-        const items = planningService
-          .listWorkItems(project.id)
-          .filter((item) => item.milestoneId === milestone.id)
-        const metrics = new Map(
-          items.map((item) => [item.id, planningService.getWorkItemMetrics(item.id)])
-        )
+        const items = allItems.filter((item) => item.milestoneId === milestone.id)
+        const metrics = new Map(items.map((item) => [item.id, allMetrics[item.id]]))
         return buildReadinessReport(milestone.id, {
           items,
           metrics,

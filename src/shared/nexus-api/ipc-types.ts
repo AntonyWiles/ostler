@@ -311,6 +311,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
   GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
+  GET_PLANNING_PROJECT_WORK_ITEM_METRICS: 'nexus:get-planning-project-work-item-metrics',
   GET_PLANNING_MILESTONE_METRICS: 'nexus:get-planning-milestone-metrics',
   GET_PLANNING_READINESS: 'nexus:get-planning-readiness',
   GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
@@ -875,6 +876,10 @@ export interface NexusAPI {
     scope?: PlanningWorkItemScope
   ): Promise<Result<PlanningWorkItem[]>>
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
+  /** Every live task's metrics in a project, by task id, in one call (P9.1). */
+  getPlanningProjectWorkItemMetrics(
+    projectId: string
+  ): Promise<Result<Record<string, PlanningWorkItemMetrics>>>
   getPlanningStatusTransitions(workItemId: string): Promise<Result<PlanningStatusTransition[]>>
   /**
    * When each of a project's work items last changed status, in one call.

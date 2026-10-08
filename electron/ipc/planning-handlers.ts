@@ -144,6 +144,9 @@ export function registerPlanningHandlers({
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, async (_event, workItemId: string) => {
     return planningService.getWorkItemMetrics(workItemId)
   })
+  projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_WORK_ITEM_METRICS, (project) =>
+    planningService.getProjectWorkItemMetrics(project.id)
+  )
   handleIpc(IPC_CHANNELS.GET_PLANNING_STATUS_TRANSITIONS, async (_event, workItemId: string) => {
     return planningService.listStatusTransitions(workItemId)
   })

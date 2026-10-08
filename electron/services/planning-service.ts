@@ -55,7 +55,7 @@ import {
 } from '@shared/recurrence'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
-import { aggregateMetrics, metricsForItem } from './planning-metrics'
+import { aggregateMetrics, historiesByWorkItem, metricsForItem } from './planning-metrics'
 import type {
   PlanningAggregateMetrics,
   PlanningStatusTransition,
@@ -417,21 +417,43 @@ export class PlanningService {
     return metricsForItem(item, this.listStatusTransitions(item.id), now)
   }
 
+  // The project's history in one query, not one per task (P9.1).
   getProjectMetrics(projectId: string, now = Date.now()): PlanningAggregateMetrics {
-    const items = this.listKeptWorkItems(projectId)
-    const histories = items.flatMap((item) => this.listStatusTransitions(item.id))
-    return aggregateMetrics(items, histories, now)
+    return aggregateMetrics(
+      this.listKeptWorkItems(projectId),
+      this.listProjectStatusTransitions(projectId),
+      now
+    )
+  }
+
+  /**
+   * Every live task's metrics in a project, by task id, from one history
+   * query: what Home's project cards need, which used to ask once per task.
+   */
+  getProjectWorkItemMetrics(
+    projectId: string,
+    now = Date.now()
+  ): Record<string, PlanningWorkItemMetrics> {
+    const byItem = historiesByWorkItem(this.listProjectStatusTransitions(projectId))
+    return Object.fromEntries(
+      this.listWorkItems(projectId).map((item) => [
+        item.id,
+        metricsForItem(item, byItem.get(item.id) ?? [], now)
+      ])
+    )
   }
 
   getMilestoneMetrics(milestoneId: string, now = Date.now()): PlanningAggregateMetrics {
     const milestone = this.requireMilestone(milestoneId)
+    const items = this.listKeptWorkItems(milestone.projectId).filter(
+      (item) => item.milestoneId === milestoneId
+    )
+    const ids = new Set(items.map((item) => item.id))
     return aggregateMetrics(
-      this.listKeptWorkItems(milestone.projectId).filter(
-        (item) => item.milestoneId === milestoneId
+      items,
+      this.listProjectStatusTransitions(milestone.projectId).filter((event) =>
+        ids.has(event.workItemId)
       ),
-      this.listKeptWorkItems(milestone.projectId)
-        .filter((item) => item.milestoneId === milestoneId)
-        .flatMap((item) => this.listStatusTransitions(item.id)),
       now
     )
   }

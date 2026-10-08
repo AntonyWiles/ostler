@@ -59,13 +59,10 @@ export function aggregateMetrics(
   now: number,
   windowDays = 30
 ): PlanningAggregateMetrics {
-  const values = items.map((item) =>
-    metricsForItem(
-      item,
-      histories.filter((event) => event.workItemId === item.id),
-      now
-    )
-  )
+  // Grouped once (P9.1): filtering the whole history for every item was
+  // quadratic, and a 5,000-task project spent seconds here.
+  const byItem = historiesByWorkItem(histories)
+  const values = items.map((item) => metricsForItem(item, byItem.get(item.id) ?? [], now))
   const completed = values.filter((value) => value.completedAt !== null)
   const average = (field: 'leadTimeMs' | 'cycleTimeMs') => {
     const numbers = completed
@@ -95,6 +92,19 @@ export function aggregateMetrics(
       .sort(([a], [b]) => a - b)
       .map(([periodStart, count]) => ({ periodStart, count }))
   }
+}
+
+/** Each work item's status changes, in the order given. */
+export function historiesByWorkItem(
+  histories: readonly PlanningStatusTransition[]
+): Map<string, PlanningStatusTransition[]> {
+  const grouped = new Map<string, PlanningStatusTransition[]>()
+  for (const event of histories) {
+    const list = grouped.get(event.workItemId)
+    if (list) list.push(event)
+    else grouped.set(event.workItemId, [event])
+  }
+  return grouped
 }
 
 /** When the item last moved into `status`, or null if it never did. */
