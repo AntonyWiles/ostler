@@ -24,6 +24,7 @@ import { Button, EmptyState, InlineAlert, Menu, SearchField, Tabs } from '../../
 import { Icon, Library, Plus, Sparkles, Upload } from '../../../ui/icons'
 import { LIBRARY_SECTIONS } from './libraryUi'
 import './LibraryPanel.css'
+import { t } from '@shared/i18n'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -183,7 +184,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   // ─── Actions ──────────────────────────────────────────────────────────────
 
   const report = (result: { ok: boolean; error?: string }): boolean => {
-    if (!result.ok) setNotice({ text: result.error ?? 'Something went wrong', error: true })
+    if (!result.ok)
+      setNotice({ text: result.error ?? t('library:libraryPanel.somethingWentWrong'), error: true })
     return result.ok
   }
 
@@ -207,8 +209,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       setNotice({
         text:
           duplicates.length === 1
-            ? `Already in the library: ${names}.`
-            : `${duplicates.length} files were already in the library: ${names}.`
+            ? t('library:libraryPanel.alreadyLibrary', { names })
+            : t('library:libraryPanel.filesWereAlreadyLibrary', {
+                duplicateCount: duplicates.length,
+                names
+              })
       })
     } else {
       setNotice(null)
@@ -222,7 +227,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
   const importFiles = async (files: File[]) => {
     if (files.length === 0) return
-    setNotice({ text: `Importing ${files.length} file${files.length === 1 ? '' : 's'}…` })
+    setNotice({ text: t('library:libraryPanel.importingFiles', { count: files.length }) })
     try {
       const input = await filesToImportInput(files)
       const result = await window.nexusAPI.importLibraryFiles(projectId, input)
@@ -391,7 +396,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       label: entry.label,
       badge: entry.id === 'all' ? live.length : live.filter((item) => item.kind === entry.id).length
     })),
-    { value: 'archived' as const, label: 'Archived', badge: allItems.length - live.length }
+    {
+      value: 'archived' as const,
+      label: t('library:libraryPanel.archived'),
+      badge: allItems.length - live.length
+    }
   ]
 
   return (
@@ -450,13 +459,18 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
         />
       ) : (
         <>
-          <section className="nexus-library-centre" aria-label="Library items">
+          <section
+            className="nexus-library-centre"
+            aria-label={t('library:libraryPanel.libraryItems')}
+          >
             <div className="nexus-library-toolbar">
               <SearchField
                 ref={searchRef}
-                label="Search the library"
+                label={t('library:libraryPanel.searchLibrary')}
                 className="nexus-library-search"
-                placeholder={`Search the library (${shortcut('library-search').keys})`}
+                placeholder={t('library:libraryPanel.searchLibrary2', {
+                  keys: shortcut('library-search').keys
+                })}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 onKeyDown={(event) => {
@@ -467,26 +481,36 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                 }}
               />
               <Menu
-                label="Add to the library"
+                label={t('library:libraryPanel.addLibrary')}
                 placement="bottom-end"
                 items={[
-                  { label: 'New design brief', onSelect: () => startNew('brief') },
-                  { label: 'New guide', onSelect: () => startNew('guide') },
-                  { label: 'New note', onSelect: () => startNew('note') },
+                  {
+                    label: t('library:libraryPanel.newDesignBrief'),
+                    onSelect: () => startNew('brief')
+                  },
+                  { label: t('library:libraryPanel.newGuide'), onSelect: () => startNew('guide') },
+                  { label: t('library:libraryPanel.newNote'), onSelect: () => startNew('note') },
                   { type: 'separator' },
-                  { label: 'Add link', onSelect: () => setLinkModal({ item: null }) },
-                  { label: 'Import files…', icon: Upload, onSelect: () => void pickFiles() }
+                  {
+                    label: t('library:libraryPanel.addLink'),
+                    onSelect: () => setLinkModal({ item: null })
+                  },
+                  {
+                    label: t('library:libraryPanel.importFiles'),
+                    icon: Upload,
+                    onSelect: () => void pickFiles()
+                  }
                 ]}
                 renderTrigger={(trigger) => (
                   <Button {...trigger} variant="primary" size="sm" icon={Plus}>
-                    Add
+                    {t('library:libraryPanel.add')}
                   </Button>
                 )}
               />
             </div>
 
             <Tabs
-              label="Library sections"
+              label={t('library:libraryPanel.librarySections')}
               className="nexus-library-sections"
               items={sectionTabs}
               value={archived ? 'archived' : section}
@@ -511,16 +535,18 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
             {selection.ids.length > 0 && (
               <div className="nexus-library-selection" role="status">
-                <strong>{selection.ids.length} selected</strong>
+                <strong>
+                  {t('library:libraryPanel.selected', { idCount: selection.ids.length })}
+                </strong>
                 <span className="nexus-library-selection-names" title={selectedNames.join(', ')}>
                   {selectedNames.join(', ')}
                 </span>
                 <Button variant="ghost" size="sm" onClick={selection.clear}>
-                  Clear
+                  {t('library:libraryPanel.clear')}
                 </Button>
                 {features.ai && (
                   <Button variant="ai" size="sm" icon={Sparkles} onClick={() => setPlanOpen(true)}>
-                    Plan work from these…
+                    {t('library:libraryPanel.planWorkThese')}
                   </Button>
                 )}
               </div>
@@ -537,7 +563,9 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     onClick={(event) => activate(primary, event)}
                     onDoubleClick={() => open(primary)}
                   >
-                    <span className="nexus-library-kicker">Primary brief</span>
+                    <span className="nexus-library-kicker">
+                      {t('library:libraryPanel.primaryBrief')}
+                    </span>
                     <span className="nexus-library-banner-title">{primary.title}</span>
                     {primary.summary && (
                       <span className="nexus-library-banner-summary">{primary.summary}</span>
@@ -551,12 +579,12 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                   <EmptyState
                     icon={Library}
                     headingLevel={3}
-                    title="The library is empty"
-                    description="The Library keeps briefs, guides, references and notes next to the work. Drop files anywhere here, paste a screenshot or a link, or use Add to write one."
+                    title={t('library:libraryPanel.libraryEmpty')}
+                    description={t('library:libraryPanel.libraryKeepsBriefsGuides')}
                   />
                 ) : (
                   <div className="nexus-library-muted nexus-library-nomatch">
-                    Nothing matches these filters.
+                    {t('library:libraryPanel.nothingMatchesTheseFilters')}
                   </div>
                 )
               ) : (
@@ -592,7 +620,9 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
             />
           ) : (
             <aside className="nexus-library-detail nexus-library-detail--empty">
-              <span className="nexus-library-muted">Select an item to see its details.</span>
+              <span className="nexus-library-muted">
+                {t('library:libraryPanel.selectItemSeeDetails')}
+              </span>
             </aside>
           )}
         </>
@@ -636,8 +666,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
         <div className="nexus-library-drop" aria-hidden="true">
           <div className="nexus-library-drop__card">
             <Icon icon={Upload} size="lg" />
-            <strong>Drop to add to the library</strong>
-            <span>Files, images and documents are copied into this project's library.</span>
+            <strong>{t('library:libraryPanel.dropAddLibrary')}</strong>
+            <span>{t('library:libraryPanel.filesImagesDocumentsCopied')}</span>
           </div>
         </div>
       )}

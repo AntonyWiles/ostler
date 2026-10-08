@@ -13,6 +13,7 @@ import {
 import { Sparkles } from '../../../ui/icons'
 import { AiWarnings } from '../../../components/AiByline'
 import '../../planning/planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 interface LibraryPlanWorkModalProps {
   projectId: string
@@ -88,7 +89,7 @@ export function LibraryPlanWorkModal({
       return
     }
     if (!title.trim()) {
-      setError('Give the goal a title.')
+      setError(t('library:libraryPlanWorkModal.giveGoalTitle'))
       return
     }
     setSaving(true)
@@ -121,12 +122,12 @@ export function LibraryPlanWorkModal({
       open
       onClose={onClose}
       canDismiss={!busy}
-      title="Plan work from these"
-      description="Nexus AI proposes a goal from these items. Nothing is created until you confirm."
+      title={t('library:libraryPlanWorkModal.planWorkThese')}
+      description={t('library:libraryPlanWorkModal.nexusAiProposesGoal')}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Cancel
+            {t('library:libraryPlanWorkModal.cancel')}
           </Button>
           <Button
             type="submit"
@@ -135,7 +136,11 @@ export function LibraryPlanWorkModal({
             loading={saving}
             disabled={!canConfirm}
           >
-            {saving ? 'Creating goal…' : mode === 'new' ? 'Create goal and plan' : 'Plan this goal'}
+            {saving
+              ? t('library:libraryPlanWorkModal.creatingGoal')
+              : mode === 'new'
+                ? t('library:libraryPlanWorkModal.createGoalPlan')
+                : t('library:libraryPlanWorkModal.planGoal')}
           </Button>
         </>
       }
@@ -152,39 +157,48 @@ export function LibraryPlanWorkModal({
           {items.map((item) => (
             <li key={item.id}>
               {item.title}{' '}
-              {item.aiAccess === 'human-only' && <Badge tone="warning">not read by AI</Badge>}
+              {item.aiAccess === 'human-only' && (
+                <Badge tone="warning">{t('library:libraryPlanWorkModal.notReadAi')}</Badge>
+              )}
             </li>
           ))}
         </ul>
         {skipped > 0 && (
           <p className="dialog-muted">
-            {skipped} human-only or archived item{skipped === 1 ? ' is' : 's are'} never sent to
-            Nexus AI and will be left out.
+            {t('library:libraryPlanWorkModal.humanOnlyArchivedItems', { count: skipped })}
           </p>
         )}
 
         <SegmentedControl
-          label="Goal"
+          label={t('library:libraryPlanWorkModal.goal')}
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'new', label: 'Proposed goal' },
-            { value: 'existing', label: 'Existing goal', disabled: goals.length === 0 }
+            { value: 'new', label: t('library:libraryPlanWorkModal.proposedGoal') },
+            {
+              value: 'existing',
+              label: t('library:libraryPlanWorkModal.existingGoal'),
+              disabled: goals.length === 0
+            }
           ]}
         />
 
         {mode === 'new' ? (
           <>
             <TextField
-              label="Title"
+              label={t('library:libraryPlanWorkModal.title')}
               value={title}
               maxLength={200}
               disabled={proposing}
-              placeholder={proposing ? 'Nexus AI is proposing a goal…' : 'Goal title'}
+              placeholder={
+                proposing
+                  ? t('library:libraryPlanWorkModal.nexusAiProposingGoal')
+                  : t('library:libraryPlanWorkModal.goalTitle')
+              }
               onChange={(event) => setTitle(event.target.value)}
             />
             <TextArea
-              label="Outcome"
+              label={t('library:libraryPlanWorkModal.outcome')}
               rows={3}
               value={outcome}
               disabled={proposing}
@@ -200,13 +214,15 @@ export function LibraryPlanWorkModal({
                 onClick={() => void propose()}
                 disabled={busy || readable.length === 0}
               >
-                {proposing ? 'Proposing…' : 'Propose again'}
+                {proposing
+                  ? t('library:libraryPlanWorkModal.proposing')
+                  : t('library:libraryPlanWorkModal.proposeAgain')}
               </Button>
             </div>
           </>
         ) : (
           <Select
-            label="Goal"
+            label={t('library:libraryPlanWorkModal.goal')}
             value={existingId}
             onChange={(event) => setExistingId(event.target.value)}
             options={goals.map((goal) => ({ value: goal.id, label: goal.title }))}

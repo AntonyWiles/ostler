@@ -4,6 +4,7 @@ import { Badge, Card, Checkbox, Chip } from '../../../ui'
 import { Icon, Image } from '../../../ui/icons'
 import type { LibrarySelection } from './useLibrarySelection'
 import { ACCESS_LABEL, ACCESS_TONE, KIND_LABEL, libraryFileUrl, relativeTime } from './libraryUi'
+import { t } from '@shared/i18n'
 
 interface LibraryItemListProps {
   /** In display order: references first, then the rows. */
@@ -100,7 +101,7 @@ export function LibraryItemList({
                 ) : (
                   <span className="nexus-library-muted">
                     <Icon icon={Image} size="lg" />
-                    No preview
+                    {t('library:libraryItemList.noPreview')}
                   </span>
                 )}
               </div>
@@ -117,7 +118,10 @@ export function LibraryItemList({
       )}
 
       {rows.length > 0 && (
-        <div className="nexus-library-rows" {...listProps('Library items', rows)}>
+        <div
+          className="nexus-library-rows"
+          {...listProps(t('library:libraryItemList.libraryItems'), rows)}
+        >
           {rows.map((item) => (
             <div
               key={item.id}
@@ -133,7 +137,9 @@ export function LibraryItemList({
               <span className="nexus-library-row-kind">{KIND_LABEL[item.kind]}</span>
               <span className="nexus-library-row-main">
                 <span className="nexus-library-row-title">
-                  {item.isPrimaryBrief && <Badge tone="success">Primary</Badge>}
+                  {item.isPrimaryBrief && (
+                    <Badge tone="success">{t('library:libraryItemList.primary')}</Badge>
+                  )}
                   {item.title}
                 </span>
                 <span className="nexus-library-row-summary">
