@@ -21,7 +21,12 @@
 }
 
 .ui-data-table__scroll:focus-visible {
-  box-shadow: 0 0 0 var(--focus-ring-width) var(--color-focus);
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-data-table__scroll::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .ui-data-table__head {
@@ -84,9 +89,12 @@
   outline: none;
 }
 
-.ui-data-table__cell:focus-visible,
-.ui-data-table__cell:focus {
-  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--color-focus);
+/* One ring, inside the cell, so the grid's border never clips it. Mouse
+   focus shows it too: the focused cell is where the keys act. */
+.ui-data-table__cell:focus,
+.ui-data-table__cell:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .ui-data-table__cell.is-end {
@@ -193,8 +201,7 @@
 @media (forced-colors: active) {
   .ui-data-table__cell:focus,
   .ui-data-table__cell:focus-visible {
-    outline: var(--focus-ring-width) solid Highlight;
-    outline-offset: calc(-1 * var(--focus-ring-width));
+    outline-color: Highlight;
   }
 
   .ui-data-table__row.is-selected {
