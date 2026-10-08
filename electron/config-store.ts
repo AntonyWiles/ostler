@@ -15,6 +15,8 @@ import {
   THEME_SETTINGS,
   DENSITY_SETTINGS,
   ACCENT_SETTINGS,
+  START_PAGE_SETTINGS,
+  type StartPageSetting,
   type ThemeSetting,
   type DensitySetting,
   type AccentSetting
@@ -136,6 +138,17 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
             : true
         config[key] = section
       }
+    }
+  },
+  {
+    // Settings › General › "When Nexus starts" (P3.3). Everyone opened on Home
+    // before, so every config starts there.
+    version: 5,
+    name: 'start-page',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      if (!START_PAGE_SETTINGS.includes(ui.startPage as StartPageSetting)) ui.startPage = 'home'
+      config.ui = ui
     }
   }
 ]
@@ -502,7 +515,7 @@ export class ConfigStore {
       if (existingFolder === null) continue
       const existingPath = normalizeAndResolve(existingFolder)
       if (pathsEqual(existingPath, resolvedPath)) {
-        throw new Error(`This folder is already being watched as "${existing.name}".`)
+        throw new Error(`This folder is already a project: "${existing.name}".`)
       }
       if (containsPath(existingPath, resolvedPath)) {
         throw new Error(

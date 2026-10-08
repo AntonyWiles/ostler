@@ -6,6 +6,9 @@ import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-t
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
+export const START_PAGE_SETTINGS = ['home', 'lastProject'] as const
+export type StartPageSetting = (typeof START_PAGE_SETTINGS)[number]
+
 export interface NexusConfig {
   /** Which config migrations (`CONFIG_MIGRATIONS` in config-store.ts) this file has had. */
   configVersion: number
@@ -44,6 +47,8 @@ export interface NexusConfig {
     timelineMaxEvents: number
     /** Whether Enter alone sends AI chat messages, or Ctrl/Cmd+Enter is required. */
     sendMessageOn: 'enter' | 'ctrlEnter'
+    /** Where the app opens: Home, or the project open when it last closed. */
+    startPage: StartPageSetting
   }
   notifications: {
     enabled: boolean
@@ -166,7 +171,8 @@ export const DEFAULT_CONFIG: NexusConfig = {
     sidebarWidth: 240,
     refreshIntervalMs: 2000,
     timelineMaxEvents: 10000,
-    sendMessageOn: 'ctrlEnter'
+    sendMessageOn: 'ctrlEnter',
+    startPage: 'home'
   },
   notifications: {
     enabled: true,

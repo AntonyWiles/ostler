@@ -1,795 +1,348 @@
-.nexus-settings-container {
+/* Settings: a section list on the left, one section's rows on the right. */
+
+.nexus-settings {
   display: flex;
-  flex-direction: column;
   height: 100%;
-  background-color: var(--bg-primary, #1e1e1e);
-  color: var(--text-primary, #e0e0e0);
-  overflow: hidden;
-}
-
-.nexus-settings-header {
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border-color, #333);
-}
-
-.nexus-settings-config-error {
-  color: #fca5a5;
-  font-size: 0.85rem;
-  margin: 6px 0 0;
-}
-
-.nexus-settings-config-notice {
-  color: #93c5fd;
-  font-size: 0.85rem;
-  margin: 6px 0 0;
-}
-
-.nexus-settings-header h1 {
-  margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
-.nexus-settings-tabs {
-  display: flex;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--border-color, #333);
-  background-color: var(--bg-secondary, #252526);
-  overflow-x: auto;
-}
-
-.nexus-settings-tab {
-  background: none;
-  border: none;
-  color: var(--text-secondary, #a0a0a0);
-  padding: var(--space-3) var(--space-6);
-  cursor: pointer;
-  font-size: var(--font-md);
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.nexus-settings-tab:hover {
-  color: var(--text-primary, #e0e0e0);
-}
-
-.nexus-settings-tab.active {
-  color: var(--accent-color, #3b82f6);
-  border-bottom-color: var(--accent-color, #3b82f6);
-}
-
-.nexus-settings-content {
-  padding: var(--space-4);
-  flex: 1;
-  overflow-y: auto;
-}
-
-.nexus-settings-section {
-  /* Wide enough to use the window, capped so prose lines stay readable. */
-  max-width: 1200px;
-  animation: fadeIn 0.3s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.nexus-settings-section h2 {
-  margin-top: 0;
-  margin-bottom: var(--space-4);
-  font-size: var(--font-lg);
-  font-weight: 600;
-}
-
-.nexus-settings-section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-4);
-}
-
-.nexus-settings-section-header h2 {
-  margin: 0;
-}
-
-/* Forms */
-.nexus-settings-form-group {
-  margin-bottom: var(--space-5);
-}
-
-.nexus-settings-form-row {
-  display: flex;
-  gap: var(--space-6);
-}
-
-.nexus-settings-form-row > .nexus-settings-form-group {
-  flex: 1;
-}
-
-.nexus-settings-form-group label {
-  display: block;
-  margin-bottom: var(--space-2);
-  font-size: var(--font-md);
-  color: var(--text-secondary, #a0a0a0);
-}
-
-.nexus-settings-form-group input[type='text'],
-.nexus-settings-form-group input[type='password'],
-.nexus-settings-form-group input[type='number'],
-.nexus-settings-form-group select,
-.nexus-settings-form-group textarea {
-  width: 100%;
-  padding: 8px 12px;
-  background-color: var(--bg-input, #3c3c3c);
-  border: 1px solid var(--border-color, #444);
-  color: var(--text-primary, #e0e0e0);
-  border-radius: 4px;
-  font-size: 0.95rem;
-}
-
-.nexus-settings-model-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.nexus-settings-model-row select {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.nexus-settings-model-row .btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.nexus-settings-form-group input[type='text']:focus,
-.nexus-settings-form-group input[type='password']:focus,
-.nexus-settings-form-group input[type='number']:focus,
-.nexus-settings-form-group select:focus,
-.nexus-settings-form-group textarea:focus {
-  outline: none;
-  border-color: var(--accent-color, #3b82f6);
-}
-
-.nexus-settings-textarea-large {
-  height: 120px;
-  resize: vertical;
-}
-
-.nexus-settings-form-group input[type='range'] {
-  width: 100%;
-  cursor: pointer;
-}
-
-.nexus-settings-help-text {
-  font-size: 0.8rem;
-  color: var(--text-muted, #777);
-  margin-top: 4px;
-}
-
-/* Switches and Toggles */
-.nexus-settings-switch-group {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.nexus-settings-switch-group label:first-child {
-  margin-bottom: 0;
-}
-
-.nexus-settings-toggle {
-  position: relative;
-  display: inline-block;
-  width: 30px;
-  height: 16px;
-}
-
-.nexus-settings-toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.nexus-settings-slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: var(--bg-input, #3c3c3c);
-  transition: 0.4s;
-  border-radius: 20px;
-}
-
-.nexus-settings-slider:before {
-  position: absolute;
-  content: '';
-  height: 12px;
-  width: 12px;
-  left: 2px;
-  bottom: 2px;
-  background-color: white;
-  transition: 0.4s;
-  border-radius: 50%;
-}
-
-input:checked + .nexus-settings-slider {
-  background-color: var(--accent-color, #3b82f6);
-}
-
-input:checked + .nexus-settings-slider:before {
-  transform: translateX(14px);
-}
-
-.nexus-settings-btn-secondary {
-  background-color: var(--bg-input, #3c3c3c);
-  color: var(--text-primary, #e0e0e0);
-  border: 1px solid var(--border-color, #555);
-  padding: var(--control-pad-y) var(--control-pad-x);
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: background-color 0.2s;
-}
-
-.nexus-settings-btn-secondary:hover {
-  background-color: #4a4a4a;
-}
-
-.nexus-settings-btn-danger {
-  background-color: var(--danger-color, #ef4444);
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: background-color 0.2s;
-}
-
-.nexus-settings-btn-danger:hover {
-  background-color: #dc2626;
-}
-
-/* Projects List */
-/* A watched project is a row in a list, not a card. Each one used to cost
-   ~90px to show a name, a path and a tag; as banded rows they cost ~26px and
-   the whole list stays scannable without scrolling. */
-.nexus-settings-project-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-color, #333);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.nexus-settings-project-item {
-  background-color: var(--bg-secondary, #252526);
-  border-bottom: 1px solid var(--border-color, #333);
-  padding: var(--space-2) var(--space-3);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.nexus-settings-project-item:last-child {
-  border-bottom: none;
-}
-
-.nexus-settings-project-item:hover {
-  background-color: var(--bg-hover);
-}
-
-.nexus-settings-project-info {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  flex: 1;
-  min-width: 0;
-}
-
-.nexus-settings-project-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.nexus-settings-project-title h3 {
-  flex: 0 0 auto;
-}
-
-.nexus-settings-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-  align-self: center;
-}
-
-.nexus-settings-project-title h3 {
-  margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 600;
-}
-
-.nexus-settings-path {
-  font-family: monospace;
-  font-size: var(--font-sm);
-  color: var(--text-muted, #a0a0a0);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  min-width: 0;
-}
-
-.nexus-settings-project-tags {
-  display: flex;
-  gap: var(--space-2);
-  flex: 0 0 auto;
-}
-
-.nexus-settings-tag {
-  background-color: var(--bg-input, #3c3c3c);
-  padding: 0 var(--space-2);
-  border-radius: 999px;
-  font-size: var(--font-xs);
-  color: var(--text-secondary, #a0a0a0);
-}
-
-.nexus-settings-project-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 0 0 auto;
-}
-
-.nexus-settings-project-actions button {
-  background-color: var(--bg-input, #3c3c3c);
-  color: var(--text-primary, #e0e0e0);
-  border: 1px solid var(--border-color, #555);
-  padding: var(--control-pad-y) var(--control-pad-x);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: var(--font-sm);
-}
-
-.nexus-settings-project-actions button.nexus-settings-btn-danger {
-  background-color: transparent;
-  color: var(--danger-color, #ef4444);
-  border-color: var(--danger-color, #ef4444);
-}
-
-.nexus-settings-project-actions button.nexus-settings-btn-danger:hover {
-  background-color: rgba(239, 68, 68, 0.1);
-}
-
-/* Edit Form inside Project */
-.nexus-settings-project-edit {
-  width: 100%;
-}
-
-.nexus-settings-input-group {
-  margin-bottom: 12px;
-}
-
-.nexus-settings-input-group label {
-  display: block;
-  font-size: 0.85rem;
-  margin-bottom: 4px;
-  color: var(--text-secondary, #a0a0a0);
-}
-
-.nexus-settings-input-group input,
-.nexus-settings-input-group textarea {
-  width: 100%;
-  background-color: var(--bg-primary, #1e1e1e);
-  border: 1px solid var(--border-color, #444);
-  color: var(--text-primary, #e0e0e0);
-  padding: 6px 8px;
-  border-radius: 4px;
-}
-
-.nexus-settings-edit-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.nexus-settings-edit-actions button {
-  background-color: var(--bg-input, #3c3c3c);
-  color: var(--text-primary, #e0e0e0);
-  border: 1px solid var(--border-color, #555);
-  padding: 6px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.nexus-settings-edit-actions button:first-child {
-  background-color: var(--accent-color, #3b82f6);
-  border-color: var(--accent-color, #3b82f6);
-}
-
-/* Database Stats Grid */
-.nexus-settings-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.nexus-settings-stat-card {
-  background-color: var(--bg-secondary, #252526);
-  border: 1px solid var(--border-color, #333);
-  border-radius: 6px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-}
-
-.nexus-settings-stat-label {
-  font-size: 0.85rem;
-  color: var(--text-secondary, #a0a0a0);
-  margin-bottom: 8px;
-}
-
-.nexus-settings-stat-value {
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--text-primary, #e0e0e0);
-}
-
-.nexus-settings-db-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-/* Add project dialog */
-.nexus-settings-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-dialog);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.68);
-}
-
-.nexus-settings-modal {
-  width: min(100%, 520px);
-  padding: 24px;
-  background: var(--bg-secondary, #252526);
-  border: 1px solid var(--border-color, #444);
-  border-radius: 8px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-}
-
-.nexus-settings-modal h2 {
-  margin: 0 0 8px;
-  color: var(--text-primary, #e0e0e0);
-}
-
-.nexus-settings-modal-path {
-  margin: 0 0 20px;
-  color: var(--text-secondary, #a0a0a0);
-  font-family: monospace;
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-.nexus-settings-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.nexus-settings-modal button:disabled,
-.nexus-settings-modal input:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-/* About Section */
-.nexus-settings-about-content {
-  background-color: var(--bg-secondary, #252526);
-  border: 1px solid var(--border-color, #333);
-  border-radius: 6px;
-  padding: 24px;
-}
-
-.nexus-settings-about-content h3 {
-  margin-top: 0;
-  margin-bottom: 4px;
-}
-
-.nexus-settings-version {
-  color: var(--text-secondary, #a0a0a0);
-  margin-bottom: 16px;
-}
-
-.nexus-settings-description {
-  margin-bottom: 24px;
-}
-
-.nexus-settings-stack h4 {
-  margin-bottom: 8px;
-}
-
-.nexus-settings-stack ul {
-  padding-left: 20px;
-  color: var(--text-secondary, #a0a0a0);
-}
-
-/* Guided project removal. Wide enough for the inventory table, and stepped so
-   the destructive action is never the first thing under the cursor. */
-.nexus-removal-wizard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: min(720px, 92vw);
-  max-height: 86vh;
-  overflow-y: auto;
-}
-
-.nexus-removal-wizard header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.nexus-removal-wizard h2 {
-  margin: 0;
-}
-
-.nexus-removal-steps {
-  display: flex;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nexus-removal-steps li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: 1 1 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-hover);
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-}
-
-.nexus-removal-steps li span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--color-border);
-  font-size: var(--font-xs);
-}
-
-.nexus-removal-steps li.is-current {
+  min-height: 0;
+  background: var(--color-bg);
   color: var(--color-text);
-  outline: 1px solid var(--color-accent);
 }
 
-.nexus-removal-steps li.is-current span,
-.nexus-removal-steps li.is-done span {
-  background: var(--color-accent);
-  color: #fff;
+.nexus-settings-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
 }
 
-.nexus-removal-body {
+.nexus-settings-nav {
+  flex: 0 0 12rem;
+  padding: var(--space-400) var(--space-200);
+  border-right: var(--border-width) solid var(--color-border);
+  overflow-y: auto;
+}
+
+.nexus-settings-nav-title {
+  padding: 0 var(--space-200) var(--space-300);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-heading);
+}
+
+.nexus-settings-nav ul {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  align-items: flex-start;
-}
-
-.nexus-removal-body h3 {
+  gap: var(--space-050);
   margin: 0;
-}
-
-.nexus-removal-body p {
-  margin: 0;
-  font-size: var(--font-sm);
-}
-
-.nexus-removal-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-sm);
-}
-
-.nexus-removal-table th {
-  width: 45%;
-  padding: var(--space-2) var(--space-2) var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  font-weight: 400;
-  text-align: left;
-}
-
-.nexus-removal-table td {
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.nexus-removal-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
-  font-size: var(--font-xs);
 }
 
-.nexus-removal-rows li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+.nexus-settings-nav-link {
+  display: block;
+  padding: var(--space-150) var(--space-200);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body);
+  text-decoration: none;
 }
 
-.nexus-removal-list {
-  margin: 0;
-  padding-left: var(--space-4);
-  font-size: var(--font-sm);
-}
-
-.nexus-removal-warning {
-  padding: var(--space-2);
-  border-left: 3px solid var(--color-error);
-  background: var(--color-error-bg);
-  color: var(--color-error);
-  font-size: var(--font-xs);
-}
-
-.nexus-removal-result {
-  width: 100%;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
-.nexus-removal-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  font-size: var(--font-xs);
-}
-
-.nexus-removal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-/* Open sessions blocking (or merely predating) removal, listed so they can be
-   ended from here rather than hunted for on a board that does not show them. */
-.nexus-removal-sessions {
-  width: 100%;
-  padding: var(--space-2);
-  border-left: 3px solid var(--color-accent);
+.nexus-settings-nav-link:hover {
   background: var(--color-surface-hover);
-  font-size: var(--font-xs);
+  color: var(--color-text);
 }
 
-.nexus-removal-sessions li {
-  align-items: center;
-}
-
-.nexus-removal-sessions small {
-  color: var(--color-text-muted);
-}
-
-/* Backups (Settings › Database) */
-.nexus-settings-backups {
-  margin-top: var(--space-6, 32px);
-}
-
-.nexus-settings-backups-note,
-.nexus-settings-backups-empty {
-  color: var(--text-secondary, #a0a0a0);
-  font-size: 0.9rem;
-  margin: 0 0 var(--space-4, 16px);
-}
-
-.nexus-settings-backups-table {
-  width: 100%;
-  margin-top: var(--space-4, 16px);
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.nexus-settings-backups-table th,
-.nexus-settings-backups-table td {
-  padding: 6px 8px;
-  text-align: left;
-  border-bottom: 1px solid var(--border-color, #333);
-  vertical-align: middle;
-}
-
-.nexus-settings-backups-table th {
-  color: var(--text-secondary, #a0a0a0);
-  font-weight: 600;
-}
-
-.nexus-settings-backups-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.nexus-settings-key-saved,
-.nexus-settings-password-input {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.nexus-settings-password-input input {
-  flex: 1;
-}
-
-/* Appearance (P2.1) */
-.nexus-appearance-group {
-  border: 0;
-}
-
-.nexus-appearance-group legend {
-  margin-bottom: var(--space-100);
+.nexus-settings-nav-link[aria-current='page'] {
+  background: var(--color-surface-selected);
   color: var(--color-text);
   font-weight: var(--weight-medium);
 }
 
-.nexus-appearance-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-100) var(--space-400);
+.nexus-settings-nav-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
-.nexus-settings-form-group label.nexus-appearance-choice {
+.nexus-settings-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+  padding: var(--space-400) var(--space-600);
+  overflow-y: auto;
+}
+
+.nexus-settings-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-300);
+  max-width: 48rem;
+}
+
+.nexus-settings-heading {
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-title);
+}
+
+.nexus-settings-saved {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-150);
-  min-height: var(--control-height-sm);
-  margin: 0;
+  gap: var(--space-100);
+  min-height: var(--leading-body);
+  font-size: var(--text-body-sm);
+  color: var(--color-success);
+}
+
+.nexus-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-600);
+  max-width: 48rem;
+}
+
+.nexus-settings-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+}
+
+.nexus-settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.nexus-settings-label {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.nexus-settings-text {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   color: var(--color-text);
-  cursor: pointer;
 }
 
 .nexus-settings-hint {
-  margin-top: var(--space-100);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
   color: var(--color-text-muted);
+}
+
+.nexus-settings-error {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--color-danger);
+}
+
+.nexus-settings-text code,
+.nexus-settings-hint code,
+.nexus-settings-list code,
+.nexus-settings-details code {
+  font-family: var(--font-mono);
   font-size: var(--text-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.nexus-settings-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.nexus-settings-grow {
+  flex: 1 1 12rem;
+}
+
+.nexus-settings-details summary {
+  cursor: pointer;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+
+.nexus-settings-details[open] summary {
+  margin-bottom: var(--space-100);
+}
+
+.nexus-settings-token {
+  padding: var(--space-050) var(--space-200);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Lists of projects, files and snapshots */
+
+.nexus-settings-list,
+.nexus-settings-project-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.nexus-settings-list > li,
+.nexus-settings-project {
+  padding: var(--space-200) var(--space-300);
+}
+
+.nexus-settings-list > li + li,
+.nexus-settings-project + .nexus-settings-project {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.nexus-settings-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-200);
+}
+
+.nexus-settings-list-name {
+  font-weight: var(--weight-medium);
+}
+
+.nexus-settings-list-detail {
+  flex-basis: 100%;
+}
+
+.nexus-settings-project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-300);
+}
+
+.nexus-settings-project-dot {
+  flex: 0 0 auto;
+  width: var(--space-300);
+  height: var(--space-300);
+  border-radius: var(--radius-full);
+}
+
+.nexus-settings-project-text {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nexus-settings-project-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-200);
+  font-weight: var(--weight-medium);
+}
+
+.nexus-settings-project-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.nexus-settings-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100);
+}
+
+/* Per-project agent tools */
+
+.nexus-settings-subsections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-500);
+}
+
+.nexus-settings-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.nexus-settings-subsection h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+/* Numbers and tables */
+
+.nexus-settings-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-300);
+  margin: 0;
+}
+
+.nexus-settings-stat {
+  padding: var(--space-300);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.nexus-settings-stat dt {
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
+.nexus-settings-stat dd {
+  margin: 0;
+  font-size: var(--text-heading-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.nexus-settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-body-sm);
+}
+
+.nexus-settings-table th {
+  text-align: left;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.nexus-settings-table th,
+.nexus-settings-table td {
+  padding: var(--space-150) var(--space-200);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.nexus-settings-table-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-100);
+}
+
+/* Old form rows still used by panels outside Settings until P4 restyles them. */
+.nexus-settings-form-group {
+  margin-bottom: var(--space-400);
+}
+
+@media (max-width: 1100px) {
+  .nexus-settings-nav {
+    flex-basis: 9.5rem;
+  }
+
+  .nexus-settings-main {
+    padding: var(--space-400);
+  }
 }

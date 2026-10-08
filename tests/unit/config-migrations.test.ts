@@ -205,4 +205,23 @@ describe('config migrations', () => {
       expect(store.get().automationApi).toEqual({ enabled: true, port: 9101 })
     })
   })
+
+  describe('start page (version 5)', () => {
+    it('opens on Home for new and existing configs', () => {
+      expect(new ConfigStore(configPath).get().ui.startPage).toBe('home')
+      fs.rmSync(configPath)
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 4, ui: { theme: 'dark' } }))
+      const store = new ConfigStore(configPath)
+      expect(store.get().ui).toMatchObject({ theme: 'dark', startPage: 'home' })
+      expect(onDisk().ui.startPage).toBe('home')
+    })
+
+    it('keeps a start page a config already has', () => {
+      const raw: Record<string, unknown> = { ui: { startPage: 'lastProject' } }
+      CONFIG_MIGRATIONS.find((migration) => migration.version === 5)!.up(raw, {
+        newInstall: false
+      })
+      expect(raw.ui).toEqual({ startPage: 'lastProject' })
+    })
+  })
 })

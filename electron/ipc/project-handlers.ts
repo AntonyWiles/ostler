@@ -160,7 +160,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (!mainWindow) throw new Error('Main window is not available')
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory', 'createDirectory'],
-      title: typeof title === 'string' && title.trim() ? title.trim() : 'Select Project Folder'
+      title: typeof title === 'string' && title.trim() ? title.trim() : 'Choose project folder'
     })
     return result.canceled ? null : result.filePaths[0]
   })
@@ -218,7 +218,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const mainWindow = getMainWindow()
     if (!mainWindow) throw new Error('Main window is not available')
     const saveResult = await dialog.showSaveDialog(mainWindow, {
-      title: 'Export Events',
+      title: 'Export events',
       defaultPath: `nexus-events-${Date.now()}.${options.format}`,
       filters: [
         options.format === 'json'

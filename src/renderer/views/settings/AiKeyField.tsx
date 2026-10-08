@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import { Button, TextField } from '../../ui'
 
 interface AiKeyFieldProps {
   ai: RendererConfig['ai']
@@ -28,14 +29,16 @@ export function AiKeyField({ ai, saveConfig, onCleared, setError }: AiKeyFieldPr
 
   if (ai.hasApiKey && !replacing) {
     return (
-      <div className="nexus-settings-key-saved">
-        <span>Key saved {ai.apiKeyHint ? `••••${ai.apiKeyHint}` : '••••'}</span>
-        <button type="button" className="btn btn-secondary" onClick={() => setReplacing(true)}>
+      <div className="nexus-settings-inline-actions">
+        <span className="nexus-settings-text">
+          Key saved {ai.apiKeyHint ? `••••${ai.apiKeyHint}` : '••••'}
+        </span>
+        <Button size="sm" onClick={() => setReplacing(true)}>
           Replace key
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
           onClick={async () => {
             setError(null)
             const result = await window.nexusAPI.clearAiApiKey()
@@ -44,43 +47,40 @@ export function AiKeyField({ ai, saveConfig, onCleared, setError }: AiKeyFieldPr
           }}
         >
           Remove key
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="nexus-settings-password-input">
-      <input
+    <div className="nexus-settings-inline-actions">
+      <TextField
+        label="API key"
+        hideLabel
         type="password"
-        aria-label="API key"
+        className="nexus-settings-grow"
         value={draft}
         autoComplete="off"
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') void saveKey()
         }}
-        placeholder="Stored securely, or use NEXUS_AI_API_KEY for dev"
+        placeholder="Paste your key"
       />
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={!draft.trim()}
-        onClick={() => void saveKey()}
-      >
+      <Button size="sm" disabled={!draft.trim()} onClick={() => void saveKey()}>
         Save key
-      </button>
+      </Button>
       {replacing && (
-        <button
-          type="button"
-          className="btn btn-secondary"
+        <Button
+          size="sm"
+          variant="ghost"
           onClick={() => {
             setDraft('')
             setReplacing(false)
           }}
         >
           Cancel
-        </button>
+        </Button>
       )}
     </div>
   )

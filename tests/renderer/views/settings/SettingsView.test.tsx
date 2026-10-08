@@ -1,0 +1,211 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RendererConfig, RendererConfigUpdate, Result } from '@shared/nexus-api'
+import { SettingsView } from '@renderer/views/SettingsView'
+import { FeaturesProvider } from '@renderer/navigation/features'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import {
+  CUSTOM_MODEL_VALUE,
+  getModelOptions,
+  normalizeModelForPreset
+} from '@renderer/views/settings/model-options'
+import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+
+vi.mock('@renderer/context/NexusContext', () => ({
+  useNexus: () => ({ projects: [], refreshProjects: async () => {}, watcherStatus: null })
+}))
+
+let config: RendererConfig
+let updateConfig: ReturnType<typeof vi.fn>
+
+/** Merges an update the way main does, one level deep. */
+function merge(base: RendererConfig, update: RendererConfigUpdate): RendererConfig {
+  const next = { ...base } as Record<string, unknown>
+  for (const [key, value] of Object.entries(update)) {
+    next[key] = { ...(base as unknown as Record<string, object>)[key], ...value }
+  }
+  return next as unknown as RendererConfig
+}
+
+function install(overrides: Parameters<typeof installNexusApi>[0] = {}) {
+  updateConfig = vi.fn(async (update: RendererConfigUpdate): Promise<Result<RendererConfig>> => {
+    config = merge(config, update)
+    return { ok: true, value: config }
+  })
+  installNexusApi({
+    getConfig: async () => ({ ok: true, value: config }),
+    updateConfig,
+    getDatabaseStats: async () => ({
+      ok: true,
+      value: {
+        sizeBytes: 4096,
+        watchEventCount: 3,
+        gitEventCount: 2,
+        harnessEventCount: 0,
+        conversationCount: 1,
+        oldestEvent: null
+      }
+    }),
+    listBackups: async () => ({ ok: true, value: [] }),
+    ...overrides
+  })
+}
+
+function renderSettings(section: string) {
+  return render(
+    <ToastProvider>
+      <ConfirmProvider>
+        <FeaturesProvider>
+          <MemoryRouter initialEntries={[`/settings/${section}`]}>
+            <Routes>
+              <Route path="/settings/:section" element={<SettingsView />} />
+            </Routes>
+          </MemoryRouter>
+        </FeaturesProvider>
+      </ConfirmProvider>
+    </ToastProvider>
+  )
+}
+
+const heading = (name: string) => screen.findByRole('heading', { level: 2, name })
+
+describe('SettingsView', () => {
+  beforeEach(() => {
+    config = structuredClone(RENDERER_DEFAULT_CONFIG)
+    install()
+  })
+
+  it('lists the sections in order and hides People until P5.1', async () => {
+    renderSettings('general')
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['General', 'Projects', 'Notifications', 'AI', 'Agents', 'Data', 'Advanced', 'About'])
+  })
+
+  it('opens an old tab link at its new section', async () => {
+    renderSettings('harness')
+    expect(await heading('Agents')).toBeInTheDocument()
+  })
+
+  it('General saves the start page and shows Saved', async () => {
+    renderSettings('general')
+    await heading('General')
+    fireEvent.click(screen.getByRole('radio', { name: 'The project you had open last' }))
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({ ui: { startPage: 'lastProject' } })
+    )
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+  })
+
+  it('Projects shows an empty state with a way to start', async () => {
+    renderSettings('projects')
+    await heading('Projects')
+    expect(screen.getByText('No projects yet')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'New project…' }).length).toBeGreaterThan(0)
+  })
+
+  it('Notifications saves a switch, and hides the agent one while agents are off', async () => {
+    renderSettings('notifications')
+    await heading('Notifications')
+    expect(screen.queryByRole('switch', { name: /agent/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'When a build fails' }))
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({ notifications: { onBuildFailure: false } })
+    )
+  })
+
+  it('AI shows one Set up AI action until a provider is set up, then saves the provider', async () => {
+    renderSettings('ai')
+    await heading('AI')
+    expect(screen.queryByRole('combobox', { name: 'Provider' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up AI' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
+      target: { value: 'anthropic' }
+    })
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({
+        ai: expect.objectContaining({ provider: 'anthropic' })
+      })
+    )
+  })
+
+  it('AI shows the provider status at the top once it is set up', async () => {
+    config = merge(config, { ai: {} })
+    config.ai = { ...config.ai, hasApiKey: true, apiKeyHint: '1234', model: 'gpt-4o' }
+    renderSettings('ai')
+    expect(await screen.findByText('Nexus AI is set up')).toBeInTheDocument()
+    expect(screen.getByText('Using gpt-4o from OpenAI.')).toBeInTheDocument()
+  })
+
+  it('Agents shows only the switch and its explanation while agents are off', async () => {
+    renderSettings('agents')
+    await heading('Agents')
+    const toggle = screen.getByRole('switch', { name: 'Use AI agents for software projects' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/nothing reaches\s+your folder until you review/)).toBeInTheDocument()
+    expect(screen.queryByText('Automation API')).not.toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(updateConfig).toHaveBeenCalledWith({ harness: { enabled: true } }))
+    expect(await screen.findByRole('heading', { name: 'Automation API' })).toBeInTheDocument()
+  })
+
+  it('Agents shows the refusal and stays on while agent work is in flight', async () => {
+    config = merge(config, { harness: { enabled: true } })
+    install({
+      updateConfig: vi.fn(async () => ({
+        ok: false as const,
+        error: "Agents can't be turned off while they have work. Site: 1 agent run queued."
+      }))
+    })
+    renderSettings('agents')
+    await heading('Agents')
+    fireEvent.click(screen.getByRole('switch', { name: 'Use AI agents for software projects' }))
+    expect(await screen.findByText(/Site: 1 agent run queued/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: 'Use AI agents for software projects' })
+    ).toBeChecked()
+  })
+
+  it('Data shows the database size and backups', async () => {
+    renderSettings('data')
+    await heading('Data')
+    expect(await screen.findByText('4 KB')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Backups' })).toBeInTheDocument()
+  })
+
+  it('Advanced saves a number when the field loses focus', async () => {
+    renderSettings('advanced')
+    await heading('Advanced')
+    const field = screen.getByRole('spinbutton', { name: 'Commits to read at a time' })
+    fireEvent.change(field, { target: { value: '80' } })
+    fireEvent.blur(field)
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({ git: { maxCommitsToFetch: 80 } })
+    )
+  })
+
+  it('About shows the version and Copy diagnostics', async () => {
+    renderSettings('about')
+    await heading('About')
+    expect(screen.getByText('0.1.0')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy diagnostics' })).toBeInTheDocument()
+  })
+})
+
+describe('settings model options', () => {
+  it('normalizes OpenCode model prefixes and matches preset URLs with endpoint suffixes', () => {
+    const baseUrl = 'https://opencode.ai/zen/go/v1/chat/completions/'
+
+    expect(normalizeModelForPreset('opencode-go/gpt-5.6-luna', baseUrl)).toBe('gpt-5.6-luna')
+    expect(getModelOptions('custom', baseUrl).some(({ value }) => value === 'gpt-5.6-luna')).toBe(
+      true
+    )
+    expect(CUSTOM_MODEL_VALUE).toBe('__custom_model__')
+  })
+})

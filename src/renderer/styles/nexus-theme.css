@@ -23,8 +23,7 @@ body,
 
 /* Shared page canvas and headings */
 
-.nexus-project-detail,
-.nexus-settings-container {
+.nexus-project-detail {
   background: var(--color-bg);
 }
 
@@ -32,13 +31,11 @@ body,
   padding: var(--space-400) var(--space-500);
 }
 
-.dashboard-header,
-.nexus-settings-header {
+.dashboard-header {
   border-color: var(--color-border);
 }
 
-.dashboard-header h1,
-.nexus-settings-header h1 {
+.dashboard-header h1 {
   font-size: var(--text-heading);
   font-weight: var(--weight-semibold);
 }
@@ -46,9 +43,7 @@ body,
 /* Panels and cards */
 
 .activity-container,
-.nexus-project-detail-card,
-.nexus-settings-project-item,
-.nexus-settings-about {
+.nexus-project-detail-card {
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
@@ -67,8 +62,7 @@ body,
 }
 
 /* Segmented navigation */
-.nexus-project-detail-tabs,
-.nexus-settings-tabs {
+.nexus-project-detail-tabs {
   gap: var(--space-100);
   padding: var(--space-100);
   background: var(--color-surface);
@@ -82,8 +76,7 @@ body,
   margin-bottom: var(--space-400);
 }
 
-.nexus-project-detail-tabs button,
-.nexus-settings-tab {
+.nexus-project-detail-tabs button {
   padding: var(--space-150) var(--space-300);
   border: 0;
   border-radius: var(--radius-control);
@@ -92,46 +85,15 @@ body,
   font-weight: var(--weight-medium);
 }
 
-.nexus-project-detail-tabs button:hover,
-.nexus-settings-tab:hover {
+.nexus-project-detail-tabs button:hover {
   background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
-.nexus-project-detail-tabs button.active,
-.nexus-settings-tab.active {
+.nexus-project-detail-tabs button.active {
   background: var(--color-surface-selected);
   border: 0;
   color: var(--color-text);
-}
-
-.nexus-settings-container {
-  padding: var(--space-400) var(--space-500);
-  gap: var(--space-300);
-}
-
-.nexus-settings-header,
-.nexus-settings-tabs,
-.nexus-settings-content {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.nexus-settings-header {
-  padding-top: 0;
-  padding-bottom: var(--space-300);
-}
-
-.nexus-settings-content {
-  padding-top: var(--space-200);
-}
-
-.nexus-settings-section {
-  max-width: 920px;
-  padding: var(--space-400);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 /* Controls */
@@ -178,8 +140,7 @@ select:focus {
 }
 
 @media (max-width: 900px) {
-  .nexus-project-detail,
-  .nexus-settings-container {
+  .nexus-project-detail {
     padding: var(--space-300);
   }
 }

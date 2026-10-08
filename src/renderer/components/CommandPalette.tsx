@@ -190,7 +190,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       )
     }
 
-    for (const section of settingsSections()) {
+    for (const section of settingsSections(viewContext(features))) {
       list.push({
         id: `settings:${section.id}`,
         group: 'Settings',

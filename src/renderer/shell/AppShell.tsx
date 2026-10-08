@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette } from '../components/CommandPalette'
 import { Sidebar } from '../components/Sidebar'
@@ -8,6 +8,7 @@ import { NewProjectWizard } from '../components/NewProjectWizard'
 import { useNexus } from '../context/NexusContext'
 import { homePath, projectPath, settingsPath } from '../navigation/paths'
 import { useShortcuts } from '../navigation/shortcuts'
+import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
 import './AppShell.css'
 
@@ -55,10 +56,40 @@ export function AppShell() {
   )
 }
 
+/**
+ * "When Nexus starts: the last project" (Settings › General). Only the first
+ * landing on Home moves, and only to a project that still exists and is not
+ * archived.
+ */
+function useStartPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const initialPath = useRef(location.pathname)
+  const currentPath = useRef(location.pathname)
+  currentPath.current = location.pathname
+  useEffect(() => {
+    if (initialPath.current !== homePath() && initialPath.current !== '/') return
+    let cancelled = false
+    void (async () => {
+      const config = await window.nexusAPI.getConfig()
+      if (cancelled || !config.ok || config.value.ui.startPage !== 'lastProject') return
+      // The person has already gone somewhere else.
+      if (currentPath.current !== homePath()) return
+      const lastId = readLastProject()
+      const project = config.value.projects.find((p) => p.id === lastId && p.enabled)
+      if (project) navigate(projectPath(project.id), { replace: true })
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+}
+
 function Shell() {
   const location = useLocation()
   const navigate = useNavigate()
   const { refreshProjects } = useNexus()
+  useStartPage()
   const narrow = useNarrowWindow()
   const [collapsedSetting, setCollapsedSetting] = useState(readCollapsed)
   // In a narrow window the sidebar is collapsed unless the user opens it;

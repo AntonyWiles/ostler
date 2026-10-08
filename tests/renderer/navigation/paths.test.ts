@@ -89,6 +89,9 @@ describe('old paths', () => {
   it('maps the old settings tabs', () => {
     expect(legacyRedirect('/settings', '?tab=ai')).toBe('/settings/ai')
     expect(legacyRedirect('/settings', '?tab=nope')).toBe('/settings')
+    expect(legacyRedirect('/settings', '?tab=harness')).toBe('/settings/agents')
+    expect(legacyRedirect('/settings/database', '')).toBe('/settings/data')
+    expect(legacyRedirect('/settings/ai', '')).toBeNull()
   })
 
   it('leaves current paths alone', () => {
