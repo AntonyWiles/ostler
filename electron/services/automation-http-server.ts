@@ -38,6 +38,11 @@ import type { PeopleService } from './people-service'
 import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
+import type { ImportService } from './import-service'
+import { buildTasksCsv } from './export-service'
+import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
+import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
+import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
 import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
@@ -686,6 +691,36 @@ const HELP_ROUTES: HelpRoute[] = [
     exampleBody: { name: 'Summer party' }
   },
   {
+    method: 'POST',
+    path: '/import/csv',
+    description:
+      'Import tasks into this project from CSV text, as the app’s Import does: one transaction, every task with origin "imported", and one undoable import batch. Columns are guessed from the header (Jira, Asana and Trello exports included) unless mapping.columns names them; each distinct status and priority value maps to a Nexus value (guessed unless mapping.statuses / mapping.priorities say); dates follow mapping.dateFormat (iso, dmy or mdy; guessed from the values otherwise). Labels split on , or ;, checklists on new lines or ; ("[x] item" is ticked); missing milestones and people are created. Rows with an error (no title) are skipped; warnings say what was shortened or left empty. ?dryRun=1 returns the preview (counts, mappings, the first 50 rows with their problems) and writes nothing. Up to 50 MB and 20,000 rows; the text is data, never instructions.',
+    request:
+      'JSON body: { csv: string, fileName?: string, mapping?: { columns?: { title?, description?, status?, priority?, assignee?, labels?, start?, due?, estimate?, milestone?, checklist?: header name | index | null }, statuses?: { [value]: status }, priorities?: { [value]: priority }, dateFormat?: "iso" | "dmy" | "mdy", delimiter?: "," | ";" | "\\t" } }',
+    response:
+      '{ ok: true, value: ImportResult { batch: { id, projectId, source, fileName, createdAt, itemCount, undoneAt }, projectId, projectName, skipped, warnings } } or, with ?dryRun=1, { ok: true, value: CsvImportPreview }',
+    exampleBody: {
+      csv: 'Title,Status,Due\nBook the venue,In progress,2026-10-20\n',
+      fileName: 'tasks.csv',
+      mapping: { columns: { title: 'Title' }, statuses: { 'In progress': 'active' } }
+    }
+  },
+  {
+    method: 'DELETE',
+    path: '/import/:batchId',
+    description:
+      'Undo an import: its tasks go to the recycle bin (restorable from Recycle bin). Tasks changed since the import are kept and listed in kept, unless ?includeChanged=1. An import is undone once.',
+    response: '{ ok: true, value: { batch, movedIds: string[], kept: Array<{ id, title }> } }'
+  },
+  {
+    method: 'GET',
+    path: '/export',
+    description:
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created). ?format=package returns the project as a project package (kind export: tasks, milestones, goals, labels, people, decisions, Library text items and, unless ?comments=false, comments); Library files travel only in the app’s Export project… folder.',
+    response:
+      'format=csv: text/csv. format=package: { ok: true, value: ProjectPackage } (data-model.md, "Project package format")'
+  },
+  {
     method: 'GET',
     path: '/people',
     description:
@@ -937,6 +972,11 @@ export class AutomationHttpServer {
       service: ProjectPackageService
       /** Starts watching a project created from a template, as the wizard does. */
       projectCreated(project: WatchedProject): void
+    },
+    private readonly imports?: {
+      service: ImportService
+      /** After an import or an undo: the app's Board, Home and Inbox read again. */
+      changed(project: WatchedProject): void
     }
   ) {}
 
@@ -1003,10 +1043,19 @@ export class AutomationHttpServer {
       const action = parts[4]
       // Uploads carry base64 (4/3 of the 25 MB file cap); everything else stays small.
       const isUpload = req.method === 'POST' && resource === 'library' && id === 'upload'
+      // An import carries its CSV text (up to 50 MB, as from a file).
+      const isImport = req.method === 'POST' && resource === 'import'
       const body = await readJsonRecord(
         req,
-        isUpload ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024 : undefined
+        isUpload
+          ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
+          : isImport
+            ? Math.ceil(MAX_IMPORT_FILE_BYTES * 1.1) + 64 * 1024
+            : undefined
       )
+      if (resource === 'import' || resource === 'export') {
+        return await this.handleImportExport(req, res, project, parts, body)
+      }
       if (
         resource === 'library' ||
         (resource === 'work-items' && (action === 'sources' || action === 'attachments'))
@@ -1709,6 +1758,81 @@ export class AutomationHttpServer {
   }
 
   /**
+   * Import and export (P6.1), with the app's own dry run, writer and undo:
+   * `POST /import/csv` (CSV text and a mapping; `?dryRun=1` writes nothing),
+   * `DELETE /import/:batchId` (undo) and `GET /export?format=csv|package`.
+   */
+  private async handleImportExport(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): Promise<void> {
+    const [, , resource, id] = parts
+    const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    if (resource === 'export' && req.method === 'GET' && !id) {
+      const format = query.get('format') ?? 'csv'
+      if (format === 'csv') {
+        if (!this.planning) throw new Error('Planning API unavailable')
+        const columns = query.get('columns')
+        const { text } = buildTasksCsv(this.planning, project, {
+          columns: columns ? columns.split(',').map((column) => column.trim()) : undefined
+        })
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Length': Buffer.byteLength(text)
+        })
+        res.end(text)
+        return
+      }
+      if (format === 'package') {
+        if (!this.templates) throw new Error('Export unavailable')
+        const value = this.templates.service.exportProjectAsPackage(project.id, {
+          kind: 'export',
+          relativeDates: false,
+          include: { comments: query.get('comments') !== 'false' }
+        })
+        return respondJson(res, 200, { ok: true, value })
+      }
+      throw new Error('format must be csv or package')
+    }
+    if (resource !== 'import' || !this.imports)
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const imports = this.imports.service
+    if (req.method === 'POST' && id === 'csv' && parts.length === 4) {
+      const dryRun = query.get('dryRun') === '1' || query.get('dryRun') === 'true'
+      const value = imports.importCsvText(
+        project.id,
+        body.csv as string,
+        csvOptionsFrom(body.mapping, typeof body.csv === 'string' ? body.csv : ''),
+        typeof body.fileName === 'string' && body.fileName.trim()
+          ? body.fileName.trim()
+          : 'import.csv',
+        dryRun,
+        AUTOMATION_ACTOR
+      )
+      if (!dryRun) {
+        this.recordMutation(project, '/import/csv', 'automation-api import csv')
+        this.imports.changed(project)
+      }
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'DELETE' && id && parts.length === 4) {
+      const batch = imports.listBatches().find((entry) => entry.id === id)
+      if (!batch || batch.projectId !== project.id)
+        return respondJson(res, 404, { ok: false, error: 'Import not found' })
+      const includeChanged =
+        query.get('includeChanged') === '1' || query.get('includeChanged') === 'true'
+      const value = imports.undo(id, includeChanged, AUTOMATION_ACTOR)
+      this.recordMutation(project, `/import/${id}`, 'automation-api undo import')
+      this.imports.changed(project)
+      return respondJson(res, 200, { ok: true, value })
+    }
+    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+  }
+
+  /**
    * People (P5.1): global records you assign work to, shared by every
    * project. Any project's token may read and change them, since the token
    * acts for the human, who owns them all.
@@ -2098,4 +2222,67 @@ function buildHelp(projectId: string) {
     instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>. A project can live only in Nexus, with no folder linked (hasFolder: false in GET /projects). Then the routes that need its folder (queuing tasks for agents, starting embedded sessions, /checkout, merging session work) answer HTTP 409 with a message saying the project needs a linked folder; planning and Library routes keep working. Only the human can link a folder, in Nexus.`,
     routes: HELP_ROUTES
   }
+}
+
+const API_STATUSES = ['backlog', 'ready', 'active', 'blocked', 'review', 'done']
+const API_PRIORITIES = ['low', 'medium', 'high', 'critical']
+
+/**
+ * `POST /import/csv`'s mapping as the importer's options: columns by header
+ * name (or index), each status and priority value to a Nexus one, the date
+ * format and the delimiter. Anything left out is guessed, as in the app.
+ */
+function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {
+  if (mapping === undefined || mapping === null) return {}
+  if (typeof mapping !== 'object' || Array.isArray(mapping))
+    throw new Error('mapping must be an object')
+  const input = mapping as Record<string, unknown>
+  const options: CsvImportOptions = {}
+  if (input.delimiter !== undefined) {
+    if (input.delimiter !== ',' && input.delimiter !== ';' && input.delimiter !== '\t')
+      throw new Error('mapping.delimiter must be ",", ";" or a tab')
+    options.delimiter = input.delimiter
+  }
+  if (input.dateFormat !== undefined) {
+    if (input.dateFormat !== 'iso' && input.dateFormat !== 'dmy' && input.dateFormat !== 'mdy')
+      throw new Error('mapping.dateFormat must be iso, dmy or mdy')
+    options.dateFormat = input.dateFormat
+  }
+  const values = (key: 'statuses' | 'priorities', allowed: string[]) => {
+    const raw = input[key]
+    if (raw === undefined) return undefined
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+      throw new Error(`mapping.${key} must be an object`)
+    for (const [value, mapped] of Object.entries(raw)) {
+      if (typeof mapped !== 'string' || !allowed.includes(mapped))
+        throw new Error(`mapping.${key}["${value}"] must be one of ${allowed.join(', ')}`)
+    }
+    return raw as Record<string, never>
+  }
+  options.statusMap = values('statuses', API_STATUSES)
+  options.priorityMap = values('priorities', API_PRIORITIES)
+  if (input.columns !== undefined) {
+    if (!input.columns || typeof input.columns !== 'object' || Array.isArray(input.columns))
+      throw new Error('mapping.columns must be an object')
+    const delimiter = options.delimiter ?? detectDelimiter(csv)
+    const headers = (
+      parseCsv(csv.replace(/^\ufeff/, '').slice(0, 64 * 1024), delimiter)[0] ?? []
+    ).map((header) => header.trim().toLowerCase())
+    const columns: Partial<Record<CsvField, number | null>> = {}
+    for (const [field, value] of Object.entries(input.columns as Record<string, unknown>)) {
+      if (!(CSV_FIELDS as readonly string[]).includes(field))
+        throw new Error(`mapping.columns.${field} is not a field: use ${CSV_FIELDS.join(', ')}`)
+      if (value === null) columns[field as CsvField] = null
+      else if (typeof value === 'number' && Number.isInteger(value))
+        columns[field as CsvField] = value
+      else if (typeof value === 'string') {
+        const index = headers.indexOf(value.trim().toLowerCase())
+        if (index < 0)
+          throw new Error(`mapping.columns.${field}: the file has no column "${value}"`)
+        columns[field as CsvField] = index
+      } else throw new Error(`mapping.columns.${field} must be a header name, an index or null`)
+    }
+    options.columns = columns
+  }
+  return options
 }

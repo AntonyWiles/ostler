@@ -1817,3 +1817,140 @@ describe('automation-http-server.ts template routes (P5.8)', () => {
     expect((await call('PATCH', '/templates/sample', { name: 'Mine' })).status).toBe(400)
   })
 })
+
+describe('automation-http-server.ts import and export routes (P6.1)', () => {
+  const IMPORT_PORT = PORT + 8
+  let root: string
+  let projects: WatchedProject[]
+  let planning: PlanningService
+  let server: AutomationHttpServer
+  let changed: string[]
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-import-'))
+    const { ConfigStore } = await import('../../electron/config-store')
+    const { ProjectScaffoldService } =
+      await import('../../electron/services/project-scaffold-service')
+    const { ProjectPackageService } =
+      await import('../../electron/services/project-package-service')
+    const { ImportService } = await import('../../electron/services/import-service')
+    const store = new ConfigStore(path.join(root, 'config.json'))
+    const first = store.registerProject({ name: 'Launch', folder: null })
+    store.updateProject(first.id, { automationToken: 'import-token' })
+    projects = store.getProjects()
+    planning = new PlanningService(await createMigratedDatabase(root), () =>
+      store.getProjects().map((entry) => entry.id)
+    )
+    const scaffold = new ProjectScaffoldService(store, () => root)
+    const packages = new ProjectPackageService({
+      planning,
+      registerProject: (request, fixed) => scaffold.createProject(request, fixed),
+      getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
+      dataDir: root,
+      appVersion: 'test'
+    })
+    const imports = new ImportService({
+      planning,
+      packages,
+      getProjects: () => store.getProjects(),
+      locale: () => 'en-GB'
+    })
+    changed = []
+    server = new AutomationHttpServer(
+      () => store.getProjects(),
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { service: packages, projectCreated: () => undefined },
+      { service: imports, changed: (project) => changed.push(project.id) }
+    )
+    server.start(IMPORT_PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  function call(method: string, urlPath: string, body?: unknown) {
+    return fetch(`http://127.0.0.1:${IMPORT_PORT}/automation/${projects[0].id}${urlPath}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer import-token' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
+  }
+
+  const csv = 'Task,State,When\nBook the venue,Doing,20/10/2026\nSend invites,Later,\n,Done,\n'
+  const mapping = {
+    columns: { title: 'Task', status: 'State', due: 'When' },
+    statuses: { Later: 'ready' },
+    dateFormat: 'dmy'
+  }
+
+  it('dry-runs a CSV import without writing, imports it, exports it, and undoes it', async () => {
+    const dry = await call('POST', '/import/csv?dryRun=1', { csv, mapping })
+    expect(dry.status).toBe(200)
+    const preview = ((await dry.json()) as { value: Record<string, unknown> }).value
+    expect(preview).toMatchObject({ importableCount: 2, errorRowCount: 1, dateFormat: 'dmy' })
+    expect(planning.listWorkItems(projects[0].id)).toEqual([])
+    expect(changed).toEqual([])
+
+    const done = await call('POST', '/import/csv', { csv, mapping, fileName: 'plan.csv' })
+    expect(done.status).toBe(200)
+    const result = ((await done.json()) as { value: { batch: { id: string; itemCount: number } } })
+      .value
+    expect(result.batch.itemCount).toBe(2)
+    expect(changed).toEqual([projects[0].id])
+    const items = planning.listWorkItems(projects[0].id)
+    expect(items.map((item) => [item.title, item.status, item.targetDate]).sort()).toEqual([
+      ['Book the venue', 'active', '2026-10-20'],
+      ['Send invites', 'ready', null]
+    ])
+    expect(items.every((item) => item.origin === 'imported')).toBe(true)
+
+    const exported = await call('GET', '/export?format=csv&columns=title,status')
+    expect(exported.headers.get('content-type')).toBe('text/csv; charset=utf-8')
+    const bytes = new Uint8Array(await exported.arrayBuffer())
+    // UTF-8 with a BOM, so Excel reads accents (fetch's text() would drop it).
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    const text = new TextDecoder().decode(bytes)
+    expect(text.startsWith('Title,Status\r\n')).toBe(true)
+    expect(text).toContain('Book the venue,In progress\r\n')
+
+    const pkg = await call('GET', '/export?format=package')
+    expect(
+      ((await pkg.json()) as { value: { format: string; tasks: unknown[] } }).value
+    ).toMatchObject({ format: 'nexus-project-package', tasks: [{}, {}] })
+
+    const undone = await call('DELETE', `/import/${result.batch.id}`)
+    expect(undone.status).toBe(200)
+    expect(
+      ((await undone.json()) as { value: { movedIds: string[] } }).value.movedIds
+    ).toHaveLength(2)
+    expect(planning.listWorkItems(projects[0].id)).toEqual([])
+    expect((await call('DELETE', `/import/${result.batch.id}`)).status).toBe(400)
+    expect((await call('DELETE', '/import/not-a-batch')).status).toBe(404)
+  })
+
+  it('refuses a mapping that names a column the file does not have', async () => {
+    const response = await call('POST', '/import/csv', {
+      csv,
+      mapping: { columns: { title: 'Summary' } }
+    })
+    expect(response.status).toBe(400)
+    expect(((await response.json()) as { error: string }).error).toMatch(/no column "Summary"/)
+  })
+})
