@@ -259,7 +259,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         {ai.improvementReviewEnabled && (
           <CommittedNumberField
             label={t('ai:aiSection.reviewEvery')}
-            unit="minutes"
+            unit={t('common:unit.minutes')}
             min={15}
             max={24 * 60}
             value={Math.round(ai.improvementReviewIntervalMs / 60000)}
@@ -282,7 +282,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         />
         <CommittedNumberField
           label={t('ai:aiSection.longestAnswer')}
-          unit="tokens"
+          unit={t('common:unit.tokens')}
           min={256}
           max={200000}
           step={256}

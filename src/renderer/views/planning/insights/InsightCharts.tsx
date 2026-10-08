@@ -200,9 +200,14 @@ export function ThroughputChart({ report }: { report: ProjectReport }) {
               width: 140
             }
           ),
-          column<{ week: string; count: number }>('count', 'Finished', (row) => row.count, {
-            numeric: true
-          })
+          column<{ week: string; count: number }>(
+            'count',
+            t('views:insightCharts.finished'),
+            (row) => row.count,
+            {
+              numeric: true
+            }
+          )
         ],
         rows: weeks.map((week) => ({
           id: week.weekStart,
@@ -242,9 +247,14 @@ export function CycleTimeChart({ report }: { report: ProjectReport }) {
             t('views:insightCharts.startDone'),
             (row) => row.label
           ),
-          column<{ label: string; count: number }>('count', 'Tasks', (row) => row.count, {
-            numeric: true
-          })
+          column<{ label: string; count: number }>(
+            'count',
+            t('views:insightCharts.tasksColumn'),
+            (row) => row.count,
+            {
+              numeric: true
+            }
+          )
         ],
         rows: buckets.map((bucket) => ({
           id: bucket.label,

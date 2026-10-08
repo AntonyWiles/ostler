@@ -46,10 +46,10 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
   const isRepo = Boolean(gitState?.isGitRepo)
   const counts = gitState
     ? ([
-        ['Modified', gitState.workingTreeStatus.modified],
-        ['Untracked', gitState.workingTreeStatus.untracked],
-        ['Staged', gitState.workingTreeStatus.staged],
-        ['Conflicted', gitState.workingTreeStatus.conflicted]
+        [t('projects:folderOverview.status.modified'), gitState.workingTreeStatus.modified],
+        [t('projects:folderOverview.status.untracked'), gitState.workingTreeStatus.untracked],
+        [t('projects:folderOverview.status.staged'), gitState.workingTreeStatus.staged],
+        [t('projects:folderOverview.status.conflicted'), gitState.workingTreeStatus.conflicted]
       ] as const)
     : []
 

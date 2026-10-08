@@ -158,7 +158,7 @@ function DesktopGroup() {
       />
       <CommittedNumberField
         label={t('settings:notificationsSection.manyFilesMeansLeast')}
-        unit="files"
+        unit={t('common:unit.files')}
         min={5}
         max={100}
         step={5}

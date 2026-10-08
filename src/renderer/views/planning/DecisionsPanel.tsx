@@ -108,10 +108,10 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
     .map((id) => ws.workItemsById.get(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
   const fields: Array<[string, string]> = [
-    ['Context', decision.context],
-    ['Decision', decision.decision],
-    ['Alternatives', decision.alternativesConsidered],
-    ['Consequences', decision.consequences]
+    [t('tasks:decisionsPanel.field.context'), decision.context],
+    [t('tasks:decisionsPanel.field.decision'), decision.decision],
+    [t('tasks:decisionsPanel.field.alternatives'), decision.alternativesConsidered],
+    [t('tasks:decisionsPanel.field.consequences'), decision.consequences]
   ]
   return (
     <Card as="article" className="decisions__detail" aria-label={decision.title}>

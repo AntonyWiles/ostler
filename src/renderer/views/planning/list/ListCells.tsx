@@ -448,7 +448,7 @@ export function listColumns(
                   </span>
                 </span>
               ) : (
-                muted('Unassigned')
+                muted(t('views:listCells.unassigned'))
               )
             }
             editor={(anchor) => (

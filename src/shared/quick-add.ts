@@ -1,5 +1,6 @@
 import type { PlanningPriority } from './nexus-api'
 import { isIsoDate, isoWeekday, shiftIsoDate } from './dates'
+import { taskPriorityLabel } from './task-labels'
 
 /**
  * Quick add (P5.6): one line becomes a task. Pure, so the renderer can
@@ -78,13 +79,6 @@ const PRIORITIES: Record<string, PlanningPriority> = {
   high: 'high',
   crit: 'critical',
   critical: 'critical'
-}
-
-const PRIORITY_NAMES: Record<PlanningPriority, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  critical: 'Critical'
 }
 
 /** "sat" and "sun" are words too often to be dates. */
@@ -324,7 +318,7 @@ export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddR
     if (sigil === '!' && rest.toLowerCase() in PRIORITIES) {
       if (priority === null) {
         priority = PRIORITIES[rest.toLowerCase()]
-        take(index, 1, { kind: 'priority', value: priority, display: PRIORITY_NAMES[priority] })
+        take(index, 1, { kind: 'priority', value: priority, display: taskPriorityLabel(priority) })
       }
       continue
     }

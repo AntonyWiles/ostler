@@ -33,7 +33,7 @@ export function AdvancedSection() {
         />
         <CommittedNumberField
           label={t('settings:advancedSection.checkNewCommitsEvery')}
-          unit="seconds"
+          unit={t('common:unit.seconds')}
           min={5}
           max={120}
           step={5}
@@ -202,7 +202,7 @@ function FileActivitySettings() {
       />
       <CommittedNumberField
         label={t('settings:advancedSection.checkChangesEvery')}
-        unit="ms"
+        unit={t('common:unit.ms')}
         min={500}
         max={10000}
         step={100}
@@ -211,7 +211,7 @@ function FileActivitySettings() {
       />
       <CommittedNumberField
         label={t('settings:advancedSection.groupChangesMadeWithin')}
-        unit="ms"
+        unit={t('common:unit.ms')}
         min={100}
         max={2000}
         step={100}
@@ -220,7 +220,7 @@ function FileActivitySettings() {
       />
       <CommittedNumberField
         label={t('settings:advancedSection.ignoreFilesLargerThan')}
-        unit="MB"
+        unit={t('common:unit.MB')}
         min={1}
         max={1024}
         value={Math.round(watcher.maxFileSize / (1024 * 1024))}

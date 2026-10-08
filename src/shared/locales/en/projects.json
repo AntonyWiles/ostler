@@ -355,7 +355,13 @@
     "folderNotGitRepository": "This folder is not a Git repository, so there is no branch or commit history to show.",
     "hideBranchGraph": "Hide branch graph",
     "showBranchGraph": "Show branch graph",
-    "noBranch": "No branch"
+    "noBranch": "No branch",
+    "status": {
+      "modified": "Modified",
+      "untracked": "Untracked",
+      "staged": "Staged",
+      "conflicted": "Conflicted"
+    }
   },
   "gitDiffModal": {
     "changesCommitReadOnly": "Changes in commit {{substring}}. Read-only.",

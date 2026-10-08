@@ -232,7 +232,13 @@
     "cancel": "Cancel",
     "saveDecision": "Save decision",
     "linkedTasks_one": "{{count}} linked task",
-    "linkedTasks_other": "{{count}} linked tasks"
+    "linkedTasks_other": "{{count}} linked tasks",
+    "field": {
+      "context": "Context",
+      "decision": "Decision",
+      "alternatives": "Alternatives",
+      "consequences": "Consequences"
+    }
   },
   "goalsMilestonesPanel": {
     "goalsMilestones": "Goals and milestones",

@@ -53,12 +53,13 @@ const TEXT_PROPS = new Set([
   'actionLabel',
   'valueText',
   'tooltip',
-  'content'
+  'content',
+  'unit'
 ])
 
 /** Props named for text: `submitLabel`, `disabledReason`, `emptyTitle`. */
 const TEXT_PROP_SUFFIX =
-  /[a-z](Label|Title|Text|Hint|Description|Reason|Message|Placeholder|Heading|Caption|Tooltip|Legend)$/
+  /[a-z](Label|Title|Text|Hint|Description|Reason|Message|Placeholder|Heading|Header|Caption|Tooltip|Legend)$/
 
 /**
  * Whether a string is something to translate: it has a letter in it, and it

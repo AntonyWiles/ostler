@@ -1,6 +1,7 @@
 import type { SavedViewConfig, SavedViewType } from './nexus-api/search-types'
 import { SAVED_VIEW_TYPES } from './nexus-api/search-types'
 import { EMPTY_TASK_FILTER, parseTaskFilter } from './task-filter'
+import { t } from './i18n'
 
 /**
  * Checks for saved views (P5.7), the same for the desktop app and the
@@ -11,11 +12,20 @@ export const SAVED_VIEW_NAME_MAX = 80
 const QUERY_MAX = 200
 const OPTIONS_MAX_BYTES = 20_000
 
+/** A saved view's kind, in the words of the views it opens (`navigation:views.<id>.label`). */
 export const SAVED_VIEW_TYPE_LABELS: Record<SavedViewType, string> = {
-  board: 'Board',
-  list: 'List',
-  calendar: 'Calendar',
-  timeline: 'Timeline'
+  get board() {
+    return t('navigation:views.board.label')
+  },
+  get list() {
+    return t('navigation:views.list.label')
+  },
+  get calendar() {
+    return t('navigation:views.calendar.label')
+  },
+  get timeline() {
+    return t('navigation:views.timeline.label')
+  }
 }
 
 export function parseSavedViewType(value: unknown): SavedViewType {

@@ -83,7 +83,8 @@
   "libraryItemList": {
     "noPreview": "No preview",
     "primary": "Primary",
-    "libraryItems": "Library items"
+    "libraryItems": "Library items",
+    "references": "References"
   },
   "libraryLinkModal": {
     "editLink": "Edit link",

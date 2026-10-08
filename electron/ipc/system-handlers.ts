@@ -9,6 +9,7 @@ import { isWatchedProject } from '../paths'
 import type { EventDatabase } from '../services/event-database'
 import { handleIpc } from './handle-ipc'
 import { openExternalUrl } from '../app/security'
+import { currentLocale } from '../app/locale'
 import { t } from '@shared/i18n'
 
 export interface SystemHandlerDependencies {
@@ -27,6 +28,10 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
       throw new Error(t('errors:systemHandlers.pathNotInsideOne'))
     }
   }
+
+  // A window opens in the language it was created with; after a reload it
+  // checks the current one here (P11.1).
+  handleIpc(IPC_CHANNELS.GET_LOCALE, () => currentLocale())
 
   handleIpc(IPC_CHANNELS.OPEN_EXTERNAL_LINK, async (_event, url: unknown) => {
     if (typeof url !== 'string') throw new Error('Send a link to open')

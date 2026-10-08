@@ -234,7 +234,7 @@ function AgentDetails() {
       <SettingsGroup title={t('agents:agentsSection.monitoring')}>
         <CommittedNumberField
           label={t('agents:agentsSection.checkAgentStateEvery')}
-          unit="seconds"
+          unit={t('common:unit.seconds')}
           min={1}
           max={60}
           value={Math.round(harness.pollIntervalMs / 1000)}
@@ -242,7 +242,7 @@ function AgentDetails() {
         />
         <CommittedNumberField
           label={t('agents:agentsSection.updateHealthReportEvery')}
-          unit="seconds"
+          unit={t('common:unit.seconds')}
           min={10}
           max={300}
           value={Math.round(harness.reportIntervalMs / 1000)}
@@ -250,7 +250,7 @@ function AgentDetails() {
         />
         <CommittedNumberField
           label={t('agents:agentsSection.treatAgentStuckAfter')}
-          unit="minutes"
+          unit={t('common:unit.minutes')}
           min={5}
           max={120}
           value={Math.round(harness.staleSessionThresholdMs / 60000)}
@@ -261,7 +261,7 @@ function AgentDetails() {
         />
         <CommittedNumberField
           label={t('agents:agentsSection.keepHealthReports')}
-          unit="days"
+          unit={t('common:unit.days')}
           min={1}
           max={90}
           value={harness.reportRetentionDays}

@@ -79,7 +79,10 @@ export function LibraryItemList({
   return (
     <>
       {references.length > 0 && (
-        <div className="nexus-library-grid" {...listProps('References', references)}>
+        <div
+          className="nexus-library-grid"
+          {...listProps(t('library:libraryItemList.references'), references)}
+        >
           {references.map((item) => (
             <Card
               key={item.id}

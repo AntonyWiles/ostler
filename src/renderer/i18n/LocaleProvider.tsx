@@ -43,14 +43,25 @@ export function useLocale(): LocaleInfo {
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<LocaleInfo>(initialLocale)
-  useEffect(
-    () =>
-      window.nexusAPI?.onLocaleChanged((next) => {
-        apply(next)
-        setLocale(next)
-      }),
-    []
-  )
+  useEffect(() => {
+    const update = (next: LocaleInfo) => {
+      apply(next)
+      setLocale((current) =>
+        current.language === next.language &&
+        current.formatLocale === next.formatLocale &&
+        current.languages.join() === next.languages.join()
+          ? current
+          : next
+      )
+    }
+    const unsubscribe = window.nexusAPI?.onLocaleChanged(update)
+    // The command line holds the language the window was created in; after a
+    // reload the setting may have changed since.
+    void window.nexusAPI?.getLocale?.().then((result) => {
+      if (result.ok) update(result.value)
+    })
+    return unsubscribe
+  }, [])
   return (
     <I18nextProvider i18n={i18n}>
       <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>

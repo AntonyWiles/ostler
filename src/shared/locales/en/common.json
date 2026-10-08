@@ -219,5 +219,15 @@
   },
   "timelineScale": {
     "week": "Week of {{format}}"
+  },
+  "unit": {
+    "files": "files",
+    "days": "days",
+    "seconds": "seconds",
+    "ms": "ms",
+    "MB": "MB",
+    "minutes": "minutes",
+    "ms_comment": "Milliseconds, after a number field.",
+    "tokens": "tokens"
   }
 }

@@ -444,6 +444,7 @@ export const IPC_CHANNELS = {
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
   OPEN_EXTERNAL_LINK: 'nexus:open-external-link',
+  GET_LOCALE: 'nexus:get-locale',
   OPEN_CHECKOUT: 'nexus:open-checkout',
   COPY_TEXT: 'nexus:copy-text',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
@@ -1230,6 +1231,8 @@ export interface NexusAPI {
   openInExplorer(path: string): Promise<Result<void>>
   /** Opens an http or https link in the browser (a user guide link); anything else is refused. */
   openExternalLink(url: string): Promise<Result<void>>
+  /** The interface language and formatting locale now (P11.1): a reloaded window checks its own. */
+  getLocale(): Promise<Result<LocaleInfo>>
   openCheckout(path: string, mode: 'vscode' | 'other'): Promise<Result<void>>
   copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>

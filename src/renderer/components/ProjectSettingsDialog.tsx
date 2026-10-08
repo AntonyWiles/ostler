@@ -308,7 +308,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
           <Group title={t('projects:projectSettingsDialog.board')}>
             <NumberField
               label={t('projects:projectSettingsDialog.archiveDoneTasksAfter')}
-              unit="days"
+              unit={t('common:unit.days')}
               min={0}
               max={3650}
               value={autoRun.autoArchiveDoneAfterDays ?? 0}

@@ -674,7 +674,7 @@ export function TimelineView({
           ref={gridRef}
           label={t('views:timelineView.timeline')}
           className="timeline-view__grid"
-          labelHeader="Task"
+          labelHeader={t('views:timelineView.taskHeader')}
           rows={rows}
           getRowId={(row) => row.id}
           rowClassName={(row) =>

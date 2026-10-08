@@ -1,6 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import {
-  IPC_CHANNELS,
+// Values from the modules that hold them, never the '@shared/nexus-api' barrel:
+// the barrel also brings in modules that need i18next, which a sandboxed
+// preload cannot load (P11.1).
+import { IPC_CHANNELS } from '@shared/nexus-api/ipc-types'
+import { parseAppearanceArgument } from '@shared/nexus-api/appearance-types'
+import { parseLocaleArgument } from '@shared/nexus-api/locale-types'
+import type {
   NexusAPI,
   WatchEvent,
   AIStreamChunk,
@@ -11,9 +16,7 @@ import {
   NavigateRequest,
   AppCommand,
   UpdateState,
-  LocaleInfo,
-  parseAppearanceArgument,
-  parseLocaleArgument
+  LocaleInfo
 } from '@shared/nexus-api'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -533,6 +536,7 @@ const api: NexusAPI = {
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
   openExternalLink: (url) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_EXTERNAL_LINK, url),
+  getLocale: () => ipcRenderer.invoke(IPC_CHANNELS.GET_LOCALE),
   openCheckout: (path, mode) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_CHECKOUT, path, mode),
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.COPY_TEXT, text),
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),

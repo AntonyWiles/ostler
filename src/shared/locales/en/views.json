@@ -172,7 +172,8 @@
     "leaveOutOpenTasks_hours_one": "{{summary}} The hours leave out {{count}} open task with no estimate.",
     "leaveOutOpenTasks_hours_other": "{{summary}} The hours leave out {{count}} open tasks with no estimate.",
     "day": "Day",
-    "person": "Person"
+    "person": "Person",
+    "tasksColumn": "Tasks"
   },
   "overviewInsights": {
     "insights": "Insights",
@@ -231,7 +232,8 @@
     "showSubtasks_one": "Show {{count}} subtask of {{title}}",
     "showSubtasks_other": "Show {{count}} subtasks of {{title}}",
     "hideSubtasks_one": "Hide {{count}} subtask of {{title}}",
-    "hideSubtasks_other": "Hide {{count}} subtasks of {{title}}"
+    "hideSubtasks_other": "Hide {{count}} subtasks of {{title}}",
+    "unassigned": "Unassigned"
   },
   "listView": {
     "taskTitleThenEnter": "Task title, then Enter",
@@ -299,7 +301,8 @@
     "expandGroup_one": "Expand {{group}}, {{count}} task",
     "expandGroup_other": "Expand {{group}}, {{count}} tasks",
     "collapseGroup_one": "Collapse {{group}}, {{count}} task",
-    "collapseGroup_other": "Collapse {{group}}, {{count}} tasks"
+    "collapseGroup_other": "Collapse {{group}}, {{count}} tasks",
+    "taskHeader": "Task"
   },
   "timelineRows": {
     "noMilestone": "No milestone",
