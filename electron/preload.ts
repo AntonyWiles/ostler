@@ -11,7 +11,9 @@ import {
   NavigateRequest,
   AppCommand,
   UpdateState,
-  parseAppearanceArgument
+  LocaleInfo,
+  parseAppearanceArgument,
+  parseLocaleArgument
 } from '@shared/nexus-api'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -625,6 +627,7 @@ const api: NexusAPI = {
     subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
+  onLocaleChanged: (callback) => subscribe<LocaleInfo>(IPC_CHANNELS.ON_LOCALE_CHANGED, callback),
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
@@ -634,6 +637,10 @@ const api: NexusAPI = {
   initialAppearance: (() => {
     const appearance = parseAppearanceArgument(process.argv)
     return appearance ? Object.freeze(appearance) : null
+  })(),
+  initialLocale: (() => {
+    const locale = parseLocaleArgument(process.argv)
+    return locale ? Object.freeze(locale) : null
   })()
 }
 

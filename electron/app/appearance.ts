@@ -12,6 +12,7 @@ import {
   type NexusConfigUpdate,
   type ResolvedTheme
 } from '@shared/nexus-api'
+import { isValidLanguageSetting } from './locale'
 
 /**
  * Main's side of the theme (P2.1): it mirrors `ui.theme` in
@@ -84,6 +85,9 @@ export function assertValidAppearanceUpdate(ui: NexusConfigUpdate['ui']): void {
   }
   if (ui.startPage !== undefined && !START_PAGE_SETTINGS.includes(ui.startPage)) {
     throw new Error(`Unknown start page: ${String(ui.startPage)}`)
+  }
+  if (ui.language !== undefined && !isValidLanguageSetting(ui.language)) {
+    throw new Error(`Unknown language: ${String(ui.language)}`)
   }
   if (ui.firstRunCompleted !== undefined && typeof ui.firstRunCompleted !== 'boolean') {
     throw new Error('The welcome is either finished or not')

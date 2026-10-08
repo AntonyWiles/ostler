@@ -1,0 +1,20 @@
+{
+  "time": {
+    "justNow": "just now"
+  },
+  "date": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "overdueBy_one": "Overdue by {{count}} day",
+    "overdueBy_other": "Overdue by {{count}} days",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "inDays_one": "In {{count}} day",
+    "inDays_other": "In {{count}} days"
+  },
+  "count": {
+    "task_one": "{{count}} task",
+    "task_other": "{{count}} tasks"
+  }
+}

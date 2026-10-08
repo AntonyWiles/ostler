@@ -89,6 +89,7 @@ import { syncHttpServers } from '../services/agents-switch'
 import { performance } from 'node:perf_hooks'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { handleIpc } from '../ipc/handle-ipc'
+import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 
 // ─── State ──────────────────────────────────────────────────────────────────
@@ -402,6 +403,8 @@ function notifyConfigChanged(): void {
     reminderService?.settingsChanged()
   }
   notifyHomeChanged()
+  // Before the menus and tray rebuild, so they are rebuilt in the new language.
+  applyLanguageSetting(configStore.get().ui.language)
   desktopHooks?.configChanged()
   updateService?.settingsChanged()
 }

@@ -1,7 +1,12 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'path'
 import type { PrintRequest } from '@shared/nexus-api'
-import { encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
+import {
+  encodeAppearanceArgument,
+  encodeLocaleArgument,
+  type InitialAppearance
+} from '@shared/nexus-api'
+import { currentLocale } from './locale'
 import { printHashPath } from '@shared/print-route'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
@@ -41,7 +46,10 @@ export async function renderPrintWindow<T>(
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
-      additionalArguments: [encodeAppearanceArgument(PRINT_APPEARANCE)]
+      additionalArguments: [
+        encodeAppearanceArgument(PRINT_APPEARANCE),
+        encodeLocaleArgument(currentLocale())
+      ]
     }
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' as const }))

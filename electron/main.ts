@@ -10,6 +10,7 @@ import { createWindow, focusWindow, recoverFromRendererCrash } from './app/windo
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
+import { applyLanguageSetting, peekLanguageSetting } from './app/locale'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
@@ -188,6 +189,8 @@ async function startApp(): Promise<void> {
     app.exit(1)
     return
   }
+  // The language first, so even start-up's dialogs are in it (P11.1).
+  applyLanguageSetting(peekLanguageSetting(dataDir))
   const databasePath = join(dataDir, 'nexus.db')
   // Before the config or any service opens a file in the data folder.
   if (!(await prepareDataFolder(databasePath))) {
@@ -197,6 +200,7 @@ async function startApp(): Promise<void> {
 
   denyWebPermissions()
   services = await createAppServices(dataDir)
+  applyLanguageSetting(services.configStore.get().ui.language)
   performance.mark(PERF_MARKS.servicesCreated)
   if (seedScaleParent !== null) {
     await runScaleSeed(services, seedScaleParent)
