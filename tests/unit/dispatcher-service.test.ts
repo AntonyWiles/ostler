@@ -215,17 +215,25 @@ describe('dispatcher-service.ts', () => {
     })
 
     // Create prerequisite work item A
-    const itemA = planningService.createWorkItem(project.id, {
-      title: 'Prerequisite item A',
-      status: 'ready'
-    }, { kind: 'human' })
+    const itemA = planningService.createWorkItem(
+      project.id,
+      {
+        title: 'Prerequisite item A',
+        status: 'ready'
+      },
+      { kind: 'human' }
+    )
 
     // Create dependent work item B that depends on A
-    const itemB = planningService.createWorkItem(project.id, {
-      title: 'Dependent item B',
-      status: 'ready',
-      dependencyIds: [itemA.id]
-    }, { kind: 'human' })
+    const itemB = planningService.createWorkItem(
+      project.id,
+      {
+        title: 'Dependent item B',
+        status: 'ready',
+        dependencyIds: [itemA.id]
+      },
+      { kind: 'human' }
+    )
 
     // Add harness task linked to B
     const harnessTaskB = harnessService.addTask(

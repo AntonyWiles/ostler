@@ -34,21 +34,33 @@ describe('Planning Board Swimlanes', () => {
       goalId: goal.id
     })
 
-    const itemA = service.createWorkItem('project-swimlane-test', {
-      title: 'Alpha task',
-      milestoneId: milestoneA.id,
-      status: 'ready'
-    }, { kind: 'human' })
-    const itemB = service.createWorkItem('project-swimlane-test', {
-      title: 'Beta task',
-      milestoneId: milestoneB.id,
-      status: 'active'
-    }, { kind: 'human' })
-    const itemUnassigned = service.createWorkItem('project-swimlane-test', {
-      title: 'Ad-hoc task',
-      milestoneId: null,
-      status: 'backlog'
-    }, { kind: 'human' })
+    const itemA = service.createWorkItem(
+      'project-swimlane-test',
+      {
+        title: 'Alpha task',
+        milestoneId: milestoneA.id,
+        status: 'ready'
+      },
+      { kind: 'human' }
+    )
+    const itemB = service.createWorkItem(
+      'project-swimlane-test',
+      {
+        title: 'Beta task',
+        milestoneId: milestoneB.id,
+        status: 'active'
+      },
+      { kind: 'human' }
+    )
+    const itemUnassigned = service.createWorkItem(
+      'project-swimlane-test',
+      {
+        title: 'Ad-hoc task',
+        milestoneId: null,
+        status: 'backlog'
+      },
+      { kind: 'human' }
+    )
 
     const allItems = service.listWorkItems('project-swimlane-test')
     const milestones = service.listMilestones('project-swimlane-test')
@@ -82,17 +94,22 @@ describe('Planning Board Swimlanes', () => {
   })
 
   it('correctly partitions items into origin swimlanes', () => {
-    const itemHuman = service.createWorkItem('project-swimlane-test', {
-      title: 'Human task',
-      status: 'ready'
-    }, { kind: 'human' })
+    const itemHuman = service.createWorkItem(
+      'project-swimlane-test',
+      {
+        title: 'Human task',
+        status: 'ready'
+      },
+      { kind: 'human' }
+    )
     const itemAi = service.createWorkItem(
       'project-swimlane-test',
       {
         title: 'AI generated task',
         status: 'backlog'
       },
-      { kind: 'human' }, 'ai-approved'
+      { kind: 'human' },
+      'ai-approved'
     )
     const itemImported = service.createWorkItem(
       'project-swimlane-test',
@@ -100,7 +117,8 @@ describe('Planning Board Swimlanes', () => {
         title: 'Imported task',
         status: 'review'
       },
-      { kind: 'human' }, 'imported'
+      { kind: 'human' },
+      'imported'
     )
 
     const allItems = service.listWorkItems('project-swimlane-test')
@@ -142,29 +160,41 @@ describe('Planning Board Swimlanes', () => {
     const milestoneB = service.createMilestone('project-swimlane-test', {
       name: 'Milestone Beta'
     })
-    const item = service.createWorkItem('project-swimlane-test', {
-      title: 'Cross-lane candidate',
-      milestoneId: milestoneA.id,
-      status: 'ready'
-    }, { kind: 'human' })
+    const item = service.createWorkItem(
+      'project-swimlane-test',
+      {
+        title: 'Cross-lane candidate',
+        milestoneId: milestoneA.id,
+        status: 'ready'
+      },
+      { kind: 'human' }
+    )
 
     // Simulate moving from Milestone Alpha (ready) to Milestone Beta (active)
     const targetMilestoneId = milestoneB.id
     const targetStatus: PlanningWorkItemStatus = 'active'
 
-    const updated = service.updateWorkItem(item.id, {
-      milestoneId: targetMilestoneId,
-      status: targetStatus
-    }, { kind: 'human' })
+    const updated = service.updateWorkItem(
+      item.id,
+      {
+        milestoneId: targetMilestoneId,
+        status: targetStatus
+      },
+      { kind: 'human' }
+    )
 
     expect(updated.milestoneId).toBe(milestoneB.id)
     expect(updated.status).toBe('active')
 
     // Move to unassigned lane (No milestone) and update status to done
-    const unassigned = service.updateWorkItem(item.id, {
-      milestoneId: null,
-      status: 'done'
-    }, { kind: 'human' })
+    const unassigned = service.updateWorkItem(
+      item.id,
+      {
+        milestoneId: null,
+        status: 'done'
+      },
+      { kind: 'human' }
+    )
 
     expect(unassigned.milestoneId).toBeNull()
     expect(unassigned.status).toBe('done')

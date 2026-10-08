@@ -413,10 +413,14 @@ describe('harness-http-server.ts', () => {
     afterEach(() => planningService.close())
 
     it("lets an active session report a blocker on its task's linked planning work item", async () => {
-      const item = planningService.createWorkItem(project.id, {
-        title: 'Agent-owned work',
-        status: 'ready'
-      }, { kind: 'human' })
+      const item = planningService.createWorkItem(
+        project.id,
+        {
+          title: 'Agent-owned work',
+          status: 'ready'
+        },
+        { kind: 'human' }
+      )
       const task = harnessService.addTask(
         project,
         item.title,
