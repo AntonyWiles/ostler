@@ -1,7 +1,9 @@
-import React from 'react'
+import type React from 'react'
 import type { LibraryItem } from '@shared/nexus-api'
+import { Badge, Card, Checkbox, Chip } from '../../../ui'
+import { Icon, Image } from '../../../ui/icons'
 import type { LibrarySelection } from './useLibrarySelection'
-import { ACCESS_BADGE, ACCESS_LABEL, KIND_LABEL, libraryFileUrl, relativeTime } from './libraryUi'
+import { ACCESS_LABEL, ACCESS_TONE, KIND_LABEL, libraryFileUrl, relativeTime } from './libraryUi'
 
 interface LibraryItemListProps {
   /** In display order: references first, then the rows. */
@@ -16,15 +18,15 @@ interface LibraryItemListProps {
 
 export function Tick({ item, selection }: { item: LibraryItem; selection: LibrarySelection }) {
   return (
-    <input
-      type="checkbox"
-      className="nexus-library-tick"
-      aria-label={`Select ${item.title}`}
-      checked={selection.has(item.id)}
-      tabIndex={-1}
-      onClick={(event) => event.stopPropagation()}
-      onChange={() => selection.toggle(item.id)}
-    />
+    <span className="nexus-library-tick" onClick={(event) => event.stopPropagation()}>
+      <Checkbox
+        label={null}
+        aria-label={`Select ${item.title}`}
+        checked={selection.has(item.id)}
+        tabIndex={-1}
+        onChange={() => selection.toggle(item.id)}
+      />
+    </span>
   )
 }
 
@@ -53,11 +55,15 @@ export function LibraryItemList({
       {references.length > 0 && (
         <div className="nexus-library-grid" role="listbox" aria-multiselectable="true">
           {references.map((item) => (
-            <div
+            <Card
               key={item.id}
               role="option"
               aria-selected={selection.has(item.id)}
               data-library-item={item.id}
+              interactive
+              selected={item.id === activeId}
+              padding="none"
+              tabIndex={-1}
               className={classFor(item, 'nexus-library-tile')}
               onClick={(event) => onActivate(item, event)}
               onDoubleClick={() => onOpen(item)}
@@ -66,7 +72,10 @@ export function LibraryItemList({
                 {item.file ? (
                   <img src={libraryFileUrl(item, 'thumb')} alt={item.title} loading="lazy" />
                 ) : (
-                  <span className="nexus-library-muted">No preview</span>
+                  <span className="nexus-library-muted">
+                    <Icon icon={Image} size="lg" />
+                    No preview
+                  </span>
                 )}
               </div>
               <div className="nexus-library-tile-meta">
@@ -74,9 +83,9 @@ export function LibraryItemList({
                 <span className="nexus-library-tile-title" title={item.title}>
                   {item.title}
                 </span>
-                <span className={ACCESS_BADGE[item.aiAccess]}>{ACCESS_LABEL[item.aiAccess]}</span>
+                <Badge tone={ACCESS_TONE[item.aiAccess]}>{ACCESS_LABEL[item.aiAccess]}</Badge>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
@@ -97,19 +106,17 @@ export function LibraryItemList({
               <span className="nexus-library-row-kind">{KIND_LABEL[item.kind]}</span>
               <span className="nexus-library-row-main">
                 <span className="nexus-library-row-title">
-                  {item.isPrimaryBrief && <span className="badge badge-success">Primary</span>}
+                  {item.isPrimaryBrief && <Badge tone="success">Primary</Badge>}
                   {item.title}
                 </span>
                 <span className="nexus-library-row-summary">
                   {item.summary || (item.kind === 'link' ? item.url : '')}
                 </span>
               </span>
-              <span className={ACCESS_BADGE[item.aiAccess]}>{ACCESS_LABEL[item.aiAccess]}</span>
+              <Badge tone={ACCESS_TONE[item.aiAccess]}>{ACCESS_LABEL[item.aiAccess]}</Badge>
               <span className="nexus-library-row-tags">
                 {item.tags.map((tag) => (
-                  <span key={tag} className="nexus-library-tag">
-                    #{tag}
-                  </span>
+                  <Chip key={tag}>#{tag}</Chip>
                 ))}
               </span>
               <span className="nexus-library-row-updated" title={item.updatedAt}>

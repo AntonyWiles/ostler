@@ -2,82 +2,39 @@ import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@sha
 import { BRAND } from '@shared/brand'
 import { plural } from '@shared/plural'
 import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
-import { ACCESS_OPTIONS, LIBRARY_SECTIONS, type LibrarySection } from './libraryUi'
+import { ProgressBar } from '../../../ui'
+import { ACCESS_OPTIONS } from './libraryUi'
 
 interface LibraryRailProps {
   /** Every item, archived included: the rail counts from these. */
   items: LibraryItem[]
-  section: LibrarySection
-  onSection(section: LibrarySection): void
   access: LibraryAiAccess | null
   onAccess(access: LibraryAiAccess | null): void
   tag: string | null
   onTag(tag: string | null): void
-  archived: boolean
-  onArchived(archived: boolean): void
   context: LibraryAiContextSummary | null
 }
 
-export function LibraryRail({
-  items,
-  section,
-  onSection,
-  access,
-  onAccess,
-  tag,
-  onTag,
-  archived,
-  onArchived,
-  context
-}: LibraryRailProps) {
+export function LibraryRail({ items, access, onAccess, tag, onTag, context }: LibraryRailProps) {
   const live = items.filter((item) => !item.archivedAt)
-  const archivedCount = items.length - live.length
-  const countFor = (id: LibrarySection) =>
-    id === 'all' ? live.length : live.filter((item) => item.kind === id).length
   const accessCount = (id: LibraryAiAccess) => live.filter((item) => item.aiAccess === id).length
   const tags = [...new Set(live.flatMap((item) => item.tags))].sort((a, b) => a.localeCompare(b))
 
   return (
     <aside className="nexus-library-rail" aria-label="Library filters">
-      <nav className="nexus-library-rail-group">
-        {LIBRARY_SECTIONS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            className={`nexus-library-rail-item${section === entry.id && !archived ? ' active' : ''}`}
-            onClick={() => {
-              onArchived(false)
-              onSection(entry.id)
-            }}
-          >
-            <span>{entry.label}</span>
-            <span className="nexus-library-rail-count">{countFor(entry.id)}</span>
-          </button>
-        ))}
-      </nav>
-
       <section className="nexus-library-rail-group nexus-library-context">
-        <div className="nexus-project-task-kicker">{BRAND.aiName} context</div>
+        <div className="nexus-library-kicker">{BRAND.aiName} context</div>
         {context ? (
           <>
-            <div
-              className={`nexus-library-meter${context.overBudget ? ' over' : ''}`}
-              title={`Text from Always items sent with every ${BRAND.aiName} request`}
-            >
-              <div className="nexus-library-meter-label">
-                <span>Text</span>
-                <span>
-                  {context.totalChars.toLocaleString()} / {context.budgetChars.toLocaleString()}
-                </span>
-              </div>
-              <div className="nexus-library-meter-track">
-                <div
-                  className="nexus-library-meter-fill"
-                  style={{
-                    width: `${Math.min(100, (context.totalChars / Math.max(1, context.budgetChars)) * 100)}%`
-                  }}
-                />
-              </div>
+            <div title={`Text from Always items sent with every ${BRAND.aiName} request`}>
+              <ProgressBar
+                label="Text"
+                showLabel
+                value={Math.min(context.totalChars, context.budgetChars)}
+                max={Math.max(1, context.budgetChars)}
+                valueText={`${context.totalChars.toLocaleString()} / ${context.budgetChars.toLocaleString()}`}
+                tone={context.overBudget ? 'danger' : 'accent'}
+              />
               {context.overBudget && (
                 <div className="nexus-library-meter-note">Over budget: some text is cut.</div>
               )}
@@ -115,7 +72,7 @@ export function LibraryRail({
 
       {tags.length > 0 && (
         <section className="nexus-library-rail-group">
-          <div className="nexus-project-task-kicker">Tags</div>
+          <div className="nexus-library-kicker">Tags</div>
           {tags.map((name) => (
             <button
               key={name}
@@ -129,18 +86,6 @@ export function LibraryRail({
           ))}
         </section>
       )}
-
-      <section className="nexus-library-rail-group">
-        <button
-          type="button"
-          className={`nexus-library-rail-item${archived ? ' active' : ''}`}
-          aria-pressed={archived}
-          onClick={() => onArchived(!archived)}
-        >
-          <span>Archived</span>
-          <span className="nexus-library-rail-count">{archivedCount}</span>
-        </button>
-      </section>
     </aside>
   )
 }

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { LibraryAiAccess, LibraryItem } from '@shared/nexus-api'
 import { DEFAULT_AI_ACCESS } from '@shared/nexus-api'
-import { ModalBackdrop } from '../../../components/ModalBackdrop'
+import { Button, Dialog, InlineAlert, SegmentedControl, TextArea, TextField } from '../../../ui'
+import '../../planning/planning-dialogs.css'
 import { ACCESS_OPTIONS, bareHttpUrl } from './libraryUi'
 
 interface LibraryLinkModalProps {
@@ -63,69 +64,69 @@ export function LibraryLinkModal({
     }
   }
 
+  const formId = useId()
+
   return (
-    <ModalBackdrop className="nexus-library-modal-backdrop" onClose={onClose} canDismiss={!saving}>
+    <Dialog
+      open
+      size="sm"
+      onClose={onClose}
+      canDismiss={!saving}
+      title={item ? 'Edit link' : 'Add link'}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} variant="primary" loading={saving} disabled={saving}>
+            {saving ? 'Saving…' : item ? 'Save' : 'Add link'}
+          </Button>
+        </>
+      }
+    >
       <form
-        className="nexus-library-modal nexus-project-detail-card"
-        role="dialog"
-        aria-label={item ? 'Edit link' : 'Add link'}
+        id={formId}
+        className="dialog-form"
         onSubmit={(event) => {
           event.preventDefault()
           void save()
         }}
       >
-        <div className="nexus-project-task-kicker">{item ? 'Edit link' : 'Add link'}</div>
-        <label className="nexus-library-field">
-          <span className="nexus-library-field-label">URL</span>
-          <input
-            type="url"
-            value={url}
-            autoFocus
-            placeholder="https://"
-            onChange={(event) => setUrl(event.target.value)}
-          />
-        </label>
-        <label className="nexus-library-field">
-          <span className="nexus-library-field-label">Title</span>
-          <input
-            type="text"
-            value={title}
-            maxLength={200}
-            placeholder="Defaults to the site name"
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </label>
-        <label className="nexus-library-field">
-          <span className="nexus-library-field-label">Note</span>
-          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
-        </label>
+        <TextField
+          label="URL"
+          type="url"
+          value={url}
+          autoFocus
+          placeholder="https://"
+          onChange={(event) => setUrl(event.target.value)}
+        />
+        <TextField
+          label="Title"
+          value={title}
+          maxLength={200}
+          placeholder="Defaults to the site name"
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <TextArea
+          label="Note"
+          rows={3}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
         <div className="nexus-library-field">
-          <span className="nexus-library-field-label">Nexus AI access</span>
-          <div className="nexus-library-segmented" role="radiogroup" aria-label="Nexus AI access">
-            {ACCESS_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={access === option.id}
-                className={access === option.id ? 'active' : ''}
-                onClick={() => setAccess(option.id)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <span className="nexus-library-field-label" aria-hidden="true">
+            Nexus AI access
+          </span>
+          <SegmentedControl
+            label="Nexus AI access"
+            size="sm"
+            value={access}
+            onChange={setAccess}
+            options={ACCESS_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
+          />
         </div>
-        {error && <div className="nexus-library-error">{error}</div>}
-        <div className="nexus-library-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-            {saving ? 'Saving…' : item ? 'Save' : 'Add link'}
-          </button>
-        </div>
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       </form>
-    </ModalBackdrop>
+    </Dialog>
   )
 }
