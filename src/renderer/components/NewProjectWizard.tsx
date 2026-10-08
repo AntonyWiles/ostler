@@ -5,8 +5,11 @@ import type {
   NewProjectGitignoreTemplate,
   NewProjectLocationCheck,
   NewProjectResult,
+  ProjectTemplateSummary,
   RendererProject
 } from '@shared/nexus-api'
+import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
 import {
   Button,
   Checkbox,
@@ -21,17 +24,21 @@ import {
 import { projectFolder } from '@shared/project-folder'
 import './NewProjectWizard.css'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { TemplatePicker } from './TemplatePicker'
 import { WizardSteps } from './WizardSteps'
 
 /**
- * Creating a project (D4). It starts with where the project lives: only in
- * Nexus (the default, for most projects), in a folder already on this PC, or
- * in a new folder Nexus creates. Name and colour come next, then create. A
- * new folder adds today's setup step (README, .gitignore, `git init`) and a
- * review of exactly what will be written before anything touches the disk.
+ * Creating a project (D4). It starts with how to start: blank, from a
+ * template (P5.8), or the sample project; import waits for P6.1. Then where
+ * the project lives: only in Nexus (the default, for most projects), in a
+ * folder already on this PC, or in a new folder Nexus creates. Name and
+ * colour come next, then create. A new folder adds today's setup step
+ * (README, .gitignore, `git init`) and a review of exactly what will be
+ * written before anything touches the disk.
  */
+type Start = 'blank' | 'template' | 'sample'
 type Place = 'nexus' | 'existing' | 'new'
-type Step = 'place' | 'details' | 'setup' | 'review' | 'done'
+type Step = 'start' | 'template' | 'place' | 'details' | 'setup' | 'review' | 'done'
 
 const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -40,8 +47,14 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
   { value: 'python', label: 'Python' }
 ]
 
-function stepsFor(place: Place): Exclude<Step, 'done'>[] {
-  return place === 'new' ? ['place', 'details', 'setup', 'review'] : ['place', 'details']
+function stepsFor(start: Start, place: Place): Exclude<Step, 'done'>[] {
+  const first: Exclude<Step, 'done'>[] = start === 'template' ? ['start', 'template'] : ['start']
+  return [
+    ...first,
+    ...(place === 'new'
+      ? (['place', 'details', 'setup', 'review'] as const)
+      : (['place', 'details'] as const))
+  ]
 }
 
 /** A readable default folder name: "My New App" -> "my-new-app". */
@@ -74,7 +87,10 @@ export function NewProjectWizard({
   /** The success step's primary action. */
   onOpen: (project: RendererProject) => void
 }) {
-  const [step, setStep] = useState<Step>('place')
+  const [step, setStep] = useState<Step>('start')
+  const [start, setStart] = useState<Start>('blank')
+  const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
+  const [templateId, setTemplateId] = useState<string | null>(null)
   const [place, setPlace] = useState<Place>('nexus')
   const [defaults, setDefaults] = useState<NewProjectDefaults | null>(null)
   const [busy, setBusy] = useState(false)
@@ -109,6 +125,15 @@ export function NewProjectWizard({
       setDefaults(res.value)
       setParentPath((current) => current || res.value.parentPath)
       setColor((current) => current || res.value.colors[0] || '')
+      const list = await window.nexusAPI.listProjectTemplates()
+      if (list.ok) {
+        // Blank and the sample project are choices of their own.
+        const choices = list.value.filter(
+          (template) => template.id !== BLANK_TEMPLATE_ID && template.id !== SAMPLE_TEMPLATE_ID
+        )
+        setTemplates(choices)
+        setTemplateId((current) => current ?? choices[0]?.id ?? null)
+      }
       if (!res.value.gitAvailable) {
         setInitGit(false)
         setInitialCommit(false)
@@ -120,12 +145,23 @@ export function NewProjectWizard({
     })()
   }, [])
 
-  // The name defaults to the folder's, until the human types their own.
+  // The name defaults to the template's or the folder's, until the human types their own.
   const folderLabel =
     place === 'existing' ? baseName(existingPath) : place === 'new' ? folderName : ''
+  const chosenTemplate =
+    start === 'template'
+      ? (templates.find((template) => template.id === templateId) ?? null)
+      : null
+  const startLabel =
+    start === 'sample'
+      ? BRAND.sampleProjectName
+      : start === 'template'
+        ? (chosenTemplate?.name ?? '')
+        : ''
+  const suggestedName = startLabel || folderLabel
   useEffect(() => {
-    if (!nameTouched) setName(folderLabel)
-  }, [folderLabel, nameTouched])
+    if (!nameTouched) setName(suggestedName)
+  }, [suggestedName, nameTouched])
 
   // Validate a new folder's path as it is typed, so "already exists" is
   // discovered on the first step and not after pressing Create.
@@ -154,7 +190,7 @@ export function NewProjectWizard({
     .map((tag) => tag.trim())
     .filter(Boolean)
 
-  const steps = stepsFor(place)
+  const steps = stepsFor(start, place)
   const stepIndex = steps.indexOf(step as Exclude<Step, 'done'>)
   const isLastStep = stepIndex === steps.length - 1
   const trimmedName = name.trim()
@@ -165,7 +201,13 @@ export function NewProjectWizard({
     (place === 'existing' && existingPath.trim().length > 0) ||
     (place === 'new' && folderName.trim().length > 0 && check !== null && check.problem === null)
   const stepReady =
-    step === 'place' ? placeReady : step === 'details' ? trimmedName.length > 0 : true
+    step === 'place'
+      ? placeReady
+      : step === 'details'
+        ? trimmedName.length > 0
+        : step === 'template'
+          ? chosenTemplate !== null
+          : true
   const gitAvailable = defaults?.gitAvailable ?? true
   const identityMissing = gitAvailable && defaults?.gitIdentityConfigured === false
 
@@ -194,7 +236,12 @@ export function NewProjectWizard({
         color,
         tags,
         notes: description,
-        folder: folderRequest()
+        folder: folderRequest(),
+        ...(start === 'sample'
+          ? { templateId: SAMPLE_TEMPLATE_ID }
+          : start === 'template' && templateId
+            ? { templateId }
+            : {})
       })
       if (!res.ok) {
         setError(res.error)
@@ -263,6 +310,46 @@ export function NewProjectWizard({
         )}
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
+        {step === 'start' && (
+          <RadioGroup legend="How do you want to start?">
+            <Radio
+              name="new-project-start"
+              label="Blank"
+              hint="An empty project to fill in yourself."
+              checked={start === 'blank'}
+              onChange={() => setStart('blank')}
+              data-autofocus
+            />
+            <Radio
+              name="new-project-start"
+              label="From a template"
+              hint="A ready-made plan, such as a product launch, an event or a study plan, with its milestones and tasks."
+              checked={start === 'template'}
+              disabled={templates.length === 0}
+              onChange={() => setStart('template')}
+            />
+            <Radio
+              name="new-project-start"
+              label="Sample project"
+              hint={`“${BRAND.sampleProjectName}”: a short tour whose tasks teach you ${BRAND.name} by doing. Remove it when you are done.`}
+              checked={start === 'sample'}
+              onChange={() => setStart('sample')}
+            />
+            <Radio
+              name="new-project-start"
+              label="Import"
+              hint="Coming soon: bring in a project from a file."
+              checked={false}
+              disabled
+              onChange={() => undefined}
+            />
+          </RadioGroup>
+        )}
+
+        {step === 'template' && (
+          <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />
+        )}
+
         {step === 'place' && (
           <>
             <RadioGroup legend="Where does this project live?">
@@ -272,7 +359,6 @@ export function NewProjectWizard({
                 hint="For most projects: plans, tasks and documents, with nothing on disk to manage. You can link a folder later."
                 checked={place === 'nexus'}
                 onChange={() => setPlace('nexus')}
-                data-autofocus
               />
               <Radio
                 name="new-project-place"
@@ -505,6 +591,8 @@ export function NewProjectWizard({
 }
 
 const STEP_LABELS: Record<Step, string> = {
+  start: 'How to start',
+  template: 'Template',
   place: 'Where it lives',
   details: 'Name and colour',
   setup: 'Folder setup',
