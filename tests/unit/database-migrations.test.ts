@@ -431,6 +431,30 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds the P9.1 indexes a project task list and its checklist reads use', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 8))
+    const result = await migrate()
+
+    expect(result.from).toBe(8)
+    const db = new Database(dbPath)
+    try {
+      const plan = (sql: string) =>
+        (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('p1') as Array<{ detail: string }>)
+          .map((row) => row.detail)
+          .join(' / ')
+      const tasks = plan(
+        'SELECT * FROM planning_work_items WHERE project_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC'
+      )
+      expect(tasks).toContain('idx_planning_work_items_project_updated')
+      expect(tasks).not.toContain('TEMP B-TREE')
+      expect(
+        plan('SELECT work_item_id FROM planning_checklist_checks WHERE project_id = ?')
+      ).toContain('idx_planning_checklist_checks_project')
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

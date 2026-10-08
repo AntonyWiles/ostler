@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog } from 'electron'
 import { join } from 'path'
 import * as fs from 'fs'
+import { performance } from 'node:perf_hooks'
 import { BRAND } from '@shared/brand'
+import { PERF_MARKS } from '@shared/perf-marks'
 import { deepLinkFor } from '@shared/deep-link'
 import { resolveDataDir } from './app/data-dir'
 import { createWindow, focusWindow, recoverFromRendererCrash } from './app/window'
@@ -10,6 +12,7 @@ import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
+import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
 import { DesktopIntegration } from './app/desktop/desktop'
 import { createQuitController } from './app/desktop/lifecycle'
 import { appIconPath } from './app/desktop/icons'
@@ -20,6 +23,9 @@ import {
   migrateNexusDatabase
 } from './services/database/migrations'
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
+
+performance.mark(PERF_MARKS.mainStart)
+installSqlProfiler()
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
@@ -55,6 +61,7 @@ const quitController = createQuitController({
   stopServices: async () => {
     desktop?.dispose()
     await (services?.stop() ?? Promise.resolve())
+    writeSqlProfile(dataDir)
   },
   quit: () => app.quit()
 })
@@ -130,6 +137,7 @@ function openMainWindow(hidden = false): void {
     hidden
   })
   mainWindow = win
+  performance.mark(PERF_MARKS.windowCreated)
   win.on('close', (event) => {
     quitController.onWindowClose(event, () => win.hide())
   })
@@ -154,7 +162,32 @@ if (!isPrimaryInstance) {
   app.on('before-quit', (event) => quitController.onBeforeQuit(event))
 }
 
+/**
+ * `npm run seed:scale` (P9.1): with `NEXUS_SEED_SCALE` set to the folder the
+ * scratch Git projects go in, Nexus writes the scale dataset into its data
+ * folder and quits without opening a window. Development only: a packaged
+ * build refuses the flag.
+ */
+const seedScaleParent = process.env['NEXUS_SEED_SCALE'] || null
+
+async function runScaleSeed(started: AppServices, projectsParent: string): Promise<void> {
+  let code = 0
+  try {
+    await started.seedScale(projectsParent)
+  } catch (error) {
+    console.error('seed:scale failed:', error)
+    code = 1
+  }
+  await started.stop()
+  app.exit(code)
+}
+
 async function startApp(): Promise<void> {
+  if (seedScaleParent !== null && app.isPackaged) {
+    console.error('NEXUS_SEED_SCALE is for development builds only.')
+    app.exit(1)
+    return
+  }
   const databasePath = join(dataDir, 'nexus.db')
   // Before the config or any service opens a file in the data folder.
   if (!(await prepareDataFolder(databasePath))) {
@@ -164,6 +197,11 @@ async function startApp(): Promise<void> {
 
   denyWebPermissions()
   services = await createAppServices(dataDir)
+  performance.mark(PERF_MARKS.servicesCreated)
+  if (seedScaleParent !== null) {
+    await runScaleSeed(services, seedScaleParent)
+    return
+  }
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()
   watchSystemAppearance()

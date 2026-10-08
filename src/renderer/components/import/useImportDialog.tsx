@@ -1,11 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ImportResult } from '@shared/nexus-api'
 import { plural } from '@shared/plural'
 import { useNexus } from '../../context/NexusContext'
 import { projectPath } from '../../navigation/paths'
 import { useToast } from '../../ui'
-import { ImportDialog, type ImportDialogTarget } from './ImportDialog'
+import { lazyNamed } from '../../lib/lazy-named'
+import type { ImportDialogTarget } from './ImportDialog'
+
+// The importer (and its CSV parser) loads the first time it opens (P9.1).
+const ImportDialog = lazyNamed(() => import('./ImportDialog'), 'ImportDialog')
 
 /**
  * The import dialog and what follows every import, wherever it starts (the
@@ -42,11 +46,13 @@ export function ImportFlow({
   }
 
   return (
-    <ImportDialog
-      target={target}
-      onClose={onClose}
-      onImported={(result) => void imported(result)}
-    />
+    <Suspense fallback={null}>
+      <ImportDialog
+        target={target}
+        onClose={onClose}
+        onImported={(result) => void imported(result)}
+      />
+    </Suspense>
   )
 }
 

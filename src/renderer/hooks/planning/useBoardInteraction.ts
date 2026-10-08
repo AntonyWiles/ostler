@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import {
   groupByProjectedStatus,
@@ -64,21 +64,44 @@ export function useBoardInteraction(
     [projectId]
   )
 
-  const filteredWorkItems = sortWorkItems(
-    applyTaskFilters(workItems, boardView, {
+  // Memoised (P9.1): a drag over a column re-renders the workspace on every
+  // move, and filtering and sorting thousands of tasks each time was most of
+  // the cost. The column arrays also stay the same, so cards can skip renders.
+  const meId = people.me?.id ?? null
+  const { filter: boardFilter, query: boardQuery, hideDone: boardHideDone } = boardView
+  const filteredWorkItems = useMemo(
+    () =>
+      sortWorkItems(
+        applyTaskFilters(
+          workItems,
+          { filter: boardFilter, query: boardQuery, hideDone: boardHideDone },
+          { projectedStatus, goalIdForItem, commentCounts, meId }
+        ),
+        boardSortBy,
+        boardSortDir
+      ),
+    [
+      workItems,
+      boardFilter,
+      boardQuery,
+      boardHideDone,
       projectedStatus,
       goalIdForItem,
       commentCounts,
-      meId: people.me?.id ?? null
-    }),
-    boardSortBy,
-    boardSortDir
+      meId,
+      boardSortBy,
+      boardSortDir
+    ]
   )
 
-  const itemsByStatus = groupByProjectedStatus(
-    filteredWorkItems,
-    COLUMNS.map((column) => column.status),
-    projectedStatus
+  const itemsByStatus = useMemo(
+    () =>
+      groupByProjectedStatus(
+        filteredWorkItems,
+        COLUMNS.map((column) => column.status),
+        projectedStatus
+      ),
+    [filteredWorkItems, projectedStatus]
   )
 
   const dropWorkItem = (

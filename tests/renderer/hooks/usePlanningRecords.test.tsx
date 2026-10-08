@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NexusAPI, ProjectStateUpdate } from '@shared/nexus-api'
 import {
   harnessOutpacesBoard,
+  PLANNING_POLL_MS,
   REFRESH_COALESCE_MS,
   usePlanningRecords
 } from '@renderer/hooks/planning/usePlanningRecords'
@@ -174,5 +175,34 @@ describe('harnessOutpacesBoard', () => {
         links
       )
     ).toBe(true)
+  })
+})
+
+describe('usePlanningRecords safety poll (P9.1)', () => {
+  /** Starts the hook under fake timers and returns how often the records were read. */
+  async function pollReads(safetyPoll: boolean | undefined): Promise<number> {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { reads } = setup()
+      renderHook(() =>
+        usePlanningRecords('p1', () => {}, safetyPoll === undefined ? undefined : { safetyPoll })
+      )
+      await waitFor(() => expect(reads.getPlanningWorkItems).toHaveBeenCalledTimes(1))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(PLANNING_POLL_MS * 3 + 10)
+      })
+      return reads.getPlanningWorkItems.mock.calls.length
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('does not poll when told not to (agents off): idle means no calls', async () => {
+    expect(await pollReads(false)).toBe(1)
+  })
+
+  it('polls once a minute when on, and by default', async () => {
+    expect(await pollReads(true)).toBe(4)
+    expect(await pollReads(undefined)).toBe(4)
   })
 })

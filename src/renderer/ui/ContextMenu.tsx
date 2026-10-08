@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type Ref
 } from 'react'
-import { MenuList, type MenuEntry } from './Menu'
+import { MenuList, resolveMenuItems, type MenuItems } from './Menu'
 import { assignRef } from './assign-ref'
 import './ContextMenu.css'
 
@@ -20,7 +20,8 @@ type TargetProps = {
 export interface ContextMenuProps {
   /** Names the menu ("Task actions"). */
   label: string
-  items: readonly MenuEntry[]
+  /** The entries, or a function that builds them when the menu opens. */
+  items: MenuItems
   /** The element the menu belongs to. It should be focusable for keyboard use. */
   children: ReactElement<TargetProps>
 }
@@ -59,7 +60,7 @@ export function ContextMenu({ label, items, children }: ContextMenuProps) {
       })}
       <MenuList
         label={label}
-        entries={items}
+        entries={resolveMenuItems(items, point !== null)}
         open={point !== null}
         point={point}
         onClose={() => setPoint(null)}

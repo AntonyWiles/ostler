@@ -231,10 +231,20 @@ export interface MenuTriggerProps {
 export interface MenuProps {
   /** Names the menu, and the default "…" trigger button. */
   label: string
-  items: readonly MenuEntry[]
+  /** The entries, or a function that builds them when the menu opens (cheap for long lists of cards). */
+  items: MenuItems
   /** A custom trigger; spread the props onto a button. Defaults to a "…" IconButton. */
   renderTrigger?: (props: MenuTriggerProps) => ReactElement
   placement?: Placement
+}
+
+/** Menu entries, or a function that builds them only when the menu opens (P9.1). */
+export type MenuItems = readonly MenuEntry[] | (() => readonly MenuEntry[])
+
+/** The entries of an open menu; a closed one builds none. */
+export function resolveMenuItems(items: MenuItems, open: boolean): readonly MenuEntry[] {
+  if (typeof items !== 'function') return items
+  return open ? items() : []
 }
 
 /** A button that opens a menu of actions. */
@@ -271,7 +281,7 @@ export function Menu({ label, items, renderTrigger, placement = 'bottom-start' }
       <MenuList
         id={menuId}
         label={label}
-        entries={items}
+        entries={resolveMenuItems(items, open)}
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={triggerRef}

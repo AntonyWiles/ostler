@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { memo, useEffect, useRef, type MouseEvent } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import type { AgentPill } from '@shared/planning/queue'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -36,6 +36,7 @@ import {
   Paperclip,
   Undo2
 } from '../../ui/icons'
+import { cardPropsEqual } from './card-memo'
 import './PlanningCard.css'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
@@ -64,12 +65,15 @@ export function PlanningCard({
   selected = false,
   selecting = false,
   focused,
+  dragging = false,
   subtaskCount = 0,
   onToggle
 }: {
   item: PlanningWorkItem
   ws: PlanningWorkspace
   selected?: boolean
+  /** This card is the one being dragged. */
+  dragging?: boolean
   /** Something on the board is selected, so every card shows its box. */
   selecting?: boolean
   /** The board's keyboard cursor is on this card. */
@@ -94,7 +98,8 @@ export function PlanningCard({
   const assignee = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
   const checklistTotal = item.acceptanceCriteria.length
   const checklistDone = item.checkedCriteria.length
-  const menuItems = taskMenuItems(item, ws, features)
+  // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
+  const menuItems = () => taskMenuItems(item, ws, features)
 
   // Agent facts, read only while agents are on.
   const pill = features.agents ? ws.agentPillOf(item) : null
@@ -182,7 +187,7 @@ export function PlanningCard({
   const className = [
     'task-card',
     'nexus-planning-card',
-    ws.draggingWorkItemId === item.id && 'is-dragging',
+    dragging && 'is-dragging',
     focused && 'nexus-planning-card--focused is-cursor',
     selected && 'is-selected',
     selecting && 'is-selecting'
@@ -381,3 +386,9 @@ export function PlanningCard({
     </ContextMenu>
   )
 }
+
+/**
+ * The card as the Board renders it: skips a render unless its own props or
+ * the workspace data it reads changed (`card-memo.ts`, P9.1).
+ */
+export const MemoPlanningCard = memo(PlanningCard, cardPropsEqual)

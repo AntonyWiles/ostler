@@ -29,22 +29,22 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
     async function load() {
       const inputs = await Promise.all(
         projects.map(async (project) => {
-          const [itemsRes, milestonesRes, metricsRes, harnessRes] = await Promise.all([
-            window.nexusAPI.getPlanningWorkItems(project.id),
-            window.nexusAPI.getPlanningMilestones(project.id),
-            window.nexusAPI.getPlanningProjectMetrics(project.id),
-            window.nexusAPI.getHarnessState(project.id)
-          ])
+          // Five calls a project; the task metrics come in one (P9.1), not
+          // one call per task, which flooded main with thousands at start-up.
+          const [itemsRes, milestonesRes, metricsRes, harnessRes, itemMetricsRes] =
+            await Promise.all([
+              window.nexusAPI.getPlanningWorkItems(project.id),
+              window.nexusAPI.getPlanningMilestones(project.id),
+              window.nexusAPI.getPlanningProjectMetrics(project.id),
+              window.nexusAPI.getHarnessState(project.id),
+              window.nexusAPI.getPlanningProjectWorkItemMetrics(project.id)
+            ])
           if (!itemsRes.ok || !milestonesRes.ok || !metricsRes.ok)
             throw new Error(`Couldn't load ${project.name}. Try again in a moment.`)
           const items = itemsRes.value
           const milestones = milestonesRes.value
-          const metricsByItem = new Map<string, PlanningWorkItemMetrics>()
-          await Promise.all(
-            items.map(async (item) => {
-              const result = await window.nexusAPI.getPlanningWorkItemMetrics(item.id)
-              if (result.ok) metricsByItem.set(item.id, result.value)
-            })
+          const metricsByItem = new Map<string, PlanningWorkItemMetrics>(
+            itemMetricsRes.ok ? Object.entries(itemMetricsRes.value) : []
           )
           const readiness: PlanningReadinessReport[] = milestones.map((milestone) =>
             buildReadinessReport(milestone.id, {

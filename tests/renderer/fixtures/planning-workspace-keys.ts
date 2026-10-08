@@ -123,6 +123,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'labelColor',
   'lastStatusChangeAt',
   'loadPlanning',
+  'loaded',
   'loading',
   'mergeSelectedSession',
   'milestoneGoalId',

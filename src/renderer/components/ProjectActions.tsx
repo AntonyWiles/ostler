@@ -1,14 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { RendererProject } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
 import { homePath, parseAppPath } from '../navigation/paths'
-import { ProjectRemovalWizard } from '../views/settings/ProjectRemovalWizard'
 import { ProjectColorPicker } from './ProjectColorPicker'
-import { ProjectSettingsDialog } from './ProjectSettingsDialog'
-import { SaveTemplateDialog } from './SaveTemplateDialog'
 import { useImportDialog } from './import/useImportDialog'
-import { ExportProjectDialog } from './ExportProjectDialog'
+import { lazyNamed } from '../lib/lazy-named'
 import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
 import {
   Archive,
@@ -21,6 +18,18 @@ import {
   Settings,
   Trash2
 } from '../ui/icons'
+
+// Each opens from a menu, so each loads the first time it opens (P9.1).
+const ProjectSettingsDialog = lazyNamed(
+  () => import('./ProjectSettingsDialog'),
+  'ProjectSettingsDialog'
+)
+const SaveTemplateDialog = lazyNamed(() => import('./SaveTemplateDialog'), 'SaveTemplateDialog')
+const ExportProjectDialog = lazyNamed(() => import('./ExportProjectDialog'), 'ExportProjectDialog')
+const ProjectRemovalWizard = lazyNamed(
+  () => import('../views/settings/ProjectRemovalWizard'),
+  'ProjectRemovalWizard'
+)
 
 export type ProjectAction =
   | 'rename'
@@ -143,7 +152,7 @@ export function useProjectActions(): {
   ) => actions.map((action) => all[action](project))
 
   const dialogs = (
-    <>
+    <Suspense fallback={null}>
       {configuring && (
         <ProjectSettingsDialog
           project={configuring}
@@ -185,7 +194,7 @@ export function useProjectActions(): {
           }}
         />
       )}
-    </>
+    </Suspense>
   )
 
   return { items, dialogs }

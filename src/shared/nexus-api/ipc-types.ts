@@ -311,6 +311,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
   GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
+  GET_PLANNING_PROJECT_WORK_ITEM_METRICS: 'nexus:get-planning-project-work-item-metrics',
   GET_PLANNING_MILESTONE_METRICS: 'nexus:get-planning-milestone-metrics',
   GET_PLANNING_READINESS: 'nexus:get-planning-readiness',
   GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
@@ -494,7 +495,10 @@ export const IPC_CHANNELS = {
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'nexus:set-menu-context',
   POPUP_APP_MENU: 'nexus:popup-app-menu',
-  GET_WINDOW_CHROME: 'nexus:get-window-chrome'
+  GET_WINDOW_CHROME: 'nexus:get-window-chrome',
+
+  // Performance (P9.1)
+  APP_FIRST_SCREEN: 'nexus:app-first-screen'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -872,6 +876,10 @@ export interface NexusAPI {
     scope?: PlanningWorkItemScope
   ): Promise<Result<PlanningWorkItem[]>>
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
+  /** Every live task's metrics in a project, by task id, in one call (P9.1). */
+  getPlanningProjectWorkItemMetrics(
+    projectId: string
+  ): Promise<Result<Record<string, PlanningWorkItemMetrics>>>
   getPlanningStatusTransitions(workItemId: string): Promise<Result<PlanningStatusTransition[]>>
   /**
    * When each of a project's work items last changed status, in one call.
@@ -1190,6 +1198,10 @@ export interface NexusAPI {
   popupAppMenu(position: { x: number; y: number }): Promise<Result<void>>
   /** Whether this window draws its own title bar (the setting applies when the window opens). */
   getWindowChrome(): Promise<Result<{ customTitleBar: boolean }>>
+
+  // --- Performance (P9.1) ---
+  /** The first screen (Home or a project view) has rendered: start-up work that waited may run. */
+  reportFirstScreen(): Promise<Result<void>>
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>

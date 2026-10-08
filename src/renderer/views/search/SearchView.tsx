@@ -7,6 +7,8 @@ import { EmptyState, InlineAlert, PageHeader, SearchField, Select, Skeleton } fr
 import { Icon, Search } from '../../ui/icons'
 import { SEARCH_TYPES, Snippet, searchResultPath, snippetText } from './search-results'
 import './SearchView.css'
+import { PERF_MARKS } from '@shared/perf-marks'
+import { markPerf, useRenderedMark } from '../../lib/perf-marks'
 
 /** How long typing settles before searching. */
 const SEARCH_DELAY_MS = 150
@@ -34,6 +36,8 @@ export function SearchView() {
   const [error, setError] = useState<string | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [shownFor, setShownFor] = useState('')
+  useRenderedMark(PERF_MARKS.searchResultsShown, shownFor !== '', shownFor)
   const listId = useId()
 
   useEffect(() => {
@@ -48,6 +52,7 @@ export function SearchView() {
     }
     let cancelled = false
     const timer = setTimeout(() => {
+      markPerf(PERF_MARKS.searchStarted, { key: query })
       void window.nexusAPI
         .search(query, {
           projectId: projectId ?? undefined,
@@ -64,6 +69,7 @@ export function SearchView() {
             setError(result.error)
           }
           setActiveIndex(0)
+          setShownFor(query)
         })
     }, SEARCH_DELAY_MS)
     return () => {

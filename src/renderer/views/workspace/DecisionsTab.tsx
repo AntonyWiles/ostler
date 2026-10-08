@@ -13,12 +13,13 @@ export function DecisionsTab({ ws }: ProjectViewProps) {
   useEffect(() => {
     if (!requested) return
     const decision = ws.decisions.find((candidate) => candidate.id === requested)
-    if (!decision && ws.loading) return
+    // Wait for the first load: until then an unknown id may just not be here yet.
+    if (!decision && !ws.loaded) return
     if (decision) ws.openDecisionEdit(decision)
     const next = new URLSearchParams(params)
     next.delete('decision')
     setParams(next, { replace: true })
     // Runs when the requested decision can be found.
-  }, [requested, ws.decisions, ws.loading])
+  }, [requested, ws.decisions, ws.loaded])
   return <DecisionsPanel ws={ws} />
 }

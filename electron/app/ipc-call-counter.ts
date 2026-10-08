@@ -5,12 +5,18 @@
  * `handleIpc` channel invocation is counted and, once a minute, the total and
  * the busiest channels are written to stdout (the `npm run dev` terminal).
  * It never runs in a normal launch, so it costs nothing there.
+ *
+ * The running totals since start-up are also kept on
+ * `globalThis.__nexusIpcCalls` (channel to count), which the perf suite reads
+ * from the main process to count idle calls per minute (P9.1).
  */
 const WINDOW_MS = 60_000
 
 const enabled = process.env.NEXUS_COUNT_IPC === '1'
 let counts = new Map<string, number>()
 let timer: ReturnType<typeof setInterval> | null = null
+const totals = new Map<string, number>()
+if (enabled) (globalThis as { __nexusIpcCalls?: Map<string, number> }).__nexusIpcCalls = totals
 
 function report(): void {
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
@@ -30,4 +36,5 @@ export function countIpcCall(channel: string): void {
     timer.unref?.()
   }
   counts.set(channel, (counts.get(channel) ?? 0) + 1)
+  totals.set(channel, (totals.get(channel) ?? 0) + 1)
 }

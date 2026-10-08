@@ -28,6 +28,8 @@ import { useQuickAdd } from './quick-add/QuickAddProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
+import { PERF_MARKS } from '@shared/perf-marks'
+import { markPerf, useRenderedMark } from '../lib/perf-marks'
 import { Dialog, Kbd, SearchField } from '../ui'
 import {
   Bug,
@@ -104,6 +106,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     query: '',
     results: []
   })
+  useRenderedMark(PERF_MARKS.searchResultsShown, open && found.query !== '', found.query)
   const inputRef = useRef<HTMLInputElement>(null)
   const activeRef = useRef<HTMLLIElement>(null)
   const listId = useId()
@@ -130,6 +133,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     if (!open || !trimmed) return
     let cancelled = false
     const timer = setTimeout(() => {
+      markPerf(PERF_MARKS.searchStarted, { key: trimmed })
       void window.nexusAPI.search(trimmed, { limit: CONTENT_LIMIT }).then((result) => {
         if (!cancelled) setFound({ query: trimmed, results: result.ok ? result.value : [] })
       })
