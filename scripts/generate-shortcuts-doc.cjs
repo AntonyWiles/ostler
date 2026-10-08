@@ -1,6 +1,6 @@
 /*
  * Writes the user guide's keyboard shortcuts page from the shortcut table
- * (src/renderer/navigation/shortcut-table.ts), so the page and the app cannot
+ * (src/shared/shortcuts.ts), so the page and the app cannot
  * drift: `npm run docs:shortcuts` writes it, and `npm run lint` runs this with
  * --check, which fails when the committed page is out of date.
  */
@@ -9,7 +9,7 @@ const path = require('node:path')
 const ts = require('typescript')
 
 const projectRoot = path.resolve(__dirname, '..')
-const TABLE = path.join(projectRoot, 'src', 'renderer', 'navigation', 'shortcut-table.ts')
+const TABLE = path.join(projectRoot, 'src', 'shared', 'shortcuts.ts')
 const PAGE = path.join(projectRoot, 'docs', 'user-guide', '16-keyboard-shortcuts.md')
 
 /** Loads the table module: it has no imports, so transpiling it is enough. */
@@ -43,7 +43,7 @@ function renderPage(table) {
   const lines = [
     '# Keyboard shortcuts',
     '',
-    '<!-- Generated from src/renderer/navigation/shortcut-table.ts by `npm run docs:shortcuts`. Do not edit by hand. -->',
+    '<!-- Generated from src/shared/shortcuts.ts by `npm run docs:shortcuts`. Do not edit by hand. -->',
     '',
     'Press `?` anywhere to see this list in the app, with a search box. Single-key shortcuts work when',
     "you aren't typing in a field and no dialog is open.",

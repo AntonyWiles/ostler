@@ -1,9 +1,22 @@
 /**
  * The shortcut table (information-architecture.md, "Keyboard shortcuts") as
  * plain data, with no imports, so `scripts/generate-shortcuts-doc.cjs` can
- * read it to write the user guide's shortcuts page. The handlers, the `?`
- * overlay, menus and tooltips read it through `shortcuts.ts`. P8.2 moves it to
- * src/shared so the main-process menu reads it too.
+ * read it to write the user guide's shortcuts page. The renderer's handlers,
+ * the `?` overlay and tooltips read it through
+ * `src/renderer/navigation/shortcuts.ts`; the main process's application menu
+ * (`electron/app/desktop/app-menu.ts`) and the title bar's menu button read it
+ * directly (P8.2). One table, so a key shown in a menu is the key that works.
+ *
+ * Who handles a key: the renderer's one keyboard handler (`useShortcuts`)
+ * handles every entry here. The menu only shows these keys beside its items
+ * and does not register them, so a key never fires twice. The exceptions are
+ * the keys only the menu implements: zoom, full screen and, in development,
+ * reload and DevTools.
+ *
+ * Ctrl+Z: in a text field, the browser's own undo (the Edit menu's Undo role)
+ * undoes typing. Everywhere else it is the app's undo: the `undo` entry below
+ * undoes the last action while its toast is shown. `undo` is not allowed in
+ * text fields for that reason, so the two never compete.
  */
 
 /** Where a shortcut works, in the order the overlay and the user guide list them. */
@@ -105,9 +118,9 @@ export const SHORTCUTS = [
     group: 'dates'
   },
   { id: 'library-search', keys: 'Ctrl+F', label: 'Search the Library', group: 'library' },
-  { id: 'zoom-in', keys: 'Ctrl+=', label: 'Zoom in', group: 'anywhere', since: 'P9.2' },
-  { id: 'zoom-out', keys: 'Ctrl+-', label: 'Zoom out', group: 'anywhere', since: 'P9.2' },
-  { id: 'zoom-reset', keys: 'Ctrl+0', label: 'Reset zoom', group: 'anywhere', since: 'P9.2' }
+  { id: 'zoom-in', keys: 'Ctrl+=', label: 'Zoom in', group: 'anywhere' },
+  { id: 'zoom-out', keys: 'Ctrl+-', label: 'Zoom out', group: 'anywhere' },
+  { id: 'zoom-reset', keys: 'Ctrl+0', label: 'Reset zoom', group: 'anywhere' }
 ] as const satisfies readonly ShortcutDefinition[]
 
 export type ShortcutId = (typeof SHORTCUTS)[number]['id']
@@ -123,4 +136,17 @@ export function shortcutGroups(): {
     ...group,
     shortcuts: live.filter((entry) => entry.group === group.id)
   })).filter((group) => group.shortcuts.length > 0)
+}
+
+/**
+ * An entry's keys as an Electron accelerator ("Ctrl+K" → "CmdOrCtrl+K"), or
+ * null for keys a menu does not show: sequences ("G then H"), ranges
+ * ("Ctrl+1–9"), alternatives, and single keys ("?", "J"), which work only
+ * outside text fields.
+ */
+export function menuAccelerator(keys: string): string | null {
+  if (/ (then|or) |–/.test(keys) || !/^(Ctrl|Alt)\+./.test(keys)) return null
+  const parts = keys.split(/\+(?!$)/)
+  const names: Record<string, string> = { Ctrl: 'CmdOrCtrl', Esc: 'Escape' }
+  return parts.map((part) => names[part] ?? part).join('+')
 }

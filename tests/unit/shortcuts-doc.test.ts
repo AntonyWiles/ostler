@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
-import { SHORTCUTS, shortcutGroups } from '../../src/renderer/navigation/shortcut-table'
+import { SHORTCUTS, shortcutGroups } from '../../src/shared/shortcuts'
 
 const require = createRequire(import.meta.url)
 const generator = require('../../scripts/generate-shortcuts-doc.cjs') as {
