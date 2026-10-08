@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ImportBatch, ImportSource } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { useNexus } from '../../../context/NexusContext'
 import { useImportDialog } from '../../../components/import/useImportDialog'
 import { useUndoImport } from '../../../hooks/useUndoImport'

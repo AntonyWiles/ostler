@@ -1,7 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { HarnessSession, HarnessSessionDiff } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { DiffStat } from '../../../components/DiffPatch'
 import { Button, useConfirm } from '../../../ui'
 import { RejectWorkForm } from '../../planning/RejectWorkForm'

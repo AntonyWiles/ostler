@@ -1,4 +1,3 @@
-import { plural } from '@shared/plural'
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'

@@ -16,6 +16,7 @@ import { transcriptEntryKind, TRANSCRIPT_KIND_LABEL } from './transcript-entry'
 import './LiveTranscriptModal.css'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { t } from '@shared/i18n'
+import { formatNumber, formatTime } from '@shared/format'
 
 export interface LiveTranscriptModalProps {
   projectId: string
@@ -196,7 +197,7 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
             {runtime.usage?.totalTokens && (
               <div>
                 <dt>{t('agents:liveTranscriptModal.tokens')}</dt>
-                <dd>{runtime.usage.totalTokens.toLocaleString()}</dd>
+                <dd>{formatNumber(runtime.usage.totalTokens)}</dd>
               </div>
             )}
             {runtime.stoppedForReview && (
@@ -277,7 +278,7 @@ const NEWLINE = '\n'
 
 function TranscriptEntry({ entry }: { entry: SessionTranscriptEntry }) {
   const kind = transcriptEntryKind(entry)
-  const time = new Date(entry.timestamp).toLocaleTimeString()
+  const time = formatTime(new Date(entry.timestamp), { timeStyle: 'medium' })
   if (kind === 'tool-call' || kind === 'tool-result') {
     const [firstLine, ...rest] = entry.content.split(NEWLINE)
     const body = (

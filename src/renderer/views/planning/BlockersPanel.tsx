@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import type { PlanningBlockerWithWorkItem } from '@shared/nexus-api'
 import { assertResult } from '../../utils/unwrap-result'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'

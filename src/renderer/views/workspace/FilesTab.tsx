@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { projectFolder } from '@shared/project-folder'
-import { BRAND } from '@shared/brand'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
 import { CodePanel } from '../project-detail/CodePanel'

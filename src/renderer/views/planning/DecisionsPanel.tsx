@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { plural } from '@shared/plural'
-import { BRAND } from '@shared/brand'
 import type { PlanningDecision } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
@@ -9,13 +7,14 @@ import { Pencil, Plus, Scale, Trash2 } from '../../ui/icons'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
 import './DecisionsPanel.css'
 import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 /** A decision's date in words ("8 Oct 2026"), or the stored text when it is not a date. */
 function decisionDate(value: string): string {
   const date = new Date(`${value}T00:00:00`)
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    : formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /**

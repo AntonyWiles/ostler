@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { BRAND } from '@shared/brand'
 import type { NexusWorkspaceComparison } from '@shared/nexus-api'
 import { useConfirm } from '../ui'
 import { t } from '@shared/i18n'

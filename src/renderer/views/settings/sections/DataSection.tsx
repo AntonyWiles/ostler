@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DatabaseStats } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../../utils/format'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'

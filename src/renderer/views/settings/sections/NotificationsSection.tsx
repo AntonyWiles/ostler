@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand'
 import type { DueReminderMode } from '@shared/nexus-api'
 import { isClockTime } from '@shared/reminder-settings'
 import { Select, Switch, TextField } from '../../../ui'

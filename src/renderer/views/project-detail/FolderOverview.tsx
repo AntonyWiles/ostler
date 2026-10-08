@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
 import type { GitCommit, GitProjectState } from '@shared/nexus-api'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
@@ -7,6 +6,7 @@ import { DriftOverview } from './DriftOverview'
 import { Button, Card, EmptyState, Section } from '../../ui'
 import { ChevronDown, ChevronRight, GitBranch, Icon } from '../../ui/icons'
 import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
 
 interface FolderOverviewProps {
   id: string
@@ -114,9 +114,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
                             {commit.message}
                           </span>
                           <span className="overview-muted">
-                            {commit.date
-                              ? formatDistanceToNow(new Date(commit.date), { addSuffix: true })
-                              : ''}
+                            {commit.date ? formatRelativeTime(new Date(commit.date).getTime()) : ''}
                           </span>
                         </button>
                         {open && (

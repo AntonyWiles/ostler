@@ -1,6 +1,3 @@
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type {
   AIMilestoneAdvisory,
   PlanningMilestone,
@@ -38,6 +35,7 @@ import { MilestoneDue } from './MilestoneDue'
 import type { MilestoneProgress } from './milestone-progress'
 import './MilestoneCard.css'
 import { t } from '@shared/i18n'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 
 export const MILESTONE_STATUS_OPTIONS: { value: PlanningMilestoneStatus; label: string }[] = [
   {
@@ -410,12 +408,13 @@ export function MilestoneCard({
               <AiWarnings warnings={advisory.warnings} />
               <p
                 className="milestone-card__muted"
-                title={new Date(advisory.generatedAt).toLocaleString()}
+                title={formatDateTime(new Date(advisory.generatedAt), {
+                  dateStyle: 'short',
+                  timeStyle: 'medium'
+                })}
               >
                 {t('tasks:milestoneCard.reviewed', {
-                  distanceToNow: formatDistanceToNow(new Date(advisory.generatedAt), {
-                    addSuffix: true
-                  }),
+                  when: formatRelativeTime(new Date(advisory.generatedAt).getTime()),
                   model: advisory.model
                 })}
               </p>

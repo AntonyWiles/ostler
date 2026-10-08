@@ -1,4 +1,3 @@
-import { plural } from '@shared/plural'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'

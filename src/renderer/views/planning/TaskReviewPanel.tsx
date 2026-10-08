@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { PlanningWorkItem, TaskReview } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { taskPriorityLabel } from '@shared/task-labels'
 import { AiByline } from '../../components/AiByline'
 import { Button, Checkbox, Dialog, InlineAlert, PriorityIcon, Skeleton, TextArea } from '../../ui'

@@ -47,7 +47,19 @@ void i18n.init({
 /** Translates a key: `t('tasks:drawer.dueDate.label')`, `t('common:count.task', { count })`. */
 export const t = i18n.t.bind(i18n) as (key: string | string[], options?: TOptions) => string
 
-let formatLocaleTag = SOURCE_LANGUAGE
+/**
+ * Until a locale is applied (tests, the first moments of start-up), dates and
+ * numbers follow the runtime's own locale, as they did before P11.1.
+ */
+function runtimeLocale(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().locale || SOURCE_LANGUAGE
+  } catch {
+    return SOURCE_LANGUAGE
+  }
+}
+
+let formatLocaleTag = runtimeLocale()
 
 /** The locale dates and numbers are formatted in (`format.ts`, `dates.ts`). */
 export function formatLocale(): string {

@@ -8,7 +8,6 @@ import { cardDateRangeTitle, cardDue } from './card-due'
 import { usePeople } from '../../context/PeopleContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
-import { plural } from '@shared/plural'
 import {
   Badge,
   Button,

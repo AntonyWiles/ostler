@@ -1,4 +1,3 @@
-import { plural } from '@shared/plural'
 import { useCallback, useEffect, useState } from 'react'
 import type {
   AIMasterPlanDraft,
@@ -15,7 +14,6 @@ import {
   type PlanTaskTreeEdit,
   type PlanTaskTreeEdits
 } from './PlanTaskTree'
-import { BRAND } from '@shared/brand'
 import { AiByline, AiWarnings } from '../../components/AiByline'
 import { Button, Checkbox, Dialog, InlineAlert, ProgressBar, Spinner, TextArea } from '../../ui'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'

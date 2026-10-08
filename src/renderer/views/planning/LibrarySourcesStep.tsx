@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { plural } from '@shared/plural'
-import { BRAND } from '@shared/brand'
 import type { LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
 import { visionEnabled } from '@shared/nexus-api'
 import { useConfig } from '../../hooks/useConfig'

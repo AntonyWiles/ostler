@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand'
 import { Button, Dialog } from '../ui'
 import { GuideMarkdown } from './GuideMarkdown'
 import { whatsNew } from './guide'

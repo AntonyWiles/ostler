@@ -303,7 +303,7 @@
     "aiReview": "AI review",
     "notReviewedYetReads": "Not reviewed yet. {{aiName}} reads only this milestone and its linked tasks, and suggests nothing it cannot point at.",
     "workHasChangedSince": "Work has changed since this review. Review again before relying on it.",
-    "reviewed": "Reviewed {{distanceToNow}} · {{model}}",
+    "reviewed": "Reviewed {{when}} · {{model}}",
     "planned": "Planned",
     "active": "Active",
     "complete": "Complete",

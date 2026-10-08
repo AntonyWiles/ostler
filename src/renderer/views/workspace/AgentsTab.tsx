@@ -5,8 +5,6 @@ import { sessionOwnsTask, type PlanningWorkspace } from '../../hooks/usePlanning
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath } from '../../navigation/paths'
 import { isHarnessPort } from '@shared/harness-url'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { ExecutionQueueSection } from '../planning/ExecutionQueueSection'
 import { WorkspaceBoundarySection } from '../planning/WorkspaceBoundarySection'
 import { SessionReviewModal } from '../planning/SessionReviewModal'

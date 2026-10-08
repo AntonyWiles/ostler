@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BRAND } from '@shared/brand'
 import { useShortcuts } from '../navigation/shortcuts'
 import { helpPath, settingsPath } from '../navigation/paths'
 import { useToast } from '../ui'

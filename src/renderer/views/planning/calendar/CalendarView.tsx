@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
-import { compareIsoDates, parseIsoDate, shiftIsoDate, todayIsoDate } from '@shared/dates'
+import {
+  compareIsoDates,
+  formatIsoDate,
+  parseIsoDate,
+  shiftIsoDate,
+  todayIsoDate
+} from '@shared/dates'
 import { dropTaskOnDate, shiftTaskDates, taskCalendarRange } from '@shared/planning/calendar'
 import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
@@ -44,6 +50,7 @@ import { CALENDAR_VIEW_SPEC, type CalendarViewSettings } from './calendar-settin
 import '../TaskToolbar.css'
 import './CalendarView.css'
 import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 /** What the grid holds: a task over its days, or a milestone on its target date. */
 type CalendarEntry =
@@ -66,22 +73,19 @@ const MODES = [
 ] as const
 
 function longDate(date: string): string {
-  return (
-    parseIsoDate(date)?.toLocaleDateString(undefined, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    }) ?? date
-  )
+  return formatIsoDate(date, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })
 }
 
 /** "October 2026", or "5 – 11 October 2026" for a week. */
 function periodTitle(focused: string, mode: CalendarMode): string {
   const date = parseIsoDate(focused)
   if (!date) return focused
-  if (mode === 'month')
-    return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  if (mode === 'month') return formatDate(date, { month: 'long', year: 'numeric' })
   const first = parseIsoDate(startOfWeek(focused, localeWeekStart()))!
   const last = parseIsoDate(shiftIsoDate(startOfWeek(focused, localeWeekStart()), 6))!
   const format = new Intl.DateTimeFormat(undefined, {

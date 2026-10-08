@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type {
   AIMilestoneAdvisory,
   PlanningGoal,

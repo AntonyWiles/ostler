@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AgentRequirements, RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { presetForSettings } from '@shared/ai-presets'
-import { BRAND } from '@shared/brand'
 import {
   Badge,
   Button,

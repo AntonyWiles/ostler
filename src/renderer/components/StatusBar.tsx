@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import { useFeatures } from '../navigation/features'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'

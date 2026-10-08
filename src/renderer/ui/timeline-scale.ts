@@ -1,4 +1,4 @@
-import { compareIsoDates, isoDaysBetween, parseIsoDate, shiftIsoDate } from '@shared/dates'
+import { compareIsoDates, formatIsoDate, isoDaysBetween, shiftIsoDate } from '@shared/dates'
 import { isWeekend, localeWeekStart, startOfWeek, type Weekday } from './calendar-layout'
 import { t } from '@shared/i18n'
 
@@ -88,7 +88,7 @@ export interface TimelineTick {
 }
 
 function format(date: string, options: Intl.DateTimeFormatOptions): string {
-  return parseIsoDate(date)?.toLocaleDateString(undefined, options) ?? date
+  return formatIsoDate(date, options)
 }
 
 /** Cuts `start`..`end` into pieces beginning where `next` says, each kept within the range. */

@@ -23,7 +23,8 @@ import {
   formatTime
 } from '@shared/format'
 
-afterEach(() => applyLocale({ language: 'en', formatLocale: 'en' }))
+const startingLocale = formatLocale()
+afterEach(() => applyLocale({ language: 'en', formatLocale: startingLocale }))
 
 describe('plurals', () => {
   it('counts 0, 1, 2 and many in English with _one and _other', () => {

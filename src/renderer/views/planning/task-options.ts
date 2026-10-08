@@ -18,6 +18,9 @@ export function peopleOptions(people: PeopleState, workItems: readonly PlanningW
 }
 
 /** Priorities, highest first, as select options. */
-export const PRIORITY_OPTIONS = [...TASK_PRIORITIES]
-  .reverse()
-  .map((priority) => ({ value: priority, label: taskPriorityLabel(priority) }))
+export const PRIORITY_OPTIONS = [...TASK_PRIORITIES].reverse().map((priority) => ({
+  value: priority,
+  get label() {
+    return taskPriorityLabel(priority)
+  }
+}))

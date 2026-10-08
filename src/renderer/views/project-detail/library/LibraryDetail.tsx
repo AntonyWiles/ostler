@@ -24,6 +24,7 @@ import { Archive, ExternalLink, Pencil, Trash2 } from '../../../ui/icons'
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
+import { formatNumber } from '@shared/format'
 
 const PREVIEW_CHARS = 4000
 
@@ -327,7 +328,7 @@ export function LibraryDetail({
                 <dt>{t('library:libraryDetail.text')}</dt>
                 <dd>
                   {t('library:libraryDetail.chars', {
-                    localeString: item.file.extractedChars.toLocaleString()
+                    localeString: formatNumber(item.file.extractedChars)
                   })}
                 </dd>
               </>

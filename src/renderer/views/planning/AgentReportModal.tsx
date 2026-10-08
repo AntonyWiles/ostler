@@ -1,9 +1,8 @@
-import { formatDistanceToNow } from 'date-fns'
 import { HarnessTask } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { Button, Dialog, InlineAlert } from '../../ui'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
 
 interface AgentReportModalProps {
   task: HarnessTask
@@ -42,7 +41,7 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
       <div className="dialog-form">
         <p className="dialog-muted">
           {t('agents:agentReportModal.sentAgentFinishedTask', {
-            distanceToNow: formatDistanceToNow(new Date(report.submittedAt), { addSuffix: true })
+            when: formatRelativeTime(new Date(report.submittedAt).getTime())
           })}
         </p>
 

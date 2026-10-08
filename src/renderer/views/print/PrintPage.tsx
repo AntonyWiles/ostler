@@ -15,7 +15,6 @@ import { describeCondition, EMPTY_TASK_FILTER, normalizeTaskFilter } from '@shar
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
 import { formatDate } from '@shared/format'
 import type { PrintRoute } from '@shared/print-route'
-import { BRAND } from '@shared/brand'
 import { applyTaskFilters } from '../../hooks/useTaskFilters'
 import { sortRows, type RowComparer } from '../../ui/data-table-sort'
 import { normalizeListSettings } from '../planning/list/list-settings'

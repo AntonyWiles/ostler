@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
-import { isoDaysBetween, parseIsoDate, todayIsoDate } from '@shared/dates'
+import { formatIsoDate, isoDaysBetween, parseIsoDate, todayIsoDate } from '@shared/dates'
 import {
   dependencyConflicts,
   editTaskDates,
@@ -105,14 +105,12 @@ const GROUPINGS = [
 ]
 
 function longDate(date: string): string {
-  return (
-    parseIsoDate(date)?.toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    }) ?? date
-  )
+  return formatIsoDate(date, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  })
 }
 
 /** Checklist progress from 0 to 1; a done task is full. */

@@ -23,7 +23,6 @@ import {
   taskPriorityLabel,
   taskStatusLabel
 } from '@shared/task-labels'
-import { BRAND } from '@shared/brand'
 import { useNexus } from '../../context/NexusContext'
 import {
   Button,
@@ -108,11 +107,15 @@ const DATE_FORMATS: { value: CsvDateFormat; label: string }[] = [
 ]
 const STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
   value: status,
-  label: taskStatusLabel(status)
+  get label() {
+    return taskStatusLabel(status)
+  }
 }))
 const PRIORITY_OPTIONS = [...TASK_PRIORITIES].reverse().map((priority) => ({
   value: priority,
-  label: taskPriorityLabel(priority)
+  get label() {
+    return taskPriorityLabel(priority)
+  }
 }))
 /** Value mappings shown; a column with more distinct values maps the rest by guess. */
 const MAX_VALUE_ROWS = 40

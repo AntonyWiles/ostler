@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../../../context/NexusContext'
 import { useFeatures } from '../../../navigation/features'

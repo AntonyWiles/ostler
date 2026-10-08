@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PlanningLabel } from '@shared/nexus-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
-import { plural } from '@shared/plural'
 import { Button, IconButton, TextField, useToast } from '../ui'
 import { Pencil, Trash2 } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
@@ -104,7 +103,9 @@ export function ProjectLabelsManager({
               aria-hidden="true"
             />
             <span className="project-labels__name">{label.name}</span>
-            <span className="project-labels__count">{plural(label.taskCount, 'task')}</span>
+            <span className="project-labels__count">
+              {t('common:count.task', { count: label.taskCount })}
+            </span>
             <IconButton
               size="sm"
               icon={Pencil}

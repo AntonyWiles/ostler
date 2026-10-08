@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import '../lib/monaco-setup'

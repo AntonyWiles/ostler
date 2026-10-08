@@ -136,7 +136,7 @@ describe('Overview', () => {
     const ws = await workspace()
     const { unmount } = renderOverview(ws, { agents: false, ai: true })
 
-    expect(screen.getByText(/Summary from about 3 hours ago/)).toBeInTheDocument()
+    expect(screen.getByText(/Summary from 3 hours ago/)).toBeInTheDocument()
     expect(screen.getByText(/Images were sent as descriptions/)).toBeInTheDocument()
     expect(screen.queryByText('Out of date')).toBeNull()
     unmount()

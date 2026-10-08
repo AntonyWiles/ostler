@@ -31,6 +31,7 @@ import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, type TrayAction } from './tray-menu'
+import { formatTime } from '@shared/format'
 
 /**
  * Windows integration (P8.2): the application menu, the custom title bar, deep
@@ -399,8 +400,7 @@ export class DesktopIntegration {
       unread: this.deps.unreadInboxCount(),
       aiOn: config.harness.enabled || isAiConfigured({ ...ai, hasApiKey: ai.apiKey !== '' }),
       remindersPausedUntil: this.deps.remindersPausedUntil(),
-      time: (at) =>
-        new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+      time: (at) => formatTime(new Date(at), { hour: '2-digit', minute: '2-digit' })
     })
     this.tray.setContextMenu(
       Menu.buildFromTemplate(

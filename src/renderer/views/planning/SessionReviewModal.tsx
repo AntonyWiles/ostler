@@ -1,7 +1,4 @@
 import { useEffect, useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import {
   HarnessSession,
   HarnessSessionBranchComparison,
@@ -22,6 +19,7 @@ import './planning-dialogs.css'
 import './AgentsView.css'
 import { t } from '@shared/i18n'
 import { Trans } from '../../i18n/Trans'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 
 interface SessionReviewModalProps {
   id: string
@@ -312,7 +310,7 @@ export function SessionReviewModal({
                 ? t('agents:sessionReviewModal.agentFinished')
                 : s.lastSeenAt
                   ? t('agents:sessionReviewModal.agentLastConnectedAgo', {
-                      distanceToNow: formatDistanceToNow(new Date(s.lastSeenAt))
+                      when: formatRelativeTime(new Date(s.lastSeenAt).getTime())
                     })
                   : t('agents:sessionReviewModal.agentHasNotConnected')}
             </span>
@@ -589,7 +587,7 @@ export function SessionReviewModal({
                           title={fetches
                             .map(
                               (fetch) =>
-                                `${new Date(fetch.fetchedAt).toLocaleString()} (${fetch.form})`
+                                `${formatDateTime(new Date(fetch.fetchedAt), { dateStyle: 'short', timeStyle: 'medium' })} (${fetch.form})`
                             )
                             .join('\n')}
                         >
@@ -597,9 +595,8 @@ export function SessionReviewModal({
                             ? t('agents:sessionReviewModal.notFetched')
                             : t('agents:sessionReviewModal.fetchedTimes', {
                                 count: fetches.length,
-                                distanceToNow: formatDistanceToNow(
-                                  new Date(fetches[fetches.length - 1].fetchedAt),
-                                  { addSuffix: true }
+                                when: formatRelativeTime(
+                                  new Date(fetches[fetches.length - 1].fetchedAt).getTime()
                                 )
                               })}
                         </span>

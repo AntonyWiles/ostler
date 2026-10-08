@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
 import type {
   HarnessProjectState,
   HarnessReport,
   ProjectTokenKind,
   RendererProject
 } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { presetForSettings } from '@shared/ai-presets'
 import { isHarnessPort } from '@shared/harness-url'
-import { plural } from '@shared/plural'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../../../context/NexusContext'
 import {
@@ -28,6 +25,7 @@ import { AgentSetupDialog } from '../AgentSetupDialog'
 import { AiSetupDialog } from '../AiSetupDialog'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
 import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
 
 const HEALTH: Record<HarnessReport['healthStatus'], { label: string; tone: BadgeTone }> = {
   healthy: {
@@ -512,7 +510,7 @@ function ProjectAgentTools({
                 reviewSessions: report.metrics.reviewSessions,
                 usedWorkspaceSlots: report.metrics.usedWorkspaceSlots,
                 maximumWorkspaceSlots: report.metrics.maximumWorkspaceSlots,
-                distanceToNow: formatDistanceToNow(new Date(report.generatedAt)),
+                when: formatRelativeTime(new Date(report.generatedAt).getTime()),
                 agentCount: report.metrics.activeSessions,
                 runCount: report.metrics.pendingTasks
               })}

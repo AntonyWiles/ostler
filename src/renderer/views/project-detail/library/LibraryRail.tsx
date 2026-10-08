@@ -1,10 +1,9 @@
 import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
 import { ProgressBar } from '../../../ui'
 import { ACCESS_OPTIONS } from './libraryUi'
 import { t } from '@shared/i18n'
+import { formatNumber } from '@shared/format'
 
 interface LibraryRailProps {
   /** Every item, archived included: the rail counts from these. */
@@ -33,7 +32,7 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
                 showLabel
                 value={Math.min(context.totalChars, context.budgetChars)}
                 max={Math.max(1, context.budgetChars)}
-                valueText={`${context.totalChars.toLocaleString()} / ${context.budgetChars.toLocaleString()}`}
+                valueText={`${formatNumber(context.totalChars)} / ${formatNumber(context.budgetChars)}`}
                 tone={context.overBudget ? 'danger' : 'accent'}
               />
               {context.overBudget && (

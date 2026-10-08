@@ -1,6 +1,3 @@
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type { AIProjectBrief } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
@@ -9,6 +6,7 @@ import { Badge, Button, Card, InlineAlert, Section, TextArea } from '../../ui'
 import { ChevronRight, Icon } from '../../ui/icons'
 import { HealthBadge } from './HealthBadge'
 import { t } from '@shared/i18n'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 
 /** A summary older than this describes a project state the board has likely left behind. */
 export const SUMMARY_STALE_AFTER_MS = 24 * 60 * 60 * 1000
@@ -35,9 +33,14 @@ export function AiSummarySection({ ws }: { ws: PlanningWorkspace }) {
       title={t('ai:aiSummarySection.aiSummary')}
       description={
         brief ? (
-          <span title={new Date(brief.generatedAt).toLocaleString()}>
+          <span
+            title={formatDateTime(new Date(brief.generatedAt), {
+              dateStyle: 'short',
+              timeStyle: 'medium'
+            })}
+          >
             {t('ai:aiSummarySection.summary', {
-              distanceToNow: formatDistanceToNow(new Date(brief.generatedAt), { addSuffix: true }),
+              when: formatRelativeTime(new Date(brief.generatedAt).getTime()),
               model: brief.model
             })}
           </span>
@@ -58,7 +61,7 @@ export function AiSummarySection({ ws }: { ws: PlanningWorkspace }) {
           {stale && (
             <InlineAlert tone="warning" title={t('ai:aiSummarySection.outDate')}>
               {t('ai:aiSummarySection.summaryDescribesProjectWas', {
-                distanceToNow: formatDistanceToNow(new Date(brief.generatedAt), { addSuffix: true })
+                when: formatRelativeTime(new Date(brief.generatedAt).getTime())
               })}
             </InlineAlert>
           )}

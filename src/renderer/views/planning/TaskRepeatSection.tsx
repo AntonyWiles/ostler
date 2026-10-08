@@ -20,6 +20,7 @@ import {
 import { Bell, Icon, Plus, Repeat, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { t } from '@shared/i18n'
+import { formatDate, formatDateTime } from '@shared/format'
 
 /**
  * The drawer's Repeat and Reminders (P5.6). Both apply at once, like a
@@ -106,7 +107,7 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
               <li key={reminder.id} className="task-reminders__row">
                 <Icon icon={Bell} />
                 <span>
-                  {new Date(reminder.remindAt).toLocaleString(undefined, {
+                  {formatDateTime(new Date(reminder.remindAt), {
                     weekday: 'short',
                     day: 'numeric',
                     month: 'short',
@@ -165,7 +166,7 @@ export function repeatSummary(
   const head = describeRecurrence(recurrence.rule)
   if (recurrence.endsOn) {
     const [y, m, d] = recurrence.endsOn.split('-').map(Number)
-    const until = new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    const until = formatDate(new Date(y, m - 1, d), {
       day: 'numeric',
       month: 'short',
       year: 'numeric'

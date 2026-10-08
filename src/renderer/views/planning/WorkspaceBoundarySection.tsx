@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import {
   HarnessControlExport,
   HarnessControlExportMerge,

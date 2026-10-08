@@ -30,6 +30,7 @@ import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
 import './HomeView.css'
 import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 /**
  * Home, the start page (information-architecture.md, "Home and Inbox"): a
@@ -60,7 +61,7 @@ export function HomeView() {
       <header className="nexus-home-header">
         <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
         <p>
-          {new Date().toLocaleDateString(undefined, {
+          {formatDate(new Date(), {
             weekday: 'long',
             day: 'numeric',
             month: 'long'

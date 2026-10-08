@@ -43,7 +43,9 @@
     "label_one": "{{count}} label",
     "label_other": "{{count}} labels",
     "member_one": "{{count}} member",
-    "member_other": "{{count}} members"
+    "member_other": "{{count}} members",
+    "file_one": "{{count}} file",
+    "file_other": "{{count}} files"
   },
   "keys": {
     "plus": "plus",

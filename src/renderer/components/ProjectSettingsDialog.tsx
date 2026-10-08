@@ -34,6 +34,7 @@ import {
 } from '../views/settings/agent-model-options'
 import './ProjectSettingsDialog.css'
 import { t } from '@shared/i18n'
+import { formatNumber } from '@shared/format'
 
 const COMMIT_RULES_EXAMPLE = `[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`
 
@@ -564,7 +565,7 @@ function ConventionsGroup({
         error={
           tooLong
             ? t('projects:projectSettingsDialog.keepConventionsUnderCharacters', {
-                localeString: MAX_PROJECT_CONVENTIONS_LENGTH.toLocaleString()
+                localeString: formatNumber(MAX_PROJECT_CONVENTIONS_LENGTH)
               })
             : undefined
         }

@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import { GUIDE_PAGES, findGuidePage } from '../../help/guide'
 import { GuideMarkdown } from '../../help/GuideMarkdown'
 import { helpPath } from '../../navigation/paths'

@@ -1,5 +1,4 @@
 import type { ReportAtRisk, ReportTaskRef } from '@shared/nexus-api'
-import { plural } from '@shared/plural'
 import { Card, StatusBadge, relativeDateText } from '../../../ui'
 import { CircleCheck, Icon } from '../../../ui/icons'
 import { shortDate } from './report-format'

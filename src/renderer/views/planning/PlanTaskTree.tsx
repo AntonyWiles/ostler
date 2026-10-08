@@ -91,7 +91,9 @@ export function PlanTaskTree({
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
-  label: taskPriorityLabel(priority)
+  get label() {
+    return taskPriorityLabel(priority)
+  }
 }))
 
 function PlanTaskTreeNode({

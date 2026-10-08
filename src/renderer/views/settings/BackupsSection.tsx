@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { BackupEntry, BackupReason } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { Button, Switch, useConfirm, VisuallyHidden } from '../../ui'
 import { CommittedNumberField, SettingsGroup } from './settings-form'
 import { t } from '@shared/i18n'
+import { formatDateTime } from '@shared/format'
 
 interface BackupsSectionProps {
   config: RendererConfig
@@ -147,7 +147,10 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
           </thead>
           <tbody>
             {backups.map((backup) => {
-              const date = new Date(backup.createdAt).toLocaleString()
+              const date = formatDateTime(new Date(backup.createdAt), {
+                dateStyle: 'short',
+                timeStyle: 'medium'
+              })
               return (
                 <tr key={backup.id}>
                   <td>{date}</td>

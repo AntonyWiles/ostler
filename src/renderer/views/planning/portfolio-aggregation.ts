@@ -1,4 +1,3 @@
-import { plural } from '@shared/plural'
 import type {
   HarnessProjectState,
   PlanningAggregateMetrics,

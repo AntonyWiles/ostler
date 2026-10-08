@@ -5,7 +5,6 @@ import { CopyDiagnosticsButton } from '../../../components/CopyDiagnosticsButton
 import { useUpdateState } from '../../../hooks/useUpdateState'
 import { Button, Dialog, ErrorText, ProgressBar, Switch, useConfirm } from '../../../ui'
 import { absoluteTimeText } from '../../../ui/date-text'
-import { plural } from '@shared/plural'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { t } from '@shared/i18n'
 

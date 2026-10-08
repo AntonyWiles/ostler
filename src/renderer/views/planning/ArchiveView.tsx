@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import { RECYCLE_BIN_RETENTION_DAYS, type PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
@@ -17,6 +16,7 @@ import {
 import { Archive, RotateCcw, Trash2 } from '../../ui/icons'
 import './ArchiveView.css'
 import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -326,7 +326,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                   <span className="archive-table__when-label">
                     {isBin ? t('tasks:archiveView.deleted') : t('tasks:archiveView.archived')}{' '}
                   </span>
-                  {when ? new Date(when).toLocaleDateString() : ''}
+                  {when ? formatDate(new Date(when), {}) : ''}
                 </span>
                 {isBin && (
                   <span role="cell" className="archive-table__muted">

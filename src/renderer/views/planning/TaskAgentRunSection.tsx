@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Badge, Button, Checkbox, Dialog, TextField, useConfirm, type BadgeTone } from '../../ui'
@@ -118,7 +116,7 @@ export function TaskAgentRunSection({
           ) : diff ? (
             <>
               <div className="task-agent-run__summary">
-                <strong>{plural(diff.filesChanged, 'file')}</strong>
+                <strong>{t('common:count.file', { count: diff.filesChanged })}</strong>
                 <span className="is-added">+{diff.insertions}</span>
                 <span className="is-removed">-{diff.deletions}</span>
                 <details>

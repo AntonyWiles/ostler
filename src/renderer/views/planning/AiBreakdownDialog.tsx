@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { plural } from '@shared/plural'
 import type { PlanningPriority } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -11,7 +10,9 @@ import { t } from '@shared/i18n'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
-  label: taskPriorityLabel(priority)
+  get label() {
+    return taskPriorityLabel(priority)
+  }
 }))
 
 /** Review Nexus AI's breakdown of a goal; only the ticked suggestions become backlog tasks. */

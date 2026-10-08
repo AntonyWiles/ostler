@@ -2,6 +2,7 @@ import React from 'react'
 import { Badge } from '../ui'
 import type { HarnessEmbeddedRuntime, HarnessSessionProvenance } from '@shared/nexus-api'
 import { t } from '@shared/i18n'
+import { formatNumber, formatTime } from '@shared/format'
 
 export interface ProvenanceBadgeProps {
   provenance: HarnessSessionProvenance
@@ -48,7 +49,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
       if (embeddedRuntime.usage?.totalTokens) {
         parts.push(
           t('ai:provenanceBadge.tokens', {
-            localeString: embeddedRuntime.usage.totalTokens.toLocaleString()
+            localeString: formatNumber(embeddedRuntime.usage.totalTokens)
           })
         )
       }
@@ -56,7 +57,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
         parts.push(t('ai:provenanceBadge.stoppedReview'))
       }
       if (embeddedRuntime.stall) {
-        const since = new Date(embeddedRuntime.stall.since).toLocaleTimeString()
+        const since = formatTime(new Date(embeddedRuntime.stall.since), { timeStyle: 'medium' })
         parts.push(
           t('ai:provenanceBadge.stalledSince', { since, reason: embeddedRuntime.stall.reason })
         )

@@ -7,7 +7,6 @@ import type {
   RendererConfigUpdate
 } from '@shared/nexus-api'
 import { AI_PRESETS, aiPreset, presetForSettings, type AiPreset } from '@shared/ai-presets'
-import { BRAND } from '@shared/brand'
 import {
   Button,
   Combobox,

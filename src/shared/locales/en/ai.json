@@ -203,9 +203,9 @@
   },
   "aiSummarySection": {
     "aiSummary": "AI summary",
-    "summary": "Summary from {{distanceToNow}} · {{model}}",
+    "summary": "Summary from {{when}} · {{model}}",
     "canSumUpPlan": "{{aiName}} can sum up your plan and agent activity as risks and next steps. It can't queue tasks or control agents.",
-    "summaryDescribesProjectWas": "This summary describes the project as it was {{distanceToNow}}, not as it is now. Refresh it before acting on it.",
+    "summaryDescribesProjectWas": "This summary describes the project as it was {{when}}, not as it is now. Refresh it before acting on it.",
     "outDate": "Out of date",
     "risks": "Risks",
     "recommendations": "Recommendations",

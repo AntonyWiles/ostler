@@ -86,9 +86,7 @@ function dateText(value: string, done: boolean, due: boolean) {
     : t('views:listCells.starts', { date: formatIsoDate(value, { dateStyle: 'full' }) })
   return (
     <span
-      className={
-        shown.tone !== 'plain' ? `list-cell__due is-${shown.tone}` : undefined
-      }
+      className={shown.tone !== 'plain' ? `list-cell__due is-${shown.tone}` : undefined}
       title={title}
     >
       {/* Overdue has its own icon and words, not only its colour (P9.2, WCAG 1.4.1). */}

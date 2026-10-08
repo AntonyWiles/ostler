@@ -39,14 +39,17 @@ import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
 import './WorkItemDrawer.css'
 import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
-  label: taskPriorityLabel(priority)
+  get label() {
+    return taskPriorityLabel(priority)
+  }
 }))
 
-const formatDate = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const stampDate = (at: number) =>
+  formatDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' })
 
 /**
  * The task drawer (design-system.md, "Drawers"): the task as a document you
@@ -193,10 +196,10 @@ function DrawerFooter({
         <span>
           {item.updatedAt && item.updatedAt !== item.createdAt
             ? t('tasks:workItemDrawer.createdUpdated', {
-                created: formatDate(item.createdAt),
-                updated: formatDate(item.updatedAt)
+                created: stampDate(item.createdAt),
+                updated: stampDate(item.updatedAt)
               })
-            : t('tasks:workItemDrawer.created', { date: formatDate(item.createdAt) })}
+            : t('tasks:workItemDrawer.created', { date: stampDate(item.createdAt) })}
         </span>
         {ws.pendingLibraryChanges?.workItemId === item.id && (
           <span>{t('tasks:workItemDrawer.reLinkedSourcesAttachments')}</span>

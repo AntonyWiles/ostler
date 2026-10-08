@@ -1,5 +1,4 @@
 import React from 'react'
-import { plural } from '@shared/plural'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { NextTaskReviewItem } from '../project-detail/types'
@@ -24,7 +23,9 @@ interface AINextTasksModalProps {
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
-  label: taskPriorityLabel(priority)
+  get label() {
+    return taskPriorityLabel(priority)
+  }
 }))
 
 /** Review Nexus AI's next five tasks; approving creates tasks and never queues an agent. */

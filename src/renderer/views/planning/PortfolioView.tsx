@@ -5,7 +5,6 @@ import type {
   RendererProject
 } from '@shared/nexus-api'
 import { buildReadinessReport } from '@shared/planning-readiness'
-import { plural } from '@shared/plural'
 import { useFeatures } from '../../navigation/features'
 import { useNavigate } from 'react-router-dom'
 import { projectHealth } from '@shared/planning/health'
