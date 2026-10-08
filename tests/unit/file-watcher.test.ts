@@ -151,4 +151,20 @@ describe('file-watcher.ts', () => {
     service.stopWatching(project.id)
     expect(service.getStatus()).toEqual({ running: false, projects: [] })
   })
+
+  it('reports each status change, but not each file event, as status-changed', async () => {
+    const changes: string[] = []
+    service.on('status-changed', (projectId: string) => changes.push(projectId))
+    service.startWatching(project, [], 10)
+    await delay(250)
+    const eventPromise = waitForWatchEvent(service)
+    fs.writeFileSync(path.join(tempDir, 'file.ts'), 'file\n')
+    await eventPromise
+    expect(changes).toEqual([project.id])
+
+    service.pauseProject(project.id)
+    service.resumeProject(project.id, project, [], 10)
+    service.stopWatching(project.id)
+    expect(changes).toEqual(Array(4).fill(project.id))
+  })
 })

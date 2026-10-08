@@ -204,4 +204,21 @@ describe('config-store.ts', () => {
     expect(store.get().ai.apiKey).toBe('')
     expect(fs.readFileSync(configFilePath, 'utf8')).not.toContain(rawKey)
   })
+
+  it('tells its listener about every change to the project list or a project', () => {
+    const store = new ConfigStore(configFilePath)
+    const changed: string[] = []
+    store.setProjectsChangedListener((projectId) => changed.push(projectId))
+    fs.mkdirSync(path.join(tempDir, 'project'))
+    const project = store.addProject(path.join(tempDir, 'project'), 'Project')
+    store.updateProject(project.id, { enabled: false })
+    store.updateProjectAutoDispatchConfig(project.id, { enabled: true })
+    store.generateAutomationToken(project.id)
+    store.revokeAutomationToken(project.id)
+    store.regenerateHarnessToken(project.id)
+    store.update({ ui: { ...store.get().ui, theme: 'light' } })
+    store.removeProject(project.id)
+    store.removeProject('not-a-project')
+    expect(changed).toEqual(Array(7).fill(project.id))
+  })
 })

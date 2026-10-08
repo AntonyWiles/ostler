@@ -124,7 +124,9 @@ function startServices(): void {
   fileWatcher.on('watch-event', (event) => {
     database.insertWatchEvent(event)
     mainWindow?.webContents.send(IPC_CHANNELS.ON_WATCH_EVENT, event)
+    notifyWatcherStatus(event.projectId, { throttle: true })
   })
+  fileWatcher.on('status-changed', (projectId: string) => notifyWatcherStatus(projectId))
 
   fileWatcher.on('watcher-error', (err) => {
     console.error('Watcher error:', err)
@@ -148,6 +150,42 @@ async function recoverInterruptedSessions(projects: WatchedProject[]): Promise<v
       console.error(`Recovering interrupted sessions failed for project ${project.id}:`, error)
     }
   }
+}
+
+/** Event counts move with every file change; the status bar needs them only this often. */
+const WATCHER_STATUS_THROTTLE_MS = 5_000
+let watcherStatusTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * Tells the renderer the watcher's status changed, so it re-reads it. A
+ * started, stopped, paused, resumed or failed watcher says so at once; a file
+ * event only bumps a counter, so those are sent at most every five seconds.
+ */
+function notifyWatcherStatus(projectId: string, { throttle = false } = {}): void {
+  const send = () =>
+    mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId,
+      field: 'watcher',
+      data: null
+    })
+  if (!throttle) {
+    send()
+    return
+  }
+  if (watcherStatusTimer) return
+  watcherStatusTimer = setTimeout(() => {
+    watcherStatusTimer = null
+    send()
+  }, WATCHER_STATUS_THROTTLE_MS)
+}
+
+/** The project list or a project's config changed: the renderer re-reads its projects. */
+function notifyProjectsChanged(projectId: string): void {
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId,
+    field: 'projects',
+    data: null
+  })
 }
 
 const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000
@@ -179,6 +217,8 @@ function runHousekeeping(): void {
 async function stopServices(): Promise<void> {
   if (housekeepingTimer) clearInterval(housekeepingTimer)
   housekeepingTimer = null
+  if (watcherStatusTimer) clearTimeout(watcherStatusTimer)
+  watcherStatusTimer = null
   backupService?.stop()
   // Must run before harnessHttpServer/database shut down -- it still needs
   // both to record each stopped session's final state.
@@ -544,6 +584,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   dataDir = dir
   const databasePath = join(dataDir, 'nexus.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
+  configStore.setProjectsChangedListener(notifyProjectsChanged)
   database = new EventDatabase(databasePath)
   planningService = new PlanningService(databasePath, () =>
     configStore.getProjects().map((project) => project.id)
@@ -767,7 +808,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
           field: 'library',
           data: null
         })
-    }
+    },
+    (project) =>
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
+        data: null
+      })
   )
 
   projectRuntimeController = new ProjectRuntimeController({

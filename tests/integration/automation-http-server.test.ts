@@ -257,6 +257,39 @@ describe('automation-http-server.ts planning routes', () => {
     )
   })
 
+  it('pushes a planning change for each successful mutation and none for a read', async () => {
+    server.stop()
+    const changed: string[] = []
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (changedProject) => changed.push(changedProject.id)
+    )
+    server.start(PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect((await call('GET', `/automation/${project.id}/goals`)).status).toBe(200)
+    expect(changed).toEqual([])
+    const created = await call('POST', `/automation/${project.id}/goals`, {
+      title: 'Ship it',
+      outcome: 'Shipped'
+    })
+    expect(created.status).toBe(200)
+    expect((await call('POST', `/automation/${project.id}/goals`, { title: '' })).status).toBe(400)
+    expect(changed).toEqual([project.id])
+  })
+
   it('writes a credential-free audit entry for each successful planning mutation', async () => {
     const goal = await call('POST', `/automation/${project.id}/goals`, {
       title: 'Audited goal',

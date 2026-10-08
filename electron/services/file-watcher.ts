@@ -39,6 +39,11 @@ function matchesIgnorePattern(relativePath: string, pattern: string): boolean {
   )
 }
 
+/**
+ * Watches project folders. Emits `watch-event` per file change, `watcher-error`
+ * on a watcher failure, and `status-changed` (with the project id) whenever
+ * what `getStatus()` reports changes for any reason other than a new event.
+ */
 export class FileWatcherService extends EventEmitter {
   private watchers: Map<string, FSWatcher>
   private eventCounts: Map<string, number>
@@ -99,6 +104,7 @@ export class FileWatcherService extends EventEmitter {
     this.eventCounts.set(project.id, this.eventCounts.get(project.id) || 0)
     this.pausedProjects.delete(project.id)
     this.errors.delete(project.id)
+    this.emit('status-changed', project.id)
 
     const handleEvent = (type: FileChangeType, filePath: string) => {
       if (this.pausedProjects.has(project.id)) {
@@ -150,6 +156,7 @@ export class FileWatcherService extends EventEmitter {
         console.error(`Watcher error for project ${project.id}:`, message)
         this.errors.set(project.id, message)
         this.emit('watcher-error', { projectId: project.id, error: message })
+        this.emit('status-changed', project.id)
       })
   }
 
@@ -162,6 +169,7 @@ export class FileWatcherService extends EventEmitter {
       watcher.close().catch((err: unknown) => console.error('Error closing watcher:', err))
       this.watchers.delete(projectId)
       this.pausedProjects.delete(projectId)
+      this.emit('status-changed', projectId)
     }
   }
 
@@ -180,6 +188,7 @@ export class FileWatcherService extends EventEmitter {
   public pauseProject(projectId: string): void {
     if (this.watchers.has(projectId)) {
       this.pausedProjects.add(projectId)
+      this.emit('status-changed', projectId)
     }
   }
 
@@ -194,6 +203,7 @@ export class FileWatcherService extends EventEmitter {
   ): void {
     if (this.pausedProjects.has(projectId)) {
       this.pausedProjects.delete(projectId)
+      this.emit('status-changed', projectId)
     } else {
       this.startWatching(project, globalIgnorePatterns, debounceMs)
     }

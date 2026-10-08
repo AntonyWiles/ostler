@@ -631,7 +631,9 @@ export class AutomationHttpServer {
       service: LibraryService
       /** Pushes ON_PROJECT_STATE_CHANGE with field 'library'. */
       notify(project: WatchedProject): void
-    }
+    },
+    /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning' after a planning change. */
+    private readonly onPlanningChange?: (project: WatchedProject) => void
   ) {}
 
   start(port: number): void {
@@ -1044,6 +1046,8 @@ export class AutomationHttpServer {
           `/${parts.slice(2).join('/')}`,
           `${req.method} planning ${resource}`
         )
+        // The Board refreshes on this push rather than on a poll.
+        this.onPlanningChange?.(project)
       }
       return respondJson(res, 200, { ok: true, value })
     } catch (error) {

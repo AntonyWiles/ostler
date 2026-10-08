@@ -16,7 +16,14 @@ export interface DatabaseStats {
 
 export interface ProjectStateUpdate {
   projectId: string
+  /**
+   * What changed. `projects` means the project list or a project's config
+   * (main sends it for every add, create, update, enable or disable, remove
+   * and purge); `watcher` means the file watcher's status. Listeners reload
+   * only what the field names.
+   */
   field:
+    | 'projects'
     | 'git'
     | 'harness'
     | 'watcher'
