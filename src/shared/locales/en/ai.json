@@ -405,5 +405,33 @@
     "libraryItem": "Library item",
     "kindTitle": "{{kind}} · {{title}}",
     "revision": "Revision {{revision}}"
-  }
+  },
+  "aiPresets": {
+    "ollama": "Ollama",
+    "freeNothingLeavesComputer": "Free, and nothing leaves this computer.",
+    "installOllamaThenDownload": "Install Ollama, then download a model, for example with \"ollama pull llama3.2\". Ollama starts by itself once it is installed.",
+    "lmStudio": "LM Studio",
+    "openLmStudioDownload": "Open LM Studio, download and load a model, then start its local server from the Developer tab.",
+    "openai": "OpenAI",
+    "needsOpenaiAccountKey": "Needs an OpenAI account and key.",
+    "anthropic": "Anthropic",
+    "needsAnthropicAccountKey": "Needs an Anthropic account and key.",
+    "google": "Google",
+    "needsGoogleAiStudio": "Needs a Google AI Studio key.",
+    "openrouter": "OpenRouter",
+    "manyModelsThroughOne": "Many models through one key.",
+    "otherOpenaiCompatibleServer": "Other OpenAI-compatible server",
+    "anyServerSpeaksOpenai": "Any server that speaks the OpenAI API. Enter its address, and a key if it needs one.",
+    "duplicateId": "{{presetId}}: duplicate id",
+    "noLabel": "{{presetId}}: no label",
+    "docsLinkMustHttps": "{{presetId}}: the docs link must be https",
+    "noDocsLink": "{{presetId}}: no docs link",
+    "localProviderNeedsNo": "{{presetId}}: a local provider needs no key",
+    "localProvidersAddressMust": "{{presetId}}: a local provider's address must be on this computer",
+    "noHintStarting": "{{presetId}}: no hint for starting it",
+    "cloudProviderNeedsKey": "{{presetId}}: a cloud provider needs a key",
+    "cloudAddressMustHttps": "{{presetId}}: a cloud address must be https",
+    "otherHasNoDefault": "{{presetId}}: Other has no default address"
+  },
+  "imagesAsDescriptions": "Images were sent as descriptions: this model can't read images."
 }

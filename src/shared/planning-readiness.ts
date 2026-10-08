@@ -5,6 +5,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemMetrics
 } from './nexus-api'
+import { t } from './i18n'
 
 export interface ReadinessEvidence {
   items: PlanningWorkItem[]
@@ -50,48 +51,55 @@ export function buildReadinessReport(
   const checks: PlanningReadinessCheck[] = [
     check(
       'linked-work',
-      'Linked work done',
+      t('tasks:planningReadiness.linkedWorkDone'),
       evidence.items.length === 0 ? 'warning' : open.length ? 'fail' : 'pass',
       evidence.items.length === 0
-        ? 'No work is linked to this milestone.'
+        ? t('tasks:planningReadiness.noWorkLinkedMilestone')
         : open.length
-          ? `${evidence.items.length - open.length} of ${evidence.items.length} linked item(s) are done.`
-          : `All ${evidence.items.length} linked item(s) are done.`,
+          ? t('tasks:planningReadiness.linkedItemSDone', {
+              itemCount: evidence.items.length - open.length
+            })
+          : t('tasks:planningReadiness.allLinkedItemS', { itemCount: evidence.items.length }),
       open.map((item) => item.id)
     ),
     check(
       'acceptance-criteria',
-      'Acceptance criteria',
+      t('tasks:planningReadiness.acceptanceCriteria'),
       incomplete.length ? 'fail' : 'pass',
       incomplete.length
-        ? `${incomplete.length} linked item(s) have no acceptance criteria.`
-        : 'Every linked item has acceptance criteria.',
+        ? t('tasks:planningReadiness.linkedItemSHave', { incompleteCount: incomplete.length })
+        : t('tasks:planningReadiness.everyLinkedItemHas'),
       incomplete.map((item) => item.id)
     ),
     check(
       'blocked-or-stale',
-      'Blocked or stale work',
+      t('tasks:planningReadiness.blockedStaleWork'),
       blocked.length || stale.length ? 'fail' : 'pass',
       blocked.length || stale.length
-        ? `${blocked.length} blocked and ${stale.length} stale linked item(s).`
-        : 'No linked item is blocked or stale.',
+        ? t('tasks:planningReadiness.blockedStaleLinkedItem', {
+            blockedCount: blocked.length,
+            staleCount: stale.length
+          })
+        : t('tasks:planningReadiness.noLinkedItemBlocked'),
       [...blocked, ...stale].map((item) => item.id)
     ),
     check(
       'workspace-review',
-      'Agent workspaces awaiting review',
+      t('tasks:planningReadiness.agentWorkspacesAwaitingReview'),
       evidence.reviewCount ? 'warning' : 'pass',
       evidence.reviewCount
-        ? `${evidence.reviewCount} workspace(s) await human review.`
-        : 'No agent workspace awaits review.'
+        ? t('tasks:planningReadiness.workspaceSAwaitHuman', { reviewCount: evidence.reviewCount })
+        : t('tasks:planningReadiness.noAgentWorkspaceAwaits')
     ),
     check(
       'agent-questions',
-      'Unresolved agent questions',
+      t('tasks:planningReadiness.unresolvedAgentQuestions'),
       evidence.pendingQuestionCount ? 'warning' : 'pass',
       evidence.pendingQuestionCount
-        ? `${evidence.pendingQuestionCount} agent question(s) need an answer.`
-        : 'No unresolved agent questions.'
+        ? t('tasks:planningReadiness.agentQuestionSNeed', {
+            pendingQuestionCount: evidence.pendingQuestionCount
+          })
+        : t('tasks:planningReadiness.noUnresolvedAgentQuestions')
     ),
     // Agents' work is merged into Nexus's private control branch, not into the
     // user's checkout. "Your working tree is clean" said nothing about whether
@@ -99,23 +107,25 @@ export function buildReadinessReport(
     // none of it.
     check(
       'git-state',
-      'Git state',
+      t('tasks:planningReadiness.gitState'),
       gitProblem ? 'fail' : unexported > 0 ? 'warning' : 'pass',
       gitProblem
-        ? `Your checkout is ${evidence.gitConflicted ? 'conflicted' : 'dirty'}.`
+        ? evidence.gitConflicted
+          ? t('tasks:planningReadiness.checkoutConflicted')
+          : t('tasks:planningReadiness.checkoutDirty')
         : unexported > 0
-          ? `${unexported} commit(s) of merged agent work are in Nexus but not in your checkout. Export them to get the work.`
+          ? t('tasks:planningReadiness.commitSMergedAgent', { unexported })
           : evidence.unexportedCommits === 0
-            ? 'Your checkout is clean and has all merged agent work.'
-            : 'Your checkout is clean and conflict-free.'
+            ? t('tasks:planningReadiness.checkoutCleanHasAll')
+            : t('tasks:planningReadiness.checkoutCleanConflictFree')
     ),
     check(
       'human-sign-off',
-      'Human sign-off',
+      t('tasks:planningReadiness.humanSignOff'),
       signOffs.every((item) => item.completed) ? 'pass' : 'warning',
       signOffs.every((item) => item.completed)
-        ? 'All sign-off items are complete.'
-        : 'One or more explicit human sign-off items remain.'
+        ? t('tasks:planningReadiness.allSignOffItems')
+        : t('tasks:planningReadiness.oneMoreExplicitHuman')
     )
   ]
   return {

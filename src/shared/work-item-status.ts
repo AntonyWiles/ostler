@@ -5,6 +5,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus
 } from './nexus-api'
+import { t } from './i18n'
 
 /**
  * Whether this session is the one that was started for this task.
@@ -40,10 +41,10 @@ export function workItemDeletionBlocker(
   const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
   if (!task || task.status === 'cancelled') return null
   if (task.status === 'pending' || task.status === 'claimed') {
-    return 'Active or queued agent work cannot be deleted; cancel it first'
+    return t('tasks:workItemStatus.activeQueuedAgentWork')
   }
   if (harness?.reviewSessions?.some((session) => sessionOwnsTask(session, task))) {
-    return 'This work is awaiting review; merge, reject or discard it first'
+    return t('tasks:workItemStatus.workAwaitingReviewMerge')
   }
   return null
 }

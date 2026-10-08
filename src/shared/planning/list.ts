@@ -6,6 +6,7 @@ import type {
 } from '../nexus-api'
 import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
+import { t } from '../i18n'
 
 /**
  * The List view's rules (P5.3): how tasks group, which due bucket a date is
@@ -33,32 +34,93 @@ export const LIST_COLUMN_IDS = [
 export type ListColumnId = (typeof LIST_COLUMN_IDS)[number]
 
 export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
-  title: 'Title',
-  status: 'Status',
-  priority: 'Priority',
-  assignee: 'Assignee',
-  start: 'Start',
-  due: 'Due',
-  estimate: 'Estimate',
-  milestone: 'Milestone',
-  labels: 'Labels',
-  checklist: 'Checklist',
-  comments: 'Comments',
-  updated: 'Updated',
-  created: 'Created'
+  get title() {
+    return t('tasks:list.title')
+  },
+  get status() {
+    return t('tasks:list.status')
+  },
+  get priority() {
+    return t('tasks:list.priority')
+  },
+  get assignee() {
+    return t('tasks:list.assignee')
+  },
+  get start() {
+    return t('tasks:list.start')
+  },
+  get due() {
+    return t('tasks:list.due')
+  },
+  get estimate() {
+    return t('tasks:list.estimate')
+  },
+  get milestone() {
+    return t('tasks:list.milestone')
+  },
+  get labels() {
+    return t('tasks:list.labels')
+  },
+  get checklist() {
+    return t('tasks:list.checklist')
+  },
+  get comments() {
+    return t('tasks:list.comments')
+  },
+  get updated() {
+    return t('tasks:list.updated')
+  },
+  get created() {
+    return t('tasks:list.created')
+  }
 }
 
 export type ListGroupBy =
   'none' | 'status' | 'assignee' | 'milestone' | 'priority' | 'label' | 'due'
 
 export const LIST_GROUP_BY: readonly { value: ListGroupBy; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'status', label: 'Status' },
-  { value: 'assignee', label: 'Assignee' },
-  { value: 'milestone', label: 'Milestone' },
-  { value: 'priority', label: 'Priority' },
-  { value: 'label', label: 'Label' },
-  { value: 'due', label: 'Due date' }
+  {
+    value: 'none',
+    get label() {
+      return t('tasks:list.none')
+    }
+  },
+  {
+    value: 'status',
+    get label() {
+      return t('tasks:list.status')
+    }
+  },
+  {
+    value: 'assignee',
+    get label() {
+      return t('tasks:list.assignee')
+    }
+  },
+  {
+    value: 'milestone',
+    get label() {
+      return t('tasks:list.milestone')
+    }
+  },
+  {
+    value: 'priority',
+    get label() {
+      return t('tasks:list.priority')
+    }
+  },
+  {
+    value: 'label',
+    get label() {
+      return t('tasks:list.label')
+    }
+  },
+  {
+    value: 'due',
+    get label() {
+      return t('tasks:list.dueDate')
+    }
+  }
 ]
 
 export function isListGroupBy(value: unknown): value is ListGroupBy {
@@ -68,12 +130,42 @@ export function isListGroupBy(value: unknown): value is ListGroupBy {
 export type DueBucket = 'overdue' | 'today' | 'this-week' | 'next-week' | 'later' | 'none'
 
 export const DUE_BUCKETS: readonly { id: DueBucket; label: string }[] = [
-  { id: 'overdue', label: 'Overdue' },
-  { id: 'today', label: 'Today' },
-  { id: 'this-week', label: 'This week' },
-  { id: 'next-week', label: 'Next week' },
-  { id: 'later', label: 'Later' },
-  { id: 'none', label: 'No date' }
+  {
+    id: 'overdue',
+    get label() {
+      return t('tasks:list.overdue')
+    }
+  },
+  {
+    id: 'today',
+    get label() {
+      return t('tasks:list.today')
+    }
+  },
+  {
+    id: 'this-week',
+    get label() {
+      return t('tasks:list.week')
+    }
+  },
+  {
+    id: 'next-week',
+    get label() {
+      return t('tasks:list.nextWeek')
+    }
+  },
+  {
+    id: 'later',
+    get label() {
+      return t('tasks:list.later')
+    }
+  },
+  {
+    id: 'none',
+    get label() {
+      return t('tasks:list.noDate')
+    }
+  }
 ]
 
 /**
@@ -148,8 +240,6 @@ export interface ListGroupContext {
   today?: Date
 }
 
-const NO_LABEL = 'No label'
-
 /**
  * Tasks in groups, in a fixed order per grouping. Statuses, priorities, due
  * buckets and milestones always show every group, so there is a row to add
@@ -173,7 +263,7 @@ export function groupTasks(
 
   switch (groupBy) {
     case 'none':
-      return [{ key: 'all', label: 'All tasks', items: [...items], quickAdd: {} }]
+      return [{ key: 'all', label: t('tasks:list.allTasks'), items: [...items], quickAdd: {} }]
     case 'status': {
       const of = by((item) => context.projectedStatus(item))
       return TASK_STATUSES.map((status) => ({
@@ -206,7 +296,7 @@ export function groupTasks(
         })),
         {
           key: 'milestone:none',
-          label: 'No milestone',
+          label: t('tasks:list.noMilestone'),
           items: of(''),
           quickAdd: { milestoneId: null }
         }
@@ -222,11 +312,16 @@ export function groupTasks(
           .filter((person) => person.isMe || of(person.id).length > 0)
           .map((person) => ({
             key: `assignee:${person.id}`,
-            label: person.isMe ? `${person.name} (you)` : person.name,
+            label: person.isMe ? t('tasks:list.you', { personName: person.name }) : person.name,
             items: of(person.id),
             quickAdd: { assigneeId: person.id }
           })),
-        { key: 'assignee:none', label: 'Unassigned', items: of(''), quickAdd: { assigneeId: null } }
+        {
+          key: 'assignee:none',
+          label: t('tasks:list.unassigned'),
+          items: of(''),
+          quickAdd: { assigneeId: null }
+        }
       ]
     }
     case 'label': {
@@ -241,7 +336,7 @@ export function groupTasks(
           items: of(label),
           quickAdd: { labels: [label] }
         })),
-        { key: 'label:none', label: NO_LABEL, items: of(''), quickAdd: {} }
+        { key: 'label:none', label: t('tasks:list.noLabel'), items: of(''), quickAdd: {} }
       ]
     }
     case 'due': {

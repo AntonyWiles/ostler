@@ -1,6 +1,6 @@
 import { isAiConfigured } from '@shared/ai-configured'
 import { aiPreset } from '@shared/ai-presets'
-import { AI_PROJECT_REFUSED, projectAiAccess } from '@shared/ai-profile'
+import { aiProjectRefused, projectAiAccess } from '@shared/ai-profile'
 import { BRAND } from '@shared/brand'
 import type {
   AIConnectionDraft,
@@ -27,7 +27,7 @@ import { getRuntimeApiKey } from './runtime-credentials'
  * - Nexus AI must be set up (`isAiConfigured`: a model, and a key or a keyless
  *   local provider).
  * - A project kept out of AI ("Nexus AI can read this project" off) is refused
- *   with `AI_PROJECT_REFUSED`, before anything is read or sent.
+ *   with `aiProjectRefused()`, before anything is read or sent.
  * - Failures come back as plain advice (`ai-errors.ts`).
  *
  * Built-in coding agents are not Nexus AI and do not come through here.
@@ -45,7 +45,7 @@ export interface AiConnection {
 export function assertProjectAiAccess(config: NexusConfig, projectId: string): WatchedProject {
   const project = config.projects.find((candidate) => candidate.id === projectId)
   if (!project) throw new Error('Project not found')
-  if (!projectAiAccess(project)) throw new Error(AI_PROJECT_REFUSED)
+  if (!projectAiAccess(project)) throw new Error(aiProjectRefused())
   return project
 }
 

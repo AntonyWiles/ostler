@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG, DUE_REMINDER_MODES, type NexusConfig } from './nexus-api'
 import type { DueReminderMode } from './nexus-api'
 import { parseIsoDate, shiftIsoDate } from './dates'
+import { t } from './i18n'
 
 /**
  * Reminder and quiet-hours rules (P5.6), shared by the reminder service, the
@@ -20,14 +21,14 @@ export function isClockTime(value: unknown): value is string {
 /** Minutes after midnight for `HH:MM`. */
 export function clockMinutes(value: string): number {
   const match = CLOCK.exec(value)
-  if (!match) throw new Error(`Not a time: ${value}`)
+  if (!match) throw new Error(t('tasks:reminderSettings.notTime', { value }))
   return Number(match[1]) * 60 + Number(match[2])
 }
 
 /** The instant of `HH:MM` on a calendar day, in local time. */
 export function localInstant(date: string, time: string): number {
   const day = parseIsoDate(date)
-  if (!day) throw new Error(`Not a calendar date: ${date}`)
+  if (!day) throw new Error(t('tasks:reminderSettings.notCalendarDate', { date }))
   const minutes = clockMinutes(time)
   return new Date(
     day.getFullYear(),

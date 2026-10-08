@@ -1,5 +1,6 @@
 import type { HarnessProjectState, HarnessTask, PlanningWorkItem } from '../nexus-api'
 import { sessionOwnsTask } from '../work-item-status'
+import { t } from '../i18n'
 
 type QueueHarness = Pick<HarnessProjectState, 'taskQueue' | 'reviewSessions'> | null | undefined
 
@@ -7,17 +8,17 @@ type QueueHarness = Pick<HarnessProjectState, 'taskQueue' | 'reviewSessions'> | 
 export function executionLabel(item: PlanningWorkItem, harness: QueueHarness): string | null {
   if (!item.linkedHarnessTaskId) return null
   const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
-  if (!task) return 'Preparing queue'
-  if (task.status === 'cancelled') return 'Cancelled — Ready to requeue'
+  if (!task) return t('tasks:queue.preparingQueue')
+  if (task.status === 'cancelled') return t('tasks:queue.cancelledReadyRequeue')
   if (task.status === 'pending')
     return task.hold
-      ? 'Held — no agent will take it'
+      ? t('tasks:queue.heldNoAgentWill')
       : task.reservedBy
-        ? 'Agent starting'
-        : 'Queued'
-  if (task.status === 'claimed') return 'Agent active'
+        ? t('tasks:queue.agentStarting')
+        : t('tasks:queue.queued')
+  if (task.status === 'claimed') return t('tasks:queue.agentActive')
   const awaitingReview = harness?.reviewSessions.some((session) => sessionOwnsTask(session, task))
-  return awaitingReview ? 'Awaiting merge' : 'Completed'
+  return awaitingReview ? t('tasks:queue.awaitingMerge') : t('tasks:queue.completed')
 }
 
 /**

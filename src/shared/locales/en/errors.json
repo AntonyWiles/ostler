@@ -1,1 +1,22 @@
-{}
+{
+  "projectTypes": {
+    "commitRulesMustArray": "Commit rules must be an array.",
+    "projectCanHaveMost": "A project can have at most 100 commit rules.",
+    "commitRuleMustObject": "Commit rule {{number}} must be an object.",
+    "commitRuleNeedsId": "Commit rule {{number}} needs an id using letters, numbers, \"_\", or \"-\".",
+    "commitRuleIdDuplicated": "Commit rule id \"{{id}}\" is duplicated.",
+    "commitRuleHasUnsupported": "Commit rule \"{{id}}\" has an unsupported kind.",
+    "commitRuleNeedsPathpattern": "Commit rule \"{{id}}\" needs a pathPattern of up to 250 characters.",
+    "commitRuleNeedsErrormessage": "Commit rule \"{{id}}\" needs an errorMessage of up to 500 characters.",
+    "commitRuleNeedsContentpattern": "Commit rule \"{{id}}\" needs a contentPattern.",
+    "commitRuleCannotUse": "Commit rule \"{{id}}\" cannot use contentPattern.",
+    "commitRuleHasInvalid": "Commit rule \"{{id}}\" has an invalid contentPattern regular expression."
+  },
+  "desktopTypes": {
+    "eitherOff": "{{key}} is either on or off",
+    "useCtrlAltShift": "Use Ctrl or Alt (and Shift if you like) with a letter, a number or a function key, such as Ctrl+Alt+N."
+  },
+  "aiProjectRefused": "{{aiName}} can't read this project. Turn on \"{{aiName}} can read this project\" in its settings to use AI here.",
+  "folderRequired": "{{purpose}} needs a linked folder. Link one in the project's settings.",
+  "folderRequired_comment": "{{purpose}} names what was tried, such as “Starting an agent session”."
+}

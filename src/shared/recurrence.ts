@@ -1,4 +1,6 @@
 import { isIsoDate, isoDaysBetween, isoWeekday, shiftIsoDate } from './dates'
+import { formatList } from './format'
+import { formatLocale, t } from './i18n'
 
 /**
  * Recurring tasks (P5.6, data-model.md). A rule says how often a task comes
@@ -39,12 +41,12 @@ export const MAX_RECURRENCE_COUNT = 999
 
 /** The checked form of what a caller sent, or an error saying what is wrong. */
 export function normalizeRecurrence(value: unknown): RecurrenceSettings {
-  if (!value || typeof value !== 'object') throw new Error('A repeat rule is required')
+  if (!value || typeof value !== 'object') throw new Error(t('tasks:recurrence.repeatRuleRequired'))
   const input = value as Record<string, unknown>
   const rule = normalizeRule(input.rule)
   let endsOn: string | null = null
   if (input.endsOn !== undefined && input.endsOn !== null && input.endsOn !== '') {
-    if (!isIsoDate(input.endsOn)) throw new Error('The repeat end date must use YYYY-MM-DD')
+    if (!isIsoDate(input.endsOn)) throw new Error(t('tasks:recurrence.repeatEndDateMust'))
     endsOn = input.endsOn
   }
   let remaining: number | null = null
@@ -55,23 +57,21 @@ export function normalizeRecurrence(value: unknown): RecurrenceSettings {
       input.remaining < 0 ||
       input.remaining > MAX_RECURRENCE_COUNT
     ) {
-      throw new Error(
-        `The number of repeats must be a whole number from 0 to ${MAX_RECURRENCE_COUNT}`
-      )
+      throw new Error(t('tasks:recurrence.numberRepeatsMustWhole', { MAX_RECURRENCE_COUNT }))
     }
     remaining = input.remaining
   }
   if (endsOn !== null && remaining !== null) {
-    throw new Error('A repeat ends on a date or after a number of times, not both')
+    throw new Error(t('tasks:recurrence.repeatEndsDateAfter'))
   }
   return { rule, endsOn, remaining }
 }
 
 export function normalizeRule(value: unknown): RecurrenceRule {
-  if (!value || typeof value !== 'object') throw new Error('A repeat rule is required')
+  if (!value || typeof value !== 'object') throw new Error(t('tasks:recurrence.repeatRuleRequired'))
   const input = value as Record<string, unknown>
   if (!RECURRENCE_UNITS.includes(input.every as RecurrenceUnit)) {
-    throw new Error('A repeat rule needs every: day, week, month or year')
+    throw new Error(t('tasks:recurrence.repeatRuleNeedsEvery'))
   }
   const every = input.every as RecurrenceUnit
   const interval = input.interval === undefined ? 1 : input.interval
@@ -81,27 +81,27 @@ export function normalizeRule(value: unknown): RecurrenceRule {
     interval < 1 ||
     interval > MAX_RECURRENCE_INTERVAL
   ) {
-    throw new Error(`A repeat interval must be a whole number from 1 to ${MAX_RECURRENCE_INTERVAL}`)
+    throw new Error(t('tasks:recurrence.repeatIntervalMustWhole', { MAX_RECURRENCE_INTERVAL }))
   }
   const rule: RecurrenceRule = { every, interval }
   if (input.weekdays !== undefined && input.weekdays !== null) {
-    if (every !== 'week') throw new Error('Only a weekly repeat can choose weekdays')
+    if (every !== 'week') throw new Error(t('tasks:recurrence.onlyWeeklyRepeatCan'))
     if (
       !Array.isArray(input.weekdays) ||
       input.weekdays.length === 0 ||
       input.weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)
     ) {
-      throw new Error('Weekdays must be numbers from 0 (Sunday) to 6 (Saturday)')
+      throw new Error(t('tasks:recurrence.weekdaysMustNumbers0'))
     }
     rule.weekdays = [...new Set(input.weekdays as number[])].sort((a, b) => a - b)
   }
   if (input.monthDay !== undefined && input.monthDay !== null) {
     if (every !== 'month' && every !== 'year') {
-      throw new Error('Only a monthly or yearly repeat can choose a day of the month')
+      throw new Error(t('tasks:recurrence.onlyMonthlyYearlyRepeat'))
     }
     const day = input.monthDay
     if (typeof day !== 'number' || !Number.isInteger(day) || day < 1 || day > 31) {
-      throw new Error('The day of the month must be from 1 to 31')
+      throw new Error(t('tasks:recurrence.dayMonthMust1'))
     }
     rule.monthDay = day
   }
@@ -212,53 +212,44 @@ export function advanceRecurrence(settings: RecurrenceSettings): RecurrenceSetti
   }
 }
 
-function weekdayName(day: number, locale?: string): string {
+function weekdayName(day: number, locale: string = formatLocale()): string {
   // 2026-10-04 was a Sunday.
   return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2026, 9, 4 + day))
 }
 
+/** "31st": an ordinal day of the month, through the language's ordinal plural rules. */
 function ordinalDay(day: number): string {
-  const tens = day % 100
-  const suffix =
-    tens >= 11 && tens <= 13
-      ? 'th'
-      : day % 10 === 1
-        ? 'st'
-        : day % 10 === 2
-          ? 'nd'
-          : day % 10 === 3
-            ? 'rd'
-            : 'th'
-  return `${day}${suffix}`
-}
-
-const UNIT_NAMES: Record<RecurrenceUnit, [string, string]> = {
-  day: ['day', 'days'],
-  week: ['week', 'weeks'],
-  month: ['month', 'months'],
-  year: ['year', 'years']
+  return t('tasks:recurrence.ordinalDay', { count: day, ordinal: true })
 }
 
 const SIMPLE: Record<RecurrenceUnit, string> = {
-  day: 'Daily',
-  week: 'Weekly',
-  month: 'Monthly',
-  year: 'Yearly'
+  get day() {
+    return t('tasks:recurrence.daily')
+  },
+  get week() {
+    return t('tasks:recurrence.weekly')
+  },
+  get month() {
+    return t('tasks:recurrence.monthly')
+  },
+  get year() {
+    return t('tasks:recurrence.yearly')
+  }
 }
 
 /** "Weekly on Mon and Thu", "Every 2 weeks on Mon", "Monthly on the 31st", "Every 3 days". */
 export function describeRecurrence(rule: RecurrenceRule, locale?: string): string {
   const head =
-    rule.interval === 1 ? SIMPLE[rule.every] : `Every ${rule.interval} ${UNIT_NAMES[rule.every][1]}`
+    rule.interval === 1
+      ? SIMPLE[rule.every]
+      : t('tasks:recurrence.every', { count: rule.interval, context: rule.every })
   if (rule.every === 'week' && rule.weekdays?.length) {
-    if (rule.interval === 1 && rule.weekdays.join(',') === '1,2,3,4,5') return 'Every weekday'
+    if (rule.interval === 1 && rule.weekdays.join(',') === '1,2,3,4,5')
+      return t('tasks:recurrence.everyWeekday')
     const names = rule.weekdays.map((day) => weekdayName(day, locale))
-    const list =
-      names.length === 1
-        ? names[0]
-        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-    return `${head} on ${list}`
+    return t('tasks:recurrence.on', { head, list: formatList(names) })
   }
-  if (rule.every === 'month' && rule.monthDay) return `${head} on the ${ordinalDay(rule.monthDay)}`
+  if (rule.every === 'month' && rule.monthDay)
+    return t('tasks:recurrence.onThe', { head, day: ordinalDay(rule.monthDay) })
   return head
 }

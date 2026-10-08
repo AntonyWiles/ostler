@@ -182,5 +182,26 @@
       "document": "Document",
       "link": "Link"
     }
+  },
+  "templates": {
+    "brief": {
+      "purpose": "Purpose",
+      "audience": "Audience",
+      "goals": "Goals and success measures",
+      "scope": "Scope",
+      "outOfScope": "Out of scope",
+      "constraints": "Constraints",
+      "lookAndFeel": "Look and feel",
+      "deliverables": "Deliverables",
+      "openQuestions": "Open questions"
+    },
+    "guide": {
+      "purpose": "Purpose",
+      "appliesTo": "Applies to",
+      "rules": "Rules",
+      "do": "Do",
+      "dont": "Don't",
+      "examples": "Examples"
+    }
   }
 }

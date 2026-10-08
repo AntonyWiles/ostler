@@ -8,7 +8,7 @@ import type {
   RendererProject,
   RendererProjectUpdate,
   WatchedProject
-} from '@shared/nexus-api'
+} from './nexus-api'
 
 /**
  * The one place secrets are taken out of what the renderer receives. The AI

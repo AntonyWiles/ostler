@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
-import { LIBRARY_BRIEF_TEMPLATE, LIBRARY_GUIDE_TEMPLATE } from '@shared/library-templates'
+import { libraryBriefTemplate, libraryGuideTemplate } from '@shared/library-templates'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { KIND_LABEL, relativeTime } from './libraryUi'
 import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
@@ -28,8 +28,12 @@ interface LibraryEditorProps {
 }
 
 const TEMPLATES: Record<WrittenKind, string> = {
-  brief: LIBRARY_BRIEF_TEMPLATE,
-  guide: LIBRARY_GUIDE_TEMPLATE,
+  get brief() {
+    return libraryBriefTemplate()
+  },
+  get guide() {
+    return libraryGuideTemplate()
+  },
   note: ''
 }
 

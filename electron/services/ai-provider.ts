@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { IMAGES_AS_DESCRIPTIONS_WARNING, type AIProvider } from '@shared/nexus-api'
+import { imagesAsDescriptionsWarning, type AIProvider } from '@shared/nexus-api'
 import { logAiCall } from './ai-call-logger'
 
 /**
@@ -119,7 +119,7 @@ export async function* chatWithImageFallback(
     return
   }
   if (!vision) {
-    onWarning?.(IMAGES_AS_DESCRIPTIONS_WARNING)
+    onWarning?.(imagesAsDescriptionsWarning())
     yield* provider.chat(imagesAsDescriptions(messages), options)
     return
   }
@@ -136,7 +136,7 @@ export async function* chatWithImageFallback(
       throw error
     }
   }
-  onWarning?.(IMAGES_AS_DESCRIPTIONS_WARNING)
+  onWarning?.(imagesAsDescriptionsWarning())
   yield* provider.chat(imagesAsDescriptions(messages), options)
 }
 

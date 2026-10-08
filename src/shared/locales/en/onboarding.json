@@ -51,5 +51,13 @@
     "openProject": "Open the project",
     "finish": "Finish",
     "readyOptional": "“{{projectName}}” is ready. Each of these is optional, and you can do them later in Settings."
+  },
+  "gettingStarted": {
+    "createTask": "Create a task",
+    "giveTaskDueDate": "Give a task a due date",
+    "tryAnotherViewList": "Try another view: List, Calendar or Timeline",
+    "findSomethingCommandPalette": "Find something with the command palette",
+    "seeWhereBackups": "See where your backups are",
+    "setUpAi": "Set up AI"
   }
 }

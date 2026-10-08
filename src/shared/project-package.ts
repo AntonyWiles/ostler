@@ -9,6 +9,7 @@ import type { EstimateUnit } from './nexus-api/people-types'
 import type { LibraryAiAccess } from './nexus-api/library-types'
 import { isIsoDate, isoDaysBetween, shiftIsoDate } from './dates'
 import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
+import { t } from './i18n'
 
 /**
  * The project package (data-model.md, "Project package format"): one
@@ -244,7 +245,8 @@ function describe(value: unknown): string {
 }
 
 function record(value: unknown, path: string): Json {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(`${path} must be an object`)
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    fail(t('data:projectPackage.mustObject', { path }))
   return value as Json
 }
 
@@ -252,29 +254,29 @@ function record(value: unknown, path: string): Json {
 function fields(value: Json, path: string, required: string[], optional: string[]): void {
   const known = new Set([...required, ...optional])
   for (const key of Object.keys(value)) {
-    if (!known.has(key)) fail(`${path}.${key} is not a field this format has`)
+    if (!known.has(key)) fail(t('data:projectPackage.notFieldFormatHas', { path, key }))
   }
   for (const key of required) {
-    if (value[key] === undefined) fail(`${path}.${key} is missing`)
+    if (value[key] === undefined) fail(t('data:projectPackage.missing', { path, key }))
   }
 }
 
 function text(value: unknown, path: string, max: number, required = false): string {
   if (value === undefined || value === null) {
-    if (required) fail(`${path} is missing`)
+    if (required) fail(t('data:projectPackage.missing2', { path }))
     return ''
   }
-  if (typeof value !== 'string') fail(`${path} must be text`)
+  if (typeof value !== 'string') fail(t('data:projectPackage.mustText', { path }))
   const trimmed = value.trim()
-  if (required && !trimmed) fail(`${path} must not be empty`)
-  if (value.length > max) fail(`${path} is longer than ${max} characters`)
+  if (required && !trimmed) fail(t('data:projectPackage.mustNotEmpty', { path }))
+  if (value.length > max) fail(t('data:projectPackage.longerThanCharacters', { path, max }))
   return required ? trimmed : value
 }
 
 function list(value: unknown, path: string, max: number): unknown[] {
   if (value === undefined || value === null) return []
-  if (!Array.isArray(value)) fail(`${path} must be a list`)
-  if (value.length > max) fail(`${path} has more than ${max} entries`)
+  if (!Array.isArray(value)) fail(t('data:projectPackage.mustList', { path }))
+  if (value.length > max) fail(t('data:projectPackage.hasMoreThanEntries', { path, max }))
   return value
 }
 
@@ -287,26 +289,28 @@ function textList(value: unknown, path: string, maxItems: number, maxLength: num
 function oneOf<T extends string>(value: unknown, allowed: T[], path: string, fallback: T): T {
   if (value === undefined || value === null) return fallback
   if (typeof value !== 'string' || !allowed.includes(value as T))
-    fail(`${path} ${describe(value)} is not one of ${allowed.join(', ')}`)
+    fail(
+      t('data:projectPackage.notOne', { path, describe: describe(value), join: allowed.join(', ') })
+    )
   return value as T
 }
 
 function color(value: unknown, path: string): string | null {
   if (value === undefined || value === null) return null
   if (typeof value !== 'string' || !HEX.test(value))
-    fail(`${path} ${describe(value)} must be a colour like #3b82f6`)
+    fail(t('data:projectPackage.mustColourLikeB82f6', { path, describe: describe(value) }))
   return value.toLowerCase()
 }
 
 function date(value: unknown, path: string): PackageDate | null {
   if (value === undefined || value === null || value === '') return null
   if (isRelativeDate(value) || isIsoDate(value)) return value
-  fail(`${path} ${describe(value)} must be a date like 2026-10-20, or relative like +14d or +2w`)
+  fail(t('data:projectPackage.mustDateLike2026', { path, describe: describe(value) }))
 }
 
 function ref(value: unknown, path: string): string {
   if (typeof value !== 'string' || !REF.test(value))
-    fail(`${path} ${describe(value)} must be a short reference of letters, digits, - or _`)
+    fail(t('data:projectPackage.mustShortReferenceLetters', { path, describe: describe(value) }))
   return value
 }
 
@@ -318,14 +322,16 @@ function optionalRef(value: unknown, path: string): string | null {
 function uniqueRefs(items: { ref: string }[], path: string): Set<string> {
   const seen = new Set<string>()
   items.forEach((item, index) => {
-    if (seen.has(item.ref)) fail(`${path}[${index}].ref '${item.ref}' is used twice`)
+    if (seen.has(item.ref))
+      fail(t('data:projectPackage.refUsedTwice', { path, index, ref: item.ref }))
     seen.add(item.ref)
   })
   return seen
 }
 
 function resolves(value: string | null, known: Set<string>, path: string, what: string): void {
-  if (value !== null && !known.has(value)) fail(`${path} '${value}' does not match any ${what}`)
+  if (value !== null && !known.has(value))
+    fail(t('data:projectPackage.doesNotMatchAny', { path, value, what }))
 }
 
 function parsePerson(value: unknown, path: string): PackagePerson {
@@ -345,7 +351,8 @@ function parseLabel(value: unknown, path: string): PackageLabel {
   fields(input, path, ['name', 'color'], [])
   return {
     name: text(input.name, `${path}.name`, 80, true),
-    color: color(input.color, `${path}.color`) ?? fail(`${path}.color is missing`)
+    color:
+      color(input.color, `${path}.color`) ?? fail(t('data:projectPackage.colorMissing', { path }))
   }
 }
 
@@ -424,19 +431,21 @@ function parseTask(value: unknown, path: string): PackageTask {
     const item = record(entry, itemPath)
     fields(item, itemPath, ['text'], ['checked'])
     if (item.checked !== undefined && typeof item.checked !== 'boolean')
-      fail(`${itemPath}.checked must be true or false`)
+      fail(t('data:projectPackage.checkedMustTrueFalse', { itemPath }))
     return { text: text(item.text, `${itemPath}.text`, 500, true), checked: item.checked === true }
   })
   const seen = new Set<string>()
   checklist.forEach((item, index) => {
-    if (seen.has(item.text)) fail(`${path}.checklist[${index}].text '${item.text}' is listed twice`)
+    if (seen.has(item.text))
+      fail(t('data:projectPackage.checklistTextListedTwice', { path, index, itemText: item.text }))
     seen.add(item.text)
   })
   let estimate: number | null = null
   if (input.estimate !== undefined && input.estimate !== null) {
     if (typeof input.estimate !== 'number' || !Number.isFinite(input.estimate))
-      fail(`${path}.estimate must be a number`)
-    if (input.estimate < 0 || input.estimate > 1000) fail(`${path}.estimate must be from 0 to 1000`)
+      fail(t('data:projectPackage.estimateMustNumber', { path }))
+    if (input.estimate < 0 || input.estimate > 1000)
+      fail(t('data:projectPackage.estimateMust01000', { path }))
     estimate = input.estimate
   }
   return {
@@ -500,13 +509,13 @@ function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
   fields(input, path, ['kind', 'title'], ['summary', 'body', 'url', 'aiAccess', 'tags', 'file'])
   const kind = oneOf(input.kind, LIBRARY_KINDS, `${path}.kind`, 'note')
   const url = text(input.url, `${path}.url`, 2000)
-  if (kind === 'link' && !url) fail(`${path}.url is missing: a link needs one`)
+  if (kind === 'link' && !url) fail(t('data:projectPackage.urlMissingLinkNeeds', { path }))
   const isFile = !PACKAGE_TEXT_KINDS.includes(kind)
   const file = text(input.file, `${path}.file`, 300)
-  if (isFile && !file) fail(`${path}.file is missing: a ${kind} needs one`)
-  if (!isFile && file) fail(`${path}.file is only for documents and images`)
+  if (isFile && !file) fail(t('data:projectPackage.fileMissingNeedsOne', { path, kind }))
+  if (!isFile && file) fail(t('data:projectPackage.fileOnlyDocumentsImages', { path }))
   if (isFile && !LIBRARY_FILE.test(file))
-    fail(`${path}.file ${describe(file)} must be a file name inside library/`)
+    fail(t('data:projectPackage.fileMustFileName', { path, describe: describe(file) }))
   return {
     kind,
     title: text(input.title, `${path}.title`, 200, true),
@@ -561,7 +570,7 @@ function refuseCycles<T extends RefTask>(
     if (mark === 'done') return
     const entry = byRef.get(refValue)!
     if (mark === 'visiting')
-      fail(`${names.pathOf(entry.index)} '${refValue}' is part of a ${what} loop`)
+      fail(t('data:projectPackage.partLoop', { pathOf: names.pathOf(entry.index), refValue, what }))
     state.set(refValue, 'visiting')
     for (const next of edges(entry.task)) visit(next)
     state.set(refValue, 'done')
@@ -583,16 +592,18 @@ function checkTaskRefs(tasks: RefTask[], milestoneRefs: Set<string>, names: RefN
     const path = names.pathOf(i)
     resolves(task.milestoneRef, milestoneRefs, `${path}.milestoneRef`, 'milestone')
     resolves(task.parentRef, taskRefs, `${path}.parentRef`, 'task')
-    if (task.parentRef === task.ref) fail(`${path}.parentRef '${task.ref}' is the task itself`)
+    if (task.parentRef === task.ref)
+      fail(t('data:projectPackage.parentrefTaskItself', { path, ref: task.ref }))
     task.dependsOnRefs.forEach((dependency, d) => {
       const depPath = `${path}.${dependencyField}[${d}]`
       resolves(dependency, taskRefs, depPath, 'task')
-      if (dependency === task.ref) fail(`${depPath} '${dependency}' is the task itself`)
+      if (dependency === task.ref)
+        fail(t('data:projectPackage.taskItself', { depPath, dependency }))
       if (task.parentRef !== null) {
         if (dependency === task.parentRef)
-          fail(`${depPath} '${dependency}' is the subtask's own parent`)
+          fail(t('data:projectPackage.subtasksOwnParent', { depPath, dependency }))
         if (byRef.get(dependency)!.parentRef !== task.parentRef)
-          fail(`${depPath} '${dependency}' must be a subtask of the same parent`)
+          fail(t('data:projectPackage.mustSubtaskSameParent', { depPath, dependency }))
       }
     })
   })
@@ -601,7 +612,7 @@ function checkTaskRefs(tasks: RefTask[], milestoneRefs: Set<string>, names: RefN
   tasks.forEach((task, i) => {
     let depth = 1
     for (let parent = task.parentRef; parent; parent = byRef.get(parent)!.parentRef) depth++
-    if (depth > 4) fail(`${names.pathOf(i)} is nested more than three levels under other tasks`)
+    if (depth > 4) fail(t('data:projectPackage.nestedMoreThanThree', { pathOf: names.pathOf(i) }))
   })
 }
 
@@ -625,15 +636,14 @@ export function validateTaskRefs(
 }
 
 function parsePackage(json: unknown): ProjectPackage {
-  const root = record(json, 'The package')
+  const root = record(json, t('data:projectPackage.package'))
   let size = 0
   try {
     size = JSON.stringify(root).length
   } catch {
-    fail('The package is not plain JSON')
+    fail(t('data:projectPackage.packageNotPlainJson'))
   }
-  if (size > MAX_PACKAGE_TEXT)
-    fail('The package is larger than the 1 MB of text a package may hold')
+  if (size > MAX_PACKAGE_TEXT) fail(t('data:projectPackage.packageLargerThan1'))
   fields(
     root,
     'package',
@@ -653,10 +663,13 @@ function parsePackage(json: unknown): ProjectPackage {
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
-    fail(`package.format must be '${PROJECT_PACKAGE_FORMAT}'`)
+    fail(t('data:projectPackage.packageFormatMust', { PROJECT_PACKAGE_FORMAT }))
   if (root.version !== PROJECT_PACKAGE_VERSION)
     fail(
-      `package.version ${describe(root.version)} is not supported: this version of the app reads version ${PROJECT_PACKAGE_VERSION}`
+      t('data:projectPackage.packageVersionNotSupported', {
+        describe: describe(root.version),
+        PROJECT_PACKAGE_VERSION
+      })
     )
 
   let app: ProjectPackage['app'] = null
@@ -701,7 +714,10 @@ function parsePackage(json: unknown): ProjectPackage {
   const taskList = list(root.tasks, 'tasks', Infinity)
   if (taskList.length > MAX_PACKAGE_TASKS)
     fail(
-      `The package has ${taskList.length} tasks; a package may hold at most ${MAX_PACKAGE_TASKS}`
+      t('data:projectPackage.packageHasTasksPackage', {
+        taskListCount: taskList.length,
+        MAX_PACKAGE_TASKS
+      })
     )
   const tasks = taskList.map((item, i) => parseTask(item, `tasks[${i}]`))
   const decisions = list(root.decisions, 'decisions', 2000).map((item, i) =>
@@ -716,7 +732,8 @@ function parsePackage(json: unknown): ProjectPackage {
 
   const labelNames = new Set<string>()
   labels.forEach((label, index) => {
-    if (labelNames.has(label.name)) fail(`labels[${index}].name '${label.name}' is listed twice`)
+    if (labelNames.has(label.name))
+      fail(t('data:projectPackage.labelsNameListedTwice', { index, labelName: label.name }))
     labelNames.add(label.name)
   })
 
@@ -737,7 +754,7 @@ function parsePackage(json: unknown): ProjectPackage {
     const path = `tasks[${i}]`
     resolves(task.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
     if (task.recurrence && task.dueDate === null)
-      fail(`${path}.recurrence needs the task to have a dueDate`)
+      fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
   })
   decisions.forEach((decision, i) =>
     decision.taskRefs.forEach((taskRef, t) =>
