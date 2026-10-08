@@ -39,6 +39,11 @@
   text-overflow: ellipsis;
 }
 
+.ui-calendar__weekday.is-today {
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+}
+
 .ui-calendar__weekday-date {
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;

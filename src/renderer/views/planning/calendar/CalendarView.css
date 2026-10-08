@@ -203,7 +203,7 @@
   flex: none;
   flex-direction: column;
   gap: var(--space-200);
-  width: calc(var(--space-1000) * 6);
+  width: clamp(calc(var(--space-1000) * 4), 22vw, calc(var(--space-1000) * 6));
   min-height: 0;
   padding: var(--space-300);
   border: var(--border-width) solid var(--color-border);

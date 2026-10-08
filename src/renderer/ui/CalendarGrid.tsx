@@ -216,7 +216,11 @@ export function CalendarGrid<T extends CalendarSpan>({
             key={date}
             role="columnheader"
             aria-label={weekdayName(date, 'long')}
-            className={cx('ui-calendar__weekday', isWeekend(date) && 'is-weekend')}
+            className={cx(
+              'ui-calendar__weekday',
+              isWeekend(date) && 'is-weekend',
+              mode === 'week' && date === today && 'is-today'
+            )}
           >
             {weekdayName(date, 'short')}
             {mode === 'week' && (
@@ -278,9 +282,13 @@ export function CalendarGrid<T extends CalendarSpan>({
                     onDrop={(event) => onDayDrop(event, date)}
                   >
                     <div className="ui-calendar__day-head">
-                      <span className="ui-calendar__day-number" aria-hidden="true">
-                        {mode === 'month' ? parseIsoDate(date)?.getDate() : ''}
-                      </span>
+                      {mode === 'month' ? (
+                        <span className="ui-calendar__day-number" aria-hidden="true">
+                          {parseIsoDate(date)?.getDate()}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       {renderDayAction?.(date, focused)}
                     </div>
                     {own.map((segment) => (
