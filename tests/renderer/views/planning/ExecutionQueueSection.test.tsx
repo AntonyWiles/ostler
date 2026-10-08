@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
 import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { installNexusApi } from '../../fixtures/nexus-api'
+import { ConfirmProvider } from '@renderer/ui'
 
 function task(id: string, title: string, status: HarnessTask['status']): HarnessTask {
   return {
@@ -163,5 +164,95 @@ describe('ExecutionQueueSection transcript access', () => {
     })
 
     expect(screen.queryByRole('button', { name: /Watch live/ })).toBeNull()
+  })
+})
+
+describe('ExecutionQueueSection row actions', () => {
+  it('puts Force release under Emergency in the row menu, asking first', async () => {
+    const running = {
+      ...task('t9', 'Work underway', 'claimed'),
+      claimedBy: 'sess-1'
+    } as HarnessTask
+    const forceReleaseHarnessTask = vi.fn(async (_projectId: string, _taskId: string) => ({
+      ok: true as const,
+      value: running
+    }))
+    installNexusApi({
+      getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' }),
+      forceReleaseHarnessTask
+    })
+    render(
+      <ConfirmProvider>
+        <ExecutionQueueSection
+          id="p1"
+          harnessState={harnessState([running], [session('sess-1', 'Agent one')])}
+          reviewSessions={[]}
+          runnableHarnessTasks={[]}
+          workspaceSlotsFull={false}
+          planningWorkItems={[]}
+          planningMilestones={[]}
+          harnessBusy={false}
+          openPlanningTask={vi.fn()}
+          copyPlanningTaskHandoff={vi.fn()}
+          startSandboxedSession={vi.fn()}
+          startEmbeddedSession={vi.fn()}
+          nudgeHarnessTask={vi.fn()}
+          toggleHarnessTaskAutoContinue={vi.fn()}
+          changeHarnessTaskPriority={vi.fn()}
+          cancelHarnessTask={vi.fn()}
+          resumeSessionPrompt={vi.fn()}
+          runHarnessAction={async (action) => (await action()).ok}
+          persistHarnessQueueOrder={vi.fn()}
+        />
+      </ConfirmProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Work underway' }))
+    const emergency = screen.getByRole('group', { name: 'Emergency' })
+    fireEvent.click(within(emergency).getByRole('menuitem', { name: /Force release/ }))
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Force release "Work underway"?'
+    })
+    expect(forceReleaseHarnessTask).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Force release' }))
+    await waitFor(() => expect(forceReleaseHarnessTask).toHaveBeenCalledWith('p1', 't9'))
+  })
+
+  it('reorders queued runs with named buttons the keyboard can reach', () => {
+    const queued = [task('t1', 'First run', 'pending'), task('t2', 'Second run', 'pending')]
+    const nudgeHarnessTask = vi.fn()
+    installNexusApi({
+      getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
+    })
+    render(
+      <ExecutionQueueSection
+        id="p1"
+        harnessState={harnessState(queued)}
+        reviewSessions={[]}
+        runnableHarnessTasks={queued}
+        workspaceSlotsFull={false}
+        planningWorkItems={[]}
+        planningMilestones={[]}
+        harnessBusy={false}
+        openPlanningTask={vi.fn()}
+        copyPlanningTaskHandoff={vi.fn()}
+        startSandboxedSession={vi.fn()}
+        startEmbeddedSession={vi.fn()}
+        nudgeHarnessTask={nudgeHarnessTask}
+        toggleHarnessTaskAutoContinue={vi.fn()}
+        changeHarnessTaskPriority={vi.fn()}
+        cancelHarnessTask={vi.fn()}
+        resumeSessionPrompt={vi.fn()}
+        runHarnessAction={vi.fn()}
+        persistHarnessQueueOrder={vi.fn()}
+      />
+    )
+    const order = screen.getByRole('group', { name: 'Order of Second run' })
+    const earlier = within(order).getByRole('button', { name: 'Move Second run earlier' })
+    expect(earlier.tagName).toBe('BUTTON')
+    expect(earlier).not.toBeDisabled()
+    fireEvent.click(earlier)
+    expect(nudgeHarnessTask).toHaveBeenCalledWith('t2', -1)
+    expect(within(order).getByRole('button', { name: 'Move Second run later' })).toBeDisabled()
   })
 })
