@@ -11,6 +11,7 @@ import { ProjectRemovalWizard } from '../ProjectRemovalWizard'
 import { Badge, Button, EmptyState, useToast } from '../../../ui'
 import { FolderKanban } from '../../../ui/icons'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { TemplatesGroup } from './TemplatesGroup'
 
 /** Settings › Projects: every project, archived ones too, and how to add one. */
 export function ProjectsSection() {
@@ -124,6 +125,8 @@ export function ProjectsSection() {
           </ul>
         )}
       </SettingsGroup>
+
+      <TemplatesGroup />
 
       {creating && (
         <NewProjectWizard

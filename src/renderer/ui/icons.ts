@@ -8,6 +8,13 @@ import './icons.css'
  * Meanings follow design-system.md ("Icons").
  */
 export {
+  BookOpen,
+  Code,
+  Globe,
+  LayoutTemplate,
+  Megaphone,
+  PenLine,
+  Rocket,
   ArrowDownToLine,
   Bell,
   CheckCheck,

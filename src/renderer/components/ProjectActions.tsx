@@ -6,10 +6,11 @@ import { homePath, parseAppPath } from '../navigation/paths'
 import { ProjectRemovalWizard } from '../views/settings/ProjectRemovalWizard'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectSettingsDialog } from './ProjectSettingsDialog'
+import { SaveTemplateDialog } from './SaveTemplateDialog'
 import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
-import { Archive, Palette, Pencil, Settings, Trash2 } from '../ui/icons'
+import { Archive, LayoutTemplate, Palette, Pencil, Settings, Trash2 } from '../ui/icons'
 
-export type ProjectAction = 'rename' | 'colour' | 'settings' | 'archive' | 'remove'
+export type ProjectAction = 'rename' | 'colour' | 'settings' | 'template' | 'archive' | 'remove'
 
 /**
  * The project actions the sidebar's context menu and the workspace's More
@@ -27,6 +28,7 @@ export function useProjectActions(): {
   const [colouring, setColouring] = useState<RendererProject | null>(null)
   const [removing, setRemoving] = useState<RendererProject | null>(null)
   const [configuring, setConfiguring] = useState<RendererProject | null>(null)
+  const [templating, setTemplating] = useState<RendererProject | null>(null)
 
   const leaveIfOpen = (project: RendererProject) => {
     const here = parseAppPath(location.pathname)
@@ -61,6 +63,11 @@ export function useProjectActions(): {
       icon: Settings,
       onSelect: () => setConfiguring(project)
     }),
+    template: (project) => ({
+      label: 'Save as template…',
+      icon: LayoutTemplate,
+      onSelect: () => setTemplating(project)
+    }),
     archive: (project) => ({
       label: 'Archive project',
       icon: Archive,
@@ -76,7 +83,14 @@ export function useProjectActions(): {
 
   const items = (
     project: RendererProject,
-    actions: readonly ProjectAction[] = ['rename', 'colour', 'settings', 'archive', 'remove']
+    actions: readonly ProjectAction[] = [
+      'rename',
+      'colour',
+      'settings',
+      'template',
+      'archive',
+      'remove'
+    ]
   ) => actions.map((action) => all[action](project))
 
   const dialogs = (
@@ -87,6 +101,9 @@ export function useProjectActions(): {
           onClose={() => setConfiguring(null)}
           onChanged={() => void refreshProjects()}
         />
+      )}
+      {templating && (
+        <SaveTemplateDialog project={templating} onClose={() => setTemplating(null)} />
       )}
       {renaming && (
         <RenameProjectDialog

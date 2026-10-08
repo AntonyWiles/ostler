@@ -77,6 +77,41 @@ function countFiles(directory: string): { count: number; bytes: number } {
   return { count, bytes }
 }
 
+/**
+ * Every table carrying a `project_id`, discovered from the schema rather
+ * than hardcoded. A hardcoded list silently stops covering tables added
+ * later, which is exactly how orphaned rows outlive the project they
+ * describe.
+ */
+export function projectScopedTables(db: Database.Database): string[] {
+  const tables = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    .all() as { name: string }[]
+  return tables
+    .map((table) => table.name)
+    .filter((name) => {
+      const columns = db.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]
+      return columns.some((column) => column.name === 'project_id')
+    })
+    .sort()
+}
+
+/** Deletes every row of a project, in one transaction; what was deleted, by table. */
+export function deleteProjectRows(
+  db: Database.Database,
+  projectId: string
+): { table: string; rows: number }[] {
+  const deletedRows: { table: string; rows: number }[] = []
+  const tables = projectScopedTables(db)
+  db.transaction(() => {
+    for (const table of tables) {
+      const result = db.prepare(`DELETE FROM "${table}" WHERE project_id = ?`).run(projectId)
+      if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
+    }
+  })()
+  return deletedRows
+}
+
 export class ProjectRemovalService {
   constructor(
     private readonly databasePath: string,
@@ -117,23 +152,8 @@ export class ProjectRemovalService {
     return db
   }
 
-  /**
-   * Every table carrying a `project_id`, discovered from the schema rather
-   * than hardcoded. A hardcoded list silently stops covering tables added
-   * later, which is exactly how orphaned rows outlive the project they
-   * describe.
-   */
   private projectScopedTables(db: Database.Database): string[] {
-    const tables = db
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
-      .all() as { name: string }[]
-    return tables
-      .map((table) => table.name)
-      .filter((name) => {
-        const columns = db.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]
-        return columns.some((column) => column.name === 'project_id')
-      })
-      .sort()
+    return projectScopedTables(db)
   }
 
   /** Read-only: what Nexus is holding for this project, and what removal would touch. */
@@ -313,16 +333,9 @@ export class ProjectRemovalService {
     const retainedBranches = await this.harnessService.releaseProjectWorktrees(project)
 
     const db = this.openDatabase()
-    const deletedRows: { table: string; rows: number }[] = []
+    let deletedRows: { table: string; rows: number }[] = []
     try {
-      const tables = this.projectScopedTables(db)
-      const deleteAll = db.transaction(() => {
-        for (const table of tables) {
-          const result = db.prepare(`DELETE FROM "${table}" WHERE project_id = ?`).run(project.id)
-          if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
-        }
-      })
-      deleteAll()
+      deletedRows = deleteProjectRows(db, project.id)
     } finally {
       db.close()
     }

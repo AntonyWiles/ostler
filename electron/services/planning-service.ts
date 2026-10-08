@@ -198,11 +198,20 @@ export class PlanningService {
   /** Saved views (P5.7), on the same connection. */
   readonly views: SavedViewsService
 
+  /**
+   * Projects being created from a package (P5.8): their records are written
+   * before their config entry, so they count as known while that runs.
+   */
+  private readonly pendingProjectIds = new Set<string>()
+  private readonly getProjectIds: () => string[]
+
   constructor(
     dbPath: string,
-    private readonly getProjectIds: () => string[],
+    getRegisteredProjectIds: () => string[],
     getReminderSettings: () => ReminderSettings = () => DEFAULT_CONFIG.notifications
   ) {
+    const getProjectIds = () => [...getRegisteredProjectIds(), ...this.pendingProjectIds]
+    this.getProjectIds = getProjectIds
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
@@ -1887,6 +1896,20 @@ export class PlanningService {
 
   runInTransaction<T>(operation: () => T): T {
     return this.db.transaction(operation)()
+  }
+
+  /**
+   * Runs `operation` in one transaction with `projectId` known to planning
+   * although it has no config entry yet: a project created from a package
+   * writes its records first and its config entry last (P5.8).
+   */
+  createRecordsForNewProject<T>(projectId: string, operation: () => T): T {
+    this.pendingProjectIds.add(projectId)
+    try {
+      return this.db.transaction(operation)()
+    } finally {
+      this.pendingProjectIds.delete(projectId)
+    }
   }
 
   /** Persistence primitive used by the cross-store harness handoff workflow. */

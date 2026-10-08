@@ -13,6 +13,7 @@ export const BRAND = {
   name: 'Nexus', // shown in the UI
   fullName: 'Nexus Dashboard', // window title, installer, About
   aiName: 'Nexus AI',
+  sampleProjectName: 'Welcome to Nexus', // the built-in sample project (P5.8)
   appUserModelId: 'com.nexus.dashboard', // Windows notifications identity: never change casually
   dataFolderName: 'nexus-dashboard', // under %APPDATA%: never change, or every user's data moves
   repositoryUrl: 'https://github.com/AntonyWiles/ostler',

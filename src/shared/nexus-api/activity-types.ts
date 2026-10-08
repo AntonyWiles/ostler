@@ -19,6 +19,8 @@ export interface PlanningActor {
   kind: ActorKind
   personId?: string
   draftId?: string
+  /** The template a record was created from (P5.8); stored in the change's metadata. */
+  template?: string
 }
 
 /** The fields `planning_field_changes.field` records. Status lives in its own history. */

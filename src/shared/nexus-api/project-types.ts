@@ -154,6 +154,8 @@ export interface NewProjectRequest {
   /** Saved as the project's notes; also the README text for a new folder. */
   notes: string
   folder: NewProjectFolder
+  /** Start from this template (`ProjectTemplateSummary.id`); absent for a blank project (P5.8). */
+  templateId?: string
 }
 
 /** How a brand-new project folder is created (`folder.kind === 'new'`). */

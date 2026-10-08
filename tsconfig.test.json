@@ -12,6 +12,7 @@
   "include": [
     "electron/**/*.ts",
     "src/shared/**/*.ts",
+    "src/shared/templates/*.json",
     "tests/unit/**/*.ts",
     "tests/integration/**/*.ts"
   ]

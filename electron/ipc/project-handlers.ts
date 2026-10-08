@@ -8,6 +8,7 @@ import type {
   ExportOptions,
   NewProjectRequest,
   RendererConfigUpdate,
+  SaveProjectTemplateInput,
   RendererProjectUpdate,
   WatchedProject
 } from '@shared/nexus-api'
@@ -21,6 +22,8 @@ import { assertAgentsCanTurnOff, syncHttpServers } from '../services/agents-swit
 import type { HarnessService } from '../services/harness-service'
 import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectScaffoldService } from '../services/project-scaffold-service'
+import type { ProjectPackageService } from '../services/project-package-service'
+import type { ProjectPackage } from '@shared/project-package'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { ProjectFolderService } from '../services/project-folder-service'
 import { handleIpc } from './handle-ipc'
@@ -43,6 +46,7 @@ export interface ProjectHandlerDependencies {
   automationHttpServer: AutomationHttpServer
   projectRemovalService: ProjectRemovalService
   projectScaffoldService: ProjectScaffoldService
+  projectPackageService: ProjectPackageService
   runtimeController: ProjectRuntimeController
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
@@ -61,6 +65,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     automationHttpServer,
     projectRemovalService,
     projectScaffoldService,
+    projectPackageService,
     runtimeController,
     getMainWindow,
     getProject,
@@ -76,9 +81,56 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
       projectScaffoldService.checkLocation(parentPath, folderName)
   )
   handleIpc(IPC_CHANNELS.CREATE_PROJECT, async (_event, request: NewProjectRequest) => {
-    const result = await projectScaffoldService.createProject(request)
+    const templateId = request?.templateId
+    const result =
+      typeof templateId === 'string' && templateId
+        ? await projectPackageService.createProjectFromTemplate(templateId, {
+            name: request.name,
+            color: request.color,
+            notes: request.notes,
+            tags: request.tags,
+            folder: request.folder
+          })
+        : await projectScaffoldService.createProject(request)
     runtimeController.start(result.project)
     return { ...result, project: toRendererProject(result.project) }
+  })
+
+  // ─── Templates (P5.8) ──────────────────────────────────────────────────────
+  handleIpc(IPC_CHANNELS.LIST_PROJECT_TEMPLATES, () => projectPackageService.listTemplates())
+  handleIpc(
+    IPC_CHANNELS.SAVE_PROJECT_AS_TEMPLATE,
+    (_event, projectId: string, input: SaveProjectTemplateInput) => {
+      getProject(projectId)
+      return projectPackageService.saveProjectAsTemplate(projectId, input)
+    }
+  )
+  handleIpc(IPC_CHANNELS.RENAME_PROJECT_TEMPLATE, (_event, templateId: string, name: string) =>
+    projectPackageService.renameTemplate(templateId, name)
+  )
+  handleIpc(IPC_CHANNELS.DELETE_PROJECT_TEMPLATE, (_event, templateId: string) =>
+    projectPackageService.deleteTemplate(templateId)
+  )
+  handleIpc(
+    IPC_CHANNELS.RESTORE_PROJECT_TEMPLATE,
+    (_event, templateId: string, pkg: ProjectPackage) =>
+      projectPackageService.restoreTemplate(templateId, pkg)
+  )
+  handleIpc(IPC_CHANNELS.EXPORT_PROJECT_TEMPLATE_FILE, async (_event, templateId: string) => {
+    const { name, text } = projectPackageService.templateFileText(templateId)
+    const mainWindow = getMainWindow()
+    if (!mainWindow) throw new Error('Main window is not available')
+    // A file the person names, outside every project: never a watched folder's.
+    const choice = await dialog.showSaveDialog(mainWindow, {
+      title: `Export the template "${name}"`,
+      buttonLabel: 'Export',
+      defaultPath: join(app.getPath('documents'), `${safeFileName(name)}.json`),
+      filters: [{ name: `${BRAND.name} template`, extensions: ['json'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    })
+    if (choice.canceled || !choice.filePath) return null
+    writeFileSync(choice.filePath, text, 'utf8')
+    return choice.filePath
   })
 
   const projectFolders = new ProjectFolderService({

@@ -174,7 +174,7 @@ function Workspace({
       onSelect: () => setView(entry.id)
     })),
     { type: 'separator' as const },
-    ...actions.items(project, ['settings', 'remove'])
+    ...actions.items(project, ['settings', 'template', 'remove'])
   ]
 
   const current = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]

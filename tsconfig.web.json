@@ -24,6 +24,7 @@
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
     "src/shared/**/*.ts",
+    "src/shared/templates/*.json",
     "tests/renderer/**/*.ts",
     "tests/renderer/**/*.tsx",
     "tests/setup-components.ts",

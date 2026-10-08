@@ -24,8 +24,18 @@ import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-
 import { useQuickAdd } from './quick-add/QuickAddProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
+import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
 import { Dialog, Kbd, SearchField } from '../ui'
-import { FolderKanban, Icon, Layers, Plus, Search, Settings, type LucideIcon } from '../ui/icons'
+import {
+  FolderKanban,
+  Icon,
+  Layers,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  type LucideIcon
+} from '../ui/icons'
 import './CommandPalette.css'
 
 interface Command {
@@ -71,6 +81,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const features = useFeatures()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
+  const openSampleProject = useOpenSampleProject()
   const navigate = useNavigate()
   const location = useLocation()
   const setOpen = onOpenChange
@@ -175,6 +186,17 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       run: () => {
         setOpen(false)
         onNewProject()
+      }
+    })
+    list.push({
+      id: 'open-sample-project',
+      group: 'Create',
+      label: 'Open the sample project',
+      icon: Sparkles,
+      keywords: ['tour', 'welcome', 'learn', 'example', 'tutorial'],
+      run: () => {
+        setOpen(false)
+        void openSampleProject()
       }
     })
 
@@ -283,7 +305,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       })
     }
     return list
-  }, [projects, savedViews, navigate, features, currentProject, activity.byProject])
+  }, [
+    projects,
+    savedViews,
+    navigate,
+    features,
+    currentProject,
+    activity.byProject,
+    openSampleProject
+  ])
 
   /** Content results, grouped by type in the order search ranks the types' best. */
   const contentCommands = useMemo<Command[]>(() => {

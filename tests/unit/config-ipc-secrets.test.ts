@@ -54,6 +54,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
       automationHttpServer: automationServer as never,
       projectRemovalService: unused,
       projectScaffoldService: unused,
+      projectPackageService: unused,
       runtimeController: { reconfigure: vi.fn(), start: vi.fn(), stop: vi.fn() } as never,
       getMainWindow: () => null,
       getProject: () => {

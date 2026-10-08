@@ -21,6 +21,7 @@ import { GitReaderService } from '../services/git-reader'
 import { HarnessService, normalizeRelativePath } from '../services/harness-service'
 import { ProjectRemovalService } from '../services/project-removal-service'
 import { ProjectScaffoldService } from '../services/project-scaffold-service'
+import { ProjectPackageService } from '../services/project-package-service'
 import { HarnessHttpServer } from '../services/harness-http-server'
 import {
   OpenCodeRunnerService,
@@ -84,6 +85,7 @@ let harnessService!: HarnessService
 let projectRemovalService!: ProjectRemovalService
 let backupService!: BackupService
 let projectScaffoldService!: ProjectScaffoldService
+let projectPackageService!: ProjectPackageService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
@@ -421,6 +423,7 @@ function registerHandlers(): void {
     automationHttpServer,
     projectRemovalService,
     projectScaffoldService,
+    projectPackageService,
     runtimeController: projectRuntimeController,
     getMainWindow: () => mainWindow,
     getProject,
@@ -932,6 +935,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     logError: (message, error) => console.error(message, error)
   })
   projectScaffoldService = new ProjectScaffoldService(configStore, () => app.getPath('documents'))
+  projectPackageService = new ProjectPackageService({
+    planning: planningService,
+    registerProject: (request, fixed) => projectScaffoldService.createProject(request, fixed),
+    getProject,
+    dataDir,
+    appVersion: app.getVersion()
+  })
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,
     () => configStore.get(),
@@ -1073,7 +1083,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         field: 'planning',
         data: null
       }),
-    { service: peopleService, notify: notifyPeopleChanged }
+    { service: peopleService, notify: notifyPeopleChanged },
+    {
+      service: projectPackageService,
+      projectCreated: (project) => projectRuntimeController.start(project)
+    }
   )
 
   projectRuntimeController = new ProjectRuntimeController({

@@ -1719,3 +1719,101 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
     })
   })
 })
+
+describe('automation-http-server.ts template routes (P5.8)', () => {
+  const TEMPLATE_PORT = PORT + 7
+  let root: string
+  let projects: WatchedProject[]
+  let planning: PlanningService
+  let server: AutomationHttpServer
+  let started: string[]
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-templates-'))
+    const { ConfigStore } = await import('../../electron/config-store')
+    const { ProjectScaffoldService } =
+      await import('../../electron/services/project-scaffold-service')
+    const { ProjectPackageService } =
+      await import('../../electron/services/project-package-service')
+    const store = new ConfigStore(path.join(root, 'config.json'))
+    const first = store.registerProject({ name: 'Party', folder: null })
+    store.updateProject(first.id, { automationToken: 'template-token' })
+    projects = store.getProjects()
+    planning = new PlanningService(await createMigratedDatabase(root), () =>
+      store.getProjects().map((entry) => entry.id)
+    )
+    const scaffold = new ProjectScaffoldService(store, () => root)
+    const templates = new ProjectPackageService({
+      planning,
+      registerProject: (request, fixed) => scaffold.createProject(request, fixed),
+      getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
+      dataDir: root,
+      appVersion: 'test'
+    })
+    started = []
+    server = new AutomationHttpServer(
+      () => store.getProjects(),
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { service: templates, projectCreated: (project) => started.push(project.id) }
+    )
+    server.start(TEMPLATE_PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  function call(method: string, urlPath: string, body?: unknown) {
+    return fetch(`http://127.0.0.1:${TEMPLATE_PORT}/automation/${projects[0].id}${urlPath}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer template-token' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
+  }
+
+  it('lists templates, saves this project as one, and creates a project from it', async () => {
+    const listed = (await (await call('GET', '/templates')).json()) as {
+      value: Array<{ id: string; source: string }>
+    }
+    expect(listed.value.map((entry) => entry.id)).toContain('event-planning')
+
+    planning.createWorkItem(projects[0].id, { title: 'Book the hall' }, { kind: 'human' })
+    const saved = await call('POST', '/templates', { name: 'Party plan' })
+    expect(saved.status).toBe(200)
+    const template = ((await saved.json()) as { value: { id: string; taskCount: number } }).value
+    expect(template.taskCount).toBe(1)
+
+    const renamed = await call('PATCH', `/templates/${template.id}`, { name: 'Parties' })
+    expect(((await renamed.json()) as { value: { name: string } }).value.name).toBe('Parties')
+
+    const created = await call('POST', '/templates/event-planning/create-project', {
+      name: 'Summer fair'
+    })
+    expect(created.status).toBe(200)
+    const project = ((await created.json()) as { value: { id: string; name: string } }).value
+    expect(project.name).toBe('Summer fair')
+    expect(started).toEqual([project.id])
+    expect(planning.listMilestones(project.id).map((milestone) => milestone.name)).toContain(
+      'Venue booked'
+    )
+
+    expect((await call('DELETE', `/templates/${template.id}`)).status).toBe(200)
+    expect((await call('PATCH', '/templates/sample', { name: 'Mine' })).status).toBe(400)
+  })
+})
