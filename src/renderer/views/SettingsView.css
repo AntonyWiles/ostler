@@ -743,16 +743,11 @@ input:checked + .nexus-settings-slider:before {
   font-weight: 600;
 }
 
-.nexus-settings-backups-actions,
-.nexus-settings-backups-confirm {
+.nexus-settings-backups-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.nexus-settings-backups-table .nexus-settings-btn-danger {
-  padding: var(--control-pad-y) var(--control-pad-x);
 }
 
 .nexus-settings-key-saved,

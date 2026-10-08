@@ -4,6 +4,7 @@ import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspac
 import { PlanningCard } from './PlanningCard'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useConfirm } from '../../ui'
 
 function ColumnWipControl({
   status,
@@ -75,6 +76,7 @@ interface Swimlane {
 }
 
 export function BoardView({ ws }: { ws: PlanningWorkspace }) {
+  const confirm = useConfirm()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkAction, setBulkAction] = useState('')
   const [bulkValue, setBulkValue] = useState('')
@@ -155,11 +157,16 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
       void ws.renameBoardPreset(selectedPreset.id, name)
     setPresetNaming(null)
   }
-  const deleteSelectedPreset = () => {
+  const deleteSelectedPreset = async () => {
     const preset = ws.boardPresets.find((candidate) => candidate.id === ws.selectedBoardPresetId)
-    if (preset && window.confirm(`Delete filter preset "${preset.name}"?`)) {
-      void ws.deleteBoardPreset(preset.id)
-    }
+    if (!preset) return
+    const ok = await confirm({
+      title: `Delete filter preset "${preset.name}"?`,
+      body: 'The saved filters are removed. The work items they matched are not changed.',
+      confirmLabel: 'Delete preset',
+      tone: 'danger'
+    })
+    if (ok) void ws.deleteBoardPreset(preset.id)
   }
   const milestoneLanes: Swimlane[] = [
     ...ws.milestones.map((milestone) => ({
@@ -455,7 +462,11 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             <button type="button" className="btn btn-ghost btn-sm" onClick={renameSelectedPreset}>
               Rename saved filter
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={deleteSelectedPreset}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void deleteSelectedPreset()}
+            >
               Delete saved filter
             </button>
           </>

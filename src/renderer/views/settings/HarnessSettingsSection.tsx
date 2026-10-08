@@ -8,6 +8,7 @@ import {
   RendererProject
 } from '@shared/nexus-api'
 import { isHarnessPort } from '@shared/harness-url'
+import { useConfirm, useToast } from '../../ui'
 
 interface HarnessSettingsSectionProps {
   id: string
@@ -36,6 +37,8 @@ export function HarnessSettingsSection({
   setHarnessError,
   runHarnessAction
 }: HarnessSettingsSectionProps) {
+  const confirm = useConfirm()
+  const { toast, toastUndo } = useToast()
   const [snapshotPath, setSnapshotPath] = useState('')
   const [commitRulesDraft, setCommitRulesDraft] = useState('[]')
   const [commitRulesDirty, setCommitRulesDirty] = useState(false)
@@ -429,7 +432,13 @@ export function HarnessSettingsSection({
               type="button"
               disabled={harnessBusy}
               onClick={async () => {
-                if (!confirm('Regenerate this automation token?')) return
+                const ok = await confirm({
+                  title: 'Regenerate this automation token?',
+                  body: 'The current token stops working at once. Anything calling the automation API with it will need the new one.',
+                  confirmLabel: 'Regenerate token',
+                  tone: 'danger'
+                })
+                if (!ok) return
                 const r = await window.nexusAPI.generateAutomationToken(id)
                 if (r.ok) {
                   setProject(r.value)
@@ -443,7 +452,13 @@ export function HarnessSettingsSection({
               type="button"
               disabled={harnessBusy}
               onClick={async () => {
-                if (!confirm('Revoke this automation token?')) return
+                const ok = await confirm({
+                  title: 'Revoke this automation token?',
+                  body: 'The token stops working at once, and the automation API refuses calls for this project until you generate a new one.',
+                  confirmLabel: 'Revoke token',
+                  tone: 'danger'
+                })
+                if (!ok) return
                 const r = await window.nexusAPI.revokeAutomationToken(id)
                 if (r.ok) {
                   setProject(r.value)
@@ -459,12 +474,17 @@ export function HarnessSettingsSection({
             type="button"
             disabled={harnessBusy}
             onClick={async () => {
-              if (!confirm('Generate an automation token?')) return
+              // Generating is undone by revoking, so it needs no question first.
               const r = await window.nexusAPI.generateAutomationToken(id)
-              if (r.ok) {
-                setProject(r.value)
+              if (!r.ok) return setHarnessError(r.error)
+              setProject(r.value)
+              refreshProjects()
+              toastUndo('Automation token generated', async () => {
+                const undone = await window.nexusAPI.revokeAutomationToken(id)
+                if (!undone.ok) return setHarnessError(undone.error)
+                setProject(undone.value)
                 refreshProjects()
-              } else setHarnessError(r.error)
+              })
             }}
           >
             Generate automation token
@@ -498,12 +518,13 @@ export function HarnessSettingsSection({
             type="button"
             disabled={harnessBusy}
             onClick={async () => {
-              if (
-                !confirm(
-                  'Regenerate this shared token? Any agent connected via "Connect manually" will need the new one. Sessions started with "New agent session" are unaffected — they use their own tokens.'
-                )
-              )
-                return
+              const ok = await confirm({
+                title: 'Regenerate this shared token?',
+                body: 'Any agent connected via "Connect manually" will need the new one. Sessions started with "New agent session" are unaffected — they use their own tokens.',
+                confirmLabel: 'Regenerate token',
+                tone: 'danger'
+              })
+              if (!ok) return
               setHarnessBusy(true)
               setHarnessError(null)
               const result = await window.nexusAPI.regenerateHarnessToken(id)
@@ -643,8 +664,14 @@ export function HarnessSettingsSection({
                   type="button"
                   disabled={harnessBusy}
                   className="nexus-harness-small-button nexus-harness-danger"
-                  onClick={() => {
-                    if (!confirm(`Force-clear ${f.path}? Use this only if it's stuck.`)) return
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: `Force-clear ${f.path}?`,
+                      body: "Use this only if it's stuck.",
+                      confirmLabel: 'Force-clear lock',
+                      tone: 'danger'
+                    })
+                    if (!ok) return
                     runHarnessAction(() => window.nexusAPI.forceClearHarnessFile(id, f.path))
                   }}
                 >
@@ -688,15 +715,18 @@ export function HarnessSettingsSection({
                 <button
                   type="button"
                   disabled={harnessBusy}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        `Create a recovery copy of ${snapshot.relativePath} in Nexus data? The watched project will not be changed.`
-                      )
-                    ) {
-                      runHarnessAction(() =>
-                        window.nexusAPI.restoreHarnessSnapshot(id, snapshot.id, true)
-                      )
+                  onClick={async () => {
+                    // Writes only to Nexus data, never the watched project, so
+                    // it runs at once and says what it did.
+                    const done = await runHarnessAction(() =>
+                      window.nexusAPI.restoreHarnessSnapshot(id, snapshot.id, true)
+                    )
+                    if (done) {
+                      toast({
+                        title: `Recovery copy of ${snapshot.relativePath} created in Nexus data`,
+                        body: 'The watched project was not changed.',
+                        tone: 'success'
+                      })
                     }
                   }}
                 >

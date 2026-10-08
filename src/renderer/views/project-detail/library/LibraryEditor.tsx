@@ -5,6 +5,7 @@ import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
 import { LIBRARY_BRIEF_TEMPLATE, LIBRARY_GUIDE_TEMPLATE } from '@shared/library-templates'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { KIND_LABEL, relativeTime } from './libraryUi'
+import { useConfirm } from '../../../ui'
 
 export type WrittenKind = 'brief' | 'guide' | 'note'
 
@@ -51,7 +52,7 @@ export function LibraryEditor({
   const [sourceCount, setSourceCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const confirm = useConfirm()
   const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? TEMPLATES[kind] })
   const titleRef = useRef<HTMLInputElement>(null)
 
@@ -77,21 +78,50 @@ export function LibraryEditor({
     }
   }, [projectId, item?.id, item?.revision])
 
-  // With nothing unsaved a replacement goes straight through.
+  // With nothing unsaved a replacement goes straight through; otherwise it
+  // asks before throwing the edits away.
   useEffect(() => {
-    if (replaceWithNew && !dirty && !saving) onReplace?.()
+    if (!replaceWithNew || saving) return
+    if (!dirty) {
+      onReplace?.()
+      return
+    }
+    let cancelled = false
+    void confirm({
+      title: `Discard your unsaved changes and start a new ${KIND_LABEL[replaceWithNew].toLowerCase()}?`,
+      body: 'Your edits to this one are lost.',
+      confirmLabel: 'Discard and start new',
+      cancelLabel: 'Keep editing',
+      tone: 'danger'
+    }).then((ok) => {
+      if (cancelled) return
+      if (ok) onReplace?.()
+      else onKeepEditing?.()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [replaceWithNew])
 
-  const requestClose = () => {
+  const requestClose = async () => {
     if (saving) return
-    if (dirty && !confirmDiscard) {
-      setConfirmDiscard(true)
-      return
+    if (dirty) {
+      const ok = await confirm({
+        title: 'Discard changes?',
+        body: 'Your unsaved edits are lost.',
+        confirmLabel: 'Discard changes',
+        cancelLabel: 'Keep editing',
+        tone: 'danger'
+      })
+      if (!ok) return
     }
     onClose()
   }
 
-  const dismissProps = useDismissable(requestClose, { canDismiss: !saving, closeOnBackdrop: false })
+  const dismissProps = useDismissable(() => void requestClose(), {
+    canDismiss: !saving,
+    closeOnBackdrop: false
+  })
 
   const save = async () => {
     if (!title.trim()) {
@@ -129,7 +159,6 @@ export function LibraryEditor({
       baseline.current = { title: result.value.title, body: result.value.body }
       setTitle(result.value.title)
       setBody(result.value.body)
-      setConfirmDiscard(false)
       onSaved(result.value)
     } finally {
       setSaving(false)
@@ -164,7 +193,6 @@ export function LibraryEditor({
           placeholder="Title"
           onChange={(event) => {
             setTitle(event.target.value)
-            setConfirmDiscard(false)
           }}
         />
         <div className="nexus-library-segmented" role="tablist" aria-label="Editor mode">
@@ -198,7 +226,6 @@ export function LibraryEditor({
             placeholder="Markdown"
             onChange={(event) => {
               setBody(event.target.value)
-              setConfirmDiscard(false)
             }}
           />
         ) : (
@@ -240,24 +267,6 @@ export function LibraryEditor({
         )}
       </div>
 
-      {replaceWithNew && dirty && (
-        <div className="nexus-library-editor-replace" role="alert">
-          <span>
-            Discard your unsaved changes and start a new {KIND_LABEL[replaceWithNew].toLowerCase()}?
-          </span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onKeepEditing?.()}>
-            Keep editing
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={saving}
-            onClick={() => onReplace?.()}
-          >
-            Discard and start new
-          </button>
-        </div>
-      )}
       <footer className="nexus-library-editor-footer">
         <span className="nexus-library-muted">
           {error ? (
@@ -270,8 +279,8 @@ export function LibraryEditor({
             ''
           )}
         </span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={requestClose}>
-          {confirmDiscard ? 'Discard changes?' : 'Close'}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void requestClose()}>
+          Close
         </button>
         <button
           type="button"

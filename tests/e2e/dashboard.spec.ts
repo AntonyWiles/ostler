@@ -427,7 +427,6 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await window.getByRole('button', { name: 'Mark Define planning contract done' }).click()
   await expect(queueButton).toBeEnabled()
   await expect(queueButton).toHaveAttribute('title', 'Create one linked harness task')
-  window.once('dialog', (confirmation) => confirmation.accept())
   await queueButton.click()
   await expect(window.getByText('Queued', { exact: true })).toBeVisible()
 
@@ -674,8 +673,12 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .poll(() => executionList.locator('h4').allTextContents())
     .toEqual(['E2E managed task', 'Investigate deployment alert', 'Write release notes'])
 
-  window.once('dialog', (confirmation) => confirmation.accept())
   await managedExecution.getByRole('button', { name: 'Cancel task' }).click()
+  const cancelConfirm = window.getByRole('alertdialog', { name: 'Cancel "E2E managed task"?' })
+  await expect(
+    cancelConfirm.getByText(/Linked project work returns to Ready and can be queued again later/)
+  ).toBeVisible()
+  await cancelConfirm.getByRole('button', { name: 'Cancel task' }).click()
   await expect(managedExecution.getByText('Cancelled', { exact: true })).toBeVisible()
   await expect(
     managedExecution.getByRole('button', { name: 'Returned to project planning' })

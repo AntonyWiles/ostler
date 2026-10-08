@@ -3,12 +3,7 @@ import { join } from 'path'
 import * as fs from 'fs'
 import { BRAND } from '@shared/brand'
 import { resolveDataDir } from './app/data-dir'
-import {
-  createWindow,
-  focusWindow,
-  recoverFromRendererCrash,
-  registerRefocusHandler
-} from './app/window'
+import { createWindow, focusWindow, recoverFromRendererCrash } from './app/window'
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
@@ -146,7 +141,6 @@ async function startApp(): Promise<void> {
   services = await createAppServices(dataDir)
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()
-  registerRefocusHandler()
   watchSystemAppearance()
   openMainWindow()
   services.start()

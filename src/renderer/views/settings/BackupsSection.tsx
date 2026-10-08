@@ -3,6 +3,7 @@ import type { BackupEntry, BackupReason } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
 import { ToggleSetting, type ConfigPanelProps } from './SettingsPanels'
+import { useConfirm } from '../../ui'
 
 const KIND_LABELS: Record<BackupReason, string> = {
   manual: 'Manual',
@@ -11,17 +12,15 @@ const KIND_LABELS: Record<BackupReason, string> = {
   'pre-migration': 'Before an update'
 }
 
-type Pending = { id: string; action: 'restore' | 'delete' } | null
-
 /**
- * Settings › Database › Backups. Restore and delete ask in the page, with a
- * second click, rather than through a native dialog.
+ * Settings › Database › Backups. Restore and delete ask first, through the
+ * app's confirm dialog.
  */
 export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
   const [backups, setBackups] = useState<BackupEntry[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
-  const [pending, setPending] = useState<Pending>(null)
+  const confirm = useConfirm()
 
   const load = useCallback(async () => {
     const result = await window.nexusAPI.listBackups()
@@ -43,15 +42,30 @@ export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
       )
     } finally {
       setBusy(false)
-      setPending(null)
       await load()
     }
   }
 
   const backUpNow = () => run(() => window.nexusAPI.createBackup(), 'Backup created.')
-  const restore = (id: string) =>
-    run(() => window.nexusAPI.restoreBackup(id), `Restoring. ${BRAND.name} is restarting…`)
-  const remove = (id: string) => run(() => window.nexusAPI.deleteBackup(id), 'Backup deleted.')
+  const restore = async (id: string, date: string) => {
+    const ok = await confirm({
+      title: `Restore the backup from ${date}?`,
+      body: `${BRAND.name} will restart. Your current data is saved first.`,
+      confirmLabel: 'Restore backup',
+      tone: 'danger'
+    })
+    if (ok)
+      await run(() => window.nexusAPI.restoreBackup(id), `Restoring. ${BRAND.name} is restarting…`)
+  }
+  const remove = async (id: string, date: string) => {
+    const ok = await confirm({
+      title: `Delete the backup from ${date}?`,
+      body: 'This cannot be undone.',
+      confirmLabel: 'Delete backup',
+      tone: 'danger'
+    })
+    if (ok) await run(() => window.nexusAPI.deleteBackup(id), 'Backup deleted.')
+  }
   const openFolder = async () => {
     const result = await window.nexusAPI.openBackupsFolder()
     if (!result.ok) setMessage({ text: result.error, isError: true })
@@ -132,77 +146,31 @@ export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
           <tbody>
             {backups.map((backup) => {
               const date = new Date(backup.createdAt).toLocaleString()
-              const asking = pending?.id === backup.id ? pending.action : null
               return (
                 <tr key={backup.id}>
                   <td>{date}</td>
                   <td>{KIND_LABELS[backup.reason]}</td>
                   <td>{formatBytes(backup.sizeBytes)}</td>
                   <td className="nexus-settings-backups-actions">
-                    {asking === 'restore' ? (
-                      <span className="nexus-settings-backups-confirm" role="group">
-                        <span>
-                          Restore this backup? {BRAND.name} will restart. Your current data is saved
-                          first.
-                        </span>
-                        <button
-                          type="button"
-                          className="nexus-settings-btn-danger"
-                          disabled={busy}
-                          onClick={() => void restore(backup.id)}
-                        >
-                          Restore
-                        </button>
-                        <button
-                          type="button"
-                          className="nexus-settings-btn-secondary"
-                          onClick={() => setPending(null)}
-                        >
-                          Cancel
-                        </button>
-                      </span>
-                    ) : asking === 'delete' ? (
-                      <span className="nexus-settings-backups-confirm" role="group">
-                        <span>Delete this backup? This cannot be undone.</span>
-                        <button
-                          type="button"
-                          className="nexus-settings-btn-danger"
-                          disabled={busy}
-                          onClick={() => void remove(backup.id)}
-                        >
-                          Delete
-                        </button>
-                        <button
-                          type="button"
-                          className="nexus-settings-btn-secondary"
-                          onClick={() => setPending(null)}
-                        >
-                          Cancel
-                        </button>
-                      </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="nexus-settings-btn-secondary"
-                          disabled={busy || backup.restoreBlockedReason !== null}
-                          title={backup.restoreBlockedReason ?? undefined}
-                          aria-label={`Restore backup from ${date}`}
-                          onClick={() => setPending({ id: backup.id, action: 'restore' })}
-                        >
-                          Restore
-                        </button>
-                        <button
-                          type="button"
-                          className="nexus-settings-btn-secondary"
-                          disabled={busy}
-                          aria-label={`Delete backup from ${date}`}
-                          onClick={() => setPending({ id: backup.id, action: 'delete' })}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      className="nexus-settings-btn-secondary"
+                      disabled={busy || backup.restoreBlockedReason !== null}
+                      title={backup.restoreBlockedReason ?? undefined}
+                      aria-label={`Restore backup from ${date}`}
+                      onClick={() => void restore(backup.id, date)}
+                    >
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      className="nexus-settings-btn-secondary"
+                      disabled={busy}
+                      aria-label={`Delete backup from ${date}`}
+                      onClick={() => void remove(backup.id, date)}
+                    >
+                      Delete
+                    </button>
                   </td>
                 </tr>
               )

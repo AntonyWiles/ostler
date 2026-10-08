@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
+import { useConfirm } from '../../ui'
 import type { PlanningDecision } from '@shared/nexus-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
@@ -15,6 +16,7 @@ export function useDecisions(
   records: PlanningRecords,
   createForm: PlanningCreateForm
 ) {
+  const confirm = useConfirm()
   const { busy, setError } = runner
   const { runBusy } = runner.internal
   const { setDecisions } = records.internal
@@ -74,9 +76,13 @@ export function useDecisions(
   }
 
   const deleteDecisionRecord = async (decision: PlanningDecision) => {
-    if (!confirm(`Delete decision "${decision.title}"?\n\nThis removes the record permanently.`)) {
-      return
-    }
+    const ok = await confirm({
+      title: `Delete decision "${decision.title}"?`,
+      body: 'This removes the record permanently.',
+      confirmLabel: 'Delete decision',
+      tone: 'danger'
+    })
+    if (!ok) return
     await runBusy('Failed to delete decision', async () => {
       const result = await window.nexusAPI.deletePlanningDecision(decision.id)
       assertResult(result)

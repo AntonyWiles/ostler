@@ -8,6 +8,7 @@ import type {
 } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useConfirm, useToast } from '../../ui'
 
 /**
  * Inline editor shared by both lists. Goals and milestones each have a name
@@ -105,6 +106,8 @@ function splitBadgeLabel(job: TaskSplitJob): string {
 }
 
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
+  const confirm = useConfirm()
+  const { toastUndo } = useToast()
   // One id at a time: editing two records at once has no meaning here, and a
   // single slot keeps a deleted record from leaving an orphaned editor open.
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -119,37 +122,52 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const splitJobs = useActiveSplitJobs(goals)
   const archivedMilestones = ws.milestones.filter((milestone) => milestone.status === 'archived')
 
-  // Archiving hides the record from this panel, so say where it went before
-  // it disappears rather than leaving someone hunting for it.
-  const confirmArchive = (kind: 'goal' | 'milestone', name: string) =>
-    window.confirm(
-      `Archive the ${kind} "${name}"?
-
-It leaves the Today panel and moves to Archived, where you can restore or delete it.`
+  // Archiving is reversible, so it happens at once. It hides the record from
+  // this panel, so the toast says where it went (rather than leaving someone
+  // hunting for it), and Undo puts the previous status back.
+  const archivedToast = (kind: 'goal' | 'milestone', name: string, undo: () => void) =>
+    toastUndo(
+      `Archived the ${kind} "${name}"`,
+      undo,
+      'It left the Today panel and is under Archived, where you can restore or delete it.'
     )
 
-  const changeGoalStatus = (goal: PlanningGoal, status: PlanningGoalStatus) => {
-    if (status === 'archived' && !confirmArchive('goal', goal.title)) return
-    void ws.setGoalStatus(goal, status)
+  const changeGoalStatus = async (goal: PlanningGoal, status: PlanningGoalStatus) => {
+    await ws.setGoalStatus(goal, status)
+    if (status === 'archived' && goal.status !== 'archived') {
+      archivedToast('goal', goal.title, () => void ws.setGoalStatus(goal, goal.status))
+    }
   }
 
-  const changeMilestoneStatus = (milestone: PlanningMilestone, status: PlanningMilestoneStatus) => {
-    if (status === 'archived' && !confirmArchive('milestone', milestone.name)) return
-    void ws.setMilestoneStatus(milestone, status)
+  const changeMilestoneStatus = async (
+    milestone: PlanningMilestone,
+    status: PlanningMilestoneStatus
+  ) => {
+    await ws.setMilestoneStatus(milestone, status)
+    if (status === 'archived' && milestone.status !== 'archived') {
+      archivedToast(
+        'milestone',
+        milestone.name,
+        () => void ws.setMilestoneStatus(milestone, milestone.status)
+      )
+    }
   }
 
   const confirmDelete = (kind: 'goal' | 'milestone', name: string, contains: string) =>
-    window.confirm(
-      `Delete the ${kind} "${name}"?\n\nThis cannot be undone. ${contains} are not deleted with it — reassign or delete those first if Nexus refuses.`
-    )
+    confirm({
+      title: `Delete the ${kind} "${name}"?`,
+      body: `This cannot be undone. ${contains} are not deleted with it — reassign or delete those first if Nexus refuses.`,
+      confirmLabel: `Delete ${kind}`,
+      tone: 'danger'
+    })
 
-  const removeGoal = (goal: PlanningGoal) => {
-    if (!confirmDelete('goal', goal.title, 'Milestones')) return
+  const removeGoal = async (goal: PlanningGoal) => {
+    if (!(await confirmDelete('goal', goal.title, 'Milestones'))) return
     void ws.deleteGoal(goal)
   }
 
-  const removeMilestone = (milestone: PlanningMilestone) => {
-    if (!confirmDelete('milestone', milestone.name, 'Work items')) return
+  const removeMilestone = async (milestone: PlanningMilestone) => {
+    if (!(await confirmDelete('milestone', milestone.name, 'Work items'))) return
     void ws.deleteMilestone(milestone)
   }
 

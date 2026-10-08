@@ -134,9 +134,8 @@ export function SessionReviewModal({
   }
 
   /**
-   * Discard is confirmed by clicking twice on the button itself. A native
-   * `confirm()` does not always surface on Windows, which made these buttons
-   * look inert -- the same reason Accept appeared to do nothing.
+   * Discard is confirmed by clicking twice on the button itself, so the
+   * second click happens with the diff and this summary still on screen.
    */
   const discardSummary = diff
     ? diff.filesChanged === 0

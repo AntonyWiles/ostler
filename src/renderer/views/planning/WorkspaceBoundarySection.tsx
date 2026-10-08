@@ -8,6 +8,7 @@ import {
   NexusWorkspaceComparison
 } from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../project-detail/types'
+import { useConfirm } from '../../ui'
 
 interface WorkspaceBoundarySectionProps {
   harnessState: HarnessProjectState
@@ -42,6 +43,7 @@ export function WorkspaceBoundarySection({
   startSandboxedSession,
   setHarnessError
 }: WorkspaceBoundarySectionProps) {
+  const confirm = useConfirm()
   const [startedSessionPromptCopied, setStartedSessionPromptCopied] = useState(false)
   const [controlExport, setControlExport] = useState<HarnessControlExport | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
@@ -56,12 +58,12 @@ export function WorkspaceBoundarySection({
    */
   const mergeExport = async () => {
     if (!controlExport) return
-    if (
-      !confirm(
-        `Merge ${controlExport.branchName} into ${controlExport.humanBranch}? This adds ${controlExport.ahead} commit${controlExport.ahead === 1 ? '' : 's'} of agent work to your checked-out branch. Nothing is pushed.`
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `Merge ${controlExport.branchName} into ${controlExport.humanBranch}?`,
+      body: `This adds ${controlExport.ahead} commit${controlExport.ahead === 1 ? '' : 's'} of agent work to your checked-out branch. Nothing is pushed.`,
+      confirmLabel: 'Merge into checkout'
+    })
+    if (!ok) return
     setHarnessError(null)
     setExportBusy(true)
     try {
@@ -137,12 +139,13 @@ export function WorkspaceBoundarySection({
     }
   }
   const discardReconciliation = async () => {
-    if (
-      !confirm(
-        'Discard this isolated reconciliation workspace? Your checkout and Nexus control will remain unchanged.'
-      )
-    )
-      return
+    const ok = await confirm({
+      title: 'Discard this isolated reconciliation workspace?',
+      body: 'Your checkout and Nexus control will remain unchanged.',
+      confirmLabel: 'Discard reconciliation',
+      tone: 'danger'
+    })
+    if (!ok) return
     setReconciliationBusy(true)
     const result = await window.nexusAPI.discardHumanControlReconciliation(harnessState.projectId)
     setReconciliationBusy(false)
@@ -150,12 +153,12 @@ export function WorkspaceBoundarySection({
     await refreshReconciliation()
   }
   const applyReconciliation = async () => {
-    if (
-      !confirm(
-        'Apply this validated reconciliation to Nexus private control? Your checkout will remain unchanged.'
-      )
-    )
-      return
+    const ok = await confirm({
+      title: 'Apply this validated reconciliation to Nexus private control?',
+      body: 'Your checkout will remain unchanged.',
+      confirmLabel: 'Apply reconciliation'
+    })
+    if (!ok) return
     setReconciliationBusy(true)
     const result = await window.nexusAPI.applyHumanControlReconciliation(harnessState.projectId)
     setReconciliationBusy(false)

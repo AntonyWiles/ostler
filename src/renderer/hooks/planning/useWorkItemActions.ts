@@ -286,7 +286,7 @@ export function useWorkItemActions(
       setError(blocker)
       return
     }
-    // No confirm(): deleting only moves the item to the recycle bin, where it
+    // No confirmation: deleting only moves the item to the recycle bin, where it
     // can be restored for 30 days.
     await runBusy('Failed to delete work item', async () => {
       const result = await window.nexusAPI.deletePlanningWorkItem(item.id)

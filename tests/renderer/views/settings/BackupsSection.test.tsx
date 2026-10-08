@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { type BackupEntry } from '@shared/nexus-api'
 import { BackupsSection } from '@renderer/views/settings/BackupsSection'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+
+const render = (ui: ReactElement) =>
+  rtlRender(
+    <ToastProvider>
+      <ConfirmProvider>{ui}</ConfirmProvider>
+    </ToastProvider>
+  )
 
 const BACKUP: BackupEntry = {
   id: '20261008-101500-000-manual',
@@ -26,7 +35,7 @@ describe('BackupsSection', () => {
     expect(screen.getByText(/only works for this Windows user on this PC/)).toBeInTheDocument()
   })
 
-  it('restores only after the in-page confirmation', async () => {
+  it('restores only after the confirmation', async () => {
     const restoreBackup = vi.fn(async () => ({ ok: true as const, value: undefined }))
     installNexusApi({
       listBackups: async () => ({ ok: true, value: [BACKUP] }),
@@ -35,19 +44,36 @@ describe('BackupsSection', () => {
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /^Restore backup from/ }))
+    let dialog = await screen.findByRole('alertdialog', { name: /^Restore the backup from/ })
     expect(restoreBackup).not.toHaveBeenCalled()
     expect(
-      screen.getByText(
-        /Restore this backup\? Nexus will restart\. Your current data is saved first\./
-      )
+      within(dialog).getByText('Nexus will restart. Your current data is saved first.')
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByText(/Restore this backup\?/)).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(restoreBackup).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: /^Restore backup from/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    dialog = await screen.findByRole('alertdialog', { name: /^Restore the backup from/ })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore backup' }))
     await waitFor(() => expect(restoreBackup).toHaveBeenCalledWith(BACKUP.id))
+  })
+
+  it('deletes only after the confirmation', async () => {
+    const deleteBackup = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    installNexusApi({
+      listBackups: async () => ({ ok: true, value: [BACKUP] }),
+      deleteBackup
+    })
+    render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete backup from/ }))
+    const dialog = await screen.findByRole('alertdialog', { name: /^Delete the backup from/ })
+    expect(within(dialog).getByText('This cannot be undone.')).toBeInTheDocument()
+    expect(deleteBackup).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete backup' }))
+    await waitFor(() => expect(deleteBackup).toHaveBeenCalledWith(BACKUP.id))
   })
 
   it('backs up now and refreshes the list', async () => {

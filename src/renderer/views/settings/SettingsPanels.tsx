@@ -2,6 +2,7 @@ import { CopyDiagnosticsButton } from '../../components/CopyDiagnosticsButton'
 import type { DatabaseStats, RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
+import { useConfirm, useToast } from '../../ui'
 
 type SaveConfig = (updates: RendererConfigUpdate) => Promise<void>
 
@@ -279,12 +280,22 @@ interface DatabaseSettingsPanelProps {
 }
 
 export function DatabaseSettingsPanel({ stats, onReload }: DatabaseSettingsPanelProps) {
+  const confirm = useConfirm()
+  const { toast } = useToast()
   const pruneDatabase = async () => {
-    if (!confirm('Are you sure you want to prune events older than 30 days?')) return
+    const ok = await confirm({
+      title: 'Prune events older than 30 days?',
+      body: 'Watch, Git and harness events older than 30 days are deleted permanently.',
+      confirmLabel: 'Prune events',
+      tone: 'danger'
+    })
+    if (!ok) return
     const result = await window.nexusAPI.pruneDatabase(30)
     if (result.ok) {
-      alert(`Pruned ${result.value.deletedCount} events.`)
+      toast({ title: `Pruned ${result.value.deletedCount} events.`, tone: 'success' })
       onReload()
+    } else {
+      toast({ title: 'Could not prune events', body: result.error, tone: 'danger' })
     }
   }
 

@@ -45,7 +45,7 @@ export interface ToastApi {
    * The standard undo pattern: the action already happened, and this offers to
    * take it back (the Undo button, or Ctrl+Z while the toast is showing).
    */
-  toastUndo: (title: string, undo: () => void | Promise<unknown>) => number
+  toastUndo: (title: string, undo: () => void | Promise<unknown>, body?: ReactNode) => number
   dismiss: (id: number) => void
 }
 
@@ -85,8 +85,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const toastUndo = useCallback(
-    (title: string, undo: () => void | Promise<unknown>) =>
-      show({ title, tone: 'success', undo, action: { label: 'Undo', onClick: undo } }),
+    (title: string, undo: () => void | Promise<unknown>, body?: ReactNode) =>
+      show({ title, body, tone: 'success', undo, action: { label: 'Undo', onClick: undo } }),
     [show]
   )
 
