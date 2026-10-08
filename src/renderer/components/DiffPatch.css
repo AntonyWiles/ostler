@@ -1,0 +1,51 @@
+/* A unified diff and its +/- stat. Tokens only. */
+
+.diff-patch {
+  max-height: 28rem;
+  margin: 0;
+  padding: var(--space-200) 0;
+  overflow: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+.diff-patch__line {
+  padding: 0 var(--space-300);
+  white-space: pre;
+}
+
+.diff-patch__line--add {
+  background: var(--color-success-subtle);
+  color: var(--color-success);
+}
+
+.diff-patch__line--remove {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.diff-patch__line--hunk {
+  color: var(--color-info);
+}
+
+.diff-patch__line--file {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.diff-stat {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-stat__add {
+  color: var(--color-success);
+}
+
+.diff-stat__remove {
+  color: var(--color-danger);
+}

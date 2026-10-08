@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { HarnessTask, PlanningPriority } from '@shared/nexus-api'
-import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { sessionOwnsTask, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath } from '../../navigation/paths'
 import { isHarnessPort } from '@shared/harness-url'
@@ -12,8 +12,9 @@ import { WorkspaceBoundarySection } from '../planning/WorkspaceBoundarySection'
 import { SessionReviewModal } from '../planning/SessionReviewModal'
 import { AgentQuestionsPanel } from '../planning/AgentQuestionsPanel'
 import { useWorkspaceComparison } from '../../hooks/useWorkspaceComparison'
-import { useConfirm } from '../../ui'
-import '../ProjectDetailView.css'
+import { Badge, Button, InlineAlert, Select, Switch, useConfirm } from '../../ui'
+import { Eye } from '../../ui/icons'
+import '../planning/AgentsView.css'
 
 /**
  * The project's agent work as a page (information-architecture.md, "Project
@@ -183,119 +184,113 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
   }
 
   return (
-    <div className="nexus-agents-view">
+    <div className="agents-view">
       <AgentControls ws={ws} />
       {ws.pendingQuestions.length > 0 && <AgentQuestionsPanel ws={ws} />}
 
-      <div className="nexus-planning-task-queue-body">
-        {error && (
-          <div className="nexus-planning-error" role="alert">
-            {error}
-          </div>
-        )}
+      {error && (
+        <InlineAlert tone="danger" onDismiss={() => setError(null)}>
+          {error}
+        </InlineAlert>
+      )}
 
-        {sessionPrompt && (
-          <details className="nexus-planning-task-queue-prompt" open>
-            <summary>Agent prompt</summary>
-            <pre>{sessionPrompt.preview}</pre>
-            <button type="button" onClick={() => void copySessionPrompt(sessionPrompt.sessionId)}>
-              {promptCopied ? 'Copied' : 'Copy prompt'}
-            </button>
-          </details>
-        )}
+      {sessionPrompt && (
+        <details className="agents-disclosure agents-prompt" open>
+          <summary>Agent prompt</summary>
+          <pre>{sessionPrompt.preview}</pre>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void copySessionPrompt(sessionPrompt.sessionId)}
+          >
+            {promptCopied ? 'Copied' : 'Copy prompt'}
+          </Button>
+        </details>
+      )}
 
-        {harnessState && (
-          <WorkspaceBoundarySection
-            harnessState={harnessState}
-            workspaceComparison={boundary.workspaceComparison}
-            workspaceComparisonBusy={boundary.workspaceComparisonBusy}
-            refreshWorkspaceComparison={boundary.refreshWorkspaceComparison}
-            importHumanCheckoutIntoControl={boundary.importHumanCheckoutIntoControl}
-            openCodeWorkspace={openCodeWorkspace}
-            harnessBusy={busy}
-            workspaceSlotsFull={workspaceSlotsFull}
-            workspaceCapacity={workspaceCapacity}
-            startedSessionPrompt={sessionPrompt?.preview ?? null}
-            copyStartedSessionPrompt={async () => {
-              if (!sessionPrompt) return false
-              return copySessionPrompt(sessionPrompt.sessionId)
-            }}
-            startSandboxedSession={startSandboxedSession}
-            setHarnessError={setError}
-          />
-        )}
+      {harnessState && (
+        <WorkspaceBoundarySection
+          harnessState={harnessState}
+          workspaceComparison={boundary.workspaceComparison}
+          workspaceComparisonBusy={boundary.workspaceComparisonBusy}
+          refreshWorkspaceComparison={boundary.refreshWorkspaceComparison}
+          importHumanCheckoutIntoControl={boundary.importHumanCheckoutIntoControl}
+          openCodeWorkspace={openCodeWorkspace}
+          harnessBusy={busy}
+          workspaceSlotsFull={workspaceSlotsFull}
+          workspaceCapacity={workspaceCapacity}
+          startedSessionPrompt={sessionPrompt?.preview ?? null}
+          copyStartedSessionPrompt={async () => {
+            if (!sessionPrompt) return false
+            return copySessionPrompt(sessionPrompt.sessionId)
+          }}
+          startSandboxedSession={startSandboxedSession}
+          setHarnessError={setError}
+        />
+      )}
 
-        {boundary.harnessError && (
-          <p className="nexus-planning-error" role="alert">
-            {boundary.harnessError}
-          </p>
-        )}
+      {boundary.harnessError && <InlineAlert tone="danger">{boundary.harnessError}</InlineAlert>}
 
-        {/* The "N to review" badge counts these, and they used to be
-            reachable only through a task row: once every task completed,
-            the rows disappeared and the workspaces they pointed at became
-            invisible while the badge still asked for a decision. */}
-        {reviewSessions.length > 0 && (
-          <section className="nexus-review-workspaces" aria-label="Changes waiting for review">
-            <header>
-              <h3>Waiting for your review</h3>
-              <span>{plural(reviewSessions.length, 'finished agent run')}</span>
-            </header>
-            <ul>
-              {reviewSessions.map((session) => (
-                <li key={session.id}>
-                  <div>
-                    <strong>{session.title}</strong>
-                    <small>{session.statusNote || 'Finished: accept or discard the changes'}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={busy}
-                    onClick={() => setReviewSessionId(session.id)}
-                  >
-                    Review…
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+      {/* The "N to review" badge counts these, and they used to be
+          reachable only through a task row: once every task completed,
+          the rows disappeared and the workspaces they pointed at became
+          invisible while the badge still asked for a decision. */}
+      {reviewSessions.length > 0 && (
+        <section className="agents-section" aria-label="Changes waiting for review">
+          <header className="agents-section__header">
+            <h3>Waiting for your review</h3>
+            <span className="agents-section__meta">
+              {plural(reviewSessions.length, 'finished agent run')}
+            </span>
+          </header>
+          <ul className="agents-list">
+            {reviewSessions.map((session) => (
+              <li key={session.id} className="agents-list__row">
+                <div className="agents-list__text">
+                  <strong>{session.title}</strong>
+                  <small>{session.statusNote || 'Finished: accept or discard the changes'}</small>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setReviewSessionId(session.id)}
+                >
+                  Review…
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-        {harnessState ? (
-          <ExecutionQueueSection
-            id={projectId}
-            harnessState={harnessState}
-            reviewSessions={reviewSessions}
-            runnableHarnessTasks={runnableTasks}
-            workspaceSlotsFull={workspaceSlotsFull}
-            planningWorkItems={ws.workItems}
-            planningMilestones={ws.milestones}
-            harnessBusy={busy}
-            openPlanningTask={(item) => ws.openWorkItem(item)}
-            copyPlanningTaskHandoff={ws.copyAgentHandoff}
-            startSandboxedSession={startSandboxedSession}
-            startEmbeddedSession={startEmbeddedSession}
-            nudgeHarnessTask={nudgeTask}
-            toggleHarnessTaskAutoContinue={toggleAutoContinue}
-            changeHarnessTaskPriority={changePriority}
-            cancelHarnessTask={cancelTask}
-            resumeSessionPrompt={showSessionPrompt}
-            runHarnessAction={runHarnessAction}
-            persistHarnessQueueOrder={persistQueueOrder}
-            openSessionReview={setReviewSessionId}
-            openSessionTranscript={ws.setTranscriptSessionId}
-          />
-        ) : (
-          <p className="nexus-execution-queue-empty">
-            The agent queue isn't available for this project yet.
-          </p>
-        )}
-
-        <p className="nexus-planning-task-queue-totals">
-          {harnessState?.taskQueue.length ?? 0} total · {runnableTasks.length} queued
-        </p>
-      </div>
+      {harnessState ? (
+        <ExecutionQueueSection
+          id={projectId}
+          harnessState={harnessState}
+          reviewSessions={reviewSessions}
+          runnableHarnessTasks={runnableTasks}
+          workspaceSlotsFull={workspaceSlotsFull}
+          planningWorkItems={ws.workItems}
+          planningMilestones={ws.milestones}
+          harnessBusy={busy}
+          openPlanningTask={(item) => ws.openWorkItem(item)}
+          copyPlanningTaskHandoff={ws.copyAgentHandoff}
+          startSandboxedSession={startSandboxedSession}
+          startEmbeddedSession={startEmbeddedSession}
+          nudgeHarnessTask={nudgeTask}
+          toggleHarnessTaskAutoContinue={toggleAutoContinue}
+          changeHarnessTaskPriority={changePriority}
+          cancelHarnessTask={cancelTask}
+          resumeSessionPrompt={showSessionPrompt}
+          runHarnessAction={runHarnessAction}
+          persistHarnessQueueOrder={persistQueueOrder}
+          openSessionReview={setReviewSessionId}
+          openSessionTranscript={ws.setTranscriptSessionId}
+        />
+      ) : (
+        <p className="agents-muted">The agent queue isn't available for this project yet.</p>
+      )}
 
       {reviewSessionId &&
         (() => {
@@ -308,6 +303,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
             <SessionReviewModal
               id={projectId}
               session={session}
+              task={harnessState?.taskQueue.find((task) => sessionOwnsTask(session, task))}
               harnessBusy={busy}
               setHarnessError={setError}
               openCodeWorkspace={openCodeWorkspace}
@@ -321,19 +317,20 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
 }
 
 /**
- * The queue status, the switch that decides whether queued work starts by
- * itself, and "Watch agent": next to the queue they govern.
+ * The queue summary as stat tiles, the switches that decide whether queued
+ * work starts by itself, and "Watch agent": next to the queue they govern.
  */
 function AgentControls({ ws }: { ws: PlanningWorkspace }) {
   const summary = ws.queueSummary
+  const autoDispatch = ws.autoDispatch
+  const blocked = ws.watchableSessions.some((session) => session.blocked)
   return (
-    <section className="nexus-planning-command-bar" aria-label="Agent controls">
-      <div className="nexus-planning-actions">
+    <section className="agents-section agents-controls" aria-label="Agent controls">
+      <div className="agents-controls__top">
         <span
           role="status"
-          className={`btn btn-secondary nexus-planning-queue-status${
-            summary.running > 0 ? ' is-running' : ''
-          }`}
+          className="agents-controls__state"
+          data-running={summary.running > 0 || undefined}
           title={
             `${summary.running} in progress · ${summary.starting} starting · ` +
             `${summary.queued} queued · ${summary.waiting} waiting on dependencies · ` +
@@ -342,88 +339,17 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
             `agent workspaces ${summary.capacity.used}/${summary.capacity.maximum}`
           }
         >
-          <span className="nexus-planning-queue-dot" />
+          <span className="agents-dot" aria-hidden="true" />
           {summary.running > 0
             ? `${summary.running} running`
             : summary.starting > 0
               ? `${summary.starting} starting`
               : 'Idle'}
-          {summary.queued > 0 && (
-            <span className="nexus-planning-queue-count">{summary.queued} queued</span>
-          )}
-          {summary.review > 0 && (
-            <span className="nexus-planning-queue-count is-review">{summary.review} to review</span>
-          )}
         </span>
-        <button
-          className={`btn btn-secondary nexus-planning-autodispatch${
-            ws.autoDispatch?.enabled ? ' is-on' : ''
-          }`}
-          disabled={ws.busy || !ws.autoDispatch}
-          aria-pressed={Boolean(ws.autoDispatch?.enabled)}
-          title={
-            ws.autoDispatch?.enabled
-              ? ws.workspaceSlotsFull
-                ? `Queued tasks run automatically, but every agent workspace is in use (${summary.capacity.used}/${summary.capacity.maximum}). Accept or discard the changes from a finished agent run to free one, and the queue moves on by itself.`
-                : `Queued tasks run automatically, up to ${plural(ws.autoDispatch.maxConcurrentEmbeddedSessions, 'built-in agent')} at a time. Click to turn this off.`
-              : `Queued tasks wait for you to press Run. Click to let ${BRAND.name} run them automatically.`
-          }
-          onClick={() => void ws.setAutoDispatchEnabled(!ws.autoDispatch?.enabled)}
-        >
-          {ws.autoDispatch?.enabled ? '▶▶ Run automatically: on' : '⏸ Run automatically: off'}
-          {/* Auto-dispatch on and nothing starting is almost always a
-              workspace slot held by a finished session nobody has
-              accepted. Say so here rather than leaving it looking broken. */}
-          {ws.autoDispatch?.enabled && ws.workspaceSlotsFull && (
-            <span className="nexus-planning-queue-count is-review">
-              waiting: agent workspaces {summary.capacity.used}/{summary.capacity.maximum}
-            </span>
-          )}
-        </button>
-        {ws.autoDispatch?.enabled && (
-          <label
-            className="nexus-planning-autodispatch-concurrency"
-            title={`How many built-in agents may run at once (up to 4, the number of agent workspaces a project has). ${summary.running} running now, ${summary.capacity.used}/${summary.capacity.maximum} agent workspaces in use.`}
-          >
-            <span>Agents</span>
-            <select
-              aria-label="Most built-in agents running at once"
-              value={ws.autoDispatch.maxConcurrentEmbeddedSessions}
-              disabled={ws.busy}
-              onChange={(event) => void ws.setAutoDispatchConcurrency(Number(event.target.value))}
-            >
-              {[1, 2, 3, 4].map((count) => (
-                <option key={count} value={count}>
-                  {count}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {ws.autoDispatch?.enabled && (
-          <button
-            className={`btn btn-secondary nexus-planning-autodispatch${
-              ws.autoDispatch.autoQueueReadyWork ? ' is-on' : ''
-            }`}
-            disabled={ws.busy}
-            aria-pressed={ws.autoDispatch.autoQueueReadyWork}
-            title={
-              ws.autoDispatch.autoQueueReadyWork
-                ? 'Ready tasks are queued for you as soon as they are ready. Click to queue them yourself instead.'
-                : 'Queue Ready tasks automatically, including ones that depend on open tasks; they wait in the queue and start on their own.'
-            }
-            onClick={() => void ws.setAutoQueueReadyWork(!ws.autoDispatch?.autoQueueReadyWork)}
-          >
-            {ws.autoDispatch.autoQueueReadyWork
-              ? '↻ Queue Ready tasks: on'
-              : '↻ Queue Ready tasks: off'}
-          </button>
-        )}
         {ws.watchableSessions.length > 0 && (
-          <button
-            className={`btn nexus-planning-watch-agents${
-              ws.watchableSessions.some((session) => session.blocked) ? ' is-blocked' : ''
-            }`}
+          <Button
+            variant={blocked ? 'primary' : 'secondary'}
+            icon={Eye}
             onClick={() =>
               ws.setTranscriptSessionId(
                 ws.watchableSessions.find((session) => session.blocked)?.id ??
@@ -437,12 +363,92 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
                 .join('\n')
             }
           >
-            <span className="status-dot status-dot-active" />
             Watch agent
             {ws.watchableSessions.length > 1 && (
-              <span className="nexus-planning-queue-count">{ws.watchableSessions.length}</span>
+              <Badge tone="accent">{ws.watchableSessions.length}</Badge>
             )}
-          </button>
+          </Button>
+        )}
+      </div>
+
+      <dl className="agents-tiles">
+        <div className="agents-tile">
+          <dt>Running</dt>
+          <dd>{summary.running}</dd>
+        </div>
+        <div className="agents-tile">
+          <dt>Queued</dt>
+          <dd>{summary.queued}</dd>
+        </div>
+        <div className="agents-tile" data-tone={summary.review > 0 ? 'warning' : undefined}>
+          <dt>To review</dt>
+          <dd>{summary.review}</dd>
+        </div>
+        <div className="agents-tile">
+          <dt>Agent workspaces</dt>
+          <dd>
+            {summary.capacity.used}/{summary.capacity.maximum}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="agents-controls__switches">
+        <span
+          title={
+            autoDispatch?.enabled
+              ? ws.workspaceSlotsFull
+                ? `Queued tasks run automatically, but every agent workspace is in use (${summary.capacity.used}/${summary.capacity.maximum}). Accept or discard the changes from a finished agent run to free one, and the queue moves on by itself.`
+                : `Queued tasks run automatically, up to ${plural(autoDispatch.maxConcurrentEmbeddedSessions, 'built-in agent')} at a time.`
+              : `Queued tasks wait for you to press Run. Turn this on to let ${BRAND.name} run them automatically.`
+          }
+        >
+          <Switch
+            label="Run automatically"
+            checked={Boolean(autoDispatch?.enabled)}
+            disabled={ws.busy || !autoDispatch}
+            onChange={() => void ws.setAutoDispatchEnabled(!autoDispatch?.enabled)}
+          />
+        </span>
+        {/* Auto-dispatch on and nothing starting is almost always a
+            workspace slot held by a finished session nobody has
+            accepted. Say so here rather than leaving it looking broken. */}
+        {autoDispatch?.enabled && ws.workspaceSlotsFull && (
+          <Badge tone="warning">
+            Waiting: agent workspaces {summary.capacity.used}/{summary.capacity.maximum}
+          </Badge>
+        )}
+        {autoDispatch?.enabled && (
+          <span
+            title={`How many built-in agents may run at once (up to 4, the number of agent workspaces a project has). ${summary.running} running now, ${summary.capacity.used}/${summary.capacity.maximum} agent workspaces in use.`}
+          >
+            <Select
+              label="Most built-in agents running at once"
+              size="sm"
+              value={String(autoDispatch.maxConcurrentEmbeddedSessions)}
+              disabled={ws.busy}
+              onChange={(event) => void ws.setAutoDispatchConcurrency(Number(event.target.value))}
+              options={[1, 2, 3, 4].map((count) => ({
+                value: String(count),
+                label: String(count)
+              }))}
+            />
+          </span>
+        )}
+        {autoDispatch?.enabled && (
+          <span
+            title={
+              autoDispatch.autoQueueReadyWork
+                ? 'Ready tasks are queued for you as soon as they are ready. Turn this off to queue them yourself instead.'
+                : 'Queue Ready tasks automatically, including ones that depend on open tasks; they wait in the queue and start on their own.'
+            }
+          >
+            <Switch
+              label="Queue Ready tasks"
+              checked={autoDispatch.autoQueueReadyWork}
+              disabled={ws.busy}
+              onChange={() => void ws.setAutoQueueReadyWork(!autoDispatch.autoQueueReadyWork)}
+            />
+          </span>
         )}
       </div>
     </section>

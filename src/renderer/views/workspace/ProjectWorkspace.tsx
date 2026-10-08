@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useNexus } from '../../context/NexusContext'
-import { usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
 import { useFeatures, useViewContext } from '../../navigation/features'
 import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
@@ -270,6 +270,7 @@ function Workspace({
             <SessionReviewModal
               id={projectId}
               session={session}
+              task={ws.harnessState?.taskQueue.find((task) => sessionOwnsTask(session, task))}
               harnessBusy={ws.busy}
               setHarnessError={ws.setError}
               openCodeWorkspace={(root) =>

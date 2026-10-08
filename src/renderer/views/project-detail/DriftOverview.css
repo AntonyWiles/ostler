@@ -1,0 +1,179 @@
+/* How far the folder, the Nexus copy and each agent workspace sit from the
+   default branch. Tokens only. */
+
+.drift__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-400);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.drift__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.drift__axis {
+  margin-left: auto;
+}
+
+.drift__dot {
+  display: inline-block;
+  width: var(--space-200);
+  height: var(--space-200);
+  border-radius: var(--radius-full);
+}
+
+.drift__dot[data-tone='success'] {
+  background: var(--color-success);
+}
+
+.drift__dot[data-tone='warning'] {
+  background: var(--color-warning);
+}
+
+.drift__dot[data-tone='danger'] {
+  background: var(--color-danger);
+}
+
+.drift__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.drift__item + .drift__item {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.drift__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr) minmax(6rem, 8rem) auto;
+  align-items: center;
+  gap: var(--space-300);
+  padding: var(--space-300);
+}
+
+.drift__title {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.drift__kind {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.drift__branch {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.drift__bar {
+  position: relative;
+  height: var(--space-500);
+}
+
+.drift__trunk {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--border-width);
+  background: var(--color-border-strong);
+}
+
+.drift__behind,
+.drift__ahead {
+  position: absolute;
+  bottom: var(--space-100);
+  height: var(--space-200);
+}
+
+.drift__behind {
+  right: 50%;
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+  background: var(--color-warning);
+}
+
+.drift__ahead {
+  left: 50%;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--color-success);
+}
+
+.drift__behind span,
+.drift__ahead span {
+  position: absolute;
+  bottom: var(--space-300);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.drift__behind span {
+  right: 0;
+  color: var(--color-warning);
+}
+
+.drift__ahead span {
+  left: 0;
+  color: var(--color-success);
+}
+
+.drift__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100);
+}
+
+.drift__severity {
+  justify-self: end;
+}
+
+.drift__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-300);
+  padding: var(--space-200) var(--space-300);
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+  font-size: var(--text-caption);
+}
+
+.drift__result {
+  padding: var(--space-200) var(--space-300);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+@container project-detail (max-width: 720px) {
+  .drift__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drift__severity {
+    justify-self: start;
+  }
+}
+
+@media (width < 900px) {
+  .drift__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drift__severity {
+    justify-self: start;
+  }
+}
