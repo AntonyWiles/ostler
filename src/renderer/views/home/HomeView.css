@@ -31,3 +31,143 @@
     padding: var(--space-400);
   }
 }
+
+.nexus-home-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-500);
+  align-items: start;
+}
+
+.nexus-home-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.nexus-home-day + .nexus-home-day {
+  margin-top: var(--space-300);
+}
+
+.nexus-home-day h3 {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.nexus-home-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nexus-home-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-200);
+  min-height: var(--row-height);
+  padding: var(--space-100) var(--space-300) var(--space-100) var(--space-100);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.nexus-home-task:hover {
+  background: var(--color-surface-hover);
+}
+
+.nexus-home-task__status {
+  color: var(--status-color, currentColor);
+}
+
+.nexus-home-task__status.ui-status-badge--backlog {
+  color: var(--status-backlog);
+}
+
+.nexus-home-task__status.ui-status-badge--ready {
+  color: var(--status-ready);
+}
+
+.nexus-home-task__status.ui-status-badge--active {
+  color: var(--status-active);
+}
+
+.nexus-home-task__status.ui-status-badge--blocked {
+  color: var(--status-blocked);
+}
+
+.nexus-home-task__status.ui-status-badge--review {
+  color: var(--status-review);
+}
+
+.nexus-home-task__status.ui-status-badge--done {
+  color: var(--status-done);
+}
+
+.nexus-home-task__title {
+  overflow: hidden;
+  color: var(--color-text);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-home-task__title:hover {
+  text-decoration: underline;
+}
+
+.nexus-home-task__title:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-control);
+}
+
+.nexus-home-task__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-300);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  white-space: nowrap;
+}
+
+.nexus-home-task__project {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.nexus-home-task__dot {
+  width: var(--space-200);
+  height: var(--space-200);
+  border-radius: var(--radius-full);
+}
+
+.nexus-home-task__meta .is-overdue {
+  color: var(--color-danger);
+}
+
+.nexus-home-task__nobody {
+  color: var(--color-text-muted);
+}
+
+@media (width < 1200px) {
+  .nexus-home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width < 1000px) {
+  .nexus-home-task {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .nexus-home-task__meta {
+    grid-column: 2;
+  }
+}

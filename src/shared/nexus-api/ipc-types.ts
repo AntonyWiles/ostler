@@ -60,6 +60,16 @@ import type {
   PlanningLabelDeletion,
   UpdatePersonInput
 } from './people-types'
+import type {
+  InboxList,
+  InboxSnooze,
+  MyWork,
+  NavigateRequest,
+  NeedsYouEntry,
+  PlanningRecurrence,
+  PlanningRecurrenceInput,
+  PlanningReminder
+} from './home-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type {
   AIDecisionApproval,
@@ -270,6 +280,19 @@ export const IPC_CHANNELS = {
   ARCHIVE_PERSON: 'nexus:archive-person',
   UNARCHIVE_PERSON: 'nexus:unarchive-person',
   SET_ME: 'nexus:set-me',
+  GET_MY_WORK: 'nexus:get-my-work',
+  GET_NEEDS_YOU: 'nexus:get-needs-you',
+  GET_INBOX: 'nexus:get-inbox',
+  SET_INBOX_READ: 'nexus:set-inbox-read',
+  ARCHIVE_INBOX_ITEMS: 'nexus:archive-inbox-items',
+  UNARCHIVE_INBOX_ITEMS: 'nexus:unarchive-inbox-items',
+  MARK_ALL_INBOX_READ: 'nexus:mark-all-inbox-read',
+  SNOOZE_INBOX_REMINDER: 'nexus:snooze-inbox-reminder',
+  GET_PLANNING_RECURRENCE: 'nexus:get-planning-recurrence',
+  SET_PLANNING_RECURRENCE: 'nexus:set-planning-recurrence',
+  GET_PLANNING_REMINDERS: 'nexus:get-planning-reminders',
+  ADD_PLANNING_REMINDER: 'nexus:add-planning-reminder',
+  DELETE_PLANNING_REMINDER: 'nexus:delete-planning-reminder',
   GET_PLANNING_DECISIONS: 'nexus:get-planning-decisions',
   CREATE_PLANNING_DECISION: 'nexus:create-planning-decision',
   UPDATE_PLANNING_DECISION: 'nexus:update-planning-decision',
@@ -393,7 +416,8 @@ export const IPC_CHANNELS = {
   ON_NOTIFICATION: 'nexus:on-notification',
   ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
   ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
-  ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed'
+  ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed',
+  ON_NAVIGATE: 'nexus:on-navigate'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -770,6 +794,29 @@ export interface NexusAPI {
   unarchivePerson(personId: string): Promise<Result<Person>>
   /** Makes this person Me; whoever was Me before no longer is. */
   setMe(personId: string): Promise<Result<Person>>
+  /** Home's Today and Upcoming across every enabled project; `today` is `YYYY-MM-DD`. */
+  getMyWork(today: string): Promise<Result<MyWork>>
+  /** Blocked tasks, and while agents are on, their questions and reviews. */
+  getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
+  getInbox(): Promise<Result<InboxList>>
+  setInboxRead(keys: string[], read: boolean): Promise<Result<InboxList>>
+  /** `unarchiveInboxItems` is the undo. */
+  archiveInboxItems(keys: string[]): Promise<Result<InboxList>>
+  unarchiveInboxItems(keys: string[]): Promise<Result<InboxList>>
+  markAllInboxRead(): Promise<Result<InboxList>>
+  /** A reminder item comes back unread in an hour, or tomorrow at 09:00. */
+  snoozeInboxReminder(key: string, until: InboxSnooze): Promise<Result<InboxList>>
+  getPlanningRecurrence(workItemId: string): Promise<Result<PlanningRecurrence | null>>
+  /** Null stops the task repeating. */
+  setPlanningRecurrence(
+    workItemId: string,
+    input: PlanningRecurrenceInput | null
+  ): Promise<Result<PlanningRecurrence | null>>
+  /** A task's reminders still to come. */
+  getPlanningReminders(workItemId: string): Promise<Result<PlanningReminder[]>>
+  /** "Remind me…": `remindAt` is the instant in ms. */
+  addPlanningReminder(workItemId: string, remindAt: number): Promise<Result<PlanningReminder>>
+  deletePlanningReminder(workItemId: string, reminderId: string): Promise<Result<void>>
   getPlanningDecisions(projectId: string): Promise<Result<PlanningDecision[]>>
   createPlanningDecision(
     projectId: string,
@@ -1084,6 +1131,8 @@ export interface NexusAPI {
   onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
   /** Windows' accent colour (`#RRGGBB`) whenever the user changes it. */
   onWindowsAccentChanged(callback: (color: string | null) => void): () => void
+  /** Main asks the window to open something: a clicked notification (P5.6). */
+  onNavigate(callback: (request: NavigateRequest) => void): () => void
 
   // --- Values ---
   /**

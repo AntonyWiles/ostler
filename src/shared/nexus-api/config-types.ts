@@ -3,6 +3,7 @@ import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { RendererProject, WatchedProject } from './project-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
+import type { DueReminderMode } from './home-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
@@ -56,6 +57,19 @@ export interface NexusConfig {
     onLargeChangeset: boolean
     onAgentSessionChange: boolean
     largeChangesetThreshold: number
+    /** "Remind me about due tasks" (P5.6). */
+    dueReminders: DueReminderMode
+    /** When due reminders fire, local wall-clock time `HH:MM`. */
+    reminderTime: string
+    /** No desktop notifications between these times (`HH:MM`); Inbox items still arrive. */
+    quietHoursEnabled: boolean
+    quietHoursStart: string
+    quietHoursEnd: string
+    /** Desktop notifications per Inbox source. */
+    onReminder: boolean
+    onAgentQuestion: boolean
+    onReviewWaiting: boolean
+    onBlocker: boolean
   }
   git: {
     enabled: boolean
@@ -111,7 +125,15 @@ export type RendererConfigUpdate = Omit<NexusConfigUpdate, 'projects'>
 // ─── Notification Types ─────────────────────────────────────────────────────
 
 export type NotificationType =
-  'build_failure' | 'large_changeset' | 'agent_session_start' | 'agent_session_end' | 'info'
+  | 'build_failure'
+  | 'large_changeset'
+  | 'agent_session_start'
+  | 'agent_session_end'
+  | 'info'
+  | 'reminder'
+  | 'agent_question'
+  | 'review_waiting'
+  | 'blocker'
 
 export interface NexusNotification {
   id: string
@@ -179,7 +201,17 @@ export const DEFAULT_CONFIG: NexusConfig = {
     onBuildFailure: true,
     onLargeChangeset: true,
     onAgentSessionChange: true,
-    largeChangesetThreshold: 20
+    largeChangesetThreshold: 20,
+    // Config migration 7 writes these into every config (P5.6).
+    dueReminders: 'dueDate',
+    reminderTime: '09:00',
+    quietHoursEnabled: false,
+    quietHoursStart: '22:00',
+    quietHoursEnd: '07:00',
+    onReminder: true,
+    onAgentQuestion: true,
+    onReviewWaiting: true,
+    onBlocker: true
   },
   git: {
     enabled: true,

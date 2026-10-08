@@ -1,3 +1,4 @@
+import { useRepeatNotice } from './useRepeatNotice'
 import React, { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
@@ -29,8 +30,9 @@ export function useWorkItemDrawer(
 ) {
   const { setError } = runner
   const { runWith, runBusy } = runner.internal
-  const { workItems } = records
+  const { workItems, loadPlanning } = records
   const { setWorkItems } = records.internal
+  const noticeRepeat = useRepeatNotice(loadPlanning)
 
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
@@ -215,6 +217,7 @@ export function useWorkItemDrawer(
       setWorkItems((current) =>
         current.map((item) => (item.id === result.value.id ? result.value : item))
       )
+      noticeRepeat(result.value)
       const errors: string[] = []
       if (pendingLibraryChanges?.workItemId === selectedWorkItemId) {
         const { projectId: itemProjectId } = result.value

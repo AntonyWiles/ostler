@@ -36,6 +36,7 @@ import { TaskSubtasksSection, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
 import { TaskActivitySection } from './TaskActivitySection'
+import { TaskRepeatSection } from './TaskRepeatSection'
 import './WorkItemDrawer.css'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
@@ -376,6 +377,8 @@ function DrawerBody({
       >
         <TaskDependencies ws={ws} item={item} openTask={openTask} />
       </TaskDrawerSection>
+
+      <TaskRepeatSection item={item} />
 
       <TaskDrawerSection
         title="Decisions"

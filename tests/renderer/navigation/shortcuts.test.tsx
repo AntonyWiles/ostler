@@ -73,13 +73,26 @@ describe('useShortcuts', () => {
     expect(goHome).toHaveBeenCalledTimes(1)
   })
 
-  it('tells Ctrl+N from Ctrl+Shift+N', () => {
+  it('tells Ctrl+N from Ctrl+Shift+N, quick add from anywhere', () => {
     const newTask = vi.fn()
-    const { getByRole } = render(<Harness handlers={{ 'new-task': newTask }} />)
+    const quickAdd = vi.fn()
+    const { getByRole } = render(
+      <Harness handlers={{ 'new-task': newTask, 'quick-add': quickAdd }} />
+    )
     fireEvent.keyDown(getByRole('button'), { key: 'N', ctrlKey: true, shiftKey: true })
     expect(newTask).not.toHaveBeenCalled()
+    expect(quickAdd).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(getByRole('button'), { key: 'n', ctrlKey: true })
     expect(newTask).toHaveBeenCalledTimes(1)
+    expect(quickAdd).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs G then I: go to the Inbox', () => {
+    const goInbox = vi.fn()
+    const { getByRole } = render(<Harness handlers={{ 'go-inbox': goInbox }} />)
+    fireEvent.keyDown(getByRole('button'), { key: 'g' })
+    fireEvent.keyDown(getByRole('button'), { key: 'i' })
+    expect(goInbox).toHaveBeenCalledTimes(1)
   })
 
   it('holds the whole information-architecture table, one entry per id', () => {

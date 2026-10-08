@@ -151,6 +151,12 @@ export interface PlanningWorkItem {
   archivedAt?: number | null
   /** Set while the item sits in the recycle bin; purged for good after 30 days. */
   deletedAt?: number | null
+  /**
+   * Only on the item an update returns, when that update made it Done and it
+   * repeats (P5.6): the next occurrence's id, or why it could not be made.
+   */
+  repeatedAs?: string
+  repeatError?: string
 }
 
 /** Which slice of a project's work items to list. `live` is everything on the Board. */

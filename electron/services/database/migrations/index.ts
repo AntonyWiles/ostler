@@ -8,6 +8,7 @@ import { baseline } from './0001-baseline'
 import { dropUnusedTables } from './0002-drop-unused-tables'
 import { taskEssentials } from './0003-task-essentials'
 import { commentsAndActivity } from './0004-comments-and-activity'
+import { homeInboxReminders } from './0005-home-inbox-reminders'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -17,7 +18,8 @@ export const MIGRATIONS: readonly Migration[] = [
   baseline,
   dropUnusedTables,
   taskEssentials,
-  commentsAndActivity
+  commentsAndActivity,
+  homeInboxReminders
 ]
 
 /** The schema version this build writes. */

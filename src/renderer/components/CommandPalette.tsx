@@ -12,7 +12,15 @@ import {
   settingsSections
 } from '../navigation/registry'
 import { projectViewKeys, shortcut } from '../navigation/shortcuts'
-import { homePath, parseAppPath, projectPath, settingsPath, taskPath } from '../navigation/paths'
+import {
+  homePath,
+  inboxPath,
+  parseAppPath,
+  projectPath,
+  settingsPath,
+  taskPath
+} from '../navigation/paths'
+import { useQuickAdd } from './quick-add/QuickAddProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Dialog, Kbd, SearchField } from '../ui'
@@ -63,6 +71,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const { projects } = useNexus()
   const features = useFeatures()
   const activity = useAgentActivity()
+  const quickAdd = useQuickAdd()
   const navigate = useNavigate()
   const location = useLocation()
   const setOpen = onOpenChange
@@ -136,12 +145,23 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         group: currentProject.name,
         label: 'New task',
         icon: Plus,
-        keys: shortcut('new-task').keys,
         keywords: ['add', 'create'],
         run: go(projectPath(currentProject.id, undefined, { newTask: '1' }))
       })
     }
 
+    list.push({
+      id: 'quick-add',
+      group: 'Create',
+      label: 'Quick add task',
+      icon: Plus,
+      keys: shortcut('quick-add').keys,
+      keywords: ['add', 'create', 'task', 'capture'],
+      run: () => {
+        setOpen(false)
+        quickAdd.open({ projectId: currentProject?.id ?? null })
+      }
+    })
     list.push({
       id: 'new-project',
       group: 'Create',
@@ -158,9 +178,11 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       const to =
         view.id === 'home'
           ? homePath()
-          : view.id === 'settings'
-            ? settingsPath()
-            : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+          : view.id === 'inbox'
+            ? inboxPath()
+            : view.id === 'settings'
+              ? settingsPath()
+              : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,

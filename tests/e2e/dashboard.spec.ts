@@ -103,7 +103,7 @@ test('opens on Home and navigates to AI settings', async () => {
   await launchApp()
   // Home is the start page; with no project yet it asks for one.
   await expect(
-    window.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })
+    window.getByRole('heading', { name: /^Good (morning|afternoon|evening)(, .+)?$/ })
   ).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Add a project to begin' })).toBeVisible()
 
@@ -1568,4 +1568,49 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
   await window.keyboard.press('Enter')
   const drawer = window.locator('.task-drawer')
   await expect(drawer.getByLabel('Due date')).toHaveValue(later)
+})
+
+test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under Upcoming', async () => {
+  await launchApp({
+    id: 'quick-add-project',
+    name: 'Household',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'harness-token',
+    estimateUnit: 'points'
+  })
+  await expect(window.getByRole('heading', { level: 1 })).toContainText(
+    /Good (morning|afternoon|evening)/
+  )
+
+  // Ctrl+Shift+N opens quick add from anywhere.
+  await window.keyboard.press('Control+Shift+N')
+  const dialog = window.getByRole('dialog', { name: 'Quick add' })
+  const field = dialog.getByRole('textbox', { name: 'Quick add a task' })
+  await field.fill('Pay invoice tomorrow #admin !high')
+  const chips = dialog.getByRole('list', { name: 'What quick add found' })
+  await expect(chips).toContainText('admin')
+  await expect(chips).toContainText('High')
+  await field.press('Enter')
+  await expect(dialog).toHaveCount(0)
+
+  const upcoming = window.getByRole('region', { name: 'Tomorrow' })
+  await expect(upcoming.getByRole('link', { name: 'Pay invoice' })).toBeVisible()
+
+  const task = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('quick-add-project')
+    return items.ok ? items.value[0] : null
+  })
+  expect(task).toMatchObject({ title: 'Pay invoice', labels: ['admin'], priority: 'high' })
+
+  // The task opens from Home.
+  await upcoming.getByRole('link', { name: 'Pay invoice' }).click()
+  await expect(window.getByRole('textbox', { name: 'Title' })).toHaveValue('Pay invoice')
 })

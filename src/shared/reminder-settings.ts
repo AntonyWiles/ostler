@@ -1,0 +1,81 @@
+import { DEFAULT_CONFIG, DUE_REMINDER_MODES, type NexusConfig } from './nexus-api'
+import type { DueReminderMode } from './nexus-api'
+import { parseIsoDate, shiftIsoDate } from './dates'
+
+/**
+ * Reminder and quiet-hours rules (P5.6), shared by the reminder service, the
+ * settings screen and the tests. A reminder time is local wall-clock time:
+ * the instant is built from the date and the time in the local time zone
+ * when the reminder is planned, and planned again when the zone changes.
+ */
+
+type NotificationSettings = NexusConfig['notifications']
+
+const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/
+
+export function isClockTime(value: unknown): value is string {
+  return typeof value === 'string' && CLOCK.test(value)
+}
+
+/** Minutes after midnight for `HH:MM`. */
+export function clockMinutes(value: string): number {
+  const match = CLOCK.exec(value)
+  if (!match) throw new Error(`Not a time: ${value}`)
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+/** The instant of `HH:MM` on a calendar day, in local time. */
+export function localInstant(date: string, time: string): number {
+  const day = parseIsoDate(date)
+  if (!day) throw new Error(`Not a calendar date: ${date}`)
+  const minutes = clockMinutes(time)
+  return new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    Math.floor(minutes / 60),
+    minutes % 60
+  ).getTime()
+}
+
+/** When a task due on `dueDate` should remind, by the setting. */
+export function dueReminderInstants(
+  dueDate: string,
+  mode: DueReminderMode,
+  time: string
+): number[] {
+  const instants: number[] = []
+  if (mode === 'dayBefore' || mode === 'both')
+    instants.push(localInstant(shiftIsoDate(dueDate, -1), time))
+  if (mode === 'dueDate' || mode === 'both') instants.push(localInstant(dueDate, time))
+  return instants
+}
+
+/** Whether `now` falls in quiet hours. A start after the end runs over midnight. */
+export function inQuietHours(
+  now: Date,
+  settings: Pick<NotificationSettings, 'quietHoursEnabled' | 'quietHoursStart' | 'quietHoursEnd'>
+): boolean {
+  if (!settings.quietHoursEnabled) return false
+  const minute = now.getHours() * 60 + now.getMinutes()
+  const start = clockMinutes(settings.quietHoursStart)
+  const end = clockMinutes(settings.quietHoursEnd)
+  if (start === end) return false
+  return start < end ? minute >= start && minute < end : minute >= start || minute < end
+}
+
+/** Settings as saved: anything out of range goes back to its default. */
+export function normalizeNotificationSettings(value: NotificationSettings): NotificationSettings {
+  const defaults = DEFAULT_CONFIG.notifications
+  return {
+    ...value,
+    dueReminders: DUE_REMINDER_MODES.includes(value.dueReminders)
+      ? value.dueReminders
+      : defaults.dueReminders,
+    reminderTime: isClockTime(value.reminderTime) ? value.reminderTime : defaults.reminderTime,
+    quietHoursStart: isClockTime(value.quietHoursStart)
+      ? value.quietHoursStart
+      : defaults.quietHoursStart,
+    quietHoursEnd: isClockTime(value.quietHoursEnd) ? value.quietHoursEnd : defaults.quietHoursEnd
+  }
+}

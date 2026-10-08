@@ -94,9 +94,8 @@ export const GLOBAL_VIEWS = [
     order: 20,
     placement: 'tab',
     shortcut: 'go-inbox',
-    keywords: ['notifications', 'updates'],
-    // Registered so its place and shortcut are fixed; P5.6 builds it.
-    isAvailable: () => false
+    keywords: ['notifications', 'updates', 'reminders', 'unread'],
+    isAvailable: always
   },
   {
     // A sidebar entry that opens a project's Agents view; it has no page of

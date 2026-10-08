@@ -41,6 +41,8 @@ export type PlanningChangeField =
   | 'unarchived'
   | 'deleted'
   | 'restored'
+  | 'repeat'
+  | 'repeated'
 
 /** Who wrote a comment (data-model.md). Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation'

@@ -545,3 +545,50 @@ button.task-library-list__open:hover .task-library-list__title {
   color: var(--color-text-muted);
   text-decoration: line-through;
 }
+
+/* Repeat and reminders (P5.6). */
+.task-repeat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.task-repeat__every {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-300);
+}
+
+.task-repeat__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-200) var(--space-400);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.task-repeat__days legend {
+  margin-bottom: var(--space-100);
+  font-weight: var(--weight-medium);
+}
+
+.task-reminders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-reminders__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  min-height: var(--control-height-sm);
+}
+
+.task-reminders__row > :last-child:is(button) {
+  margin-inline-start: auto;
+}

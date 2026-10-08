@@ -19,22 +19,22 @@ describe('navigation registry', () => {
     [
       { hasFolder: false, agents: false, ai: false },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'settings']
+      ['home', 'inbox', 'settings']
     ],
     [
       { hasFolder: false, agents: false, ai: true },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'settings']
+      ['home', 'inbox', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: false },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'agents', 'settings']
+      ['home', 'inbox', 'agents', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: true },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'agents', 'settings']
+      ['home', 'inbox', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: false },
@@ -49,7 +49,7 @@ describe('navigation registry', () => {
         'decisions',
         'files'
       ],
-      ['home', 'settings']
+      ['home', 'inbox', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: true },
@@ -64,7 +64,7 @@ describe('navigation registry', () => {
         'decisions',
         'files'
       ],
-      ['home', 'settings']
+      ['home', 'inbox', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: false },
@@ -80,7 +80,7 @@ describe('navigation registry', () => {
         'files',
         'agents'
       ],
-      ['home', 'agents', 'settings']
+      ['home', 'inbox', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: true },
@@ -96,7 +96,7 @@ describe('navigation registry', () => {
         'files',
         'agents'
       ],
-      ['home', 'agents', 'settings']
+      ['home', 'inbox', 'agents', 'settings']
     ]
   ]
 

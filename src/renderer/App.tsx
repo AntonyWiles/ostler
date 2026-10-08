@@ -5,6 +5,7 @@ import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
 import { SettingsView } from './views/SettingsView'
 import { HomeView } from './views/home/HomeView'
+import { InboxView } from './views/inbox/InboxView'
 import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
@@ -49,6 +50,7 @@ export function App() {
                       <Route path="/" element={<AppShell />}>
                         {/* Paths from information-architecture.md, "Routes". */}
                         <Route path="home" element={<HomeView />} />
+                        <Route path="inbox" element={<InboxView />} />
                         <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
                         <Route path="settings" element={<SettingsIndex />} />
                         <Route path="settings/:section" element={<SettingsView />} />

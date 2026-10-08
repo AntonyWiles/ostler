@@ -15,6 +15,7 @@ const EXPECTED_TABLES = [
   'ai_conversations',
   'git_events',
   'harness_events',
+  'inbox_state',
   'library_item_revisions',
   'library_items',
   'library_search',
@@ -31,9 +32,11 @@ const EXPECTED_TABLES = [
   'planning_goals',
   'planning_labels',
   'planning_milestones',
+  'planning_recurrences',
   'planning_status_history',
   'planning_wip_limits',
   'planning_work_items',
+  'reminders',
   'session_transcripts',
   'watch_events'
 ]
@@ -385,6 +388,42 @@ describe('migrateNexusDatabase', () => {
       db.prepare("DELETE FROM planning_work_items WHERE id = 'item1'").run()
       expect(db.prepare('SELECT COUNT(*) AS n FROM planning_comments').get()).toEqual({ n: 0 })
       expect(db.prepare('SELECT COUNT(*) AS n FROM planning_field_changes').get()).toEqual({ n: 0 })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds P5.6 repeats, reminders and Inbox state to a P5.2 database', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 4))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('item1', 'p1', 'Pay rent', 'ready', 'high', 'human', 1, 2)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(4)
+    expect(userTables(dbPath)).toEqual(EXPECTED_TABLES)
+    const db = new Database(dbPath)
+    try {
+      expect(
+        db.prepare("SELECT title, recurred_to_id FROM planning_work_items WHERE id = 'item1'").get()
+      ).toEqual({ title: 'Pay rent', recurred_to_id: null })
+      db.pragma('foreign_keys = ON')
+      db.prepare(
+        `INSERT INTO planning_recurrences (work_item_id, project_id, rule) VALUES ('item1', 'p1', '{"every":"week","interval":1}')`
+      ).run()
+      db.prepare(
+        "INSERT INTO reminders (id, project_id, work_item_id, remind_at, kind) VALUES ('r1', 'p1', 'item1', 5, 'due')"
+      ).run()
+      db.prepare("INSERT INTO inbox_state (item_key, read_at) VALUES ('reminder:r1', 6)").run()
+      // A task's repeat and reminders go with it; Inbox state is keyed, not linked.
+      db.prepare("DELETE FROM planning_work_items WHERE id = 'item1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_recurrences').get()).toEqual({ n: 0 })
+      expect(db.prepare('SELECT COUNT(*) AS n FROM reminders').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

@@ -14,6 +14,7 @@ import type {
   CreatePersonInput,
   CreatePlanningMilestoneInput,
   PlanningLabelDeletion,
+  PlanningRecurrenceInput,
   CreatePlanningWorkItemInput,
   PlanningPriority,
   PlanningReadinessReport,
@@ -474,6 +475,52 @@ const HELP_ROUTES: HelpRoute[] = [
     description: 'Undo a label delete: put the label back on those tasks, with its colour.',
     request: 'JSON body: the value DELETE /labels/:name returned.',
     response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/recurrence',
+    description:
+      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError.',
+    response:
+      '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining } | null }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/recurrence',
+    description:
+      'Make a task repeat, or change how. every is day, week, month or year; interval is every 1 to 99 of them; weekdays (week only) are 0 (Sunday) to 6 (Saturday), default the due date’s weekday; monthDay (month or year only) is 1 to 31, and lands on the last day of shorter months. End it on a date (endsOn, YYYY-MM-DD) or after a number of further occurrences (remaining), not both; leave both out to repeat forever.',
+    request:
+      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, endsOn?: string | null, remaining?: number | null }.',
+    response: '{ ok: true, value: PlanningRecurrence }',
+    exampleBody: { rule: { every: 'week', interval: 2, weekdays: [1, 4] }, remaining: 10 }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/recurrence',
+    description: 'Stop a task repeating.',
+    response: '{ ok: true, value: null }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/reminders',
+    description:
+      'A task’s reminders still to come, soonest first. kind is due (planned from the due date by the reminder setting in Settings › Notifications, and kept in step with it) or custom. Reminders fire as Windows notifications and Inbox items, and only while Nexus is running.',
+    response: '{ ok: true, value: Array<{ id, workItemId, remindAt (ms), kind, deliveredAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/reminders',
+    description:
+      'Add a custom reminder ("Remind me…"). remindAt is an ISO date and time with its offset, or milliseconds since 1970, and must be in the future. A done, archived or deleted task has no reminders; marking a task done cancels its reminders.',
+    request: 'JSON body: { remindAt: string | number }.',
+    response: '{ ok: true, value: PlanningReminder }',
+    exampleBody: { remindAt: '2026-10-14T09:00:00+13:00' }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/reminders/:reminderId',
+    description: 'Remove one of a task’s reminders.',
+    response: '{ ok: true, value: { id, deleted: true } }'
   },
   {
     method: 'GET',
@@ -1086,6 +1133,9 @@ export class AutomationHttpServer {
       ) {
         return await this.handleActivity(req, res, project, parts, body)
       }
+      if (resource === 'work-items' && (action === 'recurrence' || action === 'reminders')) {
+        return this.handleRepeatAndReminders(req, res, project, parts, body)
+      }
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
@@ -1278,6 +1328,56 @@ export class AutomationHttpServer {
    * Comments and activity (P5.2). The token acts for the human, so comments
    * written here are by `automation`. Coding agents have no comment routes.
    */
+  /** A task's repeat rule and its reminders (P5.6), the same calls the drawer makes. */
+  private handleRepeatAndReminders(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown> | null
+  ): void {
+    const planning = this.planning!
+    const [, , , id, action, extra] = parts
+    if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (planning.getWorkItem(id).projectId !== project.id)
+      throw new Error('Planning work item belongs to another project')
+    let value: unknown
+    let mutated = true
+    if (action === 'recurrence' && !extra && req.method === 'GET') {
+      value = planning.getRecurrence(id)
+      mutated = false
+    } else if (action === 'recurrence' && !extra && req.method === 'POST') {
+      value = planning.setRecurrence(
+        id,
+        (body ?? {}) as unknown as PlanningRecurrenceInput,
+        AUTOMATION_ACTOR
+      )
+    } else if (action === 'recurrence' && !extra && req.method === 'DELETE') {
+      value = planning.setRecurrence(id, null, AUTOMATION_ACTOR)
+    } else if (action === 'reminders' && !extra && req.method === 'GET') {
+      value = planning.listReminders(id)
+      mutated = false
+    } else if (action === 'reminders' && !extra && req.method === 'POST') {
+      const at = body?.remindAt
+      const remindAt = typeof at === 'string' ? Date.parse(at) : at
+      if (typeof remindAt !== 'number' || !Number.isFinite(remindAt))
+        throw new Error('remindAt must be an ISO date and time, or milliseconds since 1970')
+      value = planning.addReminder(id, Math.round(remindAt))
+    } else if (action === 'reminders' && extra && req.method === 'DELETE') {
+      planning.deleteReminder(id, extra)
+      value = { id: extra, deleted: true }
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (mutated) {
+      this.recordMutation(
+        project,
+        `/${parts.slice(2).join('/')}`,
+        `${req.method} work item ${action}`
+      )
+      this.onPlanningChange?.(project)
+    }
+    return respondJson(res, 200, { ok: true, value })
+  }
+
   private async handleActivity(
     req: IncomingMessage,
     res: ServerResponse,
