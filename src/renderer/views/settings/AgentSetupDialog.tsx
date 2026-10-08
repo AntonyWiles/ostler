@@ -17,14 +17,23 @@ import {
 } from '../../ui'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from './agent-model-options'
 import './AgentSetupDialog.css'
+import { t } from '@shared/i18n'
 
 type Step = 1 | 2 | 3 | 4
 
 const STEP_TITLES: Record<Step, string> = {
-  1: 'What agents do',
-  2: 'Check what agents need',
-  3: 'Choose a model',
-  4: 'Choose how agents run'
+  get 1() {
+    return t('agents:agentSetupDialog.whatAgentsDo')
+  },
+  get 2() {
+    return t('agents:agentSetupDialog.checkWhatAgentsNeed')
+  },
+  get 3() {
+    return t('agents:agentSetupDialog.chooseModel')
+  },
+  get 4() {
+    return t('agents:agentSetupDialog.chooseHowAgentsRun')
+  }
 }
 
 interface AgentSetupDialogProps {
@@ -74,7 +83,9 @@ export function AgentSetupDialog({
   }, [step, check])
 
   const aiPreset = presetForSettings(config.ai)
-  const sameAsAi = config.ai.model ? `${aiPreset.label}, ${config.ai.model}` : 'not set up yet'
+  const sameAsAi = config.ai.model
+    ? `${aiPreset.label}, ${config.ai.model}`
+    : t('agents:agentSetupDialog.notSetUpYet')
   const modelReady = !ownModel || model.trim() !== ''
   const concurrencyReady = concurrency !== null && concurrency >= 1 && concurrency <= 4
   const failing = checks
@@ -104,8 +115,8 @@ export function AgentSetupDialog({
     <Dialog
       open
       size="md"
-      title="Turn on AI agents"
-      description={`Step ${step} of 4: ${STEP_TITLES[step]}`}
+      title={t('agents:agentSetupDialog.turnAiAgents')}
+      description={t('agents:agentSetupDialog.step4', { step, STEP_TITLES: STEP_TITLES[step] })}
       onClose={onClose}
       canDismiss={!saving}
       closeOnBackdrop={false}
@@ -113,7 +124,7 @@ export function AgentSetupDialog({
         <>
           {step > 1 && (
             <Button onClick={() => setStep((step - 1) as Step)} disabled={saving}>
-              Back
+              {t('agents:agentSetupDialog.back')}
             </Button>
           )}
           {step < 4 ? (
@@ -122,7 +133,7 @@ export function AgentSetupDialog({
               disabled={!canGoOn}
               onClick={() => setStep((step + 1) as Step)}
             >
-              Next
+              {t('agents:agentSetupDialog.next')}
             </Button>
           ) : (
             <Button
@@ -131,7 +142,7 @@ export function AgentSetupDialog({
               loading={saving}
               onClick={() => void finish()}
             >
-              Turn on agents
+              {t('agents:agentSetupDialog.turnAgents')}
             </Button>
           )}
         </>
@@ -141,73 +152,69 @@ export function AgentSetupDialog({
         {step === 1 && (
           <>
             <p className="nexus-agent-setup__text">
-              Agents are AI coding assistants that work through a software project&apos;s tasks for
-              you. You queue a task, an agent writes and commits the code, and you review what it
-              did. They work only on tasks you give them.
+              {t('agents:agentSetupDialog.agentsAiCodingAssistants')}
             </p>
             <ul className="nexus-agent-setup__list">
-              <li>Each agent works on its own copy of the project, on a separate branch.</li>
-              <li>
-                Nothing reaches your folder until you review the changes and press Accept changes.
-              </li>
-              <li>Stop all AI in the status bar stops every agent at once.</li>
+              <li>{t('agents:agentSetupDialog.eachAgentWorksOwn')}</li>
+              <li>{t('agents:agentSetupDialog.nothingReachesFolderUntil')}</li>
+              <li>{t('agents:agentSetupDialog.stopAllAiStatus')}</li>
             </ul>
           </>
         )}
 
         {step === 2 && (
           <>
-            {checking && !checks && <Spinner label="Checking" />}
+            {checking && !checks && <Spinner label={t('agents:agentSetupDialog.checking')} />}
             {checkError && (
-              <InlineAlert tone="danger" title="Couldn't check">
+              <InlineAlert tone="danger" title={t('agents:agentSetupDialog.couldntCheck')}>
                 {checkError}
               </InlineAlert>
             )}
             {checks && (
-              <ul className="nexus-agent-setup__checks" aria-label="Requirements">
+              <ul
+                className="nexus-agent-setup__checks"
+                aria-label={t('agents:agentSetupDialog.requirements')}
+              >
                 <Requirement
-                  label="Git is installed"
+                  label={t('agents:agentSetupDialog.gitInstalled')}
                   ok={checks.gitVersion !== null}
-                  detail={
-                    checks.gitVersion ??
-                    'Agents keep their work in Git. Install Git for Windows from git-scm.com, then press Check again.'
-                  }
+                  detail={checks.gitVersion ?? t('agents:agentSetupDialog.agentsKeepTheirWork')}
                 />
                 <Requirement
-                  label={`${BRAND.aiName} is set up`}
+                  label={t('agents:agentSetupDialog.setUp')}
                   ok={checks.aiConfigured}
                   detail={
                     checks.aiConfigured
-                      ? `The built-in agent can use ${sameAsAi}.`
-                      : `The built-in agent needs a model. Set up ${BRAND.aiName}, or choose another model in the next step.`
+                      ? t('agents:agentSetupDialog.builtAgentCanUse', { sameAsAi })
+                      : t('agents:agentSetupDialog.builtAgentNeedsModel')
                   }
                   action={
                     checks.aiConfigured ? undefined : (
                       <Button size="sm" onClick={onSetUpAi}>
-                        Set up AI…
+                        {t('agents:agentSetupDialog.setUpAi')}
                       </Button>
                     )
                   }
                 />
                 <Requirement
-                  label="The built-in agent is installed"
+                  label={t('agents:agentSetupDialog.builtAgentInstalled')}
                   ok={checks.runtimePresent}
                   detail={
                     checks.runtimePresent
-                      ? `It comes with ${BRAND.name}.`
-                      : `It comes with ${BRAND.name} but is missing. Reinstall ${BRAND.name} to bring it back. Agents you connect yourself still work.`
+                      ? t('agents:agentSetupDialog.comes')
+                      : t('agents:agentSetupDialog.comesButMissingReinstall')
                   }
                 />
               </ul>
             )}
             {failing > 0 && (
               <p className="nexus-agent-setup__hint">
-                You can turn agents on now and fix {failing === 1 ? 'this' : 'these'} later.
+                {t('agents:agentSetupDialog.canTurnAgentsNow', { count: failing })}
               </p>
             )}
             <div>
               <Button size="sm" variant="ghost" loading={checking} onClick={() => void check()}>
-                Check again
+                {t('agents:agentSetupDialog.checkAgain')}
               </Button>
             </div>
           </>
@@ -215,17 +222,17 @@ export function AgentSetupDialog({
 
         {step === 3 && (
           <>
-            <RadioGroup legend="The built-in agent uses">
+            <RadioGroup legend={t('agents:agentSetupDialog.builtAgentUses')}>
               <Radio
                 name="agent-setup-model"
-                label={`Same as ${BRAND.aiName}`}
+                label={t('agents:agentSetupDialog.same')}
                 hint={sameAsAi}
                 checked={!ownModel}
                 onChange={() => setOwnModel(false)}
               />
               <Radio
                 name="agent-setup-model"
-                label="Another model"
+                label={t('agents:agentSetupDialog.anotherModel')}
                 checked={ownModel}
                 onChange={() => {
                   setOwnModel(true)
@@ -236,7 +243,7 @@ export function AgentSetupDialog({
             {ownModel && (
               <div className="nexus-agent-setup__pair">
                 <Select
-                  label="Provider"
+                  label={t('agents:agentSetupDialog.provider')}
                   options={AGENT_PROVIDER_OPTIONS}
                   value={provider}
                   onChange={(event) => {
@@ -245,17 +252,15 @@ export function AgentSetupDialog({
                   }}
                 />
                 <TextField
-                  label="Model"
+                  label={t('agents:agentSetupDialog.model')}
                   value={model}
-                  placeholder="For example gpt-4o"
+                  placeholder={t('agents:agentSetupDialog.exampleGptO')}
                   onChange={(event) => setModel(event.target.value)}
                 />
               </div>
             )}
             <p className="nexus-agent-setup__hint">
-              Agents need a model that is good at using tools: reading files, running commands and
-              committing. Small models that run on this PC may struggle. Keys and addresses come
-              from Settings › AI, and each project can choose its own model in its settings.
+              {t('agents:agentSetupDialog.agentsNeedModelGood')}
             </p>
           </>
         )}
@@ -263,16 +268,16 @@ export function AgentSetupDialog({
         {step === 4 && (
           <>
             <NumberField
-              label="Agents at once"
+              label={t('agents:agentSetupDialog.agentsOnce')}
               min={1}
               max={4}
               value={concurrency}
               onChange={setConcurrency}
-              hint="In each project, up to 4. Each run needs its own copy of the project."
+              hint={t('agents:agentSetupDialog.eachProjectUp4')}
             />
             <Switch
-              label="Run queued tasks automatically"
-              hint="Off: an agent starts only when you press Start this task in the queue. Each project can change this in its settings."
+              label={t('agents:agentSetupDialog.runQueuedTasksAutomatically')}
+              hint={t('agents:agentSetupDialog.offAgentStartsOnly')}
               checked={autoRun}
               onChange={(event) => setAutoRun(event.target.checked)}
             />
@@ -298,7 +303,9 @@ function Requirement({
     <li className="nexus-agent-setup__check">
       <div className="nexus-agent-setup__check-head">
         <strong>{label}</strong>
-        <Badge tone={ok ? 'success' : 'warning'}>{ok ? 'Ready' : 'Needs attention'}</Badge>
+        <Badge tone={ok ? 'success' : 'warning'}>
+          {ok ? t('agents:agentSetupDialog.ready') : t('agents:agentSetupDialog.needsAttention')}
+        </Badge>
       </div>
       <p className="nexus-agent-setup__hint">{detail}</p>
       {action}

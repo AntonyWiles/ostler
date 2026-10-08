@@ -23,6 +23,9 @@ import {
   RefreshCw
 } from '../../ui/icons'
 import './AgentsView.css'
+import { t } from '@shared/i18n'
+import { formatRelativeTime } from '@shared/format'
+import { Trans } from '../../i18n/Trans'
 
 interface WorkspaceBoundarySectionProps {
   harnessState: HarnessProjectState
@@ -73,9 +76,13 @@ export function WorkspaceBoundarySection({
   const mergeExport = async () => {
     if (!controlExport) return
     const ok = await confirm({
-      title: `Add the agent work to ${controlExport.humanBranch} in your folder?`,
-      body: `This adds ${plural(controlExport.ahead, 'commit')} of agent work to the branch you have checked out in your folder. Nothing is pushed.`,
-      confirmLabel: 'Add to your folder'
+      title: t('agents:workspaceBoundarySection.addAgentWorkFolder', {
+        humanBranch: controlExport.humanBranch
+      }),
+      body: t('agents:workspaceBoundarySection.addsCommitsAgentWork', {
+        count: controlExport.ahead
+      }),
+      confirmLabel: t('agents:workspaceBoundarySection.addFolder')
     })
     if (!ok) return
     setHarnessError(null)
@@ -144,7 +151,7 @@ export function WorkspaceBoundarySection({
       await refreshWorkspaceComparison()
       if (result.value.worktreePath) {
         openCodeWorkspace({
-          label: `Resolve your folder and the ${BRAND.name} copy`,
+          label: t('agents:workspaceBoundarySection.resolveFolderCopy'),
           path: result.value.worktreePath
         })
       }
@@ -154,9 +161,9 @@ export function WorkspaceBoundarySection({
   }
   const discardReconciliation = async () => {
     const ok = await confirm({
-      title: 'Discard this resolution?',
-      body: `The changes you made while resolving are lost. Your folder and the ${BRAND.name} copy of your project stay as they are.`,
-      confirmLabel: 'Discard resolution',
+      title: t('agents:workspaceBoundarySection.discardResolution2'),
+      body: t('agents:workspaceBoundarySection.changesMadeWhileResolving'),
+      confirmLabel: t('agents:workspaceBoundarySection.discardResolution'),
       tone: 'danger'
     })
     if (!ok) return
@@ -168,9 +175,9 @@ export function WorkspaceBoundarySection({
   }
   const applyReconciliation = async () => {
     const ok = await confirm({
-      title: `Apply this resolution to the ${BRAND.name} copy of your project?`,
-      body: 'Your folder stays as it is.',
-      confirmLabel: 'Apply resolution'
+      title: t('agents:workspaceBoundarySection.applyResolutionCopyProject'),
+      body: t('agents:workspaceBoundarySection.folderStays'),
+      confirmLabel: t('agents:workspaceBoundarySection.applyResolution')
     })
     if (!ok) return
     setReconciliationBusy(true)
@@ -192,7 +199,7 @@ export function WorkspaceBoundarySection({
     <>
       <details
         className="agents-section agents-boundary"
-        aria-label={`${BRAND.name} copy of your project`}
+        aria-label={t('agents:workspaceBoundarySection.copyProject')}
         open={
           workspaceComparison !== null &&
           (!workspaceComparison.agentStartAllowed || waitingCommits > 0)
@@ -202,44 +209,55 @@ export function WorkspaceBoundarySection({
       >
         <summary className="agents-boundary__summary">
           <span className="agents-boundary__heading">
-            <span className="agents-boundary__eyebrow">Where agent work goes</span>
-            <h3>Agents work in the {BRAND.name} copy of your project</h3>
+            <span className="agents-boundary__eyebrow">
+              {t('agents:workspaceBoundarySection.whereAgentWorkGoes')}
+            </span>
+            <h3>{t('agents:workspaceBoundarySection.agentsWorkCopyProject')}</h3>
             {waitingCommits > 0 && (
               <Badge tone="warning">
-                {plural(waitingCommits, 'commit')} of agent work not in your folder yet
+                {t('agents:workspaceBoundarySection.commitsAgentWorkNot', {
+                  count: waitingCommits
+                })}
               </Badge>
             )}
           </span>
           <span className="agents-section__meta">
             {workspaceComparison?.available
-              ? `${workspaceComparison.relationship} · ${workspaceComparison.ahead} ahead · ${workspaceComparison.behind} behind`
+              ? t('agents:workspaceBoundarySection.aheadBehind', {
+                  relationship: workspaceComparison.relationship,
+                  ahead: workspaceComparison.ahead,
+                  behind: workspaceComparison.behind
+                })
               : workspaceComparison
-                ? "Couldn't compare with origin"
-                : 'Not checked yet'}
+                ? t('agents:workspaceBoundarySection.couldntCompareOrigin2')
+                : t('agents:workspaceBoundarySection.notCheckedYet')}
           </span>
         </summary>
 
         <div className="agents-boundary__body">
-          <ol className="agents-boundary__flow" aria-label="Where agent work goes">
+          <ol
+            className="agents-boundary__flow"
+            aria-label={t('agents:workspaceBoundarySection.whereAgentWorkGoes')}
+          >
             <li>
               <Icon icon={Folder} />
-              <strong>Your folder</strong>
-              <span>{BRAND.name} only reads it</span>
+              <strong>{t('agents:workspaceBoundarySection.folder')}</strong>
+              <span>{t('agents:workspaceBoundarySection.onlyReads')}</span>
             </li>
             <li aria-hidden="true" className="agents-boundary__arrow">
               <Icon icon={ChevronRight} />
             </li>
             <li>
               <Icon icon={HardDrive} />
-              <strong>{BRAND.name} copy</strong>
+              <strong>{t('agents:workspaceBoundarySection.copy')}</strong>
               <span>
                 {workspaceComparison?.controlBranch ? (
                   <details>
-                    <summary>Details</summary>
+                    <summary>{t('agents:workspaceBoundarySection.details')}</summary>
                     {workspaceComparison.controlBranch}
                   </details>
                 ) : (
-                  'Created on first use'
+                  t('agents:workspaceBoundarySection.createdFirstUse')
                 )}
               </span>
             </li>
@@ -248,31 +266,50 @@ export function WorkspaceBoundarySection({
             </li>
             <li>
               <Icon icon={Bot} />
-              <strong>Agent workspaces</strong>
-              <span>One per agent run · never pushed</span>
+              <strong>{t('agents:workspaceBoundarySection.agentWorkspaces')}</strong>
+              <span>{t('agents:workspaceBoundarySection.onePerAgentRun')}</span>
             </li>
           </ol>
 
           <div className="agents-boundary__status">
             {workspaceComparison?.available ? (
               <>
-                <Badge tone={relationshipTone}>{workspaceComparison.relationship}</Badge>
+                <Badge tone={relationshipTone}>
+                  {t(
+                    `agents:workspaceBoundarySection.relationship.${workspaceComparison.relationship}`
+                  )}
+                </Badge>
                 <span>origin/{workspaceComparison.originBranch}</span>
-                <span>{workspaceComparison.ahead} ahead</span>
-                <span>{workspaceComparison.behind} behind</span>
-                <span>{plural(workspaceComparison.changedFiles, 'changed file')}</span>
                 <span>
-                  Last matched{' '}
+                  {t('agents:workspaceBoundarySection.ahead', { ahead: workspaceComparison.ahead })}
+                </span>
+                <span>
+                  {t('agents:workspaceBoundarySection.behind', {
+                    behind: workspaceComparison.behind
+                  })}
+                </span>
+                <span>
+                  {t('agents:workspaceBoundarySection.changedFiles', {
+                    count: workspaceComparison.changedFiles
+                  })}
+                </span>
+                <span>
                   {workspaceComparison.lastEqualAt
-                    ? formatDistanceToNow(new Date(workspaceComparison.lastEqualAt), {
-                        addSuffix: true
+                    ? t('agents:workspaceBoundarySection.lastMatchedWhen', {
+                        when: formatRelativeTime(
+                          new Date(workspaceComparison.lastEqualAt).getTime()
+                        )
                       })
-                    : 'not yet observed'}
+                    : t('agents:workspaceBoundarySection.lastMatchedNever')}
                 </span>
               </>
             ) : (
               <span>
-                Couldn't compare with origin: {workspaceComparison?.message ?? 'not checked yet'}
+                {workspaceComparison?.message
+                  ? t('agents:workspaceBoundarySection.couldntCompareWith', {
+                      reason: workspaceComparison.message
+                    })
+                  : t('agents:workspaceBoundarySection.couldntCompareNotChecked')}
               </span>
             )}
             <Button
@@ -283,14 +320,16 @@ export function WorkspaceBoundarySection({
               onClick={() => void refreshWorkspaceComparison()}
               disabled={workspaceComparisonBusy}
             >
-              {workspaceComparisonBusy ? 'Checking origin…' : 'Refresh origin'}
+              {workspaceComparisonBusy
+                ? t('agents:workspaceBoundarySection.checkingOrigin')
+                : t('agents:workspaceBoundarySection.refreshOrigin')}
             </Button>
           </div>
 
           {workspaceComparison && !workspaceComparison.agentStartAllowed && (
             <div className="agents-callout" data-tone="warning">
               <div className="agents-callout__text">
-                <strong>Agents paused: the {BRAND.name} copy is out of date</strong>
+                <strong>{t('agents:workspaceBoundarySection.agentsPausedCopyOut')}</strong>
                 <span>{workspaceComparison.agentStartMessage}</span>
               </div>
               <div className="agents-callout__actions">
@@ -302,7 +341,7 @@ export function WorkspaceBoundarySection({
                       disabled={workspaceComparisonBusy}
                       onClick={() => void importHumanCheckoutIntoControl()}
                     >
-                      Bring in your committed work
+                      {t('agents:workspaceBoundarySection.bringCommittedWork')}
                     </Button>
                   )}
                 {workspaceComparison.humanRelationship === 'diverged' && (
@@ -312,7 +351,9 @@ export function WorkspaceBoundarySection({
                     disabled={reconciliationBusy}
                     onClick={() => void prepareReconciliation()}
                   >
-                    {reconciliationBusy ? 'Preparing…' : 'Resolve in Nexus'}
+                    {reconciliationBusy
+                      ? t('agents:workspaceBoundarySection.preparing')
+                      : t('agents:workspaceBoundarySection.resolveNexus')}
                   </Button>
                 )}
               </div>
@@ -324,22 +365,23 @@ export function WorkspaceBoundarySection({
               <div className="agents-callout__text">
                 <strong>
                   {reconciliation.stale
-                    ? 'This resolution is out of date'
-                    : `Resolving your folder and the ${BRAND.name} copy`}
+                    ? t('agents:workspaceBoundarySection.resolutionOutDate')
+                    : t('agents:workspaceBoundarySection.resolvingFolderCopy')}
                 </strong>
                 <span>
-                  {plural(
-                    reconciliation.conflictFiles.filter((file) => file.state === 'unresolved')
-                      .length,
-                    'conflict'
-                  )}{' '}
-                  left.
-                  {reconciliation.message ? ` ${reconciliation.message}` : ''}
+                  {t('agents:workspaceBoundarySection.conflictsLeft', {
+                    count: reconciliation.conflictFiles.filter(
+                      (file) => file.state === 'unresolved'
+                    ).length
+                  })}
+                  {reconciliation.message ? ` ${reconciliation.message}` : null}
                 </span>
                 <details>
-                  <summary>Details</summary>
-                  Your folder {reconciliation.humanCommit?.slice(0, 8)} · {BRAND.name} copy{' '}
-                  {reconciliation.originalControlCommit?.slice(0, 8)}
+                  <summary>{t('agents:workspaceBoundarySection.details')}</summary>
+                  {t('agents:workspaceBoundarySection.commits', {
+                    folder: reconciliation.humanCommit?.slice(0, 8) ?? '',
+                    copy: reconciliation.originalControlCommit?.slice(0, 8) ?? ''
+                  })}
                 </details>
               </div>
               <div className="agents-callout__actions">
@@ -350,12 +392,12 @@ export function WorkspaceBoundarySection({
                   onClick={() =>
                     reconciliation.worktreePath &&
                     openCodeWorkspace({
-                      label: `Resolve your folder and the ${BRAND.name} copy`,
+                      label: t('agents:workspaceBoundarySection.resolveFolderCopy'),
                       path: reconciliation.worktreePath
                     })
                   }
                 >
-                  Continue resolution
+                  {t('agents:workspaceBoundarySection.continueResolution')}
                 </Button>
                 <Button
                   variant="primary"
@@ -367,7 +409,7 @@ export function WorkspaceBoundarySection({
                   }
                   onClick={() => void applyReconciliation()}
                 >
-                  Apply resolution
+                  {t('agents:workspaceBoundarySection.applyResolution')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -376,7 +418,7 @@ export function WorkspaceBoundarySection({
                   disabled={reconciliationBusy}
                   onClick={() => void discardReconciliation()}
                 >
-                  Discard resolution
+                  {t('agents:workspaceBoundarySection.discardResolution')}
                 </Button>
               </div>
             </div>
@@ -389,11 +431,8 @@ export function WorkspaceBoundarySection({
             workspaceComparison.humanRelationship === 'control-ahead' && (
               <div className="agents-callout" data-tone="info">
                 <div className="agents-callout__text">
-                  <strong>The {BRAND.name} copy has an extra, empty import commit</strong>
-                  <span>
-                    Its files already match your folder. Lining it up makes the {BRAND.name} copy
-                    point at your latest commit exactly.
-                  </span>
+                  <strong>{t('agents:workspaceBoundarySection.copyHasExtraEmpty')}</strong>
+                  <span>{t('agents:workspaceBoundarySection.filesAlreadyMatchFolder')}</span>
                 </div>
                 <div className="agents-callout__actions">
                   <Button
@@ -402,7 +441,7 @@ export function WorkspaceBoundarySection({
                     disabled={workspaceComparisonBusy}
                     onClick={() => void importHumanCheckoutIntoControl()}
                   >
-                    Line up the {BRAND.name} copy
+                    {t('agents:workspaceBoundarySection.lineUpCopy')}
                   </Button>
                 </div>
               </div>
@@ -411,17 +450,14 @@ export function WorkspaceBoundarySection({
           {workspaceComparison?.controlPath && (
             <div className="agents-export">
               <div className="agents-callout__text">
-                <strong>Bring agent work into your folder</strong>
-                <p>
-                  Accepted agent work lives in the {BRAND.name} copy of your project, not in your
-                  folder. This copies it into your folder as a new branch. Your files, your current
-                  branch and your uncommitted changes are untouched, and nothing is pushed. Then
-                  merge it yourself, or let {BRAND.name} merge it for you.
-                </p>
+                <strong>{t('agents:workspaceBoundarySection.bringAgentWorkInto')}</strong>
+                <p>{t('agents:workspaceBoundarySection.acceptedAgentWorkLives')}</p>
                 <p>
                   {waitingCommits > 0
-                    ? `${plural(waitingCommits, 'commit')} of agent work ${waitingCommits === 1 ? 'is' : 'are'} not in your folder yet.`
-                    : `Your folder already has all the agent work ${BRAND.name} holds.`}
+                    ? t('agents:workspaceBoundarySection.commitsAgentWorkNot2', {
+                        count: waitingCommits
+                      })
+                    : t('agents:workspaceBoundarySection.folderAlreadyHasAll')}
                 </p>
               </div>
               <div className="agents-callout__actions">
@@ -431,15 +467,24 @@ export function WorkspaceBoundarySection({
                   disabled={exportBusy || workspaceComparisonBusy}
                   onClick={() => void exportToCheckout()}
                 >
-                  {exportBusy ? 'Copying…' : 'Bring agent work into your folder'}
+                  {exportBusy
+                    ? t('agents:workspaceBoundarySection.copying')
+                    : t('agents:workspaceBoundarySection.bringAgentWorkInto')}
                 </Button>
               </div>
               {controlExport && (
                 <div className="agents-export__result">
                   <p>
-                    Created <code>{controlExport.branchName}</code> in your folder,{' '}
-                    {plural(controlExport.ahead, 'commit')} ahead of{' '}
-                    <code>{controlExport.humanBranch}</code>. Review it, then merge:
+                    <Trans
+                      i18nKey="agents:workspaceBoundarySection.exportCreated"
+                      count={controlExport.ahead}
+                      values={{
+                        count: controlExport.ahead,
+                        branch: controlExport.branchName,
+                        target: controlExport.humanBranch
+                      }}
+                      components={{ code: <code /> }}
+                    />
                   </p>
                   <code className="agents-command">{controlExport.diffCommand}</code>
                   <code className="agents-command">{controlExport.mergeCommand}</code>
@@ -455,7 +500,7 @@ ${controlExport.mergeCommand}`
                         )
                       }
                     >
-                      Copy commands
+                      {t('agents:workspaceBoundarySection.copyCommands')}
                     </Button>
                     {!exportMerge && (
                       <Button
@@ -464,19 +509,31 @@ ${controlExport.mergeCommand}`
                         disabled={exportBusy}
                         onClick={() => void mergeExport()}
                       >
-                        Add to {controlExport.humanBranch}…
+                        {t('agents:workspaceBoundarySection.add', {
+                          humanBranch: controlExport.humanBranch
+                        })}
                       </Button>
                     )}
                   </div>
                   {exportMerge && (
                     <div>
                       <p>
-                        Added to <code>{exportMerge.humanBranch}</code> in your folder.
+                        <Trans
+                          i18nKey="agents:workspaceBoundarySection.addedToBranch"
+                          values={{ branch: exportMerge.humanBranch }}
+                          components={{ code: <code /> }}
+                        />
                       </p>
                       <details>
-                        <summary>Details</summary>
-                        Merge commit <code>{exportMerge.commit.slice(0, 8)}</code>. To undo it:{' '}
-                        <code>git reset --hard {exportMerge.previousCommit.slice(0, 8)}</code>
+                        <summary>{t('agents:workspaceBoundarySection.details')}</summary>
+                        <Trans
+                          i18nKey="agents:workspaceBoundarySection.mergeCommitUndo"
+                          values={{
+                            commit: exportMerge.commit.slice(0, 8),
+                            command: `git reset --hard ${exportMerge.previousCommit.slice(0, 8)}`
+                          }}
+                          components={{ code: <code /> }}
+                        />
                       </details>
                     </div>
                   )}
@@ -488,7 +545,7 @@ ${controlExport.mergeCommand}`
           {workspaceComparison?.controlPath && (
             <footer className="agents-boundary__footer">
               <details>
-                <summary>Details</summary>
+                <summary>{t('agents:workspaceBoundarySection.details')}</summary>
                 <code title={workspaceComparison.controlPath}>
                   {workspaceComparison.controlPath}
                 </code>
@@ -499,12 +556,12 @@ ${controlExport.mergeCommand}`
                 icon={FolderOpen}
                 onClick={() =>
                   openCodeWorkspace({
-                    label: `${BRAND.name} copy of your project`,
+                    label: t('agents:workspaceBoundarySection.copyProject'),
                     path: workspaceComparison.controlPath!
                   })
                 }
               >
-                Open the {BRAND.name} copy
+                {t('agents:workspaceBoundarySection.openCopy')}
               </Button>
             </footer>
           )}
@@ -515,14 +572,8 @@ ${controlExport.mergeCommand}`
         className="agents-section agents-disclosure"
         open={startedSessionPrompt ? true : undefined}
       >
-        <summary>Start a connected agent</summary>
-        <p>
-          Starts only the next queued task; {BRAND.name} won't launch an idle agent. One click
-          starts the agent run, switches to the Code tab already pointed at a fresh agent workspace
-          (labelled Low integrity on Windows), and prepares a prompt with a token that belongs to
-          this run alone. Paste it into a new conversation with your agent; there's nothing to name
-          or describe first.
-        </p>
+        <summary>{t('agents:workspaceBoundarySection.startConnectedAgent')}</summary>
+        <p>{t('agents:workspaceBoundarySection.startsOnlyNextQueued')}</p>
         <div>
           <Button
             variant="primary"
@@ -534,13 +585,15 @@ ${controlExport.mergeCommand}`
             }
             onClick={() => void startSandboxedSession()}
           >
-            Start next queued task
+            {t('agents:workspaceBoundarySection.startNextQueuedTask')}
           </Button>
         </div>
         {workspaceSlotsFull && (
           <p>
-            {workspaceCapacity.used}/{workspaceCapacity.maximum} agent workspaces are waiting for
-            review. Accept or discard the changes in one below before you start another task.
+            {t('agents:workspaceBoundarySection.agentWorkspacesWaitingReview', {
+              used: workspaceCapacity.used,
+              maximum: workspaceCapacity.maximum
+            })}
           </p>
         )}
         {startedSessionPrompt && (
@@ -555,7 +608,9 @@ ${controlExport.mergeCommand}`
                 setTimeout(() => setStartedSessionPromptCopied(false), 2000)
               }}
             >
-              {startedSessionPromptCopied ? 'Copied' : 'Copy prompt'}
+              {startedSessionPromptCopied
+                ? t('agents:workspaceBoundarySection.copied')
+                : t('agents:workspaceBoundarySection.copyPrompt')}
             </Button>
           </div>
         )}

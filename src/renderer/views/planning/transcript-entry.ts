@@ -1,18 +1,35 @@
 import type { SessionTranscriptEntry } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 /** What one transcript entry is, for its bubble and label. */
 export type TranscriptEntryKind =
   'tool-call' | 'tool-result' | 'task' | 'answer' | 'assistant' | 'question' | 'security' | 'system'
 
 export const TRANSCRIPT_KIND_LABEL: Record<TranscriptEntryKind, string> = {
-  'tool-call': 'Tool call',
-  'tool-result': 'Tool result',
-  task: 'Task / User',
-  answer: 'Answer',
-  assistant: 'Assistant',
-  question: 'Agent question',
-  security: 'Security alert',
-  system: 'System'
+  get 'tool-call'() {
+    return t('agents:transcriptEntry.toolCall')
+  },
+  get 'tool-result'() {
+    return t('agents:transcriptEntry.toolResult')
+  },
+  get task() {
+    return t('agents:transcriptEntry.taskUser')
+  },
+  get answer() {
+    return t('agents:transcriptEntry.answer')
+  },
+  get assistant() {
+    return t('agents:transcriptEntry.assistant')
+  },
+  get question() {
+    return t('agents:transcriptEntry.agentQuestion')
+  },
+  get security() {
+    return t('agents:transcriptEntry.securityAlert')
+  },
+  get system() {
+    return t('agents:transcriptEntry.system')
+  }
 }
 
 export function transcriptEntryKind(entry: SessionTranscriptEntry): TranscriptEntryKind {

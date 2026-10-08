@@ -4,6 +4,7 @@ import { isHarnessPort } from '@shared/harness-url'
 import { Button, Card, InlineAlert, Section, TextArea } from '../../ui'
 import { Copy } from '../../ui/icons'
 import '../planning/planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 export function AutomationPromptCard({ project }: { project: RendererProject }) {
   const [automationPort, setAutomationPort] = useState<number | null>(null)
@@ -28,25 +29,24 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
   return (
     <Card as="section">
       <Section
-        title="Agent task prompt"
+        title={t('agents:automationPromptCard.agentTaskPrompt')}
         headingLevel={2}
         description={
           project.hasAutomationToken
-            ? 'Describe what you want an external AI to do, then generate a ready-to-paste prompt that includes the connection details and API instructions it needs.'
+            ? t('agents:automationPromptCard.describeWhatWantExternal')
             : undefined
         }
       >
         {!project.hasAutomationToken ? (
           <p className="dialog-muted">
-            Generate an automation token for this project first, in Settings › Agents under
-            Automation API.
+            {t('agents:automationPromptCard.generateAutomationTokenProject')}
           </p>
         ) : (
           <div className="dialog-form">
             <TextArea
-              label="What should the AI do?"
+              label={t('agents:automationPromptCard.whatShouldAiDo')}
               rows={3}
-              placeholder="e.g. Create a new task that checks the weather"
+              placeholder={t('agents:automationPromptCard.eGCreateNew')}
               value={task}
               onChange={(e) => {
                 setTask(e.target.value)
@@ -60,7 +60,7 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
                 disabled={!canGenerate}
                 onClick={async () => {
                   if (!isHarnessPort(automationPort)) {
-                    setError('Automation API port is unavailable')
+                    setError(t('agents:automationPromptCard.automationApiPortUnavailable'))
                     return
                   }
                   setError(null)
@@ -74,14 +74,14 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
                   markCopied()
                 }}
               >
-                Generate and copy
+                {t('agents:automationPromptCard.generateCopy')}
               </Button>
             </div>
             {error && <InlineAlert tone="danger">{error}</InlineAlert>}
             {generatedPrompt && (
               <>
                 <TextArea
-                  label="Prompt preview, token hidden"
+                  label={t('agents:automationPromptCard.promptPreviewTokenHidden')}
                   rows={12}
                   readOnly
                   value={generatedPrompt}
@@ -96,7 +96,9 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
                       else markCopied()
                     }}
                   >
-                    {copied ? 'Copied' : 'Copy prompt'}
+                    {copied
+                      ? t('agents:automationPromptCard.copied')
+                      : t('agents:automationPromptCard.copyPrompt')}
                   </Button>
                 </div>
               </>

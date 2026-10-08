@@ -1,5 +1,6 @@
 import type { HarnessSession } from '@shared/nexus-api'
 import type { MenuEntry, useConfirm } from '../../../ui'
+import { t } from '@shared/i18n'
 
 type Confirm = ReturnType<typeof useConfirm>
 type RunAction = (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
@@ -27,9 +28,9 @@ export function sessionEmergencyEntries({
 }): MenuEntry[] {
   const stopAgent = async () => {
     const ok = await confirm({
-      title: 'Stop this agent?',
-      body: 'It stops where it stands. Its agent workspace and anything it already committed are kept, so you can still review, accept or discard them.',
-      confirmLabel: 'Stop agent',
+      title: t('agents:sessionEmergency.stopAgent'),
+      body: t('agents:sessionEmergency.stopsWhereStandsAgent'),
+      confirmLabel: t('agents:sessionEmergency.stopAgent2'),
       tone: 'danger'
     })
     if (!ok) return
@@ -38,9 +39,9 @@ export function sessionEmergencyEntries({
 
   const forceEnd = async () => {
     const ok = await confirm({
-      title: `Force end the agent run "${session.title}"?`,
-      body: 'It ends straight away without the agent finishing up. Use this only if the agent run is stuck.',
-      confirmLabel: 'Force end run',
+      title: t('agents:sessionEmergency.forceEndAgentRun', { sessionTitle: session.title }),
+      body: t('agents:sessionEmergency.endsStraightAwayWithout'),
+      confirmLabel: t('agents:sessionEmergency.forceEndRun'),
       tone: 'danger'
     })
     if (!ok) return
@@ -53,19 +54,19 @@ export function sessionEmergencyEntries({
   return [
     {
       type: 'group',
-      label: 'Emergency',
+      label: t('agents:sessionEmergency.emergency'),
       items: [
         {
-          label: 'Stop agent',
+          label: t('agents:sessionEmergency.stopAgent2'),
           tone: 'danger',
-          hint: 'It stops where it stands. Its agent workspace and anything it already committed are kept, so you can still review, accept or discard them.',
+          hint: t('agents:sessionEmergency.stopsWhereStandsAgent'),
           disabled: busy,
           onSelect: () => void stopAgent()
         },
         {
-          label: 'Force end',
+          label: t('agents:sessionEmergency.forceEnd'),
           tone: 'danger',
-          hint: 'Use this only if the agent run is stuck.',
+          hint: t('agents:sessionEmergency.useOnlyIfAgent'),
           disabled: busy,
           onSelect: () => void forceEnd()
         }

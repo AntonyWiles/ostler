@@ -2,20 +2,10 @@ import { useState } from 'react'
 import type { HarnessTaskRejection } from '@shared/nexus-api'
 import { Button, Radio, RadioGroup, TextArea } from '../../ui'
 import './RejectWorkForm.css'
+import { t } from '@shared/i18n'
 
-const DISPOSITIONS: [HarnessTaskRejection['disposition'], string, string][] = [
-  [
-    'retry',
-    'Back in the queue',
-    'Another agent picks it up, carrying your reason in the task details.'
-  ],
-  [
-    'rework',
-    'Back to planning',
-    'Cancels the agent run so you can revise the task before you queue it again.'
-  ],
-  ['hold', 'Hold it', 'Stays queued but on hold: it shows as Blocked and no agent takes it.']
-]
+/** Where rejected work goes; the words are `agents:rejectWorkForm.<value>.label` and `.hint`. */
+const DISPOSITIONS: HarnessTaskRejection['disposition'][] = ['retry', 'rework', 'hold']
 
 /**
  * Rejecting an agent's work, wherever review happens.
@@ -40,20 +30,20 @@ export function RejectWorkForm({
   return (
     <div className="reject-work-form">
       <TextArea
-        label="Why is this being rejected?"
-        hint="Say what is wrong with the work. The next agent to pick this up is given exactly this text."
+        label={t('agents:rejectWorkForm.whyBeingRejected')}
+        hint={t('agents:rejectWorkForm.sayWhatWrongWork')}
         rows={3}
         autoFocus
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
-      <RadioGroup legend="Then what happens to the task?">
-        {DISPOSITIONS.map(([value, label, hint]) => (
+      <RadioGroup legend={t('agents:rejectWorkForm.thenWhatHappensTask')}>
+        {DISPOSITIONS.map((value) => (
           <Radio
             key={value}
             name="reject-disposition"
-            label={label}
-            hint={hint}
+            label={t(`agents:rejectWorkForm.disposition.${value}.label`)}
+            hint={t(`agents:rejectWorkForm.disposition.${value}.hint`)}
             checked={disposition === value}
             onChange={() => setDisposition(value)}
           />
@@ -64,15 +54,11 @@ export function RejectWorkForm({
           size="sm"
           variant="danger"
           disabled={busy || missing}
-          disabledReason={
-            missing
-              ? 'A reason is required: it is the whole point of rejecting rather than discarding.'
-              : undefined
-          }
-          title="Discards the changes, records your reason on the task, and does what you chose."
+          disabledReason={missing ? t('agents:rejectWorkForm.reasonRequiredWholePoint') : undefined}
+          title={t('agents:rejectWorkForm.discardsChangesRecordsReason')}
           onClick={() => onReject(reason, disposition)}
         >
-          Reject and discard changes
+          {t('agents:rejectWorkForm.rejectDiscardChanges')}
         </Button>
       </div>
     </div>

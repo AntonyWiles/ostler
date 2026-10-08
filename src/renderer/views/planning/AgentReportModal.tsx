@@ -3,6 +3,7 @@ import { HarnessTask } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { Button, Dialog, InlineAlert } from '../../ui'
 import './planning-dialogs.css'
+import { t } from '@shared/i18n'
 
 interface AgentReportModalProps {
   task: HarnessTask
@@ -18,12 +19,12 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
   if (!report) return null
 
   const source = report.missing
-    ? 'The built-in agent sent no report, so this needs your review.'
+    ? t('agents:agentReportModal.builtAgentSentNo')
     : report.inconsistent
-      ? "The agent's report doesn't match its changes, so this needs your review."
+      ? t('agents:agentReportModal.agentsReportDoesntMatch')
       : report.toolsRun
-        ? 'Report from the built-in agent.'
-        : `The agent's own report, not written by ${BRAND.name}.`
+        ? t('agents:agentReportModal.reportBuiltAgent')
+        : t('agents:agentReportModal.agentsOwnReportNot')
 
   return (
     <Dialog
@@ -34,20 +35,20 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
       description={source}
       footer={
         <Button variant="primary" onClick={onClose}>
-          Close
+          {t('agents:agentReportModal.close')}
         </Button>
       }
     >
       <div className="dialog-form">
         <p className="dialog-muted">
-          Sent {formatDistanceToNow(new Date(report.submittedAt), { addSuffix: true })} by the agent
-          that finished this task.
+          {t('agents:agentReportModal.sentAgentFinishedTask', {
+            distanceToNow: formatDistanceToNow(new Date(report.submittedAt), { addSuffix: true })
+          })}
         </p>
 
         {report.inconsistent && (
           <InlineAlert tone="danger">
-            {report.inconsistentReason ??
-              `This report doesn't match what ${BRAND.name} saw in the agent workspace.`}
+            {report.inconsistentReason ?? t('agents:agentReportModal.reportDoesntMatchWhat')}
           </InlineAlert>
         )}
 
@@ -58,15 +59,12 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
         )}
 
         {report.filesChangedSource === 'nexus' && (
-          <InlineAlert tone="info">
-            The agent named no files. {BRAND.name} rebuilt this list from the agent workspace&apos;s
-            changes, so it shows what changed, not the agent&apos;s account of what it did.
-          </InlineAlert>
+          <InlineAlert tone="info">{t('agents:agentReportModal.agentNamedNoFiles')}</InlineAlert>
         )}
 
         {report.toolsRun && (
           <section className="dialog-section">
-            <h3 className="dialog-section__title">Tools run</h3>
+            <h3 className="dialog-section__title">{t('agents:agentReportModal.toolsRun')}</h3>
             {report.toolsRun.length ? (
               <ul className="dialog-list dialog-list--code">
                 {report.toolsRun.map((tool) => (
@@ -76,13 +74,13 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
                 ))}
               </ul>
             ) : (
-              <p className="dialog-muted">No tool calls were recorded.</p>
+              <p className="dialog-muted">{t('agents:agentReportModal.noToolCallsWere')}</p>
             )}
           </section>
         )}
 
         <section className="dialog-section">
-          <h3 className="dialog-section__title">Files changed</h3>
+          <h3 className="dialog-section__title">{t('agents:agentReportModal.filesChanged')}</h3>
           {report.filesChanged.length > 0 ? (
             <ul className="dialog-list dialog-list--code">
               {report.filesChanged.map((path) => (
@@ -92,7 +90,7 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
               ))}
             </ul>
           ) : (
-            <p className="dialog-muted">No changed files were found.</p>
+            <p className="dialog-muted">{t('agents:agentReportModal.noChangedFilesWere')}</p>
           )}
         </section>
       </div>

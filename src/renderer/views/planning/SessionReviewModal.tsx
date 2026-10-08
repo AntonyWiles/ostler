@@ -20,6 +20,8 @@ import { Copy, Eye, FileDiff, FolderCode, ScrollText } from '../../ui/icons'
 import { sessionEmergencyEntries } from '../workspace/agents/session-emergency'
 import './planning-dialogs.css'
 import './AgentsView.css'
+import { t } from '@shared/i18n'
+import { Trans } from '../../i18n/Trans'
 
 interface SessionReviewModalProps {
   id: string
@@ -109,7 +111,9 @@ export function SessionReviewModal({
       await fetchDiff()
     } catch (error) {
       setHarnessError(
-        error instanceof Error ? error.message : "Couldn't load the changes. Try again."
+        error instanceof Error
+          ? error.message
+          : t('agents:sessionReviewModal.couldntLoadChangesTry')
       )
     }
   }
@@ -124,7 +128,7 @@ export function SessionReviewModal({
     try {
       const result = await window.nexusAPI.getHarnessSessionBranchComparison(id, s.id)
       if (!result.ok) {
-        setHarnessError(result.error || "Couldn't compare with the default branch. Try again.")
+        setHarnessError(result.error || t('agents:sessionReviewModal.couldntCompareDefaultBranch'))
         return
       }
       setBranchComparison(result.value)
@@ -132,7 +136,7 @@ export function SessionReviewModal({
       setHarnessError(
         error instanceof Error
           ? error.message
-          : "Couldn't compare with the default branch. Try again."
+          : t('agents:sessionReviewModal.couldntCompareDefaultBranch')
       )
     } finally {
       setBranchComparisonLoading(false)
@@ -155,9 +159,9 @@ export function SessionReviewModal({
    */
   const discardSummary = diff
     ? diff.filesChanged === 0
-      ? 'The agent made no changes, so nothing is lost.'
-      : `${plural(diff.filesChanged, 'changed file')} will be permanently discarded.`
-    : 'Look at the changes before you discard them if you might want to keep any.'
+      ? t('agents:sessionReviewModal.agentMadeNoChanges')
+      : t('agents:sessionReviewModal.changedFilesWillPermanently', { count: diff.filesChanged })
+    : t('agents:sessionReviewModal.lookChangesBeforeDiscard')
 
   const runAndClose = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
     const succeeded = await runHarnessAction(action)
@@ -168,20 +172,20 @@ export function SessionReviewModal({
   const acceptReady = diff?.mergeReadiness === 'ready' || diff?.mergeReadiness === 'no_changes'
   const acceptLabel =
     diff?.mergeReadiness === 'needs_commit'
-      ? 'Commit changes first'
+      ? t('agents:sessionReviewModal.commitChangesFirst')
       : diff?.mergeReadiness === 'no_changes'
-        ? 'Accept with no changes'
-        : 'Accept changes'
+        ? t('agents:sessionReviewModal.acceptNoChanges')
+        : t('agents:sessionReviewModal.acceptChanges')
   const acceptConsequence =
     diff?.mergeReadiness === 'ready'
-      ? `Add these changes to the ${BRAND.name} copy of your project`
-      : diff?.mergeReadinessReason || 'View the changes before you accept them.'
+      ? t('agents:sessionReviewModal.addTheseChangesCopy')
+      : diff?.mergeReadinessReason || t('agents:sessionReviewModal.viewChangesBeforeAccept')
 
   const discard = async () => {
     const ok = await confirm({
-      title: `Discard the changes from "${s.title}"?`,
-      body: `${discardSummary} Its agent workspace is freed for the next task.`,
-      confirmLabel: 'Discard changes',
+      title: t('agents:sessionReviewModal.discardChanges2', { sTitle: s.title }),
+      body: t('agents:sessionReviewModal.agentWorkspaceFreedNext', { discardSummary }),
+      confirmLabel: t('agents:sessionReviewModal.discardChanges'),
       tone: 'danger'
     })
     if (ok) void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
@@ -192,13 +196,15 @@ export function SessionReviewModal({
       const result = await window.nexusAPI.prepareHarnessMergeReview(id, s.id)
       if (result.ok) {
         openCodeWorkspace({
-          label: `${s.title} (resolve conflicts)`,
+          label: t('agents:sessionReviewModal.resolveConflicts2', { sTitle: s.title }),
           path: result.value.worktreePath
         })
         setHarnessError(
           result.value.conflictFiles.length
-            ? `Opened conflicts to resolve in: ${result.value.conflictFiles.join(', ')}`
-            : 'Opened a copy to resolve conflicts in. Resolve and commit there, then apply it yourself.'
+            ? t('agents:sessionReviewModal.openedConflictsResolve', {
+                files: result.value.conflictFiles.join(', ')
+              })
+            : t('agents:sessionReviewModal.openedCopyResolveConflicts')
         )
       }
       return result
@@ -220,38 +226,40 @@ export function SessionReviewModal({
     <>
       {emergency.length > 0 && (
         <Menu
-          label="Emergency actions"
+          label={t('agents:sessionReviewModal.emergencyActions')}
           items={emergency}
           placement="top-start"
           renderTrigger={(trigger) => (
             <Button {...trigger} variant="ghost" className="agents-danger-text">
-              Emergency…
+              {t('agents:sessionReviewModal.emergency')}
             </Button>
           )}
         />
       )}
       <span className="session-review__spacer" />
       <Button variant="ghost" onClick={onClose}>
-        Close
+        {t('agents:sessionReviewModal.close')}
       </Button>
       {s.workspace && finished && (
         <Button
           variant="secondary"
           disabled={harnessBusy}
-          title="Send this work back with a reason, and say what should happen to the task next."
+          title={t('agents:sessionReviewModal.sendWorkBackReason')}
           onClick={() => setRejectOpen((open) => !open)}
         >
-          {rejectOpen ? 'Cancel rejection' : 'Reject…'}
+          {rejectOpen
+            ? t('agents:sessionReviewModal.cancelRejection')
+            : t('agents:sessionReviewModal.reject2')}
         </Button>
       )}
       {s.workspace && (
         <Button
           variant="danger"
           disabled={harnessBusy}
-          title={`Throw these changes away. ${discardSummary}`}
+          title={t('agents:sessionReviewModal.throwTheseChangesAway', { discardSummary })}
           onClick={() => void discard()}
         >
-          Discard changes
+          {t('agents:sessionReviewModal.discardChanges')}
         </Button>
       )}
       {s.workspace && (
@@ -285,10 +293,10 @@ export function SessionReviewModal({
         title={s.title}
         description={
           s.blocked
-            ? 'Blocked — waiting on an answer'
+            ? t('agents:sessionReviewModal.blockedWaitingAnswer')
             : finished
-              ? 'Finished: accept or discard the changes'
-              : s.statusNote || 'Running'
+              ? t('agents:sessionReviewModal.finishedAcceptDiscardChanges')
+              : s.statusNote || t('agents:sessionReviewModal.running')
         }
         footer={footer}
         className="session-review"
@@ -301,21 +309,27 @@ export function SessionReviewModal({
             />
             <span>
               {finished
-                ? 'Agent finished'
+                ? t('agents:sessionReviewModal.agentFinished')
                 : s.lastSeenAt
-                  ? `Agent last connected ${formatDistanceToNow(new Date(s.lastSeenAt))} ago`
-                  : 'Agent has not connected yet'}
+                  ? t('agents:sessionReviewModal.agentLastConnectedAgo', {
+                      distanceToNow: formatDistanceToNow(new Date(s.lastSeenAt))
+                    })
+                  : t('agents:sessionReviewModal.agentHasNotConnected')}
             </span>
             {s.workspace && diff && (
               <span>
-                Changes <DiffStat insertions={diff.insertions} deletions={diff.deletions} />
+                {t('agents:sessionReviewModal.changes')}{' '}
+                <DiffStat insertions={diff.insertions} deletions={diff.deletions} />
               </span>
             )}
             {s.workspace && (
               <details>
-                <summary>Details</summary>
-                Agent workspace {s.workspace.slotId} · {s.workspace.branchName} ·{' '}
-                {s.workspace.worktreePath}
+                <summary>{t('agents:sessionReviewModal.details')}</summary>
+                {t('agents:sessionReviewModal.agentWorkspace', {
+                  slotId: s.workspace.slotId,
+                  branchName: s.workspace.branchName,
+                  worktreePath: s.workspace.worktreePath
+                })}
               </details>
             )}
           </div>
@@ -328,12 +342,14 @@ export function SessionReviewModal({
               disabled={harnessBusy}
               title={
                 s.provenance === 'embedded'
-                  ? 'Watch what this built-in agent is doing, live'
-                  : 'Read what this agent did'
+                  ? t('agents:sessionReviewModal.watchWhatBuiltAgent')
+                  : t('agents:sessionReviewModal.readWhatAgentDid')
               }
               onClick={() => setShowTranscript(true)}
             >
-              {s.provenance === 'embedded' && !finished ? 'Live transcript…' : 'Transcript…'}
+              {s.provenance === 'embedded' && !finished
+                ? t('agents:sessionReviewModal.liveTranscript')
+                : t('agents:sessionReviewModal.transcript')}
             </Button>
             {s.workspace && !finished && (
               <Button
@@ -341,7 +357,7 @@ export function SessionReviewModal({
                 size="sm"
                 icon={FolderCode}
                 disabled={harnessBusy}
-                title="Opens this agent workspace in the Code tab (labelled Low integrity on Windows, so it can't write outside it)"
+                title={t('agents:sessionReviewModal.opensAgentWorkspaceCode')}
                 onClick={() =>
                   openCodeWorkspace({
                     label: `${s.title} (${s.workspace!.slotId})`,
@@ -349,7 +365,7 @@ export function SessionReviewModal({
                   })
                 }
               >
-                Open in Code tab
+                {t('agents:sessionReviewModal.openCodeTab')}
               </Button>
             )}
             {s.workspace && finished && (
@@ -357,10 +373,10 @@ export function SessionReviewModal({
                 variant="secondary"
                 size="sm"
                 disabled={harnessBusy}
-                title="Opens a separate copy in the Code tab where you can resolve the conflicts. It never touches your folder."
+                title={t('agents:sessionReviewModal.opensSeparateCopyCode')}
                 onClick={() => void resolveConflicts()}
               >
-                Resolve conflicts…
+                {t('agents:sessionReviewModal.resolveConflicts')}
               </Button>
             )}
             {s.workspace && finished && (
@@ -368,21 +384,21 @@ export function SessionReviewModal({
                 variant="secondary"
                 size="sm"
                 disabled={harnessBusy || branchComparisonLoading}
-                title={`Read-only: compares this agent's work with your project's default branch. ${BRAND.name} never pushes or opens a pull request itself.`}
+                title={t('agents:sessionReviewModal.readOnlyComparesAgents')}
                 onClick={() => void toggleBranchComparison()}
               >
                 {branchComparisonLoading
-                  ? 'Comparing…'
+                  ? t('agents:sessionReviewModal.comparing')
                   : branchComparison
-                    ? 'Hide comparison'
-                    : 'Compare to default branch'}
+                    ? t('agents:sessionReviewModal.hideComparison')
+                    : t('agents:sessionReviewModal.compareDefaultBranch')}
               </Button>
             )}
           </div>
 
           {task?.report && (
-            <section className="dialog-section" aria-label="Report">
-              <h3 className="dialog-section__title">Report</h3>
+            <section className="dialog-section" aria-label={t('agents:sessionReviewModal.report')}>
+              <h3 className="dialog-section__title">{t('agents:sessionReviewModal.report')}</h3>
               {task.report.missing ? (
                 <InlineAlert tone="warning">{task.report.summary}</InlineAlert>
               ) : (
@@ -395,16 +411,16 @@ export function SessionReviewModal({
                   icon={ScrollText}
                   onClick={() => setReportOpen(true)}
                 >
-                  Read the full report
+                  {t('agents:sessionReviewModal.readFullReport')}
                 </Button>
               </div>
             </section>
           )}
 
           {s.workspace && (
-            <section className="dialog-section" aria-label="Changes">
+            <section className="dialog-section" aria-label={t('agents:sessionReviewModal.changes')}>
               <div className="session-review__section-head">
-                <h3 className="dialog-section__title">Changes</h3>
+                <h3 className="dialog-section__title">{t('agents:sessionReviewModal.changes')}</h3>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -413,16 +429,21 @@ export function SessionReviewModal({
                   onClick={() => void toggleDiff()}
                 >
                   {diffLoading
-                    ? 'Loading changes…'
+                    ? t('agents:sessionReviewModal.loadingChanges')
                     : diffPanelOpen
-                      ? 'Hide changes'
-                      : 'View changes'}
+                      ? t('agents:sessionReviewModal.hideChanges')
+                      : t('agents:sessionReviewModal.viewChanges')}
                 </Button>
               </div>
               {diffPanelOpen && diff && (
                 <>
                   <p className="dialog-muted">
-                    <strong>{plural(diff.filesChanged, 'file')}</strong> changed,{' '}
+                    <Trans
+                      i18nKey="agents:sessionReviewModal.filesChanged"
+                      count={diff.filesChanged}
+                      values={{ count: diff.filesChanged }}
+                      components={{ strong: <strong /> }}
+                    />{' '}
                     <DiffStat insertions={diff.insertions} deletions={diff.deletions} />
                   </p>
                   {diff.files.length > 0 ? (
@@ -431,7 +452,7 @@ export function SessionReviewModal({
                         <li key={f.path}>
                           <code>{f.path}</code>
                           {f.binary ? (
-                            <span>(binary)</span>
+                            <span>{t('agents:sessionReviewModal.binary')}</span>
                           ) : (
                             <DiffStat insertions={f.insertions} deletions={f.deletions} />
                           )}
@@ -439,12 +460,12 @@ export function SessionReviewModal({
                       ))}
                     </ul>
                   ) : (
-                    <p className="dialog-muted">No changes yet.</p>
+                    <p className="dialog-muted">{t('agents:sessionReviewModal.noChangesYet')}</p>
                   )}
                   {diff.patch && <DiffPatch patch={diff.patch} />}
                   {diff.patch && diff.patchTruncated && (
                     <p className="dialog-muted">
-                      Showing only the start of the changes; the rest is too long to preview.
+                      {t('agents:sessionReviewModal.showingOnlyStartChanges')}
                     </p>
                   )}
                 </>
@@ -453,31 +474,50 @@ export function SessionReviewModal({
           )}
 
           {branchComparison && (
-            <section className="dialog-section" aria-label="Compared to the default branch">
+            <section
+              className="dialog-section"
+              aria-label={t('agents:sessionReviewModal.comparedDefaultBranch')}
+            >
               {branchComparison.available ? (
                 <>
                   <p className="dialog-muted">
-                    This agent's work is{' '}
-                    <span className="diff-stat__add">{branchComparison.ahead} ahead</span> /{' '}
-                    <span className="diff-stat__remove">{branchComparison.behind} behind</span> of{' '}
-                    <strong>{branchComparison.defaultBranch}</strong>
-                    {branchComparison.usedRemoteFetch ? ' (freshly fetched from origin)' : ''}.
+                    <Trans
+                      i18nKey={
+                        branchComparison.usedRemoteFetch
+                          ? 'agents:sessionReviewModal.aheadBehindFetched'
+                          : 'agents:sessionReviewModal.aheadBehind'
+                      }
+                      values={{
+                        ahead: branchComparison.ahead,
+                        behind: branchComparison.behind,
+                        branch: branchComparison.defaultBranch
+                      }}
+                      components={{
+                        add: <span className="diff-stat__add" />,
+                        remove: <span className="diff-stat__remove" />,
+                        strong: <strong />
+                      }}
+                    />
                   </p>
                   <details>
-                    <summary>Details</summary>
-                    Branch <code>{branchComparison.sessionBranch}</code>
+                    <summary>{t('agents:sessionReviewModal.details')}</summary>
+                    <Trans
+                      i18nKey="agents:sessionReviewModal.branchName"
+                      values={{ branch: branchComparison.sessionBranch }}
+                      components={{ code: <code /> }}
+                    />
                   </details>
                   {branchComparison.message && (
                     <p className="dialog-muted">{branchComparison.message}</p>
                   )}
                   <p className="dialog-muted">
-                    Copy these to run yourself; {BRAND.name} never runs them.
+                    {t('agents:sessionReviewModal.copyTheseRunYourself')}
                   </p>
                   {(
                     [
-                      ['fetchCommand', 'Fetch branch'],
-                      ['diffCommand', 'Diff command'],
-                      ['prCommand', 'Pull request command']
+                      ['fetchCommand', t('agents:sessionReviewModal.fetchBranch')],
+                      ['diffCommand', t('agents:sessionReviewModal.diffCommand')],
+                      ['prCommand', t('agents:sessionReviewModal.pullRequestCommand')]
                     ] as const
                   ).map(([field, label]) => {
                     const command = branchComparison[field]
@@ -492,7 +532,9 @@ export function SessionReviewModal({
                           icon={Copy}
                           onClick={() => void copyCommand(command)}
                         >
-                          {copiedCommand === command ? 'Copied!' : 'Copy'}
+                          {copiedCommand === command
+                            ? t('agents:sessionReviewModal.copied')
+                            : t('agents:sessionReviewModal.copy')}
                         </Button>
                       </div>
                     )
@@ -500,15 +542,21 @@ export function SessionReviewModal({
                 </>
               ) : (
                 <p className="dialog-muted">
-                  {branchComparison.message || "Couldn't compare with the default branch."}
+                  {branchComparison.message ||
+                    t('agents:sessionReviewModal.couldntCompareDefaultBranch2')}
                 </p>
               )}
             </section>
           )}
 
           {s.attachmentsGiven && s.attachmentsGiven.length > 0 && (
-            <section className="dialog-section" aria-label="Attachments given">
-              <h3 className="dialog-section__title">Attachments given</h3>
+            <section
+              className="dialog-section"
+              aria-label={t('agents:sessionReviewModal.attachmentsGiven')}
+            >
+              <h3 className="dialog-section__title">
+                {t('agents:sessionReviewModal.attachmentsGiven')}
+              </h3>
               <ul className="session-review__files">
                 {s.attachmentsGiven.map((entry) => {
                   const current = currentRevisions[entry.libraryItemId]
@@ -520,11 +568,20 @@ export function SessionReviewModal({
                     <li key={entry.libraryItemId}>
                       <span>{entry.title}</span>
                       <span className="dialog-muted">
-                        r{entry.revision} · attached by {ATTACHED_BY_LABEL[entry.attachedBy]}
-                        {current === null && ' · since deleted'}
+                        {current === null
+                          ? t('agents:sessionReviewModal.attachedRevisionDeleted', {
+                              revision: entry.revision,
+                              by: ATTACHED_BY_LABEL[entry.attachedBy]
+                            })
+                          : t('agents:sessionReviewModal.attachedRevision', {
+                              revision: entry.revision,
+                              by: ATTACHED_BY_LABEL[entry.attachedBy]
+                            })}
                       </span>
                       {typeof current === 'number' && current > entry.revision && (
-                        <Badge tone="warning">changed since (now r{current})</Badge>
+                        <Badge tone="warning">
+                          {t('agents:sessionReviewModal.changedSinceNowR', { current })}
+                        </Badge>
                       )}
                       {s.provenance === 'external' && (
                         <span
@@ -537,8 +594,14 @@ export function SessionReviewModal({
                             .join('\n')}
                         >
                           {fetches.length === 0
-                            ? 'not fetched'
-                            : `fetched ${formatDistanceToNow(new Date(fetches[fetches.length - 1].fetchedAt), { addSuffix: true })}${fetches.length > 1 ? ` (${fetches.length} times)` : ''}`}
+                            ? t('agents:sessionReviewModal.notFetched')
+                            : t('agents:sessionReviewModal.fetchedTimes', {
+                                count: fetches.length,
+                                distanceToNow: formatDistanceToNow(
+                                  new Date(fetches[fetches.length - 1].fetchedAt),
+                                  { addSuffix: true }
+                                )
+                              })}
                         </span>
                       )}
                     </li>
@@ -549,24 +612,28 @@ export function SessionReviewModal({
           )}
 
           {s.workspace && (
-            <section className="dialog-section" aria-label="What each choice does">
-              <h3 className="dialog-section__title">What each choice does</h3>
+            <section
+              className="dialog-section"
+              aria-label={t('agents:sessionReviewModal.whatEachChoiceDoes')}
+            >
+              <h3 className="dialog-section__title">
+                {t('agents:sessionReviewModal.whatEachChoiceDoes')}
+              </h3>
               <dl className="session-review__choices">
                 <div>
                   <dt>{acceptLabel}</dt>
                   <dd>{acceptConsequence}.</dd>
                 </div>
                 <div>
-                  <dt>Discard changes</dt>
-                  <dd>{discardSummary} Its agent workspace is freed for the next task.</dd>
+                  <dt>{t('agents:sessionReviewModal.discardChanges')}</dt>
+                  <dd>
+                    {t('agents:sessionReviewModal.agentWorkspaceFreedNext', { discardSummary })}
+                  </dd>
                 </div>
                 {finished && (
                   <div>
-                    <dt>Reject</dt>
-                    <dd>
-                      Send this work back with a reason, and say what should happen to the task
-                      next.
-                    </dd>
+                    <dt>{t('agents:sessionReviewModal.reject')}</dt>
+                    <dd>{t('agents:sessionReviewModal.sendWorkBackReason')}</dd>
                   </div>
                 )}
               </dl>

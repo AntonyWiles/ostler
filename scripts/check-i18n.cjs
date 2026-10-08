@@ -60,8 +60,14 @@ const TEXT_PROPS = new Set([
 const TEXT_PROP_SUFFIX =
   /[a-z](Label|Title|Text|Hint|Description|Reason|Message|Placeholder|Heading|Caption|Tooltip|Legend)$/
 
-/** Whether a string is something to translate: it has a letter in it. */
+/**
+ * Whether a string is something to translate: it has a letter in it, and it
+ * is not technical text that reads the same in every language, such as a
+ * path, a URL or a branch prefix ("origin/", "http://127.0.0.1:").
+ */
 function hasWords(text) {
+  const trimmed = text.trim()
+  if (/^[\w./:@#?=&%+-]+$/.test(trimmed) && /[/:@]/.test(trimmed)) return false
   return /\p{L}/u.test(text)
 }
 

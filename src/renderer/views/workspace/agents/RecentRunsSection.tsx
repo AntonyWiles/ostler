@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { formatDistanceStrict, formatDistanceToNow } from 'date-fns'
+import { formatDuration, formatRelativeTime } from '@shared/format'
 import type {
   AgentRunOutcome,
   HarnessSession,
@@ -8,12 +8,33 @@ import type {
 } from '@shared/nexus-api'
 import { Badge, Button, type BadgeTone } from '../../../ui'
 import { LiveTranscriptModal } from '../../planning/LiveTranscriptModal'
+import { t } from '@shared/i18n'
 
 const OUTCOME: Record<AgentRunOutcome, { label: string; tone: BadgeTone }> = {
-  accepted: { label: 'Accepted', tone: 'success' },
-  discarded: { label: 'Discarded', tone: 'neutral' },
-  rejected: { label: 'Rejected', tone: 'warning' },
-  ended: { label: 'Ended', tone: 'neutral' }
+  accepted: {
+    get label() {
+      return t('agents:recentRunsSection.accepted')
+    },
+    tone: 'success'
+  },
+  discarded: {
+    get label() {
+      return t('agents:recentRunsSection.discarded')
+    },
+    tone: 'neutral'
+  },
+  rejected: {
+    get label() {
+      return t('agents:recentRunsSection.rejected')
+    },
+    tone: 'warning'
+  },
+  ended: {
+    get label() {
+      return t('agents:recentRunsSection.ended')
+    },
+    tone: 'neutral'
+  }
 }
 
 /**
@@ -49,13 +70,13 @@ export function RecentRunsSection({
   return (
     <section className="agents-section" aria-labelledby="agents-recent-runs">
       <header className="agents-section__header">
-        <h3 id="agents-recent-runs">Recent runs</h3>
+        <h3 id="agents-recent-runs">{t('agents:recentRunsSection.recentRuns')}</h3>
       </header>
       {runs && runs.length === 0 && (
-        <p className="agents-muted">Finished agent runs show up here.</p>
+        <p className="agents-muted">{t('agents:recentRunsSection.finishedAgentRunsShow')}</p>
       )}
       {runs && runs.length > 0 && (
-        <ul className="agents-list" aria-label="Recent agent runs">
+        <ul className="agents-list" aria-label={t('agents:recentRunsSection.recentAgentRuns')}>
           {runs.map((run) => {
             const outcome = OUTCOME[run.outcome]
             const item = run.taskId
@@ -68,24 +89,32 @@ export function RecentRunsSection({
                     {item?.title ?? run.title} <Badge tone={outcome.tone}>{outcome.label}</Badge>
                   </strong>
                   <small>
-                    Ran for {formatDistanceStrict(run.startedAt, run.endedAt)} · ended{' '}
-                    {formatDistanceToNow(run.endedAt, { addSuffix: true })}
-                    {run.detail && run.outcome !== 'discarded' ? ` · ${run.detail}` : ''}
+                    {[
+                      t('agents:recentRunsSection.ranEnded', {
+                        duration: formatDuration(run.endedAt - run.startedAt, { long: true }),
+                        when: formatRelativeTime(run.endedAt)
+                      }),
+                      run.detail && run.outcome !== 'discarded' ? run.detail : null
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </small>
                 </div>
                 <div className="agents-review__actions">
                   {item && (
                     <Button size="sm" variant="ghost" onClick={() => openWorkItem(item)}>
-                      Open task
+                      {t('agents:recentRunsSection.openTask')}
                     </Button>
                   )}
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={`Transcript of ${item?.title ?? run.title}`}
+                    aria-label={t('agents:recentRunsSection.transcriptOf', {
+                      title: item?.title ?? run.title
+                    })}
                     onClick={() => setTranscriptOf(run)}
                   >
-                    Transcript
+                    {t('agents:recentRunsSection.transcript')}
                   </Button>
                 </div>
               </li>

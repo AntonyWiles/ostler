@@ -27,11 +27,27 @@ import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-fo
 import { AgentSetupDialog } from '../AgentSetupDialog'
 import { AiSetupDialog } from '../AiSetupDialog'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
+import { t } from '@shared/i18n'
 
 const HEALTH: Record<HarnessReport['healthStatus'], { label: string; tone: BadgeTone }> = {
-  healthy: { label: 'Healthy', tone: 'success' },
-  warning: { label: 'Needs attention', tone: 'warning' },
-  error: { label: 'Problem', tone: 'danger' }
+  healthy: {
+    get label() {
+      return t('agents:agentsSection.healthy')
+    },
+    tone: 'success'
+  },
+  warning: {
+    get label() {
+      return t('agents:agentsSection.needsAttention')
+    },
+    tone: 'warning'
+  },
+  error: {
+    get label() {
+      return t('agents:agentsSection.problem')
+    },
+    tone: 'danger'
+  }
 }
 
 /**
@@ -48,9 +64,9 @@ export function AgentsSection() {
 
   return (
     <>
-      <SettingsGroup title="AI agents">
+      <SettingsGroup title={t('agents:agentsSection.aiAgents')}>
         <Switch
-          label="Use AI agents for software projects"
+          label={t('agents:agentsSection.useAiAgentsSoftware')}
           checked={on}
           onChange={(event) => {
             if (event.target.checked) setSetup('agents')
@@ -59,16 +75,10 @@ export function AgentsSection() {
           aria-describedby="nexus-agents-explainer"
         />
         <p id="nexus-agents-explainer" className="nexus-settings-text">
-          Agents are AI coding assistants that work through tasks in a project's folder for you.
-          Each one works on its own copy of the project, on a separate branch, and nothing reaches
-          your folder until you review the changes and accept them. You can stop every agent at once
-          with Stop all AI in the status bar.
+          {t('agents:agentsSection.agentsAiCodingAssistants')}
         </p>
         {!on && (
-          <p className="nexus-settings-hint">
-            While this is off, {BRAND.name} hides every agent control and doesn't listen for agent
-            connections on this computer.
-          </p>
+          <p className="nexus-settings-hint">{t('agents:agentsSection.whileOffHidesEvery')}</p>
         )}
       </SettingsGroup>
       {on && <AgentDetails />}
@@ -105,20 +115,20 @@ function BuiltInAgentGroup() {
   const ownModel = harness.agentModel !== ''
   const aiModel = config.ai.model
     ? `${presetForSettings(config.ai).label}, ${config.ai.model}`
-    : `${BRAND.aiName} isn't set up yet`
+    : t('agents:agentsSection.isntSetUpYet')
   return (
     <SettingsGroup
-      title="Built-in agent"
-      description={`The agent that comes with ${BRAND.name}. A project can choose its own model and how it runs in its settings.`}
+      title={t('agents:agentsSection.builtAgent')}
+      description={t('agents:agentsSection.agentComesProjectCan')}
     >
       <Select
-        label="Model"
+        label={t('agents:agentsSection.model')}
         value={ownModel ? 'own' : 'same'}
         options={[
-          { value: 'same', label: `Same as ${BRAND.aiName} (${aiModel})` },
-          { value: 'own', label: 'Another model' }
+          { value: 'same', label: t('agents:agentsSection.same', { aiModel }) },
+          { value: 'own', label: t('agents:agentsSection.anotherModel') }
         ]}
-        hint="Agents need a model that is good at using tools. Small models that run on this PC may struggle."
+        hint={t('agents:agentsSection.agentsNeedModelGood')}
         onChange={(event) =>
           void saveConfig({
             harness:
@@ -135,7 +145,7 @@ function BuiltInAgentGroup() {
       {ownModel && (
         <div className="nexus-settings-inline-actions">
           <Select
-            label="Provider"
+            label={t('agents:agentsSection.provider')}
             options={AGENT_PROVIDER_OPTIONS}
             value={harness.agentProvider || config.ai.provider}
             onChange={(event) =>
@@ -148,22 +158,22 @@ function BuiltInAgentGroup() {
             }
           />
           <CommittedTextField
-            label="Model ID"
+            label={t('agents:agentsSection.modelId')}
             value={harness.agentModel}
             onCommit={(agentModel) => void saveConfig({ harness: { agentModel } })}
           />
         </div>
       )}
       <CommittedNumberField
-        label="Agents at once"
+        label={t('agents:agentsSection.agentsOnce')}
         min={1}
         max={4}
         value={harness.maxConcurrentAgents}
-        hint="In each project. Each run needs its own copy of the project."
+        hint={t('agents:agentsSection.eachProjectEachRun')}
         onCommit={(maxConcurrentAgents) => void saveConfig({ harness: { maxConcurrentAgents } })}
       />
       <Switch
-        label="Run queued tasks automatically"
+        label={t('agents:agentsSection.runQueuedTasksAutomatically')}
         checked={harness.autoRunQueued}
         onChange={(event) => void saveConfig({ harness: { autoRunQueued: event.target.checked } })}
       />
@@ -210,22 +220,22 @@ function AgentDetails() {
     <>
       <BuiltInAgentGroup />
       <SettingsGroup
-        title="Automation API"
-        description={`Lets an assistant you trust plan for you: it can create and change tasks, milestones and Library items through ${BRAND.name}'s automation API, with a token you create for each project.`}
+        title={t('agents:agentsSection.automationApi')}
+        description={t('agents:agentsSection.letsAssistantTrustPlan')}
       >
         <Switch
-          label="Turn on the automation API"
+          label={t('agents:agentsSection.turnAutomationApi')}
           checked={automation.enabled}
           onChange={(event) =>
             void saveConfig({ automationApi: { enabled: event.target.checked } })
           }
         />
-        <p className="nexus-settings-hint">The ports both APIs use are in Settings › Advanced.</p>
+        <p className="nexus-settings-hint">{t('agents:agentsSection.portsBothApisUse')}</p>
       </SettingsGroup>
 
-      <SettingsGroup title="Monitoring">
+      <SettingsGroup title={t('agents:agentsSection.monitoring')}>
         <CommittedNumberField
-          label="Check agent state every"
+          label={t('agents:agentsSection.checkAgentStateEvery')}
           unit="seconds"
           min={1}
           max={60}
@@ -233,7 +243,7 @@ function AgentDetails() {
           onCommit={(seconds) => void saveConfig({ harness: { pollIntervalMs: seconds * 1000 } })}
         />
         <CommittedNumberField
-          label="Update the health report every"
+          label={t('agents:agentsSection.updateHealthReportEvery')}
           unit="seconds"
           min={10}
           max={300}
@@ -241,18 +251,18 @@ function AgentDetails() {
           onCommit={(seconds) => void saveConfig({ harness: { reportIntervalMs: seconds * 1000 } })}
         />
         <CommittedNumberField
-          label="Treat an agent as stuck after"
+          label={t('agents:agentsSection.treatAgentStuckAfter')}
           unit="minutes"
           min={5}
           max={120}
           value={Math.round(harness.staleSessionThresholdMs / 60000)}
-          hint="An agent that hasn't reported for this long is flagged in its project's Agents view."
+          hint={t('agents:agentsSection.agentHasntReportedLong')}
           onCommit={(minutes) =>
             void saveConfig({ harness: { staleSessionThresholdMs: minutes * 60000 } })
           }
         />
         <CommittedNumberField
-          label="Keep health reports for"
+          label={t('agents:agentsSection.keepHealthReports')}
           unit="days"
           min={1}
           max={90}
@@ -276,22 +286,19 @@ function ProjectAgentSettings() {
 
   if (!project) {
     return (
-      <SettingsGroup title="Projects">
-        <p className="nexus-settings-text">
-          Agents work in a project's folder. Link a folder to a project in its settings to use
-          agents there.
-        </p>
+      <SettingsGroup title={t('agents:agentsSection.projects')}>
+        <p className="nexus-settings-text">{t('agents:agentsSection.agentsWorkProjectsFolder')}</p>
       </SettingsGroup>
     )
   }
 
   return (
     <SettingsGroup
-      title="Projects"
-      description="Connection details, health and recovery for one project's agents."
+      title={t('agents:agentsSection.projects')}
+      description={t('agents:agentsSection.connectionDetailsHealthRecovery')}
     >
       <Select
-        label="Project"
+        label={t('agents:agentsSection.project')}
         value={project.id}
         options={withFolder.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
         onChange={(event) => setProjectId(event.target.value)}
@@ -347,7 +354,7 @@ function ProjectAgentTools({
     try {
       const result = await action()
       if (!result.ok) {
-        setError(result.error ?? "That didn't work. Try again.")
+        setError(result.error ?? t('agents:agentsSection.didntWorkTryAgain'))
         return false
       }
       await load()
@@ -372,17 +379,15 @@ function ProjectAgentTools({
       )}
 
       <section className="nexus-settings-subsection" aria-labelledby={`agent-api-${id}`}>
-        <h4 id={`agent-api-${id}`}>Connect an agent yourself</h4>
+        <h4 id={`agent-api-${id}`}>{t('agents:agentsSection.connectAgentYourself')}</h4>
         <p className="nexus-settings-hint">
-          For an agent you start outside {BRAND.name}: it registers itself with this project's
-          shared token. Agents started from {BRAND.name} use their own tokens, so a new shared token
-          never disconnects them.
+          {t('agents:agentsSection.agentStartOutsideRegisters')}
         </p>
         <div className="nexus-settings-inline-actions">
           <TokenControls
             projectId={id}
             kind="harness"
-            label="Shared agent token"
+            label={t('agents:agentsSection.sharedAgentToken')}
             copyDisabled={!isHarnessPort(harnessPort)}
             setError={setError}
           />
@@ -392,9 +397,9 @@ function ProjectAgentTools({
             disabled={busy}
             onClick={async () => {
               const ok = await confirm({
-                title: 'Create a new shared token?',
-                body: 'Agents that connected with the current token will need the new one. Agents started from the Agents view are not affected.',
-                confirmLabel: 'Create new token',
+                title: t('agents:agentsSection.createNewSharedToken'),
+                body: t('agents:agentsSection.agentsConnectedCurrentToken'),
+                confirmLabel: t('agents:agentsSection.createNewToken'),
                 tone: 'danger'
               })
               if (!ok) return
@@ -403,11 +408,11 @@ function ProjectAgentTools({
               else setError(result.error)
             }}
           >
-            New token…
+            {t('agents:agentsSection.newToken')}
           </Button>
         </div>
         <details className="nexus-settings-details">
-          <summary>Details</summary>
+          <summary>{t('agents:agentsSection.details')}</summary>
           <code>
             http://127.0.0.1:{harnessPort}/harness/{id}
           </code>
@@ -416,15 +421,15 @@ function ProjectAgentTools({
 
       {automationPort !== null && (
         <section className="nexus-settings-subsection" aria-labelledby={`automation-${id}`}>
-          <h4 id={`automation-${id}`}>Automation token</h4>
+          <h4 id={`automation-${id}`}>{t('agents:agentsSection.automationToken')}</h4>
           {project.hasAutomationToken ? (
             <div className="nexus-settings-inline-actions">
               <TokenControls
                 projectId={id}
                 kind="automation"
-                label="Automation token"
+                label={t('agents:agentsSection.automationToken')}
                 copyDisabled={busy || !isHarnessPort(automationPort)}
-                copyTitle="Copies the address, project ID and token the automation API needs"
+                copyTitle={t('agents:agentsSection.copiesAddressProjectId')}
                 setError={setError}
               />
               <Button
@@ -433,9 +438,9 @@ function ProjectAgentTools({
                 disabled={busy}
                 onClick={async () => {
                   const ok = await confirm({
-                    title: 'Create a new automation token?',
-                    body: 'The current token stops working at once. Anything using it will need the new one.',
-                    confirmLabel: 'Create new token',
+                    title: t('agents:agentsSection.createNewAutomationToken'),
+                    body: t('agents:agentsSection.currentTokenStopsWorking'),
+                    confirmLabel: t('agents:agentsSection.createNewToken'),
                     tone: 'danger'
                   })
                   if (!ok) return
@@ -444,7 +449,7 @@ function ProjectAgentTools({
                   else setError(result.error)
                 }}
               >
-                New token…
+                {t('agents:agentsSection.newToken')}
               </Button>
               <Button
                 size="sm"
@@ -452,9 +457,9 @@ function ProjectAgentTools({
                 disabled={busy}
                 onClick={async () => {
                   const ok = await confirm({
-                    title: 'Revoke the automation token?',
-                    body: 'It stops working at once, and the automation API refuses calls for this project until you create a new one.',
-                    confirmLabel: 'Revoke token',
+                    title: t('agents:agentsSection.revokeAutomationToken'),
+                    body: t('agents:agentsSection.stopsWorkingOnceAutomation'),
+                    confirmLabel: t('agents:agentsSection.revokeToken'),
                     tone: 'danger'
                   })
                   if (!ok) return
@@ -463,7 +468,7 @@ function ProjectAgentTools({
                   else setError(result.error)
                 }}
               >
-                Revoke…
+                {t('agents:agentsSection.revoke')}
               </Button>
             </div>
           ) : (
@@ -476,14 +481,14 @@ function ProjectAgentTools({
                   const result = await window.nexusAPI.generateAutomationToken(id)
                   if (!result.ok) return setError(result.error)
                   replaceProject(result.value)
-                  toastUndo('Created an automation token', async () => {
+                  toastUndo(t('agents:agentsSection.createdAutomationToken'), async () => {
                     const undone = await window.nexusAPI.revokeAutomationToken(id)
                     if (undone.ok) replaceProject(undone.value)
                     else setError(undone.error)
                   })
                 }}
               >
-                Create automation token
+                {t('agents:agentsSection.createAutomationToken')}
               </Button>
             </div>
           )}
@@ -492,7 +497,7 @@ function ProjectAgentTools({
 
       <section className="nexus-settings-subsection" aria-labelledby={`health-${id}`}>
         <h4 id={`health-${id}`}>
-          Health{' '}
+          {t('agents:agentsSection.health')}{' '}
           {report && (
             <Badge tone={HEALTH[report.healthStatus].tone}>
               {HEALTH[report.healthStatus].label}
@@ -503,11 +508,14 @@ function ProjectAgentTools({
           <>
             <p className="nexus-settings-text">{report.summary}</p>
             <p className="nexus-settings-hint">
-              {plural(report.metrics.activeSessions, 'agent')} working,{' '}
-              {report.metrics.reviewSessions} waiting for review,{' '}
-              {plural(report.metrics.pendingTasks, 'run')} queued. Workspaces in use:{' '}
-              {report.metrics.usedWorkspaceSlots} of {report.metrics.maximumWorkspaceSlots}. Updated{' '}
-              {formatDistanceToNow(new Date(report.generatedAt))} ago.
+              {t('agents:agentsSection.workingWaitingReviewQueued', {
+                reviewSessions: report.metrics.reviewSessions,
+                usedWorkspaceSlots: report.metrics.usedWorkspaceSlots,
+                maximumWorkspaceSlots: report.metrics.maximumWorkspaceSlots,
+                distanceToNow: formatDistanceToNow(new Date(report.generatedAt)),
+                agentCount: report.metrics.activeSessions,
+                runCount: report.metrics.pendingTasks
+              })}
             </p>
             {report.alerts.length > 0 && (
               <ul className="nexus-settings-list">
@@ -524,7 +532,7 @@ function ProjectAgentTools({
                 disabled={busy}
                 onClick={() => void run(() => window.nexusAPI.getHarnessReport(id))}
               >
-                Refresh
+                {t('agents:agentsSection.refresh')}
               </Button>
               <Button
                 size="sm"
@@ -532,7 +540,7 @@ function ProjectAgentTools({
                 disabled={busy}
                 onClick={() => void run(() => window.nexusAPI.exportHarnessReport(id, 'markdown'))}
               >
-                Export as Markdown…
+                {t('agents:agentsSection.exportMarkdown')}
               </Button>
               <Button
                 size="sm"
@@ -540,59 +548,61 @@ function ProjectAgentTools({
                 disabled={busy}
                 onClick={() => void run(() => window.nexusAPI.exportHarnessReport(id, 'json'))}
               >
-                Export as JSON…
+                {t('agents:agentsSection.exportJson')}
               </Button>
             </div>
           </>
         ) : (
-          <p className="nexus-settings-hint">The first report appears within a minute.</p>
+          <p className="nexus-settings-hint">
+            {t('agents:agentsSection.firstReportAppearsWithin')}
+          </p>
         )}
       </section>
 
       <section className="nexus-settings-subsection" aria-labelledby={`presence-${id}`}>
-        <h4 id={`presence-${id}`}>Files agents are using</h4>
+        <h4 id={`presence-${id}`}>{t('agents:agentsSection.filesAgentsUsing')}</h4>
         {state && state.filePresence.length > 0 ? (
           <ul className="nexus-settings-list">
             {state.filePresence.map((file) => (
               <li key={file.path} className="nexus-settings-list-row">
                 <code>{file.path}</code>
-                <Badge>{file.type === 'lock' ? 'Locked' : 'In use'}</Badge>
+                <Badge>
+                  {file.type === 'lock'
+                    ? t('agents:agentsSection.locked')
+                    : t('agents:agentsSection.use')}
+                </Badge>
                 <Button
                   size="sm"
                   variant="danger"
                   disabled={busy}
                   onClick={async () => {
                     const ok = await confirm({
-                      title: `Release ${file.path}?`,
-                      body: 'Only do this if an agent has stopped and left the file marked as in use.',
-                      confirmLabel: 'Release file',
+                      title: t('agents:agentsSection.release2', { path: file.path }),
+                      body: t('agents:agentsSection.onlyDoIfAgent'),
+                      confirmLabel: t('agents:agentsSection.releaseFile'),
                       tone: 'danger'
                     })
                     if (ok) void run(() => window.nexusAPI.forceClearHarnessFile(id, file.path))
                   }}
                 >
-                  Release…
+                  {t('agents:agentsSection.release')}
                 </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="nexus-settings-hint">No agent is using a file right now.</p>
+          <p className="nexus-settings-hint">{t('agents:agentsSection.noAgentUsingFile')}</p>
         )}
       </section>
 
       <section className="nexus-settings-subsection" aria-labelledby={`snapshots-${id}`}>
-        <h4 id={`snapshots-${id}`}>Snapshots</h4>
-        <p className="nexus-settings-hint">
-          A snapshot keeps a copy of one file in {BRAND.name}&apos;s data, so you can recover it if
-          an agent changes it badly. Recovering writes a copy to {BRAND.name}&apos;s data, never to
-          your folder.
-        </p>
+        <h4 id={`snapshots-${id}`}>{t('agents:agentsSection.snapshots')}</h4>
+        <p className="nexus-settings-hint">{t('agents:agentsSection.snapshotKeepsCopyOne')}</p>
         <div className="nexus-settings-inline-actions">
           <TextField
-            label="File to snapshot"
+            label={t('agents:agentsSection.fileSnapshot')}
             className="nexus-settings-grow"
-            placeholder="For example src/app.ts"
+            placeholder={t('agents:agentsSection.exampleSrcAppTs')}
             value={snapshotPath}
             onChange={(event) => setSnapshotPath(event.target.value)}
           />
@@ -603,7 +613,7 @@ function ProjectAgentTools({
                 setSnapshotPath('')
             }}
           >
-            Take snapshot
+            {t('agents:agentsSection.takeSnapshot')}
           </Button>
         </div>
         {state && state.snapshots.length > 0 ? (
@@ -622,20 +632,22 @@ function ProjectAgentTools({
                     )
                     if (ok) {
                       toast({
-                        title: `Saved a recovery copy of ${snapshot.relativePath}`,
-                        body: `It's in ${BRAND.name}'s data. Your folder wasn't changed.`,
+                        title: t('agents:agentsSection.savedRecoveryCopy', {
+                          relativePath: snapshot.relativePath
+                        }),
+                        body: t('agents:agentsSection.sDataFolderWasnt'),
                         tone: 'success'
                       })
                     }
                   }}
                 >
-                  Save a recovery copy
+                  {t('agents:agentsSection.saveRecoveryCopy')}
                 </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="nexus-settings-hint">No snapshots yet.</p>
+          <p className="nexus-settings-hint">{t('agents:agentsSection.noSnapshotsYet')}</p>
         )}
       </section>
     </div>
@@ -672,7 +684,11 @@ function TokenControls({
       <Button
         size="sm"
         variant="ghost"
-        aria-label={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+        aria-label={
+          revealed
+            ? t('agents:agentsSection.hide', { lowerCase: label.toLowerCase() })
+            : t('agents:agentsSection.show', { lowerCase: label.toLowerCase() })
+        }
         onClick={async () => {
           if (revealed) return setRevealed(null)
           const result = await window.nexusAPI.revealProjectToken(projectId, kind)
@@ -680,13 +696,15 @@ function TokenControls({
           else setError(result.error)
         }}
       >
-        {revealed ? 'Hide' : 'Show'}
+        {revealed ? t('agents:agentsSection.hide2') : t('agents:agentsSection.show2')}
       </Button>
       <Button
         size="sm"
         disabled={copyDisabled}
         title={copyTitle}
-        aria-label={`Copy ${label.toLowerCase()} connection details`}
+        aria-label={t('agents:agentsSection.copyConnectionDetails', {
+          lowerCase: label.toLowerCase()
+        })}
         onClick={async () => {
           const result = await window.nexusAPI.copyProjectConnection(projectId, kind)
           if (!result.ok) return setError(result.error)
@@ -694,7 +712,7 @@ function TokenControls({
           setTimeout(() => setCopied(false), 2000)
         }}
       >
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? t('agents:agentsSection.copied') : t('agents:agentsSection.copy')}
       </Button>
     </>
   )
