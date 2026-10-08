@@ -397,6 +397,13 @@ const api: NexusAPI = {
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
   pruneDatabase: (olderThanDays) => ipcRenderer.invoke(IPC_CHANNELS.PRUNE_DATABASE, olderThanDays),
 
+  // --- Backups ---
+  listBackups: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_BACKUPS),
+  createBackup: () => ipcRenderer.invoke(IPC_CHANNELS.CREATE_BACKUP),
+  restoreBackup: (backupId) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_BACKUP, backupId),
+  deleteBackup: (backupId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_BACKUP, backupId),
+  openBackupsFolder: () => ipcRenderer.invoke(IPC_CHANNELS.OPEN_BACKUPS_FOLDER),
+
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.CODE_LIST_DIRECTORY, projectId, rootPath, relativePath),

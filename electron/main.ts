@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
@@ -42,6 +42,7 @@ import { isWatchedProject, isWithinRoot } from './paths'
 import { NotificationService } from './services/notification-service'
 import { ProjectRuntimeController } from './services/project-runtime-controller'
 import { registerSystemHandlers } from './ipc/system-handlers'
+import { registerBackupHandlers } from './ipc/backup-handlers'
 import { registerCodeWorkspaceHandlers } from './ipc/code-workspace-handlers'
 import { registerProjectHandlers } from './ipc/project-handlers'
 import { registerHarnessHandlers } from './ipc/harness-handlers'
@@ -50,6 +51,12 @@ import { registerPlanningHandlers } from './ipc/planning-handlers'
 import { registerPlanningWorkflowHandlers } from './ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from './ipc/library-handlers'
 import { LibraryService } from './services/library-service'
+import {
+  DatabaseTooNewError,
+  MigrationBackupError,
+  migrateNexusDatabase
+} from './services/database/migrations'
+import { BackupService, applyPendingRestore, backupsDirectory } from './services/backup-service'
 import * as fs from 'fs'
 
 // ─── Globals ────────────────────────────────────────────────────────────────
@@ -78,6 +85,7 @@ let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
 let projectRemovalService!: ProjectRemovalService
+let backupService!: BackupService
 let projectScaffoldService!: ProjectScaffoldService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
@@ -198,6 +206,9 @@ function startServices(): void {
     console.error('Watcher error:', err)
   })
 
+  // A backup now if the newest is older than the interval, then a check every six hours.
+  backupService.start()
+
   runHousekeeping()
   void recoverInterruptedSessions(config.projects)
   housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
@@ -244,6 +255,7 @@ function runHousekeeping(): void {
 async function stopServices(): Promise<void> {
   if (housekeepingTimer) clearInterval(housekeepingTimer)
   housekeepingTimer = null
+  backupService?.stop()
   // Must run before harnessHttpServer/database shut down -- it still needs
   // both to record each stopped session's final state.
   await openCodeRunnerService?.stopAll()
@@ -336,6 +348,7 @@ function registerHandlers(): void {
   })
 
   registerSystemHandlers({ configStore, database })
+  registerBackupHandlers({ backupService })
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
     sendCommandOutput: (output) => {
@@ -629,13 +642,71 @@ async function handleLibraryRequest(request: Request): Promise<Response> {
   }
 }
 
+/**
+ * Gets the data folder ready before anything opens it, in this order: apply a
+ * restore the user scheduled (nothing may hold `nexus.db` open while it is
+ * replaced), then migrate `nexus.db`. Returns false, after telling the user,
+ * when Nexus must not start: the database is from a newer build, or it could
+ * not be backed up or migrated. A failed restore has already been rolled back,
+ * so it is reported and start-up continues.
+ */
+async function prepareDataFolder(databasePath: string): Promise<boolean> {
+  try {
+    await applyPendingRestore(dataDir, app.getVersion())
+  } catch (error) {
+    dialog.showErrorBox('Restore failed', error instanceof Error ? error.message : String(error))
+  }
+
+  try {
+    const result = await migrateNexusDatabase(databasePath, {
+      backupDir: backupsDirectory(dataDir),
+      appVersion: app.getVersion()
+    })
+    if (result.from !== result.to) {
+      console.log(
+        `Database updated from version ${result.from} to ${result.to}` +
+          (result.backupPath ? `; the previous copy is at ${result.backupPath}` : '')
+      )
+    }
+    return true
+  } catch (error) {
+    if (error instanceof DatabaseTooNewError) {
+      dialog.showErrorBox(
+        `${BRAND.name} cannot open this data`,
+        `This data was written by a newer version of ${BRAND.name}. Install that version or newer.`
+      )
+    } else if (error instanceof MigrationBackupError) {
+      dialog.showErrorBox(
+        `${BRAND.name} could not back up your data`,
+        `Your data needs an update, and ${BRAND.name} backs it up first. That backup failed, so nothing was changed.
+
+${error.message}`
+      )
+    } else {
+      dialog.showErrorBox(
+        `${BRAND.name} could not update your data`,
+        `The update was rolled back, so your data is as it was.
+
+${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+    return false
+  }
+}
+
 app.whenReady().then(async () => {
   dataDir = resolveDataDir(process.env, app.getPath('appData'))
   fs.mkdirSync(dataDir, { recursive: true })
   app.setPath('userData', dataDir)
 
-  configStore = new ConfigStore(join(dataDir, 'config.json'))
   const databasePath = join(dataDir, 'nexus.db')
+  // Before the config or any service opens a file in the data folder.
+  if (!(await prepareDataFolder(databasePath))) {
+    app.exit(1)
+    return
+  }
+
+  configStore = new ConfigStore(join(dataDir, 'config.json'))
   database = new EventDatabase(databasePath)
   planningService = new PlanningService(databasePath, () =>
     configStore.getProjects().map((project) => project.id)
@@ -711,6 +782,20 @@ app.whenReady().then(async () => {
     harnessService,
     (sessionId) => openCodeRunnerService?.isRunning(sessionId) ?? false
   )
+  backupService = new BackupService({
+    dataDir,
+    appVersion: app.getVersion(),
+    getSettings: () => configStore.get().backups,
+    // After the IPC reply has gone back. The new instance starts only once this
+    // one has exited, so nothing still holds nexus.db when the restore runs.
+    relaunch: () => {
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 250)
+    },
+    logError: (message, error) => console.error(message, error)
+  })
   projectScaffoldService = new ProjectScaffoldService(configStore, () => app.getPath('documents'))
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,
