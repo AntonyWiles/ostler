@@ -225,3 +225,33 @@ test('zooms to 200%, keeps the zoom after a restart, and still fits the smallest
   await clickZoom('Reset zoom')
   expect(await zoomPercent()).toBe(100)
 })
+
+/*
+ * ARIA snapshots (P9.2): the roles and names of Home, the Board, the task
+ * drawer and Settings › General, so a change to them shows up in review.
+ * The templates leave out what changes by the day (greetings, dates, counts):
+ * a template matches when the page has at least what it lists, in order.
+ * `npx playwright test a11y --update-snapshots` rewrites them; prune the
+ * day-to-day parts again before committing.
+ */
+test('Home, the Board, the task drawer and Settings › General keep their roles and names', async () => {
+  test.setTimeout(120_000)
+  const page = await start('light')
+  await page.locator('main').first().waitFor()
+  const { projectId, taskId } = await createSampleProject(page)
+
+  await openPath(page, '/home')
+  // The page language comes from the app language (src/shared/app-language.ts).
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB')
+  await expect(page.locator('#main-content')).toMatchAriaSnapshot({ name: 'home.aria.yml' })
+  await openPath(page, `/projects/${projectId}/board`)
+  await expect(page.locator('#main-content')).toMatchAriaSnapshot({ name: 'board.aria.yml' })
+  await openPath(page, `/projects/${projectId}/tasks/${taskId}`)
+  await expect(page.getByRole('dialog').first()).toMatchAriaSnapshot({
+    name: 'task-drawer.aria.yml'
+  })
+  await openPath(page, '/settings/general')
+  await expect(page.locator('#main-content')).toMatchAriaSnapshot({
+    name: 'settings-general.aria.yml'
+  })
+})
