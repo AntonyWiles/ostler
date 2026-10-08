@@ -5,6 +5,8 @@ import { parseIsoDate, todayIsoDate } from '@shared/dates'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
+import { PERF_MARKS } from '@shared/perf-marks'
+import { useRenderedMark } from '../../lib/perf-marks'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
@@ -45,6 +47,12 @@ export function HomeView() {
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   const name = people.me?.name.split(/\s+/)[0]
+  const empty = !loading && projects.length === 0
+  useRenderedMark(
+    PERF_MARKS.homeRendered,
+    empty || (work.value !== null && needs.value !== null),
+    'home'
+  )
 
   return (
     <div className="nexus-home">
@@ -59,7 +67,7 @@ export function HomeView() {
         </p>
       </header>
 
-      {!loading && projects.length === 0 ? (
+      {empty ? (
         <EmptyState
           icon={FolderKanban}
           title="Add a project to begin"

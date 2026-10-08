@@ -880,6 +880,8 @@ export interface AppServices {
   unreadInboxCount: () => number
   stopAllAi: () => Promise<unknown>
   pauseReminders: (until: number | null) => void
+  /** Development only: writes the P9.1 scale dataset (`npm run seed:scale`). */
+  seedScale: (projectsParent: string) => Promise<void>
   remindersPausedUntil: () => number | null
 }
 
@@ -1296,6 +1298,17 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     unreadInboxCount: () => inboxService.unreadCount(),
     stopAllAi,
     pauseReminders: (until) => reminderService.pauseUntil(until),
-    remindersPausedUntil: () => reminderService.pausedUntil()
+    remindersPausedUntil: () => reminderService.pausedUntil(),
+    seedScale: async (projectsParent) => {
+      const { seedScaleDataset } = await import('./dev-seed/seed-scale')
+      await seedScaleDataset({
+        planning: planningService,
+        people: peopleService,
+        library: libraryService,
+        packages: projectPackageService,
+        projectsParent,
+        log: (message) => console.log(`seed:scale: ${message}`)
+      })
+    }
   }
 }

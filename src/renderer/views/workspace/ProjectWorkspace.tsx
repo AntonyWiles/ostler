@@ -23,6 +23,8 @@ import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Button, EmptyState, InlineAlert, Spinner, Tabs, useToast, type MenuEntry } from '../../ui'
 import { FileDown, FileSpreadsheet, FolderKanban, Printer } from '../../ui/icons'
 import type { ViewOutput } from '../../navigation/view-props'
+import { PERF_MARKS } from '@shared/perf-marks'
+import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
 import { AgentPlanWizard } from '../planning/AgentPlanWizard'
 import { AINextTasksModal } from '../planning/AINextTasksModal'
@@ -62,6 +64,16 @@ export function ProjectWorkspace() {
       <Workspace key={project.id} project={project} onRenamed={() => void refreshProjects()} />
     </ProjectFeaturesProvider>
   )
+}
+
+/**
+ * Marks the project view as rendered (P9.1). It sits inside the view's
+ * Suspense boundary, so it commits only once the view's code has loaded,
+ * and waits for the project's tasks.
+ */
+function ViewRenderedMark({ ready, viewKey }: { ready: boolean; viewKey: string }) {
+  useRenderedMark(PERF_MARKS.projectViewRendered, ready, viewKey)
+  return null
 }
 
 function ProjectNotFound() {
@@ -324,6 +336,7 @@ function Workspace({
                 }}
                 reportView={reportView}
               />
+              <ViewRenderedMark ready={ws.loaded} viewKey={`${projectId}/${current.id}`} />
             </Suspense>
           )}
         </ErrorBoundary>

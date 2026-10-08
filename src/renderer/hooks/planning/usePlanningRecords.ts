@@ -74,6 +74,8 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
   /** Chosen label colours; a label without one gets its stable default. */
   const [labelColors, setLabelColors] = useState<Map<string, string>>(() => new Map())
   const [loading, setLoading] = useState(false)
+  /** The project whose records are loaded: `loaded` is true once the first load lands. */
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
   /**
    * Which project the newest load was started for, and whether one is already
@@ -178,6 +180,7 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
         }
         if (commentCountResult?.ok) setCommentCounts(commentCountResult.value)
         loadedProjectId.current = projectId
+        setLoadedFor(projectId)
       } catch (loadError) {
         if (isCurrent()) {
           setError(
@@ -290,6 +293,7 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
     attachmentCounts,
     commentCounts,
     loading,
+    loaded: loadedFor === projectId,
     loadPlanning,
     internal: {
       setGoals,
