@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@tanstack/react-virtual": "^3.14.13",
     "better-sqlite3": "12.11.1",
     "chokidar": "^4.0.0",
     "date-fns": "^4.4.0",
