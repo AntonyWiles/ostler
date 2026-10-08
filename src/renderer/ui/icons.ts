@@ -9,6 +9,8 @@ import './icons.css'
  */
 export {
   ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
   ArrowUpToLine,
   File,
   FileCode,
@@ -54,6 +56,7 @@ export {
   Columns3,
   Copy,
   Ellipsis,
+  ExternalLink,
   Eye,
   FileDiff,
   FileText,
