@@ -3,7 +3,7 @@ import { join } from 'path'
 import * as fs from 'fs'
 import { BRAND } from '@shared/brand'
 import { resolveDataDir } from './app/data-dir'
-import { createWindow, registerRefocusHandler } from './app/window'
+import { createWindow, focusWindow, registerRefocusHandler } from './app/window'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import {
@@ -23,10 +23,26 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(BRAND.appUserModelId)
 }
 
-// Initialize paths and services only after Electron is ready. This avoids
-// touching app-managed paths while the Electron package is still booting.
-let dataDir = ''
+// The data folder is resolved and pinned before anything else, because the
+// single-instance lock below is keyed to it: a scratch instance with its own
+// NEXUS_USER_DATA runs beside the owner's, and a second launch against the same
+// folder bounces off the first. Locking before setPath would key every
+// instance to the default folder.
+const dataDir = resolveDataDir(process.env, app.getPath('appData'))
+fs.mkdirSync(dataDir, { recursive: true })
+app.setPath('userData', dataDir)
+const isPrimaryInstance = app.requestSingleInstanceLock()
+
 let services: AppServices | null = null
+let mainWindow: BrowserWindow | null = null
+
+/**
+ * The argv of a second launch, after the first instance has focused itself.
+ * Nothing uses it yet; deep links (P8.2) will.
+ */
+function onSecondInstance(argv: string[]): void {
+  void argv
+}
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
@@ -84,11 +100,30 @@ ${error instanceof Error ? error.message : String(error)}`
   }
 }
 
-app.whenReady().then(async () => {
-  dataDir = resolveDataDir(process.env, app.getPath('appData'))
-  fs.mkdirSync(dataDir, { recursive: true })
-  app.setPath('userData', dataDir)
+function openMainWindow(): void {
+  mainWindow = createWindow()
+  services?.attachWindow(mainWindow)
+}
 
+if (!isPrimaryInstance) {
+  // Another instance owns this data folder; it focuses itself on 'second-instance'.
+  app.quit()
+} else {
+  app.on('second-instance', (_event, argv) => {
+    if (mainWindow && !mainWindow.isDestroyed()) focusWindow(mainWindow)
+    onSecondInstance(argv)
+  })
+  app.whenReady().then(startApp)
+  app.on('window-all-closed', () => {
+    void (services?.stop() ?? Promise.resolve()).finally(() => {
+      if (process.platform !== 'darwin') {
+        app.quit()
+      }
+    })
+  })
+}
+
+async function startApp(): Promise<void> {
   const databasePath = join(dataDir, 'nexus.db')
   // Before the config or any service opens a file in the data folder.
   if (!(await prepareDataFolder(databasePath))) {
@@ -100,7 +135,7 @@ app.whenReady().then(async () => {
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()
   registerRefocusHandler()
-  services.attachWindow(createWindow())
+  openMainWindow()
   services.start()
 
   if (isSmokeTest) {
@@ -110,15 +145,7 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      services?.attachWindow(createWindow())
+      openMainWindow()
     }
   })
-})
-
-app.on('window-all-closed', () => {
-  void (services?.stop() ?? Promise.resolve()).finally(() => {
-    if (process.platform !== 'darwin') {
-      app.quit()
-    }
-  })
-})
+}

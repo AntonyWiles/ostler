@@ -75,3 +75,10 @@ export function registerRefocusHandler(): void {
     event.sender.focus()
   })
 }
+
+/** Brings a window back to the front, restoring it first if it was minimised. */
+export function focusWindow(win: BrowserWindow): void {
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
