@@ -1,4 +1,5 @@
 import changelogText from '../../../CHANGELOG.md?raw'
+import { changelogVersionNotes } from '@shared/changelog'
 
 /**
  * The user guide and the changelog, bundled into the app (P8.1). The pages
@@ -85,16 +86,9 @@ export function changelogSection(
   changelog: string,
   version: string
 ): { heading: string; body: string } | null {
-  const sections = [
-    ...changelog.matchAll(/^## \[([^\]]+)\][^\n]*\n([\s\S]*?)(?=^## \[|(?![\s\S]))/gm)
-  ]
-  const find = (name: string) =>
-    sections.find((section) => section[1].toLowerCase() === name.toLowerCase())
-  const section = find(version) ?? find('Unreleased')
-  if (!section) return null
-  const body = section[2].replace(/^\[[^\]]+\]:.*$/gm, '').trim()
-  if (!body) return null
-  return { heading: `Version ${version}`, body }
+  const body =
+    changelogVersionNotes(changelog, version) ?? changelogVersionNotes(changelog, 'Unreleased')
+  return body ? { heading: `Version ${version}`, body } : null
 }
 
 export function whatsNew(version: string): { heading: string; body: string } | null {
