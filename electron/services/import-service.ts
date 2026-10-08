@@ -264,7 +264,8 @@ export class ImportService {
     actor: PlanningActor = this.deps.planning.humanActor()
   ): Promise<ImportResult> {
     const kind = request?.kind
-    if (kind === 'package') return this.importPackage(fileId)
+    if (kind === 'package')
+      return this.importPackage(fileId, target?.kind === 'new' ? target.name : undefined)
     const projectId = target?.kind === 'project' ? target.projectId : null
     let plan: ImportPlan
     let name: string
@@ -352,12 +353,13 @@ export class ImportService {
   }
 
   /** A package or an export folder lands as a new project, with its Library files. */
-  private async importPackage(fileId: string): Promise<ImportResult> {
+  private async importPackage(fileId: string, name?: string): Promise<ImportResult> {
     const file = this.held(fileId, 'package')
     const pkg = file.pkg!
     const files = this.libraryFiles(pkg, file.folder ?? null, file.strictFiles === true)
     const batchId = uuidv4()
     const created = await this.deps.packages.createProjectFromPackage(pkg, {
+      name: name?.trim() || undefined,
       importBatch: { id: batchId, source: 'package', fileName: file.fileName }
     })
     const projectId = created.project.id

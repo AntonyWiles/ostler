@@ -260,6 +260,9 @@ describe('Trello import', () => {
     expect(byTitle.get('Send invites')!.status).toBe('ready')
     expect(byTitle.get('Book the venue')!.status).toBe('done')
     expect(byTitle.get('Plan the menu')!.checkedCriteria).toEqual(['Starter'])
+    expect(byTitle.get('Plan the menu')!.assigneeId).toBe(
+      people.list().find((person) => person.name === 'Alex Chen')!.id
+    )
     const names = people.list().map((person) => person.name)
     expect(names).toEqual(expect.arrayContaining(['Alex Chen', 'Sam Lee']))
     const labels = planning.listProjectLabels(project.id)
@@ -462,7 +465,12 @@ describe('project export and import', () => {
     const pkg = packages.exportProjectAsPackage(projectId, { kind: 'export', relativeDates: false })
     const file = imports.readFile(writeFile('party.json', JSON.stringify(pkg)))
     expect(file.kind).toBe('package')
-    const result = await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
+    const result = await imports.runImport(
+      file.fileId,
+      { kind: 'package' },
+      { kind: 'new', name: 'Party again' }
+    )
+    expect(result.projectName).toBe('Party again')
     // The document's file is not beside a bare .json: it is named, not imported.
     expect(result.warnings).toEqual(['Guest list: its file was not beside the package'])
 

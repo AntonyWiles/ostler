@@ -521,7 +521,8 @@ function registerHandlers(): void {
         field: 'planning',
         data: null
       })
-      notifyHomeChanged()
+      // An import may have added people as well as tasks.
+      notifyPeopleChanged()
     }
   })
 
@@ -1136,7 +1137,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
           field: 'planning',
           data: null
         })
-        notifyHomeChanged()
+        notifyPeopleChanged()
       }
     }
   )
