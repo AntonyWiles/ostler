@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { ProjectAiSettings, RendererProject } from '@shared/nexus-api'
+import { ProjectSettingsDialog } from '@renderer/components/ProjectSettingsDialog'
+import { StaticFeaturesProvider } from '@renderer/navigation/features'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { installNexusApi } from '../fixtures/nexus-api'
+
+const project: RendererProject = {
+  id: 'p1',
+  name: 'Garden',
+  path: null,
+  color: '#3b82f6',
+  enabled: true,
+  customIgnorePatterns: [],
+  notes: '',
+  tags: [],
+  addedAt: 0,
+  lastActivity: null,
+  hasAutomationToken: false,
+  aiAccess: true,
+  aiProfile: 'auto'
+}
+
+function renderDialog(ai: boolean) {
+  let settings: ProjectAiSettings = {
+    projectId: 'p1',
+    access: true,
+    profileSetting: 'auto',
+    profile: 'general'
+  }
+  const updateProjectAISettings = vi.fn(
+    async (
+      _id: string,
+      updates: { access?: boolean; profileSetting?: 'auto' | 'software' | 'general' }
+    ) => {
+      settings = { ...settings, ...updates }
+      return { ok: true as const, value: settings }
+    }
+  )
+  installNexusApi({
+    getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
+    getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not needed' }),
+    getProjectAISettings: async () => ({ ok: true, value: settings }),
+    getPlanningLabels: async () => ({ ok: true, value: [] }),
+    updateProjectAISettings
+  })
+  render(
+    <ToastProvider>
+      <ConfirmProvider>
+        <StaticFeaturesProvider value={{ agents: false, ai }}>
+          <ProjectSettingsDialog
+            project={project}
+            onClose={() => undefined}
+            onChanged={() => undefined}
+          />
+        </StaticFeaturesProvider>
+      </ConfirmProvider>
+    </ToastProvider>
+  )
+  return updateProjectAISettings
+}
+
+describe('ProjectSettingsDialog › Nexus AI', () => {
+  it('turns "Nexus AI can read this project" off and chooses the kind of project', async () => {
+    const update = renderDialog(true)
+    const access = await screen.findByRole('switch', { name: 'Nexus AI can read this project' })
+    expect(access).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Auto (general)' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Software' }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { profileSetting: 'software' }))
+    fireEvent.click(access)
+    await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { access: false }))
+  })
+
+  it('shows no AI settings while Nexus AI is not set up', async () => {
+    renderDialog(false)
+    expect(await screen.findByRole('dialog', { name: 'Garden settings' })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Nexus AI can read this project' })).toBeNull()
+  })
+})

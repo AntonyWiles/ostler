@@ -5,7 +5,12 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useNexus } from '../../context/NexusContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
-import { useFeatures, useViewContext } from '../../navigation/features'
+import {
+  canPlanAndSplit,
+  ProjectFeaturesProvider,
+  useFeatures,
+  useViewContext
+} from '../../navigation/features'
 import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
@@ -50,7 +55,11 @@ export function ProjectWorkspace() {
   }
   // Keyed by project: switching projects starts a fresh workspace, as the
   // old Planning page did when its drop-down changed.
-  return <Workspace key={project.id} project={project} onRenamed={() => void refreshProjects()} />
+  return (
+    <ProjectFeaturesProvider project={project}>
+      <Workspace key={project.id} project={project} onRenamed={() => void refreshProjects()} />
+    </ProjectFeaturesProvider>
+  )
 }
 
 function ProjectNotFound() {
@@ -153,15 +162,19 @@ function Workspace({
   }, [taskId, ws.workItems])
 
   // ?agentPlan=<goalId>&sources=<ids> is how the Library's "Plan work from
-  // these" hands its selection to the plan wizard. Opened once: the
-  // parameters leave the path as it opens.
+  // these" hands its selection on: to the plan wizard in a software project
+  // with agents on, otherwise to "Break down with AI", which writes tasks for
+  // people. Opened once: the parameters leave the path as it opens.
   const requestedPlanGoalId = searchParams.get('agentPlan')
   const requestedSources = searchParams.get('sources')
+  const planAndSplit = canPlanAndSplit(features)
   useEffect(() => {
-    if (!requestedPlanGoalId) return
+    if (!requestedPlanGoalId || !features.loaded || features.aiProfile === undefined) return
     const goal = ws.goals.find((candidate) => candidate.id === requestedPlanGoalId)
     if (!goal) return
-    ws.openAgentPlanWizard(goal, (requestedSources ?? '').split(',').filter(Boolean))
+    const sources = (requestedSources ?? '').split(',').filter(Boolean)
+    if (planAndSplit) ws.openAgentPlanWizard(goal, sources)
+    else void ws.breakDownGoal(goal, sources)
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -171,7 +184,7 @@ function Workspace({
       },
       { replace: true }
     )
-  }, [requestedPlanGoalId, requestedSources, ws.goals])
+  }, [requestedPlanGoalId, requestedSources, ws.goals, planAndSplit, features.aiProfile])
 
   // ?newTask=1 is how the command palette starts a task in this project.
   const requestedNewTask = searchParams.get('newTask')
@@ -295,7 +308,7 @@ function Workspace({
       <CreateRecordModal ws={ws} selectedProject={project} />
       <AiBreakdownDialog ws={ws} />
       <AiDecisionDialog ws={ws} />
-      <AgentPlanWizard ws={ws} />
+      {planAndSplit && <AgentPlanWizard ws={ws} />}
       <WorkItemDrawer ws={ws} />
       {nextTasks.nextTasksDraft && (
         <AINextTasksModal

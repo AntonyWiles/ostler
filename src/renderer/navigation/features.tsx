@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { RendererConfig, RendererProject } from '@shared/nexus-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
+import { projectAiAccess } from '@shared/ai-profile'
 import type { ViewContext } from './registry'
 
 /**
@@ -12,8 +13,20 @@ import type { ViewContext } from './registry'
 export interface Features {
   /** "Use AI agents": `config.harness.enabled` (D10), not a second flag. */
   agents: boolean
-  /** A model plus a key, or a keyless local provider (`isAiConfigured`). */
+  /**
+   * A model plus a key, or a keyless local provider (`isAiConfigured`). Inside
+   * a project (`ProjectFeaturesProvider`) also false while "Nexus AI can read
+   * this project" is off, so every AI control there hides by the one switch.
+   */
   ai: boolean
+  /** Inside a project: AI is set up, but this project is kept out of it. */
+  aiKeptOut?: boolean
+  /**
+   * Inside a project: whether its AI plans for coding agents ('software') or
+   * people ('general'), `projectAiProfile` as main works it out. Unknown
+   * (undefined) until read.
+   */
+  aiProfile?: 'software' | 'general'
   /** False until the config has been read: nothing is hidden for good before then. */
   loaded: boolean
 }
@@ -62,6 +75,48 @@ export function StaticFeaturesProvider({
       {children}
     </FeaturesContext.Provider>
   )
+}
+
+/**
+ * The switches inside one project: AI goes off while the project is kept out
+ * of it, and the project's AI profile is known. Wraps a project's workspace.
+ */
+export function ProjectFeaturesProvider({
+  project,
+  children
+}: {
+  project: Pick<RendererProject, 'id' | 'path' | 'aiAccess' | 'aiProfile'>
+  children: ReactNode
+}) {
+  const features = useFeatures()
+  const [aiProfile, setAiProfile] = useState<'software' | 'general' | undefined>(undefined)
+  const access = projectAiAccess(project)
+
+  useEffect(() => {
+    let cancelled = false
+    void window.nexusAPI.getProjectAISettings(project.id).then((result) => {
+      if (!cancelled && result.ok) setAiProfile(result.value.profile)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [project.id, project.path, project.aiProfile])
+
+  const value = useMemo<Features>(
+    () => ({
+      ...features,
+      ai: features.ai && access,
+      aiKeptOut: features.ai && !access,
+      aiProfile
+    }),
+    [features, access, aiProfile]
+  )
+  return <FeaturesContext.Provider value={value}>{children}</FeaturesContext.Provider>
+}
+
+/** "Plan and split" writes tasks for coding agents: software projects with agents on (P7.1). */
+export function canPlanAndSplit(features: Features): boolean {
+  return features.ai && features.agents && features.aiProfile === 'software'
 }
 
 /** The app's feature switches. */

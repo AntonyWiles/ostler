@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { GitProjectState } from '@shared/nexus-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath, settingsPath } from '../../navigation/paths'
+import { useFeatures } from '../../navigation/features'
 import { OverviewStats } from '../planning/OverviewStats'
 import { OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
@@ -49,6 +50,8 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
     }
   }
   const gitState = useGitState(project.id, features.hasFolder)
+  // Set up, but this project is kept out of AI: no "Set up AI" tip either.
+  const { aiKeptOut } = useFeatures()
 
   return (
     <div className="overview">
@@ -64,7 +67,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
             : 'Link its folder to browse files and Git activity here.'}
         </InlineAlert>
       )}
-      {!features.ai && !aiTipDismissed && (
+      {!features.ai && !aiKeptOut && !aiTipDismissed && (
         <InlineAlert
           tone="info"
           title={`${BRAND.aiName} can help plan`}
@@ -94,13 +97,15 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
         <div className="overview__column">
           <ProjectBriefCard projectId={project.id} />
           {features.ai && <AiSummarySection ws={ws} />}
-          <Section title="Notes chat">
-            <ProjectNotesChat
-              projectId={project.id}
-              projectName={project.name}
-              onStatusSaved={() => void refreshProjects()}
-            />
-          </Section>
+          {features.ai && (
+            <Section title="Notes chat">
+              <ProjectNotesChat
+                projectId={project.id}
+                projectName={project.name}
+                onStatusSaved={() => void refreshProjects()}
+              />
+            </Section>
+          )}
         </div>
       </div>
 

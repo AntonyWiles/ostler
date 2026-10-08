@@ -417,3 +417,39 @@
 .settings-time-field {
   max-width: 12rem;
 }
+
+.nexus-settings-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-100) var(--space-400);
+}
+
+.nexus-settings-facts > div {
+  display: contents;
+}
+
+.nexus-settings-facts dt {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.nexus-settings-facts dd {
+  min-width: 0;
+  font-size: var(--text-body);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.nexus-settings-facts code {
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+}
+
+.nexus-settings-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  padding-left: var(--space-400);
+  list-style: disc;
+}

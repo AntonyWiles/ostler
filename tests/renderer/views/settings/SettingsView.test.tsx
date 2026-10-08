@@ -6,11 +6,7 @@ import type { RendererConfig, RendererConfigUpdate, Result } from '@shared/nexus
 import { SettingsView } from '@renderer/views/SettingsView'
 import { FeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import {
-  CUSTOM_MODEL_VALUE,
-  getModelOptions,
-  normalizeModelForPreset
-} from '@renderer/views/settings/model-options'
+import { getModelOptions } from '@renderer/views/settings/model-options'
 import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
 
 vi.mock('@renderer/context/NexusContext', () => ({
@@ -49,6 +45,19 @@ function install(overrides: Parameters<typeof installNexusApi>[0] = {}) {
       }
     }),
     listBackups: async () => ({ ok: true, value: [] }),
+    getAIPrivacy: async () => ({
+      ok: true,
+      value: {
+        canSend: [{ id: 'tasks', label: "The project's tasks", detail: 'Titles.' }],
+        neverSent: ['Library items set to Human only.'],
+        destination: {
+          configured: config.ai.hasApiKey,
+          providerName: 'OpenAI',
+          url: 'https://api.openai.com/v1',
+          local: false
+        }
+      }
+    }),
     ...overrides
   })
 }
@@ -129,27 +138,26 @@ describe('SettingsView', () => {
     )
   })
 
-  it('AI shows one Set up AI action until a provider is set up, then saves the provider', async () => {
+  it('AI shows one Set up AI action until a provider is set up', async () => {
     renderSettings('ai')
     await heading('AI')
-    expect(screen.queryByRole('combobox', { name: 'Provider' })).not.toBeInTheDocument()
+    expect(screen.getByText("Nexus AI isn't set up")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Set up AI' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
-      target: { value: 'anthropic' }
-    })
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        ai: expect.objectContaining({ provider: 'anthropic' })
-      })
-    )
+    expect(await screen.findByRole('dialog', { name: 'Set up Nexus AI' })).toBeInTheDocument()
   })
 
-  it('AI shows the provider status at the top once it is set up', async () => {
+  it('AI shows the provider, model and Change… once it is set up, and what is sent', async () => {
     config = merge(config, { ai: {} })
     config.ai = { ...config.ai, hasApiKey: true, apiKeyHint: '1234', model: 'gpt-4o' }
     renderSettings('ai')
     expect(await screen.findByText('Nexus AI is set up')).toBeInTheDocument()
-    expect(screen.getByText('Using gpt-4o from OpenAI.')).toBeInTheDocument()
+    expect(screen.getByText('OpenAI')).toBeInTheDocument()
+    expect(screen.getByText('gpt-4o')).toBeInTheDocument()
+    expect(screen.getByText('Saved, ending 1234')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change…' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'What Nexus AI sends' })).toBeInTheDocument()
+    expect(screen.getByText(/over the internet/)).toBeInTheDocument()
+    expect(screen.getByText('Library items set to Human only.')).toBeInTheDocument()
   })
 
   it('Agents shows only the switch and its explanation while agents are off', async () => {
@@ -209,13 +217,10 @@ describe('SettingsView', () => {
 })
 
 describe('settings model options', () => {
-  it('normalizes OpenCode model prefixes and matches preset URLs with endpoint suffixes', () => {
+  it('matches preset URLs with endpoint suffixes', () => {
     const baseUrl = 'https://opencode.ai/zen/go/v1/chat/completions/'
-
-    expect(normalizeModelForPreset('opencode-go/gpt-5.6-luna', baseUrl)).toBe('gpt-5.6-luna')
     expect(getModelOptions('custom', baseUrl).some(({ value }) => value === 'gpt-5.6-luna')).toBe(
       true
     )
-    expect(CUSTOM_MODEL_VALUE).toBe('__custom_model__')
   })
 })

@@ -287,6 +287,7 @@ export const IPC_CHANNELS = {
   RESUME_AI: 'nexus:resume-ai',
   GET_AI_HALT_STATE: 'nexus:get-ai-halt-state',
   FIND_LOCAL_AI: 'nexus:find-local-ai',
+  OPEN_AI_PROVIDER_PAGE: 'nexus:open-ai-provider-page',
   GET_AI_PRIVACY: 'nexus:get-ai-privacy',
   GET_PROJECT_AI_SETTINGS: 'nexus:get-project-ai-settings',
   UPDATE_PROJECT_AI_SETTINGS: 'nexus:update-project-ai-settings',
@@ -804,6 +805,8 @@ export interface NexusAPI {
    * address which models it has. Only on this call; nothing scans by itself.
    */
   findLocalAI(presetId: string): Promise<Result<LocalAiDetection>>
+  /** Opens a provider's official download or key page (its preset's https link) in the browser. */
+  openAIProviderPage(presetId: string): Promise<Result<void>>
   /** Settings › AI "What Nexus AI sends". */
   getAIPrivacy(): Promise<Result<AIPrivacyStatement>>
   /** "Nexus AI can read this project" and its profile (Auto, Software, General). */

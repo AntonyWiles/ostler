@@ -20,6 +20,8 @@ import type { ProjectAiSettingsService } from '../services/project-ai-settings'
 import { assertProjectAiAccess, normalizeConnectionDraft } from '../services/ai-access'
 import { findLocalAiProvider } from '../services/ai-local-detect'
 import { buildAiPrivacyStatement } from '../services/ai-privacy'
+import { aiPreset } from '@shared/ai-presets'
+import { openExternalUrl } from '../app/security'
 export interface AiHandlerDependencies {
   dataDir: string
   configStore: ConfigStore
@@ -155,6 +157,13 @@ export function registerAiHandlers({
   handleIpc(IPC_CHANNELS.FIND_LOCAL_AI, async (_event, presetId: unknown) => {
     if (typeof presetId !== 'string') throw new Error('Choose a local provider')
     return findLocalAiProvider(presetId)
+  })
+  // The link comes from the preset, never from the renderer, and is https only.
+  handleIpc(IPC_CHANNELS.OPEN_AI_PROVIDER_PAGE, async (_event, presetId: unknown) => {
+    const preset = typeof presetId === 'string' ? aiPreset(presetId) : null
+    if (!preset?.docsUrl.startsWith('https://')) throw new Error('That provider has no page')
+    await openExternalUrl(preset.docsUrl)
+    return undefined
   })
   handleIpc(IPC_CHANNELS.GET_AI_PRIVACY, async () => buildAiPrivacyStatement(configStore.get()))
   handleIpc(IPC_CHANNELS.GET_PROJECT_AI_SETTINGS, async (_event, projectId: string) => {

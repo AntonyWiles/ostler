@@ -1,247 +1,201 @@
-import { useState } from 'react'
-import type { AIProvider, RendererConfig } from '@shared/nexus-api'
+import { useEffect, useState } from 'react'
+import type { AIPrivacyStatement, RendererConfig } from '@shared/nexus-api'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
+import { presetForSettings } from '@shared/ai-presets'
 import { BRAND } from '@shared/brand'
 import { useFeatures } from '../../../navigation/features'
-import {
-  Button,
-  InlineAlert,
-  Select,
-  Switch,
-  TextArea,
-  TextField,
-  type SelectOption
-} from '../../../ui'
+import { Button, InlineAlert, Select, Switch, TextArea } from '../../../ui'
 import { Sparkles } from '../../../ui/icons'
-import { AiKeyField } from '../AiKeyField'
-import {
-  CUSTOM_MODEL_VALUE,
-  getModelOptions,
-  normalizeModelForPreset,
-  readRefreshedModelOptions,
-  writeRefreshedModelOptions
-} from '../model-options'
+import { AiSetupDialog } from '../AiSetupDialog'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 
-const PROVIDERS: SelectOption[] = [
-  { value: 'openai', label: 'OpenAI' },
-  { value: 'anthropic', label: 'Anthropic' },
-  { value: 'google', label: 'Google' },
-  { value: 'custom', label: 'Custom or local (OpenAI-compatible)' }
-]
-
-const PROVIDER_DEFAULTS: Record<AIProvider, { baseUrl: string; model: string }> = {
-  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o' },
-  anthropic: { baseUrl: 'https://api.anthropic.com/v1', model: 'claude-3-5-sonnet-20240620' },
-  google: { baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-1.5-pro' },
-  custom: { baseUrl: '', model: '' }
-}
-
-const PROVIDER_NAMES: Record<AIProvider, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  google: 'Google',
-  custom: 'a custom provider'
-}
-
-/** Settings › AI: the provider status first, then the setup and options. */
+/** Settings › AI: the provider status first, then what is sent, then the options. */
 export function AiSection() {
-  const { config } = useSettings()
+  const { config, saveConfig, setConfig } = useSettings()
   const features = useFeatures()
-  // Until P7.1's guided setup, "Set up AI" opens the provider form here.
   const [settingUp, setSettingUp] = useState(false)
 
-  if (!features.ai && !settingUp) {
+  const dialog = settingUp && (
+    <AiSetupDialog
+      config={config}
+      onClose={() => setSettingUp(false)}
+      saveConfig={saveConfig}
+      onKeyCleared={setConfig}
+    />
+  )
+
+  if (!features.ai) {
     return (
-      <SettingsGroup title={`${BRAND.aiName} isn't set up`}>
-        <p className="nexus-settings-text">
-          {BRAND.aiName} can suggest tasks, break goals down, draft decisions and summarise your
-          projects. It's optional: everything else works without it. You need an account with an AI
-          provider, or a model running on this computer.
-        </p>
-        <div>
-          <Button variant="primary" icon={Sparkles} onClick={() => setSettingUp(true)}>
-            Set up AI
-          </Button>
-        </div>
-      </SettingsGroup>
+      <>
+        <SettingsGroup title={`${BRAND.aiName} isn't set up`}>
+          <p className="nexus-settings-text">
+            {BRAND.aiName} can suggest tasks, break goals down, draft decisions and summarise your
+            projects. It's optional: everything else works without it. Use a free model that runs on
+            this PC, such as Ollama or LM Studio, or an account with an AI provider.
+          </p>
+          <div>
+            <Button variant="primary" icon={Sparkles} onClick={() => setSettingUp(true)}>
+              Set up AI
+            </Button>
+          </div>
+        </SettingsGroup>
+        <PrivacyGroup config={config} />
+        {dialog}
+      </>
     )
   }
 
   return (
     <>
-      {features.ai ? (
-        <InlineAlert tone="success" title={`${BRAND.aiName} is set up`}>
-          Using {config.ai.model} from {PROVIDER_NAMES[config.ai.provider]}.
-        </InlineAlert>
-      ) : (
-        <InlineAlert tone="info" title={`Finish setting up ${BRAND.aiName}`}>
-          Choose a provider, add your key and pick a model.
-        </InlineAlert>
-      )}
-      <ProviderGroup config={config} />
+      <ConnectionGroup config={config} onChange={() => setSettingUp(true)} />
+      <PrivacyGroup config={config} />
       <OptionsGroup config={config} />
+      {dialog}
     </>
   )
 }
 
-function ProviderGroup({ config }: { config: RendererConfig }) {
-  const { saveConfig, setConfig, setError } = useSettings()
-  const [refreshing, setRefreshing] = useState(false)
-  const [refreshStatus, setRefreshStatus] = useState<{ text: string; isError: boolean } | null>(
-    null
-  )
-  const [testResult, setTestResult] = useState<{ text: string; isError: boolean } | null>(null)
+/** The current provider, model and key, with "Change…" and a test. */
+function ConnectionGroup({ config, onChange }: { config: RendererConfig; onChange: () => void }) {
+  const { setConfig, setError } = useSettings()
   const [testing, setTesting] = useState(false)
-  // Bumped after the stored list changes so the picker re-reads it.
-  const [, setListVersion] = useState(0)
-
-  const { provider, baseUrl } = config.ai
-  const refreshed = readRefreshedModelOptions(provider, baseUrl)
-  const modelOptions = refreshed ?? getModelOptions(provider, baseUrl)
-  const normalizedModel = normalizeModelForPreset(config.ai.model, baseUrl)
-  const hasPreset = modelOptions.some((option) => option.value === normalizedModel)
-  const selectedModel = hasPreset ? normalizedModel : CUSTOM_MODEL_VALUE
-
-  const refreshModels = async () => {
-    setRefreshing(true)
-    setRefreshStatus(null)
-    const result = await window.nexusAPI.listAIModels()
-    setRefreshing(false)
-    if (!result.ok) return setRefreshStatus({ text: result.error, isError: true })
-    writeRefreshedModelOptions(
-      provider,
-      baseUrl,
-      result.value.map((model) => ({ value: model.id, label: model.label }))
-    )
-    setListVersion((version) => version + 1)
-    setRefreshStatus({ text: `Found ${result.value.length} models.`, isError: false })
-  }
+  const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
+  const preset = presetForSettings(config.ai)
+  const address = config.ai.baseUrl || preset.defaultBaseUrl
 
   const testConnection = async () => {
     setTesting(true)
-    setTestResult(null)
+    setTest(null)
     const result = await window.nexusAPI.testAIConnection()
     setTesting(false)
-    setTestResult(
+    setTest(
       result.ok
         ? {
-            text: `Connected. ${result.value.model} answered in ${result.value.responseMs} ms.`,
-            isError: false
+            ok: true,
+            text: `Connected. ${result.value.model} answered in ${result.value.responseMs} ms.`
           }
-        : { text: result.error, isError: true }
+        : { ok: false, text: result.error }
     )
   }
 
+  const removeKey = async () => {
+    setError(null)
+    const result = await window.nexusAPI.clearAiApiKey()
+    if (result.ok) setConfig(result.value)
+    else setError(result.error)
+  }
+
   return (
-    <SettingsGroup title="Provider">
-      <Select
-        label="Provider"
-        options={PROVIDERS}
-        value={provider}
-        onChange={(event) => {
-          const next = event.target.value as AIProvider
-          void saveConfig({ ai: { provider: next, ...PROVIDER_DEFAULTS[next] } })
-        }}
-      />
-      <div className="nexus-settings-row">
-        <span className="nexus-settings-label" id="ai-key-label">
-          API key
-        </span>
-        <AiKeyField
-          ai={config.ai}
-          saveConfig={saveConfig}
-          onCleared={setConfig}
-          setError={setError}
-        />
-        <p className="nexus-settings-hint">
-          Stored encrypted for your Windows user. A local model may not need one.
-        </p>
-      </div>
-      {provider === 'custom' && (
-        <TextField
-          label="Address"
-          value={config.ai.baseUrl}
-          placeholder="For example http://localhost:11434/v1"
-          hint="The OpenAI-compatible address of your provider or local model."
-          onChange={(event) => void saveConfig({ ai: { baseUrl: event.target.value } })}
-        />
-      )}
-      <div className="nexus-settings-row">
-        <Select
-          label="Model"
-          id="ai-model-select"
-          value={selectedModel}
-          hint="Choose one from the list, or enter another model's ID."
-          onChange={(event) => {
-            const model = event.target.value
-            if (model === CUSTOM_MODEL_VALUE) {
-              if (hasPreset) void saveConfig({ ai: { model: '' } })
-              return
-            }
-            void saveConfig({ ai: { model } })
-          }}
-        >
-          {modelOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-          <option value={CUSTOM_MODEL_VALUE}>Another model…</option>
-        </Select>
-        <div className="nexus-settings-inline-actions">
-          <Button
-            size="sm"
-            loading={refreshing}
-            onClick={() => void refreshModels()}
-            title="Ask the provider which models your key can use"
-          >
-            Refresh list
-          </Button>
-          {refreshed && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                writeRefreshedModelOptions(provider, baseUrl, null)
-                setListVersion((version) => version + 1)
-                setRefreshStatus(null)
-              }}
-            >
-              Use the built-in list
-            </Button>
-          )}
+    <SettingsGroup
+      title={`${BRAND.aiName} is set up`}
+      actions={
+        <Button size="sm" onClick={onChange}>
+          Change…
+        </Button>
+      }
+    >
+      <dl className="nexus-settings-facts">
+        <div>
+          <dt>Provider</dt>
+          <dd>
+            {preset.label}
+            {preset.kind === 'local' ? ', on this PC' : ''}
+          </dd>
         </div>
-        {refreshStatus && (
-          <p
-            className={refreshStatus.isError ? 'nexus-settings-error' : 'nexus-settings-hint'}
-            role={refreshStatus.isError ? 'alert' : 'status'}
-          >
-            {refreshStatus.text}
-          </p>
-        )}
-      </div>
-      {selectedModel === CUSTOM_MODEL_VALUE && (
-        <TextField
-          label="Model ID"
-          value={config.ai.model}
-          placeholder="For example my-provider-model"
-          onChange={(event) => void saveConfig({ ai: { model: event.target.value } })}
-        />
-      )}
+        <div>
+          <dt>Model</dt>
+          <dd>{config.ai.model}</dd>
+        </div>
+        <div>
+          <dt>Address</dt>
+          <dd>
+            <code>{address}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Key</dt>
+          <dd>
+            {config.ai.hasApiKey
+              ? `Saved, ending ${config.ai.apiKeyHint || '••••'}`
+              : 'None needed'}
+          </dd>
+        </div>
+      </dl>
       <div className="nexus-settings-inline-actions">
         <Button loading={testing} onClick={() => void testConnection()}>
           Test connection
         </Button>
-        {testResult && (
-          <span
-            className={testResult.isError ? 'nexus-settings-error' : 'nexus-settings-hint'}
-            role={testResult.isError ? 'alert' : 'status'}
-          >
-            {testResult.text}
-          </span>
+        {config.ai.hasApiKey && (
+          <Button variant="ghost" onClick={() => void removeKey()}>
+            Remove key
+          </Button>
         )}
       </div>
+      {test && (
+        <InlineAlert tone={test.ok ? 'success' : 'danger'} onDismiss={() => setTest(null)}>
+          {test.text}
+        </InlineAlert>
+      )}
+    </SettingsGroup>
+  )
+}
+
+/** "What Nexus AI sends": main's statement (`ai-privacy.ts`), as it stands for these settings. */
+function PrivacyGroup({ config }: { config: RendererConfig }) {
+  const [statement, setStatement] = useState<AIPrivacyStatement | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void window.nexusAPI.getAIPrivacy().then((result) => {
+      if (!cancelled && result.ok) setStatement(result.value)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [config.ai.provider, config.ai.baseUrl, config.ai.model, config.ai.hasApiKey])
+
+  if (!statement) return null
+  const { destination } = statement
+  return (
+    <SettingsGroup
+      title={`What ${BRAND.aiName} sends`}
+      description={`${BRAND.aiName} sends something only when you ask it to, and only about the project you ask about.`}
+    >
+      <div className="nexus-settings-row">
+        <h4 className="nexus-settings-label">Where it goes</h4>
+        <p className="nexus-settings-text">
+          {!destination.configured
+            ? `Nowhere yet: ${BRAND.aiName} isn't set up.`
+            : destination.local
+              ? `To ${destination.providerName} at ${destination.url}, on this PC. Everything stays on this computer.`
+              : `To ${destination.providerName} at ${destination.url}, over the internet. The provider's own terms cover what it keeps.`}
+        </p>
+      </div>
+      <div className="nexus-settings-row">
+        <h4 className="nexus-settings-label">What can be sent</h4>
+        <ul className="nexus-settings-bullets">
+          {statement.canSend.map((entry) => (
+            <li key={entry.id}>
+              <span className="nexus-settings-text">{entry.label}.</span>{' '}
+              <span className="nexus-settings-hint">{entry.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="nexus-settings-row">
+        <h4 className="nexus-settings-label">What is never sent</h4>
+        <ul className="nexus-settings-bullets">
+          {statement.neverSent.map((line) => (
+            <li key={line} className="nexus-settings-text">
+              {line}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="nexus-settings-hint">
+        To keep one project out of {BRAND.aiName} entirely, open its settings and turn off "
+        {BRAND.aiName} can read this project".
+      </p>
     </SettingsGroup>
   )
 }

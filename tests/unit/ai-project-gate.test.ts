@@ -21,7 +21,9 @@ vi.mock('electron', () => ({
     handle: (channel: string, handler: (...args: unknown[]) => Promise<unknown>) =>
       handlers.set(channel, handler)
   },
-  BrowserWindow: { getAllWindows: () => [] }
+  BrowserWindow: { getAllWindows: () => [] },
+  shell: { openExternal: async () => undefined },
+  session: {}
 }))
 
 vi.mock('../../electron/services/ai-provider', async (importActual) => ({
@@ -73,6 +75,7 @@ const NOT_GATED: Partial<Record<ChannelKey, string>> = {
   LIST_AI_MODELS: 'lists models; reads no project',
   FIND_LOCAL_AI: 'asks a local address which models it has; reads no project',
   GET_AI_PRIVACY: 'describes what is sent; no model call',
+  OPEN_AI_PROVIDER_PAGE: "opens a provider's web page",
   GET_PROJECT_AI_SETTINGS: 'reads the setting itself',
   UPDATE_PROJECT_AI_SETTINGS: 'changes the setting itself',
   EMERGENCY_STOP_AI: 'stops requests',
