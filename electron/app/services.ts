@@ -40,6 +40,7 @@ import { NotificationService } from '../services/notification-service'
 import { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { registerSystemHandlers } from '../ipc/system-handlers'
 import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
+import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
 import { registerCodeWorkspaceHandlers } from '../ipc/code-workspace-handlers'
 import { registerProjectHandlers } from '../ipc/project-handlers'
@@ -272,6 +273,7 @@ function registerHandlers(): void {
 
   registerSystemHandlers({ configStore, database })
   registerAgentPromptHandlers({ configStore, harnessService, getProject })
+  registerDiagnosticsHandlers({ configStore })
   registerBackupHandlers({ backupService })
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,

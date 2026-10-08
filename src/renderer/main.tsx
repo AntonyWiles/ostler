@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './styles/global.css'
+import { forwardRendererErrors } from './lib/report-renderer-errors'
+
+forwardRendererErrors()
 
 // Every native dialog hands focus back afterwards (see refocusWindow); without
 // this, inputs stop responding after any confirm() until the user alt-tabs.

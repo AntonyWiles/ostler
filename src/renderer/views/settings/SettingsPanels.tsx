@@ -1,3 +1,4 @@
+import { CopyDiagnosticsButton } from '../../components/CopyDiagnosticsButton'
 import type { DatabaseStats, RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
@@ -332,6 +333,14 @@ export function AboutSettingsPanel() {
             <li>Vite 6 + electron-vite 3</li>
             <li>Data Path: configured by the deployment environment</li>
           </ul>
+        </div>
+        <div className="nexus-settings-diagnostics">
+          <h4>Diagnostics</h4>
+          <p className="nexus-settings-help-text">
+            Copies versions, counts and the end of the log for a bug report. Your name, keys and
+            tokens are removed, and project names are never included. Nothing is sent anywhere.
+          </p>
+          <CopyDiagnosticsButton />
         </div>
       </div>
     </div>
