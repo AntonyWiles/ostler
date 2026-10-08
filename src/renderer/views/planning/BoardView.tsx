@@ -297,9 +297,9 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           {insertAt !== null && insertAt >= items.length && (
             <div className="board-column__drop-line" aria-hidden="true" />
           )}
-          {!ws.loading && items.length === 0 && insertAt === null && (
-            <p className="board-column__empty">No tasks</p>
-          )}
+          {/* Kept while a card is dragged over: removing the node under the
+              pointer mid-drag makes Chromium drop the drop. */}
+          {!ws.loading && items.length === 0 && <p className="board-column__empty">No tasks</p>}
         </div>
       </section>
     )
@@ -327,11 +327,6 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           aria-label="Planning swimlanes"
           aria-busy={ws.loading}
         >
-          <div className="board__lane-columns" aria-hidden="true">
-            {COLUMNS.map((column) => (
-              <StatusBadge key={column.status} status={column.status} />
-            ))}
-          </div>
           {lanes.map((lane) => {
             const collapsed = ws.collapsedLaneIds.includes(lane.id)
             return (

@@ -78,10 +78,27 @@
   min-height: calc(var(--text-body) * 1.5);
 }
 
+/* Over the title's end rather than beside it, so the title has the card's
+   whole width at rest. */
 .task-card__actions {
+  position: absolute;
+  top: var(--space-200);
+  right: var(--space-200);
   display: flex;
   gap: var(--space-050);
-  margin: calc(-1 * var(--space-100)) calc(-1 * var(--space-100)) 0 0;
+  background: var(--color-surface);
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 var(--space-200) var(--space-100) var(--color-surface);
+}
+
+.task-card.is-selected .task-card__actions {
+  background: var(--color-surface-selected);
+  box-shadow: 0 0 var(--space-200) var(--space-100) var(--color-surface-selected);
+}
+
+[data-density='compact'] .task-card__actions {
+  top: var(--space-100);
+  right: var(--space-100);
 }
 
 .task-card:hover .task-card__select,

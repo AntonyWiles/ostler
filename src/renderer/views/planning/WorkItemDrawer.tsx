@@ -53,7 +53,7 @@ const formatDate = (at: number) =>
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const item = ws.selectedWorkItem
   const confirm = useConfirm()
-  const titleRef = useRef<HTMLInputElement | null>(null)
+  const titleRef = useRef<HTMLTextAreaElement | null>(null)
 
   /** Leaves the drawer, asking first when that would lose edits; then runs `then`. */
   const requestLeave = async (then?: () => void) => {
@@ -82,14 +82,23 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
       className="task-drawer"
       headerStart={item ? <StatusSelect ws={ws} item={item} /> : null}
       title={
-        <input
+        // A one-line textarea that grows, so a long title wraps instead of
+        // scrolling out of sight. Enter saves, as in any field of the form.
+        <textarea
           ref={titleRef}
           className="task-drawer__title-input"
           aria-label="Title"
           form="task-drawer-form"
+          rows={1}
           required
           value={ws.editTitle}
-          onChange={(event) => ws.setEditTitle(event.target.value)}
+          onChange={(event) => ws.setEditTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            const form = document.getElementById('task-drawer-form')
+            if (form instanceof HTMLFormElement) form.requestSubmit()
+          }}
         />
       }
       actions={item ? <TaskMoreMenu ws={ws} item={item} /> : null}
