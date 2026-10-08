@@ -143,7 +143,9 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
           : `Delete ${plural(targets.length, 'task')} forever?`,
       body: `${targets.length === 1 ? 'It is' : 'They are'} removed from the recycle bin and can't be restored.`,
       confirmLabel:
-        targets.length === 1 ? 'Delete forever' : `Delete ${plural(targets.length, 'task')} forever`,
+        targets.length === 1
+          ? 'Delete forever'
+          : `Delete ${plural(targets.length, 'task')} forever`,
       cancelLabel: 'Keep',
       tone: 'danger'
     })
@@ -249,7 +251,11 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
           }
         />
       ) : (
-        <div className="archive-table" role="table" aria-label={isBin ? 'Deleted tasks' : 'Archived tasks'}>
+        <div
+          className="archive-table"
+          role="table"
+          aria-label={isBin ? 'Deleted tasks' : 'Archived tasks'}
+        >
           <div className="archive-table__row archive-table__row--head" role="row">
             <span role="columnheader">
               <Checkbox
@@ -258,7 +264,9 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 checked={allChosen}
                 indeterminate={chosen.length > 0 && !allChosen}
                 onChange={(event) =>
-                  setSelected(event.target.checked ? new Set(visible.map((item) => item.id)) : new Set())
+                  setSelected(
+                    event.target.checked ? new Set(visible.map((item) => item.id)) : new Set()
+                  )
                 }
               />
             </span>

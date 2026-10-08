@@ -61,11 +61,7 @@ export function AINextTasksModal({
           <Button onClick={closeNextTasksDraft} disabled={nextTasksBusy}>
             Cancel
           </Button>
-          <Button
-            variant="ai"
-            disabled={nextTasksBusy}
-            onClick={() => void generateNextTasks()}
-          >
+          <Button variant="ai" disabled={nextTasksBusy} onClick={() => void generateNextTasks()}>
             Suggest again
           </Button>
           <Button
@@ -88,13 +84,11 @@ export function AINextTasksModal({
         <p className="dialog-muted">
           Read {plural(evidence.goals, 'goal')}, {plural(evidence.milestones, 'milestone')},{' '}
           {plural(evidence.workItems, 'task')}, {plural(evidence.watchEvents, 'file event')},{' '}
-          {plural(evidence.gitCommits, 'commit')} and {plural(evidence.harnessEvents, 'agent event')}{' '}
-          from the last {plural(evidence.windowDays, 'day')}.
+          {plural(evidence.gitCommits, 'commit')} and{' '}
+          {plural(evidence.harnessEvents, 'agent event')} from the last{' '}
+          {plural(evidence.windowDays, 'day')}.
         </p>
-        <AiWarnings
-          warnings={nextTasksDraft.warnings}
-          assumptions={nextTasksDraft.assumptions}
-        />
+        <AiWarnings warnings={nextTasksDraft.warnings} assumptions={nextTasksDraft.assumptions} />
         {nextTasksError && <InlineAlert tone="danger">{nextTasksError}</InlineAlert>}
 
         <div className="suggestion__head">
@@ -107,7 +101,9 @@ export function AINextTasksModal({
               variant="ghost"
               disabled={nextTasksBusy}
               onClick={() =>
-                setNextTaskReviews((current) => current.map((item) => ({ ...item, included: false })))
+                setNextTaskReviews((current) =>
+                  current.map((item) => ({ ...item, included: false }))
+                )
               }
             >
               Reject all
@@ -117,7 +113,9 @@ export function AINextTasksModal({
               variant="ghost"
               disabled={nextTasksBusy}
               onClick={() =>
-                setNextTaskReviews((current) => current.map((item) => ({ ...item, included: true })))
+                setNextTaskReviews((current) =>
+                  current.map((item) => ({ ...item, included: true }))
+                )
               }
             >
               Keep all

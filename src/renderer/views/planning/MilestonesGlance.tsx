@@ -36,9 +36,7 @@ export function MilestonesGlance({
           icon={Milestone}
           title="No open milestones"
           description="A milestone is a point you deliver by. Link tasks to it to measure progress."
-          action={
-            <Button onClick={() => ws.setCreateMode('milestone')}>Create milestone</Button>
-          }
+          action={<Button onClick={() => ws.setCreateMode('milestone')}>Create milestone</Button>}
         />
       ) : (
         <ul className="overview-milestones" aria-label="Open milestones">

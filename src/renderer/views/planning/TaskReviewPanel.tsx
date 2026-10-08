@@ -192,7 +192,12 @@ export function TaskReviewPanel({
         description={`${BRAND.aiName}'s review of how this task went and what it affects.`}
         footer={
           <>
-            <Button variant="ai" loading={busy && !latest} disabled={busy} onClick={() => void runReview()}>
+            <Button
+              variant="ai"
+              loading={busy && !latest}
+              disabled={busy}
+              onClick={() => void runReview()}
+            >
               {latest ? 'Review again' : 'Review with AI'}
             </Button>
             <Button variant="primary" onClick={onClose} disabled={busy}>
@@ -208,8 +213,8 @@ export function TaskReviewPanel({
             <Skeleton lines={3} />
           ) : !latest ? (
             <p className="dialog-muted">
-              No review yet. {BRAND.aiName} can look at what happened while this task was worked
-              and what it affects downstream.
+              No review yet. {BRAND.aiName} can look at what happened while this task was worked and
+              what it affects downstream.
             </p>
           ) : (
             <>
@@ -308,7 +313,12 @@ export function TaskReviewPanel({
                       Save comment
                     </Button>
                     {latest.status === 'open' && (
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void dismiss()}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => void dismiss()}
+                      >
                         Dismiss review
                       </Button>
                     )}

@@ -83,7 +83,9 @@ export function LibrarySourcesStep({
       <section className="dialog-section">
         <h3 className="dialog-section__title">Always included</h3>
         {always.length === 0 ? (
-          <p className="dialog-muted">Nothing is set to Always. Briefs and guides are by default.</p>
+          <p className="dialog-muted">
+            Nothing is set to Always. Briefs and guides are by default.
+          </p>
         ) : (
           <ul className="plan-sources">
             {always.map((item) => (

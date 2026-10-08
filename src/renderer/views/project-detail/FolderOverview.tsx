@@ -80,7 +80,10 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
             {showBranchGraph && <BranchGraphView projectId={id} />}
             <dl className="overview-git__counts">
               {counts.map(([label, value]) => (
-                <div key={label} data-tone={label === 'Conflicted' && value > 0 ? 'danger' : undefined}>
+                <div
+                  key={label}
+                  data-tone={label === 'Conflicted' && value > 0 ? 'danger' : undefined}
+                >
                   <dt>{label}</dt>
                   <dd>{value}</dd>
                 </div>

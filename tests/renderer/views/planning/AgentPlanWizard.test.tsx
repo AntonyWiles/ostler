@@ -54,12 +54,11 @@ describe('AgentPlanWizard', () => {
     })
 
     const dialog = screen.getByRole('dialog', { name: 'Plan "Launch" and split it into tasks' })
-    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      '1Sources',
-      '2Plan',
-      '3Tasks',
-      '4Review'
-    ])
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+    ).toEqual(['1Sources', '2Plan', '3Tasks', '4Review'])
     expect(currentStep()).toBe('1Sources')
 
     await pressEnter(within(dialog).getByRole('button', { name: 'Next' }))

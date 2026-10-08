@@ -70,9 +70,7 @@ describe('milestone and project health', () => {
 
   it('rates a project from its blocked tasks and risk flags', () => {
     expect(projectHealth({ blockedCount: 0, risks: [] }).health).toBe('on-track')
-    expect(projectHealth({ blockedCount: 0, risks: [{ label: 'Overdue' }] }).health).toBe(
-      'at-risk'
-    )
+    expect(projectHealth({ blockedCount: 0, risks: [{ label: 'Overdue' }] }).health).toBe('at-risk')
     expect(projectHealth({ blockedCount: 2, risks: [] }).health).toBe('blocked')
   })
 })

@@ -523,8 +523,8 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         {step === 'done' && createdItems && (
           <>
             <InlineAlert tone="success" title={`Created ${plural(createdItems.length, 'task')}`}>
-              Tasks with nothing left to wait for were queued straight away; the rest queue on
-              their own once the tasks they depend on are done.
+              Tasks with nothing left to wait for were queued straight away; the rest queue on their
+              own once the tasks they depend on are done.
             </InlineAlert>
             <ul className="dialog-list">
               {createdItems.map((item) => (

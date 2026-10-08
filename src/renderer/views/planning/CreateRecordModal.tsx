@@ -171,9 +171,7 @@ export function CreateRecordModal({
               <Select
                 label="Status"
                 value={ws.itemStatus}
-                onChange={(event) =>
-                  ws.setItemStatus(event.target.value as PlanningWorkItemStatus)
-                }
+                onChange={(event) => ws.setItemStatus(event.target.value as PlanningWorkItemStatus)}
                 options={COLUMNS.map((column) => ({ value: column.status, label: column.label }))}
               />
               <Select
@@ -192,7 +190,10 @@ export function CreateRecordModal({
               onChange={(event) => ws.setItemMilestoneId(event.target.value)}
               options={[
                 { value: '', label: 'No milestone' },
-                ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
+                ...ws.milestones.map((milestone) => ({
+                  value: milestone.id,
+                  label: milestone.name
+                }))
               ]}
             />
             <TextField

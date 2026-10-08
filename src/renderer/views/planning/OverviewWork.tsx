@@ -11,33 +11,27 @@ import { BlockersPanel } from './BlockersPanel'
 /** What waits for the human in this project: the same list Home shows. */
 export function needsYouItems(ws: PlanningWorkspace, agents: boolean): NeedsYouItem[] {
   return [
-    ...ws.blockedNow.map(
-      (item): NeedsYouItem => ({
-        id: `blocked:${item.id}`,
-        kind: 'blocked',
-        title: item.title,
-        onOpen: () => ws.openWorkItem(item)
-      })
-    ),
+    ...ws.blockedNow.map((item): NeedsYouItem => ({
+      id: `blocked:${item.id}`,
+      kind: 'blocked',
+      title: item.title,
+      onOpen: () => ws.openWorkItem(item)
+    })),
     ...(agents
       ? [
-          ...ws.pendingQuestions.map(
-            (question): NeedsYouItem => ({
-              id: `question:${question.id}`,
-              kind: 'question',
-              title: question.question,
-              context: 'Answer below'
-            })
-          ),
-          ...ws.reviewSessions.map(
-            (session): NeedsYouItem => ({
-              id: `review:${session.id}`,
-              kind: 'review',
-              title: session.title,
-              context: 'Accept or discard the changes',
-              onOpen: () => ws.openSessionWorkItem(session)
-            })
-          )
+          ...ws.pendingQuestions.map((question): NeedsYouItem => ({
+            id: `question:${question.id}`,
+            kind: 'question',
+            title: question.question,
+            context: 'Answer below'
+          })),
+          ...ws.reviewSessions.map((session): NeedsYouItem => ({
+            id: `review:${session.id}`,
+            kind: 'review',
+            title: session.title,
+            context: 'Accept or discard the changes',
+            onOpen: () => ws.openSessionWorkItem(session)
+          }))
         ]
       : [])
   ]

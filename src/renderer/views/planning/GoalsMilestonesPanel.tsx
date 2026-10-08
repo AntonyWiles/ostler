@@ -126,7 +126,8 @@ function useMilestoneAdvisories(ws: PlanningWorkspace) {
   return { advisories, reviewingId, reviewError, setReviewError, review }
 }
 
-type Editing = { kind: 'goal'; record: PlanningGoal } | { kind: 'milestone'; record: PlanningMilestone }
+type Editing =
+  { kind: 'goal'; record: PlanningGoal } | { kind: 'milestone'; record: PlanningMilestone }
 
 // The service returns milestones by last-updated, so touching one moved it and
 // the order looked random. Order by what needs attention instead.
@@ -297,7 +298,11 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
         const job = splitJobs.get(goal.id)
         const milestones = milestonesOf(goal.id)
         return (
-          <section key={goal.id} className="milestones-view__group" aria-label={`Goal: ${goal.title}`}>
+          <section
+            key={goal.id}
+            className="milestones-view__group"
+            aria-label={`Goal: ${goal.title}`}
+          >
             <header className="goal-header">
               <div className="goal-header__titles">
                 <h2 className="goal-header__title">{goal.title}</h2>
@@ -330,11 +335,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   </Button>
                 )}
                 {features.ai && (
-                  <Button
-                    size="sm"
-                    disabled={ws.busy}
-                    onClick={() => ws.openAgentPlanWizard(goal)}
-                  >
+                  <Button size="sm" disabled={ws.busy} onClick={() => ws.openAgentPlanWizard(goal)}>
                     Plan and split…
                   </Button>
                 )}

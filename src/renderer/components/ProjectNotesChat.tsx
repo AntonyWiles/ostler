@@ -262,7 +262,12 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   return (
     <Card padding="none" as="section" className="notes-chat" aria-label="Project notes chat">
       <aside className="notes-chat__history" aria-label="Project chat history">
-        <Button size="sm" icon={Plus} onClick={() => void createConversation()} disabled={streaming}>
+        <Button
+          size="sm"
+          icon={Plus}
+          onClick={() => void createConversation()}
+          disabled={streaming}
+        >
           New chat
         </Button>
         <ul className="notes-chat__history-list">

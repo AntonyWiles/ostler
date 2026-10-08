@@ -28,7 +28,13 @@ export const NEEDS_YOU_KIND: Record<NeedsYouItem['kind'], { label: string; icon:
  * the two read the same: the kind's icon, the title, then the kind in words
  * and where it comes from.
  */
-export function NeedsYouList({ items, label = 'Needs you' }: { items: NeedsYouItem[]; label?: string }) {
+export function NeedsYouList({
+  items,
+  label = 'Needs you'
+}: {
+  items: NeedsYouItem[]
+  label?: string
+}) {
   return (
     <ul className="needs-you" aria-label={label}>
       {items.map((item) => (

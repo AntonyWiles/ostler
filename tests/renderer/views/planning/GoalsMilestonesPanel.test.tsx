@@ -151,7 +151,9 @@ describe('GoalsMilestonesPanel', () => {
     render(<GoalsMilestonesPanel ws={ws} />)
 
     const goalGroup = screen.getByRole('region', { name: 'Goal: Launch v1' })
-    expect(within(goalGroup).getByRole('article', { name: 'Sprint 1 - Core UI' })).toBeInTheDocument()
+    expect(
+      within(goalGroup).getByRole('article', { name: 'Sprint 1 - Core UI' })
+    ).toBeInTheDocument()
     const groups = screen.getAllByRole('region', { name: /^Goal: |^No goal$/ })
     expect(groups.at(-1)).toHaveAccessibleName('No goal')
     expect(within(groups.at(-1)!).getByRole('article', { name: 'Loose ends' })).toBeInTheDocument()

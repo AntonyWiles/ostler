@@ -95,12 +95,11 @@ describe('Overview', () => {
       'Agent task prompt'
     ])
     const tiles = screen.getByRole('group', { name: 'Project numbers' })
-    expect(within(tiles).getAllByRole('term').map((term) => term.textContent)).toEqual([
-      'Open',
-      'Done this week',
-      'Overdue',
-      'Average cycle time'
-    ])
+    expect(
+      within(tiles)
+        .getAllByRole('term')
+        .map((term) => term.textContent)
+    ).toEqual(['Open', 'Done this week', 'Overdue', 'Average cycle time'])
     expect(screen.getByRole('button', { name: 'More numbers' })).toBeInTheDocument()
   })
 

@@ -356,7 +356,10 @@ export function MilestoneCard({
                 </ul>
               )}
               <AiWarnings warnings={advisory.warnings} />
-              <p className="milestone-card__muted" title={new Date(advisory.generatedAt).toLocaleString()}>
+              <p
+                className="milestone-card__muted"
+                title={new Date(advisory.generatedAt).toLocaleString()}
+              >
                 Reviewed {formatDistanceToNow(new Date(advisory.generatedAt), { addSuffix: true })}{' '}
                 · {advisory.model}
               </p>

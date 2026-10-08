@@ -61,10 +61,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
             {aiDraft.suggestions.map((suggestion, index) => {
               const included = ws.selectedSuggestions.includes(index)
               return (
-                <li
-                  key={`${index}`}
-                  className={`suggestion${included ? '' : ' is-excluded'}`}
-                >
+                <li key={`${index}`} className={`suggestion${included ? '' : ' is-excluded'}`}>
                   <div className="suggestion__head">
                     <Checkbox
                       label={`Add suggestion ${index + 1}`}

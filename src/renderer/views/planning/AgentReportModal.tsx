@@ -59,9 +59,8 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
 
         {report.filesChangedSource === 'nexus' && (
           <InlineAlert tone="info">
-            The agent named no files. {BRAND.name} rebuilt this list from the agent
-            workspace&apos;s changes, so it shows what changed, not the agent&apos;s account of
-            what it did.
+            The agent named no files. {BRAND.name} rebuilt this list from the agent workspace&apos;s
+            changes, so it shows what changed, not the agent&apos;s account of what it did.
           </InlineAlert>
         )}
 

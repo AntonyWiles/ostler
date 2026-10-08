@@ -96,7 +96,9 @@ function BriefActions({ ws, brief }: { ws: PlanningWorkspace; brief: AIProjectBr
       className="overview-disclosure"
       open={ws.briefTab === 'recommendations'}
       onToggle={(event) =>
-        ws.setBriefTab((event.currentTarget as HTMLDetailsElement).open ? 'recommendations' : 'overview')
+        ws.setBriefTab(
+          (event.currentTarget as HTMLDetailsElement).open ? 'recommendations' : 'overview'
+        )
       }
     >
       <summary>
@@ -114,11 +116,7 @@ function BriefActions({ ws, brief }: { ws: PlanningWorkspace; brief: AIProjectBr
       )}
       <ol className="overview-actions">
         {brief.nextActions.map((action, index) => (
-          <BriefActionItem
-            key={action.id || `${action.title}-${index}`}
-            ws={ws}
-            action={action}
-          />
+          <BriefActionItem key={action.id || `${action.title}-${index}`} ws={ws} action={action} />
         ))}
       </ol>
     </details>
@@ -158,13 +156,26 @@ function BriefActionItem({ ws, action }: { ws: PlanningWorkspace; action: BriefA
         placeholder="Constraints or feedback before you regenerate it"
       />
       <div className="overview-action__buttons">
-        <Button size="sm" disabled={locked} onClick={() => void ws.reviewBriefAction(action, 'approved')}>
+        <Button
+          size="sm"
+          disabled={locked}
+          onClick={() => void ws.reviewBriefAction(action, 'approved')}
+        >
           Approve
         </Button>
-        <Button size="sm" disabled={locked} onClick={() => void ws.reviewBriefAction(action, 'rejected')}>
+        <Button
+          size="sm"
+          disabled={locked}
+          onClick={() => void ws.reviewBriefAction(action, 'rejected')}
+        >
           Reject
         </Button>
-        <Button size="sm" variant="ai" disabled={locked} onClick={() => void ws.regenerateBriefAction(action)}>
+        <Button
+          size="sm"
+          variant="ai"
+          disabled={locked}
+          onClick={() => void ws.regenerateBriefAction(action)}
+        >
           Regenerate
         </Button>
       </div>

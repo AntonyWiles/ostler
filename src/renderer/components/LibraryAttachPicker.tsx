@@ -94,9 +94,7 @@ export function LibraryAttachPicker({
                 <input type="checkbox" checked={checked} onChange={() => onToggle(item)} />
                 <span className="nexus-library-attach-kind">{KIND_LABEL[item.kind]}</span>
                 <span className="nexus-library-attach-title">{item.title}</span>
-                {item.aiAccess === 'human-only' && (
-                  <Badge tone="warning">Not read by AI</Badge>
-                )}
+                {item.aiAccess === 'human-only' && <Badge tone="warning">Not read by AI</Badge>}
                 {item.summary && (
                   <span className="nexus-library-attach-summary">{item.summary}</span>
                 )}

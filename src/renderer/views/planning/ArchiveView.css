@@ -27,8 +27,8 @@
 }
 
 .archive-table {
-  --archive-columns: auto minmax(0, 1fr) calc(var(--space-1200) * 2.5)
-    calc(var(--space-1200) * 2.5) auto;
+  --archive-columns: auto minmax(0, 1fr) calc(var(--space-1200) * 2.5) calc(var(--space-1200) * 2.5)
+    auto;
 
   display: flex;
   flex-direction: column;
@@ -38,8 +38,8 @@
 }
 
 .archive-view[aria-label='Recycle bin'] .archive-table {
-  --archive-columns: auto minmax(0, 1fr) calc(var(--space-1200) * 2.5)
-    calc(var(--space-1200) * 2) calc(var(--space-1200) * 3) auto;
+  --archive-columns: auto minmax(0, 1fr) calc(var(--space-1200) * 2.5) calc(var(--space-1200) * 2)
+    calc(var(--space-1200) * 3) auto;
 }
 
 .archive-table__row {
