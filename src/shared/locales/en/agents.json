@@ -573,7 +573,7 @@
     "checkingOrigin": "Checking origin…",
     "refreshOrigin": "Refresh origin",
     "preparing": "Preparing…",
-    "resolveNexus": "Resolve in Nexus",
+    "resolveNexus": "Resolve in {{brand}}",
     "resolutionOutDate": "This resolution is out of date",
     "resolvingFolderCopy": "Resolving your folder and the {{brand}} copy",
     "commitsAgentWorkNot2_one": "{{count}} commit of agent work is not in your folder yet.",

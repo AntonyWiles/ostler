@@ -1,7 +1,6 @@
 import { isAiConfigured } from '@shared/ai-configured'
 import { aiPreset } from '@shared/ai-presets'
 import { aiProjectRefused, projectAiAccess } from '@shared/ai-profile'
-import { BRAND } from '@shared/brand'
 import type {
   AIConnectionDraft,
   AIConnectionTest,

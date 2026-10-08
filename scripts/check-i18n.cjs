@@ -290,6 +290,21 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
     }
   }
 
+  // The product's names come from brand.ts through {{brand}}, {{brandFull}}
+  // and {{aiName}}, never typed into a string (D3: the name may change).
+  const brandFile = path.join(root, 'src', 'shared', 'brand.ts')
+  if (fs.existsSync(brandFile)) {
+    const brand = fs.readFileSync(brandFile, 'utf8')
+    const names = ['fullName', 'aiName', 'name']
+      .map((name) => new RegExp(`\\b${name}:\\s*'([^']*)'`).exec(brand)?.[1])
+      .filter(Boolean)
+    for (const [key, text] of english) {
+      const named = names.find((name) => new RegExp(`\\b${name}\\b`).test(text))
+      if (named)
+        errors.push(`en: ${key} names "${named}"; use {{brand}}, {{brandFull}} or {{aiName}}`)
+    }
+  }
+
   for (const key of english.keys()) {
     if (key.endsWith('_comment')) {
       const target = key.slice(0, -'_comment'.length)

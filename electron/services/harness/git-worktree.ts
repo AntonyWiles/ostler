@@ -31,7 +31,6 @@ import {
 } from './types'
 import { settleSessionTasks } from './sessions'
 import { stopWorkspaceProcesses } from './workspace-processes'
-import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
 
 /** "Nexus copy of your project", in the interface language. */

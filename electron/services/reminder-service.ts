@@ -1,6 +1,4 @@
 import type { NavigateRequest, NotificationType, WatchedProject } from '@shared/nexus-api'
-import { BRAND } from '@shared/brand'
-import { plural } from '@shared/plural'
 import type { PlanningReminders } from './planning-reminders'
 import { reminderText } from './inbox-sources'
 import { t } from '@shared/i18n'

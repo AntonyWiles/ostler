@@ -92,7 +92,6 @@
   "nexusContext": {
     "unknownError": "Unknown error"
   },
-  "peopleContext": {},
   "useConfig": {
     "unknownError": "Unknown error"
   },
@@ -181,7 +180,6 @@
   "textField": {
     "clear": "Clear"
   },
-  "timelineGrid": {},
   "toast": {
     "notifications": "Notifications",
     "dismissNotification": "Dismiss notification",
@@ -197,7 +195,6 @@
     "showChart": "Show as chart",
     "showTable": "Show as table"
   },
-  "stackedAreaChart": {},
   "chartCore": {
     "total": "Total",
     "noData": "{{kind}} with no data.",
@@ -220,9 +217,6 @@
     "goesFromPeaking": "{{series}} goes from {{from}} to {{to}}, peaking at {{peak}}",
     "summary": "{{kind}}, {{span}}. {{details}}."
   },
-  "themeProvider": {},
-  "accent": {},
-  "applyAppearance": {},
   "timelineScale": {
     "week": "Week of {{format}}"
   }

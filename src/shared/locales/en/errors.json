@@ -119,7 +119,7 @@
     "importMost50Files": "Import at most 50 files at a time",
     "libraryItemHasNo": "This library item has no stored file",
     "storedFileMissing": "The stored file is missing",
-    "onlyLiveLibraryItems": "Only live library items Nexus AI may read can be attached to a work item",
+    "onlyLiveLibraryItems": "Only live library items {{aiName}} may read can be attached to a work item",
     "workItemCanCarry": "A work item can carry at most {{LIBRARY_MAX_TASK_ATTACHMENTS}} library attachments",
     "libraryItemNeedsTitle": "A library item needs a title",
     "titleLongerThanCharacters": "Title is longer than {{MAX_TITLE_CHARS}} characters",
@@ -136,11 +136,11 @@
   "importService": {
     "chooseFile": "Choose a file",
     "fileLargerThan50": "That file is larger than 50 MB, the most an import can read",
-    "jsonFileNeitherTrello": "This JSON file is neither a Trello board export nor a Nexus project. Choose another file.",
+    "jsonFileNeitherTrello": "This JSON file is neither a Trello board export nor a {{brand}} project. Choose another file.",
     "chooseProjectExportFolder": "Choose a project export folder",
-    "folderHasNoProject": "That folder has no project.json. Choose a folder exported from Nexus.",
-    "projectJsonNotFile": "project.json is not a file Nexus can read",
-    "projectJsonNotNexus": "project.json is not a Nexus project",
+    "folderHasNoProject": "That folder has no project.json. Choose a folder exported from {{brand}}.",
+    "projectJsonNotFile": "project.json is not a file {{brand}} can read",
+    "projectJsonNotNexus": "project.json is not a {{brand}} project",
     "fileNoLongerOpen": "That file is no longer open. Choose it again.",
     "largerThanLibraryTakes": "{{file}} is larger than the Library takes (25 MB)",
     "csvLargerThan50": "The CSV is larger than 50 MB, the most an import can read",
@@ -212,7 +212,7 @@
   "backupService": {
     "backupNotFound": "Backup not found",
     "backupHasNoReadable": "This backup has no readable manifest and cannot be restored.",
-    "backupWasWrittenNewer": "This backup was written by a newer version of Nexus. Install that version or newer to restore it.",
+    "backupWasWrittenNewer": "This backup was written by a newer version of {{brand}}. Install that version or newer to restore it.",
     "backupMissingDatabaseFile": "This backup is missing its database file.",
     "backupCouldNotRestored": "The backup could not be restored: {{message}}",
     "nothingWasRestoredBecause": "Nothing was restored, because the current data could not be saved first: {{message}}",
@@ -285,7 +285,7 @@
   "taskReviewService": {
     "taskReviewAlreadyRunning": "A task review is already running for this task",
     "reviewHasNoProposal": "This review has no proposal to accept",
-    "nexusCouldNotGenerate": "Nexus could not generate a task review."
+    "nexusCouldNotGenerate": "{{brand}} could not generate a task review."
   },
   "planningDeletion": {
     "onlyItemsRecycleBin": "Only items in the recycle bin can be deleted forever"
@@ -298,7 +298,7 @@
     "planSplitWritesTasks": "Plan and split writes tasks for coding agents, so it is for software projects. Use \"Break down with AI\" instead.",
     "selectLeastOneLibrary": "Select at least one library item",
     "goalProposalHadNo": "The goal proposal had no title.",
-    "tellNexusWhatShould": "Tell Nexus what should change first",
+    "tellNexusWhatShould": "Tell {{brand}} what should change first",
     "aiReturnedNoRevised": "AI returned no revised content",
     "projectBriefWasNot": "The project brief was not valid JSON.",
     "projectBriefHadNo": "The project brief had no headline or summary.",
@@ -371,7 +371,7 @@
   "gitWorktree": {
     "nexusCopy": "{{brand}} copy of your project",
     "folderHasUncommittedChanges": "Your folder has uncommitted changes. Commit or stash them first; agents never get work you have not committed.",
-    "onlyBranchNexusExported": "Only a branch Nexus exported (nexus/export/...) can be merged this way.",
+    "onlyBranchNexusExported": "Only a branch {{brand}} exported (nexus/export/...) can be merged this way.",
     "commitDiscardWorkspaceChanges": "Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.",
     "sessionBranchHasCommitted": "The session branch has committed changes ready to merge.",
     "couldNotCreateAgent": "Could not create an agent workspace: {{message}}",
@@ -396,9 +396,9 @@
     "agentHasNoAgent": "This agent has no agent workspace to compare, because the project is not a Git repository.",
     "sessionBranchHasNo": "The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.",
     "agentHasNoAgent2": "This agent has no agent workspace to review.",
-    "reconciliationOnlyNeededWhen": "Reconciliation is only needed when committed human and Nexus histories diverge.",
-    "failedCreateNexusReconciliation": "Failed to create Nexus reconciliation workspace: {{boundedGitError}}",
-    "nexusCouldNotCreate": "Nexus could not create the isolated reconciliation workspace.",
+    "reconciliationOnlyNeededWhen": "Reconciliation is only needed when committed human and {{brand}} histories diverge.",
+    "failedCreateNexusReconciliation": "Failed to create {{brand}} reconciliation workspace: {{boundedGitError}}",
+    "nexusCouldNotCreate": "{{brand}} could not create the isolated reconciliation workspace.",
     "importCouldNotStart2": "Import could not start in the isolated workspace: {{boundedGitError}}. Your checkout was not changed.",
     "fileNotPartReconciliation": "That file is not part of this reconciliation.",
     "removeConflictMarkersBefore": "Remove conflict markers before marking this file resolved.",
@@ -412,7 +412,7 @@
     "agentHasNoAgent4": "This agent has no agent workspace to commit, because the project is not a Git repository.",
     "commitMessageRequired": "A commit message is required.",
     "thereNoChangesAgent": "There are no changes in the agent workspace to commit.",
-    "nexusRuntimeFilesCannot": "Nexus runtime files cannot be committed. Remove them from the workspace before accepting changes: {{join}}",
+    "nexusRuntimeFilesCannot": "{{brand}} runtime files cannot be committed. Remove them from the workspace before accepting changes: {{join}}",
     "agentHasNoAgent5": "This agent has no agent workspace to discard, because the project is not a Git repository.",
     "reasonRequiredRejectAgents": "A reason is required to reject an agent’s work.",
     "couldNotRemoveAgent": "Could not remove the agent workspace: {{message}}",

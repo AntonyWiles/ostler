@@ -5,9 +5,7 @@ import type {
   PlanningVerificationStatus,
   PlanningWorkItemStatus
 } from './nexus-api'
-import { BRAND } from './brand'
 import { parseIsoDate } from './dates'
-import { plural } from './plural'
 import { describeRecurrence, type RecurrenceRule } from './recurrence'
 import { taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { currentLanguage, t } from './i18n'

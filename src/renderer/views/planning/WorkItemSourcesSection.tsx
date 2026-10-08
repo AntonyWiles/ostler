@@ -108,11 +108,12 @@ export function WorkItemSourcesSection({
       {changed.length > 0 && (
         <InlineAlert tone="warning">
           <span role="status">
-            {t('tasks:workItemSourcesSection.changedSinceTaskWas2', {
-              count: changed.length,
-              revisionAtLink: changed[0].revisionAtLink,
-              currentRevision: changed[0].currentRevision
-            })}
+            {changed.length === 1
+              ? t('tasks:workItemSourcesSection.oneSourceChanged', {
+                  from: changed[0].revisionAtLink,
+                  to: changed[0].currentRevision
+                })
+              : t('tasks:workItemSourcesSection.sourcesChanged', { count: changed.length })}
           </span>
           {features.ai && (
             <Button

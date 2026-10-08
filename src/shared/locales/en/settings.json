@@ -75,7 +75,6 @@
       "scheduled": "Automatic"
     }
   },
-  "settingsForm": {},
   "aboutSection": {
     "updates": "Updates",
     "download": "Download",
@@ -211,7 +210,7 @@
   },
   "peopleSection": {
     "peopleAssignWork": "People you assign work to",
-    "peopleAssignTasksThey": "The people you assign tasks to. They are names in Nexus, not accounts, and every project shares them.",
+    "peopleAssignTasksThey": "The people you assign tasks to. They are names in {{brand}}, not accounts, and every project shares them.",
     "people": "People",
     "you": "You",
     "archived": "Archived",

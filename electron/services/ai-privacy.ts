@@ -1,6 +1,5 @@
 import { isLoopbackUrl, presetForSettings } from '@shared/ai-presets'
 import { isAiConfigured } from '@shared/ai-configured'
-import { BRAND } from '@shared/brand'
 import type { AIPrivacyStatement, NexusConfig } from '@shared/nexus-api'
 import { getRuntimeApiKey } from './runtime-credentials'
 import { t } from '@shared/i18n'

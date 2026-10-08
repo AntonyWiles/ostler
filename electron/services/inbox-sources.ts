@@ -1,7 +1,6 @@
 import type Database from 'better-sqlite3'
 import type { InboxItem, WatchedProject } from '@shared/nexus-api'
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
-import { plural } from '@shared/plural'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
 import { t } from '@shared/i18n'

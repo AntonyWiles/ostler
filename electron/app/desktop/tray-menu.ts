@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
 
 /**
