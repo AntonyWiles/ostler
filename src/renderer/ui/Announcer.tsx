@@ -13,6 +13,9 @@ export type Announce = (message: string) => void
 
 const AnnouncerContext = createContext<Announce | null>(null)
 
+/** Added to every other message, so the same words twice are a change to say. */
+const NO_BREAK_SPACE = String.fromCharCode(0xa0)
+
 /** How long a message stays in the region before it is cleared. */
 const CLEAR_AFTER_MS = 5000
 
@@ -26,7 +29,7 @@ export function AnnouncerProvider({ children }: { children: ReactNode }) {
     const trimmed = text.trim()
     if (!trimmed) return
     toggle.current = !toggle.current
-    setMessage(toggle.current ? trimmed : `${trimmed} `)
+    setMessage(toggle.current ? trimmed : `${trimmed}${NO_BREAK_SPACE}`)
     if (clearTimer.current) clearTimeout(clearTimer.current)
     clearTimer.current = setTimeout(() => setMessage(''), CLEAR_AFTER_MS)
   }, [])
