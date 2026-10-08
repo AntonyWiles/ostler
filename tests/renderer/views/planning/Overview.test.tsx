@@ -83,6 +83,8 @@ describe('Overview', () => {
   it('shows its sections in order, with four stat tiles and no uppercase eyebrows', async () => {
     const ws = await workspace()
     renderOverview(ws, { agents: true, ai: true })
+    // Insights load on their own after the rest of the Overview (P9.1).
+    await screen.findByRole('heading', { level: 2, name: 'Insights' })
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual([
