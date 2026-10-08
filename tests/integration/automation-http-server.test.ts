@@ -1731,12 +1731,10 @@ describe('automation-http-server.ts template routes (P5.8)', () => {
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-templates-'))
     const { ConfigStore } = await import('../../electron/config-store')
-    const { ProjectScaffoldService } = await import(
-      '../../electron/services/project-scaffold-service'
-    )
-    const { ProjectPackageService } = await import(
-      '../../electron/services/project-package-service'
-    )
+    const { ProjectScaffoldService } =
+      await import('../../electron/services/project-scaffold-service')
+    const { ProjectPackageService } =
+      await import('../../electron/services/project-package-service')
     const store = new ConfigStore(path.join(root, 'config.json'))
     const first = store.registerProject({ name: 'Party', folder: null })
     store.updateProject(first.id, { automationToken: 'template-token' })

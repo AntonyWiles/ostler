@@ -184,7 +184,10 @@ export function relativePackageDate(value: string | null, today: string): Packag
   return `${days < 0 ? '-' : '+'}${Math.abs(days)}d`
 }
 
-export function summarizeProjectPackage(pkg: ProjectPackage, firstCount = 5): ProjectPackageSummary {
+export function summarizeProjectPackage(
+  pkg: ProjectPackage,
+  firstCount = 5
+): ProjectPackageSummary {
   return {
     milestoneCount: pkg.milestones.length,
     taskCount: pkg.tasks.length,
@@ -229,8 +232,7 @@ function describe(value: unknown): string {
 }
 
 function record(value: unknown, path: string): Json {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    fail(`${path} must be an object`)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(`${path} must be an object`)
   return value as Json
 }
 
@@ -311,8 +313,7 @@ function uniqueRefs(items: { ref: string }[], path: string): Set<string> {
 }
 
 function resolves(value: string | null, known: Set<string>, path: string, what: string): void {
-  if (value !== null && !known.has(value))
-    fail(`${path} '${value}' does not match any ${what}`)
+  if (value !== null && !known.has(value)) fail(`${path} '${value}' does not match any ${what}`)
 }
 
 function parsePerson(value: unknown, path: string): PackagePerson {
@@ -349,7 +350,12 @@ function parseGoal(value: unknown, path: string): PackageGoal {
 
 function parseMilestone(value: unknown, path: string): PackageMilestone {
   const input = record(value, path)
-  fields(input, path, ['ref', 'name'], ['goalRef', 'outcome', 'targetDate', 'successCriteria', 'status'])
+  fields(
+    input,
+    path,
+    ['ref', 'name'],
+    ['goalRef', 'outcome', 'targetDate', 'successCriteria', 'status']
+  )
   return {
     ref: ref(input.ref, `${path}.ref`),
     goalRef: optionalRef(input.goalRef, `${path}.goalRef`),
@@ -505,8 +511,7 @@ function refuseCycles(tasks: PackageTask[], edges: (task: PackageTask) => string
     const mark = state.get(refValue)
     if (mark === 'done') return
     const entry = byRef.get(refValue)!
-    if (mark === 'visiting')
-      fail(`tasks[${entry.index}] '${refValue}' is part of a ${what} loop`)
+    if (mark === 'visiting') fail(`tasks[${entry.index}] '${refValue}' is part of a ${what} loop`)
     state.set(refValue, 'visiting')
     for (const next of edges(entry.task)) visit(next)
     state.set(refValue, 'done')
@@ -522,7 +527,8 @@ function parsePackage(json: unknown): ProjectPackage {
   } catch {
     fail('The package is not plain JSON')
   }
-  if (size > MAX_PACKAGE_TEXT) fail('The package is larger than the 1 MB of text a package may hold')
+  if (size > MAX_PACKAGE_TEXT)
+    fail('The package is larger than the 1 MB of text a package may hold')
   fields(
     root,
     'package',
@@ -579,7 +585,9 @@ function parsePackage(json: unknown): ProjectPackage {
     )
   }
 
-  const people = list(root.people, 'people', 500).map((item, i) => parsePerson(item, `people[${i}]`))
+  const people = list(root.people, 'people', 500).map((item, i) =>
+    parsePerson(item, `people[${i}]`)
+  )
   const labels = list(root.labels, 'labels', 500).map((item, i) => parseLabel(item, `labels[${i}]`))
   const goals = list(root.goals, 'goals', 500).map((item, i) => parseGoal(item, `goals[${i}]`))
   const milestones = list(root.milestones, 'milestones', 500).map((item, i) =>
@@ -587,7 +595,9 @@ function parsePackage(json: unknown): ProjectPackage {
   )
   const taskList = list(root.tasks, 'tasks', Infinity)
   if (taskList.length > MAX_PACKAGE_TASKS)
-    fail(`The package has ${taskList.length} tasks; a package may hold at most ${MAX_PACKAGE_TASKS}`)
+    fail(
+      `The package has ${taskList.length} tasks; a package may hold at most ${MAX_PACKAGE_TASKS}`
+    )
   const tasks = taskList.map((item, i) => parseTask(item, `tasks[${i}]`))
   const decisions = list(root.decisions, 'decisions', 2000).map((item, i) =>
     parseDecision(item, `decisions[${i}]`)

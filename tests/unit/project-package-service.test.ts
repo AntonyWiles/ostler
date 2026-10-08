@@ -10,10 +10,7 @@ import { LibraryService } from '../../electron/services/library-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { projectScopedTables } from '../../electron/services/project-removal-service'
-import {
-  validateProjectPackage,
-  type ProjectPackage
-} from '../../src/shared/project-package'
+import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
 
 const TODAY = '2026-10-09'
@@ -60,7 +57,13 @@ const PARTY = packageOf({
         { text: 'Pay the deposit', checked: false }
       ]
     },
-    { ref: 't2', title: 'Send invites', milestoneRef: 'm2', dependsOnRefs: ['t1'], dueDate: '+10d' },
+    {
+      ref: 't2',
+      title: 'Send invites',
+      milestoneRef: 'm2',
+      dependsOnRefs: ['t1'],
+      dueDate: '+10d'
+    },
     { ref: 't3', title: 'Plan the food', assigneeRef: 'p2', startDate: '-3d', dueDate: '+12d' },
     { ref: 't4', title: 'Buy drinks', parentRef: 't3', status: 'ready' },
     { ref: 't5', title: 'Buy snacks', parentRef: 't3', dependsOnRefs: ['t4'] },
@@ -71,9 +74,7 @@ const PARTY = packageOf({
       recurrence: { rule: { every: 'week', interval: 1 }, endsOn: '+8w' }
     }
   ],
-  decisions: [
-    { title: 'Venue', decision: 'The village hall', date: '-1d', taskRefs: ['t1'] }
-  ],
+  decisions: [{ title: 'Venue', decision: 'The village hall', date: '-1d', taskRefs: ['t1'] }],
   library: [{ kind: 'note', title: 'Ideas', body: 'Fancy dress?' }]
 })
 
@@ -212,9 +213,7 @@ describe('createProjectFromPackage', () => {
     // on the third task, after the goal, milestones and two tasks exist.
     const broken = packageOf({
       ...PARTY,
-      tasks: PARTY.tasks.map((task) =>
-        task.ref === 't3' ? { ...task, startDate: '+30d' } : task
-      )
+      tasks: PARTY.tasks.map((task) => (task.ref === 't3' ? { ...task, startDate: '+30d' } : task))
     } as unknown as Record<string, unknown>)
     await expect(service.createProjectFromPackage(broken, {}, TODAY)).rejects.toThrow(
       'The start date is after the due date'
@@ -271,7 +270,10 @@ describe('createProjectFromPackage', () => {
 describe('exportProjectAsPackage', () => {
   it('round trips: export, create, export again gives an equal package apart from ids and dates', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
-    const first = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
     expect(validateProjectPackage(first).ok).toBe(true)
     vi.setSystemTime(new Date(2026, 9, 20, 10, 0))
     const { project: copy } = await service.createProjectFromPackage(first, {}, '2026-10-20')

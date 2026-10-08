@@ -45,7 +45,10 @@ export function TemplatePicker({
         ))}
       </RadioGroup>
       {selected && (
-        <section className="nexus-template-picker__preview" aria-label={`${selected.name} contents`}>
+        <section
+          className="nexus-template-picker__preview"
+          aria-label={`${selected.name} contents`}
+        >
           <h3 className="nexus-template-picker__title">{selected.name}</h3>
           <p className="nexus-template-picker__counts">{templateContents(selected)}</p>
           {selected.firstTasks.length > 0 && (

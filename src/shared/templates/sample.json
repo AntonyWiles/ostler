@@ -42,9 +42,7 @@
       "targetDate": "+10d",
       "goalRef": "g1",
       "outcome": "A milestone whose tasks wait for each other",
-      "successCriteria": [
-        "Every task in this milestone is done"
-      ]
+      "successCriteria": ["Every task in this milestone is done"]
     }
   ],
   "tasks": [
@@ -54,9 +52,7 @@
       "milestoneRef": "m1",
       "description": "Click a task card to open its details. Here you can change its status, priority, due date, labels and checklist, and leave comments.",
       "priority": "high",
-      "labels": [
-        "tour"
-      ]
+      "labels": ["tour"]
     },
     {
       "ref": "t2",
@@ -64,9 +60,7 @@
       "milestoneRef": "m1",
       "description": "On the Board, drag this card to the In progress column. Moving a card changes the task's status.",
       "priority": "medium",
-      "labels": [
-        "tour"
-      ]
+      "labels": ["tour"]
     },
     {
       "ref": "t3",
@@ -74,9 +68,7 @@
       "milestoneRef": "m1",
       "description": "A checklist breaks a task into small steps.",
       "priority": "medium",
-      "labels": [
-        "tour"
-      ],
+      "labels": ["tour"],
       "checklist": [
         {
           "text": "Open this task",
@@ -98,9 +90,7 @@
       "milestoneRef": "m1",
       "description": "Set a due date in the task's details, then switch to the Calendar view to see it on that day.",
       "priority": "medium",
-      "labels": [
-        "tour"
-      ]
+      "labels": ["tour"]
     },
     {
       "ref": "t5",
@@ -108,9 +98,7 @@
       "milestoneRef": "m1",
       "description": "Press Ctrl+3 for the List view: every task in a table you can sort and group.",
       "priority": "medium",
-      "labels": [
-        "tour"
-      ]
+      "labels": ["tour"]
     },
     {
       "ref": "t6",
@@ -118,9 +106,7 @@
       "milestoneRef": "m1",
       "description": "Ctrl+K opens the command palette. Type a task's name, a view, or an action.",
       "priority": "medium",
-      "labels": [
-        "tour"
-      ]
+      "labels": ["tour"]
     },
     {
       "ref": "t7",
@@ -128,26 +114,20 @@
       "milestoneRef": "m1",
       "description": "The Library keeps briefs, notes and files next to your work. Open it and add a note.",
       "priority": "medium",
-      "labels": [
-        "tour"
-      ]
+      "labels": ["tour"]
     },
     {
       "ref": "t8",
       "title": "Water the plants",
       "description": "An example of a recurring task: mark it Done and the next one appears, a week later.",
       "priority": "medium",
-      "labels": [
-        "example"
-      ],
+      "labels": ["example"],
       "dueDate": "+2d",
       "recurrence": {
         "rule": {
           "every": "week",
           "interval": 1,
-          "weekdays": [
-            6
-          ]
+          "weekdays": [6]
         },
         "endsOn": null,
         "remaining": null
@@ -159,9 +139,7 @@
       "milestoneRef": "m2",
       "description": "The tasks in this milestone wait for each other: each one depends on the one before.",
       "priority": "medium",
-      "labels": [
-        "example"
-      ],
+      "labels": ["example"],
       "dueDate": "+4d"
     },
     {
@@ -169,26 +147,18 @@
       "title": "Send the invitations",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "example"
-      ],
+      "labels": ["example"],
       "dueDate": "+7d",
-      "dependsOnRefs": [
-        "t9"
-      ]
+      "dependsOnRefs": ["t9"]
     },
     {
       "ref": "t11",
       "title": "Buy the food",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "example"
-      ],
+      "labels": ["example"],
       "dueDate": "+10d",
-      "dependsOnRefs": [
-        "t10"
-      ]
+      "dependsOnRefs": ["t10"]
     }
   ],
   "decisions": [
@@ -198,9 +168,7 @@
       "context": "A real project is easier to start once you know where everything is.",
       "alternatives": "Read a manual first.",
       "date": "+0d",
-      "taskRefs": [
-        "t1"
-      ]
+      "taskRefs": ["t1"]
     }
   ],
   "comments": [],

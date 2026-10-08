@@ -32,10 +32,7 @@
       "ref": "m2",
       "name": "Exam ready",
       "targetDate": "+56d",
-      "successCriteria": [
-        "Two practice exams done",
-        "Weak topics revised"
-      ]
+      "successCriteria": ["Two practice exams done", "Weak topics revised"]
     }
   ],
   "tasks": [
@@ -52,65 +49,47 @@
       "milestoneRef": "m1",
       "priority": "medium",
       "dueDate": "+4d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t3",
       "title": "Study topic 1",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "reading"
-      ],
+      "labels": ["reading"],
       "dueDate": "+12d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t4",
       "title": "Study topic 2",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "reading"
-      ],
+      "labels": ["reading"],
       "dueDate": "+22d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t5",
       "title": "Study topic 3",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "reading"
-      ],
+      "labels": ["reading"],
       "dueDate": "+32d",
-      "dependsOnRefs": [
-        "t4"
-      ]
+      "dependsOnRefs": ["t4"]
     },
     {
       "ref": "t6",
       "title": "Weekly review",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "practice"
-      ],
+      "labels": ["practice"],
       "dueDate": "+7d",
       "recurrence": {
         "rule": {
           "every": "week",
           "interval": 1,
-          "weekdays": [
-            0
-          ]
+          "weekdays": [0]
         },
         "endsOn": null,
         "remaining": 7
@@ -121,13 +100,9 @@
       "title": "Practice exam 1",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "practice"
-      ],
+      "labels": ["practice"],
       "dueDate": "+45d",
-      "dependsOnRefs": [
-        "t5"
-      ]
+      "dependsOnRefs": ["t5"]
     },
     {
       "ref": "t8",
@@ -135,22 +110,16 @@
       "milestoneRef": "m2",
       "priority": "medium",
       "dueDate": "+50d",
-      "dependsOnRefs": [
-        "t7"
-      ]
+      "dependsOnRefs": ["t7"]
     },
     {
       "ref": "t9",
       "title": "Practice exam 2",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "practice"
-      ],
+      "labels": ["practice"],
       "dueDate": "+54d",
-      "dependsOnRefs": [
-        "t8"
-      ]
+      "dependsOnRefs": ["t8"]
     }
   ],
   "decisions": [],

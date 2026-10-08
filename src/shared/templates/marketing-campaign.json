@@ -72,9 +72,7 @@
       "milestoneRef": "m1",
       "priority": "medium",
       "dueDate": "+6d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t3",
@@ -96,62 +94,43 @@
         }
       ],
       "dueDate": "+10d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t4",
       "title": "Write the email series",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "email"
-      ],
+      "labels": ["email"],
       "dueDate": "+20d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t5",
       "title": "Design social posts",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "social"
-      ],
+      "labels": ["social"],
       "dueDate": "+24d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t6",
       "title": "Create the ads",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "ads"
-      ],
+      "labels": ["ads"],
       "dueDate": "+28d",
-      "dependsOnRefs": [
-        "t2",
-        "t3"
-      ]
+      "dependsOnRefs": ["t2", "t3"]
     },
     {
       "ref": "t7",
       "title": "Schedule the posts",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "social"
-      ],
+      "labels": ["social"],
       "dueDate": "+33d",
-      "dependsOnRefs": [
-        "t5"
-      ]
+      "dependsOnRefs": ["t5"]
     },
     {
       "ref": "t8",
@@ -159,11 +138,7 @@
       "milestoneRef": "m3",
       "priority": "critical",
       "dueDate": "+35d",
-      "dependsOnRefs": [
-        "t4",
-        "t6",
-        "t7"
-      ]
+      "dependsOnRefs": ["t4", "t6", "t7"]
     },
     {
       "ref": "t9",
@@ -171,16 +146,12 @@
       "milestoneRef": "m4",
       "priority": "medium",
       "dueDate": "+42d",
-      "dependsOnRefs": [
-        "t8"
-      ],
+      "dependsOnRefs": ["t8"],
       "recurrence": {
         "rule": {
           "every": "week",
           "interval": 1,
-          "weekdays": [
-            1
-          ]
+          "weekdays": [1]
         },
         "endsOn": null,
         "remaining": 4
@@ -192,9 +163,7 @@
       "milestoneRef": "m4",
       "priority": "medium",
       "dueDate": "+63d",
-      "dependsOnRefs": [
-        "t8"
-      ]
+      "dependsOnRefs": ["t8"]
     }
   ],
   "decisions": [],

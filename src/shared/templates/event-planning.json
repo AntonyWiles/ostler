@@ -43,10 +43,7 @@
       "name": "Event day",
       "targetDate": "+60d",
       "outcome": "Everything ready on the day",
-      "successCriteria": [
-        "Suppliers confirmed",
-        "Run sheet shared"
-      ]
+      "successCriteria": ["Suppliers confirmed", "Run sheet shared"]
     }
   ],
   "tasks": [
@@ -62,22 +59,16 @@
       "title": "Shortlist venues",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "venue"
-      ],
+      "labels": ["venue"],
       "dueDate": "+7d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t3",
       "title": "Visit and book the venue",
       "milestoneRef": "m1",
       "priority": "high",
-      "labels": [
-        "venue"
-      ],
+      "labels": ["venue"],
       "checklist": [
         {
           "text": "Capacity",
@@ -97,18 +88,14 @@
         }
       ],
       "dueDate": "+14d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t4",
       "title": "Draft the guest list",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "guests"
-      ],
+      "labels": ["guests"],
       "dueDate": "+18d"
     },
     {
@@ -116,66 +103,45 @@
       "title": "Design the invitation",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "guests"
-      ],
+      "labels": ["guests"],
       "dueDate": "+24d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t6",
       "title": "Send invitations",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "guests"
-      ],
+      "labels": ["guests"],
       "dueDate": "+30d",
-      "dependsOnRefs": [
-        "t4",
-        "t5"
-      ]
+      "dependsOnRefs": ["t4", "t5"]
     },
     {
       "ref": "t7",
       "title": "Book catering",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "suppliers"
-      ],
+      "labels": ["suppliers"],
       "dueDate": "+35d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t8",
       "title": "Book music or entertainment",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "suppliers"
-      ],
+      "labels": ["suppliers"],
       "dueDate": "+40d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t9",
       "title": "Track replies",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "guests"
-      ],
+      "labels": ["guests"],
       "dueDate": "+50d",
-      "dependsOnRefs": [
-        "t6"
-      ]
+      "dependsOnRefs": ["t6"]
     },
     {
       "ref": "t10",
@@ -183,33 +149,23 @@
       "milestoneRef": "m3",
       "priority": "medium",
       "dueDate": "+55d",
-      "dependsOnRefs": [
-        "t7",
-        "t8"
-      ]
+      "dependsOnRefs": ["t7", "t8"]
     },
     {
       "ref": "t11",
       "title": "Confirm every supplier",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "suppliers"
-      ],
+      "labels": ["suppliers"],
       "dueDate": "+57d",
-      "dependsOnRefs": [
-        "t7",
-        "t8"
-      ]
+      "dependsOnRefs": ["t7", "t8"]
     },
     {
       "ref": "t12",
       "title": "Send thank-you notes",
       "priority": "medium",
       "dueDate": "+65d",
-      "dependsOnRefs": [
-        "t11"
-      ]
+      "dependsOnRefs": ["t11"]
     }
   ],
   "decisions": [],

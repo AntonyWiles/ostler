@@ -43,10 +43,7 @@
       "targetDate": "+14d",
       "goalRef": "g1",
       "outcome": "Scope and architecture settled",
-      "successCriteria": [
-        "Requirements reviewed",
-        "Architecture sketched"
-      ]
+      "successCriteria": ["Requirements reviewed", "Architecture sketched"]
     },
     {
       "ref": "m2",
@@ -61,10 +58,7 @@
       "targetDate": "+70d",
       "goalRef": "g1",
       "outcome": "Released and announced",
-      "successCriteria": [
-        "No open critical bugs",
-        "Release notes written"
-      ]
+      "successCriteria": ["No open critical bugs", "Release notes written"]
     }
   ],
   "tasks": [
@@ -94,67 +88,45 @@
       "title": "Sketch the architecture",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "backend"
-      ],
+      "labels": ["backend"],
       "dueDate": "+10d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t3",
       "title": "Set up the repository and build",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "backend"
-      ],
+      "labels": ["backend"],
       "dueDate": "+12d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t4",
       "title": "Build the data model",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "backend"
-      ],
+      "labels": ["backend"],
       "dueDate": "+21d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t5",
       "title": "Build the main screen",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "frontend"
-      ],
+      "labels": ["frontend"],
       "dueDate": "+30d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t6",
       "title": "Connect the screen to the data",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "frontend",
-        "backend"
-      ],
+      "labels": ["frontend", "backend"],
       "dueDate": "+40d",
-      "dependsOnRefs": [
-        "t4",
-        "t5"
-      ]
+      "dependsOnRefs": ["t4", "t5"]
     },
     {
       "ref": "t7",
@@ -162,31 +134,23 @@
       "milestoneRef": "m2",
       "priority": "medium",
       "dueDate": "+42d",
-      "dependsOnRefs": [
-        "t6"
-      ]
+      "dependsOnRefs": ["t6"]
     },
     {
       "ref": "t8",
       "title": "Fix bugs found in testing",
       "milestoneRef": "m3",
       "priority": "high",
-      "labels": [
-        "bug"
-      ],
+      "labels": ["bug"],
       "dueDate": "+60d",
-      "dependsOnRefs": [
-        "t7"
-      ]
+      "dependsOnRefs": ["t7"]
     },
     {
       "ref": "t9",
       "title": "Write the user guide",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "docs"
-      ],
+      "labels": ["docs"],
       "dueDate": "+63d"
     },
     {
@@ -194,13 +158,9 @@
       "title": "Write release notes",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "docs"
-      ],
+      "labels": ["docs"],
       "dueDate": "+68d",
-      "dependsOnRefs": [
-        "t8"
-      ]
+      "dependsOnRefs": ["t8"]
     },
     {
       "ref": "t11",
@@ -222,9 +182,7 @@
         }
       ],
       "dueDate": "+70d",
-      "dependsOnRefs": [
-        "t10"
-      ]
+      "dependsOnRefs": ["t10"]
     }
   ],
   "decisions": [

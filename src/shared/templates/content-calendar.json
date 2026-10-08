@@ -47,18 +47,14 @@
       "milestoneRef": "m1",
       "priority": "medium",
       "dueDate": "+7d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t3",
       "title": "Publish the weekly blog post",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "blog"
-      ],
+      "labels": ["blog"],
       "checklist": [
         {
           "text": "Draft",
@@ -82,9 +78,7 @@
         "rule": {
           "every": "week",
           "interval": 1,
-          "weekdays": [
-            2
-          ]
+          "weekdays": [2]
         },
         "endsOn": null,
         "remaining": null
@@ -95,17 +89,13 @@
       "title": "Post on social media",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "social"
-      ],
+      "labels": ["social"],
       "dueDate": "+3d",
       "recurrence": {
         "rule": {
           "every": "week",
           "interval": 1,
-          "weekdays": [
-            4
-          ]
+          "weekdays": [4]
         },
         "endsOn": null,
         "remaining": null
@@ -116,17 +106,13 @@
       "title": "Send the newsletter",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "newsletter"
-      ],
+      "labels": ["newsletter"],
       "dueDate": "+7d",
       "recurrence": {
         "rule": {
           "every": "week",
           "interval": 2,
-          "weekdays": [
-            5
-          ]
+          "weekdays": [5]
         },
         "endsOn": null,
         "remaining": null
@@ -138,9 +124,7 @@
       "milestoneRef": "m1",
       "priority": "medium",
       "dueDate": "+30d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     }
   ],
   "decisions": [],

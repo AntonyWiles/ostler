@@ -2,11 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { NewProjectWizard } from '@renderer/components/NewProjectWizard'
-import type {
-  NewProjectRequest,
-  ProjectTemplateSummary,
-  RendererProject
-} from '@shared/nexus-api'
+import type { NewProjectRequest, ProjectTemplateSummary, RendererProject } from '@shared/nexus-api'
 import { installNexusApi } from '../fixtures/nexus-api'
 
 function project(path: string | null): RendererProject {
@@ -213,7 +209,11 @@ describe('NewProjectWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
 
     await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({ name: 'Study plan', templateId: 'study-plan', folder: null })
+    expect(requests[0]).toMatchObject({
+      name: 'Study plan',
+      templateId: 'study-plan',
+      folder: null
+    })
   })
 
   it('creates the sample project with its own name', async () => {

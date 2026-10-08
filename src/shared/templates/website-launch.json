@@ -43,10 +43,7 @@
       "name": "Launch",
       "targetDate": "+56d",
       "outcome": "The site is live and announced",
-      "successCriteria": [
-        "All pages reviewed",
-        "Analytics working"
-      ]
+      "successCriteria": ["All pages reviewed", "Analytics working"]
     }
   ],
   "tasks": [
@@ -55,9 +52,7 @@
       "title": "List the pages the site needs",
       "milestoneRef": "m1",
       "priority": "high",
-      "labels": [
-        "content"
-      ],
+      "labels": ["content"],
       "dueDate": "+3d"
     },
     {
@@ -65,90 +60,61 @@
       "title": "Write the home page copy",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "content"
-      ],
+      "labels": ["content"],
       "dueDate": "+10d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t3",
       "title": "Write the about and contact pages",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "content"
-      ],
+      "labels": ["content"],
       "dueDate": "+14d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t4",
       "title": "Design the page layouts",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "design"
-      ],
+      "labels": ["design"],
       "dueDate": "+18d",
-      "dependsOnRefs": [
-        "t1"
-      ]
+      "dependsOnRefs": ["t1"]
     },
     {
       "ref": "t5",
       "title": "Choose photos and graphics",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "design"
-      ],
+      "labels": ["design"],
       "dueDate": "+21d",
-      "dependsOnRefs": [
-        "t4"
-      ]
+      "dependsOnRefs": ["t4"]
     },
     {
       "ref": "t6",
       "title": "Build the page templates",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "dev"
-      ],
+      "labels": ["dev"],
       "dueDate": "+32d",
-      "dependsOnRefs": [
-        "t4"
-      ]
+      "dependsOnRefs": ["t4"]
     },
     {
       "ref": "t7",
       "title": "Add the content to the site",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "content",
-        "dev"
-      ],
+      "labels": ["content", "dev"],
       "dueDate": "+38d",
-      "dependsOnRefs": [
-        "t2",
-        "t3",
-        "t6"
-      ]
+      "dependsOnRefs": ["t2", "t3", "t6"]
     },
     {
       "ref": "t8",
       "title": "Test on phones and tablets",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "dev"
-      ],
+      "labels": ["dev"],
       "checklist": [
         {
           "text": "Phone",
@@ -168,18 +134,14 @@
         }
       ],
       "dueDate": "+42d",
-      "dependsOnRefs": [
-        "t7"
-      ]
+      "dependsOnRefs": ["t7"]
     },
     {
       "ref": "t9",
       "title": "Set up the domain and hosting",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "dev"
-      ],
+      "labels": ["dev"],
       "dueDate": "+48d"
     },
     {
@@ -188,9 +150,7 @@
       "milestoneRef": "m3",
       "priority": "high",
       "dueDate": "+52d",
-      "dependsOnRefs": [
-        "t8"
-      ]
+      "dependsOnRefs": ["t8"]
     },
     {
       "ref": "t11",
@@ -198,23 +158,16 @@
       "milestoneRef": "m3",
       "priority": "critical",
       "dueDate": "+56d",
-      "dependsOnRefs": [
-        "t9",
-        "t10"
-      ]
+      "dependsOnRefs": ["t9", "t10"]
     },
     {
       "ref": "t12",
       "title": "Announce the new site",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "content"
-      ],
+      "labels": ["content"],
       "dueDate": "+57d",
-      "dependsOnRefs": [
-        "t11"
-      ]
+      "dependsOnRefs": ["t11"]
     }
   ],
   "decisions": [],

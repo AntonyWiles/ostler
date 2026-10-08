@@ -132,11 +132,7 @@ export class ProjectPackageService {
     today = todayIsoDate()
   ): Promise<NewProjectResult<WatchedProject>> {
     const pkg = this.getTemplatePackage(templateId)
-    return this.createProjectFromPackage(
-      pkg,
-      { ...request, templateName: pkg.project.name },
-      today
-    )
+    return this.createProjectFromPackage(pkg, { ...request, templateName: pkg.project.name }, today)
   }
 
   /** Writes every record of the package; returns the ids of the people it created. */
@@ -252,9 +248,7 @@ export class ProjectPackageService {
       planning.addComment(
         taskIds.get(comment.taskRef)!,
         comment.body,
-        comment.authorRef
-          ? { kind: 'human', personId: personIds.get(comment.authorRef)! }
-          : actor
+        comment.authorRef ? { kind: 'human', personId: personIds.get(comment.authorRef)! } : actor
       )
     }
 
@@ -368,12 +362,14 @@ export class ProjectPackageService {
       if (!personRefs.has(personId)) personRefs.set(personId, `p${personRefs.size + 1}`)
       return personRefs.get(personId)!
     }
-    const tasks: PackageTask[] = items.map((item) => this.exportTask(item, taskRefs, {
-      template,
-      milestoneRef: item.milestoneId ? (milestoneRefs.get(item.milestoneId) ?? null) : null,
-      assigneeRef: personRef(item.assigneeId),
-      day
-    }))
+    const tasks: PackageTask[] = items.map((item) =>
+      this.exportTask(item, taskRefs, {
+        template,
+        milestoneRef: item.milestoneId ? (milestoneRefs.get(item.milestoneId) ?? null) : null,
+        assigneeRef: personRef(item.assigneeId),
+        day
+      })
+    )
 
     const comments = include.comments
       ? items.flatMap((item) =>

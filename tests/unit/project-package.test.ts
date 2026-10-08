@@ -61,9 +61,9 @@ describe('validateProjectPackage', () => {
     const deps = base()
     ;(deps.tasks as Record<string, unknown>[])[1].dependsOnRefs = ['t7']
     expect(refusal(deps)).toBe("tasks[1].dependsOnRefs[0] 't7' does not match any task")
-    expect(
-      refusal(base({ milestones: [{ ref: 'm1', name: 'Booked', goalRef: 'g1' }] }))
-    ).toBe("milestones[0].goalRef 'g1' does not match any goal")
+    expect(refusal(base({ milestones: [{ ref: 'm1', name: 'Booked', goalRef: 'g1' }] }))).toBe(
+      "milestones[0].goalRef 'g1' does not match any goal"
+    )
     const assignee = base()
     ;(assignee.tasks as Record<string, unknown>[])[0].assigneeRef = 'p1'
     expect(refusal(assignee)).toBe("tasks[0].assigneeRef 'p1' does not match any person")

@@ -1158,6 +1158,8 @@ test('adds a selected project to the shared dashboard state', async () => {
 
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard).toBeVisible()
+  await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
+  await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByRole('radio', { name: 'A folder on this PC' }).check()
   await wizard.getByRole('button', { name: 'Browse…' }).click()
   await expect(wizard.getByLabel('Folder', { exact: true })).toHaveValue(projectDir)
@@ -1215,6 +1217,8 @@ test('creates a project with no folder and adds a task to it', async () => {
 
   await window.getByRole('button', { name: 'New project' }).click()
   const wizard = window.getByRole('dialog', { name: 'New project' })
+  await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
+  await wizard.getByRole('button', { name: 'Next' }).click()
   await expect(wizard.getByRole('radio', { name: 'Just in Nexus' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByLabel('Project name').fill('Wedding')
@@ -1252,6 +1256,34 @@ test('creates a project with no folder and adds a task to it', async () => {
   await expect(window.getByText('No folder')).toBeVisible()
   await window.getByRole('button', { name: 'Settings for Wedding' }).click()
   await expect(window.getByRole('button', { name: 'Link a folder…' })).toBeVisible()
+})
+
+test('creates a project from the Event planning template and finds its first milestone', async () => {
+  await launchApp()
+
+  await window.getByRole('button', { name: 'New project' }).click()
+  const wizard = window.getByRole('dialog', { name: 'New project' })
+  await wizard.getByRole('radio', { name: 'From a template' }).check()
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  await wizard.getByRole('radio', { name: 'Event planning' }).check()
+  await expect(wizard.getByText('3 milestones, 12 tasks')).toBeVisible()
+  await expect(wizard.getByText('Shortlist venues')).toBeVisible()
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  await expect(wizard.getByRole('radio', { name: 'Just in Nexus' })).toBeChecked()
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  await expect(wizard.getByLabel('Project name')).toHaveValue('Event planning')
+  await wizard.getByLabel('Project name').fill('Summer fair')
+  await wizard.getByRole('button', { name: 'Create project' }).click()
+  await window
+    .getByRole('dialog', { name: 'Summer fair' })
+    .getByRole('button', { name: 'Open project' })
+    .click()
+
+  await expect(window.getByRole('heading', { name: 'Summer fair' })).toBeVisible()
+  await window.getByRole('tab', { name: 'Milestones' }).click()
+  await expect(window.getByText('Venue booked').first()).toBeVisible()
+  await window.getByRole('tab', { name: 'Board' }).click()
+  await expect(window.getByText('Visit and book the venue').first()).toBeVisible()
 })
 
 test('preserves the API key while changing another AI setting', async () => {

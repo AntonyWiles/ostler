@@ -44,10 +44,7 @@
       "name": "Ready to sell",
       "targetDate": "+35d",
       "goalRef": "g1",
-      "successCriteria": [
-        "Pricing set",
-        "Support trained"
-      ]
+      "successCriteria": ["Pricing set", "Support trained"]
     },
     {
       "ref": "m3",
@@ -75,9 +72,7 @@
       "title": "Write the positioning statement",
       "milestoneRef": "m1",
       "priority": "medium",
-      "labels": [
-        "marketing"
-      ],
+      "labels": ["marketing"],
       "dueDate": "+8d"
     },
     {
@@ -85,35 +80,25 @@
       "title": "Set pricing",
       "milestoneRef": "m1",
       "priority": "high",
-      "labels": [
-        "sales"
-      ],
+      "labels": ["sales"],
       "dueDate": "+14d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t4",
       "title": "Build the product page",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "marketing"
-      ],
+      "labels": ["marketing"],
       "dueDate": "+25d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t5",
       "title": "Train the support team",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "support"
-      ],
+      "labels": ["support"],
       "checklist": [
         {
           "text": "Product demo",
@@ -135,26 +120,18 @@
       "title": "Prepare the sales materials",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "sales"
-      ],
+      "labels": ["sales"],
       "dueDate": "+32d",
-      "dependsOnRefs": [
-        "t3"
-      ]
+      "dependsOnRefs": ["t3"]
     },
     {
       "ref": "t7",
       "title": "Write the press release",
       "milestoneRef": "m2",
       "priority": "medium",
-      "labels": [
-        "marketing"
-      ],
+      "labels": ["marketing"],
       "dueDate": "+35d",
-      "dependsOnRefs": [
-        "t2"
-      ]
+      "dependsOnRefs": ["t2"]
     },
     {
       "ref": "t8",
@@ -162,25 +139,16 @@
       "milestoneRef": "m3",
       "priority": "critical",
       "dueDate": "+42d",
-      "dependsOnRefs": [
-        "t4",
-        "t5",
-        "t6",
-        "t7"
-      ]
+      "dependsOnRefs": ["t4", "t5", "t6", "t7"]
     },
     {
       "ref": "t9",
       "title": "Watch for problems in launch week",
       "milestoneRef": "m3",
       "priority": "medium",
-      "labels": [
-        "support"
-      ],
+      "labels": ["support"],
       "dueDate": "+49d",
-      "dependsOnRefs": [
-        "t8"
-      ]
+      "dependsOnRefs": ["t8"]
     },
     {
       "ref": "t10",
@@ -188,9 +156,7 @@
       "milestoneRef": "m4",
       "priority": "medium",
       "dueDate": "+72d",
-      "dependsOnRefs": [
-        "t8"
-      ]
+      "dependsOnRefs": ["t8"]
     }
   ],
   "decisions": [

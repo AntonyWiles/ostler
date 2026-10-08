@@ -149,9 +149,7 @@ export function NewProjectWizard({
   const folderLabel =
     place === 'existing' ? baseName(existingPath) : place === 'new' ? folderName : ''
   const chosenTemplate =
-    start === 'template'
-      ? (templates.find((template) => template.id === templateId) ?? null)
-      : null
+    start === 'template' ? (templates.find((template) => template.id === templateId) ?? null) : null
   const startLabel =
     start === 'sample'
       ? BRAND.sampleProjectName

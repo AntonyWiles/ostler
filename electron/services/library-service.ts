@@ -134,8 +134,10 @@ export function insertLibraryTextItem(
     projectId: item.projectId,
     title: item.title,
     summary: item.summary,
-    body: item.url ? `${item.url}
-${item.body}` : item.body,
+    body: item.url
+      ? `${item.url}
+${item.body}`
+      : item.body,
     tags: item.tags,
     extractedText: ''
   })
@@ -244,9 +246,7 @@ export class LibraryService {
 
   createItem(projectId: string, input: CreateLibraryItemInput): LibraryItem {
     validateProjectId(projectId, STORAGE_LABEL)
-    return this.db.transaction(() =>
-      insertLibraryTextItem(this.repository, projectId, input)
-    )()
+    return this.db.transaction(() => insertLibraryTextItem(this.repository, projectId, input))()
   }
 
   /** Bumps the revision and stores one when title, summary or body change. */
