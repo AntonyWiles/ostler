@@ -331,6 +331,12 @@ function registerHandlers(): void {
     queueWorkItemForHarness,
     formatPlanningAgentHandoff,
     notifyHarnessState,
+    notifyPlanningChanged: (project) =>
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
+        data: null
+      }),
     recordWorkItemSources,
     recordWorkItemAttachments
   })

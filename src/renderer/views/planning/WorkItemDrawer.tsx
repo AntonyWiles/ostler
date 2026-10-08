@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { MAX_ESTIMATE } from '@shared/nexus-api'
+import { compareIsoDates } from '@shared/dates'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
   Button,
@@ -10,6 +12,7 @@ import {
   Drawer,
   InlineAlert,
   Menu,
+  NumberField,
   PriorityIcon,
   STATUS_ICONS,
   SegmentedControl,
@@ -27,6 +30,8 @@ import { TaskDrawerSection } from './TaskDrawerSection'
 import { TaskChecklistEditor } from './TaskChecklistEditor'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLabelsField } from './TaskLabelsField'
+import { AssigneeField } from './AssigneeField'
+import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { TaskSubtasksSection, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
@@ -217,6 +222,7 @@ function DrawerBody({
 }) {
   // Agent and AI controls appear only while their feature is on (D10, D11).
   const features = useFeatures()
+  const estimateUnit = useProjectEstimateUnit(item.projectId)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   const knownLabels = useMemo(
     () => [...new Set(ws.workItems.flatMap((candidate) => candidate.labels))].sort(),
@@ -233,6 +239,11 @@ function DrawerBody({
       <ImprovementDraft ws={ws} item={item} />
 
       <div className="task-drawer__fields">
+        <AssigneeField
+          className="task-drawer__field-wide"
+          value={ws.editAssigneeId}
+          onChange={ws.setEditAssigneeId}
+        />
         <Select
           label="Priority"
           size="sm"
@@ -251,14 +262,42 @@ function DrawerBody({
           ]}
         />
         <DateField
+          label="Start date"
+          value={ws.editStartDate}
+          onChange={ws.setEditStartDate}
+          due={false}
+        />
+        <DateField
           label="Due date"
-          className="task-drawer__field-wide"
           value={ws.editTargetDate}
           onChange={ws.setEditTargetDate}
           due={ws.editStatus !== 'done'}
+          error={
+            ws.editStartDate &&
+            ws.editTargetDate &&
+            compareIsoDates(ws.editStartDate, ws.editTargetDate) > 0
+              ? 'The start date is after the due date'
+              : undefined
+          }
+        />
+        <NumberField
+          label="Estimate"
+          min={0}
+          max={MAX_ESTIMATE}
+          step={estimateUnit === 'hours' ? 0.5 : 1}
+          unit={ESTIMATE_UNIT_SHORT[estimateUnit]}
+          placeholder="None"
+          hint={estimateUnit === 'hours' ? 'In hours' : 'In points'}
+          value={ws.editEstimate}
+          onChange={ws.setEditEstimate}
         />
         <div className="task-drawer__field-wide">
-          <TaskLabelsField labels={ws.editLabels} known={knownLabels} onChange={ws.setEditLabels} />
+          <TaskLabelsField
+            labels={ws.editLabels}
+            known={knownLabels}
+            onChange={ws.setEditLabels}
+            colorOf={ws.labelColor}
+          />
         </div>
         {item.parentWorkItemId && <PhaseFields ws={ws} item={item} />}
       </div>
@@ -315,7 +354,13 @@ function DrawerBody({
       </TaskDrawerSection>
 
       <TaskDrawerSection title="Checklist">
-        <TaskChecklistEditor items={ws.editCriteria} onChange={ws.setEditCriteria} />
+        <TaskChecklistEditor
+          items={ws.editCriteria}
+          onChange={ws.setEditCriteria}
+          saved={item.acceptanceCriteria}
+          checked={item.checkedCriteria}
+          onCheck={(text, checked) => void ws.setChecklistItemChecked(text, checked)}
+        />
       </TaskDrawerSection>
 
       <TaskSubtasksSection ws={ws} item={item} openTask={openTask} />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
+import { paletteColorFor } from '@shared/project-colors'
 import type {
   HarnessProjectState,
   PlanningAggregateMetrics,
@@ -70,6 +71,8 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
     () => new Set()
   )
   const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
+  /** Chosen label colours; a label without one gets its stable default. */
+  const [labelColors, setLabelColors] = useState<Map<string, string>>(() => new Map())
   const [loading, setLoading] = useState(false)
 
   /**
@@ -123,7 +126,8 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           wipLimitResult,
           boardPresetResult,
           harnessResult,
-          blockerResult
+          blockerResult,
+          labelResult
         ] = await Promise.all([
           window.nexusAPI.getPlanningGoals(projectId),
           window.nexusAPI.getPlanningMilestones(projectId),
@@ -132,7 +136,10 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           window.nexusAPI.getPlanningWipLimits(projectId),
           window.nexusAPI.getPlanningBoardPresets(projectId),
           harness ? window.nexusAPI.getHarnessState(projectId) : null,
-          window.nexusAPI.listOpenBlockers(projectId)
+          window.nexusAPI.listOpenBlockers(projectId),
+          typeof window.nexusAPI.getPlanningLabels === 'function'
+            ? window.nexusAPI.getPlanningLabels(projectId)
+            : null
         ])
         assertResult(goalResult)
         assertResult(milestoneResult)
@@ -160,6 +167,15 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
         setWipLimits(wipLimitResult.ok ? wipLimitResult.value : {})
         if (harnessResult) setHarnessState(harnessResult.ok ? harnessResult.value : null)
         setOpenBlockers(blockerResult.ok ? blockerResult.value : [])
+        if (labelResult?.ok) {
+          setLabelColors(
+            new Map(
+              labelResult.value
+                .filter((label) => label.hasColor)
+                .map((label) => [label.name, label.color])
+            )
+          )
+        }
         loadedProjectId.current = projectId
       } catch (loadError) {
         if (isCurrent()) {
@@ -254,10 +270,16 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
     }
   }, [projectId])
 
+  const labelColor = useCallback(
+    (name: string) => labelColors.get(name) ?? paletteColorFor(name),
+    [labelColors]
+  )
+
   return {
     goals,
     milestones,
     workItems,
+    labelColor,
     lastStatusChangeAt,
     projectMetrics,
     wipLimits,

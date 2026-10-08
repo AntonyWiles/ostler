@@ -85,11 +85,12 @@ describe('navigation registry', () => {
     expect(new Set(sectionIds).size).toBe(sectionIds.length)
   })
 
-  it('lists the settings sections in the IA order, with People hidden until P5.1', () => {
+  it('lists the settings sections in the IA order', () => {
     const ctx = { hasFolder: false, agents: false, ai: false }
     expect(settingsSections(ctx).map((section) => section.id)).toEqual([
       'general',
       'projects',
+      'people',
       'notifications',
       'ai',
       'agents',
@@ -97,7 +98,6 @@ describe('navigation registry', () => {
       'advanced',
       'about'
     ])
-    expect(SETTINGS_SECTIONS.some((section) => section.id === 'people')).toBe(true)
   })
 
   it('maps the settings tabs from before P3.3 to their sections', () => {

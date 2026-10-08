@@ -8,6 +8,7 @@ import { BoardBulkBar, BoardFilterBar } from './BoardToolbar'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
 import { Badge, Button, Dialog, IconButton, NumberField, StatusBadge } from '../../ui'
 import { ChevronDown, ChevronRight, ListChecks, Plus } from '../../ui/icons'
+import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
 
 /** The column's count, and its WIP limit as "3 / 5" (warning colour when over). */
@@ -124,6 +125,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   }, [ws.workItems])
 
   const dragged = ws.draggingWorkItemId ? ws.workItemsById.get(ws.draggingWorkItemId) : undefined
+  const people = usePeople()
 
   const milestoneLanes: Swimlane[] = [
     ...ws.milestones.map((milestone) => ({
@@ -190,14 +192,39 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     onMove: (item, status) => void ws.moveWorkItem(item, status)
   })
 
+  // Me first, then everyone else with work here, then unassigned work.
+  const assigneeLanes: Swimlane[] = [
+    ...people.all
+      .filter(
+        (person) =>
+          person.isMe || ws.filteredWorkItems.some((item) => item.assigneeId === person.id)
+      )
+      .map((person) => ({
+        id: `assignee-${person.id}`,
+        title: person.isMe ? `${person.name} (you)` : person.name,
+        subtitle: person.archivedAt ? 'Archived' : undefined,
+        items: ws.filteredWorkItems.filter((item) => item.assigneeId === person.id)
+      })),
+    {
+      id: 'assignee-none',
+      title: 'Unassigned',
+      subtitle: 'Tasks nobody is doing yet',
+      items: ws.filteredWorkItems.filter(
+        (item) => !item.assigneeId || !people.byId.has(item.assigneeId)
+      )
+    }
+  ]
+
   const lanes =
-    ws.boardGroupBy === 'milestone'
-      ? milestoneLanes
-      : ws.boardGroupBy === 'goal'
-        ? goalLanes
-        : ws.boardGroupBy === 'origin'
-          ? originLanes
-          : []
+    ws.boardGroupBy === 'assignee'
+      ? assigneeLanes
+      : ws.boardGroupBy === 'milestone'
+        ? milestoneLanes
+        : ws.boardGroupBy === 'goal'
+          ? goalLanes
+          : ws.boardGroupBy === 'origin'
+            ? originLanes
+            : []
 
   /** One column, on the board or inside a lane. */
   const renderColumn = (

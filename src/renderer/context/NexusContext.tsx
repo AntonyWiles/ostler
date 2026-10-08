@@ -7,7 +7,7 @@ import React, {
   useRef,
   ReactNode
 } from 'react'
-import type { RendererProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
+import type { EstimateUnit, RendererProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
 
 interface NexusContextValue {
   projects: RendererProject[]
@@ -118,4 +118,13 @@ export function useNexus() {
     throw new Error('useNexus must be used within a NexusProvider')
   }
   return context
+}
+
+/**
+ * How a project counts estimates (D22): points unless it chose hours.
+ * Outside a NexusProvider (a component rendered on its own) it is points.
+ */
+export function useProjectEstimateUnit(projectId: string): EstimateUnit {
+  const context = useContext(NexusContext)
+  return context?.getProjectById(projectId)?.estimateUnit ?? 'points'
 }

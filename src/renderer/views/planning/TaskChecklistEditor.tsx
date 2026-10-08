@@ -1,22 +1,41 @@
 import { useEffect, useRef } from 'react'
-import { Button, IconButton, TextField } from '../../ui'
+import { Button, Checkbox, IconButton, ProgressBar, TextField } from '../../ui'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from '../../ui/icons'
 
+/** "3 of 5 done": the checklist's progress, counted over the saved items. */
+export function checklistProgressText(done: number, total: number): string {
+  return `${done} of ${total} done`
+}
+
 /**
- * The checklist (stored as a task's acceptance criteria) as a list of rows:
- * add, reorder and delete, rather than one line per entry in a textarea.
- * Enter in a row adds the next one. Blank rows are dropped when the task is
- * saved.
+ * The checklist (stored as a task's acceptance criteria, D21) as a list of
+ * rows: tick, add, reorder and delete, rather than one line per entry in a
+ * textarea. Enter in a row adds the next one. Blank rows are dropped when
+ * the task is saved.
+ *
+ * Ticks apply at once (`onCheck`) and only to saved items: a row typed since
+ * the last save is ticked once the task is saved. Edits to the text wait for
+ * Save, like the rest of the drawer.
  */
 export function TaskChecklistEditor({
   items,
-  onChange
+  onChange,
+  saved = [],
+  checked = [],
+  onCheck
 }: {
   items: string[]
   onChange: (items: string[]) => void
+  /** The checklist as last saved: only these can be ticked. */
+  saved?: string[]
+  /** The saved items that are ticked. */
+  checked?: string[]
+  onCheck?: (text: string, checked: boolean) => void
 }) {
   const inputs = useRef<Array<HTMLInputElement | null>>([])
   const focusNext = useRef<number | null>(null)
+  const checkedSet = new Set(checked)
+  const doneCount = saved.filter((text) => checkedSet.has(text)).length
 
   useEffect(() => {
     if (focusNext.current === null) return
@@ -42,54 +61,86 @@ export function TaskChecklistEditor({
 
   return (
     <div className="task-checklist">
+      {onCheck && saved.length > 0 && (
+        <ProgressBar
+          label="Checklist"
+          showLabel
+          className="task-checklist__progress"
+          value={doneCount}
+          max={saved.length}
+          valueText={checklistProgressText(doneCount, saved.length)}
+          tone={doneCount === saved.length ? 'success' : 'accent'}
+        />
+      )}
       {items.length > 0 && (
         <ol className="task-checklist__rows">
-          {items.map((entry, index) => (
-            <li key={index} className="task-checklist__row">
-              <TextField
-                ref={(node) => {
-                  inputs.current[index] = node
-                }}
-                label={`Checklist item ${index + 1}`}
-                hideLabel
-                value={entry}
-                placeholder="Something to check"
-                onChange={(event) =>
-                  onChange(
-                    items.map((current, position) =>
-                      position === index ? event.target.value : current
+          {items.map((entry, index) => {
+            const text = entry.trim()
+            const tickable = onCheck !== undefined && text !== '' && saved.includes(text)
+            const isChecked = tickable && checkedSet.has(text)
+            return (
+              <li
+                key={index}
+                className={['task-checklist__row', isChecked && 'is-checked']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {onCheck && (
+                  <Checkbox
+                    label={null}
+                    aria-label={`Done: ${text || `item ${index + 1}`}`}
+                    className="task-checklist__check"
+                    checked={isChecked}
+                    disabled={!tickable}
+                    title={tickable ? undefined : 'Save the task to tick this item'}
+                    onChange={(event) => onCheck(text, event.target.checked)}
+                  />
+                )}
+                <TextField
+                  ref={(node) => {
+                    inputs.current[index] = node
+                  }}
+                  label={`Checklist item ${index + 1}`}
+                  hideLabel
+                  value={entry}
+                  placeholder="Something to check"
+                  onChange={(event) =>
+                    onChange(
+                      items.map((current, position) =>
+                        position === index ? event.target.value : current
+                      )
                     )
-                  )
-                }
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    insertAt(index + 1)
                   }
-                }}
-              />
-              <IconButton
-                size="sm"
-                icon={ChevronUp}
-                label={`Move item ${index + 1} up`}
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-              />
-              <IconButton
-                size="sm"
-                icon={ChevronDown}
-                label={`Move item ${index + 1} down`}
-                disabled={index === items.length - 1}
-                onClick={() => move(index, index + 1)}
-              />
-              <IconButton
-                size="sm"
-                icon={Trash2}
-                label={`Delete item ${index + 1}`}
-                onClick={() => remove(index)}
-              />
-            </li>
-          ))}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      insertAt(index + 1)
+                    }
+                  }}
+                />
+                <IconButton
+                  size="sm"
+                  icon={ChevronUp}
+                  label={`Move item ${index + 1} up`}
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                />
+                <IconButton
+                  size="sm"
+                  icon={ChevronDown}
+                  label={`Move item ${index + 1} down`}
+                  disabled={index === items.length - 1}
+                  onClick={() => move(index, index + 1)}
+                />
+                <IconButton
+                  size="sm"
+                  icon={Trash2}
+                  label={`Delete item ${index + 1}`}
+                  onClick={() => remove(index)}
+                />
+              </li>
+            )
+          })}
         </ol>
       )}
       <Button size="sm" variant="ghost" icon={Plus} onClick={() => insertAt(items.length)}>

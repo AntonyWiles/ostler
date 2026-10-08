@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import { MemoryRouter, Routes, Route, useSearchParams } from 'react-router-dom'
 import { NexusProvider } from './context/NexusContext'
+import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
 import { SettingsView } from './views/SettingsView'
 import { HomeView } from './views/home/HomeView'
@@ -42,31 +43,33 @@ export function App() {
           <ConfirmProvider>
             <NexusProvider>
               <FeaturesProvider>
-                <MemoryRouter initialEntries={[startPath()]}>
-                  <Routes>
-                    <Route path="/" element={<AppShell />}>
-                      {/* Paths from information-architecture.md, "Routes". */}
-                      <Route path="home" element={<HomeView />} />
-                      <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
-                      <Route path="settings" element={<SettingsIndex />} />
-                      <Route path="settings/:section" element={<SettingsView />} />
-                      {UiGallery && (
-                        <Route
-                          path="dev/ui"
-                          element={
-                            <Suspense fallback={null}>
-                              <UiGallery />
-                            </Suspense>
-                          }
-                        />
-                      )}
-                      {/* `/` and the old paths, until P10.1. */}
-                      <Route index element={<LegacyRedirect />} />
-                      <Route path="project/:id" element={<LegacyRedirect />} />
-                      <Route path="*" element={<LegacyRedirect />} />
-                    </Route>
-                  </Routes>
-                </MemoryRouter>
+                <PeopleProvider>
+                  <MemoryRouter initialEntries={[startPath()]}>
+                    <Routes>
+                      <Route path="/" element={<AppShell />}>
+                        {/* Paths from information-architecture.md, "Routes". */}
+                        <Route path="home" element={<HomeView />} />
+                        <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
+                        <Route path="settings" element={<SettingsIndex />} />
+                        <Route path="settings/:section" element={<SettingsView />} />
+                        {UiGallery && (
+                          <Route
+                            path="dev/ui"
+                            element={
+                              <Suspense fallback={null}>
+                                <UiGallery />
+                              </Suspense>
+                            }
+                          />
+                        )}
+                        {/* `/` and the old paths, until P10.1. */}
+                        <Route index element={<LegacyRedirect />} />
+                        <Route path="project/:id" element={<LegacyRedirect />} />
+                        <Route path="*" element={<LegacyRedirect />} />
+                      </Route>
+                    </Routes>
+                  </MemoryRouter>
+                </PeopleProvider>
               </FeaturesProvider>
             </NexusProvider>
           </ConfirmProvider>

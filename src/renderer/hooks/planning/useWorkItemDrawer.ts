@@ -39,6 +39,9 @@ export function useWorkItemDrawer(
   const [editPriority, setEditPriority] = useState<PlanningPriority>('medium')
   const [editMilestoneId, setEditMilestoneId] = useState('')
   const [editTargetDate, setEditTargetDate] = useState('')
+  const [editStartDate, setEditStartDate] = useState('')
+  const [editAssigneeId, setEditAssigneeId] = useState<string | null>(null)
+  const [editEstimate, setEditEstimate] = useState<number | null>(null)
   const [editLabels, setEditLabels] = useState<string[]>([])
   /** The checklist, one row per entry. Blank rows are dropped on save. */
   const [editCriteria, setEditCriteria] = useState<string[]>([])
@@ -78,6 +81,9 @@ export function useWorkItemDrawer(
     setEditPriority(item.priority)
     setEditMilestoneId(item.milestoneId ?? '')
     setEditTargetDate(item.targetDate ?? '')
+    setEditStartDate(item.startDate ?? '')
+    setEditAssigneeId(item.assigneeId)
+    setEditEstimate(item.estimate)
     setEditLabels(item.labels)
     setEditCriteria(item.acceptanceCriteria)
     setEditDependencyIds(item.dependencyIds)
@@ -112,6 +118,9 @@ export function useWorkItemDrawer(
       editPriority !== selectedWorkItem.priority ||
       editMilestoneId !== (selectedWorkItem.milestoneId ?? '') ||
       editTargetDate !== (selectedWorkItem.targetDate ?? '') ||
+      editStartDate !== (selectedWorkItem.startDate ?? '') ||
+      editAssigneeId !== selectedWorkItem.assigneeId ||
+      editEstimate !== selectedWorkItem.estimate ||
       !sameList(cleanList(editLabels), selectedWorkItem.labels) ||
       !sameList(cleanList(editCriteria), selectedWorkItem.acceptanceCriteria) ||
       !sameList([...editDependencyIds].sort(), [...selectedWorkItem.dependencyIds].sort()) ||
@@ -188,6 +197,9 @@ export function useWorkItemDrawer(
         priority: editPriority,
         milestoneId: editMilestoneId || null,
         targetDate: editTargetDate || null,
+        startDate: editStartDate || null,
+        assigneeId: editAssigneeId,
+        estimate: editEstimate,
         labels: cleanList(editLabels),
         acceptanceCriteria: cleanList(editCriteria),
         dependencyIds: editDependencyIds,
@@ -230,6 +242,27 @@ export function useWorkItemDrawer(
     })
   }
 
+  /**
+   * Ticks a saved checklist item straight away, apart from Save: a tick is a
+   * fact about the work, not an edit to the task. Only the tick changes;
+   * the task stays in its column.
+   */
+  const setChecklistItemChecked = async (criterionText: string, checked: boolean) => {
+    if (!selectedWorkItemId) return
+    const result = await window.nexusAPI.setPlanningChecklistItemChecked(
+      selectedWorkItemId,
+      criterionText,
+      checked
+    )
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    setWorkItems((current) =>
+      current.map((item) => (item.id === result.value.id ? result.value : item))
+    )
+  }
+
   return {
     selectedWorkItemId,
     selectedWorkItem,
@@ -249,6 +282,13 @@ export function useWorkItemDrawer(
     setEditMilestoneId,
     editTargetDate,
     setEditTargetDate,
+    editStartDate,
+    setEditStartDate,
+    editAssigneeId,
+    setEditAssigneeId,
+    editEstimate,
+    setEditEstimate,
+    setChecklistItemChecked,
     editLabels,
     setEditLabels,
     editCriteria,

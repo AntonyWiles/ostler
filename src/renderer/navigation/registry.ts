@@ -242,8 +242,7 @@ export const PROJECT_VIEWS = [
 export const SETTINGS_SECTIONS = [
   section('general', 'General', 10, ['appearance', 'theme', 'density', 'accent', 'start-up']),
   section('projects', 'Projects', 20, ['folders', 'colour', 'archive', 'remove']),
-  // Registered so its place is fixed; P5.1 builds People and "Me".
-  section('people', 'People', 30, ['me', 'assignees'], () => false),
+  section('people', 'People', 30, ['me', 'assignees', 'assign', 'team']),
   section('notifications', 'Notifications', 40, ['alerts']),
   section('ai', 'AI', 50, ['provider', 'model', 'key', 'set up AI']),
   section('agents', 'Agents', 60, ['harness', 'automation API', 'connected agents', 'tokens']),

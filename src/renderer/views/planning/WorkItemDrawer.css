@@ -499,3 +499,35 @@ button.task-library-list__open:hover .task-library-list__title {
     border-color: CanvasText;
   }
 }
+
+/* Assignee: the picker, with "Assign to me" beside it. */
+.assignee-field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.assignee-field > .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.assignee-field__me {
+  flex-shrink: 0;
+  margin-bottom: var(--space-050);
+}
+
+/* Checklist ticks and progress */
+.task-checklist__progress {
+  width: 100%;
+}
+
+.task-checklist__check {
+  flex-shrink: 0;
+  margin-right: var(--space-100);
+}
+
+.task-checklist__row.is-checked .ui-input-box input {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}

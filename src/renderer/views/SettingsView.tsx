@@ -14,6 +14,7 @@ import { CircleCheck } from '../ui/icons'
 import { SettingsProvider, type SettingsApi } from './settings/settings-form'
 import { GeneralSection } from './settings/sections/GeneralSection'
 import { ProjectsSection } from './settings/sections/ProjectsSection'
+import { PeopleSection } from './settings/sections/PeopleSection'
 import { NotificationsSection } from './settings/sections/NotificationsSection'
 import { AiSection } from './settings/sections/AiSection'
 import { AgentsSection } from './settings/sections/AgentsSection'
@@ -25,8 +26,7 @@ import './SettingsView.css'
 const SECTION_CONTENT: Record<SettingsSectionId, () => ReactNode> = {
   general: () => <GeneralSection />,
   projects: () => <ProjectsSection />,
-  // Hidden until P5.1 builds People; never reached from the navigation.
-  people: () => null,
+  people: () => <PeopleSection />,
   notifications: () => <NotificationsSection />,
   ai: () => <AiSection />,
   agents: () => <AgentsSection />,

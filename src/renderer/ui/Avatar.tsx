@@ -7,6 +7,8 @@ export interface AvatarProps {
   name: string
   /** Any CSS colour. Defaults to one of the chart tokens, picked from the name. */
   color?: string
+  /** Initials to show instead of the ones from the name (a person's own). */
+  initials?: string
   size?: 'sm' | 'md' | 'lg'
   className?: string
 }
@@ -24,7 +26,7 @@ export function paletteIndex(name: string): number {
 }
 
 /** Initials on a colour. */
-export function Avatar({ name, color, size = 'md', className }: AvatarProps) {
+export function Avatar({ name, color, initials: shown, size = 'md', className }: AvatarProps) {
   return (
     <span
       role="img"
@@ -33,7 +35,7 @@ export function Avatar({ name, color, size = 'md', className }: AvatarProps) {
       className={cx('ui-avatar', `ui-avatar--${size}`, className)}
       style={{ background: color ?? `var(--chart-${paletteIndex(name)})` }}
     >
-      <span aria-hidden="true">{initials(name)}</span>
+      <span aria-hidden="true">{shown || initials(name)}</span>
     </span>
   )
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   normalizeHarnessCommitRules,
+  type EstimateUnit,
   type ProjectAutoDispatchConfig,
   type RendererProject
 } from '@shared/nexus-api'
@@ -13,6 +14,7 @@ import {
   InlineAlert,
   NumberField,
   Section,
+  SegmentedControl,
   Select,
   Switch,
   TextArea,
@@ -21,6 +23,7 @@ import {
 } from '../ui'
 import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { renameProject } from './ProjectActions'
 import './ProjectSettingsDialog.css'
 
@@ -125,6 +128,16 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     }
   }
 
+  const saveEstimateUnit = async (estimateUnit: EstimateUnit) => {
+    const result = await window.nexusAPI.updateProject(current.id, { estimateUnit })
+    if (result.ok) done(result.value)
+    else setError(result.error)
+  }
+  const labelsSaved = useCallback(() => {
+    setError(null)
+    setSaved(true)
+  }, [])
+
   const saveAutoRun = async (updates: Partial<ProjectAutoDispatchConfig>) => {
     const result = await window.nexusAPI.updateProjectAutoDispatchConfig(current.id, updates)
     if (result.ok) {
@@ -207,6 +220,25 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
               <Button onClick={() => void linkFolder()}>Link a folder…</Button>
             </div>
           )}
+        </Group>
+
+        <Group title="Estimates" description="How this project's task estimates count.">
+          <SegmentedControl
+            label="Estimate in"
+            value={current.estimateUnit ?? 'points'}
+            onChange={(unit) => void saveEstimateUnit(unit)}
+            options={[
+              { value: 'points', label: 'Points' },
+              { value: 'hours', label: 'Hours' }
+            ]}
+          />
+        </Group>
+
+        <Group
+          title="Labels"
+          description="The labels on this project's tasks. A colour tells them apart on the Board."
+        >
+          <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
         </Group>
 
         {autoRun && (

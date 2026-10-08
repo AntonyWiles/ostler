@@ -4,7 +4,9 @@ import type { AgentPill } from '@shared/planning/queue'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
-import { cardDue } from './card-due'
+import { cardDateRangeTitle, cardDue } from './card-due'
+import { usePeople } from '../../context/PeopleContext'
+import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
 import {
   Badge,
@@ -26,6 +28,7 @@ import {
   FileDiff,
   Icon,
   Link2,
+  ListChecks,
   ListTree,
   PanelRightOpen,
   Paperclip,
@@ -83,6 +86,11 @@ export function PlanningCard({
   const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
   const attachedCount = ws.attachmentCounts[item.id] ?? 0
   const due = item.targetDate ? cardDue(item.targetDate, status === 'done') : null
+  const rangeTitle = cardDateRangeTitle(item.startDate, item.targetDate, status === 'done')
+  const people = usePeople()
+  const assignee = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
+  const checklistTotal = item.acceptanceCriteria.length
+  const checklistDone = item.checkedCriteria.length
   const menuItems = taskMenuItems(item, ws, features)
 
   // Agent facts, read only while agents are on.
@@ -247,10 +255,25 @@ export function PlanningCard({
         <div className="task-card__meta">
           {item.priority !== 'medium' && <PriorityIcon priority={item.priority} />}
           {due && (
-            <span className={`task-card__due is-${due.tone}`} title={due.title}>
+            <span className={`task-card__due is-${due.tone}`} title={rangeTitle ?? due.title}>
               <Icon icon={CalendarDays} />
               {due.text}
               {due.tone === 'overdue' && <VisuallyHidden> (overdue)</VisuallyHidden>}
+            </span>
+          )}
+          {!due && rangeTitle && (
+            <span title={rangeTitle}>
+              <Icon icon={CalendarDays} label={rangeTitle} />
+            </span>
+          )}
+          {checklistTotal > 0 && (
+            <span
+              className={`task-card__checklist${checklistDone === checklistTotal ? ' is-complete' : ''}`}
+              title={`Checklist: ${checklistDone} of ${checklistTotal} done`}
+            >
+              <Icon icon={ListChecks} />
+              {checklistDone}/{checklistTotal}
+              <VisuallyHidden> checklist items done</VisuallyHidden>
             </span>
           )}
           {subtaskCount > 0 && (
@@ -306,6 +329,11 @@ export function PlanningCard({
             <Icon icon={Clock} label={ageTitle} />
             {aged && age}
           </span>
+          {assignee && (
+            <span className="task-card__assignee" title={`Assigned to ${assignee.name}`}>
+              <PersonAvatar person={assignee} />
+            </span>
+          )}
         </div>
 
         {(item.labels.length > 0 || pill) && (
@@ -316,7 +344,7 @@ export function PlanningCard({
               </Badge>
             )}
             {item.labels.slice(0, MAX_LABELS).map((label) => (
-              <Chip key={label} className="task-card__label">
+              <Chip key={label} className="task-card__label" color={ws.labelColor(label)}>
                 {label}
               </Chip>
             ))}

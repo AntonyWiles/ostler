@@ -64,6 +64,8 @@ export interface PlanningHandlerDependencies {
     port: number
   ): string
   notifyHarnessState(project: WatchedProject): void
+  /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning': the Board reloads. */
+  notifyPlanningChanged(project: WatchedProject): void
   /** Links created work items to the library items their draft was written from. */
   recordWorkItemSources(
     projectId: string,
@@ -88,6 +90,7 @@ export function registerPlanningHandlers({
   queueWorkItemForHarness,
   formatPlanningAgentHandoff,
   notifyHarnessState,
+  notifyPlanningChanged,
   recordWorkItemSources,
   recordWorkItemAttachments
 }: PlanningHandlerDependencies): void {
@@ -237,16 +240,26 @@ export function registerPlanningHandlers({
   projectIpc(IPC_CHANNELS.GET_PLANNING_LABELS, (project) =>
     planningService.listProjectLabels(project.id)
   )
-  projectIpc(IPC_CHANNELS.SET_PLANNING_LABEL_COLOR, (project, name: string, color: string) =>
+  // Label changes reach tasks the Board may be showing, so each one tells it.
+  const labelIpc = <TArgs extends unknown[], TValue>(
+    channel: string,
+    handler: (project: WatchedProject, ...args: TArgs) => TValue
+  ) =>
+    projectIpc(channel, (project, ...args: TArgs) => {
+      const value = handler(project, ...args)
+      notifyPlanningChanged(project)
+      return value
+    })
+  labelIpc(IPC_CHANNELS.SET_PLANNING_LABEL_COLOR, (project, name: string, color: string) =>
     planningService.setLabelColor(project.id, name, color)
   )
-  projectIpc(IPC_CHANNELS.RENAME_PLANNING_LABEL, (project, from: string, to: string) =>
+  labelIpc(IPC_CHANNELS.RENAME_PLANNING_LABEL, (project, from: string, to: string) =>
     planningService.renameLabel(project.id, from, to)
   )
-  projectIpc(IPC_CHANNELS.DELETE_PLANNING_LABEL, (project, name: string) =>
+  labelIpc(IPC_CHANNELS.DELETE_PLANNING_LABEL, (project, name: string) =>
     planningService.deleteLabel(project.id, name)
   )
-  projectIpc(IPC_CHANNELS.RESTORE_PLANNING_LABEL, (project, deletion: PlanningLabelDeletion) =>
+  labelIpc(IPC_CHANNELS.RESTORE_PLANNING_LABEL, (project, deletion: PlanningLabelDeletion) =>
     planningService.restoreLabel(project.id, deletion)
   )
   handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>

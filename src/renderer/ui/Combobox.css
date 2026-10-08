@@ -52,6 +52,12 @@
   color: var(--color-link);
 }
 
+.ui-combobox__prefix {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .ui-combobox__text {
   display: flex;
   flex-direction: column;

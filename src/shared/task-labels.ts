@@ -1,4 +1,4 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from './nexus-api'
+import type { EstimateUnit, PlanningPriority, PlanningWorkItemStatus } from './nexus-api'
 
 /*
  * The words the interface uses for a task's status and priority: the one
@@ -52,4 +52,13 @@ export function taskStatusLabel(status: PlanningWorkItemStatus): string {
 
 export function taskPriorityLabel(priority: PlanningPriority): string {
   return TASK_PRIORITY_LABELS[priority] ?? priority
+}
+
+/** The estimate field's unit, short: "pts" or "h". */
+export const ESTIMATE_UNIT_SHORT: Record<EstimateUnit, string> = { points: 'pts', hours: 'h' }
+
+/** An estimate in words: "1 point", "3 hours", "2.5 points". */
+export function formatEstimate(estimate: number, unit: EstimateUnit): string {
+  const word = unit === 'hours' ? 'hour' : 'point'
+  return `${estimate} ${word}${estimate === 1 ? '' : 's'}`
 }

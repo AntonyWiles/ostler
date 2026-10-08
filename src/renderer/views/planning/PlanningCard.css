@@ -208,3 +208,7 @@
     border-color: Highlight;
   }
 }
+
+.task-card__checklist.is-complete {
+  color: var(--color-success);
+}
