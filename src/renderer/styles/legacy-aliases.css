@@ -1,0 +1,81 @@
+/*
+ * The old variable names, mapped onto the tokens in tokens.css. Feature CSS
+ * written before P2.1 still uses them; P4 moves each screen onto the tokens
+ * and P4.3 deletes this file. Never add a raw value here, and never use these
+ * names in new CSS.
+ */
+
+:root {
+  /* Surfaces (old variables.css) */
+  --color-surface-elevated: var(--color-surface-raised);
+  --color-accent-bg: var(--color-accent-subtle);
+  --color-success-bg: var(--color-success-subtle);
+  --color-warning-bg: var(--color-warning-subtle);
+  --color-error: var(--color-danger);
+  --color-error-bg: var(--color-danger-subtle);
+  --color-sidebar-bg: var(--color-surface);
+  --color-sidebar-active: var(--color-surface-active);
+  --color-chat-user: var(--color-accent-subtle);
+  --color-chat-assistant: var(--color-surface);
+
+  /* Older compatibility names */
+  --bg-main: var(--color-bg);
+  --bg-primary: var(--color-bg);
+  --bg-secondary: var(--color-surface);
+  --bg-tertiary: var(--color-surface-raised);
+  --bg-input: var(--color-surface);
+  --bg-hover: var(--color-surface-hover);
+  --bg-active: var(--color-surface-active);
+  --bg-sidebar: var(--color-surface);
+  --bg-statusbar: var(--color-surface);
+  --bg-card: var(--color-surface);
+  --card-bg: var(--color-surface);
+  --panel-bg: var(--color-surface);
+  --input-bg: var(--color-surface);
+  --hover-bg: var(--color-surface-hover);
+  --code-bg: var(--color-surface-sunken);
+  --text-primary: var(--color-text);
+  --color-text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --border-color: var(--color-border);
+  --accent-color: var(--color-accent);
+  --accent-hover: var(--color-accent-hover);
+  --danger-color: var(--color-danger);
+  --warning: var(--color-warning);
+  --color-bg-secondary: var(--color-surface);
+  --color-muted-bg: var(--color-surface-hover);
+  --color-background: var(--color-bg);
+  --color-background-hover: var(--color-surface-hover);
+
+  /* Old nexus-theme.css panels: solid surfaces now, no glow or translucency */
+  --nexus-canvas-glow: none;
+  --nexus-panel: var(--color-surface);
+  --nexus-panel-strong: var(--color-surface);
+  --nexus-panel-soft: var(--color-surface-sunken);
+  --nexus-control: var(--color-surface);
+  --nexus-border: var(--color-border);
+  --nexus-focus-ring: 0 0 0 var(--focus-ring-width) var(--color-accent-subtle);
+  --nexus-panel-shadow: var(--shadow-sm);
+
+  /* Old density scale. Spacing keeps its sizes on the 4 px grid; type moves
+     up the new scale so text grows towards readable at once. */
+  --space-1: var(--space-050);
+  --space-2: var(--space-100);
+  --space-3: var(--space-150);
+  --space-4: var(--space-200);
+  --space-5: var(--space-300);
+  --space-6: var(--space-300);
+  --space-7: var(--space-400);
+  --control-pad-y: var(--space-100);
+  --control-pad-x: var(--space-300);
+  --font-xs: var(--text-caption);
+  --font-sm: var(--text-caption);
+  --font-md: var(--text-body-sm);
+  --font-lg: var(--text-body);
+
+  --radius-sm: var(--radius-control);
+  --radius-xl: var(--radius-lg);
+  --transition-fast: var(--motion-fast) var(--ease-standard);
+  --transition-normal: var(--motion-normal) var(--ease-standard);
+}
