@@ -379,7 +379,7 @@ export function NewProjectWizard({
               label="Initialize a Git repository"
               hint={
                 gitAvailable
-                  ? 'Agent sessions work on isolated branches forked from your repository, so they need one.'
+                  ? 'Agents work in their own copies of your repository, so they need one.'
                   : 'Git was not found on this PC. Install it, then initialize the folder later.'
               }
               checked={initGit}
@@ -388,7 +388,7 @@ export function NewProjectWizard({
             />
             <Checkbox
               label="Make an initial commit"
-              hint="Agent sessions fork from the latest commit, so they cannot start until one exists."
+              hint="Agents start from your latest commit, so they can't start until one exists."
               checked={initGit && initialCommit}
               disabled={!initGit}
               onChange={(event) => setInitialCommit(event.target.checked)}
@@ -441,7 +441,7 @@ export function NewProjectWizard({
                   <th>Git</th>
                   <td>
                     {!initGit
-                      ? 'Not a repository. Agent sessions are unavailable until you run git init.'
+                      ? "Not a Git repository. Agents can't work here until you run git init."
                       : initialCommit
                         ? 'New repository with an initial commit'
                         : 'New repository, no commits yet'}
@@ -459,7 +459,7 @@ export function NewProjectWizard({
             </table>
             {initGit && !initialCommit && (
               <InlineAlert tone="warning">
-                With no commit, agent sessions cannot start in this project until you make one.
+                With no commit, agents can't start in this project until you make one.
               </InlineAlert>
             )}
           </>

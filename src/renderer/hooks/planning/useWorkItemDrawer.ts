@@ -106,7 +106,7 @@ export function useWorkItemDrawer(
    */
   const improveWorkItem = async (sourceIds?: string[]) => {
     if (!selectedWorkItem) return
-    await runImproving('Failed to improve work item', async () => {
+    await runImproving("Couldn't improve task. Try again.", async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(
         selectedWorkItem.projectId,
         selectedWorkItem.id,
@@ -120,7 +120,7 @@ export function useWorkItemDrawer(
 
   const improveSpecificWorkItem = async (item: PlanningWorkItem) => {
     openWorkItem(item)
-    await runImproving('Failed to improve the work item', async () => {
+    await runImproving("Couldn't improve the task. Try again.", async () => {
       const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
       assertResult(result)
       setRedraftSourceIds(null)
@@ -156,7 +156,7 @@ export function useWorkItemDrawer(
   const saveWorkItem = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selectedWorkItemId) return
-    await runBusy('Failed to save work item', async () => {
+    await runBusy("Couldn't save task. Try again.", async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(selectedWorkItemId, {
         title: editTitle,
         description: editDescription,

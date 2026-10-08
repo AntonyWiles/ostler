@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { RendererProject } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
-import { homePath, parseAppPath, settingsPath } from '../navigation/paths'
+import { homePath, parseAppPath } from '../navigation/paths'
 import { ProjectRemovalWizard } from '../views/settings/ProjectRemovalWizard'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
 import { Archive, Palette, Pencil, Settings, Trash2 } from '../ui/icons'
 
@@ -25,6 +26,7 @@ export function useProjectActions(): {
   const [renaming, setRenaming] = useState<RendererProject | null>(null)
   const [colouring, setColouring] = useState<RendererProject | null>(null)
   const [removing, setRemoving] = useState<RendererProject | null>(null)
+  const [configuring, setConfiguring] = useState<RendererProject | null>(null)
 
   const leaveIfOpen = (project: RendererProject) => {
     const here = parseAppPath(location.pathname)
@@ -54,10 +56,10 @@ export function useProjectActions(): {
       icon: Palette,
       onSelect: () => setColouring(project)
     }),
-    settings: () => ({
-      label: 'Project settings',
+    settings: (project) => ({
+      label: 'Project settings…',
       icon: Settings,
-      onSelect: () => navigate(settingsPath('projects'))
+      onSelect: () => setConfiguring(project)
     }),
     archive: (project) => ({
       label: 'Archive project',
@@ -79,6 +81,13 @@ export function useProjectActions(): {
 
   const dialogs = (
     <>
+      {configuring && (
+        <ProjectSettingsDialog
+          project={configuring}
+          onClose={() => setConfiguring(null)}
+          onChanged={() => void refreshProjects()}
+        />
+      )}
       {renaming && (
         <RenameProjectDialog
           project={renaming}
@@ -99,8 +108,8 @@ export function useProjectActions(): {
           onClose={() => setRemoving(null)}
           onRemoved={() => {
             toast({
-              title: `${removing.name} removed`,
-              body: 'Your project files were not touched.',
+              title: `Removed ${removing.name}`,
+              body: "Your project's files weren't touched.",
               tone: 'success'
             })
             leaveIfOpen(removing)

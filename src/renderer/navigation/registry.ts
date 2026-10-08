@@ -235,22 +235,30 @@ export const PROJECT_VIEWS = [
 ] as const satisfies readonly ViewDefinition<ProjectViewProps>[]
 
 /**
- * Settings sections: today's tabs, in today's order, until P3.3 reorganises
- * them. SettingsView renders each section's content itself.
+ * Settings sections (information-architecture.md, "Settings"). SettingsView
+ * renders each section's content; this list decides which exist and in what
+ * order.
  */
 export const SETTINGS_SECTIONS = [
-  section('projects', 'Projects', 10, ['folders', 'colour', 'remove']),
-  section('appearance', 'Appearance', 20, ['theme', 'density', 'accent', 'dark', 'light']),
-  section('ai', 'Ai', 30, ['provider', 'model', 'key']),
-  section('watcher', 'Watcher', 40, ['file activity']),
-  section('harness', 'Harness', 50, ['agents', 'automation', 'token']),
-  section('notifications', 'Notifications', 60),
-  section('git', 'Git', 70),
-  section('database', 'Database', 80, ['backups', 'restore', 'size']),
+  section('general', 'General', 10, ['appearance', 'theme', 'density', 'accent', 'start-up']),
+  section('projects', 'Projects', 20, ['folders', 'colour', 'archive', 'remove']),
+  // Registered so its place is fixed; P5.1 builds People and "Me".
+  section('people', 'People', 30, ['me', 'assignees'], () => false),
+  section('notifications', 'Notifications', 40, ['alerts']),
+  section('ai', 'AI', 50, ['provider', 'model', 'key', 'set up AI']),
+  section('agents', 'Agents', 60, ['harness', 'automation API', 'connected agents', 'tokens']),
+  section('data', 'Data', 70, ['database', 'backups', 'restore', 'size']),
+  section('advanced', 'Advanced', 80, ['file activity', 'watcher', 'git', 'ports', 'developer']),
   section('about', 'About', 90, ['version', 'diagnostics'])
 ] as const
 
-function section<Id extends string>(id: Id, label: string, order: number, keywords?: string[]) {
+function section<Id extends string>(
+  id: Id,
+  label: string,
+  order: number,
+  keywords?: string[],
+  isAvailable: (ctx: ViewContext) => boolean = always
+) {
   return {
     id,
     scope: 'global',
@@ -259,8 +267,20 @@ function section<Id extends string>(id: Id, label: string, order: number, keywor
     order,
     placement: 'tab',
     keywords,
-    isAvailable: always
+    isAvailable
   } as const satisfies ViewDefinition
+}
+
+/**
+ * Settings tabs before P3.3, mapped to the section that holds them now, so
+ * old links (`/settings/harness`, `?tab=database`) still land. Kept until P10.1.
+ */
+export const LEGACY_SETTINGS_SECTIONS: Record<string, SettingsSectionId> = {
+  appearance: 'general',
+  watcher: 'advanced',
+  git: 'advanced',
+  harness: 'agents',
+  database: 'data'
 }
 
 export type GlobalViewId = (typeof GLOBAL_VIEWS)[number]['id']
@@ -270,7 +290,7 @@ export type ProjectViewDefinition = (typeof PROJECT_VIEWS)[number]
 
 /** The first view of a project, and where an unavailable view falls back to. */
 export const DEFAULT_PROJECT_VIEW: ProjectViewId = 'overview'
-export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = 'projects'
+export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = 'general'
 
 function byOrder<T extends { order: number }>(views: readonly T[]): T[] {
   return [...views].sort((a, b) => a.order - b.order)
@@ -295,8 +315,9 @@ export function globalViews(ctx: ViewContext): (typeof GLOBAL_VIEWS)[number][] {
   return byOrder(GLOBAL_VIEWS).filter((view) => view.isAvailable(ctx))
 }
 
-export function settingsSections(): (typeof SETTINGS_SECTIONS)[number][] {
-  return byOrder(SETTINGS_SECTIONS)
+/** The settings sections available in `ctx`, in order. */
+export function settingsSections(ctx: ViewContext): (typeof SETTINGS_SECTIONS)[number][] {
+  return byOrder(SETTINGS_SECTIONS).filter((entry) => entry.isAvailable(ctx))
 }
 
 export function findProjectView(id: string | null | undefined): ProjectViewDefinition | undefined {
@@ -309,6 +330,12 @@ export function isProjectViewId(id: string | null | undefined): id is ProjectVie
 
 export function isSettingsSectionId(id: string | null | undefined): id is SettingsSectionId {
   return SETTINGS_SECTIONS.some((entry) => entry.id === id)
+}
+
+/** A section id, an old tab's id mapped to its section, or null. */
+export function resolveSettingsSection(id: string | null | undefined): SettingsSectionId | null {
+  if (isSettingsSectionId(id)) return id
+  return (id && LEGACY_SETTINGS_SECTIONS[id]) || null
 }
 
 /** `id` if it is a project view available in `ctx`, else the default view. */

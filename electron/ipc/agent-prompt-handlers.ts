@@ -50,11 +50,11 @@ export function registerAgentPromptHandlers({
       const project = getProject(projectId)
       const state = harnessService.getState(project)
       const session = state.activeSessions.find((item) => item.id === sessionId)
-      if (!session) throw new Error('That session is no longer active')
+      if (!session) throw new Error('That agent is no longer running.')
       const task =
         state.taskQueue.find((item) => item.id === session.taskId) ??
         state.taskQueue.find((item) => item.claimedBy === session.id)
-      if (!task) throw new Error('The task reserved for this session could not be found')
+      if (!task) throw new Error('The task for this agent could not be found.')
       const prompt = buildHarnessSessionPrompt(
         configStore.get().harness.port,
         project.id,

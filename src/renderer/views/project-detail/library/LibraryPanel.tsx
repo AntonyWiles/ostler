@@ -19,6 +19,7 @@ import { LibraryPlanWorkModal } from './LibraryPlanWorkModal'
 import { useLibrarySelection } from './useLibrarySelection'
 import { bareHttpUrl, filesToImportInput, isWrittenKind, type LibrarySection } from './libraryUi'
 import './LibraryPanel.css'
+import { useFeatures } from '../../../navigation/features'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -41,6 +42,7 @@ type LinkModalState = { item: LibraryItem | null; initialUrl?: string } | null
  * do not.
  */
 export function LibraryPanel({ projectId, initialItemId, initialNewKind }: LibraryPanelProps) {
+  const features = useFeatures()
   const navigate = useNavigate()
   const [allItems, setAllItems] = useState<LibraryItem[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -531,13 +533,15 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                 <button type="button" className="btn btn-ghost btn-sm" onClick={selection.clear}>
                   Clear
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm btn-ai"
-                  onClick={() => setPlanOpen(true)}
-                >
-                  Plan work from these…
-                </button>
+                {features.ai && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm btn-ai"
+                    onClick={() => setPlanOpen(true)}
+                  >
+                    Plan work from these…
+                  </button>
+                )}
               </div>
             )}
 
@@ -552,7 +556,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     onClick={(event) => activate(primary, event)}
                     onDoubleClick={() => open(primary)}
                   >
-                    <span className="nexus-project-task-kicker">PRIMARY BRIEF</span>
+                    <span className="nexus-project-task-kicker">Primary brief</span>
                     <span className="nexus-library-banner-title">{primary.title}</span>
                     {primary.summary && (
                       <span className="nexus-library-banner-summary">{primary.summary}</span>

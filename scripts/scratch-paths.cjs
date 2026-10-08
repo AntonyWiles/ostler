@@ -9,7 +9,12 @@ const SCRATCH_ROOT = 'C:\\temp\\nexus-roadmap'
 const SCRATCH_PROJECTS_ROOT = path.win32.join(SCRATCH_ROOT, 'projects')
 
 /** Ports a scratch instance uses, so it never collides with the owner's running Nexus. */
-const SCRATCH_CONFIG = { harness: { port: 18934 }, automationApi: { port: 18935 } }
+// Agents start off, as on a new install (D10): a config file without a
+// version is otherwise migrated as an existing install, which keeps them on.
+const SCRATCH_CONFIG = {
+  harness: { enabled: false, port: 18934 },
+  automationApi: { enabled: false, port: 18935 }
+}
 
 const NAME_PATTERN = /^[a-z0-9-]+$/
 

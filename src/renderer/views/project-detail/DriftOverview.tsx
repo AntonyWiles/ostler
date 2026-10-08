@@ -65,8 +65,8 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
         <div>
           <h2>Code drift overview</h2>
           <p className="nexus-drift-subtitle">
-            Distance from {drift?.defaultBranch ?? 'the default branch'} across every worktree Nexus
-            manages for this project.
+            Distance from {drift?.defaultBranch ?? 'the default branch'} across your folder, the
+            Nexus copy and every agent workspace for this project.
           </p>
         </div>
         <button
@@ -81,7 +81,7 @@ export function DriftOverview({ projectId }: DriftOverviewProps) {
       {error && <p className="nexus-project-tasks-error">{error}</p>}
 
       {!error && !loading && !nodes.length && (
-        <p className="nexus-project-detail-empty">No worktrees to compare yet.</p>
+        <p className="nexus-project-detail-empty">Nothing to compare yet.</p>
       )}
 
       {nodes.length > 0 && (

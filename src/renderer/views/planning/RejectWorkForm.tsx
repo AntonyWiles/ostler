@@ -10,9 +10,9 @@ const DISPOSITIONS: [HarnessTaskRejection['disposition'], string, string][] = [
   [
     'rework',
     'Back to planning',
-    'Cancels the queue entry so you can revise the work item before queuing it again.'
+    'Cancels the agent run so you can revise the task before you queue it again.'
   ],
-  ['hold', 'Hold it', 'Stays queued but held — it shows as Blocked and no agent will take it.']
+  ['hold', 'Hold it', 'Stays queued but on hold: it shows as Blocked and no agent takes it.']
 ]
 
 /**
@@ -71,11 +71,11 @@ export function RejectWorkForm({
           title={
             reason.trim().length === 0
               ? 'A reason is required: it is the whole point of rejecting rather than discarding.'
-              : 'Discards this workspace, records the reason on the task, and routes it as chosen.'
+              : 'Discards the changes, records your reason on the task, and does what you chose.'
           }
           onClick={() => onReject(reason, disposition)}
         >
-          Reject and discard the workspace
+          Reject and discard changes
         </button>
       </div>
     </div>

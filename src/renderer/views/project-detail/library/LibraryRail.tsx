@@ -1,4 +1,6 @@
 import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
+import { plural } from '@shared/plural'
 import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
 import { ACCESS_OPTIONS, LIBRARY_SECTIONS, type LibrarySection } from './libraryUi'
 
@@ -55,12 +57,12 @@ export function LibraryRail({
       </nav>
 
       <section className="nexus-library-rail-group nexus-library-context">
-        <div className="nexus-project-task-kicker">NEXUS AI CONTEXT</div>
+        <div className="nexus-project-task-kicker">{BRAND.aiName} context</div>
         {context ? (
           <>
             <div
               className={`nexus-library-meter${context.overBudget ? ' over' : ''}`}
-              title="Text from Always items sent with every Nexus AI request"
+              title={`Text from Always items sent with every ${BRAND.aiName} request`}
             >
               <div className="nexus-library-meter-label">
                 <span>Text</span>
@@ -84,8 +86,8 @@ export function LibraryRail({
               className={`nexus-library-meter-label${context.imagesDropped > 0 ? ' over' : ''}`}
               title={
                 context.imagesDropped > 0
-                  ? `${context.imagesDropped} Always image(s) over the limit are not sent`
-                  : 'Images from Always items sent with every Nexus AI request'
+                  ? `${plural(context.imagesDropped, 'Always image')} over the limit ${context.imagesDropped === 1 ? 'is' : 'are'} not sent`
+                  : `Images from Always items sent with every ${BRAND.aiName} request`
               }
             >
               <span>Images</span>
@@ -113,7 +115,7 @@ export function LibraryRail({
 
       {tags.length > 0 && (
         <section className="nexus-library-rail-group">
-          <div className="nexus-project-task-kicker">TAGS</div>
+          <div className="nexus-project-task-kicker">Tags</div>
           {tags.map((name) => (
             <button
               key={name}

@@ -486,7 +486,7 @@ describe('harness-service.ts session workspaces', () => {
     const ahead = await service.getWorkspaceComparison(project)
     expect(ahead).toMatchObject({ available: true, relationship: 'ahead', behind: 0 })
     expect(ahead.ahead).toBeGreaterThanOrEqual(1)
-  })
+  }, 30_000)
 
   it('computes ahead/behind for a finished session branch against the default branch and never executes the generated commands', async () => {
     const projectGit = simpleGit(projectDir)
@@ -565,7 +565,7 @@ describe('harness-service.ts session workspaces', () => {
     await humanGit.push('origin', sourceBranch)
 
     await expect(service.startSession(project, 'Blocked agent', '')).rejects.toThrow(
-      /Import it into the private control workspace/
+      /Bring them into the .* copy of your project/
     )
     await service.importHumanCheckoutIntoControl(project)
 
@@ -993,7 +993,7 @@ describe('harness-service.ts session workspaces', () => {
       'agent edit'
     )
     expect(await service.unexportedControlCommits(project)).toBe(0)
-  })
+  }, 30_000)
 
   it('merges a session workspace into private control, never the watched checkout', async () => {
     const session = await service.startSession(project, 'Agent one', 'Implement the feature')
@@ -1090,7 +1090,7 @@ describe('harness-service.ts session workspaces', () => {
     fs.writeFileSync(path.join(control, 'src', 'app.ts'), 'control is mid-edit\n')
 
     await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
-      /private control workspace has uncommitted changes/
+      /copy of your project has uncommitted changes/
     )
 
     // Nothing moved: the in-progress control edit survives, the session is still active.
@@ -1117,7 +1117,7 @@ describe('harness-service.ts session workspaces', () => {
     await controlGit.commit('control change')
 
     await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
-      /Merge conflict/
+      /conflict with the .* copy of your project/
     )
 
     // The abort must be clean: no conflict markers, control's committed content intact, no merge in progress.

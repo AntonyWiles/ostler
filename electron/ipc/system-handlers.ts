@@ -22,7 +22,7 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
       .map(projectFolder)
       .filter((folder): folder is string => folder !== null)
     if (!isWatchedProject(path, projectPaths)) {
-      throw new Error('Path is not within a watched project')
+      throw new Error('That path is not inside one of your projects.')
     }
   }
 

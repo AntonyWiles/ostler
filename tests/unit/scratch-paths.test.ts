@@ -37,6 +37,9 @@ describe('scratch-paths', () => {
   })
 
   it('moves a scratch instance off the default ports', () => {
-    expect(SCRATCH_CONFIG).toEqual({ harness: { port: 18934 }, automationApi: { port: 18935 } })
+    expect(SCRATCH_CONFIG).toEqual({
+      harness: { enabled: false, port: 18934 },
+      automationApi: { enabled: false, port: 18935 }
+    })
   })
 })

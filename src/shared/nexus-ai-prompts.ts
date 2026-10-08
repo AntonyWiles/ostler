@@ -84,6 +84,7 @@ export function buildProjectChatAddendum(input: {
     `${fence}${PROPOSAL_FENCE_TAG}`,
     `{"type":"work_item","title":"string","description":"string","priority":"low|medium|high|critical","labels":["string"],"milestone":"name of an existing milestone, or omit"}`,
     fence,
+    `When you write to the owner, call work items "tasks" (and their children "subtasks"): that is the word the app uses. The block type above stays work_item.`,
     `Write a sentence of plain text before the blocks saying what you are proposing and why. Propose at most ${MAX_PROPOSALS_PER_MESSAGE} items per reply. Work items must be small, independently understandable and have an observable outcome. Do not propose something already tracked.`,
     ``,
     `## Hard limits`,

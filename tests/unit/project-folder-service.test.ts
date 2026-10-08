@@ -117,8 +117,9 @@ describe('ProjectFolderService', () => {
     } as unknown as Partial<HarnessProjectState>)
     const { service, runtime, current } = setup({ path: FOLDER, state })
     expect(() => service.unlink('p1')).toThrow(
-      'Finish the agent work first: 2 queued tasks, 1 open session, 1 session in review. ' +
-        'Cancel queued tasks and end, merge or discard the sessions, then unlink the folder.'
+      'Finish the agent work first: 2 agent runs queued, 1 agent run in progress, ' +
+        '1 agent run waiting for review. Cancel the queued runs, and stop, accept or discard ' +
+        'the others, then unlink the folder.'
     )
     expect(current().path).toBe(FOLDER)
     expect(runtime.stop).not.toHaveBeenCalled()

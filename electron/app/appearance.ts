@@ -4,6 +4,7 @@ import {
   DENSITY_SETTINGS,
   IPC_CHANNELS,
   THEME_SETTINGS,
+  START_PAGE_SETTINGS,
   WINDOW_BACKGROUND,
   normalizeAccentColor,
   type InitialAppearance,
@@ -79,6 +80,9 @@ export function assertValidAppearanceUpdate(ui: NexusConfigUpdate['ui']): void {
   }
   if (ui.accent !== undefined && !ACCENT_SETTINGS.includes(ui.accent)) {
     throw new Error(`Unknown accent: ${String(ui.accent)}`)
+  }
+  if (ui.startPage !== undefined && !START_PAGE_SETTINGS.includes(ui.startPage)) {
+    throw new Error(`Unknown start page: ${String(ui.startPage)}`)
   }
 }
 

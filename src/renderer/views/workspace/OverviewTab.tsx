@@ -8,7 +8,19 @@ import { TodayView } from '../planning/TodayView'
 import { OverviewPanel, OverviewRightColumn } from '../project-detail/OverviewPanel'
 import { useNexus } from '../../context/NexusContext'
 import { InlineAlert } from '../../ui'
+import { BRAND } from '@shared/brand'
+import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../ProjectDetailView.css'
+
+const AI_TIP_KEY = 'nexus.tip.setUpAi.dismissed'
+
+function readAiTipDismissed(): boolean {
+  try {
+    return localStorage.getItem(AI_TIP_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 /**
  * Overview: the metrics strip, then what needs the human (Today's panels:
@@ -19,6 +31,16 @@ import '../ProjectDetailView.css'
 export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   const navigate = useNavigate()
   const { refreshProjects } = useNexus()
+  const [configuring, setConfiguring] = useState(false)
+  const [aiTipDismissed, setAiTipDismissed] = useState(readAiTipDismissed)
+  const dismissAiTip = () => {
+    setAiTipDismissed(true)
+    try {
+      localStorage.setItem(AI_TIP_KEY, 'true')
+    } catch {
+      // A per-viewer convenience: without storage the tip simply comes back.
+    }
+  }
   const { gitState, projectBrief, setProjectBrief } = useOverviewData(
     project.id,
     features.hasFolder
@@ -31,10 +53,29 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
         <InlineAlert
           tone="info"
           title="Software project?"
-          action={{ label: 'Link a folder…', onClick: () => navigate(settingsPath('projects')) }}
+          action={{ label: 'Link a folder…', onClick: () => setConfiguring(true) }}
         >
-          Link its folder to browse files and Git activity here, and to hand tasks to agents.
+          {features.agents
+            ? 'Link its folder to browse files and Git activity here, and to hand tasks to agents.'
+            : 'Link its folder to browse files and Git activity here.'}
         </InlineAlert>
+      )}
+      {!features.ai && !aiTipDismissed && (
+        <InlineAlert
+          tone="info"
+          title={`${BRAND.aiName} can help plan`}
+          action={{ label: 'Set up AI', onClick: () => navigate(settingsPath('ai')) }}
+          onDismiss={dismissAiTip}
+        >
+          It can suggest tasks, break goals down and summarise this project. It&apos;s optional.
+        </InlineAlert>
+      )}
+      {configuring && (
+        <ProjectSettingsDialog
+          project={project}
+          onClose={() => setConfiguring(false)}
+          onChanged={() => void refreshProjects()}
+        />
       )}
       <TodayView ws={ws} />
       <div className="nexus-project-detail-grid nexus-project-detail-grid--overview">

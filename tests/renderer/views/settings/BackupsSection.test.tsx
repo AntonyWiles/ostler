@@ -102,7 +102,11 @@ describe('BackupsSection', () => {
     })
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
-    expect(await screen.findByRole('button', { name: /^Restore backup from/ })).toBeDisabled()
+    // Disabled with a reason: still focusable, so the reason can be read.
+    expect(await screen.findByRole('button', { name: /^Restore backup from/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
   })
 
   it('saves the automatic-backup switch and the keep count', async () => {
@@ -111,12 +115,13 @@ describe('BackupsSection', () => {
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={saveConfig} />)
     await screen.findByText('No backups yet.')
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Automatic backups' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Automatic backups' }))
     expect(saveConfig).toHaveBeenCalledWith({ backups: { enabled: false } })
 
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Automatic backups to keep' }), {
-      target: { value: '10' }
-    })
+    const keep = screen.getByRole('spinbutton', { name: 'Automatic backups to keep' })
+    fireEvent.change(keep, { target: { value: '10' } })
+    expect(saveConfig).not.toHaveBeenCalledWith({ backups: { keep: 10 } })
+    fireEvent.blur(keep)
     expect(saveConfig).toHaveBeenCalledWith({ backups: { keep: 10 } })
   })
 })

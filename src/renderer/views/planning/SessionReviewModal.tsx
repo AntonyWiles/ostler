@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
+import { BRAND } from '@shared/brand'
+import { plural } from '@shared/plural'
 import {
   HarnessSession,
   HarnessSessionBranchComparison,
@@ -96,7 +98,9 @@ export function SessionReviewModal({
     try {
       await fetchDiff()
     } catch (error) {
-      setHarnessError(error instanceof Error ? error.message : 'Failed to load diff')
+      setHarnessError(
+        error instanceof Error ? error.message : "Couldn't load the changes. Try again."
+      )
     }
   }
 
@@ -110,12 +114,16 @@ export function SessionReviewModal({
     try {
       const result = await window.nexusAPI.getHarnessSessionBranchComparison(id, s.id)
       if (!result.ok) {
-        setHarnessError(result.error || 'Failed to load branch comparison')
+        setHarnessError(result.error || "Couldn't compare with the default branch. Try again.")
         return
       }
       setBranchComparison(result.value)
     } catch (error) {
-      setHarnessError(error instanceof Error ? error.message : 'Failed to load branch comparison')
+      setHarnessError(
+        error instanceof Error
+          ? error.message
+          : "Couldn't compare with the default branch. Try again."
+      )
     } finally {
       setBranchComparisonLoading(false)
     }
@@ -137,9 +145,9 @@ export function SessionReviewModal({
    */
   const discardSummary = diff
     ? diff.filesChanged === 0
-      ? `No changes relative to ${diff.baseBranch} will be lost.`
-      : `${diff.filesChanged} changed ${diff.filesChanged === 1 ? 'file' : 'files'} will be permanently discarded.`
-    : 'Review the diff before discarding if you need to keep any session changes.'
+      ? 'The agent made no changes, so nothing is lost.'
+      : `${plural(diff.filesChanged, 'changed file')} will be permanently discarded.`
+    : 'Look at the changes before you discard them if you might want to keep any.'
 
   const runAndClose = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
     const succeeded = await runHarnessAction(action)
@@ -156,7 +164,7 @@ export function SessionReviewModal({
       >
         <header className="nexus-harness-automation-header">
           <div>
-            <span className="nexus-project-task-kicker">REVIEW WORKSPACE</span>
+            <span className="nexus-project-task-kicker">Review changes</span>
             <h2 id="session-review-title" className="overlay-ellipsis">
               {s.title}
             </h2>
@@ -178,16 +186,15 @@ export function SessionReviewModal({
             {s.blocked
               ? 'Blocked — waiting on an answer'
               : s.status === 'done'
-                ? 'Finished — awaiting merge or discard'
+                ? 'Finished: accept or discard the changes'
                 : s.statusNote || 'Running'}
           </span>
           {s.workspace && (
-            <span
-              className="nexus-project-detail-session-workspace"
-              title={s.workspace.worktreePath}
-            >
-              Workspace {s.workspace.slotId} · {s.workspace.branchName}
-            </span>
+            <details className="nexus-project-detail-session-workspace">
+              <summary>Details</summary>
+              Agent workspace {s.workspace.slotId} · {s.workspace.branchName} ·{' '}
+              {s.workspace.worktreePath}
+            </details>
           )}
           <span className="nexus-project-detail-session-time">
             <span>
@@ -199,7 +206,7 @@ export function SessionReviewModal({
             </span>
             {s.workspace && diff && (
               <span className="nexus-project-detail-session-diff-stat">
-                Diff <span className="nexus-diff-insertions">+{diff.insertions}</span>{' '}
+                Changes <span className="nexus-diff-insertions">+{diff.insertions}</span>{' '}
                 <span className="nexus-diff-deletions">-{diff.deletions}</span>
               </span>
             )}
@@ -258,8 +265,8 @@ export function SessionReviewModal({
             className="nexus-harness-small-button"
             title={
               s.provenance === 'embedded'
-                ? 'View live activity transcript for this embedded session'
-                : 'View session transcript'
+                ? 'Watch what this built-in agent is doing, live'
+                : 'Read what this agent did'
             }
             onClick={() => setShowTranscript(true)}
           >
@@ -272,7 +279,7 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button"
-              title="Opens this session's isolated workspace in the Code tab (labeled Low integrity so it can't write outside it — Windows only)"
+              title="Opens this agent workspace in the Code tab (labelled Low integrity on Windows, so it can't write outside it)"
               onClick={() =>
                 openCodeWorkspace({
                   label: `${s.title} (${s.workspace!.slotId})`,
@@ -290,7 +297,7 @@ export function SessionReviewModal({
               className="nexus-harness-small-button"
               onClick={() => void toggleDiff()}
             >
-              {diffLoading ? 'Loading diff…' : diffPanelOpen ? 'Hide diff' : 'View diff'}
+              {diffLoading ? 'Loading changes…' : diffPanelOpen ? 'Hide changes' : 'View changes'}
             </button>
           )}
           {s.workspace && (
@@ -307,8 +314,8 @@ export function SessionReviewModal({
               className="nexus-harness-small-button"
               title={
                 diff?.mergeReadiness === 'ready'
-                  ? `git merge --no-ff ${s.workspace.branchName} into ${s.workspace.baseBranch}`
-                  : diff?.mergeReadinessReason || 'Load the workspace review before merging.'
+                  ? `Add these changes to the ${BRAND.name} copy of your project`
+                  : diff?.mergeReadinessReason || 'View the changes before you accept them.'
               }
               // No native confirm: the diff is on screen directly above, and a
               // popup that fails to surface on Windows made this button look
@@ -321,7 +328,7 @@ export function SessionReviewModal({
                 ? 'Commit changes first'
                 : diff?.mergeReadiness === 'no_changes'
                   ? 'Accept with no changes'
-                  : 'Accept into Nexus'}
+                  : 'Accept changes'}
             </button>
           )}
           {s.workspace && s.status === 'done' && (
@@ -329,26 +336,26 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button"
-              title="Creates an isolated conflict-resolution worktree and opens it in the Code tab. It never touches the checked-out project branch."
+              title="Opens a separate copy in the Code tab where you can resolve the conflicts. It never touches your folder."
               onClick={() =>
                 runHarnessAction(async () => {
                   const result = await window.nexusAPI.prepareHarnessMergeReview(id, s.id)
                   if (result.ok) {
                     openCodeWorkspace({
-                      label: `${s.title} (merge review)`,
+                      label: `${s.title} (resolve conflicts)`,
                       path: result.value.worktreePath
                     })
                     setHarnessError(
                       result.value.conflictFiles.length
-                        ? `Conflict review opened for: ${result.value.conflictFiles.join(', ')}`
-                        : 'Conflict review workspace opened. Resolve and commit there before applying it manually.'
+                        ? `Opened conflicts to resolve in: ${result.value.conflictFiles.join(', ')}`
+                        : 'Opened a copy to resolve conflicts in. Resolve and commit there, then apply it yourself.'
                     )
                   }
                   return result
                 })
               }
             >
-              Resolve conflict safely
+              Resolve conflicts…
             </button>
           )}
           {s.workspace && s.status === 'done' && (
@@ -359,7 +366,7 @@ export function SessionReviewModal({
               title="Send this work back with a reason, and say what should happen to the task next."
               onClick={() => setRejectOpen((open) => !open)}
             >
-              {rejectOpen ? 'Cancel reject' : 'Reject…'}
+              {rejectOpen ? 'Cancel rejection' : 'Reject…'}
             </button>
           )}
           {s.workspace && (
@@ -367,19 +374,19 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
-              title={`Throw this workspace away. ${discardSummary}`}
+              title={`Throw these changes away. ${discardSummary}`}
               onClick={async () => {
                 const ok = await confirm({
-                  title: 'Discard this workspace and free its slot?',
-                  body: discardSummary,
-                  confirmLabel: 'Discard workspace',
+                  title: `Discard the changes from "${s.title}"?`,
+                  body: `${discardSummary} Its agent workspace is freed for the next task.`,
+                  confirmLabel: 'Discard changes',
                   tone: 'danger'
                 })
                 if (ok)
                   void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
               }}
             >
-              Discard & free slot
+              Discard changes
             </button>
           )}
           {s.workspace && s.status === 'done' && (
@@ -387,13 +394,13 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy || branchComparisonLoading}
               className="nexus-harness-small-button"
-              title="Read-only: compares this finished branch to the project's default branch. Nexus never pushes or opens a PR itself."
+              title={`Read-only: compares this agent's work with your project's default branch. ${BRAND.name} never pushes or opens a pull request itself.`}
               onClick={() => void toggleBranchComparison()}
             >
               {branchComparisonLoading
                 ? 'Comparing…'
                 : branchComparison
-                  ? 'Hide PR comparison'
+                  ? 'Hide comparison'
                   : 'Compare to default branch'}
             </button>
           )}
@@ -402,11 +409,11 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
-              title="It stops where it stands. The workspace and anything it already committed are kept, so you can still review, accept, or discard them."
+              title="It stops where it stands. Its agent workspace and anything it already committed are kept, so you can still review, accept or discard them."
               onClick={async () => {
                 const ok = await confirm({
                   title: 'Stop this agent?',
-                  body: 'It stops where it stands. The workspace and anything it already committed are kept, so you can still review, accept, or discard them.',
+                  body: 'It stops where it stands. Its agent workspace and anything it already committed are kept, so you can still review, accept or discard them.',
                   confirmLabel: 'Stop agent',
                   tone: 'danger'
                 })
@@ -424,12 +431,12 @@ export function SessionReviewModal({
               type="button"
               disabled={harnessBusy}
               className="nexus-harness-small-button nexus-harness-danger"
-              title="Use this only if the session is stuck."
+              title="Use this only if the agent run is stuck."
               onClick={async () => {
                 const ok = await confirm({
-                  title: 'Force end this session?',
-                  body: 'Use this only if the session is stuck.',
-                  confirmLabel: 'Force end',
+                  title: `Force end the agent run "${s.title}"?`,
+                  body: 'It ends straight away without the agent finishing up. Use this only if the agent run is stuck.',
+                  confirmLabel: 'Force end run',
                   tone: 'danger'
                 })
                 if (ok) void runAndClose(() => window.nexusAPI.forceEndHarnessSession(id, s.id))
@@ -454,10 +461,9 @@ export function SessionReviewModal({
         {diffPanelOpen && diff && (
           <div className="nexus-project-detail-session-diff">
             <p>
-              <strong>{diff.filesChanged}</strong> file{diff.filesChanged === 1 ? '' : 's'} changed,{' '}
+              <strong>{plural(diff.filesChanged, 'file')}</strong> changed,{' '}
               <span className="nexus-diff-insertions">+{diff.insertions}</span>{' '}
-              <span className="nexus-diff-deletions">-{diff.deletions}</span> ({diff.branchName} vs{' '}
-              {diff.baseBranch})
+              <span className="nexus-diff-deletions">-{diff.deletions}</span>
             </p>
             {diff.files.length > 0 ? (
               <ul className="nexus-project-detail-diff-file-list">
@@ -477,16 +483,14 @@ export function SessionReviewModal({
                 ))}
               </ul>
             ) : (
-              <p className="nexus-project-detail-empty">
-                No changes yet relative to {diff.baseBranch}.
-              </p>
+              <p className="nexus-project-detail-empty">No changes yet.</p>
             )}
             {diff.patch && (
               <>
                 <DiffPatchView patch={diff.patch} />
                 {diff.patchTruncated && (
                   <p className="nexus-project-detail-empty">
-                    Patch preview truncated — showing a bounded excerpt only.
+                    Showing only the start of the changes; the rest is too long to preview.
                   </p>
                 )}
               </>
@@ -499,23 +503,27 @@ export function SessionReviewModal({
             {branchComparison.available ? (
               <>
                 <p>
-                  <strong>{branchComparison.sessionBranch}</strong> is{' '}
+                  This agent's work is{' '}
                   <span className="nexus-diff-insertions">{branchComparison.ahead} ahead</span> /{' '}
                   <span className="nexus-diff-deletions">{branchComparison.behind} behind</span> of{' '}
                   <strong>{branchComparison.defaultBranch}</strong>
                   {branchComparison.usedRemoteFetch ? ' (freshly fetched from origin)' : ''}.
                 </p>
+                <details>
+                  <summary>Details</summary>
+                  Branch <code>{branchComparison.sessionBranch}</code>
+                </details>
                 {branchComparison.message && (
                   <p className="nexus-project-detail-empty">{branchComparison.message}</p>
                 )}
                 <p className="nexus-project-detail-harness-help">
-                  Copy these for a human to run themselves — Nexus never executes them.
+                  Copy these to run yourself; {BRAND.name} never runs them.
                 </p>
                 {(
                   [
                     ['fetchCommand', 'Fetch branch'],
                     ['diffCommand', 'Diff command'],
-                    ['prCommand', 'PR command']
+                    ['prCommand', 'Pull request command']
                   ] as const
                 ).map(([field, label]) => {
                   const command = branchComparison[field]
@@ -537,7 +545,7 @@ export function SessionReviewModal({
               </>
             ) : (
               <p className="nexus-project-detail-empty">
-                {branchComparison.message || 'Comparison unavailable.'}
+                {branchComparison.message || "Couldn't compare with the default branch."}
               </p>
             )}
           </div>

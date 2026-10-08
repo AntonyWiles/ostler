@@ -1,5 +1,6 @@
 import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
+import { BRAND } from '@shared/brand'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
 import { NextTaskReviewItem } from '../project-detail/types'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
@@ -44,7 +45,9 @@ export function AINextTasksModal({
       >
         <header>
           <div>
-            <span className="nexus-project-task-kicker">NEXUS AI / HUMAN REVIEW</span>
+            <span className="nexus-project-task-kicker">
+              {BRAND.aiName} suggestions for you to review
+            </span>
             <h2 id="ai-next-tasks-title">Review the next five tasks</h2>
             <p>
               Edit, prioritize, assign, or reject each proposal. Approval creates project work only
@@ -241,7 +244,7 @@ export function AINextTasksModal({
                       />
                     </label>
                     <label className="wide">
-                      Acceptance criteria
+                      Checklist
                       <textarea
                         rows={3}
                         value={review.acceptanceCriteria}

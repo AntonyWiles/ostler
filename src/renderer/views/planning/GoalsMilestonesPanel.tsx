@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BRAND } from '@shared/brand'
 import type {
   PlanningGoal,
   PlanningGoalStatus,
@@ -9,6 +10,7 @@ import type {
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { useConfirm, useToast } from '../../ui'
+import { useFeatures } from '../../navigation/features'
 
 /**
  * Inline editor shared by both lists. Goals and milestones each have a name
@@ -106,6 +108,7 @@ function splitBadgeLabel(job: TaskSplitJob): string {
 }
 
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   const confirm = useConfirm()
   const { toastUndo } = useToast()
   // One id at a time: editing two records at once has no meaning here, and a
@@ -156,18 +159,18 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const confirmDelete = (kind: 'goal' | 'milestone', name: string, contains: string) =>
     confirm({
       title: `Delete the ${kind} "${name}"?`,
-      body: `This cannot be undone. ${contains} are not deleted with it — reassign or delete those first if Nexus refuses.`,
+      body: `This can't be undone. Its ${contains} are not deleted with it; if ${BRAND.name} won't delete the ${kind}, reassign or delete those first.`,
       confirmLabel: `Delete ${kind}`,
       tone: 'danger'
     })
 
   const removeGoal = async (goal: PlanningGoal) => {
-    if (!(await confirmDelete('goal', goal.title, 'Milestones'))) return
+    if (!(await confirmDelete('goal', goal.title, 'milestones'))) return
     void ws.deleteGoal(goal)
   }
 
   const removeMilestone = async (milestone: PlanningMilestone) => {
-    if (!(await confirmDelete('milestone', milestone.name, 'Work items'))) return
+    if (!(await confirmDelete('milestone', milestone.name, 'tasks'))) return
     void ws.deleteMilestone(milestone)
   }
 
@@ -176,7 +179,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
       <div className="nexus-planning-structure-panel">
         <header>
           <div>
-            <span className="nexus-planning-eyebrow">OUTCOMES</span>
+            <span className="nexus-planning-eyebrow">Outcomes</span>
             <h2>Goals</h2>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={() => ws.setCreateMode('goal')}>
@@ -217,14 +220,16 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                         {splitBadgeLabel(splitJobs.get(goal.id)!)}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm btn-ai"
-                      disabled={ws.busy}
-                      onClick={() => void ws.breakDownGoal(goal)}
-                    >
-                      {ws.isBusyOn(goal.id) ? 'Working…' : 'Break down with AI…'}
-                    </button>
+                    {features.ai && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm btn-ai"
+                        disabled={ws.busy}
+                        onClick={() => void ws.breakDownGoal(goal)}
+                      >
+                        {ws.isBusyOn(goal.id) ? 'Working…' : 'Break down with AI…'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
@@ -272,7 +277,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
       <div className="nexus-planning-structure-panel">
         <header>
           <div>
-            <span className="nexus-planning-eyebrow">DELIVERY</span>
+            <span className="nexus-planning-eyebrow">Delivery</span>
             <h2>Milestones</h2>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={() => ws.setCreateMode('milestone')}>
@@ -302,7 +307,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                     <strong>{milestone.name}</strong>
                     {milestone.outcome && <p title={milestone.outcome}>{milestone.outcome}</p>}
                     <p>
-                      {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
+                      {milestone.targetDate ? `Due ${milestone.targetDate}` : 'No due date'}
                       {milestone.goalId
                         ? ` · ${ws.goals.find((goal) => goal.id === milestone.goalId)?.title ?? 'Goal'}`
                         : ''}
@@ -384,7 +389,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           >
             <header className="nexus-harness-automation-header">
               <div>
-                <span className="nexus-project-task-kicker">OUT OF THE WAY</span>
+                <span className="nexus-project-task-kicker">Out of the way</span>
                 <h2 id="planning-archive-title">Archived</h2>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => setArchiveOpen(false)}>
@@ -434,9 +439,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   <div>
                     <strong>{milestone.name}</strong>
                     {milestone.outcome && <p title={milestone.outcome}>{milestone.outcome}</p>}
-                    <p>
-                      {milestone.targetDate ? `Target ${milestone.targetDate}` : 'No target date'}
-                    </p>
+                    <p>{milestone.targetDate ? `Due ${milestone.targetDate}` : 'No due date'}</p>
                   </div>
                   <div className="nexus-planning-goal-actions">
                     <button

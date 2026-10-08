@@ -36,7 +36,11 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
       assertResult(result)
       setBlockers((current) => current.filter((blocker) => blocker.id !== blockerId))
     } catch (resolveError) {
-      setError(resolveError instanceof Error ? resolveError.message : 'Failed to resolve blocker')
+      setError(
+        resolveError instanceof Error
+          ? resolveError.message
+          : "Couldn't resolve blocker. Try again."
+      )
     } finally {
       setBusyId(null)
     }
@@ -51,7 +55,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
     >
       <header>
         <div>
-          <span className="nexus-planning-eyebrow">AGENT REPORTED</span>
+          <span className="nexus-planning-eyebrow">Agent reported</span>
           <h2>Blockers</h2>
         </div>
         <strong>{blockers.length}</strong>

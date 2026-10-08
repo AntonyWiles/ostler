@@ -127,7 +127,7 @@ describe('config-store.ts', () => {
 
     expect(() =>
       store.registerProject({ folder: testProjectPath, name: 'My Project Again' })
-    ).toThrow(/already being watched as "My Project"/)
+    ).toThrow(/already a project: "My Project"/)
     expect(store.getProjects()).toHaveLength(1)
   })
 

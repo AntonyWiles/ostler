@@ -218,7 +218,7 @@ export function LibraryDetail({
       <div className="nexus-library-field">
         <span className="nexus-library-field-label">Source of</span>
         {sourceOf.length === 0 ? (
-          <span className="nexus-library-muted">No work items yet</span>
+          <span className="nexus-library-muted">No tasks yet</span>
         ) : (
           <ul className="nexus-library-links">
             {sourceOf.map((link) => (
@@ -226,10 +226,10 @@ export function LibraryDetail({
                 <button
                   type="button"
                   className="nexus-library-link-button"
-                  title="Open this work item"
+                  title="Open this task"
                   onClick={() => onOpenWorkItem(link.workItemId)}
                 >
-                  {link.workItemTitle || 'Untitled work item'}
+                  {link.workItemTitle || 'Untitled task'}
                 </button>
                 {link.changedSince && (
                   <span className="badge badge-warning">
@@ -245,7 +245,7 @@ export function LibraryDetail({
       <div className="nexus-library-field">
         <span className="nexus-library-field-label">Attached to</span>
         {attachedTo.length === 0 ? (
-          <span className="nexus-library-muted">Not attached to any work item</span>
+          <span className="nexus-library-muted">Not attached to any task</span>
         ) : (
           <ul className="nexus-library-links">
             {attachedTo.map((link) => (
@@ -253,13 +253,13 @@ export function LibraryDetail({
                 <button
                   type="button"
                   className="nexus-library-link-button"
-                  title="Open this work item"
+                  title="Open this task"
                   onClick={() => onOpenWorkItem(link.workItemId)}
                 >
                   {link.workItemCode && (
                     <span className="nexus-library-muted">{link.workItemCode} </span>
                   )}
-                  {link.workItemTitle || 'Untitled work item'}
+                  {link.workItemTitle || 'Untitled task'}
                 </button>
                 <span className="nexus-library-muted">
                   {ATTACHED_BY_LABEL[link.attachedBy]} · r{link.revisionAtAttach}

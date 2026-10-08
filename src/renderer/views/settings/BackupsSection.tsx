@@ -2,8 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BackupEntry, BackupReason } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
-import { ToggleSetting, type ConfigPanelProps } from './SettingsPanels'
-import { useConfirm } from '../../ui'
+import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import { Button, Switch, useConfirm, VisuallyHidden } from '../../ui'
+import { CommittedNumberField, SettingsGroup } from './settings-form'
+
+interface BackupsSectionProps {
+  config: RendererConfig
+  saveConfig(updates: RendererConfigUpdate): Promise<void>
+}
 
 const KIND_LABELS: Record<BackupReason, string> = {
   manual: 'Manual',
@@ -13,10 +19,10 @@ const KIND_LABELS: Record<BackupReason, string> = {
 }
 
 /**
- * Settings › Database › Backups. Restore and delete ask first, through the
+ * Settings › Data › Backups. Restore and delete ask first, through the
  * app's confirm dialog.
  */
-export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
+export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
   const [backups, setBackups] = useState<BackupEntry[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
@@ -72,57 +78,43 @@ export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
   }
 
   return (
-    <div className="nexus-settings-section nexus-settings-backups">
-      <h2>Backups</h2>
-      <p className="nexus-settings-backups-note">
-        Backups hold your projects&apos; plans, Library, AI drafts and settings. Agent workspaces
-        are not included. A backup&apos;s saved AI key only works for this Windows user on this PC.
-      </p>
-
-      <ToggleSetting
+    <SettingsGroup
+      title="Backups"
+      description={
+        <>
+          Backups hold your projects&apos; plans, Library, AI drafts and settings. Agent workspaces
+          are not included. A backup&apos;s saved AI key only works for this Windows user on this
+          PC.
+        </>
+      }
+      actions={
+        <>
+          <Button disabled={busy} onClick={() => void backUpNow()}>
+            Back up now
+          </Button>
+          <Button variant="ghost" onClick={() => void openFolder()}>
+            Open backups folder
+          </Button>
+        </>
+      }
+    >
+      <Switch
         label="Automatic backups"
         checked={config.backups.enabled}
-        onChange={(enabled) => void saveConfig({ backups: { enabled } })}
+        onChange={(event) => void saveConfig({ backups: { enabled: event.target.checked } })}
       />
-      <div className="nexus-settings-form-group">
-        <label htmlFor="nexus-backups-keep">Automatic backups to keep</label>
-        <input
-          id="nexus-backups-keep"
-          type="number"
-          min={1}
-          max={100}
-          value={config.backups.keep}
-          disabled={!config.backups.enabled}
-          onChange={(event) => {
-            const keep = parseInt(event.target.value, 10)
-            if (Number.isFinite(keep)) void saveConfig({ backups: { keep } })
-          }}
-        />
-      </div>
-
-      <div className="nexus-settings-db-actions">
-        <button
-          type="button"
-          className="nexus-settings-btn-secondary"
-          disabled={busy}
-          onClick={() => void backUpNow()}
-        >
-          Back up now
-        </button>
-        <button
-          type="button"
-          className="nexus-settings-btn-secondary"
-          onClick={() => void openFolder()}
-        >
-          Open backups folder
-        </button>
-      </div>
+      <CommittedNumberField
+        label="Automatic backups to keep"
+        min={1}
+        max={100}
+        value={config.backups.keep}
+        disabled={!config.backups.enabled}
+        onCommit={(keep) => void saveConfig({ backups: { keep } })}
+      />
 
       {message && (
         <p
-          className={
-            message.isError ? 'nexus-settings-config-error' : 'nexus-settings-config-notice'
-          }
+          className={message.isError ? 'nexus-settings-error' : 'nexus-settings-hint'}
           role="status"
         >
           {message.text}
@@ -130,17 +122,19 @@ export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
       )}
 
       {backups === null ? (
-        <p className="nexus-settings-backups-empty">Loading backups…</p>
+        <p className="nexus-settings-hint">Loading backups…</p>
       ) : backups.length === 0 ? (
-        <p className="nexus-settings-backups-empty">No backups yet.</p>
+        <p className="nexus-settings-hint">No backups yet.</p>
       ) : (
-        <table className="nexus-settings-backups-table">
+        <table className="nexus-settings-table">
           <thead>
             <tr>
               <th scope="col">Date</th>
               <th scope="col">Kind</th>
               <th scope="col">Size</th>
-              <th scope="col">Actions</th>
+              <th scope="col">
+                <VisuallyHidden>Actions</VisuallyHidden>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -151,26 +145,25 @@ export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
                   <td>{date}</td>
                   <td>{KIND_LABELS[backup.reason]}</td>
                   <td>{formatBytes(backup.sizeBytes)}</td>
-                  <td className="nexus-settings-backups-actions">
-                    <button
-                      type="button"
-                      className="nexus-settings-btn-secondary"
+                  <td className="nexus-settings-table-actions">
+                    <Button
+                      size="sm"
                       disabled={busy || backup.restoreBlockedReason !== null}
-                      title={backup.restoreBlockedReason ?? undefined}
+                      disabledReason={backup.restoreBlockedReason ?? undefined}
                       aria-label={`Restore backup from ${date}`}
                       onClick={() => void restore(backup.id, date)}
                     >
-                      Restore
-                    </button>
-                    <button
-                      type="button"
-                      className="nexus-settings-btn-secondary"
+                      Restore…
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       disabled={busy}
                       aria-label={`Delete backup from ${date}`}
                       onClick={() => void remove(backup.id, date)}
                     >
-                      Delete
-                    </button>
+                      Delete…
+                    </Button>
                   </td>
                 </tr>
               )
@@ -178,6 +171,6 @@ export function BackupsSection({ config, saveConfig }: ConfigPanelProps) {
           </tbody>
         </table>
       )}
-    </div>
+    </SettingsGroup>
   )
 }

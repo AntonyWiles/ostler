@@ -7,6 +7,7 @@ import { BranchGraphView } from './BranchGraphView'
 import { DriftOverview } from './DriftOverview'
 import { AutomationPromptCard } from './AutomationPromptCard'
 import { ProjectBriefCard } from './ProjectBriefCard'
+import { useFeatures } from '../../navigation/features'
 
 interface OverviewPanelProps {
   id: string
@@ -26,6 +27,7 @@ export function OverviewPanel({
   recentCommits,
   hasFolder
 }: OverviewPanelProps) {
+  const features = useFeatures()
   const [briefBusy, setBriefBusy] = useState(false)
   const [briefError, setBriefError] = useState<string | null>(null)
   const [expandedCommit, setExpandedCommit] = useState<string | null>(null)
@@ -65,72 +67,75 @@ export function OverviewPanel({
   return (
     <>
       <ProjectBriefCard projectId={id} />
-      <div className="nexus-project-detail-card nexus-project-summary">
-        <div className="nexus-knowledge-toolbar">
-          <div>
-            <span className="nexus-project-task-kicker">
-              LATEST AI SUMMARY
-              {briefStale && <span className="nexus-brief-stale-badge">OUT OF DATE</span>}
-            </span>
-            <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
+      {features.ai && (
+        <div className="nexus-project-detail-card nexus-project-summary">
+          <div className="nexus-knowledge-toolbar">
+            <div>
+              <span className="nexus-project-task-kicker">
+                Latest AI summary
+                {briefStale && <span className="nexus-brief-stale-badge">Out of date</span>}
+              </span>
+              <h2>{projectBrief?.headline ?? 'No project summary yet'}</h2>
+            </div>
+            <button
+              className={`btn btn-secondary btn-ai${briefBusy ? ' busy' : ''}`}
+              disabled={briefBusy}
+              onClick={async () => {
+                if (!id) return
+                setBriefBusy(true)
+                const result = await window.nexusAPI.generateAIProjectBrief(id)
+                if (result.ok) setProjectBrief(result.value)
+                else setBriefError(result.error)
+                setBriefBusy(false)
+              }}
+            >
+              {briefBusy
+                ? projectBrief
+                  ? 'Refreshing…'
+                  : 'Generating…'
+                : projectBrief
+                  ? 'Refresh summary'
+                  : 'Generate summary'}
+            </button>
           </div>
-          <button
-            className={`btn btn-secondary btn-ai${briefBusy ? ' busy' : ''}`}
-            disabled={briefBusy}
-            onClick={async () => {
-              if (!id) return
-              setBriefBusy(true)
-              const result = await window.nexusAPI.generateAIProjectBrief(id)
-              if (result.ok) setProjectBrief(result.value)
-              else setBriefError(result.error)
-              setBriefBusy(false)
-            }}
-          >
-            {briefBusy
-              ? projectBrief
-                ? 'Refreshing…'
-                : 'Generating…'
-              : projectBrief
-                ? 'Refresh summary'
-                : 'Generate summary'}
-          </button>
+          {briefError && (
+            <p className="nexus-project-detail-error" role="alert">
+              {briefError}
+            </p>
+          )}
+          {projectBrief ? (
+            <>
+              <p>{projectBrief.summary}</p>
+              {projectBrief.warnings.map((warning) => (
+                <small key={warning}>{warning}</small>
+              ))}
+              <small>
+                {briefStale ? (
+                  <strong>
+                    Written {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago —
+                    describes the project as it was then, not as it is now. Refresh before trusting
+                    it.
+                  </strong>
+                ) : (
+                  <>Generated {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago</>
+                )}{' '}
+                · {projectBrief.model}
+              </small>
+            </>
+          ) : (
+            <p className="nexus-project-detail-empty">
+              Generate an evidence-bounded summary from Nexus planning and agent records.
+            </p>
+          )}
         </div>
-        {briefError && (
-          <p className="nexus-project-detail-error" role="alert">
-            {briefError}
-          </p>
-        )}
-        {projectBrief ? (
-          <>
-            <p>{projectBrief.summary}</p>
-            {projectBrief.warnings.map((warning) => (
-              <small key={warning}>{warning}</small>
-            ))}
-            <small>
-              {briefStale ? (
-                <strong>
-                  Written {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago — describes
-                  the project as it was then, not as it is now. Refresh before trusting it.
-                </strong>
-              ) : (
-                <>Generated {formatDistanceToNow(new Date(projectBrief.generatedAt))} ago</>
-              )}{' '}
-              · {projectBrief.model}
-            </small>
-          </>
-        ) : (
-          <p className="nexus-project-detail-empty">
-            Generate an evidence-bounded summary from Nexus planning and agent records.
-          </p>
-        )}
-      </div>
+      )}
 
       {hasFolder && <DriftOverview projectId={id} />}
 
       {hasFolder && (
         <div className="nexus-project-detail-card">
           <div className="nexus-knowledge-toolbar">
-            <h2>Git Status</h2>
+            <h2>Git status</h2>
             {gitState && gitState.isGitRepo && (
               <button
                 className="btn btn-secondary"
@@ -187,7 +192,7 @@ export function OverviewPanel({
 
               {recentCommits.length > 0 && (
                 <div className="nexus-project-detail-commits">
-                  <h3>Recent Commits</h3>
+                  <h3>Recent commits</h3>
                   <ul className="nexus-project-detail-commit-list">
                     {recentCommits.map((c) => (
                       <li key={c.hash} className="nexus-project-detail-commit-item">

@@ -167,4 +167,61 @@ describe('config migrations', () => {
       expect(raw.ui).toEqual({ theme: 'light', density: 'compact', accent: 'windows' })
     })
   })
+
+  describe('agents opt-in (version 4)', () => {
+    it('starts a new install with agents and both HTTP servers off', () => {
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().harness.enabled).toBe(false)
+      expect(store.get().automationApi.enabled).toBe(false)
+      expect(onDisk().harness.enabled).toBe(false)
+      expect(onDisk().automationApi.enabled).toBe(false)
+    })
+
+    it('keeps agents on for an existing config that relied on the old default', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 3, projects: [] }))
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().harness.enabled).toBe(true)
+      expect(store.get().automationApi.enabled).toBe(true)
+      expect(onDisk().harness.enabled).toBe(true)
+      expect(onDisk().automationApi.enabled).toBe(true)
+    })
+
+    it('keeps the switches an existing config stored', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 3,
+          harness: { enabled: false, port: 9100 },
+          automationApi: { enabled: true, port: 9101 }
+        })
+      )
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().harness).toMatchObject({ enabled: false, port: 9100 })
+      expect(store.get().automationApi).toEqual({ enabled: true, port: 9101 })
+    })
+  })
+
+  describe('start page (version 5)', () => {
+    it('opens on Home for new and existing configs', () => {
+      expect(new ConfigStore(configPath).get().ui.startPage).toBe('home')
+      fs.rmSync(configPath)
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 4, ui: { theme: 'dark' } }))
+      const store = new ConfigStore(configPath)
+      expect(store.get().ui).toMatchObject({ theme: 'dark', startPage: 'home' })
+      expect(onDisk().ui.startPage).toBe('home')
+    })
+
+    it('keeps a start page a config already has', () => {
+      const raw: Record<string, unknown> = { ui: { startPage: 'lastProject' } }
+      CONFIG_MIGRATIONS.find((migration) => migration.version === 5)!.up(raw, {
+        newInstall: false
+      })
+      expect(raw.ui).toEqual({ startPage: 'lastProject' })
+    })
+  })
 })

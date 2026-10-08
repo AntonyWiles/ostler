@@ -16,6 +16,8 @@ import type { EventDatabase } from '../services/event-database'
 import type { FileWatcherService } from '../services/file-watcher'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessHttpServer } from '../services/harness-http-server'
+import type { AutomationHttpServer } from '../services/automation-http-server'
+import { assertAgentsCanTurnOff, syncHttpServers } from '../services/agents-switch'
 import type { HarnessService } from '../services/harness-service'
 import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectScaffoldService } from '../services/project-scaffold-service'
@@ -38,6 +40,7 @@ export interface ProjectHandlerDependencies {
   gitReader: GitReaderService
   harnessService: HarnessService
   harnessHttpServer: HarnessHttpServer
+  automationHttpServer: AutomationHttpServer
   projectRemovalService: ProjectRemovalService
   projectScaffoldService: ProjectScaffoldService
   runtimeController: ProjectRuntimeController
@@ -55,6 +58,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     gitReader,
     harnessService,
     harnessHttpServer,
+    automationHttpServer,
     projectRemovalService,
     projectScaffoldService,
     runtimeController,
@@ -156,7 +160,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (!mainWindow) throw new Error('Main window is not available')
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory', 'createDirectory'],
-      title: typeof title === 'string' && title.trim() ? title.trim() : 'Select Project Folder'
+      title: typeof title === 'string' && title.trim() ? title.trim() : 'Choose project folder'
     })
     return result.canceled ? null : result.filePaths[0]
   })
@@ -214,7 +218,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const mainWindow = getMainWindow()
     if (!mainWindow) throw new Error('Main window is not available')
     const saveResult = await dialog.showSaveDialog(mainWindow, {
-      title: 'Export Events',
+      title: 'Export events',
       defaultPath: `nexus-events-${Date.now()}.${options.format}`,
       filters: [
         options.format === 'json'
@@ -273,13 +277,16 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const updates = fromRendererConfigUpdate(rendererUpdates)
     assertValidAppearanceUpdate(updates.ui)
     const previous = configStore.get()
+    if (updates.harness?.enabled === false && previous.harness.enabled) {
+      assertAgentsCanTurnOff(previous.projects, (project) => harnessService.getState(project))
+    }
     const config = configStore.update(updates)
     if (updates.ui) applyNativeTheme(config.ui)
     runtimeController.reconfigure(previous, config)
-    if (updates.harness) {
-      if (config.harness.enabled) harnessHttpServer.start(config.harness.port)
-      else harnessHttpServer.stop()
-    }
+    syncHttpServers(previous, config, {
+      harness: harnessHttpServer,
+      automation: automationHttpServer
+    })
     return toRendererConfig(config)
   })
 }

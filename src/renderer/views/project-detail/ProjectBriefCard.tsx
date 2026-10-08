@@ -52,7 +52,7 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
       <div className="nexus-project-detail-card nexus-project-brief-card">
         <div className="nexus-knowledge-toolbar">
           <div>
-            <span className="nexus-project-task-kicker">PROJECT BRIEF</span>
+            <span className="nexus-project-task-kicker">Project brief</span>
             <h2>{brief ? brief.title : loaded ? 'No design brief yet' : 'Loading…'}</h2>
           </div>
           {brief ? (

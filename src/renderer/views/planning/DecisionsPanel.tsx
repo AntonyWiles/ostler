@@ -1,12 +1,15 @@
+import { TASK_STATUS_LABELS } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useFeatures } from '../../navigation/features'
 
 export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   return (
     <section className="nexus-planning-decisions" aria-label="Decision log">
       <header className="nexus-planning-decisions-header">
         <div>
-          <span className="nexus-planning-eyebrow">ARCHITECTURE & DIRECTION</span>
+          <span className="nexus-planning-eyebrow">Architecture and direction</span>
           <h2>Decision log</h2>
           <p>
             Capture lightweight decision records (ADRs) with context, alternatives considered, and
@@ -14,14 +17,16 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
           </p>
         </div>
         <div className="nexus-planning-decisions-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-ai"
-            disabled={ws.busy}
-            onClick={() => void ws.draftAIDecision()}
-          >
-            {ws.busy ? 'Working…' : 'Draft with AI…'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-ai"
+              disabled={ws.busy}
+              onClick={() => void ws.draftAIDecision()}
+            >
+              {ws.busy ? 'Working…' : 'Draft with AI…'}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-primary"
@@ -104,7 +109,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
 
                 {linkedItems.length > 0 && (
                   <div className="nexus-planning-decision-linked">
-                    <h4>Linked work items</h4>
+                    <h4>Linked tasks</h4>
                     <div className="nexus-planning-decision-chips">
                       {linkedItems.map((item) => (
                         <button
@@ -114,7 +119,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
                           onClick={() => ws.openWorkItem(item)}
                         >
                           <span>{item.title}</span>
-                          <small>{item.status}</small>
+                          <small>{TASK_STATUS_LABELS[item.status]}</small>
                         </button>
                       ))}
                     </div>
@@ -134,14 +139,16 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
               project notes and recent activity.
             </p>
             <div className="nexus-planning-decisions-empty-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-ai"
-                disabled={ws.busy}
-                onClick={() => void ws.draftAIDecision()}
-              >
-                Draft decision from notes with AI…
-              </button>
+              {features.ai && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-ai"
+                  disabled={ws.busy}
+                  onClick={() => void ws.draftAIDecision()}
+                >
+                  Draft decision from notes with AI…
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"
@@ -169,7 +176,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
           >
             <header>
               <div>
-                <span className="nexus-planning-eyebrow">EDIT DECISION</span>
+                <span className="nexus-planning-eyebrow">Edit decision</span>
                 <h2 id="planning-edit-decision-title">Edit decision record</h2>
               </div>
               <button aria-label="Close" onClick={ws.closeDecisionEdit} disabled={ws.busy}>
@@ -237,8 +244,8 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
               </label>
               {ws.workItems.length > 0 && (
                 <fieldset className="nexus-planning-dependencies">
-                  <legend>Linked work items</legend>
-                  <p>Optionally connect this decision to work items in this project.</p>
+                  <legend>Linked tasks</legend>
+                  <p>Optionally connect this decision to tasks in this project.</p>
                   <div>
                     {ws.workItems.map((item) => (
                       <label key={item.id}>
@@ -255,7 +262,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
                         />
                         <span>
                           <strong>{item.title}</strong>
-                          <small>{item.status}</small>
+                          <small>{TASK_STATUS_LABELS[item.status]}</small>
                         </span>
                       </label>
                     ))}

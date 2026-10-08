@@ -1,6 +1,7 @@
 import {
   isProjectViewId,
   isSettingsSectionId,
+  resolveSettingsSection,
   type ProjectViewId,
   type SettingsSectionId
 } from './registry'
@@ -153,8 +154,14 @@ export function legacyRedirect(pathname: string, search: string): string | null 
   }
 
   if (path === '/settings' && query.has('tab')) {
-    const tab = query.get('tab')
-    return settingsPath(isSettingsSectionId(tab) ? tab : undefined)
+    return settingsPath(resolveSettingsSection(query.get('tab')) ?? undefined)
+  }
+
+  // A settings tab from before P3.3 (`/settings/harness`).
+  const oldSection = /^\/settings\/([^/]+)$/.exec(path)?.[1]
+  if (oldSection && !isSettingsSectionId(oldSection)) {
+    const section = resolveSettingsSection(oldSection)
+    if (section) return settingsPath(section)
   }
 
   return null

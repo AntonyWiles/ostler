@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { useFeatures } from '../../navigation/features'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
 import {
   Ban,
@@ -32,6 +33,8 @@ export function PlanningCard({
   focused?: boolean
   onToggle?: (checked: boolean) => void
 }) {
+  // Agent and AI controls appear only while their feature is on (D10, D11).
+  const features = useFeatures()
   const changedAt = ws.lastStatusChangeAt.get(item.id) ?? item.createdAt
   const queuePosition = ws.queuePositionOf(item)
   const queueWait = ws.queueWaitOf(item)
@@ -142,14 +145,16 @@ export function PlanningCard({
               <Icon icon={Check} />
             </button>
           )}
-          <button
-            className="btn-ai"
-            title="Edit with AI"
-            aria-label={`Edit ${item.title} with AI`}
-            onClick={() => void ws.improveSpecificWorkItem(item)}
-          >
-            <Icon icon={Sparkles} />
-          </button>
+          {features.ai && (
+            <button
+              className="btn-ai"
+              title="Edit with AI"
+              aria-label={`Edit ${item.title} with AI`}
+              onClick={() => void ws.improveSpecificWorkItem(item)}
+            >
+              <Icon icon={Sparkles} />
+            </button>
+          )}
           <button
             title="More actions"
             aria-label={`More actions for ${item.title}`}
@@ -181,12 +186,12 @@ export function PlanningCard({
           {item.title}
         </button>
       </h3>
-      {ws.executionLabel(item) && (
+      {features.agents && ws.executionLabel(item) && (
         <div className="nexus-planning-execution-state">
           <span /> {ws.executionLabel(item)}
         </div>
       )}
-      {item.autoQueue && (
+      {features.agents && item.autoQueue && (
         <div className="nexus-auto-queue-badge">
           <Icon icon={RefreshCw} /> Auto-continue
         </div>
@@ -201,7 +206,7 @@ export function PlanningCard({
           {item.targetDate && (
             <span
               className={overdue ? 'is-overdue' : undefined}
-              title={overdue ? `Target date passed (${item.targetDate})` : `Due ${item.targetDate}`}
+              title={overdue ? `Due date passed (${item.targetDate})` : `Due ${item.targetDate}`}
             >
               {overdue && <Icon icon={TriangleAlert} />}Due {item.targetDate}
             </span>
@@ -223,7 +228,7 @@ export function PlanningCard({
             </span>
           )}
           {blockerCount > 0 && (
-            <span className="is-blocked" title="Open blockers reported against this item">
+            <span className="is-blocked" title="Open blockers reported against this task">
               <Icon icon={Ban} /> {blockerCount} blocker{blockerCount === 1 ? '' : 's'}
             </span>
           )}
@@ -236,9 +241,7 @@ export function PlanningCard({
             </span>
           )}
           {attachedCount > 0 && (
-            <span title="Library items attached for this task's agent">
-              {attachedCount} attached
-            </span>
+            <span title="Library items attached to this task">{attachedCount} attached</span>
           )}
         </div>
       )}
@@ -251,7 +254,8 @@ export function PlanningCard({
       )}
       {/* A rejection is only worth recording if whoever sees this card next is
           told about it. */}
-      {(ws.harnessTaskFor(item)?.rejections?.length ?? 0) > 0 &&
+      {features.agents &&
+        (ws.harnessTaskFor(item)?.rejections?.length ?? 0) > 0 &&
         (() => {
           const rejections = ws.harnessTaskFor(item)!.rejections!
           const latest = rejections[rejections.length - 1]
@@ -264,14 +268,14 @@ export function PlanningCard({
             </div>
           )
         })()}
-      {ws.projectedStatus(item) === 'blocked' && item.linkedHarnessTaskId && (
+      {features.agents && ws.projectedStatus(item) === 'blocked' && item.linkedHarnessTaskId && (
         <div className="nexus-planning-card-review">
           <span className="nexus-planning-card-review-note">
             Held in the queue — no agent will take it. Drag it back to Ready to release it.
           </span>
         </div>
       )}
-      {reviewSession && (
+      {features.agents && reviewSession && (
         <div className="nexus-planning-card-review">
           <span className="nexus-planning-card-review-note">
             {blockedDependents.length > 0
@@ -288,7 +292,7 @@ export function PlanningCard({
                 ? `Accept or discard this workspace. Waiting on it: ${blockedDependents
                     .map((dependent) => dependent.title)
                     .join(', ')}`
-                : 'Accept or discard this finished agent workspace. A session that changed no code can be accepted as-is.'
+                : 'Accept or discard the changes from this finished agent run. A run that changed nothing can be accepted as it is.'
             }
             onClick={() => ws.setReviewSessionId(reviewSession.id)}
           >
@@ -296,7 +300,7 @@ export function PlanningCard({
           </button>
         </div>
       )}
-      {dependenciesInReview.length > 0 && (
+      {features.agents && dependenciesInReview.length > 0 && (
         <div className="nexus-planning-card-review">
           {/* The exact deadlock this board kept hiding: the thing in the way is
               finished and merely un-accepted, which no card used to say. */}
@@ -320,97 +324,101 @@ export function PlanningCard({
           ))}
         </div>
       )}
-      <div className="nexus-planning-card-actions">
-        {/* Once an agent claims the task the card had nothing left to say: the
+      {features.agents && (
+        <div className="nexus-planning-card-actions">
+          {/* Once an agent claims the task the card had nothing left to say: the
             queue position disappears and the Start button is gone, so the one
             moment the reader most wants to look inside was the one moment the
             board offered no way in. */}
-        {agentSession && (
-          <button
-            type="button"
-            className={`nexus-planning-watch-button${agentSession.blocked ? ' is-blocked' : ''}`}
-            title={
-              agentSession.blocked
-                ? 'This agent asked a question and is waiting. Open its transcript to see what it needs.'
-                : 'Watch this agent live: every message, tool call and command it runs.'
-            }
-            onClick={() => ws.setTranscriptSessionId(agentSession.id)}
-          >
-            <span className="status-dot status-dot-active" />
-            {agentSession.blocked ? 'Agent waiting on you' : 'Agent working'}
-            <span className="nexus-planning-watch-button-cue">Watch</span>
-          </button>
-        )}
-        {item.status === 'ready' && !item.linkedHarnessTaskId && (
-          <button
-            type="button"
-            className="nexus-planning-queue-button"
-            disabled={ws.busy}
-            title={
-              ws.dependenciesComplete(item)
-                ? 'Create one linked harness task'
-                : 'Queue it now: it waits in the queue and starts on its own once its dependencies are done'
-            }
-            onClick={() => void ws.queueWorkItem(item)}
-          >
-            {ws.isBusyOn(item.id) ? 'Queueing…' : 'Queue for agent'}
-          </button>
-        )}
-        {queueWait > 0 && (
-          <div className="nexus-planning-execution-actions">
-            <span
-              className="nexus-planning-queue-position"
-              title="Queued. It starts on its own once the work it depends on is finished — no action needed."
-            >
-              Waiting on {queueWait} {queueWait === 1 ? 'dependency' : 'dependencies'}
-            </span>
-          </div>
-        )}
-        {queuePosition >= 0 && (
-          <div className="nexus-planning-execution-actions">
-            {queuePosition === 0 ? (
-              <button
-                type="button"
-                className="nexus-planning-start-button"
-                disabled={!ws.canStartAgent(item)}
-                title={
-                  ws.workspaceSlotsFull
-                    ? 'All agent workspaces are in use. Review or discard one first.'
-                    : 'Run this task now as an embedded session: Nexus starts and manages the agent process itself.'
-                }
-                onClick={() => void ws.startWorkItemAgent(item)}
-              >
-                {ws.isBusyOn(item.id) ? (
-                  'Starting…'
-                ) : (
-                  <>
-                    <Icon icon={Play} /> Start embedded
-                  </>
-                )}
-              </button>
-            ) : (
-              <span className="nexus-planning-queue-position">{queuePosition} ahead in queue</span>
-            )}
+          {agentSession && (
             <button
               type="button"
-              className="nexus-planning-handoff-glyph"
-              aria-label={
-                handoffCopied
-                  ? `Copied external agent prompt for ${item.title}`
-                  : `Copy external agent prompt for ${item.title}`
-              }
+              className={`nexus-planning-watch-button${agentSession.blocked ? ' is-blocked' : ''}`}
               title={
-                handoffCopied
-                  ? 'Copied to the clipboard'
-                  : 'Copy the prompt, harness URL and token for an external agent you run yourself'
+                agentSession.blocked
+                  ? 'This agent asked a question and is waiting. Open its transcript to see what it needs.'
+                  : 'Watch this agent live: every message, tool call and command it runs.'
               }
-              onClick={() => void ws.copyAgentHandoff(item)}
+              onClick={() => ws.setTranscriptSessionId(agentSession.id)}
             >
-              <Icon icon={handoffCopied ? Check : Copy} />
+              <span className="status-dot status-dot-active" />
+              {agentSession.blocked ? 'Agent waiting on you' : 'Agent working'}
+              <span className="nexus-planning-watch-button-cue">Watch</span>
             </button>
-          </div>
-        )}
-      </div>
+          )}
+          {item.status === 'ready' && !item.linkedHarnessTaskId && (
+            <button
+              type="button"
+              className="nexus-planning-queue-button"
+              disabled={ws.busy}
+              title={
+                ws.dependenciesComplete(item)
+                  ? 'Add this task to the agent queue'
+                  : 'Queue it now: it waits in the queue and starts on its own once its dependencies are done'
+              }
+              onClick={() => void ws.queueWorkItem(item)}
+            >
+              {ws.isBusyOn(item.id) ? 'Queueing…' : 'Queue for agent'}
+            </button>
+          )}
+          {queueWait > 0 && (
+            <div className="nexus-planning-execution-actions">
+              <span
+                className="nexus-planning-queue-position"
+                title="Queued. It starts on its own once the work it depends on is finished — no action needed."
+              >
+                Waiting on {queueWait} {queueWait === 1 ? 'dependency' : 'dependencies'}
+              </span>
+            </div>
+          )}
+          {queuePosition >= 0 && (
+            <div className="nexus-planning-execution-actions">
+              {queuePosition === 0 ? (
+                <button
+                  type="button"
+                  className="nexus-planning-start-button"
+                  disabled={!ws.canStartAgent(item)}
+                  title={
+                    ws.workspaceSlotsFull
+                      ? 'All agent workspaces are in use. Review or discard one first.'
+                      : 'Run this task now with the built-in agent.'
+                  }
+                  onClick={() => void ws.startWorkItemAgent(item)}
+                >
+                  {ws.isBusyOn(item.id) ? (
+                    'Starting…'
+                  ) : (
+                    <>
+                      <Icon icon={Play} /> Run now
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span className="nexus-planning-queue-position">
+                  {queuePosition} ahead in queue
+                </span>
+              )}
+              <button
+                type="button"
+                className="nexus-planning-handoff-glyph"
+                aria-label={
+                  handoffCopied
+                    ? `Copied the connected agent prompt for ${item.title}`
+                    : `Copy a connected agent prompt for ${item.title}`
+                }
+                title={
+                  handoffCopied
+                    ? 'Copied to the clipboard'
+                    : 'Copy what a connected agent needs to take this task'
+                }
+                onClick={() => void ws.copyAgentHandoff(item)}
+              >
+                <Icon icon={handoffCopied ? Check : Copy} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </article>
   )
 }

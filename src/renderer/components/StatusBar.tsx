@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { plural } from '@shared/plural'
 import { useFeatures } from '../navigation/features'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'
@@ -47,11 +48,9 @@ export function StatusBar() {
       if (result.ok) {
         setHalted(true)
         const sessions = result.value.stoppedSessions ?? 0
-        setStopNotice(
-          `Stopped all AI requests and ${sessions} agent session${sessions === 1 ? '' : 's'}.`
-        )
+        setStopNotice(`Stopped all AI requests and ${plural(sessions, 'agent run')}.`)
       } else {
-        setStopNotice(`Emergency stop failed: ${result.error}`)
+        setStopNotice(`Couldn't stop all AI: ${result.error}. Try again.`)
       }
     } finally {
       setStopping(false)
@@ -97,10 +96,10 @@ export function StatusBar() {
             type="button"
             className="statusbar-stop statusbar-stop--halted"
             onClick={() => void resumeAi()}
-            title="AI is halted: no agent sessions will start automatically. Click to resume."
+            title="AI is stopped: no agent runs start automatically. Click to resume."
           >
             <Icon icon={OctagonX} />
-            AI halted · Resume
+            AI stopped · Resume
           </button>
         ) : (
           showStop && (
@@ -109,7 +108,7 @@ export function StatusBar() {
               className="statusbar-stop"
               disabled={stopping}
               onClick={() => void emergencyStop()}
-              title="Emergency stop: cancel every AI request, end all running agent sessions, and hold automatic dispatch until you resume"
+              title="Cancel every AI request, stop all running agents, and hold queued tasks until you resume"
             >
               <Icon icon={OctagonX} className="statusbar-stop-sign" />
               {stopping ? 'Stopping…' : 'Stop all AI'}

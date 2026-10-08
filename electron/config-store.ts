@@ -15,6 +15,8 @@ import {
   THEME_SETTINGS,
   DENSITY_SETTINGS,
   ACCENT_SETTINGS,
+  START_PAGE_SETTINGS,
+  type StartPageSetting,
   type ThemeSetting,
   type DensitySetting,
   type AccentSetting
@@ -117,6 +119,35 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       ui.theme = newInstall ? 'system' : stored
       if (!DENSITY_SETTINGS.includes(ui.density as DensitySetting)) ui.density = 'comfortable'
       if (!ACCENT_SETTINGS.includes(ui.accent as AccentSetting)) ui.accent = 'nexus'
+      config.ui = ui
+    }
+  },
+  {
+    // "Use AI agents" (D10): agents and both local HTTP servers are opt-in for
+    // new installs. Existing configs keep what they had, and both switches were
+    // on by default before.
+    version: 4,
+    name: 'agents-opt-in',
+    up: (config, { newInstall }) => {
+      for (const key of ['harness', 'automationApi'] as const) {
+        const section: Record<string, unknown> = isRecord(config[key]) ? config[key] : {}
+        section.enabled = newInstall
+          ? false
+          : typeof section.enabled === 'boolean'
+            ? section.enabled
+            : true
+        config[key] = section
+      }
+    }
+  },
+  {
+    // Settings › General › "When Nexus starts" (P3.3). Everyone opened on Home
+    // before, so every config starts there.
+    version: 5,
+    name: 'start-page',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      if (!START_PAGE_SETTINGS.includes(ui.startPage as StartPageSetting)) ui.startPage = 'home'
       config.ui = ui
     }
   }
@@ -484,7 +515,7 @@ export class ConfigStore {
       if (existingFolder === null) continue
       const existingPath = normalizeAndResolve(existingFolder)
       if (pathsEqual(existingPath, resolvedPath)) {
-        throw new Error(`This folder is already being watched as "${existing.name}".`)
+        throw new Error(`This folder is already a project: "${existing.name}".`)
       }
       if (containsPath(existingPath, resolvedPath)) {
         throw new Error(

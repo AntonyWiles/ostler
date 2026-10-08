@@ -6,7 +6,7 @@ import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
 import { useFeatures, useViewContext } from '../../navigation/features'
 import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
-import { readLastView, writeLastView } from '../../navigation/last-view'
+import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
 import { useProjectActions } from '../../components/ProjectActions'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
@@ -100,7 +100,10 @@ function Workspace({
   // without a folder, Agents with agents off) falls back to Overview. Only
   // once the feature switches are known, so nothing is hidden by mistake.
   useEffect(() => {
-    if (here?.kind === 'project' && routeView === view) writeLastView(projectId, view)
+    if (here?.kind === 'project' && routeView === view) {
+      writeLastView(projectId, view)
+      writeLastProject(projectId)
+    }
     if (!features.loaded || here?.kind === 'task') return
     if (here?.kind !== 'project' || routeView !== view) {
       const keep = routeView === null ? Object.fromEntries(searchParams) : undefined
@@ -283,7 +286,7 @@ function Workspace({
               runHarnessAction={async (action) => {
                 const result = await action()
                 if (!result.ok) {
-                  ws.setError(result.error || 'Harness action failed')
+                  ws.setError(result.error || "That didn't work. Try again.")
                   return false
                 }
                 await ws.loadPlanning()

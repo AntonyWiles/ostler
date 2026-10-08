@@ -5,6 +5,7 @@ import { PlanningCard } from './PlanningCard'
 import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { useConfirm } from '../../ui'
+import { useFeatures } from '../../navigation/features'
 
 function ColumnWipControl({
   status,
@@ -81,6 +82,7 @@ interface Swimlane {
  */
 export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
   const confirm = useConfirm()
+  const features = useFeatures()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkAction, setBulkAction] = useState('')
   const [bulkValue, setBulkValue] = useState('')
@@ -166,7 +168,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     if (!preset) return
     const ok = await confirm({
       title: `Delete filter preset "${preset.name}"?`,
-      body: 'The saved filters are removed. The work items they matched are not changed.',
+      body: 'The saved filters are removed. The tasks they matched are not changed.',
       confirmLabel: 'Delete preset',
       tone: 'danger'
     })
@@ -184,7 +186,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     {
       id: 'unassigned',
       title: 'No milestone',
-      subtitle: 'Work items not assigned to any milestone',
+      subtitle: 'Tasks not assigned to any milestone',
       milestoneId: null,
       items: ws.filteredWorkItems.filter((item) => !item.milestoneId)
     }
@@ -200,7 +202,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     {
       id: 'no-goal',
       title: 'No goal',
-      subtitle: 'Work items whose milestone has no linked goal',
+      subtitle: 'Tasks whose milestone has no linked goal',
       items: ws.filteredWorkItems.filter((item) => !ws.goalIdForItem(item))
     }
   ]
@@ -221,7 +223,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     {
       id: 'origin-imported',
       title: 'Imported',
-      subtitle: 'Imported from external sources or sessions',
+      subtitle: 'Imported from other tools or by agents',
       items: ws.filteredWorkItems.filter((item) => item.origin === 'imported')
     }
   ]
@@ -332,18 +334,18 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={ws.busy}
-                  title="Move every selected Backlog item to Ready. Auto-queue, or the Queue button, then orders them dependencies first."
+                  title="Move every selected Backlog task to Ready."
                   onClick={() => void promoteSelection()}
                 >
                   Move {promotableSelectionIds.length} to Ready
                 </button>
               )}
-              {queueableSelectionCount > 0 && (
+              {features.agents && queueableSelectionCount > 0 && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={ws.busy}
-                  title="Queue every selected Ready item, dependencies first. Work that is not runnable yet waits in the queue and starts on its own."
+                  title="Queue every selected Ready task for agents, dependencies first. A task that can't start yet waits in the queue and starts on its own."
                   onClick={() => void queueSelection()}
                 >
                   Queue {queueableSelectionCount} for agents
@@ -771,12 +773,12 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
             className="nexus-planning-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Move Work Item to Milestone"
+            aria-label="Move task to milestone"
             aria-labelledby="confirm-milestone-move-title"
             onClick={(event) => event.stopPropagation()}
           >
             <header>
-              <h2 id="confirm-milestone-move-title">Move Work Item to Milestone</h2>
+              <h2 id="confirm-milestone-move-title">Move task to milestone</h2>
               <button
                 type="button"
                 className="nexus-modal-close"

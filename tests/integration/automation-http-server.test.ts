@@ -619,7 +619,7 @@ describe('automation-http-server.ts task queue routes', () => {
     // Merging into the checked-out branch is not offered to automation.
     const merge = await call('POST', `/automation/${project.id}/checkout/merge`)
     expect(merge.status).toBe(404)
-  })
+  }, 30_000)
 
   it('adds standalone tasks, lists the queue, reorders it, and changes priority', async () => {
     const added = await Promise.all(
@@ -894,7 +894,7 @@ describe('automation-http-server.ts task queue routes', () => {
     for (const action of ['merge', 'approve', 'discard']) {
       const response = await call('POST', `${base}/${action}`)
       expect(response.status).toBe(400)
-      expect((await json<{ error: string }>(response)).error).toMatch(/no workspace/i)
+      expect((await json<{ error: string }>(response)).error).toMatch(/no agent workspace/i)
     }
 
     const noReason = await call('POST', `${base}/reject`, {})

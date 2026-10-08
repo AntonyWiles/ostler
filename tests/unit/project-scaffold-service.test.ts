@@ -112,7 +112,7 @@ describe('ProjectScaffoldService.createProject', () => {
     ).rejects.toThrow(/is inside "Parent"/)
     await expect(
       service.createProject({ ...base, folder: { kind: 'existing', path: parent } })
-    ).rejects.toThrow(/already being watched as "Parent"/)
+    ).rejects.toThrow(/already a project: "Parent"/)
     await expect(
       service.createProject({
         ...base,
@@ -172,7 +172,7 @@ describe('ConfigStore folder rules', () => {
     const first = store.registerProject({ name: 'One', folder: one })
     const second = store.registerProject({ name: 'Two', folder: null })
     expect(store.validateProjectFolder(one, first.id)).toBe(path.resolve(one))
-    expect(() => store.validateProjectFolder(one, second.id)).toThrow(/already being watched/)
+    expect(() => store.validateProjectFolder(one, second.id)).toThrow(/already a project/)
     expect(
       store.setProjectFolder(second.id, store.validateProjectFolder(two, second.id)).path
     ).toBe(path.resolve(two))

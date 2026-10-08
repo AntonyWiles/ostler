@@ -20,12 +20,12 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
   return (
     <div className="nexus-project-detail-card">
       <div className="nexus-knowledge-toolbar">
-        <h2>Agent Task Prompt</h2>
+        <h2>Agent task prompt</h2>
       </div>
       {!project.hasAutomationToken ? (
         <p className="nexus-project-detail-empty">
-          Generate an automation token for this project first, in the Agents tab under Harness
-          settings → Planning automation API.
+          Generate an automation token for this project first, in Settings › Agents under Automation
+          API.
         </p>
       ) : (
         <>

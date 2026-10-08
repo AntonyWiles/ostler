@@ -1,0 +1,430 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  normalizeHarnessCommitRules,
+  type ProjectAutoDispatchConfig,
+  type RendererProject
+} from '@shared/nexus-api'
+import { projectFolder } from '@shared/project-folder'
+import { useFeatures } from '../navigation/features'
+import {
+  Button,
+  Dialog,
+  Icon,
+  InlineAlert,
+  NumberField,
+  Section,
+  Select,
+  Switch,
+  TextArea,
+  TextField,
+  useToast
+} from '../ui'
+import { CircleCheck } from '../ui/icons'
+import { ProjectColorPicker } from './ProjectColorPicker'
+import { renameProject } from './ProjectActions'
+import './ProjectSettingsDialog.css'
+
+const PROVIDER_OPTIONS = [
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'anthropic', label: 'Anthropic' },
+  { value: 'google', label: 'Google Gemini' },
+  { value: 'custom', label: 'Custom provider' }
+]
+
+const DEFAULT_MODELS: Record<string, string> = {
+  openai: 'gpt-4o',
+  anthropic: 'claude-3-5-sonnet-20240620',
+  google: 'gemini-2.0-flash'
+}
+
+const COMMIT_RULES_EXAMPLE = `[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`
+
+interface ProjectSettingsDialogProps {
+  project: RendererProject
+  onClose: () => void
+  /** Called after every saved change, so lists showing the project refresh. */
+  onChanged: () => void
+}
+
+/**
+ * One project's settings (information-architecture.md, "Per-project
+ * settings"): name and colour, the folder, the board's tidy-up, and, while
+ * agents are on, how agents run here. Changes save as they are made.
+ */
+export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSettingsDialogProps) {
+  const features = useFeatures()
+  const { toastUndo } = useToast()
+  const [current, setCurrent] = useState(project)
+  const [name, setName] = useState(project.name)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [colors, setColors] = useState<string[]>([])
+  const [autoRun, setAutoRun] = useState<ProjectAutoDispatchConfig | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const folder = projectFolder(current)
+
+  useEffect(() => {
+    void window.nexusAPI.getNewProjectDefaults().then((result) => {
+      if (result.ok) setColors(result.value.colors)
+    })
+    void window.nexusAPI.getProjectAutoDispatchConfig(project.id).then((result) => {
+      if (result.ok) setAutoRun(result.value)
+    })
+  }, [project.id])
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 2000)
+    return () => clearTimeout(timer)
+  }, [saved])
+
+  const done = (updated?: RendererProject) => {
+    if (updated) setCurrent(updated)
+    setError(null)
+    setSaved(true)
+    onChanged()
+  }
+
+  const saveName = async () => {
+    const problem = await renameProject(current, name)
+    if (problem) {
+      setNameError(problem)
+      return
+    }
+    if (name.trim() !== current.name) done({ ...current, name: name.trim() })
+  }
+
+  const saveColour = async (color: string) => {
+    const result = await window.nexusAPI.updateProject(current.id, { color })
+    if (result.ok) done(result.value)
+    else setError(result.error)
+  }
+
+  const linkFolder = async () => {
+    const picked = await window.nexusAPI.browseForFolder(`Choose a folder for ${current.name}`)
+    if (!picked.ok) return setError(picked.error)
+    if (!picked.value) return
+    const linked = await window.nexusAPI.linkProjectFolder(current.id, picked.value)
+    if (linked.ok) done(linked.value)
+    else setError(linked.error)
+  }
+
+  // Unlinking is undone by linking the same folder again, so it happens at
+  // once and offers undo.
+  const unlinkFolder = async () => {
+    const was = folder
+    const unlinked = await window.nexusAPI.unlinkProjectFolder(current.id)
+    if (!unlinked.ok) return setError(unlinked.error)
+    done(unlinked.value)
+    if (was) {
+      toastUndo(`Unlinked the folder from ${current.name}`, async () => {
+        const relinked = await window.nexusAPI.linkProjectFolder(current.id, was)
+        if (relinked.ok) done(relinked.value)
+        else setError(relinked.error)
+      })
+    }
+  }
+
+  const saveAutoRun = async (updates: Partial<ProjectAutoDispatchConfig>) => {
+    const result = await window.nexusAPI.updateProjectAutoDispatchConfig(current.id, updates)
+    if (result.ok) {
+      setAutoRun(result.value)
+      done()
+    } else setError(result.error)
+  }
+
+  return (
+    <Dialog
+      open
+      size="lg"
+      title={`${current.name} settings`}
+      onClose={onClose}
+      footer={
+        <>
+          <span className="nexus-project-settings-saved" role="status">
+            {saved && (
+              <>
+                <Icon icon={CircleCheck} /> Saved
+              </>
+            )}
+          </span>
+          <Button variant="primary" onClick={onClose}>
+            Close
+          </Button>
+        </>
+      }
+    >
+      <div className="nexus-project-settings">
+        {error && (
+          <InlineAlert
+            tone="danger"
+            title="That change wasn't saved"
+            onDismiss={() => setError(null)}
+          >
+            {error}
+          </InlineAlert>
+        )}
+
+        <Group title="Name and colour">
+          <TextField
+            label="Project name"
+            value={name}
+            maxLength={80}
+            error={nameError ?? undefined}
+            onChange={(event) => {
+              setName(event.target.value)
+              setNameError(null)
+            }}
+            onBlur={() => void saveName()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void saveName()
+            }}
+          />
+          {colors.length > 0 && (
+            <ProjectColorPicker
+              colors={colors}
+              value={current.color}
+              onChange={(color) => void saveColour(color)}
+              name={`project-settings-colour-${current.id}`}
+            />
+          )}
+        </Group>
+
+        <Group
+          title="Folder"
+          description="A folder is optional. Link one when the project has files on this computer, such as code or documents."
+        >
+          {folder ? (
+            <div className="nexus-project-settings-folder">
+              <span className="nexus-project-settings-path" title={folder}>
+                {folder}
+              </span>
+              <Button onClick={() => void unlinkFolder()}>Unlink folder</Button>
+            </div>
+          ) : (
+            <div className="nexus-project-settings-folder">
+              <span className="nexus-project-settings-muted">No folder linked.</span>
+              <Button onClick={() => void linkFolder()}>Link a folder…</Button>
+            </div>
+          )}
+        </Group>
+
+        {autoRun && (
+          <Group title="Board">
+            <NumberField
+              label="Archive done tasks after"
+              unit="days"
+              min={0}
+              max={3650}
+              value={autoRun.autoArchiveDoneAfterDays ?? 0}
+              hint="Done tasks move to the archive this many days after they're finished. 0 turns it off."
+              onChange={(days) => {
+                if (days !== null) void saveAutoRun({ autoArchiveDoneAfterDays: Math.floor(days) })
+              }}
+            />
+          </Group>
+        )}
+
+        {features.agents && autoRun && (
+          <AgentGroup
+            project={current}
+            hasFolder={folder !== null}
+            autoRun={autoRun}
+            saveAutoRun={(updates) => void saveAutoRun(updates)}
+            onSaved={done}
+            setError={setError}
+          />
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+function Group({
+  title,
+  description,
+  children
+}: {
+  title: string
+  description?: string
+  children: ReactNode
+}) {
+  return (
+    <Section title={title} description={description} headingLevel={3}>
+      <div className="nexus-project-settings-rows">{children}</div>
+    </Section>
+  )
+}
+
+/** Shown only while agents are on (D10). */
+function AgentGroup({
+  project,
+  hasFolder,
+  autoRun,
+  saveAutoRun,
+  onSaved,
+  setError
+}: {
+  project: RendererProject
+  hasFolder: boolean
+  autoRun: ProjectAutoDispatchConfig
+  saveAutoRun: (updates: Partial<ProjectAutoDispatchConfig>) => void
+  onSaved: (project: RendererProject) => void
+  setError: (error: string | null) => void
+}) {
+  const rulesText = (value: RendererProject) =>
+    JSON.stringify(value.harnessCommitRules ?? [], null, 2)
+  const [rules, setRules] = useState(rulesText(project))
+  const [rulesError, setRulesError] = useState<string | null>(null)
+
+  if (!hasFolder) {
+    return (
+      <Group title="Agents">
+        <p className="nexus-project-settings-muted">
+          Link a folder to let agents work on this project.
+        </p>
+      </Group>
+    )
+  }
+
+  const saveRules = async () => {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rules)
+    } catch {
+      setRulesError('Commit rules must be valid JSON, like the example below.')
+      return
+    }
+    const next = normalizeHarnessCommitRules(parsed)
+    if (JSON.stringify(next) === JSON.stringify(project.harnessCommitRules ?? [])) return
+    const result = await window.nexusAPI.updateProject(project.id, { harnessCommitRules: next })
+    if (!result.ok) return setError(result.error)
+    setRules(rulesText(result.value))
+    setRulesError(null)
+    onSaved(result.value)
+  }
+
+  const off = !autoRun.enabled
+  return (
+    <>
+      <Group
+        title="Agents"
+        description="How agents pick up this project's tasks. Every run works on its own copy, and nothing reaches your folder until you accept it."
+      >
+        <Switch
+          label="Run queued tasks automatically"
+          hint="Starts built-in agents on queued tasks by themselves, up to the limit below."
+          checked={autoRun.enabled}
+          onChange={(event) => {
+            const enabled = event.target.checked
+            saveAutoRun({
+              enabled,
+              maxConcurrentEmbeddedSessions: enabled
+                ? Math.max(1, autoRun.maxConcurrentEmbeddedSessions || 1)
+                : 0
+            })
+          }}
+        />
+        <NumberField
+          label="Agents at once"
+          min={1}
+          max={4}
+          disabled={off}
+          value={Math.max(1, autoRun.maxConcurrentEmbeddedSessions || 1)}
+          hint="Up to 4: each run needs its own workspace."
+          onChange={(value) => {
+            if (value !== null && value >= 1 && value <= 4) {
+              saveAutoRun({ maxConcurrentEmbeddedSessions: Math.floor(value) })
+            }
+          }}
+        />
+        <Switch
+          label="Queue Ready tasks automatically"
+          hint="Ready tasks join the queue by themselves, even while the tasks they depend on are open. They start once those are done."
+          checked={autoRun.autoQueueReadyWork}
+          disabled={off}
+          onChange={(event) => saveAutoRun({ autoQueueReadyWork: event.target.checked })}
+        />
+        <Switch
+          label="Close runs that needed no changes"
+          hint="A finished run that changed nothing, and whose agent reported it was done, closes without asking. Runs with changes always wait for you."
+          checked={autoRun.autoAcceptNoChangeSessions}
+          disabled={off}
+          onChange={(event) => saveAutoRun({ autoAcceptNoChangeSessions: event.target.checked })}
+        />
+        <Switch
+          label="Use a different AI model for this project"
+          hint="Agents normally use the provider and model in Settings › AI. Keys and addresses still come from there."
+          checked={autoRun.aiOverrideEnabled}
+          onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.checked })}
+        />
+        {autoRun.aiOverrideEnabled && (
+          <div className="nexus-project-settings-pair">
+            <Select
+              label="Provider"
+              options={PROVIDER_OPTIONS}
+              value={autoRun.defaultProvider || 'openai'}
+              onChange={(event) => {
+                const provider = event.target.value
+                saveAutoRun({
+                  defaultProvider: provider,
+                  ...(DEFAULT_MODELS[provider] ? { defaultModel: DEFAULT_MODELS[provider] } : {})
+                })
+              }}
+            />
+            <ModelField
+              value={autoRun.defaultModel}
+              onCommit={(defaultModel) => saveAutoRun({ defaultModel })}
+            />
+          </div>
+        )}
+      </Group>
+
+      <Group
+        title="Commit rules"
+        description="Checked on every commit an agent makes. A rejected commit tells the agent which rule failed and what to fix."
+      >
+        <TextArea
+          label="Rules (JSON)"
+          className="nexus-project-settings-code"
+          value={rules}
+          rows={6}
+          spellCheck={false}
+          error={rulesError ?? undefined}
+          hint={
+            <>
+              Kinds: forbid-path, require-path, forbid-content, require-content. Paths are globs and
+              content is a regular expression. Example: <code>{COMMIT_RULES_EXAMPLE}</code>
+            </>
+          }
+          onChange={(event) => {
+            setRules(event.target.value)
+            setRulesError(null)
+          }}
+          onBlur={() => void saveRules()}
+        />
+      </Group>
+    </>
+  )
+}
+
+function ModelField({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  const commit = () => {
+    const next = draft.trim()
+    if (next && next !== value) onCommit(next)
+  }
+  return (
+    <TextField
+      label="Model"
+      value={draft}
+      placeholder="For example gpt-4o"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') commit()
+      }}
+    />
+  )
+}

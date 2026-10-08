@@ -173,7 +173,7 @@ export function registerAiHandlers({
     async (_event, projectId: string, workItemId: string) => {
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
-      if (item.projectId !== projectId) throw new Error('Work item does not belong to this project')
+      if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
       return await taskReviewService.refresh(project, item, 'manual')
     }
   )

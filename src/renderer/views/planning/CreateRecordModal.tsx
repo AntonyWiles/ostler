@@ -1,6 +1,8 @@
 import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { TASK_STATUS_LABELS } from '@shared/task-labels'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
+import { useFeatures } from '../../navigation/features'
 
 export function CreateRecordModal({
   ws,
@@ -9,6 +11,7 @@ export function CreateRecordModal({
   ws: PlanningWorkspace
   selectedProject: RendererProject | undefined
 }) {
+  const features = useFeatures()
   if (!ws.createMode) return null
   return (
     <ModalBackdrop
@@ -32,7 +35,7 @@ export function CreateRecordModal({
                   ? 'New milestone'
                   : ws.createMode === 'decision'
                     ? 'New decision'
-                    : 'New work item'}
+                    : 'New task'}
             </h2>
           </div>
           <button aria-label="Close" onClick={ws.closeCreate} disabled={ws.busy}>
@@ -48,7 +51,7 @@ export function CreateRecordModal({
                   autoFocus
                   value={ws.goalTitle}
                   onChange={(event) => ws.setGoalTitle(event.target.value)}
-                  placeholder="What outcome are we pursuing?"
+                  placeholder="What outcome are you after?"
                   required
                 />
               </label>
@@ -99,7 +102,7 @@ export function CreateRecordModal({
                   </select>
                 </label>
                 <label>
-                  Target date
+                  Due date
                   <input
                     type="date"
                     value={ws.milestoneTargetDate}
@@ -171,8 +174,8 @@ export function CreateRecordModal({
               </label>
               {ws.workItems.length > 0 && (
                 <fieldset className="nexus-planning-dependencies">
-                  <legend>Linked work items</legend>
-                  <p>Optionally connect this decision to work items in this project.</p>
+                  <legend>Linked tasks</legend>
+                  <p>Optionally connect this decision to tasks in this project.</p>
                   <div>
                     {ws.workItems.map((item) => (
                       <label key={item.id}>
@@ -189,7 +192,7 @@ export function CreateRecordModal({
                         />
                         <span>
                           <strong>{item.title}</strong>
-                          <small>{item.status}</small>
+                          <small>{TASK_STATUS_LABELS[item.status]}</small>
                         </span>
                       </label>
                     ))}
@@ -271,28 +274,30 @@ export function CreateRecordModal({
                 />
               </label>
               <label>
-                Acceptance criteria
+                Checklist
                 <textarea
                   value={ws.itemCriteria}
                   onChange={(event) => ws.setItemCriteria(event.target.value)}
-                  placeholder="One observable condition per line"
+                  placeholder="One thing to check per line"
                   rows={4}
                 />
               </label>
-              <label className="nexus-auto-queue-toggle">
-                <input
-                  type="checkbox"
-                  checked={ws.itemAutoQueue}
-                  onChange={(event) => ws.setItemAutoQueue(event.target.checked)}
-                />
-                <span>
-                  <strong>Auto-continue queue</strong>
-                  <small>
-                    After this is queued, an agent finishing another task may receive it immediately
-                    using the same session and token.
-                  </small>
-                </span>
-              </label>
+              {features.agents && (
+                <label className="nexus-auto-queue-toggle">
+                  <input
+                    type="checkbox"
+                    checked={ws.itemAutoQueue}
+                    onChange={(event) => ws.setItemAutoQueue(event.target.checked)}
+                  />
+                  <span>
+                    <strong>Hand on to the same agent</strong>
+                    <small>
+                      Once this is queued, an agent that finishes another task can pick it up
+                      straight away in the same agent run.
+                    </small>
+                  </span>
+                </label>
+              )}
             </>
           )}
           <footer>

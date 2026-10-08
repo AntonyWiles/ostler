@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { BRAND } from '@shared/brand'
+import { plural } from '@shared/plural'
 import type {
   PlanningPriority,
   PlanningWorkItem,
@@ -15,6 +17,7 @@ import { useConfirm } from '../../ui'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
+import { useFeatures } from '../../navigation/features'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
 function depthOf(item: PlanningWorkItem, byId: Map<string, PlanningWorkItem>): number {
@@ -188,6 +191,7 @@ const VERIFICATION_LABELS: Record<string, string> = {
 }
 
 function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
   const item = ws.selectedWorkItem
   const [busy, setBusy] = useState(false)
   const [finding, setFinding] = useState<TaskStatusReviewItem | null>(null)
@@ -203,7 +207,9 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
       assertResult(result)
       setFinding(result.value.items[0] ?? null)
     } catch (error) {
-      setReviewError(error instanceof Error ? error.message : 'Review failed')
+      setReviewError(
+        error instanceof Error ? error.message : "Couldn't review this task. Try again."
+      )
     } finally {
       setBusy(false)
     }
@@ -223,7 +229,7 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
       setFinding(null)
       await ws.loadPlanning()
     } catch (error) {
-      setReviewError(error instanceof Error ? error.message : 'Failed to accept finding')
+      setReviewError(error instanceof Error ? error.message : "Couldn't accept finding. Try again.")
     } finally {
       setBusy(false)
     }
@@ -239,15 +245,17 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
           </span>
         </div>
         <div className="nexus-planning-verification-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-ai"
-            title="Draft clearer scope and observable acceptance criteria"
-            disabled={ws.aiImproveBusy}
-            onClick={() => void ws.improveWorkItem()}
-          >
-            {ws.aiImproveBusy ? 'Improving…' : 'Improve scope'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-ai"
+              title="Draft a clearer scope and a checklist you can check off"
+              disabled={ws.aiImproveBusy}
+              onClick={() => void ws.improveWorkItem()}
+            >
+              {ws.aiImproveBusy ? 'Improving…' : 'Improve scope'}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -255,14 +263,16 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
           >
             Review history…
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={busy}
-            onClick={() => void runReview()}
-          >
-            {busy ? 'Reviewing…' : 'Review with AI'}
-          </button>
+          {features.ai && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-ai"
+              disabled={busy}
+              onClick={() => void runReview()}
+            >
+              {busy ? 'Reviewing…' : 'Review with AI'}
+            </button>
+          )}
         </div>
       </header>
 
@@ -327,6 +337,8 @@ function VerificationSection({ ws }: { ws: PlanningWorkspace }) {
 }
 
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
+  // Agent and AI controls appear only while their feature is on (D10, D11).
+  const features = useFeatures()
   const [reportOpen, setReportOpen] = useState(false)
   const [commitMessage, setCommitMessage] = useState<string | null>(null)
   // Discard is destructive and irreversible, so it asks first.
@@ -364,7 +376,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         <header>
           <div className="nexus-planning-drawer-heading">
             <span className="nexus-planning-eyebrow">
-              {selectedWorkItem.taskCode ? selectedWorkItem.taskCode : 'WORK ITEM'}
+              {selectedWorkItem.taskCode ? selectedWorkItem.taskCode : 'TASK'}
             </span>
             <h2 id="planning-work-item-title" title={selectedWorkItem.title}>
               {selectedWorkItem.title}
@@ -381,7 +393,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                 {ws.error}
               </div>
             )}
-            {ws.selectedHarnessTask?.report && (
+            {features.agents && ws.selectedHarnessTask?.report && (
               <div className="nexus-planning-agent-handoff">
                 <div>
                   <strong>Agent report</strong>
@@ -398,7 +410,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             )}
             <VerificationSection ws={ws} />
             <SubtasksSection ws={ws} />
-            {selectedWorkItem.linkedHarnessTaskId &&
+            {features.agents &&
+              selectedWorkItem.linkedHarnessTaskId &&
               ws.harnessState?.taskQueue.some(
                 (task) =>
                   task.id === selectedWorkItem.linkedHarnessTaskId &&
@@ -408,10 +421,10 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               ) && (
                 <div className="nexus-planning-agent-handoff">
                   <div>
-                    <strong>External agent handoff</strong>
+                    <strong>Hand to a connected agent</strong>
                     <span>
-                      Copies the saved task scope, harness URL, and token as one paste-ready
-                      instruction.
+                      Copies the task and the connection details as one instruction to paste into
+                      your agent.
                     </span>
                   </div>
                   <button
@@ -423,18 +436,18 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   </button>
                 </div>
               )}
-            {selectedHarnessSession?.workspace && (
+            {features.agents && selectedHarnessSession?.workspace && (
               <section
                 className="nexus-planning-git-review"
-                aria-label="Git changes and merge options"
+                aria-label="Agent changes and review options"
               >
                 <header>
                   <div>
-                    <span className="nexus-planning-eyebrow">GIT REVIEW</span>
+                    <span className="nexus-planning-eyebrow">Review changes</span>
                     <h3>Agent workspace changes</h3>
                     <p>
                       {selectedHarnessSession.status === 'done'
-                        ? 'Review the branch before choosing how to resolve it.'
+                        ? 'Look over the changes, then accept or discard them.'
                         : 'Live preview refreshes while the agent works.'}
                     </p>
                   </div>
@@ -452,12 +465,12 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     {selectedHarnessSession.status !== 'done'
                       ? 'Live'
                       : ws.sessionDiff?.mergeReadiness === 'ready'
-                        ? 'Ready to merge'
+                        ? 'Ready to accept'
                         : ws.sessionDiff?.mergeReadiness === 'needs_commit'
                           ? 'Needs commit'
                           : ws.sessionDiff?.mergeReadiness === 'no_changes'
                             ? 'No code changes'
-                            : 'Reviewing workspace'}
+                            : 'Checking changes'}
                   </span>
                 </header>
                 {ws.sessionDiffLoading && !ws.sessionDiff ? (
@@ -466,14 +479,16 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   <>
                     <div className="nexus-planning-diff-summary">
                       <span>
-                        <strong>{ws.sessionDiff.filesChanged}</strong> file
-                        {ws.sessionDiff.filesChanged === 1 ? '' : 's'}
+                        <strong>{plural(ws.sessionDiff.filesChanged, 'file')}</strong>
                       </span>
                       <span className="addition">+{ws.sessionDiff.insertions}</span>
                       <span className="deletion">-{ws.sessionDiff.deletions}</span>
-                      <code>
-                        {ws.sessionDiff.branchName} → {ws.sessionDiff.baseBranch}
-                      </code>
+                      <details>
+                        <summary>Details</summary>
+                        <code>
+                          {ws.sessionDiff.branchName} → {ws.sessionDiff.baseBranch}
+                        </code>
+                      </details>
                     </div>
                     {ws.sessionDiff.patch ? (
                       <pre
@@ -491,7 +506,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                       </pre>
                     ) : (
                       <p className="nexus-planning-git-loading">
-                        No workspace changes relative to {ws.sessionDiff.baseBranch}.
+                        The agent hasn't changed anything yet.
                       </p>
                     )}
                     {ws.sessionDiff.mergeReadiness !== 'ready' && (
@@ -523,8 +538,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     disabled={ws.busy}
                     title={
                       ws.sessionDiff?.mergeReadiness === 'no_changes'
-                        ? 'Close this session as finished with no code changes. Nothing is merged; its task stays complete so dependent work is released.'
-                        : 'Review and accept this agent workspace into Nexus.'
+                        ? 'Close this agent run as finished with no code changes. Nothing is added; its task stays complete so tasks that depend on it can go ahead.'
+                        : `Accept these changes into the ${BRAND.name} copy of your project.`
                     }
                     onClick={() => {
                       if (ws.sessionDiff?.mergeReadiness === 'needs_commit') {
@@ -536,7 +551,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   >
                     {ws.sessionDiff?.mergeReadiness === 'no_changes'
                       ? 'Accept with no changes'
-                      : 'Review & accept changes'}
+                      : 'Accept changes'}
                   </button>
                   <button
                     type="button"
@@ -544,26 +559,24 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                     disabled={ws.busy}
                     title={
                       ws.sessionDiff && ws.sessionDiff.filesChanged > 0
-                        ? `${ws.sessionDiff.filesChanged} changed file${
-                            ws.sessionDiff.filesChanged === 1 ? '' : 's'
-                          } will be permanently discarded and the task returns to the queue.`
-                        : 'Throws this workspace away and returns its task to the queue.'
+                        ? `${plural(ws.sessionDiff.filesChanged, 'changed file')} will be permanently discarded and the task goes back to the queue.`
+                        : 'Throws these changes away and puts the task back in the queue.'
                     }
                     onClick={async () => {
                       const changed = ws.sessionDiff?.filesChanged ?? 0
                       const ok = await confirm({
-                        title: 'Discard this workspace?',
+                        title: `Discard the changes for "${selectedWorkItem.title}"?`,
                         body:
                           changed > 0
-                            ? `${changed} changed file${changed === 1 ? '' : 's'} will be permanently discarded and the task returns to the queue.`
-                            : 'Throws this workspace away and returns its task to the queue.',
-                        confirmLabel: 'Discard workspace',
+                            ? `${plural(changed, 'changed file')} will be permanently discarded and the task goes back to the queue.`
+                            : 'Throws these changes away and puts the task back in the queue.',
+                        confirmLabel: 'Discard changes',
                         tone: 'danger'
                       })
                       if (ok) void ws.discardSelectedSession()
                     }}
                   >
-                    Discard workspace
+                    Discard changes
                   </button>
                   {selectedHarnessSession.status === 'done' && (
                     <button
@@ -573,7 +586,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                       title="Send this work back with a reason, and say what should happen to the task next."
                       onClick={() => setRejectOpen((open) => !open)}
                     >
-                      {rejectOpen ? 'Cancel reject' : 'Reject…'}
+                      {rejectOpen ? 'Cancel rejection' : 'Reject…'}
                     </button>
                   )}
                 </div>
@@ -592,7 +605,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               <section className="nexus-planning-ai-improvement" aria-label="AI improvement draft">
                 <header>
                   <div>
-                    <span className="nexus-planning-eyebrow">REVIEW BEFORE APPLYING</span>
+                    <span className="nexus-planning-eyebrow">Review before applying</span>
                     <h3>{ws.aiWorkItemDraft.title}</h3>
                   </div>
                   <span
@@ -704,7 +717,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                 </select>
               </label>
               <label>
-                Target date
+                Due date
                 <input
                   type="date"
                   value={ws.editTargetDate}
@@ -721,11 +734,11 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               />
             </label>
             <label>
-              Acceptance criteria
+              Checklist
               <textarea
                 value={ws.editCriteria}
                 onChange={(event) => ws.setEditCriteria(event.target.value)}
-                placeholder="One observable condition per line"
+                placeholder="One thing to check per line"
                 rows={5}
               />
             </label>
@@ -835,7 +848,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                   ))}
                 {ws.workItems.length === 1 && (
                   <div className="nexus-planning-dependencies-empty">
-                    Add another work item to define a dependency.
+                    Add another task to set up a dependency.
                   </div>
                 )}
               </div>
@@ -844,17 +857,19 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
               <header className="nexus-planning-linked-decisions-header">
                 <div>
                   <strong>Linked decisions</strong>
-                  <p>Architectural and project decisions related to this work item.</p>
+                  <p>Architectural and project decisions related to this task.</p>
                 </div>
                 <div className="nexus-planning-linked-decisions-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm btn-ai"
-                    disabled={ws.busy}
-                    onClick={() => void ws.draftAIDecision(selectedWorkItem.id)}
-                  >
-                    Draft with AI…
-                  </button>
+                  {features.ai && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-ai"
+                      disabled={ws.busy}
+                      onClick={() => void ws.draftAIDecision(selectedWorkItem.id)}
+                    >
+                      Draft with AI…
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
@@ -891,7 +906,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
                 {ws.decisions.filter((d) => d.linkedWorkItemIds.includes(selectedWorkItem.id))
                   .length === 0 && (
                   <div className="nexus-planning-dependencies-empty">
-                    No decisions linked to this work item.
+                    No decisions linked to this task.
                   </div>
                 )}
               </div>
@@ -933,8 +948,8 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           >
             <header>
               <div>
-                <span className="nexus-planning-eyebrow">ISOLATED AGENT WORKSPACE</span>
-                <h2 id="planning-commit-workspace-title">Review &amp; accept changes</h2>
+                <span className="nexus-planning-eyebrow">Agent workspace</span>
+                <h2 id="planning-commit-workspace-title">Accept changes</h2>
               </div>
               <button
                 aria-label="Close commit dialog"
@@ -957,9 +972,12 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
             >
               <div className="nexus-planning-modal-body">
                 <p>
-                  Nexus will commit every current change only on{' '}
-                  <strong>{selectedHarnessSession.workspace.branchName}</strong>. Your checked-out
-                  project branch is not changed.
+                  {BRAND.name} commits every current change in this agent workspace only. Your
+                  folder is not changed.
+                  <details>
+                    <summary>Details</summary>
+                    Branch <code>{selectedHarnessSession.workspace.branchName}</code>
+                  </details>
                 </p>
                 <label>
                   Describe this change

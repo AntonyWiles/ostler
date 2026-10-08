@@ -23,3 +23,22 @@ export function writeLastView(projectId: string, view: ProjectViewId): void {
     // ignore -- see readLastView
   }
 }
+
+const LAST_PROJECT_KEY = 'nexus.lastProject'
+
+/** The project open most recently, for "When Nexus starts: the last project". */
+export function readLastProject(): string | null {
+  try {
+    return localStorage.getItem(LAST_PROJECT_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function writeLastProject(projectId: string): void {
+  try {
+    localStorage.setItem(LAST_PROJECT_KEY, projectId)
+  } catch {
+    // ignore -- see readLastView
+  }
+}

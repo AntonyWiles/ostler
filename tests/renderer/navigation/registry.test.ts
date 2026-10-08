@@ -5,6 +5,8 @@ import {
   globalViews,
   PROJECT_VIEWS,
   projectViews,
+  resolveSettingsSection,
+  SETTINGS_SECTIONS,
   settingsSections,
   type ViewContext
 } from '@renderer/navigation/registry'
@@ -79,9 +81,33 @@ describe('navigation registry', () => {
   it('has unique, stable ids', () => {
     const projectIds = PROJECT_VIEWS.map((view) => view.id)
     expect(new Set(projectIds).size).toBe(projectIds.length)
-    const sectionIds = settingsSections().map((section) => section.id)
+    const sectionIds = SETTINGS_SECTIONS.map((section) => section.id)
     expect(new Set(sectionIds).size).toBe(sectionIds.length)
-    expect(sectionIds[0]).toBe('projects')
+  })
+
+  it('lists the settings sections in the IA order, with People hidden until P5.1', () => {
+    const ctx = { hasFolder: false, agents: false, ai: false }
+    expect(settingsSections(ctx).map((section) => section.id)).toEqual([
+      'general',
+      'projects',
+      'notifications',
+      'ai',
+      'agents',
+      'data',
+      'advanced',
+      'about'
+    ])
+    expect(SETTINGS_SECTIONS.some((section) => section.id === 'people')).toBe(true)
+  })
+
+  it('maps the settings tabs from before P3.3 to their sections', () => {
+    expect(resolveSettingsSection('harness')).toBe('agents')
+    expect(resolveSettingsSection('database')).toBe('data')
+    expect(resolveSettingsSection('watcher')).toBe('advanced')
+    expect(resolveSettingsSection('git')).toBe('advanced')
+    expect(resolveSettingsSection('appearance')).toBe('general')
+    expect(resolveSettingsSection('ai')).toBe('ai')
+    expect(resolveSettingsSection('nope')).toBeNull()
   })
 
   it('gives every project view a lazy element', () => {

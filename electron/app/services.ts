@@ -53,6 +53,7 @@ import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { setAiActivityListener } from '../services/ai-provider'
+import { syncHttpServers } from '../services/agents-switch'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -117,10 +118,7 @@ function startServices(): void {
     projectRuntimeController.start(project)
   }
 
-  if (config.harness.enabled) {
-    harnessHttpServer.start(config.harness.port)
-  }
-  if (config.automationApi.enabled) automationHttpServer.start(config.automationApi.port)
+  syncHttpServers(null, config, { harness: harnessHttpServer, automation: automationHttpServer })
 
   // Forward file watcher events to renderer and database
   fileWatcher.on('watch-event', (event) => {
@@ -263,6 +261,7 @@ function registerHandlers(): void {
     gitReader,
     harnessService,
     harnessHttpServer,
+    automationHttpServer,
     projectRemovalService,
     projectScaffoldService,
     runtimeController: projectRuntimeController,
@@ -404,7 +403,7 @@ function validateProjectRelativePath(project: WatchedProject, relativePath: stri
   const folder = requireProjectFolder(project, 'Reading project files')
   const safeRelativePath = normalizeRelativePath(relativePath)
   if (!isWatchedProject(resolve(folder, safeRelativePath), [folder])) {
-    throw new Error('Path is outside the watched project')
+    throw new Error('That path is outside the project folder.')
   }
   return safeRelativePath
 }
@@ -419,7 +418,7 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
     if (commit.filesChanged >= threshold) {
       notificationService.notify(
         'large_changeset',
-        'Large changeset detected',
+        'Many files changed in one commit',
         `${commit.filesChanged} files changed in "${commit.message.slice(0, 80)}" — ${project.name}`,
         project.id
       )
@@ -444,7 +443,7 @@ function notifyHarnessSessionChanges(
     if (!previous.has(session.id)) {
       notificationService.notify(
         'agent_session_start',
-        'Agent session started',
+        'Agent started',
         `${session.title} — ${project.name}`,
         project.id
       )
@@ -454,7 +453,7 @@ function notifyHarnessSessionChanges(
     if (!current.has(sessionId)) {
       notificationService.notify(
         'agent_session_end',
-        'Agent session ended',
+        'Agent finished',
         `${title} — ${project.name}`,
         project.id
       )

@@ -344,7 +344,7 @@ export function UiGallery() {
             <Checkbox label="With a hint" hint="Helper text under the label." />
             <Checkbox label="Disabled" disabled />
             <Switch
-              label="Auto-dispatch"
+              label="Run queued tasks automatically"
               checked={on}
               onChange={(event) => setOn(event.target.checked)}
             />
@@ -410,7 +410,7 @@ export function UiGallery() {
               setLastConfirm(
                 (await confirm({
                   title: 'Apply this reconciliation?',
-                  body: 'Your checkout will remain unchanged.',
+                  body: 'Your folder stays as it is.',
                   confirmLabel: 'Apply reconciliation'
                 }))
                   ? 'Confirmed'
@@ -438,7 +438,7 @@ export function UiGallery() {
           >
             <div className="ui-gallery__fields">
               <TextField label="Milestone name" data-autofocus />
-              <DateField label="Target date" value={due} onChange={setDue} />
+              <DateField label="Due date" value={due} onChange={setDue} />
             </div>
           </Dialog>
           <Drawer

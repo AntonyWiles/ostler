@@ -1,3 +1,4 @@
+import { plural } from '@shared/plural'
 import { useCallback, useEffect, useState } from 'react'
 import type {
   AIMasterPlanDraft,
@@ -56,7 +57,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         setStep('task-split')
       } catch (draftError) {
         setError(
-          draftError instanceof Error ? draftError.message : 'Failed to load the finished split'
+          draftError instanceof Error
+            ? draftError.message
+            : "Couldn't load the finished split. Try again."
         )
       }
     },
@@ -120,7 +123,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setNonNegotiableRules(result.value.nonNegotiableRules)
       setPhaseIncluded(new Map(result.value.phases.map((phase) => [phase.code, true])))
     } catch (planError) {
-      setError(planError instanceof Error ? planError.message : 'Failed to generate master plan')
+      setError(
+        planError instanceof Error ? planError.message : "Couldn't generate the plan. Try again."
+      )
     } finally {
       setBusy(false)
     }
@@ -153,7 +158,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setJob(startResult.value)
       setStep('splitting')
     } catch (splitError) {
-      setError(splitError instanceof Error ? splitError.message : 'Failed to split into tasks')
+      setError(
+        splitError instanceof Error ? splitError.message : "Couldn't split into tasks. Try again."
+      )
     } finally {
       setBusy(false)
     }
@@ -167,7 +174,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       assertResult(result)
       setJob(result.value)
     } catch (retryError) {
-      setError(retryError instanceof Error ? retryError.message : 'Failed to retry that phase')
+      setError(
+        retryError instanceof Error ? retryError.message : "Couldn't retry that phase. Try again."
+      )
     }
   }
 
@@ -179,7 +188,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setJob(result.value)
       setStep('master-plan')
     } catch (cancelError) {
-      setError(cancelError instanceof Error ? cancelError.message : 'Failed to cancel the split')
+      setError(
+        cancelError instanceof Error ? cancelError.message : "Couldn't cancel the split. Try again."
+      )
     }
   }
 
@@ -242,7 +253,11 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       setStep('done')
       await ws.loadPlanning()
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Failed to create plan tasks')
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : "Couldn't create plan tasks. Try again."
+      )
     } finally {
       setBusy(false)
     }
@@ -434,9 +449,9 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
           {step === 'done' && createdItems && (
             <div className="nexus-agent-plan-wizard-done">
               <p>
-                Created {createdItems.length} work item{createdItems.length === 1 ? '' : 's'}. Items
-                with no unmet dependencies were queued immediately; the rest were created and will
-                queue automatically once their blockers clear.
+                Created {plural(createdItems.length, 'task')}. Tasks with nothing left to wait for
+                were queued straight away; the rest will queue on their own once the tasks they
+                depend on are done.
               </p>
               <ul>
                 {createdItems.map((item) => (
