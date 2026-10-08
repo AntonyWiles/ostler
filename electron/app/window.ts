@@ -1,4 +1,4 @@
-import { BrowserWindow, Notification } from 'electron'
+import { BrowserWindow, Notification, type BrowserWindowConstructorOptions } from 'electron'
 import { encodeAppearanceArgument, type InitialAppearance } from '@shared/nexus-api'
 import { join } from 'path'
 import { BRAND } from '@shared/brand'
@@ -7,12 +7,22 @@ import { windowBackground } from './appearance'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
+export interface WindowOptions {
+  /** The title bar and icon (P8.2, `DesktopIntegration.windowOptions`). */
+  chrome?: Partial<BrowserWindowConstructorOptions>
+  /** Stay hidden in the tray: a start at sign-in with background mode on. */
+  hidden?: boolean
+}
+
 /**
  * Opens the main window in `appearance`: its background matches the theme, and
  * the preload hands the appearance to the page before it renders, so starting
  * in light never flashes dark.
  */
-export function createWindow(appearance: InitialAppearance): BrowserWindow {
+export function createWindow(
+  appearance: InitialAppearance,
+  options: WindowOptions = {}
+): BrowserWindow {
   const minSize = { width: 900, height: 600 }
   const saved = loadWindowState(minSize)
   const win = new BrowserWindow({
@@ -21,6 +31,7 @@ export function createWindow(appearance: InitialAppearance): BrowserWindow {
     minHeight: minSize.height,
     title: BRAND.fullName,
     titleBarStyle: 'default',
+    ...options.chrome,
     backgroundColor: windowBackground(appearance),
     show: false,
     webPreferences: {
@@ -41,6 +52,7 @@ export function createWindow(appearance: InitialAppearance): BrowserWindow {
   // Show when ready to prevent flash
   trackWindowState(win)
   win.on('ready-to-show', () => {
+    if (options.hidden) return
     if (saved.maximized) win.maximize()
     win.show()
     win.focus()

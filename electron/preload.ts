@@ -9,6 +9,7 @@ import {
   CodeCommandOutputEvent,
   TaskSplitJob,
   NavigateRequest,
+  AppCommand,
   parseAppearanceArgument
 } from '@shared/nexus-api'
 
@@ -514,6 +515,9 @@ const api: NexusAPI = {
   copyDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.COPY_DIAGNOSTICS),
   reportProblem: () => ipcRenderer.invoke(IPC_CHANNELS.REPORT_PROBLEM),
   getAppVersion: () => ipcRenderer.invoke(IPC_CHANNELS.GET_APP_VERSION),
+  setMenuContext: (context) => ipcRenderer.invoke(IPC_CHANNELS.SET_MENU_CONTEXT, context),
+  popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
+  getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),
@@ -613,6 +617,7 @@ const api: NexusAPI = {
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
+  onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
 
   // --- Values ---
   // Main passes it through webPreferences.additionalArguments (window.ts).

@@ -97,6 +97,7 @@ import type {
   PlanningReminder
 } from './home-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
+import type { AppCommand, MenuContext } from './desktop-types'
 import type {
   AIDecisionApproval,
   AIDecisionDraft,
@@ -487,7 +488,13 @@ export const IPC_CHANNELS = {
   ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
   ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
   ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed',
-  ON_NAVIGATE: 'nexus:on-navigate'
+  ON_NAVIGATE: 'nexus:on-navigate',
+  ON_APP_COMMAND: 'nexus:on-app-command',
+
+  // Windows integration (P8.2)
+  SET_MENU_CONTEXT: 'nexus:set-menu-context',
+  POPUP_APP_MENU: 'nexus:popup-app-menu',
+  GET_WINDOW_CHROME: 'nexus:get-window-chrome'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -1176,6 +1183,14 @@ export interface NexusAPI {
   /** The running version, for About and What's new. */
   getAppVersion(): Promise<Result<string>>
 
+  // --- Windows integration (P8.2) ---
+  /** Where the person is: the menu's Go list, enabled items and deep links follow it. */
+  setMenuContext(context: MenuContext): Promise<Result<void>>
+  /** The title bar's menu button: pops up the application menu below it, at window coordinates. */
+  popupAppMenu(position: { x: number; y: number }): Promise<Result<void>>
+  /** Whether this window draws its own title bar (the setting applies when the window opens). */
+  getWindowChrome(): Promise<Result<{ customTitleBar: boolean }>>
+
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>
   /** Opens an http or https link in the browser (a user guide link); anything else is refused. */
@@ -1300,6 +1315,8 @@ export interface NexusAPI {
   onWindowsAccentChanged(callback: (color: string | null) => void): () => void
   /** Main asks the window to open something: a clicked notification (P5.6). */
   onNavigate(callback: (request: NavigateRequest) => void): () => void
+  /** A command from the application menu, the title bar's menu button or the tray (P8.2). */
+  onAppCommand(callback: (command: AppCommand) => void): () => void
 
   // --- Values ---
   /**

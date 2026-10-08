@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { describe, expect, it } from 'vitest'
-import { WINDOW_BACKGROUND } from '../../src/shared/nexus-api'
+import { TITLE_BAR_OVERLAY, WINDOW_BACKGROUND } from '../../src/shared/nexus-api'
 import { contrastRatio } from '../../src/renderer/ui/theme/accent'
 
 /**
@@ -83,6 +83,12 @@ describe('design tokens', () => {
         expect(WINDOW_BACKGROUND[theme as 'light' | 'dark'].toLowerCase()).toBe(
           tokens['--color-bg'].toLowerCase()
         )
+      })
+
+      it('colours the title bar overlay like the title bar: --color-text on --color-surface', () => {
+        const overlay = TITLE_BAR_OVERLAY[theme as 'light' | 'dark']
+        expect(overlay.color.toLowerCase()).toBe(tokens['--color-surface'].toLowerCase())
+        expect(overlay.symbolColor.toLowerCase()).toBe(tokens['--color-text'].toLowerCase())
       })
     })
   }

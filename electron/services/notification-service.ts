@@ -17,8 +17,17 @@ const UNLIMITED: readonly NotificationType[] = [
   'blocker'
 ]
 
+/** What a notification click opens, and the icon it shows (P8.2). */
+export interface NotificationShell {
+  /** Opens the target through the deep-link route: focuses the window and navigates. */
+  open(target: NavigateRequest | null): void
+  /** The app icon's path, or undefined to use Windows' default. */
+  icon?: string
+}
+
 export class NotificationService {
   private lastNotificationTime: Map<NotificationType, number> = new Map()
+  private shell: NotificationShell | null = null
 
   constructor(
     private getConfig: () => NexusConfig,
@@ -26,11 +35,17 @@ export class NotificationService {
     private now: () => Date = () => new Date()
   ) {}
 
+  /** Routes clicks through the deep-link handler and sets the icon (P8.2). */
+  setShell(shell: NotificationShell): void {
+    this.shell = shell
+  }
+
   /**
    * Shows a Windows notification, if the settings allow it: notifications
    * on, this kind on, not in quiet hours, and never for a disabled project.
    * `target` is where a click takes the person (P5.6): main focuses the
-   * window and sends a navigate event the renderer obeys.
+   * window and sends a navigate event the renderer obeys. Without one, a
+   * project's notification opens the project (P8.2).
    */
   public notify(
     type: NotificationType,
@@ -47,15 +62,21 @@ export class NotificationService {
 
     // Create system notification
     if (Notification.isSupported()) {
+      const opens = notificationTarget(target, projectId)
       const notification = new Notification({
         title,
-        body
+        body,
+        ...(this.shell?.icon ? { icon: this.shell.icon } : {})
       })
       notification.on('click', () => {
+        if (this.shell) {
+          this.shell.open(opens)
+          return
+        }
         if (!this.mainWindow || this.mainWindow.isDestroyed()) return
         if (this.mainWindow.isMinimized()) this.mainWindow.restore()
         this.mainWindow.focus()
-        if (target) this.mainWindow.webContents.send(IPC_CHANNELS.ON_NAVIGATE, target)
+        if (opens) this.mainWindow.webContents.send(IPC_CHANNELS.ON_NAVIGATE, opens)
       })
       notification.show()
     }
@@ -118,4 +139,13 @@ export class NotificationService {
     // 30 seconds rate limit
     return Date.now() - lastTime < 30000
   }
+}
+
+/** Where a click goes: the given target, else the notification's project, else just the window. */
+export function notificationTarget(
+  target: NavigateRequest | undefined,
+  projectId: string | null
+): NavigateRequest | null {
+  if (target) return target
+  return projectId ? { kind: 'project', projectId, view: 'overview' } : null
 }

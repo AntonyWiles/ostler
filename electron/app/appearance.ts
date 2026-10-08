@@ -31,7 +31,8 @@ function readWindowsAccent(): string | null {
   }
 }
 
-function resolvedTheme(): ResolvedTheme {
+/** The theme in effect now, with 'system' resolved through Windows. */
+export function resolvedTheme(): ResolvedTheme {
   return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
 }
 

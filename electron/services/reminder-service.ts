@@ -37,13 +37,15 @@ export interface ReminderServiceDependencies {
  * Delivering a reminder marks it delivered, which makes it an Inbox item;
  * the desktop notification is shown only if the settings allow it (the gate
  * is `NotificationService.shouldNotify`: on, this source on, not quiet hours,
- * the project enabled). Reminders fire only while Nexus is running (P8.2
- * adds background mode).
+ * the project enabled). Reminders fire only while Nexus is running; with
+ * background mode (P8.2) that includes while its window is closed.
  */
 export class ReminderService {
   private timer: ReturnType<typeof setTimeout> | null = null
   private hourly: ReturnType<typeof setInterval> | null = null
   private zone = ''
+  /** Reminders wait until this moment (the tray's "Pause reminders for 1 hour"); in memory only. */
+  private paused: number | null = null
   private readonly now: () => number
   private readonly timeZone: () => string
 
@@ -76,13 +78,29 @@ export class ReminderService {
       .map((project) => project.id)
   }
 
+  /**
+   * Holds every reminder until `until` (or releases them, with null). What
+   * comes due meanwhile is delivered when the pause ends, as usual.
+   */
+  pauseUntil(until: number | null): void {
+    this.paused = until
+    this.plan()
+  }
+
+  /** When a pause ends, or null when reminders are not paused. */
+  pausedUntil(): number | null {
+    if (this.paused !== null && this.paused <= this.now()) this.paused = null
+    return this.paused
+  }
+
   /** Sets the timer for the next pending reminder. Call after anything changes. */
   plan(): void {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     const next = this.deps.reminders.nextAt(this.enabledIds())
     if (next === null) return
-    const delay = Math.min(Math.max(0, next - this.now()), REMINDER_CHECK_MS)
+    const at = Math.max(next, this.pausedUntil() ?? 0)
+    const delay = Math.min(Math.max(0, at - this.now()), REMINDER_CHECK_MS)
     this.timer = setTimeout(() => {
       this.timer = null
       this.fire()
@@ -114,6 +132,7 @@ export class ReminderService {
 
   /** Delivers everything due now, one notification each. */
   fire(): number {
+    if (this.pausedUntil() !== null) return 0
     const due = this.deps.reminders.dueBy(this.now(), this.enabledIds())
     if (due.length === 0) return 0
     this.deps.reminders.markDelivered(
