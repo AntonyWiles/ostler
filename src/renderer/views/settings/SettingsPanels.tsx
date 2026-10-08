@@ -1,4 +1,5 @@
 import type { DatabaseStats, NexusConfig, NexusConfigUpdate } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
 import { formatBytes } from '../../utils/format'
 
 type SaveConfig = (updates: NexusConfigUpdate) => Promise<void>
@@ -316,9 +317,9 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 export function AboutSettingsPanel() {
   return (
     <div className="nexus-settings-section nexus-settings-about">
-      <h2>About Nexus Dashboard</h2>
+      <h2>About {BRAND.fullName}</h2>
       <div className="nexus-settings-about-content">
-        <h3>Nexus Dashboard</h3>
+        <h3>{BRAND.fullName}</h3>
         <p className="nexus-settings-version">Version 0.1.0</p>
         <p className="nexus-settings-description">
           <strong>Read-only monitoring dashboard — never modifies project files.</strong>

@@ -3,6 +3,7 @@ import {
   assertDestinationProjectOutput,
   containsNexusSelfManagement
 } from '../../electron/services/ai-project-boundary'
+import { BRAND } from '../../src/shared/brand'
 
 describe('AI destination-project boundary', () => {
   it('rejects Nexus self-management work', () => {
@@ -12,6 +13,14 @@ describe('AI destination-project boundary', () => {
     expect(() =>
       assertDestinationProjectOutput([{ title: 'Refactor the Nexus dashboard' }])
     ).toThrow(/Nexus itself/)
+  })
+
+  it('rejects every product name from the brand module, in any case', () => {
+    for (const name of [BRAND.name, BRAND.fullName, BRAND.aiName]) {
+      expect(containsNexusSelfManagement(`Improve ${name} onboarding`)).toBe(true)
+      expect(containsNexusSelfManagement(`Improve ${name.toLowerCase()} onboarding`)).toBe(true)
+    }
+    expect(containsNexusSelfManagement('Rename the nexusable helper')).toBe(false)
   })
 
   it('allows destination-project product work', () => {

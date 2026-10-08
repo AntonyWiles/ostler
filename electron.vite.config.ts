@@ -1,6 +1,16 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
+import type { Plugin } from 'vite'
+import { BRAND } from './src/shared/brand'
+
+/** Fills index.html's `%BRAND_FULL_NAME%` from the brand module, the one source of the name. */
+function brandHtml(): Plugin {
+  return {
+    name: 'nexus-brand-html',
+    transformIndexHtml: (html) => html.replaceAll('%BRAND_FULL_NAME%', BRAND.fullName)
+  }
+}
 
 export default defineConfig({
   main: {
@@ -49,6 +59,6 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [react()]
+    plugins: [react(), brandHtml()]
   }
 })

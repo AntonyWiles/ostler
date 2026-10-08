@@ -1,6 +1,8 @@
 import { app, BrowserWindow, ipcMain, protocol } from 'electron'
 import { join, resolve } from 'path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
+import { resolveDataDir } from './data-dir'
 import type {
   AIDraftSource,
   GitCommit,
@@ -64,7 +66,7 @@ const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
 // Required for Windows to route Notification API toasts to this app instead of
 // silently dropping them (unpackaged/dev builds have no shortcut-derived AUMID).
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.nexus.dashboard')
+  app.setAppUserModelId(BRAND.appUserModelId)
 }
 
 // Initialize paths and services only after Electron is ready. This avoids
@@ -122,7 +124,7 @@ function createWindow(): BrowserWindow {
     ...saved.bounds,
     minWidth: minSize.width,
     minHeight: minSize.height,
-    title: 'Nexus Dashboard',
+    title: BRAND.fullName,
     titleBarStyle: 'default',
     backgroundColor: '#0f172a',
     show: false,
@@ -628,7 +630,7 @@ async function handleLibraryRequest(request: Request): Promise<Response> {
 }
 
 app.whenReady().then(async () => {
-  dataDir = process.env.NEXUS_USER_DATA || app.getPath('userData')
+  dataDir = resolveDataDir(process.env, app.getPath('appData'))
   fs.mkdirSync(dataDir, { recursive: true })
   app.setPath('userData', dataDir)
 
