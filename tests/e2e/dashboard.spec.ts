@@ -1340,3 +1340,59 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
   await window.getByRole('button', { name: 'Assigned to me' }).click()
   await expect(window.getByText('1 of 1 tasks')).toBeVisible()
 })
+
+test('comments on a task, changes its priority, and sees both in its activity', async () => {
+  await launchApp({
+    id: 'activity-project',
+    name: 'Activity',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'harness-token',
+    estimateUnit: 'points'
+  })
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const created = await api.createPlanningWorkItem('activity-project', {
+      title: 'Book the venue',
+      status: 'ready'
+    })
+    if (!created.ok) throw new Error(created.error)
+  })
+
+  await window.getByRole('link', { name: 'Activity' }).first().click()
+  await window.getByRole('tab', { name: 'Board' }).click()
+  const card = window.locator('.task-card', { hasText: 'Book the venue' })
+  await card.click()
+  const drawer = window.locator('.task-drawer')
+
+  // A comment, sent with Ctrl+Enter (the default), rendered as markdown.
+  const box = drawer.getByRole('textbox', { name: 'Comment' })
+  await box.fill('Asked for **two** quotes')
+  await box.press('Control+Enter')
+  const activity = drawer.locator('.task-activity')
+  await expect(activity.locator('strong', { hasText: 'two' })).toBeVisible()
+  await expect(box).toHaveValue('')
+
+  // A priority change, saved like any edit.
+  await drawer.getByLabel('Priority').selectOption('high')
+  await drawer.getByRole('button', { name: 'Save changes' }).click()
+  await expect(drawer).toBeHidden()
+
+  // The card counts the comment; the drawer's activity has both, newest first.
+  await expect(card.getByTitle('1 comment')).toBeVisible()
+  await card.click()
+  await expect(activity.getByText(/changed the priority from Medium to High/)).toBeVisible()
+  const summaries = await activity.locator('.activity-row__summary').allTextContents()
+  expect(summaries[0]).toMatch(/changed the priority from Medium to High/)
+  await expect(activity.locator('.activity-row--comment')).toHaveCount(1)
+
+  // Comments only.
+  await activity.getByRole('radio', { name: 'Comments' }).click()
+  await expect(activity.locator('.activity-row')).toHaveCount(1)
+})
