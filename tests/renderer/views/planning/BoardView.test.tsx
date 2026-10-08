@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import { COLUMNS, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
+import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 import type {
   PlanningBoardPreset,
   PlanningPriority,
@@ -43,89 +44,30 @@ function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkI
 }
 
 describe('BoardView WIP limits', () => {
-  const createMockWorkspace = (
+  // The real workspace, loaded with these items, so columns, counts and filters come from the
+  // same code the app runs.
+  const createMockWorkspace = async (
     items: PlanningWorkItem[],
     overrides: Partial<PlanningWorkspace> = {}
-  ): PlanningWorkspace => {
-    const itemsByStatus = new Map(
-      COLUMNS.map((column) => [
-        column.status,
-        items.filter((item) => item.status === column.status)
-      ])
-    )
-    return {
-      // BoardView reads these for its goal swimlanes; without them the
-      // component throws before rendering a single column.
-      goals: [],
-      goalIdForItem: () => null,
-      queuePositionOf: () => -1,
-      sessionForWorkItem: () => null,
-      setTranscriptSessionId: vi.fn(),
-      canStartAgent: () => false,
-      unmetDependencies: () => [],
-      openBlockersByWorkItem: new Map(),
-      goalNames: new Map(),
-      milestones: [],
-      workItems: items,
-      filteredWorkItems: items,
-      itemsByStatus,
-      lastStatusChangeAt: new Map(),
-      loading: false,
-      busy: false,
-      isBusyOn: () => false,
-      handoffCopiedId: null,
-      boardQuery: '',
-      setBoardQuery: vi.fn(),
-      boardPriority: 'all',
-      setBoardPriority: vi.fn(),
-      boardMilestoneId: 'all',
-      setBoardMilestoneId: vi.fn(),
-      boardPresets: [],
-      selectedBoardPresetId: '',
-      applyBoardPreset: vi.fn(),
-      saveBoardPreset: vi.fn(),
-      renameBoardPreset: vi.fn(),
-      deleteBoardPreset: vi.fn(),
-      boardGroupBy: 'none',
-      setBoardGroupBy: vi.fn(),
-      boardFiltersActive: false,
-      clearBoardFilters: vi.fn(),
-      dragOverStatus: null,
-      dragOverLaneId: null,
-      setDragOverStatus: vi.fn(),
-      setDragOverLaneId: vi.fn(),
-      draggingWorkItemId: null,
-      setDraggingWorkItemId: vi.fn(),
-      dropWorkItem: vi.fn(),
-      openWorkItemCreate: vi.fn(),
-      projectedStatus: (item: PlanningWorkItem) => item.status,
-      milestoneNames: new Map(),
-      executionLabel: () => null,
-      dependenciesComplete: () => true,
-      moveWorkItem: vi.fn(),
-      improveSpecificWorkItem: vi.fn(),
-      deleteWorkItem: vi.fn(),
-      openWorkItem: vi.fn(),
-      queueWorkItem: vi.fn(),
-      setWorkItemMenu: vi.fn(),
-      pendingMilestoneMove: null,
-      cancelMilestoneMove: vi.fn(),
-      confirmMilestoneMove: vi.fn(),
-      wipLimits: {},
-      setColumnWipLimit: vi.fn(),
-      ...overrides
-    } as unknown as PlanningWorkspace
+  ): Promise<PlanningWorkspace> => {
+    const base = await renderPlanningWorkspace({
+      projectId: 'proj-1',
+      api: { getPlanningWorkItems: async () => ({ ok: true, value: items }) }
+    })
+    return withWorkspace(base, overrides)
   }
 
-  it('shows a plain count when no WIP limit is set', () => {
-    const ws = createMockWorkspace([makeWorkItem('1', 'active'), makeWorkItem('2', 'active')])
+  it('shows a plain count when no WIP limit is set', async () => {
+    const ws = await createMockWorkspace([makeWorkItem('1', 'active'), makeWorkItem('2', 'active')])
     render(<BoardView ws={ws} />)
 
     expect(screen.getByText('2')).toBeInTheDocument()
   })
 
-  it('displays count/limit and does not warn when under the limit', () => {
-    const ws = createMockWorkspace([makeWorkItem('1', 'active')], { wipLimits: { active: 3 } })
+  it('displays count/limit and does not warn when under the limit', async () => {
+    const ws = await createMockWorkspace([makeWorkItem('1', 'active')], {
+      wipLimits: { active: 3 }
+    })
     render(<BoardView ws={ws} />)
 
     const control = screen.getByRole('button', { name: /1 of 3/ })
@@ -133,14 +75,14 @@ describe('BoardView WIP limits', () => {
     expect(control.className).not.toContain('nexus-planning-column-count--over')
   })
 
-  it('shows a non-blocking warning when the column exceeds its WIP limit, without preventing drop', () => {
+  it('shows a non-blocking warning when the column exceeds its WIP limit, without preventing drop', async () => {
     const items = [
       makeWorkItem('1', 'active'),
       makeWorkItem('2', 'active'),
       makeWorkItem('3', 'active')
     ]
     const dropWorkItem = vi.fn()
-    const ws = createMockWorkspace(items, { wipLimits: { active: 2 }, dropWorkItem })
+    const ws = await createMockWorkspace(items, { wipLimits: { active: 2 }, dropWorkItem })
     render(<BoardView ws={ws} />)
 
     const control = screen.getByRole('button', { name: /3 of 2/ })
@@ -159,9 +101,9 @@ describe('BoardView WIP limits', () => {
     expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'item-4')
   })
 
-  it('lets a user set a new WIP limit from the column header', () => {
+  it('lets a user set a new WIP limit from the column header', async () => {
     const setColumnWipLimit = vi.fn()
-    const ws = createMockWorkspace([makeWorkItem('1', 'ready')], { setColumnWipLimit })
+    const ws = await createMockWorkspace([makeWorkItem('1', 'ready')], { setColumnWipLimit })
     render(<BoardView ws={ws} />)
 
     fireEvent.click(screen.getByRole('button', { name: /1.*click to edit WIP limit/ }))
@@ -172,9 +114,9 @@ describe('BoardView WIP limits', () => {
     expect(setColumnWipLimit).toHaveBeenCalledWith('ready', 5)
   })
 
-  it('lets a user clear an existing WIP limit', () => {
+  it('lets a user clear an existing WIP limit', async () => {
     const setColumnWipLimit = vi.fn()
-    const ws = createMockWorkspace([makeWorkItem('1', 'ready')], {
+    const ws = await createMockWorkspace([makeWorkItem('1', 'ready')], {
       wipLimits: { ready: 4 },
       setColumnWipLimit
     })
@@ -188,11 +130,12 @@ describe('BoardView WIP limits', () => {
     expect(setColumnWipLimit).toHaveBeenCalledWith('ready', null)
   })
 
-  it('saves filters, clears them, and reapplies the saved preset to reproduce the result set', () => {
+  it('saves filters, clears them, and reapplies the saved preset to reproduce the result set', async () => {
     const items = [
       { ...makeWorkItem('release', 'ready'), title: 'Release review', priority: 'high' as const },
       { ...makeWorkItem('other', 'ready'), title: 'Other task', priority: 'low' as const }
     ]
+    const base = await createMockWorkspace(items)
     const PresetHarness = () => {
       const [query, setQuery] = useState('release')
       const [priority, setPriority] = useState<PlanningPriority | 'all'>('high')
@@ -223,7 +166,7 @@ describe('BoardView WIP limits', () => {
           setPriority(preset.criteria.priority)
         }
       }
-      const ws = createMockWorkspace(items, {
+      const ws = withWorkspace(base, {
         filteredWorkItems: filtered,
         itemsByStatus: new Map(
           COLUMNS.map((column) => [
@@ -248,11 +191,15 @@ describe('BoardView WIP limits', () => {
       return <BoardView ws={ws} />
     }
 
-    vi.spyOn(window, 'prompt').mockReturnValue('Release review')
     render(<PresetHarness />)
 
     expect(screen.getByText('1 of 2 items')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save current filters as...' }))
+    // Named in an inline box since b035b5e replaced window.prompt(), which Electron lacks.
+    fireEvent.change(screen.getByLabelText('Name this filter preset'), {
+      target: { value: 'Release review' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(screen.getByText('2 of 2 items')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Saved filter presets'), {

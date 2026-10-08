@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
 import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/nexus-api'
+import { installNexusApi } from '../../fixtures/nexus-api'
 
 function task(id: string, title: string, status: HarnessTask['status']): HarnessTask {
   return {
@@ -57,9 +58,9 @@ function renderQueue(
     openSessionTranscript?: (sessionId: string) => void
   } = {}
 ) {
-  ;(globalThis as unknown as { nexusAPI: unknown }).nexusAPI = {
+  installNexusApi({
     getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
-  }
+  })
   return render(
     <ExecutionQueueSection
       id="p1"

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { HarnessSettingsSection } from '@renderer/views/settings/HarnessSettingsSection'
 import type { HarnessProjectState, WatchedProject } from '@shared/nexus-api'
+import { installNexusApi } from '../../fixtures/nexus-api'
 
 describe('HarnessSettingsSection Auto-Dispatch', () => {
   const mockProject: WatchedProject = {
@@ -71,11 +72,11 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    window.nexusAPI = {
+    installNexusApi({
       getProjectAutoDispatchConfig: getAutoDispatchMock,
       updateProjectAutoDispatchConfig: updateAutoDispatchMock,
       getConfig: getConfigMock
-    } as unknown as typeof window.nexusAPI
+    })
   })
 
   it('loads and displays auto-dispatch settings', async () => {
@@ -156,12 +157,12 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
 
   it('copies the automation base URL, project id, and token together', async () => {
     const copyTextMock = vi.fn().mockResolvedValue({ ok: true, value: undefined })
-    window.nexusAPI = {
+    installNexusApi({
       getProjectAutoDispatchConfig: getAutoDispatchMock,
       updateProjectAutoDispatchConfig: updateAutoDispatchMock,
       getConfig: getConfigMock,
       copyText: copyTextMock
-    } as unknown as typeof window.nexusAPI
+    })
 
     render(
       <HarnessSettingsSection
