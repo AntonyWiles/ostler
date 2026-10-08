@@ -15,7 +15,7 @@ import type { PlanningCreateForm } from './usePlanningCreateForm'
 import type { PlanningAiDrafts } from './usePlanningAiDrafts'
 import { useToast } from '../../ui'
 import { parseIsoDate } from '@shared/dates'
-import { previousTaskDates, type TaskDatePatch } from '@shared/planning/calendar'
+import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
 
 type BulkUpdate = {
   milestoneId?: string | null
@@ -306,27 +306,30 @@ export function useWorkItemActions(
   }
 
   /**
-   * A task's dates moved (the Calendar's drag and Alt+arrow keys): the same
-   * single update as an edit in place, so validation, activity and the
-   * automation API's rules all apply, then an undo toast that puts the old
-   * dates back. Returns whether it saved.
+   * A task's dates moved (the Calendar's and the Timeline's drags and Alt+arrow
+   * keys): the same single update as an edit in place, so validation, activity
+   * and the automation API's rules all apply, then an undo toast that puts the
+   * old dates back. Returns whether it saved.
    */
   const rescheduleWorkItem = async (
     item: PlanningWorkItem,
-    patch: TaskDatePatch
+    patch: TaskDateChange
   ): Promise<boolean> => {
-    const previous = previousTaskDates(item, patch)
+    const previous = previousTaskDateChange(item, patch)
     const saved = await updateWorkItemInline(item, patch)
     if (!saved) return false
-    const when =
-      parseIsoDate(patch.targetDate)?.toLocaleDateString(undefined, {
+    const day = (date: string) =>
+      parseIsoDate(date)?.toLocaleDateString(undefined, {
         weekday: 'short',
         day: 'numeric',
         month: 'short'
-      }) ?? patch.targetDate
-    toastUndo(`"${item.title}" is now due ${when}`, () =>
-      updateWorkItemInline({ ...item, ...patch }, previous)
-    )
+      }) ?? date
+    const message = patch.targetDate
+      ? `"${item.title}" is now due ${day(patch.targetDate)}`
+      : patch.startDate
+        ? `"${item.title}" now starts ${day(patch.startDate)}`
+        : `"${item.title}" has new dates`
+    toastUndo(message, () => updateWorkItemInline({ ...item, ...patch }, previous))
     return true
   }
 

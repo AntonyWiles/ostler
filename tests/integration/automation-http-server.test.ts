@@ -103,6 +103,7 @@ describe('automation-http-server.ts planning routes', () => {
       ['GET', '/work-items'],
       ['POST', '/work-items'],
       ['PATCH', '/work-items/:workItemId'],
+      ['GET', '/dependency-conflicts'],
       ['GET', '/blockers'],
       ['POST', '/blockers'],
       ['POST', '/blockers/:blockerId/resolve']
@@ -181,6 +182,41 @@ describe('automation-http-server.ts planning routes', () => {
     expect((await json<{ value: unknown[] }>(goals)).value).toHaveLength(1)
     expect((await json<{ value: unknown[] }>(milestones)).value).toHaveLength(1)
     expect((await json<{ value: unknown[] }>(workItems)).value).toHaveLength(1)
+  })
+
+  it('lists the tasks that start before a dependency is due, as the Timeline flags them', async () => {
+    const create = async (body: Record<string, unknown>) =>
+      (
+        await json<{ value: { id: string } }>(
+          await call('POST', `/automation/${project.id}/work-items`, body)
+        )
+      ).value
+    const design = await create({
+      title: 'Design review',
+      startDate: '2026-10-05',
+      targetDate: '2026-10-12'
+    })
+    const build = await create({
+      title: 'Build stage',
+      startDate: '2026-10-10',
+      targetDate: '2026-10-15',
+      dependencyIds: [design.id]
+    })
+    await create({
+      title: 'Print badges',
+      targetDate: '2026-10-20',
+      dependencyIds: [build.id]
+    })
+    const response = await call('GET', `/automation/${project.id}/dependency-conflicts`)
+    expect(response.status).toBe(200)
+    expect((await json<{ value: unknown[] }>(response)).value).toEqual([
+      {
+        taskId: build.id,
+        dependencyId: design.id,
+        start: '2026-10-10',
+        dependencyDue: '2026-10-12'
+      }
+    ])
   })
 
   it('returns PlanningService validation errors for each mutation family', async () => {

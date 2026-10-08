@@ -66,6 +66,26 @@
   gap: var(--space-300);
 }
 
+.ui-gallery__timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.ui-gallery__timeline-grid {
+  height: calc(var(--space-1200) * 5);
+}
+
+.ui-gallery__timeline-label {
+  padding: 0 var(--space-300);
+  font-size: var(--text-body-sm);
+}
+
+.ui-gallery__timeline-bar {
+  fill: var(--color-accent-subtle);
+  stroke: var(--color-accent);
+}
+
 .ui-gallery__event {
   width: 100%;
   height: 100%;

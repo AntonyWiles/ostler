@@ -95,3 +95,23 @@ export {
   type CalendarSpan,
   type Weekday
 } from './calendar-layout'
+export {
+  TimelineGrid,
+  type TimelineGridProps,
+  type TimelineGridHandle,
+  type TimelineBarSpec,
+  type TimelineArrowSpec,
+  type TimelineBarEdit,
+  type TimelineBarGeometry
+} from './TimelineGrid'
+export {
+  TIMELINE_ZOOMS,
+  dateToX,
+  dayWidth,
+  stepZoom,
+  timelineRange,
+  timelineTicks,
+  xToDate,
+  type TimelineZoom,
+  type TimelineTick
+} from './timeline-scale'
