@@ -25,6 +25,8 @@
     "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
+    "ui:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.screenshots.config.ts",
+    "verify": "node scripts/verify.cjs",
     "preview": "electron-vite preview"
   },
   "dependencies": {
