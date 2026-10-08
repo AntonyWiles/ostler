@@ -30,8 +30,10 @@ export function StatusBar() {
     // Main pushes 'ai' whenever a model request starts or finishes.
     return window.nexusAPI.onProjectStateChange((update) => {
       if (update.field !== 'ai') return
-      const data = update.data as { activeRequests?: number } | null
+      const data = update.data as { activeRequests?: number; halted?: boolean } | null
       setActiveRequests(data?.activeRequests ?? 0)
+      // The tray's Stop all AI (P8.2) halts too.
+      if (data?.halted !== undefined) setHalted(data.halted)
     })
   }, [])
 

@@ -226,7 +226,8 @@ describe('the per-project AI gate', () => {
       },
       notifyHarnessState: () => undefined,
       readCommitsNotInCheckout: async () => null,
-      projectAiSettings
+      projectAiSettings,
+      stopAllAi: async () => ({ halted: true })
     })
     registerPlanningHandlers({
       ...common,

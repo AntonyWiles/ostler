@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { isTypingTarget } from '../utils/dom'
 
-import { SHORTCUTS, type ShortcutDefinition, type ShortcutId } from './shortcut-table'
+import { SHORTCUTS, type ShortcutDefinition, type ShortcutId } from '@shared/shortcuts'
 
 /**
  * The shortcut table's behaviour: lookups and the one keyboard handler. The
- * data lives in `shortcut-table.ts`, which the user guide's shortcuts page is
- * generated from (`npm run docs:shortcuts`).
+ * data lives in `src/shared/shortcuts.ts`, which the main process's menu
+ * reads too and the user guide's shortcuts page is generated from
+ * (`npm run docs:shortcuts`).
  */
 export {
   SHORTCUTS,
@@ -15,7 +16,7 @@ export {
   type ShortcutDefinition,
   type ShortcutGroupId,
   type ShortcutId
-} from './shortcut-table'
+} from '@shared/shortcuts'
 
 export function shortcut(id: ShortcutId): ShortcutDefinition {
   return SHORTCUTS.find((entry) => entry.id === id)!
@@ -105,14 +106,53 @@ export function resolveShortcut(
 }
 
 /**
+ * Where a set of handlers belongs. When the application menu runs a shortcut
+ * (`runShortcut`), the most specific handler wins: a project's over the app's.
+ */
+export type ShortcutScope = 'app' | 'project'
+
+interface Registration {
+  rank: number
+  handlers: { current: ShortcutHandlers }
+}
+
+const registrations: Registration[] = []
+
+/**
+ * Runs a shortcut's handler as if its key were pressed, for the application
+ * menu and the title bar's menu (P8.2): the project's handler if a project
+ * registered one, else the app's. A menu choice is deliberate, so it runs
+ * even while focus is in a text field. Returns whether anything handled it.
+ */
+export function runShortcut(id: ShortcutId, index = 0): boolean {
+  let chosen: Registration | null = null
+  for (const registration of registrations) {
+    if (!registration.handlers.current[id]) continue
+    if (!chosen || registration.rank >= chosen.rank) chosen = registration
+  }
+  const handler = chosen?.handlers.current[id]
+  if (!handler) return false
+  handler(index)
+  return true
+}
+
+/**
  * The one keyboard handler for the shortcut table. Each caller passes the
  * handlers it owns (the shell: palette, settings, sidebar, Home; a project
  * workspace: new task and its views). Shortcuts are ignored while typing and
  * while a dialog is open, unless their entry allows it.
  */
-export function useShortcuts(handlers: ShortcutHandlers): void {
+export function useShortcuts(handlers: ShortcutHandlers, scope: ShortcutScope = 'app'): void {
   const latest = useRef(handlers)
   latest.current = handlers
+
+  useEffect(() => {
+    const registration: Registration = { rank: scope === 'project' ? 1 : 0, handlers: latest }
+    registrations.push(registration)
+    return () => {
+      registrations.splice(registrations.indexOf(registration), 1)
+    }
+  }, [scope])
 
   useEffect(() => {
     let pending: { key: string; at: number } | null = null

@@ -12,6 +12,8 @@ import {
   AI_VISION_SETTINGS,
   normalizeBackupSettings,
   normalizeHarnessCommitRules,
+  normalizeDesktopSettings,
+  DEFAULT_DESKTOP_SETTINGS,
   MAX_PROJECT_CONVENTIONS_LENGTH,
   THEME_SETTINGS,
   DENSITY_SETTINGS,
@@ -244,6 +246,20 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       }
       config.ui = ui
     }
+  },
+  {
+    // Windows integration (P8.2): every install starts with Nexus's own title
+    // bar, and with background mode, start at sign-in and the system-wide
+    // Quick add key off, so closing the window still quits, as before.
+    version: 11,
+    name: 'desktop',
+    up: (config) => {
+      const desktop: Record<string, unknown> = isRecord(config.desktop) ? config.desktop : {}
+      for (const [key, value] of Object.entries(DEFAULT_DESKTOP_SETTINGS)) {
+        if (typeof desktop[key] !== typeof value) desktop[key] = value
+      }
+      config.desktop = desktop
+    }
   }
 ]
 
@@ -341,6 +357,7 @@ export class ConfigStore {
       // fall back to 'auto'.
       if (!AI_VISION_SETTINGS.includes(merged.ai.vision)) merged.ai.vision = 'auto'
       merged.backups = normalizeBackupSettings(merged.backups)
+      merged.desktop = normalizeDesktopSettings(merged.desktop)
 
       // Backfill harness tokens for projects saved before the harness HTTP API existed
       for (const project of merged.projects) {
@@ -513,6 +530,7 @@ export class ConfigStore {
     const nextConfig = deepMerge<NexusConfig>(this.config, updates)
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
+    nextConfig.desktop = normalizeDesktopSettings(nextConfig.desktop)
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
     this.save(nextConfig)

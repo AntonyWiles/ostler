@@ -16,7 +16,7 @@ vi.mock('../../electron/safe-storage', () => ({
 }))
 
 import { CONFIG_MIGRATIONS, ConfigStore, LATEST_CONFIG_VERSION } from '../../electron/config-store'
-import { DEFAULT_BACKUP_SETTINGS } from '../../src/shared/nexus-api'
+import { DEFAULT_BACKUP_SETTINGS, assertValidDesktopUpdate } from '../../src/shared/nexus-api'
 
 const ENCRYPTED_KEY = `nexus-secure:v1:${Buffer.from('sk-secret').toString('base64')}`
 
@@ -502,6 +502,43 @@ describe('config migrations', () => {
       }
       migration().up(raw, { newInstall: false })
       expect(raw.ui).toMatchObject({ firstRunCompleted: false, lastSeenVersion: '0.1.0' })
+    })
+  })
+
+  describe('desktop (version 11)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 11)!
+
+    it("starts every config with Nexus's title bar and background mode, sign-in and the key off", () => {
+      const store = new ConfigStore(configPath)
+      expect(store.get().desktop).toEqual({
+        nativeTitleBar: false,
+        backgroundMode: false,
+        startAtLogin: false,
+        quickAddHotkeyEnabled: false,
+        quickAddHotkey: 'Ctrl+Alt+N'
+      })
+    })
+
+    it('keeps values a config already has, and fills the rest', () => {
+      const raw: Record<string, unknown> = {
+        desktop: { backgroundMode: true, quickAddHotkey: 'Alt+Q' }
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.desktop).toEqual({
+        nativeTitleBar: false,
+        backgroundMode: true,
+        startAtLogin: false,
+        quickAddHotkeyEnabled: false,
+        quickAddHotkey: 'Alt+Q'
+      })
+    })
+
+    it('upgrades a version 10 config on load, and refuses a bad key later', () => {
+      fs.writeFileSync(configPath, JSON.stringify({ configVersion: 10, projects: [] }))
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(11)
+      expect(store.get().desktop.backgroundMode).toBe(false)
+      expect(() => assertValidDesktopUpdate({ quickAddHotkey: 'Q' })).toThrow()
     })
   })
 })

@@ -1,0 +1,424 @@
+import {
+  app,
+  globalShortcut,
+  Menu,
+  nativeTheme,
+  Notification,
+  Tray,
+  type BrowserWindow,
+  type BrowserWindowConstructorOptions
+} from 'electron'
+import { BRAND } from '@shared/brand'
+import { findDeepLinkArgument, parseDeepLink } from '@shared/deep-link'
+import {
+  badgeText,
+  EMPTY_MENU_CONTEXT,
+  IPC_CHANNELS,
+  TITLE_BAR_HEIGHT,
+  TITLE_BAR_OVERLAY,
+  type AppCommand,
+  type MenuContext,
+  type NavigateRequest,
+  type NexusConfig
+} from '@shared/nexus-api'
+import { isAiConfigured } from '@shared/ai-configured'
+import { appLog } from '../logging'
+import { resolvedTheme } from '../appearance'
+import { USER_DATA_ARGUMENT } from '../data-dir'
+import { focusWindow } from '../window'
+import { buildMenuTemplate, toElectronTemplate } from './app-menu'
+import { appIconPath, badgeImage } from './icons'
+import { buildJumpList, recentProjects } from './jump-list'
+import { buildTrayMenu, PAUSE_REMINDERS_MS, type TrayAction } from './tray-menu'
+
+/**
+ * Windows integration (P8.2): the application menu, the custom title bar, deep
+ * links, the jump list, the taskbar badge, flash and progress, and background
+ * mode's tray, sign-in start and Quick add key. main.ts creates one and
+ * services.ts tells it what changed (`DesktopHooks`).
+ *
+ * Shell registrations that outlive the process (the link scheme, the jump
+ * list and the sign-in entry) are made only by a packaged build, or by a
+ * development run that sets NEXUS_SHELL_INTEGRATION=1 to test them, so
+ * development and scratch runs never take them over from an installed Nexus.
+ */
+
+export interface DesktopDependencies {
+  getConfig(): NexusConfig
+  unreadInboxCount(): number
+  stopAllAi(): Promise<unknown>
+  pauseReminders(until: number | null): void
+  remindersPausedUntil(): number | null
+  /** The data folder, for development runs that register the shell (`--nexus-user-data`). */
+  dataDir: string
+  isDev: boolean
+}
+
+export type ProgressSource = 'import' | 'task-split'
+
+/** The argument a start at sign-in carries: open hidden when background mode is on. */
+export const HIDDEN_ARGUMENT = '--hidden'
+
+export class DesktopIntegration {
+  private window: BrowserWindow | null = null
+  private context: MenuContext = EMPTY_MENU_CONTEXT
+  /** The renderer has said where it is, so it is listening: links can be delivered. */
+  private rendererReady = false
+  private pendingLink: NavigateRequest | null = null
+  private customTitleBar = false
+  private tray: Tray | null = null
+  private registeredHotkey: string | null = null
+  private progress = new Map<ProgressSource, number | 'indeterminate'>()
+  private lastConfigKey = ''
+
+  constructor(private readonly deps: DesktopDependencies) {}
+
+  /** Whether this process may make registrations that outlive it. */
+  get shellIntegration(): boolean {
+    return app.isPackaged || process.env['NEXUS_SHELL_INTEGRATION'] === '1'
+  }
+
+  /**
+   * Arguments a shell entry starts Nexus with before its own: in development,
+   * the app folder and this data folder, so a link never opens the default one.
+   */
+  private launchArgs(): string[] {
+    return app.isPackaged ? [] : [app.getAppPath(), `${USER_DATA_ARGUMENT}${this.deps.dataDir}`]
+  }
+
+  // ─── Start-up ──────────────────────────────────────────────────────────────
+
+  /** Before the window opens: the link scheme and the menu. */
+  start(argv: readonly string[]): void {
+    if (this.shellIntegration) {
+      const ok = app.isPackaged
+        ? app.setAsDefaultProtocolClient(BRAND.urlScheme)
+        : app.setAsDefaultProtocolClient(BRAND.urlScheme, process.execPath, this.launchArgs())
+      if (!ok) appLog.warn(`Could not register the ${BRAND.urlScheme}: link scheme`)
+    }
+    this.installMenu()
+    this.applyConfig()
+    this.receiveArgv(argv)
+  }
+
+  /** The title bar options for a new main window, from the setting as it is now. */
+  windowOptions(): Partial<BrowserWindowConstructorOptions> {
+    this.customTitleBar = !this.deps.getConfig().desktop.nativeTitleBar
+    const icon = appIconPath()
+    if (!this.customTitleBar) return { icon, titleBarStyle: 'default' }
+    return {
+      icon,
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { ...TITLE_BAR_OVERLAY[resolvedTheme()], height: TITLE_BAR_HEIGHT }
+    }
+  }
+
+  get usesCustomTitleBar(): boolean {
+    return this.customTitleBar
+  }
+
+  /** Whether a start at sign-in should stay hidden in the tray. */
+  startsHidden(argv: readonly string[]): boolean {
+    return argv.includes(HIDDEN_ARGUMENT) && this.deps.getConfig().desktop.backgroundMode
+  }
+
+  attachWindow(win: BrowserWindow): void {
+    this.window = win
+    this.rendererReady = false
+    win.on('focus', () => win.flashFrame(false))
+    win.webContents.on('did-start-loading', () => {
+      this.rendererReady = false
+    })
+    nativeTheme.on('updated', () => this.paintTitleBar())
+    this.refreshBadge()
+    this.refreshProgress()
+  }
+
+  // ─── Menu and renderer context ─────────────────────────────────────────────
+
+  private installMenu(): void {
+    const config = this.deps.getConfig()
+    const template = buildMenuTemplate({
+      context: this.context,
+      theme: config.ui.theme,
+      isDev: this.deps.isDev
+    })
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate(toElectronTemplate(template, (command) => this.send(command)))
+    )
+  }
+
+  /** Sends a menu, tray or key command to the renderer, showing the window first. */
+  send(command: AppCommand): void {
+    const win = this.window
+    if (!win || win.isDestroyed()) return
+    if (!win.isVisible() || win.isMinimized()) focusWindow(win)
+    win.webContents.send(IPC_CHANNELS.ON_APP_COMMAND, command)
+  }
+
+  setMenuContext(context: MenuContext): void {
+    this.context = context
+    this.installMenu()
+    this.refreshJumpList()
+    if (!this.rendererReady) {
+      this.rendererReady = true
+      const pending = this.pendingLink
+      this.pendingLink = null
+      if (pending) this.navigate(pending)
+    }
+  }
+
+  /** The title bar's menu button: the same application menu, below the button. */
+  popupMenu(x: number, y: number): void {
+    const win = this.window
+    if (!win || win.isDestroyed()) return
+    Menu.getApplicationMenu()?.popup({ window: win, x: Math.round(x), y: Math.round(y) })
+  }
+
+  // ─── Deep links ────────────────────────────────────────────────────────────
+
+  /** A second launch's arguments, or this launch's: the link among them, if any. */
+  receiveArgv(argv: readonly string[]): void {
+    const link = findDeepLinkArgument(argv, BRAND.urlScheme)
+    if (link) this.openLink(link)
+  }
+
+  /** Opens a deep link, if it is one Nexus accepts; anything else is logged and ignored. */
+  openLink(raw: string): void {
+    const viewIds = this.context.viewIds
+    const parsed = parseDeepLink(raw, BRAND.urlScheme, (view) =>
+      // Before the renderer has said which views exist, a view link waits to be checked there.
+      viewIds.length === 0 ? /^[a-z]{1,20}$/.test(view) : viewIds.includes(view)
+    )
+    if (!parsed.ok) {
+      appLog.warn(`Ignored a link (${parsed.reason}): ${JSON.stringify(raw.slice(0, 120))}`)
+      return
+    }
+    const request = parsed.request
+    if (
+      (request.kind === 'task' || request.kind === 'project') &&
+      !this.deps.getConfig().projects.some((project) => project.id === request.projectId)
+    ) {
+      appLog.warn(`Ignored a link to a project that does not exist: ${request.projectId}`)
+      this.showWindow()
+      return
+    }
+    this.navigate(request)
+  }
+
+  /** Shows the window and sends the renderer where to go, once it is listening. */
+  navigate(request: NavigateRequest | null): void {
+    this.showWindow()
+    if (!request) return
+    if (!this.rendererReady) {
+      this.pendingLink = request
+      return
+    }
+    this.window?.webContents.send(IPC_CHANNELS.ON_NAVIGATE, request)
+  }
+
+  showWindow(): void {
+    if (this.window && !this.window.isDestroyed()) focusWindow(this.window)
+  }
+
+  // ─── Title bar ─────────────────────────────────────────────────────────────
+
+  private paintTitleBar(): void {
+    const win = this.window
+    if (!this.customTitleBar || !win || win.isDestroyed()) return
+    win.setTitleBarOverlay({ ...TITLE_BAR_OVERLAY[resolvedTheme()], height: TITLE_BAR_HEIGHT })
+  }
+
+  // ─── Taskbar ───────────────────────────────────────────────────────────────
+
+  /** The Inbox changed: the badge and the tray's count. */
+  inboxChanged(): void {
+    this.refreshBadge()
+    this.refreshTray()
+  }
+
+  private refreshBadge(): void {
+    const win = this.window
+    if (!win || win.isDestroyed()) return
+    const count = this.deps.unreadInboxCount()
+    const label = badgeText(count)
+    if (label) win.setOverlayIcon(badgeImage(label), `${count} unread in the Inbox`)
+    else win.setOverlayIcon(null, '')
+  }
+
+  /** An agent asked a question: the taskbar button flashes until the window is focused. */
+  agentQuestionArrived(): void {
+    const win = this.window
+    if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true)
+  }
+
+  setProgress(source: ProgressSource, value: number | 'indeterminate' | null): void {
+    if (value === null) this.progress.delete(source)
+    else this.progress.set(source, value)
+    this.refreshProgress()
+  }
+
+  private refreshProgress(): void {
+    const win = this.window
+    if (!win || win.isDestroyed()) return
+    const values = [...this.progress.values()]
+    const fractions = values.filter((value): value is number => typeof value === 'number')
+    if (values.length === 0) win.setProgressBar(-1)
+    else if (fractions.length === 0) win.setProgressBar(1, { mode: 'indeterminate' })
+    else win.setProgressBar(Math.min(...fractions), { mode: 'normal' })
+  }
+
+  /** Projects changed: the jump list's recent projects. */
+  projectsChanged(): void {
+    this.refreshJumpList()
+  }
+
+  private refreshJumpList(): void {
+    if (!this.shellIntegration || process.platform !== 'win32') return
+    try {
+      app.setJumpList(
+        buildJumpList({
+          program: process.execPath,
+          baseArgs: this.launchArgs(),
+          scheme: BRAND.urlScheme,
+          iconPath: appIconPath(),
+          recentProjects: recentProjects(
+            this.deps.getConfig().projects,
+            this.context.recentProjectIds
+          )
+        })
+      )
+    } catch (error) {
+      appLog.warn(`Could not update the jump list: ${String(error)}`)
+    }
+  }
+
+  // ─── Settings: background mode, sign-in, the Quick add key ─────────────────
+
+  /** The config changed: apply what it says about the desktop and the theme. */
+  configChanged(): void {
+    this.installMenu()
+    this.paintTitleBar()
+    this.applyConfig()
+  }
+
+  private applyConfig(): void {
+    const { desktop } = this.deps.getConfig()
+    const key = JSON.stringify(desktop)
+    if (key === this.lastConfigKey) {
+      this.refreshTray()
+      return
+    }
+    this.lastConfigKey = key
+    if (desktop.backgroundMode) this.createTray()
+    else this.destroyTray()
+    this.applyLoginItem(desktop.startAtLogin, desktop.backgroundMode)
+    this.applyHotkey(desktop.quickAddHotkeyEnabled ? desktop.quickAddHotkey : null)
+  }
+
+  private applyLoginItem(openAtLogin: boolean, hidden: boolean): void {
+    if (!this.shellIntegration) return
+    const args = [...this.launchArgs(), ...(hidden ? [HIDDEN_ARGUMENT] : [])]
+    const current = app.getLoginItemSettings({ path: process.execPath, args })
+    if (current.openAtLogin === openAtLogin && !openAtLogin) return
+    app.setLoginItemSettings({ openAtLogin, path: process.execPath, args })
+  }
+
+  private applyHotkey(accelerator: string | null): void {
+    if (this.registeredHotkey === accelerator) return
+    if (this.registeredHotkey) globalShortcut.unregister(this.registeredHotkey)
+    this.registeredHotkey = null
+    if (!accelerator) return
+    const ok = globalShortcut.register(accelerator, () => this.openQuickAdd())
+    if (ok) {
+      this.registeredHotkey = accelerator
+      return
+    }
+    appLog.warn(`Could not register the Quick add key ${accelerator}`)
+    if (Notification.isSupported()) {
+      new Notification({
+        title: `${accelerator} is in use`,
+        body: `Another app already uses ${accelerator}. Choose a different key for Quick add in Settings › General.`,
+        icon: appIconPath()
+      }).show()
+    }
+  }
+
+  private openQuickAdd(): void {
+    this.navigate({ kind: 'quick-add' })
+  }
+
+  // ─── Tray ──────────────────────────────────────────────────────────────────
+
+  private createTray(): void {
+    if (this.tray) return
+    this.tray = new Tray(appIconPath())
+    this.tray.setToolTip(BRAND.fullName)
+    this.tray.on('click', () => this.showWindow())
+    this.refreshTray()
+  }
+
+  private destroyTray(): void {
+    this.tray?.destroy()
+    this.tray = null
+  }
+
+  private refreshTray(): void {
+    if (!this.tray) return
+    const config = this.deps.getConfig()
+    const ai = config.ai
+    const items = buildTrayMenu({
+      unread: this.deps.unreadInboxCount(),
+      aiOn: config.harness.enabled || isAiConfigured({ ...ai, hasApiKey: ai.apiKey !== '' }),
+      remindersPausedUntil: this.deps.remindersPausedUntil(),
+      time: (at) =>
+        new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    })
+    this.tray.setContextMenu(
+      Menu.buildFromTemplate(
+        items.map((item) =>
+          'type' in item
+            ? { type: 'separator' as const }
+            : { label: item.label, click: () => this.trayAction(item.action) }
+        )
+      )
+    )
+    const unread = this.deps.unreadInboxCount()
+    this.tray.setToolTip(unread > 0 ? `${BRAND.fullName}: ${unread} in the Inbox` : BRAND.fullName)
+  }
+
+  private trayAction(action: TrayAction): void {
+    switch (action) {
+      case 'open':
+        this.showWindow()
+        return
+      case 'quick-add':
+        this.openQuickAdd()
+        return
+      case 'inbox':
+        this.navigate({ kind: 'inbox' })
+        return
+      case 'pause-reminders':
+        this.deps.pauseReminders(Date.now() + PAUSE_REMINDERS_MS)
+        this.refreshTray()
+        return
+      case 'resume-reminders':
+        this.deps.pauseReminders(null)
+        this.refreshTray()
+        return
+      case 'stop-ai':
+        void this.deps.stopAllAi()
+        return
+      case 'quit':
+        app.quit()
+        return
+    }
+  }
+
+  /** On quit: let go of the key and the tray. */
+  dispose(): void {
+    if (this.registeredHotkey) globalShortcut.unregister(this.registeredHotkey)
+    this.registeredHotkey = null
+    this.destroyTray()
+  }
+}

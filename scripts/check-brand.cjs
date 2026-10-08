@@ -1,5 +1,6 @@
 /*
- * Fails when package.json's `build.productName` or `build.appId` differ from
+ * Fails when package.json's `build.productName`, `build.appId` or the deep-link
+ * scheme the installer registers (`build.protocols`) differ from
  * src/shared/brand.ts, the single source of product identity. package.json
  * cannot import TypeScript, so `npm run lint` runs this instead.
  */
@@ -18,7 +19,12 @@ function checkBrand(packageJson, brandSource) {
   const build = packageJson.build || {}
   const expected = [
     ['build.productName', build.productName, brandValue(brandSource, 'fullName')],
-    ['build.appId', build.appId, brandValue(brandSource, 'appUserModelId')]
+    ['build.appId', build.appId, brandValue(brandSource, 'appUserModelId')],
+    [
+      'build.protocols[0].schemes[0]',
+      build.protocols?.[0]?.schemes?.[0],
+      brandValue(brandSource, 'urlScheme')
+    ]
   ]
   return expected
     .filter(([, actual, wanted]) => actual !== wanted)

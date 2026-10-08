@@ -1,0 +1,99 @@
+import type { JumpListCategory, JumpListItem } from 'electron'
+import { deepLinkFor } from '@shared/deep-link'
+import type { NavigateRequest } from '@shared/nexus-api'
+
+/**
+ * The taskbar jump list (P8.2): New task and Inbox as tasks, and the recent
+ * projects. Every entry starts Nexus with a deep link, so a running Nexus
+ * receives it through `second-instance` and one that is not running opens on
+ * it. Pure, so the list is testable.
+ */
+
+export interface JumpListOptions {
+  /** The executable to start (`process.execPath`). */
+  program: string
+  /** Arguments before the link: none when packaged, the app path in development. */
+  baseArgs: string[]
+  scheme: string
+  iconPath: string
+  /** Most recent first; only projects that still exist and are not archived. */
+  recentProjects: { id: string; name: string }[]
+}
+
+/** How many recent projects the list shows. */
+export const JUMP_LIST_RECENT_PROJECTS = 5
+
+/** Quotes an argument for a Windows command line when it needs it. */
+export function quoteArgument(arg: string): string {
+  return /[\s"]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg
+}
+
+function linkTask(
+  options: JumpListOptions,
+  title: string,
+  description: string,
+  request: NavigateRequest
+): JumpListItem {
+  return {
+    type: 'task',
+    title,
+    description,
+    program: options.program,
+    args: [...options.baseArgs, deepLinkFor(request, options.scheme)].map(quoteArgument).join(' '),
+    iconPath: options.iconPath,
+    iconIndex: 0
+  }
+}
+
+/** A project name short enough for a jump-list title. */
+function shortName(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trim()
+  return clean.length > 60 ? `${clean.slice(0, 59)}…` : clean
+}
+
+export function buildJumpList(options: JumpListOptions): JumpListCategory[] {
+  const categories: JumpListCategory[] = [
+    {
+      type: 'tasks',
+      items: [
+        linkTask(options, 'New task', 'Quick add a task', { kind: 'quick-add' }),
+        linkTask(options, 'Inbox', 'Open the Inbox', { kind: 'inbox' })
+      ]
+    }
+  ]
+  const recent = options.recentProjects.slice(0, JUMP_LIST_RECENT_PROJECTS)
+  if (recent.length > 0) {
+    categories.push({
+      type: 'custom',
+      name: 'Recent projects',
+      items: recent.map((project) =>
+        linkTask(options, shortName(project.name), `Open ${shortName(project.name)}`, {
+          kind: 'project',
+          projectId: project.id,
+          view: 'overview'
+        })
+      )
+    })
+  }
+  return categories
+}
+
+/**
+ * The recent projects: those the person opened, most recent first, then the
+ * newest-added of the rest. Only projects that exist and are not archived.
+ */
+export function recentProjects(
+  projects: readonly { id: string; name: string; enabled: boolean; addedAt: number }[],
+  openedIds: readonly string[]
+): { id: string; name: string }[] {
+  const live = projects.filter((project) => project.enabled)
+  const opened = openedIds
+    .map((id) => live.find((project) => project.id === id))
+    .filter((project): project is (typeof live)[number] => project !== undefined)
+  const rest = live
+    .filter((project) => !openedIds.includes(project.id))
+    .sort((a, b) => b.addedAt - a.addedAt)
+  return [...opened, ...rest]
+    .slice(0, JUMP_LIST_RECENT_PROJECTS)
+    .map(({ id, name }) => ({ id, name }))
+}

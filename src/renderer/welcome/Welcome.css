@@ -1,10 +1,17 @@
 /* The first-run welcome: a centred panel over the whole window. */
 
+.nexus-firstrun {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
 .nexus-welcome {
   display: flex;
+  flex: 1;
   justify-content: center;
   align-items: flex-start;
-  height: 100vh;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--space-800) var(--space-400);
   background: var(--color-bg);

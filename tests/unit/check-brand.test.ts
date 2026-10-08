@@ -29,4 +29,13 @@ describe('check-brand', () => {
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain('build.appId')
   })
+
+  it('fails when the installer registers a different deep-link scheme from BRAND.urlScheme', () => {
+    const problems = checkBrand(
+      { build: { ...packageJson.build, protocols: [{ name: 'Link', schemes: ['other'] }] } },
+      brandSource
+    )
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('build.protocols')
+  })
 })

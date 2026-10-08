@@ -116,8 +116,13 @@ export const DUE_REMINDER_MODES = ['off', 'dueDate', 'dayBefore', 'both'] as con
 export type DueReminderMode = (typeof DUE_REMINDER_MODES)[number]
 
 /**
- * A navigate event from main (a notification was clicked). The renderer
- * builds the path itself (`navigation/paths.ts`).
+ * A navigate event from main: a notification was clicked, or a deep link
+ * (`src/shared/deep-link.ts`) or jump-list entry arrived. The renderer builds
+ * the path itself (`navigation/paths.ts`) and checks a project view against
+ * the registry.
  */
 export type NavigateRequest =
-  { kind: 'task'; projectId: string; taskId: string } | { kind: 'inbox' }
+  | { kind: 'task'; projectId: string; taskId: string }
+  | { kind: 'project'; projectId: string; view: string }
+  | { kind: 'inbox' }
+  | { kind: 'quick-add' }

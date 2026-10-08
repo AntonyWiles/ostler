@@ -71,7 +71,8 @@ describe('project AI settings: IPC and /ai-settings', () => {
       },
       notifyHarnessState: () => undefined,
       readCommitsNotInCheckout: async () => null,
-      projectAiSettings: settings
+      projectAiSettings: settings,
+      stopAllAi: async () => ({ halted: true })
     })
     const unused = undefined
     server = new AutomationHttpServer(

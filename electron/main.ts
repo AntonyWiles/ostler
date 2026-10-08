@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { join } from 'path'
 import * as fs from 'fs'
 import { BRAND } from '@shared/brand'
+import { deepLinkFor } from '@shared/deep-link'
 import { resolveDataDir } from './app/data-dir'
 import { createWindow, focusWindow, recoverFromRendererCrash } from './app/window'
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
@@ -9,6 +10,10 @@ import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
+import { DesktopIntegration } from './app/desktop/desktop'
+import { createQuitController } from './app/desktop/lifecycle'
+import { appIconPath } from './app/desktop/icons'
+import { registerDesktopHandlers } from './ipc/desktop-handlers'
 import {
   DatabaseTooNewError,
   MigrationBackupError,
@@ -19,6 +24,7 @@ import { applyPendingRestore, backupsDirectory } from './services/backup-service
 // ─── Globals ────────────────────────────────────────────────────────────────
 
 const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
+const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
 // Required for Windows to route Notification API toasts to this app instead of
 // silently dropping them (unpackaged/dev builds have no shortcut-derived AUMID).
@@ -31,20 +37,34 @@ if (process.platform === 'win32') {
 // NEXUS_USER_DATA runs beside the owner's, and a second launch against the same
 // folder bounces off the first. Locking before setPath would key every
 // instance to the default folder.
-const dataDir = resolveDataDir(process.env, app.getPath('appData'))
+const dataDir = resolveDataDir(process.env, app.getPath('appData'), process.argv, app.isPackaged)
 fs.mkdirSync(dataDir, { recursive: true })
 app.setPath('userData', dataDir)
 const isPrimaryInstance = app.requestSingleInstanceLock()
 
 let services: AppServices | null = null
 let mainWindow: BrowserWindow | null = null
+let desktop: DesktopIntegration | null = null
 
 /**
- * The argv of a second launch, after the first instance has focused itself.
- * Nothing uses it yet; deep links (P8.2) will.
+ * Closing the window quits, or hides it to the tray with background mode on;
+ * the services stop only on a real quit (P8.2).
+ */
+const quitController = createQuitController({
+  backgroundMode: () => services?.configStore.get().desktop.backgroundMode ?? false,
+  stopServices: async () => {
+    desktop?.dispose()
+    await (services?.stop() ?? Promise.resolve())
+  },
+  quit: () => app.quit()
+})
+
+/**
+ * The argv of a second launch, after the first instance has focused itself:
+ * a deep link or jump-list entry, if it carries one (P8.2).
  */
 function onSecondInstance(argv: string[]): void {
-  void argv
+  desktop?.receiveArgv(argv)
 }
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
@@ -103,10 +123,18 @@ ${error instanceof Error ? error.message : String(error)}`
   }
 }
 
-function openMainWindow(): void {
-  if (!services) return
-  mainWindow = createWindow(initialAppearance(services.configStore.get().ui))
-  services.attachWindow(mainWindow)
+function openMainWindow(hidden = false): void {
+  if (!services || !desktop) return
+  const win = createWindow(initialAppearance(services.configStore.get().ui), {
+    chrome: desktop.windowOptions(),
+    hidden
+  })
+  mainWindow = win
+  win.on('close', (event) => {
+    quitController.onWindowClose(event, () => win.hide())
+  })
+  services.attachWindow(win)
+  desktop.attachWindow(win)
 }
 
 if (!isPrimaryInstance) {
@@ -121,12 +149,9 @@ if (!isPrimaryInstance) {
   })
   app.whenReady().then(startApp)
   app.on('window-all-closed', () => {
-    void (services?.stop() ?? Promise.resolve()).finally(() => {
-      if (process.platform !== 'darwin') {
-        app.quit()
-      }
-    })
+    if (process.platform !== 'darwin') quitController.onWindowAllClosed()
   })
+  app.on('before-quit', (event) => quitController.onBeforeQuit(event))
 }
 
 async function startApp(): Promise<void> {
@@ -142,7 +167,35 @@ async function startApp(): Promise<void> {
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()
   watchSystemAppearance()
-  openMainWindow()
+  const started = services
+  desktop = new DesktopIntegration({
+    getConfig: () => started.configStore.get(),
+    unreadInboxCount: () => started.unreadInboxCount(),
+    stopAllAi: () => started.stopAllAi(),
+    pauseReminders: (until) => started.pauseReminders(until),
+    remindersPausedUntil: () => started.remindersPausedUntil(),
+    dataDir,
+    isDev
+  })
+  const integration = desktop
+  registerDesktopHandlers(integration)
+  services.setDesktopHooks({
+    inboxChanged: () => integration.inboxChanged(),
+    projectsChanged: () => integration.projectsChanged(),
+    configChanged: () => integration.configChanged(),
+    agentQuestionArrived: () => integration.agentQuestionArrived(),
+    progress: (source, value) => integration.setProgress(source, value)
+  })
+  services.setNotificationShell({
+    // A click takes the same route as a deep link: parsed, checked, then navigated.
+    open: (target) =>
+      target
+        ? integration.openLink(deepLinkFor(target, BRAND.urlScheme))
+        : integration.showWindow(),
+    icon: appIconPath()
+  })
+  integration.start(process.argv)
+  openMainWindow(integration.startsHidden(process.argv))
   services.start()
 
   if (isSmokeTest) {

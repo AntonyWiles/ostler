@@ -16,6 +16,9 @@ export const BRAND = {
   sampleProjectName: 'Welcome to Nexus', // the built-in sample project (P5.8)
   appUserModelId: 'com.nexus.dashboard', // Windows notifications identity: never change casually
   dataFolderName: 'nexus-dashboard', // under %APPDATA%: never change, or every user's data moves
+  // Deep links (P8.2): nexus-dashboard://inbox. Registered with Windows, so
+  // changing it breaks every link and jump-list entry already handed out.
+  urlScheme: 'nexus-dashboard',
   repositoryUrl: 'https://github.com/AntonyWiles/ostler',
   issuesUrl: 'https://github.com/AntonyWiles/ostler/issues'
 } as const

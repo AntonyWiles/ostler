@@ -14,6 +14,7 @@ import {
 import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
+import { useAppCommands } from '../../shell/app-commands'
 import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
 import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
@@ -207,15 +208,32 @@ function Workspace({
     )
   }, [requestedNewTask, routeView])
 
-  useShortcuts({
-    'project-view': (index) => {
-      const target = tabs[index]
-      if (target) setView(target.id)
+  useShortcuts(
+    {
+      'project-view': (index) => {
+        const target = tabs[index]
+        if (target) setView(target.id)
+      },
+      // Ctrl+N: quick add with this project chosen (P5.6). The header's
+      // New task button opens the full form.
+      'new-task': () => quickAdd.open({ projectId })
     },
-    // Ctrl+N: quick add with this project chosen (P5.6). The header's
-    // New task button opens the full form.
-    'new-task': () => quickAdd.open({ projectId })
-  })
+    'project'
+  )
+
+  // The application menu's File and Go items, for this project (P8.2).
+  useAppCommands(
+    {
+      import: () => actions.items(project, ['import'])[0].onSelect?.(),
+      export: () => actions.items(project, ['exportProject'])[0].onSelect?.(),
+      print: () => void print('printer'),
+      'open-view': (command) => {
+        const target = [...tabs, ...moreViews].find((entry) => entry.id === command.view)
+        if (target) setView(target.id)
+      }
+    },
+    'project'
+  )
 
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({

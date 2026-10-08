@@ -1,0 +1,55 @@
+/*
+ * The custom title bar (P8.2). Its height matches the window controls'
+ * overlay (TITLE_BAR_HEIGHT, 36 = --control-height-lg in comfortable density),
+ * and its content stops where Windows' buttons start (titlebar-area-width).
+ */
+
+.nexus-titlebar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-200);
+  width: env(titlebar-area-width, 100%);
+  height: env(titlebar-area-height, var(--space-1000));
+  padding-inline: var(--space-300) var(--space-200);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  app-region: drag;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.nexus-titlebar-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex-shrink: 0;
+}
+
+.nexus-titlebar-menu {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+
+.nexus-titlebar-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-titlebar-place {
+  color: var(--color-text);
+}
+
+.nexus-titlebar-app {
+  color: var(--color-text-muted);
+}
+
+@media (forced-colors: active) {
+  .nexus-titlebar {
+    border-bottom-color: CanvasText;
+  }
+}

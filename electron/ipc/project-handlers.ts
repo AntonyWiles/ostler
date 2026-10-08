@@ -2,7 +2,7 @@ import { app, dialog, type BrowserWindow } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BRAND } from '@shared/brand'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS, assertValidDesktopUpdate } from '@shared/nexus-api'
 import type {
   EventQuery,
   ExportOptions,
@@ -329,6 +329,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   handleIpc(IPC_CHANNELS.UPDATE_CONFIG, (_event, rendererUpdates: RendererConfigUpdate) => {
     const updates = fromRendererConfigUpdate(rendererUpdates)
     assertValidAppearanceUpdate(updates.ui)
+    assertValidDesktopUpdate(updates.desktop)
     const previous = configStore.get()
     if (updates.harness?.enabled === false && previous.harness.enabled) {
       assertAgentsCanTurnOff(previous.projects, (project) => harnessService.getState(project))

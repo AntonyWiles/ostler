@@ -62,6 +62,22 @@ describe('reminders (P5.6)', () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
+  it('holds reminders while paused from the tray, and delivers them when the pause ends (P8.2)', () => {
+    planning.createWorkItem('p1', { title: 'Pay invoice', targetDate: '2026-10-07' }, human)
+    const reminders = service()
+    reminders.start()
+    // Paused at 08:30 for an hour: the 09:00 reminder waits until 09:30.
+    vi.advanceTimersByTime(30 * 60 * 1000)
+    reminders.pauseUntil(Date.now() + 60 * 60 * 1000)
+    expect(reminders.pausedUntil()).toBe(new Date(2026, 9, 7, 9, 30).getTime())
+    vi.advanceTimersByTime(45 * 60 * 1000)
+    expect(notify).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(15 * 60 * 1000)
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(reminders.pausedUntil()).toBeNull()
+    reminders.stop()
+  })
+
   it('fires a due reminder at the reminder time, as a notification that opens the task', () => {
     const task = planning.createWorkItem(
       'p1',

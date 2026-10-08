@@ -30,7 +30,8 @@
     "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
     "ui:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.screenshots.config.ts",
     "verify": "node scripts/verify.cjs",
-    "preview": "electron-vite preview"
+    "preview": "electron-vite preview",
+    "icons": "node scripts/generate-icons.cjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -58,7 +59,8 @@
     "asar": true,
     "npmRebuild": true,
     "directories": {
-      "output": "dist/nexus-dashboard"
+      "output": "dist/nexus-dashboard",
+      "buildResources": "build"
     },
     "files": [
       "out/**/*",
@@ -78,7 +80,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "build/icons/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -97,12 +100,32 @@
       "target": [
         "dmg"
       ]
-    }
+    },
+    "extraResources": [
+      {
+        "from": "build/icons",
+        "to": "icons",
+        "filter": [
+          "icon.ico",
+          "*x*.png",
+          "badge-*.png"
+        ]
+      }
+    ],
+    "protocols": [
+      {
+        "name": "Nexus Dashboard link",
+        "schemes": [
+          "nexus-dashboard"
+        ]
+      }
+    ]
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",
     "@eslint/js": "^9.0.0",
     "@playwright/test": "^1.62.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.3.0",
     "@types/better-sqlite3": "^7.6.0",
@@ -117,6 +140,7 @@
     "eslint": "^9.0.0",
     "jsdom": "^26.1.0",
     "playwright": "^1.62.1",
+    "png-to-ico": "^3.0.2",
     "prettier": "^3.4.0",
     "typescript": "~5.8.0",
     "typescript-eslint": "^8.18.0",

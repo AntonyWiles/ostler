@@ -11,6 +11,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   HarnessTask,
+  TaskSplitJob,
   WatchedProject,
   WorkItemAttachment
 } from '@shared/nexus-api'
@@ -45,7 +46,8 @@ import {
 import { runWorkItemHousekeeping } from '../services/work-item-housekeeping'
 import { syncAgentWorkItemStatus as syncAgentWorkItem } from '../services/agent-status-sync'
 import { isWatchedProject, isWithinRoot } from '../paths'
-import { NotificationService } from '../services/notification-service'
+import { NotificationService, type NotificationShell } from '../services/notification-service'
+import { emergencyStopAi } from '../services/emergency-stop'
 import { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { registerSystemHandlers } from '../ipc/system-handlers'
 import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
@@ -84,6 +86,7 @@ import { syncHttpServers } from '../services/agents-switch'
 
 let mainWindow: BrowserWindow | null = null
 let notificationService: NotificationService
+let pendingNotificationShell: NotificationShell | null = null
 // Tracks each project's currently-active harness sessions (id -> title) so the
 // harness monitor loop can detect start/end transitions to notify on.
 const trackedHarnessSessions = new Map<string, Map<string, string>>()
@@ -179,6 +182,26 @@ function onSystemResume(): void {
   reminderService.systemTimeChanged()
 }
 
+/**
+ * What the Windows integration (P8.2, `electron/app/desktop/`) hears about:
+ * the taskbar badge and tray follow the Inbox, the jump list follows the
+ * projects, and the taskbar flashes and shows progress.
+ */
+export interface DesktopHooks {
+  /** The Inbox may have changed: the badge and the tray's count read it again. */
+  inboxChanged(): void
+  /** A project was added, renamed, archived or removed: the jump list's recent projects. */
+  projectsChanged(): void
+  /** The config changed: title bar colours, the menu's theme, background mode, sign-in and the key. */
+  configChanged(): void
+  /** An agent asked a question (the taskbar flashes while the window is in the background). */
+  agentQuestionArrived(): void
+  /** Progress on the taskbar button: a fraction, indeterminate, or none. */
+  progress(source: 'import' | 'task-split', value: number | 'indeterminate' | null): void
+}
+
+let desktopHooks: DesktopHooks | null = null
+
 const HOME_PUSH_DELAY_MS = 250
 let homePushTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -203,6 +226,7 @@ function notifyHomeChanged(): void {
       field: 'home',
       data: null
     })
+    desktopHooks?.inboxChanged()
   }, HOME_PUSH_DELAY_MS)
 }
 
@@ -217,6 +241,7 @@ function notifyNewInboxItems(): void {
   for (const item of inboxService.refresh()) {
     const type = INBOX_NOTIFICATION_TYPES[item.kind]
     if (!type) continue
+    if (item.kind === 'question') desktopHooks?.agentQuestionArrived()
     notificationService?.notify(
       type,
       item.title,
@@ -332,6 +357,7 @@ function notifyConfigChanged(): void {
     reminderService?.settingsChanged()
   }
   notifyHomeChanged()
+  desktopHooks?.configChanged()
 }
 
 let lastReminderSettings = ''
@@ -374,6 +400,33 @@ function notifyProjectsChanged(projectId: string): void {
   })
   // Enabling, disabling or removing a project changes Home, the Inbox and which reminders fire.
   notifyHomeChanged()
+  desktopHooks?.projectsChanged()
+}
+
+/**
+ * The emergency stop, from the status bar or the tray: everything halts, and
+ * the Agents views and the status bar hear about it.
+ */
+function stopAllAi(): Promise<import('@shared/nexus-api').AIHaltState> {
+  return emergencyStopAi({
+    stopRunners: (reason) => openCodeRunnerService.stopAll(reason),
+    afterStop: () => {
+      for (const project of configStore.getProjects()) notifyHarnessState(project)
+      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: '',
+        field: 'ai',
+        data: { activeRequests: 0, halted: true }
+      })
+    }
+  })
+}
+
+/** The AI task split's progress on the taskbar: finished phases over all phases. */
+function taskSplitProgress(job: TaskSplitJob): number | 'indeterminate' | null {
+  if (job.status !== 'running') return null
+  if (job.phases.length === 0) return 'indeterminate'
+  const done = job.phases.filter((phase) => phase.status === 'done').length
+  return Math.max(0.02, done / job.phases.length)
 }
 
 const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000
@@ -471,7 +524,8 @@ function registerHandlers(): void {
     notifyHarnessState,
     readCommitsNotInCheckout: (projectId) =>
       harnessService.unexportedControlCommits(getProject(projectId)),
-    projectAiSettings: projectAiSettingsService
+    projectAiSettings: projectAiSettingsService,
+    stopAllAi
   })
 
   registerPlanningHandlers({
@@ -534,7 +588,8 @@ function registerHandlers(): void {
       })
       // An import may have added people as well as tasks.
       notifyPeopleChanged()
-    }
+    },
+    importProgress: (running) => desktopHooks?.progress('import', running ? 'indeterminate' : null)
   })
 
   registerLibraryHandlers({
@@ -558,7 +613,8 @@ function registerHandlers(): void {
         'build_failure',
         'Command failed',
         `"${command}" exited with code ${exitCode}${project ? ` — ${project.name}` : ''}`,
-        projectId
+        projectId,
+        { kind: 'project', projectId, view: 'files' }
       )
     }
   })
@@ -634,7 +690,8 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
         'large_changeset',
         'Many files changed in one commit',
         `${commit.filesChanged} files changed in "${commit.message.slice(0, 80)}" — ${project.name}`,
-        project.id
+        project.id,
+        { kind: 'project', projectId: project.id, view: 'files' }
       )
     }
   }
@@ -659,7 +716,8 @@ function notifyHarnessSessionChanges(
         'agent_session_start',
         'Agent started',
         `${session.title} — ${project.name}`,
-        project.id
+        project.id,
+        { kind: 'project', projectId: project.id, view: 'agents' }
       )
     }
   }
@@ -669,7 +727,8 @@ function notifyHarnessSessionChanges(
         'agent_session_end',
         'Agent finished',
         `${title} — ${project.name}`,
-        project.id
+        project.id,
+        { kind: 'project', projectId: project.id, view: 'agents' }
       )
     }
   }
@@ -814,6 +873,14 @@ export interface AppServices {
   attachWindow: (window: BrowserWindow) => void
   start: () => void
   stop: () => Promise<void>
+  /** Windows integration (P8.2): what it hears about, and what the tray and taskbar read and do. */
+  setDesktopHooks: (hooks: DesktopHooks) => void
+  /** Clicks on notifications open through the deep-link route, with the app icon. */
+  setNotificationShell: (shell: NotificationShell) => void
+  unreadInboxCount: () => number
+  stopAllAi: () => Promise<unknown>
+  pauseReminders: (until: number | null) => void
+  remindersPausedUntil: () => number | null
 }
 
 /** Constructs and wires every service over the prepared data folder. */
@@ -922,10 +989,16 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     aiPlanningService,
     emitProgress: (job) => {
       mainWindow?.webContents.send(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, job)
+      desktopHooks?.progress('task-split', taskSplitProgress(job))
     },
     // The split runs for minutes with the wizard closed, so each finished phase
     // is worth surfacing outside the window it was started from.
-    notify: (title, body, projectId) => notificationService?.notify('info', title, body, projectId)
+    notify: (title, body, projectId) =>
+      notificationService?.notify('info', title, body, projectId, {
+        kind: 'project',
+        projectId,
+        view: 'milestones'
+      })
   })
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
@@ -1206,9 +1279,23 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     registerHandlers,
     attachWindow: (window) => {
       mainWindow = window
-      notificationService ??= new NotificationService(() => configStore.get(), window)
+      if (!notificationService) {
+        notificationService = new NotificationService(() => configStore.get(), window)
+        if (pendingNotificationShell) notificationService.setShell(pendingNotificationShell)
+      }
     },
     start: startServices,
-    stop: stopServices
+    stop: stopServices,
+    setDesktopHooks: (hooks) => {
+      desktopHooks = hooks
+    },
+    setNotificationShell: (shell) => {
+      pendingNotificationShell = shell
+      notificationService?.setShell(shell)
+    },
+    unreadInboxCount: () => inboxService.unreadCount(),
+    stopAllAi,
+    pauseReminders: (until) => reminderService.pauseUntil(until),
+    remindersPausedUntil: () => reminderService.pausedUntil()
   }
 }

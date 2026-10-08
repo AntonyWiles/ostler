@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Placeholder mark, pending the public name (roadmap D3). The single source
+       of every icon: run `npm run icons` after changing it. -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#2563eb"/>
+  <path fill="#ffffff" d="M64 60h40l48 78V60h40v136h-40l-48-78v78H64z"/>
+</svg>

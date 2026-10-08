@@ -22,4 +22,11 @@ describe('resolveDataDir', () => {
   it('treats an empty NEXUS_USER_DATA as unset', () => {
     expect(resolveDataDir({ NEXUS_USER_DATA: '' }, appData)).toBe(join(appData, 'nexus-dashboard'))
   })
+
+  it("reads --nexus-user-data from a development run's arguments, never a packaged one's", () => {
+    const argv = ['electron.exe', '.', '--nexus-user-data=D:/scratch', 'nexus-dashboard://inbox']
+    expect(resolveDataDir({}, appData, argv, false)).toBe('D:/scratch')
+    expect(resolveDataDir({}, appData, argv, true)).toBe(join(appData, 'nexus-dashboard'))
+    expect(resolveDataDir({ NEXUS_USER_DATA: 'D:/other' }, appData, argv, false)).toBe('D:/other')
+  })
 })

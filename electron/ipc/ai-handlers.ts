@@ -10,7 +10,7 @@ import {
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
 import { isAiHalted, setAiHalted } from '../services/ai-halt'
-import { abortAllAiRequests, activeAiRequestCount } from '../services/ai-provider'
+import { activeAiRequestCount } from '../services/ai-provider'
 import type { EventDatabase } from '../services/event-database'
 import { libraryItemIds, type LibraryAiReader } from '../services/library-ai-parts'
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
@@ -45,6 +45,8 @@ export interface AiHandlerDependencies {
   readCommitsNotInCheckout(projectId: string): Promise<number | null>
   /** "Nexus AI can read this project" and the project's AI profile. */
   projectAiSettings: ProjectAiSettingsService
+  /** The emergency stop, shared with the tray's Stop all AI (P8.2). */
+  stopAllAi(): Promise<AIHaltState>
 }
 /** Registers reporting-only AI chat, improvement review, and task-review IPC. */
 export function registerAiHandlers({
@@ -54,13 +56,13 @@ export function registerAiHandlers({
   planningService,
   libraryService,
   taskReviewService,
-  openCodeRunnerService,
   getMainWindow,
   getProject,
   queueWorkItemForHarness,
   notifyHarnessState,
   readCommitsNotInCheckout,
-  projectAiSettings
+  projectAiSettings,
+  stopAllAi
 }: AiHandlerDependencies): void {
   let aiServiceInstance: import('../services/ai-service').AIService | null = null
   const getAiService = async () => {
@@ -179,16 +181,7 @@ export function registerAiHandlers({
     }
   )
   // --- Emergency stop ---
-  handleIpc(IPC_CHANNELS.EMERGENCY_STOP_AI, async (): Promise<AIHaltState> => {
-    // Halt first, so nothing restarts while the rest is being torn down.
-    setAiHalted(true)
-    abortAllAiRequests()
-    const stoppedSessions = await openCodeRunnerService.stopAll(
-      'Stopped: the emergency stop was pressed.'
-    )
-    for (const project of configStore.getProjects()) notifyHarnessState(project)
-    return { halted: true, stoppedSessions }
-  })
+  handleIpc(IPC_CHANNELS.EMERGENCY_STOP_AI, () => stopAllAi())
   handleIpc(IPC_CHANNELS.RESUME_AI, async (): Promise<AIHaltState> => {
     setAiHalted(false)
     return { halted: false }

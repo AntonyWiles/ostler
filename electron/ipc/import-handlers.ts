@@ -33,6 +33,8 @@ export interface ImportHandlerDependencies {
   getProject(projectId: string): WatchedProject
   /** After an import or an undo: Board, Home and the Inbox read again. */
   notifyPlanningChanged(projectId: string): void
+  /** An import started or finished: the taskbar shows it (P8.2). */
+  importProgress?(running: boolean): void
 }
 
 const VIEW_NAMES: Record<PrintRequest['view'], string> = {
@@ -103,7 +105,10 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     IPC_CHANNELS.RUN_IMPORT,
     async (_event, fileId: string, request: ImportRequest, target: ImportTarget) => {
       if (target?.kind === 'project') getProject(target.projectId)
-      const result = await importService.runImport(fileId, request, target)
+      deps.importProgress?.(true)
+      const result = await importService
+        .runImport(fileId, request, target)
+        .finally(() => deps.importProgress?.(false))
       // A new project starts like one the wizard made.
       if (target?.kind !== 'project') deps.runtimeController.start(getProject(result.projectId))
       deps.notifyPlanningChanged(result.projectId)
