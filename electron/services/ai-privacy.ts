@@ -3,6 +3,7 @@ import { isAiConfigured } from '@shared/ai-configured'
 import { BRAND } from '@shared/brand'
 import type { AIPrivacyStatement, NexusConfig } from '@shared/nexus-api'
 import { getRuntimeApiKey } from './runtime-credentials'
+import { t } from '@shared/i18n'
 
 /**
  * "What Nexus AI sends" (Settings › AI, P7.1): the one plain statement of what
@@ -17,32 +18,60 @@ import { getRuntimeApiKey } from './runtime-credentials'
 
 export const AI_CONTEXT_KINDS = {
   tasks: {
-    label: "The project's tasks",
-    detail:
-      'Titles, descriptions, checklists, status, priority, labels and dates of the tasks a request is about, and the titles of other tasks so the AI does not repeat them.'
+    get label() {
+      return t('settings:aiPrivacy.projectsTasks')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.titlesDescriptionsChecklistsStatus')
+    }
   },
-  goals: { label: 'Goals', detail: 'Their titles, outcomes and status.' },
+  goals: {
+    get label() {
+      return t('settings:aiPrivacy.goals')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.theirTitlesOutcomesStatus')
+    }
+  },
   milestones: {
-    label: 'Milestones',
-    detail: 'Their names, outcomes, target dates, success criteria and status.'
+    get label() {
+      return t('settings:aiPrivacy.milestones')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.theirNamesOutcomesTarget')
+    }
   },
   library: {
-    label: 'Library items set to Always, and items you select',
-    detail:
-      'Their text, and images when the model can read them (Settings › AI › "Model can read images"). Items set to "When selected" go only when you pick them for a request.'
+    get label() {
+      return t('settings:aiPrivacy.libraryItemsSetAlways')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.theirTextImagesWhen')
+    }
   },
   activity: {
-    label: 'Recent activity',
-    detail:
-      'Recent commit messages and authors, the names of changed files, and what agents did on tasks (their reports and transcripts), when the project has them.'
+    get label() {
+      return t('settings:aiPrivacy.recentActivity')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.recentCommitMessagesAuthors')
+    }
   },
   conversation: {
-    label: 'Your chat messages',
-    detail: 'What you type in a chat, with the earlier messages of that conversation.'
+    get label() {
+      return t('settings:aiPrivacy.chatMessages')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.whatTypeChatEarlier')
+    }
   },
   files: {
-    label: 'For software projects, the file list of the linked folder',
-    detail: 'File names only, never their contents, and only when planning with "Plan and split".'
+    get label() {
+      return t('settings:aiPrivacy.softwareProjectsFileList')
+    },
+    get detail() {
+      return t('settings:aiPrivacy.fileNamesOnlyNever')
+    }
   }
 } as const
 
@@ -81,13 +110,15 @@ export const AI_CONTEXT_READERS: Record<string, AiContextKind | null> = {
   humanActor: null
 }
 
-/** What is never sent, whatever the settings. */
-export const AI_NEVER_SENT = [
-  'Library items set to Human only.',
-  'API keys and tokens, including agent tokens.',
-  'The contents of files in your project folder.',
-  `Anything from a project with "${BRAND.aiName} can read this project" turned off.`
-]
+/** What is never sent, whatever the settings, in the interface language. */
+export function aiNeverSent(): string[] {
+  return [
+    t('settings:aiPrivacy.neverSent.humanOnly'),
+    t('settings:aiPrivacy.neverSent.keys'),
+    t('settings:aiPrivacy.neverSent.fileContents'),
+    t('settings:aiPrivacy.neverSent.projectsOff')
+  ]
+}
 
 export function buildAiPrivacyStatement(config: NexusConfig): AIPrivacyStatement {
   const preset = presetForSettings(config.ai)
@@ -102,7 +133,7 @@ export function buildAiPrivacyStatement(config: NexusConfig): AIPrivacyStatement
       label: AI_CONTEXT_KINDS[id].label,
       detail: AI_CONTEXT_KINDS[id].detail
     })),
-    neverSent: [...AI_NEVER_SENT],
+    neverSent: aiNeverSent(),
     destination: {
       configured,
       providerName: preset.label,

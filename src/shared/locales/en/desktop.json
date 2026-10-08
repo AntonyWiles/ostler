@@ -88,5 +88,32 @@
     "viewCouldntPreparedPrinting": "The view couldn't be prepared for printing",
     "preparingViewPrintingTook": "Preparing the view for printing took too long",
     "printingFailed": "Printing failed: {{failureReason}}"
+  },
+  "services": {
+    "commandFailed": "Command failed",
+    "exitedCode": "\"{{command}}\" exited with code {{exitCode}} — {{projectName}}",
+    "exitedCode2": "\"{{command}}\" exited with code {{exitCode}}",
+    "pathOutsideProjectFolder": "That path is outside the project folder.",
+    "manyFilesChangedOne": "Many files changed in one commit",
+    "agentStarted": "Agent started",
+    "agentFinished": "Agent finished",
+    "filesChanged_one": "{{count}} file changed in \"{{message}}\" — {{projectName}}",
+    "filesChanged_other": "{{count}} files changed in \"{{message}}\" — {{projectName}}"
+  },
+  "inboxSources": {
+    "dueToday": "Due today · {{projectName}}",
+    "dueTomorrow": "Due tomorrow · {{projectName}}",
+    "overdue": "Overdue · {{projectName}}",
+    "reminder": "Reminder · {{projectName}}",
+    "agentHasQuestion": "An agent has a question · {{projectName}}",
+    "waitingReview": "Waiting for your review · {{projectName}}",
+    "from": "From {{file_name}}",
+    "imported_one": "Imported {{count}} task into {{project}}",
+    "imported_other": "Imported {{count}} tasks into {{project}}"
+  },
+  "reminderService": {
+    "openInboxSeeThem": "Open the Inbox to see them.",
+    "missedWhileClosed_one": "{{count}} reminder while {{brand}} was closed",
+    "missedWhileClosed_other": "{{count}} reminders while {{brand}} was closed"
   }
 }

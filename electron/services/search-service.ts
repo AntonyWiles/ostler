@@ -8,6 +8,7 @@ import type {
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import { LibraryRepository } from './database/library-repository'
 import { ftsMatchExpression, searchTerms } from './database/search-terms'
+import { t } from '@shared/i18n'
 
 /** The planning records `search_index` holds. */
 export type IndexedEntityType = Exclude<SearchEntityType, 'library'>
@@ -240,7 +241,7 @@ export class SearchService {
       return results.sort((a, b) => a.score - b.score).slice(0, limit)
     } catch (error) {
       console.error('Search failed:', error)
-      throw new Error("Search couldn't read that. Try other words.")
+      throw new Error(t('errors:searchService.searchCouldntReadTry'))
     }
   }
 

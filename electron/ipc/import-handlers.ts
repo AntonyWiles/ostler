@@ -23,6 +23,7 @@ import { buildTasksCsv } from '../services/export-service'
 import { pdfOf, printContents, renderPrintWindow } from '../app/print-window'
 import { safeFileName } from '../app/file-names'
 import { handleIpc } from './handle-ipc'
+import { t } from '@shared/i18n'
 
 export interface ImportHandlerDependencies {
   importService: ImportService
@@ -71,17 +72,19 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
   handleIpc(IPC_CHANNELS.PICK_IMPORT_FILE, async (_event, mode: 'file' | 'folder') => {
     const folder = mode === 'folder'
     const choice = await dialog.showOpenDialog(window(), {
-      title: folder ? 'Choose a project export folder' : 'Choose a file to import',
+      title: folder
+        ? t('errors:importHandlers.chooseProjectExportFolder')
+        : t('errors:importHandlers.chooseFileImport'),
       buttonLabel: 'Choose',
       properties: folder ? ['openDirectory'] : ['openFile'],
       filters: folder
         ? undefined
         : [
             {
-              name: `Spreadsheets, Trello boards and ${BRAND.name} projects`,
+              name: t('errors:importHandlers.spreadsheetsTrelloBoardsProjects'),
               extensions: ['csv', 'tsv', 'txt', 'json']
             },
-            { name: 'All files', extensions: ['*'] }
+            { name: t('errors:importHandlers.allFiles'), extensions: ['*'] }
           ]
     })
     const chosen = choice.filePaths[0]
@@ -139,7 +142,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     async (_event, projectId: string, options: ProjectExportOptions) => {
       const project = getProject(projectId)
       const chosen = await saveTo(
-        `Export ${project.name}`,
+        t('errors:importHandlers.export', { projectName: project.name }),
         `${safeFileName(project.name)}.nexus-project`,
         [{ name: `${BRAND.name} project folder`, extensions: ['nexus-project'] }]
       )
@@ -158,7 +161,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const project = getProject(projectId)
       const { text } = buildTasksCsv(planningService, project, request)
       const chosen = await saveTo(
-        'Export tasks to CSV',
+        t('errors:importHandlers.exportTasksCsv'),
         `${safeFileName(request?.fileName || `${project.name} tasks`)}.csv`,
         [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
       )
@@ -178,7 +181,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
         return null
       }
       const chosen = await saveTo(
-        'Save as PDF',
+        t('errors:importHandlers.savePdf'),
         `${safeFileName(`${project.name} - ${VIEW_NAMES[request.view]}`)}.pdf`,
         [{ name: 'PDF', extensions: ['pdf'] }]
       )
@@ -193,20 +196,20 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
 
   handleIpc(IPC_CHANNELS.IMPORT_TEMPLATE_FILE, async () => {
     const choice = await dialog.showOpenDialog(window(), {
-      title: 'Import a template',
+      title: t('errors:importHandlers.importTemplate'),
       buttonLabel: 'Import',
       properties: ['openFile'],
-      filters: [{ name: `${BRAND.name} template or project`, extensions: ['json'] }]
+      filters: [{ name: t('errors:importHandlers.templateProject'), extensions: ['json'] }]
     })
     const chosen = choice.filePaths[0]
     if (choice.canceled || !chosen) return null
     if (fs.statSync(chosen).size > MAX_IMPORT_FILE_BYTES)
-      throw new Error('That file is larger than 50 MB, the most an import can read')
+      throw new Error(t('errors:importHandlers.fileLargerThan50'))
     let json: unknown
     try {
       json = JSON.parse(fs.readFileSync(chosen, 'utf8').replace(/^\ufeff/, ''))
     } catch {
-      throw new Error('The file is not valid JSON')
+      throw new Error(t('errors:importHandlers.fileNotValidJson'))
     }
     return deps.projectPackageService.importTemplate(json)
   })

@@ -60,6 +60,7 @@ import { requireAi } from './ai-access'
 import { unusableAnswer } from './ai-errors'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { RepositoryOutline } from './repository-outline'
+import { t } from '@shared/i18n'
 
 function extractJsonObject(response: string): string {
   const stripped = response
@@ -105,17 +106,26 @@ function looksTruncated(json: string): boolean {
   return inString || depth > 0
 }
 
-function parseDraft(response: string, kind: string): Record<string, unknown> {
+/** What an AI answer was meant to be, for its errors: `errors:aiDraft.*.<kind>`. */
+type DraftKind =
+  | 'goalProposal'
+  | 'planningDraft'
+  | 'milestoneAdvisory'
+  | 'nextTaskDraft'
+  | 'decisionDraft'
+  | 'masterPlan'
+  | 'taskSplit'
+  | 'taskStatusReview'
+
+function parseDraft(response: string, kind: DraftKind): Record<string, unknown> {
   const json = extractJsonObject(response)
   try {
     return JSON.parse(json) as Record<string, unknown>
   } catch {
     if (looksTruncated(json)) {
-      throw new Error(
-        `The AI's ${kind} was cut off before it finished. Raise "Max tokens" in AI settings and try again.`
-      )
+      throw new Error(t(`errors:aiDraft.cutOff.${kind}`))
     }
-    throw unusableAnswer(`The ${kind} was not valid JSON.`)
+    throw unusableAnswer(t(`errors:aiDraft.notJson.${kind}`))
   }
 }
 
@@ -212,9 +222,7 @@ export class AIPlanningService {
    */
   private async assertSoftwareProject(projectId: string): Promise<void> {
     if ((await this.getProjectProfile(projectId)) !== 'software') {
-      throw new Error(
-        'Plan and split writes tasks for coding agents, so it is for software projects. Use "Break down with AI" instead.'
-      )
+      throw new Error(t('errors:aiPlanningService.planSplitWritesTasks'))
     }
   }
 
@@ -243,7 +251,8 @@ export class AIPlanningService {
   ): Promise<AILibraryGoalProposal> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
-    if (selectedItemIds.length === 0) throw new Error('Select at least one library item')
+    if (selectedItemIds.length === 0)
+      throw new Error(t('errors:aiPlanningService.selectLeastOneLibrary'))
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
       projectId,
@@ -259,10 +268,10 @@ export class AIPlanningService {
     )
     // Same reader as every other draft: tolerates prose or fences around the
     // object, and says so when the answer was cut off rather than malformed.
-    const parsed = parseDraft(response, 'goal proposal')
+    const parsed = parseDraft(response, 'goalProposal')
     const title = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 200) : ''
     const outcome = typeof parsed.outcome === 'string' ? parsed.outcome.trim().slice(0, 2000) : ''
-    if (!title) throw unusableAnswer('The goal proposal had no title.')
+    if (!title) throw unusableAnswer(t('errors:aiPlanningService.goalProposalHadNo'))
     const warnings = Array.isArray(parsed.warnings)
       ? parsed.warnings
           .filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
@@ -446,7 +455,7 @@ export class AIPlanningService {
   ): Promise<string> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
-    if (!instruction.trim()) throw new Error('Tell Nexus what should change first')
+    if (!instruction.trim()) throw new Error(t('errors:aiPlanningService.tellNexusWhatShould'))
     let response = ''
     for await (const chunk of provider.chat(
       [
@@ -462,7 +471,7 @@ export class AIPlanningService {
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2, stream: true }
     ))
       response += chunk
-    if (!response.trim()) throw new Error('AI returned no revised content')
+    if (!response.trim()) throw new Error(t('errors:aiPlanningService.aiReturnedNoRevised'))
     return response.trim().slice(0, 120000)
   }
 
@@ -489,10 +498,10 @@ export class AIPlanningService {
       parsed = JSON.parse(json) as Record<string, unknown>
     } catch {
       console.error('AI returned an invalid project brief. Raw response:', response)
-      throw unusableAnswer('The project brief was not valid JSON.')
+      throw unusableAnswer(t('errors:aiPlanningService.projectBriefWasNot'))
     }
     if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
-      throw unusableAnswer('The project brief had no headline or summary.')
+      throw unusableAnswer(t('errors:aiPlanningService.projectBriefHadNo'))
     }
     const health =
       parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
@@ -547,9 +556,9 @@ export class AIPlanningService {
     reviewNotes: string
   ): AIProjectBrief {
     const brief = this.getProjectBrief(projectId)
-    if (!brief) throw new Error('Generate a project brief first')
+    if (!brief) throw new Error(t('errors:aiPlanningService.generateProjectBriefFirst'))
     const found = brief.nextActions.some((action) => action.id === actionId)
-    if (!found) throw new Error('Brief recommendation was not found')
+    if (!found) throw new Error(t('errors:aiPlanningService.briefRecommendationWasNot'))
     const updated = {
       ...brief,
       nextActions: brief.nextActions.map((action) =>
@@ -569,11 +578,12 @@ export class AIPlanningService {
     recordId: string
   ): AIProjectBrief {
     const brief = this.getProjectBrief(projectId)
-    if (!brief) throw new Error('Generate a project brief first')
+    if (!brief) throw new Error(t('errors:aiPlanningService.generateProjectBriefFirst'))
     const action = brief.nextActions.find((candidate) => candidate.id === actionId)
-    if (!action) throw new Error('Brief recommendation was not found')
-    if (action.reviewStatus !== 'approved') throw new Error('Approve the recommendation first')
-    if (action.creation) throw new Error('This recommendation has already been created')
+    if (!action) throw new Error(t('errors:aiPlanningService.briefRecommendationWasNot'))
+    if (action.reviewStatus !== 'approved')
+      throw new Error(t('errors:aiPlanningService.approveRecommendationFirst'))
+    if (action.creation) throw new Error(t('errors:aiPlanningService.recommendationHasAlreadyBeen'))
     const updated = {
       ...brief,
       nextActions: brief.nextActions.map((candidate) =>
@@ -588,9 +598,9 @@ export class AIPlanningService {
 
   clearProjectBriefActionCreation(projectId: string, actionId: string): AIProjectBrief {
     const brief = this.getProjectBrief(projectId)
-    if (!brief) throw new Error('Generate a project brief first')
+    if (!brief) throw new Error(t('errors:aiPlanningService.generateProjectBriefFirst'))
     if (!brief.nextActions.some((candidate) => candidate.id === actionId))
-      throw new Error('Brief recommendation was not found')
+      throw new Error(t('errors:aiPlanningService.briefRecommendationWasNot'))
     const updated = {
       ...brief,
       nextActions: brief.nextActions.map((candidate) =>
@@ -610,9 +620,9 @@ export class AIPlanningService {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
     const brief = this.getProjectBrief(projectId)
-    if (!brief) throw new Error('Generate a project brief first')
+    if (!brief) throw new Error(t('errors:aiPlanningService.generateProjectBriefFirst'))
     const action = brief.nextActions.find((candidate) => candidate.id === actionId)
-    if (!action) throw new Error('Brief recommendation was not found')
+    if (!action) throw new Error(t('errors:aiPlanningService.briefRecommendationWasNot'))
     let response = ''
     for await (const chunk of provider.chat(
       [
@@ -641,12 +651,12 @@ export class AIPlanningService {
           .replace(/\s*```$/, '')
       ) as Record<string, unknown>
     } catch {
-      throw unusableAnswer('The recommendation was not valid JSON.')
+      throw unusableAnswer(t('errors:aiPlanningService.recommendationWasNotValid'))
     }
     const title = parsed.title
     const rationale = parsed.rationale
     if (typeof title !== 'string' || typeof rationale !== 'string')
-      throw unusableAnswer('The recommendation had no title or rationale.')
+      throw unusableAnswer(t('errors:aiPlanningService.recommendationHadNoTitle'))
     const updated = {
       ...brief,
       generatedAt: new Date().toISOString(),
@@ -710,14 +720,14 @@ export class AIPlanningService {
     try {
       parsed = JSON.parse(json) as Record<string, unknown>
     } catch {
-      throw unusableAnswer('The task improvement was not valid JSON.')
+      throw unusableAnswer(t('errors:aiPlanningService.taskImprovementWasNot'))
     }
     if (
       typeof parsed.title !== 'string' ||
       typeof parsed.description !== 'string' ||
       typeof parsed.rationale !== 'string'
     ) {
-      throw unusableAnswer('The task improvement had no title, description or rationale.')
+      throw unusableAnswer(t('errors:aiPlanningService.taskImprovementHadNo'))
     }
     const priority: PlanningPriority =
       parsed.priority === 'low' || parsed.priority === 'high' || parsed.priority === 'critical'
@@ -742,7 +752,7 @@ export class AIPlanningService {
       attachments: this.keepAttachments(projectId, contextIds, parsed.attachments)
     }
     if (!draft.title || !draft.description) {
-      throw unusableAnswer('The task improvement had no title, description or rationale.')
+      throw unusableAnswer(t('errors:aiPlanningService.taskImprovementHadNo'))
     }
     assertDestinationProjectOutput(draft)
     this.storage.writeWorkItemImprovement(draft)
@@ -931,7 +941,7 @@ export class AIPlanningService {
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
     warnings: string[] = []
   ): AITaskSplitDraft {
-    if (phases.length === 0) throw new Error('No phases were split')
+    if (phases.length === 0) throw new Error(t('errors:aiPlanningService.noPhasesWereSplit'))
     const config = this.getConfig()
     const draft: AITaskSplitDraft = {
       schemaVersion: 1,
@@ -981,7 +991,7 @@ export class AIPlanningService {
   ): Promise<TaskStatusReviewDraft> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
-    if (items.length === 0) throw new Error('Choose at least one task to review.')
+    if (items.length === 0) throw new Error(t('errors:aiPlanningService.chooseLeastOneTask'))
     const evidence = items.slice(0, 20).map((item) => ({
       workItemId: item.workItemId,
       title: item.title,
@@ -1027,14 +1037,14 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIPlanningDraft {
-    const parsed = parseDraft(response, 'planning draft') as {
+    const parsed = parseDraft(response, 'planningDraft') as {
       summary?: unknown
       assumptions?: unknown
       warnings?: unknown
       suggestions?: unknown
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
-      throw unusableAnswer('The planning draft was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.planningDraftWasMissing'))
     }
     const suggestions: AIPlanningSuggestion[] = parsed.suggestions
       .slice(0, 8)
@@ -1089,7 +1099,7 @@ export class AIPlanningService {
     response: string,
     evidenceFingerprint: string
   ): AIMilestoneAdvisory {
-    const parsed = parseDraft(response, 'milestone advisory') as {
+    const parsed = parseDraft(response, 'milestoneAdvisory') as {
       health?: unknown
       headline?: unknown
       summary?: unknown
@@ -1099,7 +1109,7 @@ export class AIPlanningService {
       warnings?: unknown
     }
     if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
-      throw unusableAnswer('The milestone advisory was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.milestoneAdvisoryWasMissing'))
     }
     const health =
       parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
@@ -1143,14 +1153,14 @@ export class AIPlanningService {
     response: string,
     evidenceSummary: AINextTasksEvidenceSummary
   ): AINextTasksDraft {
-    const parsed = parseDraft(response, 'next-task draft') as {
+    const parsed = parseDraft(response, 'nextTaskDraft') as {
       summary?: unknown
       assumptions?: unknown
       warnings?: unknown
       suggestions?: unknown
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
-      throw unusableAnswer('The next-task draft was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.nextTaskDraftWas'))
     }
     const suggestions: AIPlanningSuggestion[] = parsed.suggestions
       .slice(0, 6)
@@ -1181,7 +1191,7 @@ export class AIPlanningService {
           item.evidence.length > 0
       )
     if (suggestions.length !== 5 || parsed.suggestions.length !== 5) {
-      throw unusableAnswer('The draft did not have exactly five complete tasks.')
+      throw unusableAnswer(t('errors:aiPlanningService.draftDidNotHave'))
     }
     return {
       schemaVersion: 1,
@@ -1206,14 +1216,14 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIDecisionDraft {
-    const parsed = parseDraft(response, 'decision draft')
+    const parsed = parseDraft(response, 'decisionDraft')
     if (typeof parsed.title !== 'string' || typeof parsed.decision !== 'string') {
-      throw unusableAnswer('The decision draft was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.decisionDraftWasMissing'))
     }
     const title = parsed.title.trim().slice(0, 200)
     const decision = parsed.decision.trim().slice(0, 8000)
     if (!title || !decision) {
-      throw unusableAnswer('The decision draft was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.decisionDraftWasMissing'))
     }
     const context = typeof parsed.context === 'string' ? parsed.context.trim().slice(0, 8000) : ''
     const alternativesConsidered =
@@ -1271,7 +1281,7 @@ export class AIPlanningService {
     model: string,
     response: string
   ): AIMasterPlanDraft {
-    const parsed = parseDraft(response, 'master plan') as {
+    const parsed = parseDraft(response, 'masterPlan') as {
       summary?: unknown
       auditFindings?: unknown
       nonNegotiableRules?: unknown
@@ -1280,7 +1290,7 @@ export class AIPlanningService {
       warnings?: unknown
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.phases)) {
-      throw unusableAnswer('The master plan was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.masterPlanWasMissing'))
     }
     const letters = 'ABCDEFGH'
     const phases = parsed.phases
@@ -1298,7 +1308,7 @@ export class AIPlanningService {
         ]
       })
       .filter((phase) => phase.name && phase.objective)
-    if (phases.length === 0) throw unusableAnswer('The master plan had no usable phases.')
+    if (phases.length === 0) throw unusableAnswer(t('errors:aiPlanningService.masterPlanHadNo'))
     return {
       schemaVersion: 1,
       promptVersion: PROMPT_VERSIONS.masterPlan,
@@ -1330,9 +1340,9 @@ export class AIPlanningService {
     // One response per approved phase; they are merged back into a single draft,
     // sharing the 60-node ceiling so a many-phase plan stays the same size overall.
     const parsedPhases = responses.flatMap((response) => {
-      const parsed = parseDraft(response, 'task split') as { phases?: unknown }
+      const parsed = parseDraft(response, 'taskSplit') as { phases?: unknown }
       if (!Array.isArray(parsed.phases)) {
-        throw unusableAnswer('The task split was missing required fields.')
+        throw unusableAnswer(t('errors:aiPlanningService.taskSplitWasMissing'))
       }
       return parsed.phases
     })
@@ -1402,7 +1412,7 @@ export class AIPlanningService {
         return [{ code: approved.code, name: approved.name, tasks }]
       })
       .filter((phase) => phase.tasks.length > 0)
-    if (phases.length === 0) throw unusableAnswer('The task split had no usable tasks.')
+    if (phases.length === 0) throw unusableAnswer(t('errors:aiPlanningService.taskSplitHadNo'))
     return {
       schemaVersion: 1,
       promptVersion: PROMPT_VERSIONS.taskSplit,
@@ -1425,9 +1435,9 @@ export class AIPlanningService {
     response: string,
     expectedWorkItemIds: string[]
   ): TaskStatusReviewDraft {
-    const parsed = parseDraft(response, 'task status review') as { items?: unknown }
+    const parsed = parseDraft(response, 'taskStatusReview') as { items?: unknown }
     if (!Array.isArray(parsed.items)) {
-      throw unusableAnswer('The task status review was missing required fields.')
+      throw unusableAnswer(t('errors:aiPlanningService.taskStatusReviewWas'))
     }
     const expected = new Set(expectedWorkItemIds)
     const verificationStatuses: PlanningVerificationStatus[] = [

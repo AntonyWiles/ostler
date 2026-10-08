@@ -10,6 +10,7 @@ import {
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from '../services/harness-service'
 import { handleIpc } from './handle-ipc'
+import { t } from '@shared/i18n'
 
 /**
  * Copies a prompt that carries secrets and returns it with them masked: the
@@ -40,7 +41,8 @@ export function registerAgentPromptHandlers({
   getProject
 }: AgentPromptHandlerDependencies): void {
   const automationToken = (project: WatchedProject): string => {
-    if (!project.automationToken) throw new Error('Generate an automation token first')
+    if (!project.automationToken)
+      throw new Error(t('errors:agentPromptHandlers.generateAutomationTokenFirst'))
     return project.automationToken
   }
 
@@ -50,11 +52,11 @@ export function registerAgentPromptHandlers({
       const project = getProject(projectId)
       const state = harnessService.getState(project)
       const session = state.activeSessions.find((item) => item.id === sessionId)
-      if (!session) throw new Error('That agent is no longer running.')
+      if (!session) throw new Error(t('errors:agentPromptHandlers.agentNoLongerRunning'))
       const task =
         state.taskQueue.find((item) => item.id === session.taskId) ??
         state.taskQueue.find((item) => item.claimedBy === session.id)
-      if (!task) throw new Error('The task for this agent could not be found.')
+      if (!task) throw new Error(t('errors:agentPromptHandlers.taskAgentCouldNot'))
       const prompt = buildHarnessSessionPrompt(
         configStore.get().harness.port,
         project.id,

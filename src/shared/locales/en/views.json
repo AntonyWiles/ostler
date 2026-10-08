@@ -374,5 +374,122 @@
   },
   "useOpenSampleProject": {
     "couldntOpenSampleProject": "Couldn't open the sample project"
+  },
+  "report": {
+    "bucket": {
+      "underDay": "Under a day",
+      "over": "Over {{days}} days",
+      "range": "{{from}}–{{to}} days"
+    },
+    "underADay": "under a day",
+    "amount": {
+      "task_one": "{{value}} task",
+      "task_other": "{{value}} tasks",
+      "hour_one": "{{value}} hour",
+      "hour_other": "{{value}} hours",
+      "point_one": "{{value}} point",
+      "point_other": "{{value}} points"
+    },
+    "lastDays": "Last {{days}} days",
+    "milestoneLabel": "Milestone: {{name}}",
+    "milestoneNotInProject": "That milestone is not in this project",
+    "flow": {
+      "noTasks": "There are no tasks yet, so there is no flow to show.",
+      "startsToday_one": "History starts today: {{count}} task done and {{inProgress}} in progress.",
+      "startsToday_other": "History starts today: {{count}} tasks done and {{inProgress}} in progress.",
+      "held_days_one": "Work in progress held at {{count}} task in the last {{days}} days, while done rose by {{doneRise}}.",
+      "held_days_other": "Work in progress held at {{count}} tasks in the last {{days}} days, while done rose by {{doneRise}}.",
+      "went_days_one": "Work in progress went from {{then}} to {{count}} task in the last {{days}} days, while done rose by {{doneRise}}.",
+      "went_days_other": "Work in progress went from {{then}} to {{count}} tasks in the last {{days}} days, while done rose by {{doneRise}}.",
+      "held_milestone_one": "Work in progress held at {{count}} task since the milestone started, while done rose by {{doneRise}}.",
+      "held_milestone_other": "Work in progress held at {{count}} tasks since the milestone started, while done rose by {{doneRise}}.",
+      "went_milestone_one": "Work in progress went from {{then}} to {{count}} task since the milestone started, while done rose by {{doneRise}}.",
+      "went_milestone_other": "Work in progress went from {{then}} to {{count}} tasks since the milestone started, while done rose by {{doneRise}}.",
+      "held_firstTask_one": "Work in progress held at {{count}} task since the first task on {{date}}, while done rose by {{doneRise}}.",
+      "held_firstTask_other": "Work in progress held at {{count}} tasks since the first task on {{date}}, while done rose by {{doneRise}}.",
+      "went_firstTask_one": "Work in progress went from {{then}} to {{count}} task since the first task on {{date}}, while done rose by {{doneRise}}.",
+      "went_firstTask_other": "Work in progress went from {{then}} to {{count}} tasks since the first task on {{date}}, while done rose by {{doneRise}}."
+    },
+    "burnUp": {
+      "shownInTasks_one": "Shown in tasks because {{count}} task has no estimate.",
+      "shownInTasks_other": "Shown in tasks because {{count}} tasks have no estimate.",
+      "noTasks": "This milestone has no tasks yet.",
+      "noUnits": {
+        "task": "This milestone has no tasks yet.",
+        "hour": "This milestone has no hours yet.",
+        "point": "This milestone has no points yet."
+      },
+      "allDone": "All {{scope}} are done.",
+      "allDone_comment": "{{scope}} is an amount with its unit: “12 tasks”, “3.5 hours”.",
+      "slower_days": "Done is rising slower than scope: {{added}} added in the last {{days}} days, {{finished}} finished.",
+      "keepingUp_days": "Done is keeping up with scope: {{finished}} finished and {{addedNumber}} added in the last {{days}} days, {{remainingNumber}} left.",
+      "nothingFinished_days": "Nothing was finished in the last {{days}} days: {{remaining}} left.",
+      "slower_milestone": "Done is rising slower than scope: {{added}} added since the milestone started, {{finished}} finished.",
+      "keepingUp_milestone": "Done is keeping up with scope: {{finished}} finished and {{addedNumber}} added since the milestone started, {{remainingNumber}} left.",
+      "nothingFinished_milestone": "Nothing was finished since the milestone started: {{remaining}} left."
+    },
+    "throughput": {
+      "none": "Nothing has been finished yet, so there is no throughput to show.",
+      "nothing_days": "Nothing was finished in the last {{days}} days.",
+      "finished_days_one": "{{count}} task finished in the last {{days}} days, about {{perWeek}} a week.",
+      "finished_days_other": "{{count}} tasks finished in the last {{days}} days, about {{perWeek}} a week.",
+      "nothing_milestone": "Nothing was finished since the milestone started.",
+      "finished_milestone_one": "{{count}} task finished since the milestone started, about {{perWeek}} a week.",
+      "finished_milestone_other": "{{count}} tasks finished since the milestone started, about {{perWeek}} a week."
+    },
+    "cycle": {
+      "skipped_one": "{{count}} task went to done without being started and is left out.",
+      "skipped_other": "{{count}} tasks went to done without being started and are left out.",
+      "noneFinished_days": "No task was finished in the last {{days}} days, so there is no cycle time to show.",
+      "noneStarted_days_one": "{{count}} task was finished in the last {{days}} days without ever being started, so there is no cycle time to show.",
+      "noneStarted_days_other": "{{count}} tasks were finished in the last {{days}} days without ever being started, so there is no cycle time to show.",
+      "one_days": "One task was finished in the last {{days}} days, {{duration}} from start to done.",
+      "half_days": "Half of the {{count}} tasks finished in the last {{days}} days took {{median}} or less from start to done; 85% took {{p85}} or less.",
+      "noneFinished_milestone": "No task was finished since the milestone started, so there is no cycle time to show.",
+      "noneStarted_milestone_one": "{{count}} task was finished since the milestone started without ever being started, so there is no cycle time to show.",
+      "noneStarted_milestone_other": "{{count}} tasks were finished since the milestone started without ever being started, so there is no cycle time to show.",
+      "one_milestone": "One task was finished since the milestone started, {{duration}} from start to done.",
+      "half_milestone": "Half of the {{count}} tasks finished since the milestone started took {{median}} or less from start to done; 85% took {{p85}} or less."
+    },
+    "workload": {
+      "unassigned": "Unassigned",
+      "unknownPerson": "Unknown person",
+      "noOpenWork": "There is no open work to share out.",
+      "oneUnassigned": "The one open task is unassigned.",
+      "allUnassigned_one": "All {{count}} open tasks are unassigned.",
+      "allUnassigned_other": "All {{count}} open tasks are unassigned.",
+      "nobodyAssigned_one": "{{count}} open task has nobody assigned.",
+      "nobodyAssigned_other": "{{count}} open tasks have nobody assigned.",
+      "mostWork_one": "{{name}} has the most open work: {{count}} task.",
+      "mostWork_other": "{{name}} has the most open work: {{count}} tasks.",
+      "mostWorkOverdue_one": "{{name}} has the most open work: {{count}} task, {{overdue}} overdue.",
+      "mostWorkOverdue_other": "{{name}} has the most open work: {{count}} tasks, {{overdue}} overdue."
+    },
+    "forecast": {
+      "shortHistory": "The project has less than two weeks of history, which is not enough to forecast.",
+      "nothingFinished": "Nothing was finished in the last 4 weeks, which is not enough history to forecast.",
+      "atLeast_one": "at least {{count}} day",
+      "atLeast_other": "at least {{count}} days",
+      "about_one": "about {{count}} day",
+      "about_other": "about {{count}} days",
+      "range": "{{from}} to {{to}} days"
+    },
+    "risk": {
+      "datePassed_one": "Its date passed {{count}} day ago with {{left}} open.",
+      "datePassed_other": "Its date passed {{count}} days ago with {{left}} open.",
+      "behindPace": "{{left}} left and {{toGo}} to go; at the recent pace of about {{rate}} a week it needs about {{needs}} ({{range}} across the last 4 weeks).",
+      "overdueTasks_one": "{{count}} overdue task",
+      "overdueTasks_other": "{{count}} overdue tasks",
+      "blockedTasks_one": "{{count}} task blocked for more than 3 days",
+      "blockedTasks_other": "{{count}} tasks blocked for more than 3 days",
+      "conflicts_one": "{{count}} dependency conflict",
+      "conflicts_other": "{{count}} dependency conflicts",
+      "lateMilestones_one": "{{count}} milestone likely to be late",
+      "lateMilestones_other": "{{count}} milestones likely to be late",
+      "nothing": "Nothing is at risk: no overdue, long-blocked or conflicting tasks, and no dated milestone is behind pace.",
+      "atRisk": "At risk: {{list}}.",
+      "unforecast_one": "{{count}} milestone cannot be forecast yet: not enough history.",
+      "unforecast_other": "{{count}} milestones cannot be forecast yet: not enough history."
+    }
   }
 }

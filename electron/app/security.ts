@@ -1,4 +1,5 @@
 import { session, shell } from 'electron'
+import { t } from '@shared/i18n'
 
 /**
  * Web content gets no permissions at all: no camera, microphone, location,
@@ -26,6 +27,6 @@ export function isAllowedExternalUrl(url: string): boolean {
 
 /** The one way Nexus opens a link in the user's browser. */
 export async function openExternalUrl(url: string): Promise<void> {
-  if (!isAllowedExternalUrl(url)) throw new Error('Only http and https links can be opened')
+  if (!isAllowedExternalUrl(url)) throw new Error(t('errors:security.onlyHttpHttpsLinks'))
   await shell.openExternal(url)
 }

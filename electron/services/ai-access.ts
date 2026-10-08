@@ -18,6 +18,7 @@ import {
 } from './ai-provider'
 import { toFriendlyAiError, type AiErrorContext } from './ai-errors'
 import { getRuntimeApiKey } from './runtime-credentials'
+import { t } from '@shared/i18n'
 
 /**
  * The one gate every Nexus AI request passes through (P7.1). Chat, every
@@ -33,7 +34,10 @@ import { getRuntimeApiKey } from './runtime-credentials'
  * Built-in coding agents are not Nexus AI and do not come through here.
  */
 
-export const AI_NOT_SET_UP = `${BRAND.aiName} isn't set up. Set it up in Settings › AI.`
+/** What Nexus AI says before it is set up, in the interface language. */
+export function aiNotSetUp(): string {
+  return t('errors:aiNotSetUp')
+}
 
 export interface AiConnection {
   provider: AIProviderInterface
@@ -67,7 +71,7 @@ export function requireAi(
   const apiKey = getRuntimeApiKey(config)
   const { provider, baseUrl, model } = config.ai
   if (!isAiConfigured({ provider, baseUrl, model, hasApiKey: apiKey.length > 0 })) {
-    throw new Error(AI_NOT_SET_UP)
+    throw new Error(aiNotSetUp())
   }
   return {
     provider: friendlyProvider(
@@ -151,7 +155,7 @@ export function normalizeConnectionDraft(value: unknown): AIConnectionDraft | un
   }
   const baseUrl = text('baseUrl', 2000)
   if (baseUrl && !/^https?:\/\//i.test(baseUrl.trim())) {
-    throw new Error('The address must start with http:// or https://')
+    throw new Error(t('errors:aiAccess.addressMustStartHttp'))
   }
   return {
     presetId,
@@ -181,7 +185,7 @@ export async function testAiConnection(
   draft?: AIConnectionDraft
 ): Promise<AIConnectionTest> {
   const connection = settingsConnection(config, draft)
-  if (!connection.model) throw new Error('Choose a model first.')
+  if (!connection.model) throw new Error(t('errors:aiAccess.chooseModelFirst'))
   const provider = friendlyProvider(
     createProvider(connection.provider, connection.baseUrl, connection.apiKey, connection.model),
     connection

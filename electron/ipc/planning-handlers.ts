@@ -41,6 +41,7 @@ import {
   containsNexusSelfManagement
 } from '../services/ai-project-boundary'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
+import { t } from '@shared/i18n'
 export interface PlanningHandlerDependencies {
   configStore: ConfigStore
   database: EventDatabase
@@ -161,7 +162,7 @@ export function registerPlanningHandlers({
       .get()
       .projects.flatMap((project) => planningService.listMilestones(project.id))
       .find((candidate) => candidate.id === milestoneId)
-    if (!milestone) throw new Error('Milestone was not found')
+    if (!milestone) throw new Error(t('errors:planningHandlers.milestoneWasNotFound'))
     const items = planningService
       .listWorkItems(milestone.projectId)
       .filter((item) => item.milestoneId === milestoneId)
@@ -387,7 +388,8 @@ export function registerPlanningHandlers({
         skipped.push({
           workItemId: item.id,
           title: item.title,
-          reason: error instanceof Error ? error.message : 'Could not be queued'
+          reason:
+            error instanceof Error ? error.message : t('errors:planningHandlers.couldNotQueued')
         })
       }
     }
@@ -400,7 +402,7 @@ export function registerPlanningHandlers({
         skipped.push({
           workItemId,
           title: item.title,
-          reason: 'Only Ready work can be queued for an agent'
+          reason: t('errors:planningHandlers.onlyReadyWorkCan')
         })
       } catch {
         // A work item that vanished between selection and queueing is not
@@ -424,14 +426,14 @@ export function registerPlanningHandlers({
         })
       }
       if (!item.linkedHarnessTaskId)
-        throw new Error('Queue this task for an agent before copying its handoff.')
+        throw new Error(t('errors:planningHandlers.queueTaskAgentBefore'))
       const task = harnessService
         .getState(project)
         .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
       if (!task || task.status === 'cancelled')
-        throw new Error('The agent run for this task is no longer available.')
+        throw new Error(t('errors:planningHandlers.agentRunTaskNo'))
       if (task.status !== 'pending' || task.reservedBy || task.claimedBy)
-        throw new Error('The linked task has already been assigned to an agent')
+        throw new Error(t('errors:planningHandlers.linkedTaskHasAlready'))
       return copyPromptWithSecrets(
         formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port),
         [project.harnessToken]
@@ -483,7 +485,7 @@ export function registerPlanningHandlers({
       const goal = planningService.getGoal(goalId)
       if (goal.projectId !== projectId) throw new Error('Planning goal belongs to another project')
       if (!Array.isArray(suggestions) || suggestions.length === 0) {
-        throw new Error('Select at least one AI suggestion')
+        throw new Error(t('errors:planningHandlers.selectLeastOneAi'))
       }
       assertDestinationProjectOutput(suggestions)
       const draft = aiPlanningService.getDraft(projectId, goalId)
@@ -538,7 +540,7 @@ export function registerPlanningHandlers({
       const milestone = planningService
         .listMilestones(projectId)
         .find((candidate) => candidate.id === milestoneId)
-      if (!milestone) throw new Error('Milestone was not found')
+      if (!milestone) throw new Error(t('errors:planningHandlers.milestoneWasNotFound'))
       const linkedItems = planningService
         .listWorkItems(projectId)
         .filter((item) => item.milestoneId === milestoneId)
@@ -718,7 +720,7 @@ export function registerPlanningHandlers({
     async (_event, projectId: string, draftId: string, suggestions: AINextTaskApproval[]) => {
       getProject(projectId)
       if (!Array.isArray(suggestions) || suggestions.length === 0) {
-        throw new Error('Select at least one AI next-task suggestion')
+        throw new Error(t('errors:planningHandlers.selectLeastOneAi2'))
       }
       assertDestinationProjectOutput(suggestions)
       const draft = aiPlanningService.getNextTasksDraft(projectId, draftId)
@@ -733,7 +735,7 @@ export function registerPlanningHandlers({
         throw new Error('Invalid AI next-task suggestion selection')
       }
       if (suggestions.some(({ status }) => status !== 'backlog' && status !== 'ready')) {
-        throw new Error('AI next tasks must be approved to Backlog or Ready')
+        throw new Error(t('errors:planningHandlers.aiNextTasksMust'))
       }
       const approvalLabel = `ai-next:${draft.draftId}`
       const existingApproval = planningService
@@ -861,7 +863,8 @@ export function registerPlanningHandlers({
             ? planningService.listMilestones(projectId).find((item) => item.id === recordId)
                 ?.projectId
             : planningService.getWorkItem(recordId).projectId
-      if (recordProjectId !== projectId) throw new Error('Created planning record was not found')
+      if (recordProjectId !== projectId)
+        throw new Error(t('errors:planningHandlers.createdPlanningRecordWas'))
       return aiPlanningService.recordProjectBriefActionCreation(projectId, actionId, type, recordId)
     }
   )
@@ -871,21 +874,21 @@ export function registerPlanningHandlers({
       const project = getProject(projectId)
       const brief = aiPlanningService.getProjectBrief(projectId)
       const action = brief?.nextActions.find((candidate) => candidate.id === actionId)
-      if (!action?.creation) throw new Error('This recommendation has not been created')
+      if (!action?.creation) throw new Error(t('errors:planningHandlers.recommendationHasNotBeen'))
       const { type, recordId } = action.creation
       if (type === 'goal') {
         if (planningService.getGoal(recordId).projectId !== projectId)
-          throw new Error('Created goal was not found')
+          throw new Error(t('errors:planningHandlers.createdGoalWasNot'))
         planningService.deleteGoal(recordId)
       } else if (type === 'milestone') {
         const milestone = planningService
           .listMilestones(projectId)
           .find((candidate) => candidate.id === recordId)
-        if (!milestone) throw new Error('Created milestone was not found')
+        if (!milestone) throw new Error(t('errors:planningHandlers.createdMilestoneWasNot'))
         planningService.deleteMilestone(recordId)
       } else {
         if (planningService.getWorkItem(recordId).projectId !== projectId)
-          throw new Error('Created task was not found')
+          throw new Error(t('errors:planningHandlers.createdTaskWasNot'))
         // Undoing a creation, so any agent work it already spawned is cancelled
         // rather than left blocking the delete.
         const { clearedHandoff } = deleteWorkItem(

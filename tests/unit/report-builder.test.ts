@@ -7,6 +7,7 @@ import {
   type ReportInput
 } from '../../electron/services/report-builder'
 import { metricsForItem, percentile } from '../../electron/services/planning-metrics'
+import { formatIsoDate } from '../../src/shared/dates'
 import type {
   PlanningMilestone,
   PlanningStatusTransition,
@@ -162,7 +163,9 @@ describe('project reports', () => {
       '2026-10-07',
       '2026-10-08'
     ])
-    expect(result.cumulativeFlow.summary).toMatch(/since the first task on 2026-10-05/)
+    expect(result.cumulativeFlow.summary).toContain(
+      `since the first task on ${formatIsoDate('2026-10-05')}`
+    )
   })
 
   it('draws scope added mid-range rising in the burn-up, and says done is slower', () => {

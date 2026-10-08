@@ -8,6 +8,7 @@ import type {
   UpdateSavedViewInput
 } from '@shared/nexus-api'
 import { parseSavedViewConfig, parseSavedViewName, parseSavedViewType } from '@shared/saved-views'
+import { t } from '@shared/i18n'
 
 interface SavedViewRow {
   id: string
@@ -114,7 +115,7 @@ export class SavedViewsService {
     if (!updates || typeof updates !== 'object')
       throw new Error('Send { name?, config?, position? }')
     if (current.isDefault && updates.name !== undefined)
-      throw new Error('The default view keeps its name')
+      throw new Error(t('errors:savedViewsService.defaultViewKeepsName'))
     let position = current.position
     if (updates.position !== undefined) {
       if (!Number.isInteger(updates.position) || updates.position < 0)
@@ -148,7 +149,7 @@ export class SavedViewsService {
   /** Puts a deleted view back as it was, with its id. */
   restore(view: SavedView): SavedView {
     if (!view || typeof view !== 'object' || typeof view.id !== 'string')
-      throw new Error('Nothing to restore')
+      throw new Error(t('errors:savedViewsService.nothingRestore'))
     if (typeof view.projectId !== 'string') throw new Error('Nothing to restore')
     this.requireProject(view.projectId)
     const exists = this.db.prepare('SELECT 1 FROM saved_views WHERE id = ?').get(view.id)

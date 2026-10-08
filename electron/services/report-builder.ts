@@ -19,8 +19,9 @@ import type {
   WorkloadRow
 } from '@shared/nexus-api'
 import { TASK_STATUSES } from '@shared/task-labels'
-import { plural } from '@shared/plural'
-import { isoDaysBetween, parseIsoDate, shiftIsoDate, toIsoDate } from '@shared/dates'
+import { formatList, formatNumber } from '@shared/format'
+import { t } from '@shared/i18n'
+import { formatIsoDate, isoDaysBetween, parseIsoDate, shiftIsoDate, toIsoDate } from '@shared/dates'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { throughputWeekStart } from '@shared/planning/stats'
 import { lastEntryInto, metricsForItem, percentile } from './planning-metrics'
@@ -45,14 +46,21 @@ const FORECAST_MIN_HISTORY_MS = 14 * DAY
 /** A milestone's life is drawn over at most this many days. */
 const MAX_RANGE_DAYS = 730
 
-const CYCLE_BUCKETS: ReadonlyArray<Pick<CycleTimeBucket, 'label' | 'minDays' | 'maxDays'>> = [
-  { label: 'Under a day', minDays: 0, maxDays: 0 },
-  { label: '1–2 days', minDays: 1, maxDays: 2 },
-  { label: '3–5 days', minDays: 3, maxDays: 5 },
-  { label: '6–10 days', minDays: 6, maxDays: 10 },
-  { label: '11–20 days', minDays: 11, maxDays: 20 },
-  { label: 'Over 20 days', minDays: 21, maxDays: null }
+const CYCLE_BUCKETS: ReadonlyArray<Pick<CycleTimeBucket, 'minDays' | 'maxDays'>> = [
+  { minDays: 0, maxDays: 0 },
+  { minDays: 1, maxDays: 2 },
+  { minDays: 3, maxDays: 5 },
+  { minDays: 6, maxDays: 10 },
+  { minDays: 11, maxDays: 20 },
+  { minDays: 21, maxDays: null }
 ]
+
+/** A cycle-time bucket's label: "Under a day", "3–5 days", "Over 20 days". */
+function bucketLabel(bucket: Pick<CycleTimeBucket, 'minDays' | 'maxDays'>): string {
+  if (bucket.maxDays === 0) return t('views:report.bucket.underDay')
+  if (bucket.maxDays === null) return t('views:report.bucket.over', { days: bucket.minDays - 1 })
+  return t('views:report.bucket.range', { from: bucket.minDays, to: bucket.maxDays })
+}
 
 export interface ReportInput {
   projectId: string
@@ -79,7 +87,12 @@ const daysBetween = isoDaysBetween
 /** A duration in plain words: "under a day", "1 day", "4 days". */
 function durationWords(ms: number): string {
   const days = Math.round(ms / DAY)
-  return days < 1 ? 'under a day' : plural(days, 'day')
+  return days < 1 ? t('views:report.underADay') : t('common:count.day', { count: days })
+}
+
+/** An amount of a burn-up's unit: "12 tasks", "3.5 hours", "1 point". */
+function amount(value: number, word: BurnUpWord): string {
+  return t(`views:report.amount.${word}`, { count: value, value: formatNumber(value) })
 }
 
 const roundOne = (value: number) => Math.round(value * 10) / 10
@@ -97,10 +110,18 @@ interface Window {
   from: string
   to: string
   label: string
-  /** For sentences: "in the last 30 days". */
-  phrase: string
+  /**
+   * Which sentences describe this window: 'days' ("in the last 30 days", with
+   * `days`) or 'milestone' ("since the milestone started"), as the i18next
+   * context of each summary key.
+   */
+  context: 'days' | 'milestone'
+  days: number
   milestone: PlanningMilestone | null
 }
+
+/** The burn-up's unit, singular. */
+type BurnUpWord = 'task' | 'hour' | 'point'
 
 function resolveWindow(input: ReportInput, today: string): Window {
   if (input.range === '30d' || input.range === '90d') {
@@ -108,14 +129,15 @@ function resolveWindow(input: ReportInput, today: string): Window {
     return {
       from: addLocalDays(today, -(days - 1)),
       to: today,
-      label: `Last ${days} days`,
-      phrase: `in the last ${days} days`,
+      label: t('views:report.lastDays', { days }),
+      context: 'days',
+      days,
       milestone: null
     }
   }
   const milestoneId = input.range.slice('milestone:'.length)
   const milestone = input.milestones.find((candidate) => candidate.id === milestoneId)
-  if (!milestone) throw new Error('That milestone is not in this project')
+  if (!milestone) throw new Error(t('views:report.milestoneNotInProject'))
   const starts = [
     milestone.createdAt,
     ...input.items.filter((item) => item.milestoneId === milestoneId).map((item) => item.createdAt)
@@ -126,8 +148,9 @@ function resolveWindow(input: ReportInput, today: string): Window {
   return {
     from,
     to: today,
-    label: `Milestone: ${milestone.name}`,
-    phrase: 'since the milestone started',
+    label: t('views:report.milestoneLabel', { name: milestone.name }),
+    context: 'milestone',
+    days: 0,
     milestone
   }
 }
@@ -286,7 +309,7 @@ function buildCumulativeFlow(
   firstCreated: number | null
 ): ProjectReport['cumulativeFlow'] {
   if (items.length === 0 || firstCreated === null)
-    return { points: [], summary: 'There are no tasks yet, so there is no flow to show.' }
+    return { points: [], summary: t('views:report.flow.noTasks') }
   const points: CumulativeFlowPoint[] = dates.map((date, day) => {
     const counts = Object.fromEntries(TASK_STATUSES.map((status) => [status, 0])) as Record<
       PlanningWorkItemStatus,
@@ -305,16 +328,24 @@ function buildCumulativeFlow(
   const lateStart = first.date > window.from
   let summary: string
   if (points.length < 2) {
-    summary = `History starts today: ${plural(last.counts.done, 'task')} done and ${inProgress(last)} in progress.`
+    summary = t('views:report.flow.startsToday', {
+      count: last.counts.done,
+      inProgress: inProgress(last)
+    })
   } else {
     const doneRise = last.counts.done - first.counts.done
     const wipNow = inProgress(last)
     const wipThen = inProgress(first)
-    const wip =
-      wipNow === wipThen
-        ? `Work in progress held at ${plural(wipNow, 'task')}`
-        : `Work in progress went from ${wipThen} to ${plural(wipNow, 'task')}`
-    summary = `${wip} ${lateStart ? `since the first task on ${first.date}` : window.phrase}, while done rose by ${doneRise}.`
+    const values = {
+      count: wipNow,
+      then: wipThen,
+      days: window.days,
+      date: formatIsoDate(first.date),
+      doneRise,
+      context: lateStart ? 'firstTask' : window.context
+    }
+    summary =
+      wipNow === wipThen ? t('views:report.flow.held', values) : t('views:report.flow.went', values)
   }
   return { points, summary }
 }
@@ -364,7 +395,7 @@ function buildBurnUps(
         doneEstimate: estimated ? doneEstimate : null
       })
     })
-    const unitWord = unit === 'hours' ? 'hour' : 'point'
+    const unitWord: BurnUpWord = unit === 'hours' ? 'hour' : 'point'
     result.push({
       milestoneId: milestone.id,
       name: milestone.name,
@@ -375,7 +406,7 @@ function buildBurnUps(
       summary:
         burnUpSentence(points, window, (point) => [point.scopeCount, point.doneCount], 'task') +
         (missingEstimates > 0
-          ? ` Shown in tasks because ${plural(missingEstimates, 'task has', 'tasks have')} no estimate.`
+          ? ` ${t('views:report.burnUp.shownInTasks', { count: missingEstimates })}`
           : ''),
       estimateSummary: estimated
         ? burnUpSentence(
@@ -397,21 +428,29 @@ function burnUpSentence(
   points: BurnUpPoint[],
   window: Window,
   read: (point: BurnUpPoint) => [scope: number, done: number],
-  word: string
+  word: BurnUpWord
 ): string {
-  if (points.length === 0) return 'This milestone has no tasks yet.'
+  if (points.length === 0) return t('views:report.burnUp.noTasks')
   const [firstScope, firstDone] = read(points[0])
   const [scope, done] = read(points[points.length - 1])
   const remaining = roundOne(scope - done)
   const added = roundOne(scope - firstScope)
   const finished = roundOne(done - firstDone)
-  if (scope === 0) return `This milestone has no ${word}s yet.`
-  if (remaining === 0) return `All ${plural(scope, word)} are done.`
-  if (added > finished)
-    return `Done is rising slower than scope: ${plural(added, word)} added ${window.phrase}, ${finished} finished.`
-  if (finished > 0)
-    return `Done is keeping up with scope: ${finished} finished and ${added} added ${window.phrase}, ${remaining} left.`
-  return `Nothing was finished ${window.phrase}: ${plural(remaining, word)} left.`
+  const values = {
+    context: window.context,
+    days: window.days,
+    scope: amount(scope, word),
+    added: amount(added, word),
+    addedNumber: formatNumber(added),
+    finished: formatNumber(finished),
+    remaining: amount(remaining, word),
+    remainingNumber: formatNumber(remaining)
+  }
+  if (scope === 0) return t(`views:report.burnUp.noUnits.${word}`)
+  if (remaining === 0) return t('views:report.burnUp.allDone', values)
+  if (added > finished) return t('views:report.burnUp.slower', values)
+  if (finished > 0) return t('views:report.burnUp.keepingUp', values)
+  return t('views:report.burnUp.nothingFinished', values)
 }
 
 function buildThroughput(
@@ -428,7 +467,7 @@ function buildThroughput(
   if (completions.length === 0 || firstCreated === null)
     return {
       weeks: [],
-      summary: 'Nothing has been finished yet, so there is no throughput to show.'
+      summary: t('views:report.throughput.none')
     }
   // Weeks as the project metrics count them (Sunday, UTC), from the first
   // week anything existed in range. Weeks before that are not zeros.
@@ -451,8 +490,13 @@ function buildThroughput(
   const total = weeks.reduce((sum, week) => sum + week.count, 0)
   const summary =
     total === 0
-      ? `Nothing was finished ${window.phrase}.`
-      : `${plural(total, 'task')} finished ${window.phrase}, about ${roundOne(total / weeks.length)} a week.`
+      ? t('views:report.throughput.nothing', { context: window.context, days: window.days })
+      : t('views:report.throughput.finished', {
+          context: window.context,
+          days: window.days,
+          count: total,
+          perWeek: formatNumber(roundOne(total / weeks.length))
+        })
   return { weeks, summary }
 }
 
@@ -464,7 +508,11 @@ function buildCycleTime(
   const cycles = finished
     .map((item) => metrics.get(item.id)?.cycleTimeMs ?? null)
     .filter((value): value is number => value !== null)
-  const buckets: CycleTimeBucket[] = CYCLE_BUCKETS.map((bucket) => ({ ...bucket, count: 0 }))
+  const buckets: CycleTimeBucket[] = CYCLE_BUCKETS.map((bucket) => ({
+    ...bucket,
+    label: bucketLabel(bucket),
+    count: 0
+  }))
   for (const ms of cycles) {
     const days = Math.floor(ms / DAY)
     const bucket = buckets.find(
@@ -480,22 +528,33 @@ function buildCycleTime(
       sampleSize: 0,
       summary:
         finished.length === 0
-          ? `No task was finished ${window.phrase}, so there is no cycle time to show.`
-          : `${plural(finished.length, 'task was', 'tasks were')} finished ${window.phrase} without ever being started, so there is no cycle time to show.`
+          ? t('views:report.cycle.noneFinished', { context: window.context, days: window.days })
+          : t('views:report.cycle.noneStarted', {
+              context: window.context,
+              days: window.days,
+              count: finished.length
+            })
     }
   const median = percentile(cycles, 0.5)!
   const p85 = percentile(cycles, 0.85)!
-  const skipped =
-    unstarted > 0
-      ? ` ${plural(unstarted, 'task')} went to done without being started and are left out.`
-      : ''
+  const skipped = unstarted > 0 ? ` ${t('views:report.cycle.skipped', { count: unstarted })}` : ''
   return {
     buckets,
     sampleSize: cycles.length,
     summary:
-      cycles.length === 1
-        ? `One task was finished ${window.phrase}, ${durationWords(median)} from start to done.${skipped}`
-        : `Half of the ${cycles.length} tasks finished ${window.phrase} took ${durationWords(median)} or less from start to done; 85% took ${durationWords(p85)} or less.${skipped}`
+      (cycles.length === 1
+        ? t('views:report.cycle.one', {
+            context: window.context,
+            days: window.days,
+            duration: durationWords(median)
+          })
+        : t('views:report.cycle.half', {
+            context: window.context,
+            days: window.days,
+            count: cycles.length,
+            median: durationWords(median),
+            p85: durationWords(p85)
+          })) + skipped
   }
 }
 
@@ -512,7 +571,10 @@ function buildWorkload(
     if (!row) {
       row = {
         personId: key,
-        name: key === null ? 'Unassigned' : (names.get(key) ?? 'Unknown person'),
+        name:
+          key === null
+            ? t('views:report.workload.unassigned')
+            : (names.get(key) ?? t('views:report.workload.unknownPerson')),
         openCount: 0,
         estimateSum: 0,
         unestimatedCount: 0,
@@ -532,7 +594,7 @@ function buildWorkload(
         ? -1
         : b.openCount - a.openCount || a.name.localeCompare(b.name)
   )
-  if (open.length === 0) return { rows: sorted, summary: 'There is no open work to share out.' }
+  if (open.length === 0) return { rows: sorted, summary: t('views:report.workload.noOpenWork') }
   const unassigned = rows.get(null)?.openCount ?? 0
   const top = sorted.find((row) => row.personId !== null)
   if (!top)
@@ -540,17 +602,18 @@ function buildWorkload(
       rows: sorted,
       summary:
         open.length === 1
-          ? 'The one open task is unassigned.'
-          : `All ${open.length} open tasks are unassigned.`
+          ? t('views:report.workload.oneUnassigned')
+          : t('views:report.workload.allUnassigned', { count: open.length })
     }
-  const overdue = top.overdueCount > 0 ? `, ${top.overdueCount} overdue` : ''
   const nobody =
-    unassigned > 0
-      ? ` ${plural(unassigned, 'open task has', 'open tasks have')} nobody assigned.`
-      : ''
+    unassigned > 0 ? ` ${t('views:report.workload.nobodyAssigned', { count: unassigned })}` : ''
+  const mostValues = { name: top.name, count: top.openCount, overdue: top.overdueCount }
   return {
     rows: sorted,
-    summary: `${top.name} has the most open work: ${plural(top.openCount, 'task')}${overdue}.${nobody}`
+    summary:
+      (top.overdueCount > 0
+        ? t('views:report.workload.mostWorkOverdue', mostValues)
+        : t('views:report.workload.mostWork', mostValues)) + nobody
   }
 }
 
@@ -564,8 +627,7 @@ function recentWeeks(
   now: number
 ): number[] | string {
   const firstCreated = items.length ? Math.min(...items.map((item) => item.createdAt)) : now
-  if (now - firstCreated < FORECAST_MIN_HISTORY_MS)
-    return 'The project has less than two weeks of history, which is not enough to forecast.'
+  if (now - firstCreated < FORECAST_MIN_HISTORY_MS) return t('views:report.forecast.shortHistory')
   const weeks = new Array<number>(FORECAST_WEEKS).fill(0)
   for (const item of items) {
     const at = metrics.get(item.id)?.completedAt ?? null
@@ -573,8 +635,7 @@ function recentWeeks(
     const index = Math.floor((now - at) / (7 * DAY))
     if (index < FORECAST_WEEKS) weeks[index] += 1
   }
-  if (weeks.every((count) => count === 0))
-    return 'Nothing was finished in the last 4 weeks, which is not enough history to forecast.'
+  if (weeks.every((count) => count === 0)) return t('views:report.forecast.nothingFinished')
   return weeks
 }
 
@@ -587,7 +648,7 @@ export function forecastFinish(remaining: number, weeks: number[] | string): Mil
   if (fastest === 0)
     return {
       kind: 'not-enough-history',
-      reason: 'Nothing was finished in the last 4 weeks, which is not enough history to forecast.'
+      reason: t('views:report.forecast.nothingFinished')
     }
   return {
     kind: 'range',
@@ -599,10 +660,10 @@ export function forecastFinish(remaining: number, weeks: number[] | string): Mil
 
 function forecastWords(forecast: Extract<MilestoneForecast, { kind: 'range' }>): string {
   return forecast.maxDays === null
-    ? `at least ${plural(forecast.minDays, 'day')}`
+    ? t('views:report.forecast.atLeast', { count: forecast.minDays })
     : forecast.maxDays === forecast.minDays
-      ? `about ${plural(forecast.minDays, 'day')}`
-      : `${forecast.minDays} to ${forecast.maxDays} days`
+      ? t('views:report.forecast.about', { count: forecast.minDays })
+      : t('views:report.forecast.range', { from: forecast.minDays, to: forecast.maxDays })
 }
 
 function buildAtRisk(
@@ -651,7 +712,7 @@ function buildAtRisk(
     if (remaining === 0) continue
     const daysLeft = daysBetween(today, milestone.targetDate)
     const forecast = forecastFinish(remaining, pace)
-    const left = plural(remaining, 'task')
+    const left = t('common:count.task', { count: remaining })
     if (daysLeft < 0) {
       lateMilestones.push({
         milestoneId: milestone.id,
@@ -660,7 +721,7 @@ function buildAtRisk(
         remaining,
         daysLeft,
         forecast,
-        reason: `Its date passed ${plural(-daysLeft, 'day')} ago with ${left} open.`
+        reason: t('views:report.risk.datePassed', { count: -daysLeft, left })
       })
       continue
     }
@@ -681,22 +742,28 @@ function buildAtRisk(
         remaining,
         daysLeft,
         forecast,
-        reason: `${left} left and ${plural(daysLeft, 'day')} to go; at the recent pace of about ${forecast.weeklyRate} a week it needs about ${plural(expected, 'day')} (${forecastWords(forecast)} across the last 4 weeks).`
+        reason: t('views:report.risk.behindPace', {
+          left,
+          toGo: t('common:count.day', { count: daysLeft }),
+          rate: formatNumber(forecast.weeklyRate),
+          needs: t('common:count.day', { count: expected }),
+          range: forecastWords(forecast)
+        })
       })
   }
 
   const parts = [
-    overdue.length && plural(overdue.length, 'overdue task'),
-    blocked.length && `${plural(blocked.length, 'task')} blocked for more than 3 days`,
-    conflicts.length && plural(conflicts.length, 'dependency conflict'),
-    lateMilestones.length && `${plural(lateMilestones.length, 'milestone')} likely to be late`
+    overdue.length && t('views:report.risk.overdueTasks', { count: overdue.length }),
+    blocked.length && t('views:report.risk.blockedTasks', { count: blocked.length }),
+    conflicts.length && t('views:report.risk.conflicts', { count: conflicts.length }),
+    lateMilestones.length && t('views:report.risk.lateMilestones', { count: lateMilestones.length })
   ].filter((part): part is string => typeof part === 'string')
   const listed =
     parts.length === 0
-      ? 'Nothing is at risk: no overdue, long-blocked or conflicting tasks, and no dated milestone is behind pace.'
-      : `At risk: ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}.`
+      ? t('views:report.risk.nothing')
+      : t('views:report.risk.atRisk', { list: formatList(parts) })
   const unforecast = unforecastMilestones.length
-    ? ` ${plural(unforecastMilestones.length, 'milestone')} cannot be forecast yet: not enough history.`
+    ? ` ${t('views:report.risk.unforecast', { count: unforecastMilestones.length })}`
     : ''
   return {
     overdue,

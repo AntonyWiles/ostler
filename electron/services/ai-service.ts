@@ -30,6 +30,7 @@ import {
 } from './library-ai-parts'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
+import { t } from '@shared/i18n'
 
 /**
  * Built-in AI is intentionally a text-only reporting surface. It must not
@@ -296,7 +297,7 @@ export class AIService {
     projectId: string | null = null
   ): Promise<AIConversation> {
     const id = uuidv4()
-    const finalTitle = title || 'New Conversation'
+    const finalTitle = title || t('errors:aiService.newConversation')
     this.database.createConversation(id, finalTitle, projectId)
     const conv = this.database.getConversation(id)
     if (!conv) {

@@ -22,6 +22,7 @@ import { findLocalAiProvider } from '../services/ai-local-detect'
 import { buildAiPrivacyStatement } from '../services/ai-privacy'
 import { aiPreset } from '@shared/ai-presets'
 import { openExternalUrl } from '../app/security'
+import { t } from '@shared/i18n'
 export interface AiHandlerDependencies {
   dataDir: string
   configStore: ConfigStore
@@ -139,7 +140,7 @@ export function registerAiHandlers({
       }
       // Proposal blocks are machine-readable UI directives, not status text.
       const note = stripProposalBlocks(content)
-      if (!note.trim()) throw new Error('There is no status text to save.')
+      if (!note.trim()) throw new Error(t('errors:aiHandlers.thereNoStatusText'))
       const path = projectNotesService.saveStatusNote(project, note)
       // The latest approved response is also the project's visible current
       // status. The complete dated history remains in status.md.
@@ -157,7 +158,7 @@ export function registerAiHandlers({
   })
   // "Find it" in the guided setup: one local preset's one default address.
   handleIpc(IPC_CHANNELS.FIND_LOCAL_AI, async (_event, presetId: unknown) => {
-    if (typeof presetId !== 'string') throw new Error('Choose a local provider')
+    if (typeof presetId !== 'string') throw new Error(t('errors:aiHandlers.chooseLocalProvider'))
     return findLocalAiProvider(presetId)
   })
   // The link comes from the preset, never from the renderer, and is https only.

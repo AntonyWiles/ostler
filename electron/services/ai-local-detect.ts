@@ -1,5 +1,6 @@
 import { aiPreset } from '@shared/ai-presets'
 import type { AIModelInfo, LocalAiDetection } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
 
 /**
  * "Find it" in the guided setup (P7.1): asks one local provider's default
@@ -15,13 +16,18 @@ export async function findLocalAiProvider(
   fetchImpl: typeof fetch = fetch
 ): Promise<LocalAiDetection> {
   const preset = aiPreset(presetId)
-  if (!preset || preset.kind !== 'local') throw new Error('Only a local provider can be found.')
+  if (!preset || preset.kind !== 'local')
+    throw new Error(t('errors:aiLocalDetect.onlyLocalProviderCan'))
   const baseUrl = preset.defaultBaseUrl
   const notFound: LocalAiDetection = {
     status: 'not-found',
     baseUrl,
-    message:
-      `Nothing is answering at ${baseUrl}. Is ${preset.label} running? ${preset.startHint ?? ''}`.trim(),
+    message: [
+      t('errors:aiLocalDetect.nothingAnswering', { url: baseUrl, provider: preset.label }),
+      preset.startHint ?? ''
+    ]
+      .join(' ')
+      .trim(),
     downloadUrl: preset.docsUrl
   }
 
@@ -38,7 +44,10 @@ export async function findLocalAiProvider(
   const wrongService: LocalAiDetection = {
     status: 'wrong-service',
     baseUrl,
-    message: `Something is answering at ${baseUrl}, but it isn't ${preset.label}. Close the other program using that address, or choose "Other OpenAI-compatible server" and enter ${preset.label}'s address.`
+    message: t('errors:aiLocalDetect.somethingAnsweringButIsnt', {
+      baseUrl,
+      presetLabel: preset.label
+    })
   }
   if (!response.ok) return wrongService
   let body: unknown

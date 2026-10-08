@@ -22,6 +22,7 @@ import {
   probeRuntime
 } from '../services/agent-requirements'
 import { toRendererProject, toRendererSession } from '@shared/renderer-config'
+import { t } from '@shared/i18n'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
   harnessService: HarnessService
@@ -103,7 +104,7 @@ export function registerHarnessHandlers({
     const task = harnessService
       .getState(project)
       .taskQueue.find((item) => item.claimedBy === session.id)
-    if (!task) throw new Error('The agent started, but its task could not be found.')
+    if (!task) throw new Error(t('errors:harnessHandlers.agentStartedButTask'))
     syncLinkedWorkItem(project.id, task.id, 'active')
     void openCodeRunnerService.start(project, session, task).catch((error) => {
       console.error(`Embedded session ${session.id} failed (${embeddedRunPhase(error)}):`, error)
@@ -173,7 +174,7 @@ export function registerHarnessHandlers({
     const report = harnessService.getReport(project)
     const extension = format === 'json' ? 'json' : 'md'
     const saveResult = await dialog.showSaveDialog(getMainWindow()!, {
-      title: 'Export agent report',
+      title: t('errors:harnessHandlers.exportAgentReport'),
       defaultPath: `nexus-harness-report-${project.name.replace(/[^a-z0-9_-]+/gi, '-')}.${extension}`,
       filters: [
         format === 'json'
@@ -272,7 +273,7 @@ export function registerHarnessHandlers({
     IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION,
     async (_project, sessionId: string): Promise<void> => {
       if (!openCodeRunnerService?.isRunning(sessionId)) {
-        throw new Error('That agent is not a running built-in agent.')
+        throw new Error(t('errors:harnessHandlers.agentNotRunningBuilt'))
       }
       // Stops the agent where it stands and leaves the session and its
       // worktree alone, so whatever it already committed stays reviewable.
@@ -322,7 +323,7 @@ export function registerHarnessHandlers({
     IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION,
     (project, relativePath: string, content: string) => {
       if (typeof content !== 'string' || content.length > 2_000_000)
-        throw new Error('The resolved file is not valid or is too large.')
+        throw new Error(t('errors:harnessHandlers.resolvedFileNotValid'))
       return harnessService.writeHumanControlResolution(
         project,
         validateProjectRelativePath(project, relativePath),

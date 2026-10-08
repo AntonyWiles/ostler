@@ -9,6 +9,7 @@ import { isWatchedProject } from '../paths'
 import type { EventDatabase } from '../services/event-database'
 import { handleIpc } from './handle-ipc'
 import { openExternalUrl } from '../app/security'
+import { t } from '@shared/i18n'
 
 export interface SystemHandlerDependencies {
   configStore: ConfigStore
@@ -23,7 +24,7 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
       .map(projectFolder)
       .filter((folder): folder is string => folder !== null)
     if (!isWatchedProject(path, projectPaths)) {
-      throw new Error('That path is not inside one of your projects.')
+      throw new Error(t('errors:systemHandlers.pathNotInsideOne'))
     }
   }
 
@@ -47,7 +48,7 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
         process.env['ProgramFiles(x86)'] &&
           join(process.env['ProgramFiles(x86)'], 'Microsoft VS Code', 'Code.exe')
       ].find((candidate): candidate is string => Boolean(candidate && existsSync(candidate)))
-      if (!vscodeExecutable) throw new Error('Visual Studio Code is not installed')
+      if (!vscodeExecutable) throw new Error(t('errors:systemHandlers.visualStudioCodeNot'))
 
       await new Promise<void>((resolve, reject) => {
         const vscode = spawn(vscodeExecutable, ['--new-window', path], {
@@ -64,7 +65,8 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
       return
     }
     if (mode !== 'other') throw new Error('Invalid checkout open mode')
-    if (process.platform !== 'win32') throw new Error('The app picker is only available on Windows')
+    if (process.platform !== 'win32')
+      throw new Error(t('errors:systemHandlers.appPickerOnlyAvailable'))
 
     await new Promise<void>((resolve, reject) => {
       const picker = spawn('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', path], {

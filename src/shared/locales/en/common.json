@@ -45,7 +45,9 @@
     "member_one": "{{count}} member",
     "member_other": "{{count}} members",
     "file_one": "{{count}} file",
-    "file_other": "{{count}} files"
+    "file_other": "{{count}} files",
+    "phase_one": "{{count}} phase",
+    "phase_other": "{{count}} phases"
   },
   "keys": {
     "plus": "plus",

@@ -15,6 +15,7 @@ import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
 import { assertDestinationProjectOutput } from '../services/ai-project-boundary'
 import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
+import { t } from '@shared/i18n'
 
 export interface PlanningWorkflowHandlerDependencies {
   aiPlanningService: AIPlanningService
@@ -78,7 +79,8 @@ export function registerPlanningWorkflowHandlers({
       const draft = aiPlanningService.getMasterPlanDraft(project.id, draftId)
       if (draft.goalId !== goalId) throw new Error('AI master plan draft belongs to another goal')
       const includedPhases = approval.phases.filter((phase) => phase.included)
-      if (includedPhases.length === 0) throw new Error('Approve at least one phase')
+      if (includedPhases.length === 0)
+        throw new Error(t('errors:planningWorkflowHandlers.approveLeastOnePhase'))
       assertDestinationProjectOutput({
         summary: approval.summary,
         phases: includedPhases
@@ -284,7 +286,7 @@ export function registerPlanningWorkflowHandlers({
       // The AI gate before any evidence is gathered.
       aiPlanningService.assertAiAvailable(projectId)
       if (!Array.isArray(workItemIds) || workItemIds.length === 0) {
-        throw new Error('Choose at least one task to review.')
+        throw new Error(t('errors:planningWorkflowHandlers.chooseLeastOneTask'))
       }
       const items = workItemIds.slice(0, 20).map((workItemId) => {
         const item = planningService.getWorkItem(workItemId)

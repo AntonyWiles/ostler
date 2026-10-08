@@ -41,6 +41,7 @@ import type { ProjectPackageService } from './project-package-service'
 import { ImportBatchRepository } from './database/import-batch-repository'
 import { PeopleRepository } from './database/people-repository'
 import { PersonMatcher } from './person-matcher'
+import { t } from '@shared/i18n'
 
 /** A file main read for an import, kept until it is imported or forgotten. */
 interface LoadedFile {
@@ -100,9 +101,9 @@ export class ImportService {
   /** Reads a file the person picked (CSV, a Trello board or a project package). */
   readFile(filePath: string): ImportFileInfo {
     const stat = fs.lstatSync(filePath)
-    if (!stat.isFile()) throw new Error('Choose a file')
+    if (!stat.isFile()) throw new Error(t('errors:importService.chooseFile'))
     if (stat.size > MAX_IMPORT_FILE_BYTES)
-      throw new Error('That file is larger than 50 MB, the most an import can read')
+      throw new Error(t('errors:importService.fileLargerThan50'))
     const fileName = path.basename(filePath)
     const bytes = new Uint8Array(fs.readFileSync(filePath))
     if (/\.json$/i.test(fileName)) {
@@ -118,9 +119,7 @@ export class ImportService {
       }
       if (isTrelloBoard(json))
         return this.hold({ fileName, kind: 'trello', board: readTrelloBoard(json) })
-      throw new Error(
-        'This JSON file is neither a Trello board export nor a Nexus project. Choose another file.'
-      )
+      throw new Error(t('errors:importService.jsonFileNeitherTrello'))
     }
     if (bytes.byteLength === 0) throw new Error(`${fileName} is empty`)
     return this.hold({ fileName, kind: 'csv', bytes })
@@ -129,15 +128,14 @@ export class ImportService {
   /** Reads a project export's folder (`<project>.nexus-project/`). */
   readFolder(folderPath: string): ImportFileInfo {
     const stat = fs.lstatSync(folderPath)
-    if (!stat.isDirectory()) throw new Error('Choose a project export folder')
+    if (!stat.isDirectory()) throw new Error(t('errors:importService.chooseProjectExportFolder'))
     const packagePath = path.join(folderPath, 'project.json')
-    if (!fs.existsSync(packagePath))
-      throw new Error('That folder has no project.json. Choose a folder exported from Nexus.')
+    if (!fs.existsSync(packagePath)) throw new Error(t('errors:importService.folderHasNoProject'))
     const packageStat = fs.lstatSync(packagePath)
     if (!packageStat.isFile() || packageStat.size > MAX_IMPORT_FILE_BYTES)
-      throw new Error('project.json is not a file Nexus can read')
+      throw new Error(t('errors:importService.projectJsonNotFile'))
     const json = parseJson(new Uint8Array(fs.readFileSync(packagePath)))
-    if (!isPackage(json)) throw new Error('project.json is not a Nexus project')
+    if (!isPackage(json)) throw new Error(t('errors:importService.projectJsonNotNexus'))
     const pkg = requirePackage(json)
     this.libraryFiles(pkg, folderPath, true)
     return this.hold({
@@ -178,7 +176,7 @@ export class ImportService {
 
   private held(fileId: string, kind: ImportSource): LoadedFile {
     const file = typeof fileId === 'string' ? this.files.get(fileId) : undefined
-    if (!file) throw new Error('That file is no longer open. Choose it again.')
+    if (!file) throw new Error(t('errors:importService.fileNoLongerOpen'))
     if (file.kind !== kind) throw new Error(`That file is not a ${kind} file`)
     return file
   }
@@ -211,7 +209,7 @@ export class ImportService {
         return
       }
       if (fs.statSync(filePath).size > LIBRARY_MAX_FILE_BYTES)
-        throw new Error(`${item.file} is larger than the Library takes (25 MB)`)
+        throw new Error(t('errors:importService.largerThanLibraryTakes', { file: item.file }))
       found.push({ index, filePath })
     })
     return { found, missing }
@@ -307,7 +305,7 @@ export class ImportService {
   ): CsvImportPreview | ImportResult {
     if (typeof text !== 'string' || !text.trim()) throw new Error('Send the CSV text as csv')
     if (Buffer.byteLength(text, 'utf8') > MAX_IMPORT_FILE_BYTES)
-      throw new Error('The CSV is larger than 50 MB, the most an import can read')
+      throw new Error(t('errors:importService.csvLargerThan50'))
     const analysis = analyzeCsv(
       { text: text.replace(/^\ufeff/, ''), encoding: 'utf-8' },
       options,
@@ -327,7 +325,7 @@ export class ImportService {
     actor: PlanningActor
   ): ImportResult {
     const project = this.requireProject(projectId)
-    if (plan.tasks.length === 0) throw new Error('There is nothing to import: no row has a title')
+    if (plan.tasks.length === 0) throw new Error(t('errors:importService.thereNothingImportNo'))
     const batchId = uuidv4()
     this.deps.planning.runInTransaction(() =>
       this.writePlan(projectId, plan, { id: batchId, source, fileName }, actor)
@@ -342,7 +340,7 @@ export class ImportService {
     fileName: string,
     actor: PlanningActor
   ): Promise<ImportResult> {
-    if (plan.tasks.length === 0) throw new Error('There is nothing to import: no row has a title')
+    if (plan.tasks.length === 0) throw new Error(t('errors:importService.thereNothingImportNo'))
     const batchId = uuidv4()
     const created = await this.deps.packages.createProjectWithRecords(
       { name: name.slice(0, 80), color: '', notes: '', tags: [], folder: null },
@@ -363,11 +361,14 @@ export class ImportService {
       importBatch: { id: batchId, source: 'package', fileName: file.fileName }
     })
     const projectId = created.project.id
-    const warnings = files.missing.map((title) => `${title}: its file was not beside the package`)
+    const warnings = files.missing.map((title) =>
+      t('errors:importService.fileWasNotBeside', { title })
+    )
     for (const { index, filePath } of files.found) {
       const item = pkg.library[index]
       try {
-        if (!this.deps.addLibraryFile) throw new Error('The Library is not available')
+        if (!this.deps.addLibraryFile)
+          throw new Error(t('errors:importService.libraryNotAvailable'))
         const itemId = await this.deps.addLibraryFile(projectId, filePath)
         this.deps.updateLibraryItem?.(projectId, itemId, {
           title: item.title,
@@ -517,7 +518,8 @@ export class ImportService {
    */
   undo(batchId: string, includeChanged: boolean, actor: PlanningActor): ImportUndoResult {
     const check = this.checkUndo(batchId)
-    if (check.batch.undoneAt !== null) throw new Error('This import was already undone')
+    if (check.batch.undoneAt !== null)
+      throw new Error(t('errors:importService.importWasAlreadyUndone'))
     const db = this.deps.planning.database
     const changed = new Set(check.changed.map((task) => task.id))
     const ids = (
@@ -571,7 +573,7 @@ function parseJson(bytes: Uint8Array): unknown {
   try {
     return JSON.parse(new TextDecoder('utf-8').decode(bytes).replace(/^\ufeff/, '')) as unknown
   } catch {
-    throw new Error('The file is not valid JSON')
+    throw new Error(t('errors:importService.fileNotValidJson'))
   }
 }
 
@@ -586,6 +588,7 @@ function isPackage(json: unknown): boolean {
 /** Checks a package in full before anything is written. */
 function requirePackage(json: unknown): ProjectPackage {
   const checked = validateProjectPackage(json)
-  if (!checked.ok) throw new Error(`This project file can't be imported: ${checked.error}`)
+  if (!checked.ok)
+    throw new Error(t('errors:importService.projectFileCantImported', { error: checked.error }))
   return checked.value
 }

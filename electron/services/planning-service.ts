@@ -67,6 +67,7 @@ import { PlanningReminders, type ReminderSettings } from './planning-reminders'
 import { SearchService } from './search-service'
 import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
+import { t } from '@shared/i18n'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -539,9 +540,7 @@ export class PlanningService {
     const goal = this.requireGoal(goalId)
     this.requireProject(goal.projectId)
     if (this.listMilestones(goal.projectId).some((milestone) => milestone.goalId === goalId))
-      throw new Error(
-        'This goal still has milestones. Delete or reassign them before deleting the goal.'
-      )
+      throw new Error(t('errors:planningService.goalStillHasMilestones'))
     this.db.transaction(() => {
       this.search.removeEntity('goal', goalId)
       this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
@@ -651,9 +650,7 @@ export class PlanningService {
     if (
       this.listKeptWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId)
     )
-      throw new Error(
-        'This milestone still has work items (archived ones count). Delete or reassign them before deleting the milestone.'
-      )
+      throw new Error(t('errors:planningService.milestoneStillHasWork'))
     this.db.transaction(() => {
       this.search.removeEntity('milestone', milestoneId)
       this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
@@ -1094,7 +1091,7 @@ export class PlanningService {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
-    if (current.deletedAt) throw new Error('Restore this item from the recycle bin first')
+    if (current.deletedAt) throw new Error(t('errors:planningService.restoreItemRecycleBin'))
     this.db.transaction(() => {
       this.db
         .prepare('UPDATE planning_work_items SET archived_at = ? WHERE id = ?')
@@ -1314,9 +1311,10 @@ export class PlanningService {
   ): PlanningBlocker {
     const row = this.db.prepare('SELECT * FROM planning_blockers WHERE id = ?').get(blockerId) as
       BlockerRow | undefined
-    if (!row) throw new Error('Blocker was not found')
+    if (!row) throw new Error(t('errors:planningService.blockerWasNotFound'))
     const current = this.toBlocker(row)
-    if (current.status === 'resolved') throw new Error('Blocker is already resolved')
+    if (current.status === 'resolved')
+      throw new Error(t('errors:planningService.blockerAlreadyResolved'))
     const resolvedAt = Date.now()
     const resolutionChoice = this.requiredText(choice, 'Resolution choice', 300)
     const resolutionNote = this.optionalText(note, 'Resolution note', 2000)
@@ -1524,7 +1522,7 @@ export class PlanningService {
         .run(projectId, status)
     } else {
       if (!Number.isInteger(limit) || limit < 1 || limit > 9999) {
-        throw new Error('WIP limit must be a whole number between 1 and 9999')
+        throw new Error(t('errors:planningService.wipLimitMustWhole'))
       }
       this.db
         .prepare(
@@ -1553,7 +1551,7 @@ export class PlanningService {
     const who = this.activity.requireActor(actor)
     if (typeof checked !== 'boolean') throw new Error('checked must be true or false')
     if (typeof criterionText !== 'string' || !current.acceptanceCriteria.includes(criterionText)) {
-      throw new Error('That item is not on this task’s checklist')
+      throw new Error(t('errors:planningService.itemNotTasksChecklist'))
     }
     if (current.checkedCriteria.includes(criterionText) === checked) return current
     const now = Date.now()
@@ -1635,7 +1633,7 @@ export class PlanningService {
   setLabelColor(projectId: string, name: string, color: string): PlanningLabel {
     this.requireProject(projectId)
     const label = this.labelName(name)
-    if (!isHexColor(color)) throw new Error('A colour must look like #3b82f6')
+    if (!isHexColor(color)) throw new Error(t('errors:planningService.colourMustLookLike'))
     this.db
       .prepare(
         `INSERT INTO planning_labels (project_id, name, color) VALUES (?, ?, ?)
@@ -1656,7 +1654,7 @@ export class PlanningService {
     const oldName = this.labelName(from)
     const newName = this.labelName(to)
     const items = this.itemsWithLabel(projectId, oldName)
-    if (items.length === 0) throw new Error(`No task has the label "${oldName}"`)
+    if (items.length === 0) throw new Error(t('errors:planningService.noTaskHasLabel', { oldName }))
     if (oldName === newName) return this.requireLabel(projectId, newName)
     this.db.transaction(() => {
       for (const item of items) {
@@ -1924,7 +1922,8 @@ export class PlanningService {
   deleteReminder(workItemId: string, reminderId: string): void {
     const item = this.getWorkItem(workItemId)
     const reminder = this.reminders.get(reminderId)
-    if (!reminder || reminder.workItemId !== item.id) throw new Error('Reminder not found')
+    if (!reminder || reminder.workItemId !== item.id)
+      throw new Error(t('errors:planningService.reminderNotFound'))
     this.reminders.delete(reminderId)
     this.changed(item.projectId)
   }
@@ -2092,11 +2091,11 @@ export class PlanningService {
       throw new Error('Parent work item belongs to another project')
     }
     if (this.depthOf(parentWorkItemId) >= 3) {
-      throw new Error('Subtasks may only nest three levels deep')
+      throw new Error(t('errors:planningService.subtasksMayOnlyNest'))
     }
     const number = subtaskPhaseNumberInput ?? 1
     if (!Number.isInteger(number) || number < 1 || number > 20) {
-      throw new Error('Subtask phase number must be a whole number between 1 and 20')
+      throw new Error(t('errors:planningService.subtaskPhaseNumberMust'))
     }
     const name = this.optionalText(subtaskPhaseNameInput, 'Subtask phase name', 160)
     const sibling = this.db
@@ -2110,8 +2109,11 @@ export class PlanningService {
     if (name && name !== sibling.subtask_phase_name) {
       throw new Error(
         sibling.subtask_phase_name
-          ? `Phase ${number} under this parent is already named "${sibling.subtask_phase_name}" — use that name or a different phase number`
-          : `Phase ${number} under this parent has no name yet — clear this field or rename it there first`
+          ? t('errors:planningService.phaseUnderParentAlready', {
+              number,
+              subtask_phase_name: sibling.subtask_phase_name
+            })
+          : t('errors:planningService.phaseUnderParentHas', { number })
       )
     }
     return { subtaskPhaseNumber: number, subtaskPhaseName: sibling.subtask_phase_name }
@@ -2130,7 +2132,8 @@ export class PlanningService {
     dependencyIds: string[],
     scope?: { parentWorkItemId: string | null; subtaskPhaseNumber: number | null }
   ): void {
-    if (dependencyIds.includes(itemId)) throw new Error('A work item cannot depend on itself')
+    if (dependencyIds.includes(itemId))
+      throw new Error(t('errors:planningService.workItemCannotDepend'))
     // Nothing to check without dependencies; skipping the project read keeps
     // creating thousands of tasks in one import linear.
     if (dependencyIds.length === 0) return
@@ -2165,7 +2168,7 @@ export class PlanningService {
         }
       }
       if (dependencyIds.some((dependencyId) => !allowed.has(dependencyId))) {
-        throw new Error('A subtask can only depend on sibling tasks in the same phase')
+        throw new Error(t('errors:planningService.subtaskCanOnlyDepend'))
       }
     }
 
@@ -2178,7 +2181,7 @@ export class PlanningService {
       return (graph.get(current) ?? []).some((next) => reachesItem(next, seen))
     }
     if (dependencyIds.some((dependencyId) => reachesItem(dependencyId, new Set()))) {
-      throw new Error('Planning dependencies cannot contain a cycle')
+      throw new Error(t('errors:planningService.planningDependenciesCannotContain'))
     }
   }
 
@@ -2394,7 +2397,7 @@ export class PlanningService {
   /** One rule for every surface: a task cannot start after it is due. */
   private validateDateRange(startDate: string | null, dueDate: string | null): void {
     if (startDate && dueDate && compareIsoDates(startDate, dueDate) > 0) {
-      throw new Error('The start date is after the due date')
+      throw new Error(t('errors:planningService.startDateAfterDue'))
     }
   }
 
@@ -2402,7 +2405,7 @@ export class PlanningService {
   private assigneeId(value: unknown): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string' || !this.people.get(value)) {
-      throw new Error('That person does not exist')
+      throw new Error(t('errors:planningService.personDoesNotExist'))
     }
     return value
   }
@@ -2410,10 +2413,10 @@ export class PlanningService {
   private estimate(value: unknown): number | null {
     if (value === undefined || value === null) return null
     if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new Error('The estimate must be a number')
+      throw new Error(t('errors:planningService.estimateMustNumber'))
     }
     if (value < 0 || value > MAX_ESTIMATE) {
-      throw new Error(`The estimate must be from 0 to ${MAX_ESTIMATE}`)
+      throw new Error(t('errors:planningService.estimateMust0', { MAX_ESTIMATE }))
     }
     return value
   }

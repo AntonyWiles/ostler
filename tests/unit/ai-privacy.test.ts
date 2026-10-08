@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
 import {
   AI_CONTEXT_KINDS,
   AI_CONTEXT_READERS,
-  AI_NEVER_SENT,
+  aiNeverSent,
   buildAiPrivacyStatement
 } from '../../electron/services/ai-privacy'
 
@@ -108,7 +108,7 @@ describe('What Nexus AI sends', () => {
     config.ai.model = 'gpt-4.1-mini'
     const statement = buildAiPrivacyStatement(config)
     expect(statement.canSend.map((entry) => entry.id)).toEqual(Object.keys(AI_CONTEXT_KINDS))
-    expect(statement.neverSent).toEqual(AI_NEVER_SENT)
+    expect(statement.neverSent).toEqual(aiNeverSent())
     expect(statement.neverSent.join(' ')).toMatch(/Human only/)
     expect(statement.neverSent.join(' ')).toMatch(/keys and tokens/)
     expect(statement.destination).toEqual({

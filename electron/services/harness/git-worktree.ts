@@ -32,8 +32,10 @@ import {
 import { settleSessionTasks } from './sessions'
 import { stopWorkspaceProcesses } from './workspace-processes'
 import { BRAND } from '@shared/brand'
+import { t } from '@shared/i18n'
 
-const NEXUS_COPY = `${BRAND.name} copy of your project`
+/** "Nexus copy of your project", in the interface language. */
+const nexusCopy = () => t('errors:gitWorktree.nexusCopy')
 
 interface StoredHumanReconciliation {
   projectId: string
@@ -109,7 +111,9 @@ export async function provisionWorkspace(
   } catch (error) {
     ctx.releaseWorkspaceSlot(project, slot.slotId)
     throw new Error(
-      `Could not create an agent workspace: ${error instanceof Error ? error.message : String(error)}`
+      t('errors:gitWorktree.couldNotCreateAgent', {
+        message: error instanceof Error ? error.message : String(error)
+      })
     )
   }
 
@@ -139,7 +143,7 @@ export async function provisionWorkspace(
     ctx.releaseWorkspaceSlot(project, slot.slotId)
     const thrownMessage = (error as { message?: unknown } | null)?.message
     const message = thrownMessage === undefined ? String(error) : String(thrownMessage)
-    throw new Error(`Failed to install the agent commit policy: ${message}`)
+    throw new Error(t('errors:gitWorktree.failedInstallAgentCommit', { message }))
   }
 
   // Best-effort: a workspace is fully usable without this label, it just
@@ -259,10 +263,7 @@ export async function readHumanCheckoutFreshness(
   const humanGit = simpleGit(requireProjectFolder(project, 'Comparing with your checkout'))
   const controlGit = simpleGit(controlPath)
   const branch = (await humanGit.branch()).current
-  if (!branch)
-    throw new Error(
-      'Your folder is not on a branch. Check out a branch, then start the agent again.'
-    )
+  if (!branch) throw new Error(t('errors:gitWorktree.folderNotBranchCheck'))
   const [commit, status] = await Promise.all([humanGit.revparse(['HEAD']), humanGit.status()])
   const humanRef = `refs/remotes/nexus-human/${branch}`
   await controlGit.fetch([
@@ -288,9 +289,9 @@ export async function readHumanCheckoutFreshness(
           : 'control-ahead'
   const dirty = !status.isClean()
   const agentStartMessage = dirty
-    ? 'Your folder has uncommitted changes. Commit or stash them first; agents never get work you have not committed.'
+    ? t('errors:gitWorktree.folderHasUncommittedChanges')
     : relationship === 'human-ahead' || relationship === 'diverged'
-      ? `Your folder has commits the ${NEXUS_COPY} does not have yet. Bring them into the ${NEXUS_COPY} before starting an agent.`
+      ? t('errors:gitWorktree.folderHasCommitsDoes', { nexusCopy: nexusCopy() })
       : null
   return {
     branch,
@@ -404,17 +405,18 @@ export async function importHumanCheckoutIntoControl(
     const status = await controlGit.status()
     const controlAfter = (await controlGit.revparse(['nexus/control'])).trim()
     if (!status.isClean() || controlAfter !== originalControlCommit) {
-      throw new Error(
-        `The import failed and the ${NEXUS_COPY} needs repair. Your folder was not changed. Do not try again until it is repaired.`
-      )
+      throw new Error(t('errors:gitWorktree.importFailedNeedsRepair', { nexusCopy: nexusCopy() }))
     }
     const reason = boundedGitError(error)
     if (conflictFiles.length > 0) {
       throw new Error(
-        `Committed histories conflict in ${conflictFiles.length} file${conflictFiles.length === 1 ? '' : 's'} (${conflictFiles.slice(0, 5).join(', ')}). Your folder was not changed.`
+        t('errors:gitWorktree.committedHistoriesConflictFiles', {
+          count: conflictFiles.length,
+          join: conflictFiles.slice(0, 5).join(', ')
+        })
       )
     }
-    throw new Error(`The import could not start: ${reason}. Your folder was not changed.`)
+    throw new Error(t('errors:gitWorktree.importCouldNotStart', { reason }))
   }
   const newControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
   const [clean, containsOriginal, containsHuman] = await Promise.all([
@@ -423,7 +425,7 @@ export async function importHumanCheckoutIntoControl(
     isAncestor(controlGit, freshness.commit, newControlCommit)
   ])
   if (!clean || !containsOriginal || !containsHuman) {
-    throw new Error('The import finished but failed a safety check. Your folder was not changed.')
+    throw new Error(t('errors:gitWorktree.importFinishedButFailed'))
   }
   return getWorkspaceComparison(ctx, project)
 }
@@ -453,20 +455,18 @@ async function ensureCleanControlForHumanOperation(
   const mergeHeadPath = path.isAbsolute(gitPath) ? gitPath : path.resolve(controlPath, gitPath)
   if (!fs.existsSync(mergeHeadPath)) {
     throw new Error(
-      `The ${NEXUS_COPY} has unrelated uncommitted changes. Open it to check them, then try again.`
+      t('errors:gitWorktree.hasUnrelatedUncommittedChanges', { nexusCopy: nexusCopy() })
     )
   }
   try {
     await git.raw(['merge', '--abort'])
   } catch (error) {
     throw new Error(
-      `Could not clean up the interrupted import: ${boundedGitError(error)}. Your folder was not changed.`
+      t('errors:gitWorktree.couldNotCleanUp', { boundedGitError: boundedGitError(error) })
     )
   }
   if (!(await git.status()).isClean()) {
-    throw new Error(
-      `Could not check the ${NEXUS_COPY} after cleaning up the interrupted import. Your folder was not changed.`
-    )
+    throw new Error(t('errors:gitWorktree.couldNotCheckAfter', { nexusCopy: nexusCopy() }))
   }
 }
 
@@ -545,20 +545,18 @@ export async function exportControlToCheckout(
   const control = simpleGit(controlPath)
   const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   if (!(await humanGit.checkIsRepo())) {
-    throw new Error(
-      'This project is not a Git repository, so agent work cannot be brought into your folder.'
-    )
+    throw new Error(t('errors:gitWorktree.projectNotGitRepository'))
   }
   const humanBranch = (await humanGit.branch()).current
   if (!humanBranch) {
-    throw new Error('Your folder is not on a branch. Check out a branch, then try again.')
+    throw new Error(t('errors:gitWorktree.folderNotBranchCheck2'))
   }
 
   const controlCommit = (await control.revparse(['nexus/control'])).trim()
   // Already present in the human checkout: exporting would create a branch
   // that says nothing, so say that instead of making one.
   if (await isAncestor(humanGit, controlCommit, 'HEAD')) {
-    throw new Error('Your folder already has all the agent work. There is nothing to bring in.')
+    throw new Error(t('errors:gitWorktree.folderAlreadyHasAll'))
   }
 
   const stamp = new Date()
@@ -610,13 +608,19 @@ export async function mergeExportIntoCheckout(
   expectedHumanBranch: string
 ): Promise<HarnessControlExportMerge> {
   if (!/^nexus\/export\/[\w.-]+$/.test(exportBranch)) {
-    throw new Error('Only a branch Nexus exported (nexus/export/...) can be merged this way.')
+    throw new Error(t('errors:gitWorktree.onlyBranchNexusExported'))
   }
   const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   const humanBranch = (await humanGit.branch()).current
   if (humanBranch !== expectedHumanBranch) {
     throw new Error(
-      `Your folder is on "${humanBranch || 'no branch'}", not "${expectedHumanBranch}". Switch back, or merge ${exportBranch} yourself.`
+      humanBranch
+        ? t('errors:gitWorktree.folderOnOtherBranch', {
+            branch: humanBranch,
+            expected: expectedHumanBranch,
+            exportBranch
+          })
+        : t('errors:gitWorktree.folderOnNoBranch', { expected: expectedHumanBranch, exportBranch })
     )
   }
   const status = await humanGit.status()
@@ -625,10 +629,12 @@ export async function mergeExportIntoCheckout(
   const changed = status.files.filter((file) => file.index !== '?' || file.working_dir !== '?')
   if (changed.length > 0) {
     throw new Error(
-      `Your folder has uncommitted changes (${changed
-        .slice(0, 5)
-        .map((file) => file.path)
-        .join(', ')}${changed.length > 5 ? ', …' : ''}). Commit or stash them, then try again.`
+      t('errors:gitWorktree.folderHasUncommittedFiles', {
+        files: `${changed
+          .slice(0, 5)
+          .map((file) => file.path)
+          .join(', ')}${changed.length > 5 ? ', …' : ''}`
+      })
     )
   }
   const before = (await humanGit.revparse(['HEAD'])).trim()
@@ -646,7 +652,11 @@ export async function mergeExportIntoCheckout(
       // Nothing to abort: the merge refused before it started.
     }
     throw new Error(
-      `Merging ${exportBranch} conflicts with ${humanBranch}, so it was stopped and your folder was not changed. Merge it yourself to resolve the conflicts. (${boundedGitError(error)})`
+      t('errors:gitWorktree.mergingConflictsSoWas', {
+        exportBranch,
+        humanBranch,
+        boundedGitError: boundedGitError(error)
+      })
     )
   }
   const commit = (await humanGit.revparse(['HEAD'])).trim()
@@ -673,7 +683,7 @@ export async function getWorkspaceComparison(
     // way to see why or fix it.
     const human = await readHumanCheckoutFreshness(project, controlPath)
     return {
-      ...unavailableComparison('This project has no origin remote to compare.', controlPath),
+      ...unavailableComparison(t('errors:gitWorktree.projectHasNoOrigin'), controlPath),
       humanBranch: human.branch,
       humanCommit: human.commit,
       humanWorkingTreeDirty: human.dirty,
@@ -794,16 +804,14 @@ export async function getSessionBranchComparison(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    return unavailableSessionBranchComparison(
-      'This session has no Git workspace to compare (the project is not a Git repo).'
-    )
+    return unavailableSessionBranchComparison(t('errors:gitWorktree.sessionHasNoGit'))
   }
   const { branchName } = session.workspace
 
   const workspaceComparison = await getWorkspaceComparison(ctx, project)
   if (!workspaceComparison.controlPath) {
     return unavailableSessionBranchComparison(
-      workspaceComparison.message ?? 'Comparison unavailable.'
+      workspaceComparison.message ?? t('errors:gitWorktree.comparisonUnavailable')
     )
   }
 
@@ -885,9 +893,7 @@ export async function getSessionDiff(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error(
-      'This agent has no agent workspace to compare, because the project is not a Git repository.'
-    )
+    throw new Error(t('errors:gitWorktree.agentHasNoAgent'))
   }
   const { branchName, baseBranch, worktreePath } = session.workspace
 
@@ -947,10 +953,10 @@ export async function getSessionDiff(
           : 'no_changes',
     mergeReadinessReason:
       workspaceStatus && !workspaceStatus.isClean()
-        ? 'Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.'
+        ? t('errors:gitWorktree.commitDiscardWorkspaceChanges')
         : aheadCount > 0
-          ? 'The session branch has committed changes ready to merge.'
-          : 'The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.'
+          ? t('errors:gitWorktree.sessionBranchHasCommitted')
+          : t('errors:gitWorktree.sessionBranchHasNo')
   }
 }
 
@@ -1032,7 +1038,7 @@ export async function prepareMergeReview(
 ): Promise<HarnessMergeReviewWorkspace> {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace) throw new Error('This agent has no agent workspace to review.')
+  if (!session.workspace) throw new Error(t('errors:gitWorktree.agentHasNoAgent2'))
   const { branchName, baseBranch } = session.workspace
   const reviewBranch = `nexus/merge-review/${sessionId}`
   const reviewPath = ctx.mergeReviewDir(project.id, sessionId)
@@ -1130,9 +1136,7 @@ export async function prepareHumanControlReconciliation(
       'Your folder has uncommitted changes. Commit or stash them first; only committed work can be imported.'
     )
   if (freshness.relationship !== 'diverged')
-    throw new Error(
-      'Reconciliation is only needed when committed human and Nexus histories diverge.'
-    )
+    throw new Error(t('errors:gitWorktree.reconciliationOnlyNeededWhen'))
   const controlGit = simpleGit(controlPath)
   await ensureCleanControlForHumanOperation(controlGit, controlPath)
   const originalControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
@@ -1142,10 +1146,14 @@ export async function prepareHumanControlReconciliation(
   try {
     await controlGit.raw(['worktree', 'add', worktreePath, '-b', branchName, originalControlCommit])
   } catch (error) {
-    throw new Error(`Failed to create Nexus reconciliation workspace: ${boundedGitError(error)}`)
+    throw new Error(
+      t('errors:gitWorktree.failedCreateNexusReconciliation', {
+        boundedGitError: boundedGitError(error)
+      })
+    )
   }
   if (!fs.existsSync(worktreePath)) {
-    throw new Error('Nexus could not create the isolated reconciliation workspace.')
+    throw new Error(t('errors:gitWorktree.nexusCouldNotCreate'))
   }
   const metadata: StoredHumanReconciliation = {
     projectId: project.id,
@@ -1192,7 +1200,7 @@ export async function prepareHumanControlReconciliation(
   } catch (error) {
     await discardHumanControlReconciliation(ctx, project)
     throw new Error(
-      `Import could not start in the isolated workspace: ${boundedGitError(error)}. Your checkout was not changed.`
+      t('errors:gitWorktree.importCouldNotStart2', { boundedGitError: boundedGitError(error) })
     )
   }
 }
@@ -1205,7 +1213,7 @@ export async function readHumanControlConflict(
   const metadata = requireHumanReconciliation(ctx, project)
   const state = await getHumanControlReconciliation(ctx, project)
   if (!state.conflictFiles.some((file) => file.path === relativePath))
-    throw new Error('That file is not part of this reconciliation.')
+    throw new Error(t('errors:gitWorktree.fileNotPartReconciliation'))
   const git = simpleGit(metadata.worktreePath)
   const readStage = async (stage: string) => {
     try {
@@ -1282,7 +1290,7 @@ export async function markHumanControlConflictResolved(
   if (fs.existsSync(target)) {
     const content = fs.readFileSync(target, 'utf8')
     if (/^(<<<<<<<|=======|>>>>>>>)/m.test(content))
-      throw new Error('Remove conflict markers before marking this file resolved.')
+      throw new Error(t('errors:gitWorktree.removeConflictMarkersBefore'))
     await git.add([relativePath])
   } else {
     // Deletion is a valid resolution for edit/delete conflicts. Stage it
@@ -1301,11 +1309,11 @@ export async function applyHumanControlReconciliation(
   if (state.stale) throw new Error(state.message!)
   const scratch = simpleGit(metadata.worktreePath)
   if ((await unmergedPaths(scratch)).length)
-    throw new Error('Resolve and explicitly mark every conflict before applying.')
+    throw new Error(t('errors:gitWorktree.resolveExplicitlyMarkEvery'))
   const status = await scratch.status()
   const unstaged = (await scratch.raw(['diff', '--name-only'])).trim()
   if (unstaged || status.not_added.length) {
-    throw new Error('Save and explicitly mark every reconciliation edit resolved before applying.')
+    throw new Error(t('errors:gitWorktree.saveExplicitlyMarkEvery'))
   }
   if (!status.isClean())
     await scratch.commit('Reconcile committed human checkout with Nexus control')
@@ -1386,12 +1394,12 @@ function requireHumanReconciliation(
   project: WatchedProject
 ): StoredHumanReconciliation {
   const item = loadHumanReconciliation(ctx, project)
-  if (!item) throw new Error('No active human/control reconciliation exists.')
+  if (!item) throw new Error(t('errors:gitWorktree.noActiveHumanControl'))
   return item
 }
 function assertRecordedConflict(state: HumanControlReconciliation, relativePath: string): void {
   if (!state.conflictFiles.some((file) => file.path === relativePath))
-    throw new Error('That file is not part of this reconciliation.')
+    throw new Error(t('errors:gitWorktree.fileNotPartReconciliation'))
 }
 
 /**
@@ -1406,21 +1414,23 @@ export async function mergeSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error(
-      'This agent has no agent workspace to accept, because the project is not a Git repository.'
-    )
+    throw new Error(t('errors:gitWorktree.agentHasNoAgent3'))
   }
   const { branchName, worktreePath, baseBranch, slotId } = session.workspace
 
   const git = simpleGit(await ensureControlRepository(ctx, project))
   const status = await git.status()
   if (!status.isClean()) {
-    throw new Error(`Cannot accept changes: the ${NEXUS_COPY} has uncommitted changes.`)
+    throw new Error(t('errors:gitWorktree.cannotAcceptChangesHas', { nexusCopy: nexusCopy() }))
   }
   const currentBranch = (await git.branch()).current
   if (currentBranch !== baseBranch) {
     throw new Error(
-      `Cannot accept changes: the ${NEXUS_COPY} is on "${currentBranch}", not "${baseBranch}".`
+      t('errors:gitWorktree.cannotAcceptChangesNot', {
+        nexusCopy: nexusCopy(),
+        currentBranch,
+        baseBranch
+      })
     )
   }
 
@@ -1428,9 +1438,7 @@ export async function mergeSessionWorkspace(
   // destroy staged, unstaged, or untracked agent work, even when the branch
   // also has commits. Reject before starting any merge in every dirty case.
   if (hasWorktreeLink(worktreePath) && !(await simpleGit(worktreePath).status()).isClean()) {
-    throw new Error(
-      `Cannot accept changes: the agent workspace "${branchName}" has uncommitted workspace changes. Commit them first so no work is lost.`
-    )
+    throw new Error(t('errors:gitWorktree.cannotAcceptChangesAgent', { branchName }))
   }
 
   // A session branch with no commits makes `git merge --no-ff` a no-op that
@@ -1457,7 +1465,7 @@ export async function mergeSessionWorkspace(
         // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
       }
       throw new Error(
-        `Changes in "${branchName}" conflict with the ${NEXUS_COPY} ("${baseBranch}") - stopped automatically; your folder was not changed. (${error instanceof Error ? error.message : String(error)})`
+        `Changes in "${branchName}" conflict with the ${nexusCopy()} ("${baseBranch}") - stopped automatically; your folder was not changed. (${error instanceof Error ? error.message : String(error)})`
       )
     }
   }
@@ -1498,15 +1506,12 @@ export async function commitSessionWorkspace(
 ): Promise<HarnessSession> {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace)
-    throw new Error(
-      'This agent has no agent workspace to commit, because the project is not a Git repository.'
-    )
+  if (!session.workspace) throw new Error(t('errors:gitWorktree.agentHasNoAgent4'))
   const trimmedMessage = message.trim()
-  if (!trimmedMessage) throw new Error('A commit message is required.')
+  if (!trimmedMessage) throw new Error(t('errors:gitWorktree.commitMessageRequired'))
   const git = simpleGit(session.workspace.worktreePath)
   const status = await git.status()
-  if (status.isClean()) throw new Error('There are no changes in the agent workspace to commit.')
+  if (status.isClean()) throw new Error(t('errors:gitWorktree.thereNoChangesAgent'))
   const protectedFiles = status.files
     .map((file) => file.path)
     .filter((file) =>
@@ -1514,7 +1519,7 @@ export async function commitSessionWorkspace(
     )
   if (protectedFiles.length) {
     throw new Error(
-      `Nexus runtime files cannot be committed. Remove them from the workspace before accepting changes: ${protectedFiles.join(', ')}`
+      t('errors:gitWorktree.nexusRuntimeFilesCannot', { join: protectedFiles.join(', ') })
     )
   }
   await git.add('.')
@@ -1534,9 +1539,7 @@ export async function discardSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error(
-      'This agent has no agent workspace to discard, because the project is not a Git repository.'
-    )
+    throw new Error(t('errors:gitWorktree.agentHasNoAgent5'))
   }
   const { branchName, worktreePath, slotId } = session.workspace
 
@@ -1588,7 +1591,7 @@ export async function rejectSessionWorkspace(
   disposition: HarnessTaskRejection['disposition']
 ): Promise<HarnessSession> {
   const trimmedReason = reason.trim()
-  if (!trimmedReason) throw new Error('A reason is required to reject an agent’s work.')
+  if (!trimmedReason) throw new Error(t('errors:gitWorktree.reasonRequiredRejectAgents'))
 
   const before = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(before, sessionId)
@@ -1690,7 +1693,7 @@ export async function removeWorktreeAndBranch(
         )
       }
     } else {
-      throw new Error(`Could not remove the agent workspace: ${message}`)
+      throw new Error(t('errors:gitWorktree.couldNotRemoveAgent', { message }))
     }
   }
   try {

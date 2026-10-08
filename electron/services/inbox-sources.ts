@@ -4,6 +4,7 @@ import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import { plural } from '@shared/plural'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
+import { t } from '@shared/i18n'
 
 /**
  * The Inbox's sources in this package (P5.6). Each reads only enabled
@@ -17,10 +18,11 @@ function placeholders(values: unknown[]): string {
 /** "Due today · Website", "Due tomorrow · Website", "Reminder · Website". */
 export function reminderText(dueDate: string | null, firedAt: number, projectName: string): string {
   const day = toIsoDate(new Date(firedAt))
-  if (dueDate === day) return `Due today · ${projectName}`
-  if (dueDate === shiftIsoDate(day, 1)) return `Due tomorrow · ${projectName}`
-  if (dueDate !== null && dueDate < day) return `Overdue · ${projectName}`
-  return `Reminder · ${projectName}`
+  if (dueDate === day) return t('desktop:inboxSources.dueToday', { projectName })
+  if (dueDate === shiftIsoDate(day, 1))
+    return t('desktop:inboxSources.dueTomorrow', { projectName })
+  if (dueDate !== null && dueDate < day) return t('desktop:inboxSources.overdue', { projectName })
+  return t('desktop:inboxSources.reminder', { projectName })
 }
 
 export function reminderSource(
@@ -116,7 +118,7 @@ export function agentSources(
       found.questions.map((question) => ({
         key: `question:${project.id}:${question.id}`,
         kind: 'question',
-        title: `An agent has a question · ${project.name}`,
+        title: t('desktop:inboxSources.agentHasQuestion', { projectName: project.name }),
         body: question.text,
         projectId: project.id,
         taskId: question.taskId,
@@ -128,7 +130,7 @@ export function agentSources(
         key: `review:${project.id}:${review.id}`,
         kind: 'review',
         title: review.title,
-        body: `Waiting for your review · ${project.name}`,
+        body: t('desktop:inboxSources.waitingReview', { projectName: project.name }),
         projectId: project.id,
         taskId: review.taskId,
         createdAt: review.at
@@ -172,8 +174,11 @@ export function importSource(
     return rows.map((row): InboxItem => ({
       key: `import:${row.id}`,
       kind: 'import',
-      title: `Imported ${plural(row.item_count, 'task')} into ${names.get(row.project_id) ?? ''}`,
-      body: `From ${row.file_name}`,
+      title: t('desktop:inboxSources.imported', {
+        count: row.item_count,
+        project: names.get(row.project_id) ?? ''
+      }),
+      body: t('desktop:inboxSources.from', { file_name: row.file_name }),
       projectId: row.project_id,
       taskId: null,
       createdAt: row.created_at

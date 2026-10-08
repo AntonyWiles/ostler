@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { imagesAsDescriptionsWarning, type AIProvider } from '@shared/nexus-api'
 import { logAiCall } from './ai-call-logger'
+import { t } from '@shared/i18n'
 
 /**
  * One part of a multimodal message. Image parts stay in the main process:
@@ -161,7 +162,7 @@ let emergencyStop = new AbortController()
 export function abortAllAiRequests(): void {
   const current = emergencyStop
   emergencyStop = new AbortController()
-  current.abort(new Error('Stopped by the emergency stop.'))
+  current.abort(new Error(t('errors:aiProvider.stoppedEmergencyStop')))
 }
 
 /**
@@ -500,7 +501,10 @@ function describeStreamFailure(
 ): unknown {
   if (watchdog.firedAt === 'start') {
     return new Error(
-      `${provider} did not start responding within ${REQUEST_START_TIMEOUT_MS / 1000}s.`
+      t('errors:aiProvider.didNotStartResponding', {
+        provider,
+        REQUEST_START_TIMEOUT_MS: REQUEST_START_TIMEOUT_MS / 1000
+      })
     )
   }
   if (watchdog.firedAt === 'idle') {
@@ -1318,7 +1322,7 @@ export function createProvider(
       return new OpenAICompatibleProvider(
         baseUrl,
         apiKey,
-        isOpenCodeBaseUrl(baseUrl) ? 'OpenCode' : 'Custom OpenAI-compatible',
+        isOpenCodeBaseUrl(baseUrl) ? 'OpenCode' : t('errors:aiProvider.customOpenaiCompatible'),
         sessionId
       )
     default:
@@ -1372,13 +1376,17 @@ export async function listProviderModels(
     )
   } else {
     const resolved = provider === 'openai' ? baseUrl || 'https://api.openai.com/v1' : baseUrl
-    if (!resolved.trim()) throw new Error('Enter a base URL before refreshing the model list.')
+    if (!resolved.trim()) throw new Error(t('errors:aiProvider.enterBaseUrlBefore'))
     const base = normalizeProviderBaseUrl(resolved)
     const res = await aiFetch(`${base}/models`, {
       headers: bearerHeader(apiKey),
       signal
     })
-    if (!res.ok) await throwProviderError(res, provider === 'openai' ? 'OpenAI' : 'Custom provider')
+    if (!res.ok)
+      await throwProviderError(
+        res,
+        provider === 'openai' ? 'OpenAI' : t('errors:aiProvider.customProvider')
+      )
     const body = (await res.json()) as { data?: { id?: string }[] }
     models = (body.data ?? []).flatMap((entry) =>
       entry.id && (provider !== 'openai' || !OPENAI_NON_CHAT_MODEL.test(entry.id))
@@ -1387,6 +1395,6 @@ export async function listProviderModels(
     )
   }
 
-  if (models.length === 0) throw new Error('The provider returned no models.')
+  if (models.length === 0) throw new Error(t('errors:aiProvider.providerReturnedNoModels'))
   return models.sort((a, b) => a.id.localeCompare(b.id))
 }

@@ -2,6 +2,7 @@ import { spawn, ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { isWithinRoot, normalizeAndResolve, sanitizePath } from '../paths'
+import { t } from '@shared/i18n'
 
 const MAX_READABLE_FILE_BYTES = 2 * 1024 * 1024
 const EXCLUDED_DIR_NAMES = new Set([
@@ -46,8 +47,8 @@ export function listDirectory(rootPath: string, relativePath: string): CodeDirEn
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new Error(
         relativePath
-          ? 'This folder no longer exists in the workspace.'
-          : 'This workspace no longer exists on disk. It may have been cleaned up or removed.'
+          ? t('errors:codeWorkspaceService.folderNoLongerExists')
+          : t('errors:codeWorkspaceService.workspaceNoLongerExists')
       )
     }
     throw error
@@ -75,21 +76,23 @@ export function readWorkspaceFile(rootPath: string, relativePath: string): strin
     stat = fs.statSync(target)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new Error('This file no longer exists in the workspace.')
+      throw new Error(t('errors:codeWorkspaceService.fileNoLongerExists'))
     }
     throw error
   }
-  if (stat.isDirectory()) throw new Error('Cannot open a directory as a file')
-  if (stat.size > MAX_READABLE_FILE_BYTES) throw new Error('File is too large to open (over 2 MB)')
+  if (stat.isDirectory()) throw new Error(t('errors:codeWorkspaceService.cannotOpenDirectoryFile'))
+  if (stat.size > MAX_READABLE_FILE_BYTES)
+    throw new Error(t('errors:codeWorkspaceService.fileTooLargeOpen'))
   const buffer = fs.readFileSync(target)
-  if (buffer.subarray(0, 8000).includes(0)) throw new Error('Cannot open a binary file')
+  if (buffer.subarray(0, 8000).includes(0))
+    throw new Error(t('errors:codeWorkspaceService.cannotOpenBinaryFile'))
   return buffer.toString('utf8')
 }
 
 export function writeWorkspaceFile(rootPath: string, relativePath: string, content: string): void {
   const target = resolveWithinRoot(rootPath, relativePath)
   if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
-    throw new Error('Cannot write to a directory')
+    throw new Error(t('errors:codeWorkspaceService.cannotWriteDirectory'))
   }
   fs.writeFileSync(target, content, 'utf8')
 }
