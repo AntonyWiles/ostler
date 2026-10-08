@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { NexusConfig, NexusConfigUpdate } from '@shared/nexus-api'
+import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 
 export function useConfig() {
-  const [config, setConfig] = useState<NexusConfig | null>(null)
+  const [config, setConfig] = useState<RendererConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -25,7 +25,7 @@ export function useConfig() {
     loadConfig()
   }, [])
 
-  const updateConfig = useCallback(async (updates: NexusConfigUpdate) => {
+  const updateConfig = useCallback(async (updates: RendererConfigUpdate) => {
     setLoading(true)
     try {
       const result = await window.nexusAPI.updateConfig(updates)

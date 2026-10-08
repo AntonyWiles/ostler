@@ -5,20 +5,23 @@ import { MainLayout } from './layouts/MainLayout'
 import { SettingsView } from './views/SettingsView'
 import { ProjectDetailView } from './views/ProjectDetailView'
 import { PlanningView } from './views/PlanningView'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import './styles/nexus-theme.css'
 
 export function App() {
   return (
-    <NexusProvider>
-      <MemoryRouter>
-        <Routes>
-          <Route path="/" element={<MainLayout />}>
-            <Route index element={<PlanningView />} />
-            <Route path="settings" element={<SettingsView />} />
-            <Route path="project/:id" element={<ProjectDetailView />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </NexusProvider>
+    <ErrorBoundary scope="app">
+      <NexusProvider>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<MainLayout />}>
+              <Route index element={<PlanningView />} />
+              <Route path="settings" element={<SettingsView />} />
+              <Route path="project/:id" element={<ProjectDetailView />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </NexusProvider>
+    </ErrorBoundary>
   )
 }

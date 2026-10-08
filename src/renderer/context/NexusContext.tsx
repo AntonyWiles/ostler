@@ -7,22 +7,22 @@ import React, {
   useRef,
   ReactNode
 } from 'react'
-import type { WatchedProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
+import type { RendererProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
 
 interface NexusContextValue {
-  projects: WatchedProject[]
+  projects: RendererProject[]
   recentEvents: WatchEvent[]
   watcherStatus: WatcherStatus | null
   loading: boolean
   error: string | null
   refreshProjects: () => Promise<void>
-  getProjectById: (id: string) => WatchedProject | undefined
+  getProjectById: (id: string) => RendererProject | undefined
 }
 
 const NexusContext = createContext<NexusContextValue | undefined>(undefined)
 
 export function NexusProvider({ children }: { children: ReactNode }) {
-  const [projects, setProjects] = useState<WatchedProject[]>([])
+  const [projects, setProjects] = useState<RendererProject[]>([])
   const [recentEvents, setRecentEvents] = useState<WatchEvent[]>([])
   const [watcherStatus, setWatcherStatus] = useState<WatcherStatus | null>(null)
   const [loading, setLoading] = useState(true)

@@ -34,8 +34,8 @@ export function StatusBar() {
       if (cancelled) return
       if (statsResult.ok) setDbStats(statsResult.value)
       if (configResult.ok) {
-        const { provider, model, apiKey } = configResult.value.ai
-        setAi({ provider, model, configured: Boolean(apiKey && model) })
+        const { provider, model, hasApiKey } = configResult.value.ai
+        setAi({ provider, model, configured: hasApiKey && Boolean(model) })
       }
     }
     void load()

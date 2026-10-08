@@ -2,11 +2,11 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { HarnessSettingsSection } from '@renderer/views/settings/HarnessSettingsSection'
-import type { HarnessProjectState, WatchedProject } from '@shared/nexus-api'
+import type { HarnessProjectState, RendererProject } from '@shared/nexus-api'
 import { installNexusApi } from '../../fixtures/nexus-api'
 
 describe('HarnessSettingsSection Auto-Dispatch', () => {
-  const mockProject: WatchedProject = {
+  const mockProject: RendererProject = {
     id: 'proj-harness-test',
     name: 'Nexus Test',
     path: '/path/to/project',
@@ -17,7 +17,7 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'token-bootstrap',
+    hasAutomationToken: false,
     harnessCommitRules: []
   }
 
@@ -155,19 +155,21 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
     })
   })
 
-  it('copies the automation base URL, project id, and token together', async () => {
-    const copyTextMock = vi.fn().mockResolvedValue({ ok: true, value: undefined })
+  it('hides the automation token until Reveal and has main copy the connection text', async () => {
+    const copyConnectionMock = vi.fn().mockResolvedValue({ ok: true, value: 'masked' })
+    const revealMock = vi.fn().mockResolvedValue({ ok: true, value: 'automation-secret' })
     installNexusApi({
       getProjectAutoDispatchConfig: getAutoDispatchMock,
       updateProjectAutoDispatchConfig: updateAutoDispatchMock,
       getConfig: getConfigMock,
-      copyText: copyTextMock
+      copyProjectConnection: copyConnectionMock,
+      revealProjectToken: revealMock
     })
 
     render(
       <HarnessSettingsSection
         id="proj-harness-test"
-        project={{ ...mockProject, automationToken: 'automation-secret' }}
+        project={{ ...mockProject, hasAutomationToken: true }}
         setProject={vi.fn()}
         refreshProjects={vi.fn()}
         harnessState={mockHarnessState}
@@ -183,22 +185,18 @@ describe('HarnessSettingsSection Auto-Dispatch', () => {
     await waitFor(() => expect(getConfigMock).toHaveBeenCalled())
 
     fireEvent.click(screen.getByText('Planning automation API'))
+    expect(screen.queryByText('automation-secret')).not.toBeInTheDocument()
     // The "Connect manually (advanced)" harness section has its own Copy
     // button; the automation section's is the first one in document order.
     const [copyButton] = screen.getAllByRole('button', { name: 'Copy' })
     await waitFor(() => expect(copyButton).not.toBeDisabled())
     fireEvent.click(copyButton)
+    await waitFor(() =>
+      expect(copyConnectionMock).toHaveBeenCalledWith('proj-harness-test', 'automation')
+    )
 
-    await waitFor(() => {
-      expect(copyTextMock).toHaveBeenCalledWith(
-        [
-          'Base URL: http://127.0.0.1:8935/automation/proj-harness-test',
-          'Project ID: proj-harness-test',
-          'Authorization: Bearer automation-secret',
-          '',
-          'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
-        ].join('\n')
-      )
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal automation token' }))
+    expect(await screen.findByText('automation-secret')).toBeInTheDocument()
+    expect(revealMock).toHaveBeenCalledWith('proj-harness-test', 'automation')
   })
 })

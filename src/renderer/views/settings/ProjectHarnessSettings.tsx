@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { HarnessProjectState, HarnessReport, WatchedProject } from '@shared/nexus-api'
+import type { HarnessProjectState, HarnessReport, RendererProject } from '@shared/nexus-api'
 import { HarnessSettingsSection } from './HarnessSettingsSection'
 
 interface ProjectHarnessSettingsProps {
-  projects: WatchedProject[]
+  projects: RendererProject[]
   refreshProjects: () => void
 }
 
@@ -14,7 +14,7 @@ interface ProjectHarnessSettingsProps {
  */
 export function ProjectHarnessSettings({ projects, refreshProjects }: ProjectHarnessSettingsProps) {
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
-  const [project, setProject] = useState<WatchedProject | null>(null)
+  const [project, setProject] = useState<RendererProject | null>(null)
   const [harnessState, setHarnessState] = useState<HarnessProjectState | null>(null)
   const [harnessReport, setHarnessReport] = useState<HarnessReport | null>(null)
   const [harnessPort, setHarnessPort] = useState<number | null>(null)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { join } from 'path'
-import { resolveDataDir } from '../../electron/data-dir'
+import { resolveDataDir } from '../../electron/app/data-dir'
 import { BRAND } from '../../src/shared/brand'
 
 describe('resolveDataDir', () => {

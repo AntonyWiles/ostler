@@ -1,4 +1,4 @@
-import type { PlanningPriority, PlanningWorkItemStatus, WatchedProject } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ModalBackdrop } from '../../components/ModalBackdrop'
 
@@ -7,7 +7,7 @@ export function CreateRecordModal({
   selectedProject
 }: {
   ws: PlanningWorkspace
-  selectedProject: WatchedProject | undefined
+  selectedProject: RendererProject | undefined
 }) {
   if (!ws.createMode) return null
   return (

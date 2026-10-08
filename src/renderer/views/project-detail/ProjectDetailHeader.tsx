@@ -1,9 +1,9 @@
 import React from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import type { GitProjectState, HarnessProjectState, WatchedProject } from '@shared/nexus-api'
+import type { GitProjectState, HarnessProjectState, RendererProject } from '@shared/nexus-api'
 
 interface ProjectDetailHeaderProps {
-  project: WatchedProject
+  project: RendererProject
   gitState: GitProjectState | null
   harnessState: HarnessProjectState | null
 }

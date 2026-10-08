@@ -35,14 +35,8 @@ interface ExecutionQueueSectionProps {
   toggleHarnessTaskAutoContinue: (task: HarnessTask) => Promise<void>
   changeHarnessTaskPriority: (task: HarnessTask, priority: PlanningPriority) => Promise<void>
   cancelHarnessTask: (task: HarnessTask) => Promise<void>
-  resumeSessionPrompt: (
-    session: {
-      id: string
-      token: string
-      workspace: { worktreePath: string; baseBranch: string; baseCommit: string } | null
-    },
-    task: { title: string; details: string | null }
-  ) => Promise<void>
+  /** Copies the session's prompt again (built in main) and shows its masked preview. */
+  resumeSessionPrompt: (session: { id: string }) => Promise<void>
   runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
   persistHarnessQueueOrder: (orderedTaskIds: string[]) => Promise<boolean>
   openSessionReview?: (sessionId: string) => void
@@ -658,10 +652,7 @@ Execution records stay in history and linked project work returns to Ready, so e
                     <>
                       <span>Waiting for first agent connection</span>
                       {session && (
-                        <button
-                          type="button"
-                          onClick={() => void resumeSessionPrompt(session, task)}
-                        >
+                        <button type="button" onClick={() => void resumeSessionPrompt(session)}>
                           Show prompt again
                         </button>
                       )}

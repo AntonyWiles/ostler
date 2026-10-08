@@ -15,6 +15,7 @@ import { formatHarnessReportMarkdown, type HarnessService } from '../services/ha
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import { embeddedFailureNote, embeddedRunPhase } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
+import { toRendererProject, toRendererSession } from '@shared/renderer-config'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
   harnessService: HarnessService
@@ -74,13 +75,15 @@ export function registerHarnessHandlers({
   }
 
   projectIpc(IPC_CHANNELS.GET_HARNESS_STATE, (project) => harnessService.getState(project))
+  // Start calls return the session without its token: the prompt that carries
+  // it is built and copied by main (COPY_HARNESS_SESSION_PROMPT).
   mutatingIpc(IPC_CHANNELS.HARNESS_START_SESSION, (project, title: string, overview: string) =>
-    harnessService.startSession(project, title, overview)
+    harnessService.startSession(project, title, overview).then(toRendererSession)
   )
   mutatingIpc(IPC_CHANNELS.HARNESS_START_TASK_SESSION, async (project, taskId: string) => {
     const session = await harnessService.startSessionForTask(project, taskId)
     syncLinkedWorkItem(project.id, taskId, 'active')
-    return session
+    return toRendererSession(session)
   })
   // Manual trigger only (H1) - never called automatically. Provisions a slot
   // exactly like HARNESS_START_TASK_SESSION, then hands it to
@@ -116,7 +119,7 @@ export function registerHarnessHandlers({
         notifyHarnessState(project)
       }
     })
-    return session
+    return toRendererSession(session)
   })
   mutatingIpc(
     IPC_CHANNELS.HARNESS_UPDATE_SESSION,
@@ -190,13 +193,13 @@ export function registerHarnessHandlers({
     }
   )
   handleIpc(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, async (_event, projectId: string) =>
-    configStore.regenerateHarnessToken(projectId)
+    toRendererProject(configStore.regenerateHarnessToken(projectId))
   )
   handleIpc(IPC_CHANNELS.AUTOMATION_GENERATE_TOKEN, async (_event, projectId: string) =>
-    configStore.generateAutomationToken(projectId)
+    toRendererProject(configStore.generateAutomationToken(projectId))
   )
   handleIpc(IPC_CHANNELS.AUTOMATION_REVOKE_TOKEN, async (_event, projectId: string) =>
-    configStore.revokeAutomationToken(projectId)
+    toRendererProject(configStore.revokeAutomationToken(projectId))
   )
   mutatingIpc(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, async (project, taskId: string) => {
     const claimedBy = harnessService

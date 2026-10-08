@@ -19,7 +19,10 @@ interface WorkspaceBoundarySectionProps {
   harnessBusy: boolean
   workspaceSlotsFull: boolean
   workspaceCapacity: { used: number; maximum: number }
+  /** The started session's prompt with its token masked; main holds the real one. */
   startedSessionPrompt: string | null
+  /** Builds and copies the real prompt in main; false when that failed (the error is shown). */
+  copyStartedSessionPrompt: () => Promise<boolean>
   startSandboxedSession: () => Promise<void>
   setHarnessError: (err: string | null) => void
 }
@@ -35,6 +38,7 @@ export function WorkspaceBoundarySection({
   workspaceSlotsFull,
   workspaceCapacity,
   startedSessionPrompt,
+  copyStartedSessionPrompt,
   startSandboxedSession,
   setHarnessError
 }: WorkspaceBoundarySectionProps) {
@@ -386,7 +390,7 @@ export function WorkspaceBoundarySection({
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() =>
-                    void navigator.clipboard.writeText(
+                    void window.nexusAPI.copyText(
                       `${controlExport.diffCommand}
 ${controlExport.mergeCommand}`
                     )
@@ -472,11 +476,7 @@ ${controlExport.mergeCommand}`
               type="button"
               className="btn btn-secondary"
               onClick={async () => {
-                const copied = await window.nexusAPI.copyText(startedSessionPrompt)
-                if (!copied.ok) {
-                  setHarnessError(copied.error)
-                  return
-                }
+                if (!(await copyStartedSessionPrompt())) return
                 setStartedSessionPromptCopied(true)
                 setTimeout(() => setStartedSessionPromptCopied(false), 2000)
               }}

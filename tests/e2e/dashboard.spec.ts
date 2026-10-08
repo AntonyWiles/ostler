@@ -471,15 +471,32 @@ test('creates and moves persistent work from the Planning workspace', async () =
       'e2e-planning-project',
       item.linkedHarnessTaskId
     )
-    return sessionResult.ok
-      ? { session: sessionResult.value, port: configResult.value.harness.port }
+    if (!sessionResult.ok) return null
+    // The renderer never holds the session token: main builds the prompt,
+    // copies it, and returns it masked.
+    const promptResult = await api.copyHarnessSessionPrompt(
+      'e2e-planning-project',
+      sessionResult.value.id
+    )
+    return promptResult.ok
+      ? {
+          session: sessionResult.value,
+          port: configResult.value.harness.port,
+          preview: promptResult.value
+        }
       : null
   })
   expect(execution).not.toBeNull()
   await expect(window.getByText('Agent starting', { exact: true })).toBeVisible()
 
+  // The agent works from the copied prompt, exactly as a human pastes it.
+  const copiedPrompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const sessionToken = /Bearer (\S+)/.exec(copiedPrompt)?.[1] ?? ''
+  expect(copiedPrompt).toContain(`You are session ${execution!.session.id}`)
+  expect(sessionToken).not.toBe('')
+  expect(execution!.preview).not.toContain(sessionToken)
   const harnessBase = `http://127.0.0.1:${execution!.port}/harness/e2e-planning-project`
-  const authHeaders = { Authorization: `Bearer ${execution!.session.token}` }
+  const authHeaders = { Authorization: `Bearer ${sessionToken}` }
   const connectResponse = await fetch(`${harnessBase}/status`, { headers: authHeaders })
   expect(connectResponse.ok).toBe(true)
   await expect(window.getByText('Agent active', { exact: true })).toBeVisible()
@@ -714,6 +731,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('button', { name: 'Harness', exact: true }).click()
   await window.getByText('Connect manually (advanced)').click()
+  // The shared token stays in main until the human asks to see it.
+  await expect(window.getByText('e2e-test-token')).toHaveCount(0)
+  await window.getByRole('button', { name: 'Reveal shared harness token' }).click()
   await expect(window.getByText('e2e-test-token')).toBeVisible()
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 })
@@ -1079,17 +1099,24 @@ test('preserves the API key while changing another AI setting', async () => {
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('button', { name: 'Ai', exact: true }).click()
 
+  // The renderer only ever sees whether a key is saved and its last four
+  // characters; the key itself stays in main.
   const readApiKey = () =>
     window.evaluate(async () => {
       const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
       const result = await api.getConfig()
-      return result.ok ? result.value.ai.apiKey : null
+      if (!result.ok) return null
+      const ai = result.value.ai as Record<string, unknown>
+      return { hasApiKey: ai.hasApiKey, apiKeyHint: ai.apiKeyHint, apiKey: ai.apiKey }
     })
+  const saved = { hasApiKey: true, apiKeyHint: '-key', apiKey: undefined }
 
   await window.locator('input[type="password"]').fill('temporary-test-key')
-  await expect.poll(readApiKey).toBe('temporary-test-key')
+  await window.getByRole('button', { name: 'Save key' }).click()
+  await expect.poll(readApiKey).toEqual(saved)
+  await expect(window.getByText('Key saved ••••-key')).toBeVisible()
 
   await window.locator('select').nth(1).selectOption('custom')
   await window.locator('input[type="text"]').first().fill('https://example.test/v1')
-  await expect.poll(readApiKey).toBe('temporary-test-key')
+  await expect.poll(readApiKey).toEqual(saved)
 })

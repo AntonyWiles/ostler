@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type BackupEntry } from '@shared/nexus-api'
+import { type BackupEntry } from '@shared/nexus-api'
 import { BackupsSection } from '@renderer/views/settings/BackupsSection'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
 
 const BACKUP: BackupEntry = {
   id: '20261008-101500-000-manual',
@@ -18,7 +18,7 @@ const BACKUP: BackupEntry = {
 describe('BackupsSection', () => {
   it('lists backups with their kind and size, and says what is not included', async () => {
     installNexusApi({ listBackups: async () => ({ ok: true, value: [BACKUP] }) })
-    render(<BackupsSection config={DEFAULT_CONFIG} saveConfig={vi.fn()} />)
+    render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     expect(await screen.findByText('Manual')).toBeInTheDocument()
     expect(screen.getByText('2 KB')).toBeInTheDocument()
@@ -32,7 +32,7 @@ describe('BackupsSection', () => {
       listBackups: async () => ({ ok: true, value: [BACKUP] }),
       restoreBackup
     })
-    render(<BackupsSection config={DEFAULT_CONFIG} saveConfig={vi.fn()} />)
+    render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /^Restore backup from/ }))
     expect(restoreBackup).not.toHaveBeenCalled()
@@ -57,7 +57,7 @@ describe('BackupsSection', () => {
       .mockResolvedValue({ ok: true, value: [BACKUP] })
     const createBackup = vi.fn(async () => ({ ok: true as const, value: BACKUP }))
     installNexusApi({ listBackups, createBackup })
-    render(<BackupsSection config={DEFAULT_CONFIG} saveConfig={vi.fn()} />)
+    render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     expect(await screen.findByText('No backups yet.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back up now' }))
@@ -74,7 +74,7 @@ describe('BackupsSection', () => {
         value: [{ ...BACKUP, restoreBlockedReason: 'Written by a newer version of Nexus.' }]
       })
     })
-    render(<BackupsSection config={DEFAULT_CONFIG} saveConfig={vi.fn()} />)
+    render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     expect(await screen.findByRole('button', { name: /^Restore backup from/ })).toBeDisabled()
   })
@@ -82,7 +82,7 @@ describe('BackupsSection', () => {
   it('saves the automatic-backup switch and the keep count', async () => {
     installNexusApi({ listBackups: async () => ({ ok: true, value: [] }) })
     const saveConfig = vi.fn().mockResolvedValue(undefined)
-    render(<BackupsSection config={DEFAULT_CONFIG} saveConfig={saveConfig} />)
+    render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={saveConfig} />)
     await screen.findByText('No backups yet.')
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Automatic backups' }))

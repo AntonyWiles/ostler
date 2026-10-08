@@ -1,0 +1,28 @@
+.nexus-error-boundary-content {
+  display: contents;
+}
+
+.nexus-error-boundary {
+  max-width: 560px;
+  margin: var(--space-7) auto;
+  padding: var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.nexus-error-boundary-message {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
+.nexus-error-boundary-note {
+  color: var(--color-text-secondary);
+}
+
+.nexus-error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}

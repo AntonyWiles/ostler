@@ -1,4 +1,5 @@
 import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
+import { openExternalUrl } from '../app/security'
 import { projectIpcHandlers } from './handle-ipc'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
@@ -92,7 +93,7 @@ export function registerLibraryHandlers({
     const item = libraryService.getItem(project.id, itemId)
     if (item.kind === 'link') {
       // cleanUrl re-checks the stored value: http and https only.
-      await shell.openExternal(cleanUrl(item.url))
+      await openExternalUrl(cleanUrl(item.url))
       return undefined
     }
     if (!item.file) throw new Error('This library item has nothing to open')

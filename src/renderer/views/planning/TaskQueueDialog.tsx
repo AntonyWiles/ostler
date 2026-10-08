@@ -2,11 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { HarnessTask, PlanningPriority } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { isHarnessPort } from '../../lib/harness-url'
-import {
-  buildHarnessSessionPrompt,
-  type HarnessSessionPromptTarget
-} from '../../lib/harness-session-prompt'
+import { isHarnessPort } from '@shared/harness-url'
 import { ExecutionQueueSection } from './ExecutionQueueSection'
 import { WorkspaceBoundarySection } from './WorkspaceBoundarySection'
 import { SessionReviewModal } from './SessionReviewModal'
@@ -23,7 +19,12 @@ interface TaskQueueDialogProps {
 export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sessionPrompt, setSessionPrompt] = useState<string | null>(null)
+  // The prompt carries the session's token, so main builds it and copies it;
+  // this holds only the masked preview and which session it belongs to.
+  const [sessionPrompt, setSessionPrompt] = useState<{
+    sessionId: string
+    preview: string
+  } | null>(null)
   const [promptCopied, setPromptCopied] = useState(false)
   const [reviewSessionId, setReviewSessionId] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -107,22 +108,22 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
     await runHarnessAction(() => window.nexusAPI.startHarnessEmbeddedSession(projectId, taskId))
   }
 
-  const showSessionPrompt = async (
-    session: HarnessSessionPromptTarget,
-    task: { title: string; details: string | null }
-  ) => {
+  /** Builds the session's prompt in main, copies it, and shows the masked preview. */
+  const copySessionPrompt = async (sessionId: string): Promise<boolean> => {
     setError(null)
-    const configResult = await window.nexusAPI.getConfig()
-    if (!configResult.ok) {
-      setError(`Failed to read harness settings: ${configResult.error}`)
-      return
+    const result = await window.nexusAPI.copyHarnessSessionPrompt(projectId, sessionId)
+    if (!result.ok) {
+      setError(result.error)
+      return false
     }
-    const port = configResult.value.harness.port
-    if (!isHarnessPort(port)) {
-      setError('Harness API has an invalid port. Set a port from 1 to 65535 in Settings.')
-      return
-    }
-    setSessionPrompt(buildHarnessSessionPrompt(port, projectId, session, task))
+    setSessionPrompt({ sessionId, preview: result.value })
+    setPromptCopied(true)
+    setTimeout(() => setPromptCopied(false), 2000)
+    return true
+  }
+
+  const showSessionPrompt = async (session: { id: string }) => {
+    await copySessionPrompt(session.id)
   }
 
   const startSandboxedSession = async () => {
@@ -153,7 +154,7 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
         setError(result.error)
         return
       }
-      setSessionPrompt(buildHarnessSessionPrompt(port, projectId, result.value, task))
+      await copySessionPrompt(result.value.id)
       await refresh()
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : 'Failed to start agent session')
@@ -191,19 +192,8 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
           {sessionPrompt && (
             <details className="nexus-planning-task-queue-prompt" open>
               <summary>Agent session prompt</summary>
-              <pre>{sessionPrompt}</pre>
-              <button
-                type="button"
-                onClick={async () => {
-                  const result = await window.nexusAPI.copyText(sessionPrompt)
-                  if (!result.ok) {
-                    setError(result.error)
-                    return
-                  }
-                  setPromptCopied(true)
-                  setTimeout(() => setPromptCopied(false), 2000)
-                }}
-              >
+              <pre>{sessionPrompt.preview}</pre>
+              <button type="button" onClick={() => void copySessionPrompt(sessionPrompt.sessionId)}>
                 {promptCopied ? 'Copied' : 'Copy prompt'}
               </button>
             </details>
@@ -228,7 +218,11 @@ export function TaskQueueDialog({ projectId, ws, onClose }: TaskQueueDialogProps
               harnessBusy={busy}
               workspaceSlotsFull={workspaceSlotsFull}
               workspaceCapacity={workspaceCapacity}
-              startedSessionPrompt={sessionPrompt}
+              startedSessionPrompt={sessionPrompt?.preview ?? null}
+              copyStartedSessionPrompt={async () => {
+                if (!sessionPrompt) return false
+                return copySessionPrompt(sessionPrompt.sessionId)
+              }}
               startSandboxedSession={startSandboxedSession}
               setHarnessError={setError}
             />

@@ -1,4 +1,8 @@
-import type { NexusAPI } from '@shared/nexus-api'
+import { DEFAULT_CONFIG, type NexusAPI, type RendererConfig } from '@shared/nexus-api'
+import { toRendererConfig } from '@shared/renderer-config'
+
+/** The default config as `getConfig` hands it to the renderer: no key, no tokens. */
+export const RENDERER_DEFAULT_CONFIG: RendererConfig = toRendererConfig(DEFAULT_CONFIG)
 
 /**
  * Installs a `window.nexusAPI` fake typed against the real `NexusAPI` contract.

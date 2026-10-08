@@ -5,7 +5,8 @@ import type {
   EventQuery,
   ExportOptions,
   NewProjectRequest,
-  NexusConfigUpdate,
+  RendererConfigUpdate,
+  RendererProjectUpdate,
   WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
@@ -18,6 +19,12 @@ import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectScaffoldService } from '../services/project-scaffold-service'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { handleIpc } from './handle-ipc'
+import {
+  fromRendererConfigUpdate,
+  fromRendererProjectUpdate,
+  toRendererConfig,
+  toRendererProject
+} from '@shared/renderer-config'
 
 export interface ProjectHandlerDependencies {
   configStore: ConfigStore
@@ -51,12 +58,12 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     validateProjectRelativePath
   } = dependencies
 
-  handleIpc(IPC_CHANNELS.GET_PROJECTS, () => configStore.getProjects())
+  handleIpc(IPC_CHANNELS.GET_PROJECTS, () => configStore.getProjects().map(toRendererProject))
 
   handleIpc(IPC_CHANNELS.ADD_PROJECT, (_event, projectPath: string, name: string) => {
     const project = configStore.addProject(projectPath, name)
     runtimeController.start(project)
-    return project
+    return toRendererProject(project)
   })
 
   handleIpc(IPC_CHANNELS.GET_NEW_PROJECT_DEFAULTS, () => projectScaffoldService.getDefaults())
@@ -68,7 +75,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   handleIpc(IPC_CHANNELS.CREATE_PROJECT, async (_event, request: NewProjectRequest) => {
     const result = await projectScaffoldService.create(request)
     runtimeController.start(result.project)
-    return result
+    return { ...result, project: toRendererProject(result.project) }
   })
 
   handleIpc(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, async (_event, id: string) => {
@@ -92,16 +99,16 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     return { retainedBranches }
   })
 
-  handleIpc(IPC_CHANNELS.UPDATE_PROJECT, (_event, id: string, updates: Record<string, unknown>) => {
+  handleIpc(IPC_CHANNELS.UPDATE_PROJECT, (_event, id: string, updates: RendererProjectUpdate) => {
     const previous = configStore.getProjects().find((item) => item.id === id)
     if (!previous) throw new Error('Project not found')
-    const project = configStore.updateProject(id, updates)
+    const project = configStore.updateProject(id, fromRendererProjectUpdate(updates))
     harnessService.syncCommitRules(project)
     if (previous.enabled !== project.enabled) {
       if (project.enabled) runtimeController.start(project)
       else runtimeController.stop(project.id)
     }
-    return project
+    return toRendererProject(project)
   })
 
   handleIpc(IPC_CHANNELS.BROWSE_FOR_FOLDER, async (_event, title?: string) => {
@@ -217,8 +224,13 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     return gitReader.getBranchGraph(projectId, project.path, maxCount)
   })
 
-  handleIpc(IPC_CHANNELS.GET_CONFIG, () => configStore.get())
-  handleIpc(IPC_CHANNELS.UPDATE_CONFIG, (_event, updates: NexusConfigUpdate) => {
+  // The renderer never sees the AI key or a project token (renderer-config.ts).
+  handleIpc(IPC_CHANNELS.GET_CONFIG, () => toRendererConfig(configStore.get()))
+  handleIpc(IPC_CHANNELS.CLEAR_AI_API_KEY, () =>
+    toRendererConfig(configStore.update({ ai: { apiKey: '' } }))
+  )
+  handleIpc(IPC_CHANNELS.UPDATE_CONFIG, (_event, rendererUpdates: RendererConfigUpdate) => {
+    const updates = fromRendererConfigUpdate(rendererUpdates)
     const previous = configStore.get()
     const config = configStore.update(updates)
     runtimeController.reconfigure(previous, config)
@@ -226,15 +238,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
       if (config.harness.enabled) harnessHttpServer.start(config.harness.port)
       else harnessHttpServer.stop()
     }
-    if (updates.projects) {
-      for (const project of config.projects) {
-        const priorProject = previous.projects.find((candidate) => candidate.id === project.id)
-        if (!priorProject || priorProject.enabled !== project.enabled) {
-          if (project.enabled) runtimeController.start(project)
-          else runtimeController.stop(project.id)
-        }
-      }
-    }
-    return config
+    return toRendererConfig(config)
   })
 }

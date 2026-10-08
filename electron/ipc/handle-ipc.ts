@@ -1,5 +1,6 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { Result, WatchedProject } from '@shared/nexus-api'
+import { appLog } from '../app/logging'
 
 type IpcHandler<TArgs extends unknown[], TValue> = (
   event: IpcMainInvokeEvent,
@@ -9,6 +10,8 @@ type IpcHandler<TArgs extends unknown[], TValue> = (
 /**
  * Registers an IPC handler that always returns the Nexus Result contract.
  * Domain handlers can throw normally; raw exceptions never cross the bridge.
+ * The user sees the error's message alone (no "Error: " prefix); its stack
+ * goes to main.log.
  */
 export function handleIpc<TArgs extends unknown[], TValue>(
   channel: string,
@@ -18,9 +21,16 @@ export function handleIpc<TArgs extends unknown[], TValue>(
     try {
       return { ok: true, value: await handler(event, ...args) }
     } catch (error) {
-      return { ok: false, error: String(error) }
+      appLog.error(`IPC ${channel} failed`, error)
+      return { ok: false, error: ipcErrorMessage(error) }
     }
   })
+}
+
+/** What a failed IPC call tells the renderer: the message, never the stack. */
+export function ipcErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message || error.name
+  return String(error)
 }
 
 type ProjectHandler<TArgs extends unknown[], TValue> = (

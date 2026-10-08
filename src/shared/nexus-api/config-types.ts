@@ -1,6 +1,6 @@
 import type { AIProvider, AIVisionSetting } from './ai-types'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
-import type { WatchedProject } from './project-types'
+import type { RendererProject, WatchedProject } from './project-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
@@ -80,6 +80,23 @@ export type NexusConfigUpdate = {
   automationApi?: Partial<NexusConfig['automationApi']>
   backups?: Partial<NexusConfig['backups']>
 }
+
+/**
+ * The config as the renderer sees it (`toRendererConfig`): no AI key and no
+ * project tokens. `hasApiKey` and `apiKeyHint` (the key's last four
+ * characters) are all a screen needs to say a key is saved.
+ */
+export interface RendererConfig extends Omit<NexusConfig, 'projects' | 'ai'> {
+  projects: RendererProject[]
+  ai: Omit<NexusConfig['ai'], 'apiKey'> & { hasApiKey: boolean; apiKeyHint: string }
+}
+
+/**
+ * What the renderer may send to `updateConfig`. Projects change through their
+ * own calls, never here. A missing or empty `ai.apiKey` keeps the saved key;
+ * `clearAiApiKey` removes it.
+ */
+export type RendererConfigUpdate = Omit<NexusConfigUpdate, 'projects'>
 
 // ─── Notification Types ─────────────────────────────────────────────────────
 

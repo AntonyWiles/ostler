@@ -123,13 +123,14 @@ export function SessionReviewModal({
   }
 
   const copyCommand = async (command: string) => {
-    try {
-      await navigator.clipboard.writeText(command)
-      setCopiedCommand(command)
-      window.setTimeout(() => setCopiedCommand(null), 1500)
-    } catch (error) {
-      setHarnessError(error instanceof Error ? error.message : 'Failed to copy to clipboard')
+    // Through main: web content has no clipboard permission (electron/app/security.ts).
+    const copied = await window.nexusAPI.copyText(command)
+    if (!copied.ok) {
+      setHarnessError(copied.error)
+      return
     }
+    setCopiedCommand(command)
+    window.setTimeout(() => setCopiedCommand(null), 1500)
   }
 
   /**

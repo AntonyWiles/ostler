@@ -2,8 +2,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StatusBar } from '@renderer/components/StatusBar'
-import { DEFAULT_CONFIG, type WatcherStatus } from '@shared/nexus-api'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { type WatcherStatus } from '@shared/nexus-api'
+import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
 
 const watcherStatus: WatcherStatus = {
   running: true,
@@ -39,11 +39,11 @@ function stubApi(overrides: { sizeBytes?: number; apiKey?: string; model?: strin
     getConfig: async () => ({
       ok: true,
       value: {
-        ...DEFAULT_CONFIG,
+        ...RENDERER_DEFAULT_CONFIG,
         ai: {
-          ...DEFAULT_CONFIG.ai,
+          ...RENDERER_DEFAULT_CONFIG.ai,
           provider: 'openai',
-          apiKey: overrides.apiKey ?? 'sk-test',
+          hasApiKey: (overrides.apiKey ?? 'sk-test') !== '',
           model: overrides.model ?? 'gpt-4o'
         }
       }

@@ -11,9 +11,10 @@ import type {
   CodeDirEntry,
   DatabaseStats,
   ProjectStateUpdate,
+  RendererErrorReport,
   Result
 } from './common-types'
-import type { NexusConfig, NexusConfigUpdate, NexusNotification } from './config-types'
+import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupEntry } from './backup-types'
 import type {
   CreateLibraryItemInput,
@@ -41,6 +42,7 @@ import type {
   HarnessRecoveryRecord,
   HarnessReport,
   HarnessSession,
+  RendererHarnessSession,
   HarnessTaskRejection,
   HarnessSessionBranchComparison,
   HarnessSessionDiff,
@@ -112,7 +114,9 @@ import type {
   ProjectRemovalArchive,
   ProjectRemovalInventory,
   ProjectRemovalPurge,
-  WatchedProject,
+  ProjectTokenKind,
+  RendererProject,
+  RendererProjectUpdate,
   WatcherStatus,
   WatchEvent
 } from './project-types'
@@ -249,7 +253,7 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_BOARD_PRESET: 'nexus:delete-planning-board-preset',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
-  GET_PLANNING_AGENT_HANDOFF: 'nexus:get-planning-agent-handoff',
+  COPY_PLANNING_AGENT_HANDOFF: 'nexus:copy-planning-agent-handoff',
   BREAK_DOWN_PLANNING_GOAL: 'nexus:break-down-planning-goal',
   APPROVE_AI_PLANNING_DRAFT: 'nexus:approve-ai-planning-draft',
   GENERATE_AI_NEXT_TASKS: 'nexus:generate-ai-next-tasks',
@@ -293,6 +297,17 @@ export const IPC_CHANNELS = {
   // Config
   GET_CONFIG: 'nexus:get-config',
   UPDATE_CONFIG: 'nexus:update-config',
+  CLEAR_AI_API_KEY: 'nexus:clear-ai-api-key',
+
+  // Prompts and tokens (built in main, which holds the secrets)
+  COPY_HARNESS_SESSION_PROMPT: 'nexus:copy-harness-session-prompt',
+  COPY_AUTOMATION_TASK_PROMPT: 'nexus:copy-automation-task-prompt',
+  COPY_PROJECT_CONNECTION: 'nexus:copy-project-connection',
+  REVEAL_PROJECT_TOKEN: 'nexus:reveal-project-token',
+
+  // Diagnostics
+  LOG_RENDERER_ERROR: 'nexus:log-renderer-error',
+  COPY_DIAGNOSTICS: 'nexus:copy-diagnostics',
 
   // System
   OPEN_IN_EXPLORER: 'nexus:open-in-explorer',
@@ -359,8 +374,8 @@ export const IPC_CHANNELS = {
  */
 export interface NexusAPI {
   // --- Projects ---
-  getProjects(): Promise<Result<WatchedProject[]>>
-  addProject(path: string, name: string): Promise<Result<WatchedProject>>
+  getProjects(): Promise<Result<RendererProject[]>>
+  addProject(path: string, name: string): Promise<Result<RendererProject>>
   getNewProjectDefaults(): Promise<Result<NewProjectDefaults>>
   checkNewProjectLocation(
     parentPath: string,
@@ -373,7 +388,7 @@ export interface NexusAPI {
   archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive>>
   /** Irreversible: deletes every Nexus-held record and directory, then forgets the project. */
   purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
-  updateProject(id: string, updates: Partial<WatchedProject>): Promise<Result<WatchedProject>>
+  updateProject(id: string, updates: RendererProjectUpdate): Promise<Result<RendererProject>>
   browseForFolder(title?: string): Promise<Result<string | null>>
 
   // --- Watcher ---
@@ -402,16 +417,22 @@ export interface NexusAPI {
     projectId: string,
     title: string,
     overview: string
-  ): Promise<Result<HarnessSession>>
+  ): Promise<Result<RendererHarnessSession>>
   /** Starts a sandboxed session and atomically claims the selected queued task. */
-  startHarnessTaskSession(projectId: string, taskId: string): Promise<Result<HarnessSession>>
+  startHarnessTaskSession(
+    projectId: string,
+    taskId: string
+  ): Promise<Result<RendererHarnessSession>>
   /**
    * Manual trigger for a Nexus-managed embedded (opencode-backed) session:
    * provisions a slot exactly like `startHarnessTaskSession`, then starts a
    * headless opencode process inside it instead of waiting for an external
    * agent to connect. Additive - never replaces `startHarnessTaskSession`.
    */
-  startHarnessEmbeddedSession(projectId: string, taskId: string): Promise<Result<HarnessSession>>
+  startHarnessEmbeddedSession(
+    projectId: string,
+    taskId: string
+  ): Promise<Result<RendererHarnessSession>>
   updateHarnessSession(
     projectId: string,
     sessionId: string,
@@ -449,9 +470,20 @@ export interface NexusAPI {
     questionId: string,
     answer: string
   ): Promise<Result<HarnessQuestion>>
-  regenerateHarnessToken(projectId: string): Promise<Result<WatchedProject>>
-  generateAutomationToken(projectId: string): Promise<Result<WatchedProject>>
-  revokeAutomationToken(projectId: string): Promise<Result<WatchedProject>>
+  regenerateHarnessToken(projectId: string): Promise<Result<RendererProject>>
+  generateAutomationToken(projectId: string): Promise<Result<RendererProject>>
+  revokeAutomationToken(projectId: string): Promise<Result<RendererProject>>
+  /**
+   * Builds the external-agent prompt for a started session (with its token),
+   * copies it to the clipboard, and returns the prompt with the token masked.
+   */
+  copyHarnessSessionPrompt(projectId: string, sessionId: string): Promise<Result<string>>
+  /** The Agent Task Prompt card: builds, copies, and returns the masked preview. */
+  copyAutomationTaskPrompt(projectId: string, task: string): Promise<Result<string>>
+  /** Copies a token's connection text (base URL, token, /help); returns it masked. */
+  copyProjectConnection(projectId: string, kind: ProjectTokenKind): Promise<Result<string>>
+  /** One token, on demand, for an explicit Reveal action. */
+  revealProjectToken(projectId: string, kind: ProjectTokenKind): Promise<Result<string>>
   forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
   cancelHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTaskPlanningUpdate>>
   reorderHarnessTasks(projectId: string, orderedTaskIds: string[]): Promise<Result<HarnessTask[]>>
@@ -691,7 +723,8 @@ export interface NexusAPI {
     projectId: string,
     workItemIds: string[]
   ): Promise<Result<PlanningBulkQueueResult>>
-  getPlanningAgentHandoff(projectId: string, workItemId: string): Promise<Result<string>>
+  /** Builds a queued work item's agent handoff, copies it, and returns it with the token masked. */
+  copyPlanningAgentHandoff(projectId: string, workItemId: string): Promise<Result<string>>
   breakDownPlanningGoal(
     projectId: string,
     goalId: string,
@@ -834,8 +867,16 @@ export interface NexusAPI {
   ): Promise<Result<{ review: TaskReview; createdWorkItem: PlanningWorkItem }>>
 
   // --- Config ---
-  getConfig(): Promise<Result<NexusConfig>>
-  updateConfig(updates: NexusConfigUpdate): Promise<Result<NexusConfig>>
+  getConfig(): Promise<Result<RendererConfig>>
+  /** A missing or empty `ai.apiKey` keeps the saved key. */
+  updateConfig(updates: RendererConfigUpdate): Promise<Result<RendererConfig>>
+  clearAiApiKey(): Promise<Result<RendererConfig>>
+
+  // --- Diagnostics ---
+  /** Forwards a renderer error to main.log (rate-limited and size-capped in main). */
+  logRendererError(report: RendererErrorReport): Promise<Result<void>>
+  /** Copies redacted diagnostics text for a bug report to the clipboard. */
+  copyDiagnostics(): Promise<Result<void>>
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>

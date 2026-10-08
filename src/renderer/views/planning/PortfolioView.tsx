@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import type {
   PlanningReadinessReport,
   PlanningWorkItemMetrics,
-  WatchedProject
+  RendererProject
 } from '@shared/nexus-api'
 import { buildReadinessReport } from '@shared/planning-readiness'
 import { aggregatePortfolio, type PortfolioSummary } from './portfolio-aggregation'
 
-export function PortfolioView({ projects }: { projects: WatchedProject[] }) {
+export function PortfolioView({ projects }: { projects: RendererProject[] }) {
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {

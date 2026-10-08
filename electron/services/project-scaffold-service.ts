@@ -6,7 +6,8 @@ import type {
   NewProjectGitignoreTemplate,
   NewProjectLocationCheck,
   NewProjectRequest,
-  NewProjectResult
+  NewProjectResult,
+  WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
 import { normalizeAndResolve, sanitizePath } from '../paths'
@@ -188,7 +189,7 @@ export class ProjectScaffoldService {
     return { projectPath, problem: null }
   }
 
-  async create(request: NewProjectRequest): Promise<NewProjectResult> {
+  async create(request: NewProjectRequest): Promise<NewProjectResult<WatchedProject>> {
     const name = (request.name ?? '').trim()
     if (!name) throw new Error('A project name is required.')
     if (name.length > MAX_NAME_LENGTH) {
