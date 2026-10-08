@@ -16,6 +16,10 @@ import { libraryItemIds, type LibraryAiReader } from '../services/library-ai-par
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
 import type { TaskReviewService } from '../services/task-review-service'
+import type { ProjectAiSettingsService } from '../services/project-ai-settings'
+import { assertProjectAiAccess, normalizeConnectionDraft } from '../services/ai-access'
+import { findLocalAiProvider } from '../services/ai-local-detect'
+import { buildAiPrivacyStatement } from '../services/ai-privacy'
 export interface AiHandlerDependencies {
   dataDir: string
   configStore: ConfigStore
@@ -37,6 +41,8 @@ export interface AiHandlerDependencies {
   notifyHarnessState(project: WatchedProject): void
   /** Read-only count of merged agent commits the project's checkout lacks. */
   readCommitsNotInCheckout(projectId: string): Promise<number | null>
+  /** "Nexus AI can read this project" and the project's AI profile. */
+  projectAiSettings: ProjectAiSettingsService
 }
 /** Registers reporting-only AI chat, improvement review, and task-review IPC. */
 export function registerAiHandlers({
@@ -51,7 +57,8 @@ export function registerAiHandlers({
   getProject,
   queueWorkItemForHarness,
   notifyHarnessState,
-  readCommitsNotInCheckout
+  readCommitsNotInCheckout,
+  projectAiSettings
 }: AiHandlerDependencies): void {
   let aiServiceInstance: import('../services/ai-service').AIService | null = null
   const getAiService = async () => {
@@ -71,7 +78,8 @@ export function registerAiHandlers({
             .map((item) => ({ title: item.title, status: item.status }))
         }),
         () => libraryService,
-        readCommitsNotInCheckout
+        readCommitsNotInCheckout,
+        (projectId) => projectAiSettings.profile(projectId)
       )
     }
     return aiServiceInstance
@@ -107,7 +115,11 @@ export function registerAiHandlers({
   handleIpc(
     IPC_CHANNELS.CREATE_CONVERSATION,
     async (_event, title?: string, projectId: string | null = null) => {
-      if (projectId) getProject(projectId)
+      if (projectId) {
+        getProject(projectId)
+        // A project kept out of AI gets no chat to begin with.
+        assertProjectAiAccess(configStore.get(), projectId)
+      }
       const aiService = await getAiService()
       const conv = await aiService.createConversation(title, projectId)
       return conv
@@ -135,11 +147,28 @@ export function registerAiHandlers({
     database.deleteConversation(id)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.TEST_AI_CONNECTION, async () => {
+  handleIpc(IPC_CHANNELS.TEST_AI_CONNECTION, async (_event, draft?: unknown) => {
     const aiService = await getAiService()
-    const result = await aiService.testConnection()
-    return result
+    return aiService.testConnection(normalizeConnectionDraft(draft))
   })
+  // "Find it" in the guided setup: one local preset's one default address.
+  handleIpc(IPC_CHANNELS.FIND_LOCAL_AI, async (_event, presetId: unknown) => {
+    if (typeof presetId !== 'string') throw new Error('Choose a local provider')
+    return findLocalAiProvider(presetId)
+  })
+  handleIpc(IPC_CHANNELS.GET_AI_PRIVACY, async () => buildAiPrivacyStatement(configStore.get()))
+  handleIpc(IPC_CHANNELS.GET_PROJECT_AI_SETTINGS, async (_event, projectId: string) => {
+    getProject(projectId)
+    return projectAiSettings.get(projectId)
+  })
+  handleIpc(
+    IPC_CHANNELS.UPDATE_PROJECT_AI_SETTINGS,
+    async (_event, projectId: string, updates: unknown) => {
+      getProject(projectId)
+      if (!updates || typeof updates !== 'object') throw new Error('Nothing to change')
+      return projectAiSettings.update(projectId, updates as Record<string, unknown>)
+    }
+  )
   // --- Emergency stop ---
   handleIpc(IPC_CHANNELS.EMERGENCY_STOP_AI, async (): Promise<AIHaltState> => {
     // Halt first, so nothing restarts while the rest is being torn down.
@@ -159,9 +188,9 @@ export function registerAiHandlers({
     halted: isAiHalted(),
     activeRequests: activeAiRequestCount()
   }))
-  handleIpc(IPC_CHANNELS.LIST_AI_MODELS, async () => {
+  handleIpc(IPC_CHANNELS.LIST_AI_MODELS, async (_event, draft?: unknown) => {
     const aiService = await getAiService()
-    return aiService.listModels()
+    return aiService.listModels(normalizeConnectionDraft(draft))
   })
   // --- AI Task Review ---
   handleIpc(IPC_CHANNELS.TASK_REVIEW_GET, async (_event, workItemId: string) => {

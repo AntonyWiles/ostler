@@ -54,6 +54,7 @@ import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import type { SavedViewType, SearchEntityType } from '@shared/nexus-api'
 import type { ReportService } from './report-service'
+import type { ProjectAiSettingsService } from './project-ai-settings'
 
 interface HelpRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -890,6 +891,23 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/ai-settings',
+    description:
+      'Read whether Nexus AI can read this project (access) and how its planning prompts write tasks: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository). While access is false every Nexus AI request about the project is refused.',
+    response: '{ ok: true, value: { projectId, access, profileSetting, profile } }'
+  },
+  {
+    method: 'PATCH',
+    path: '/ai-settings',
+    description:
+      'Change either setting, as the project settings dialog does. Turning access off keeps the project out of Nexus AI entirely: chat, planning drafts, summaries and reviews refuse it.',
+    request:
+      'JSON body with any of { access: boolean, profileSetting: "auto" | "software" | "general" }.',
+    response: '{ ok: true, value: { projectId, access, profileSetting, profile } }',
+    exampleBody: { access: false }
+  },
+  {
+    method: 'GET',
     path: '/dependency-conflicts',
     description:
       "List every task that starts before one of its dependencies is due, as the Timeline flags them. A task starts on its startDate, or its targetDate when it has none; a pair with a date missing is no conflict, and starting on the day a dependency is due is fine. Fix one by PATCHing the task's or the dependency's dates.",
@@ -987,7 +1005,8 @@ export class AutomationHttpServer {
       /** After an import or an undo: the app's Board, Home and Inbox read again. */
       changed(project: WatchedProject): void
     },
-    private readonly reports?: ReportService
+    private readonly reports?: ReportService,
+    private readonly projectAi?: ProjectAiSettingsService
   ) {}
 
   start(port: number): void {
@@ -1091,6 +1110,23 @@ export class AutomationHttpServer {
           // Same as saving from Settings: re-evaluate dispatch now, so turning
           // it on starts queued work without waiting for the next state change.
           this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value })
+        }
+      }
+      if (resource === 'ai-settings' && !id && !action) {
+        if (!this.projectAi) throw new Error('AI settings unavailable')
+        if (req.method === 'GET') {
+          return respondJson(res, 200, { ok: true, value: await this.projectAi.get(project.id) })
+        }
+        if (req.method === 'PATCH') {
+          if (body.access === undefined && body.profileSetting === undefined) {
+            throw new Error('Send access, profileSetting or both')
+          }
+          const value = await this.projectAi.update(project.id, {
+            access: body.access,
+            profileSetting: body.profileSetting
+          })
+          this.recordMutation(project, '/ai-settings', 'automation-api ai settings update')
           return respondJson(res, 200, { ok: true, value })
         }
       }

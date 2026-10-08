@@ -35,6 +35,7 @@ import { AutomationHttpServer } from '../services/automation-http-server'
 import { PlanningService } from '../services/planning-service'
 import { PeopleService } from '../services/people-service'
 import { AIPlanningService } from '../services/ai-planning-service'
+import { ProjectAiSettingsService } from '../services/project-ai-settings'
 import { TaskSplitJobService } from '../services/task-split-job-service'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import {
@@ -103,6 +104,7 @@ let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
 let peopleService!: PeopleService
 let aiPlanningService!: AIPlanningService
+let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
 let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
@@ -465,7 +467,8 @@ function registerHandlers(): void {
     queueWorkItemForHarness,
     notifyHarnessState,
     readCommitsNotInCheckout: (projectId) =>
-      harnessService.unexportedControlCommits(getProject(projectId))
+      harnessService.unexportedControlCommits(getProject(projectId)),
+    projectAiSettings: projectAiSettingsService
   })
 
   registerPlanningHandlers({
@@ -878,6 +881,12 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   } catch (error) {
     console.error('Could not create the Me person:', error)
   }
+  projectAiSettingsService = new ProjectAiSettingsService({
+    getProject,
+    updateProject: (projectId, updates) => configStore.updateProject(projectId, updates),
+    // Read-only, and only a registered project's own folder (rules 1 and 4).
+    isGitRepo: (project) => gitReader.isRepository(projectFolder(project))
+  })
   aiPlanningService = new AIPlanningService(
     dataDir,
     () => configStore.get(),
@@ -886,7 +895,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     async (projectId) => {
       const project = configStore.getProjects().find((entry) => entry.id === projectId)
       return project ? gitReader.getRepositoryOutline(projectFolder(project)) : null
-    }
+    },
+    (projectId) => projectAiSettingsService.profile(projectId)
   )
   // After PlanningService: the library's link tables reference planning_work_items.
   libraryService = new LibraryService(databasePath, dataDir)
@@ -1149,7 +1159,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         notifyPeopleChanged()
       }
     },
-    reportService
+    reportService,
+    projectAiSettingsService
   )
 
   projectRuntimeController = new ProjectRuntimeController({

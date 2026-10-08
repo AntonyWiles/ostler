@@ -11,12 +11,12 @@ import {
   buildTaskReviewResolutionUserPrompt,
   NEXUS_AI_REPORTING_SYSTEM_PROMPT
 } from '@shared/nexus-api'
-import { createProvider } from './ai-provider'
+import { requireAi, type AiConnection } from './ai-access'
+import { MODEL_ANSWER_UNUSABLE, unusableAnswer } from './ai-errors'
 import { AIStorageService } from './ai-storage-service'
 import type { EventDatabase } from './event-database'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
-import { getRuntimeApiKey } from './runtime-credentials'
 
 const EVIDENCE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 const MAX_FORWARD_ITEMS = 50
@@ -63,10 +63,19 @@ export class TaskReviewService {
     if (this.running.has(key)) throw new Error('A task review is already running for this task')
     this.running.add(key)
     try {
+      // The gate, before any evidence is read: a project kept out of AI is refused.
+      const ai = requireAi(this.getConfig(), project.id)
       const backward = this.buildBackwardEvidence(project, workItem)
       const forward = this.buildForwardEvidence(project, workItem)
       const evidenceFingerprint = this.fingerprint({ backward, forward })
-      const review = await this.generate(project, workItem, backward, forward, evidenceFingerprint)
+      const review = await this.generate(
+        ai,
+        project,
+        workItem,
+        backward,
+        forward,
+        evidenceFingerprint
+      )
       this.storage.appendTaskReview(project.id, workItem.id, review)
       this.onUpdated(project.id)
       return review
@@ -147,6 +156,9 @@ export class TaskReviewService {
     reviewId: string,
     includeComment: boolean
   ): Promise<{ review: TaskReview; createdWorkItem: PlanningWorkItem }> {
+    // The gate first: a project kept out of AI is refused before anything is read.
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
     const review = this.requireReview(projectId, workItemId, reviewId)
     if (review.status === 'accepted' && review.createdWorkItemId) {
       const existing = this.planningService.getWorkItem(review.createdWorkItemId)
@@ -154,11 +166,6 @@ export class TaskReviewService {
     }
 
     const source = this.planningService.getWorkItem(workItemId)
-    const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) {
-      throw new Error('AI provider or API key is not configured.')
-    }
 
     const evidence = {
       taskTitle: source.title,
@@ -168,12 +175,6 @@ export class TaskReviewService {
     }
     const prompt = buildTaskReviewResolutionUserPrompt(evidence)
 
-    const provider = createProvider(
-      config.ai.provider,
-      config.ai.baseUrl || '',
-      apiKey,
-      config.ai.model || 'gpt-4o'
-    )
     let response = ''
     for await (const chunk of provider.chat(
       [
@@ -181,7 +182,7 @@ export class TaskReviewService {
         { role: 'user', content: prompt }
       ],
       {
-        model: config.ai.model || 'gpt-4o',
+        model,
         maxTokens: config.ai.maxTokens || 4096,
         temperature: 0.2,
         stream: true
@@ -230,7 +231,7 @@ export class TaskReviewService {
     try {
       parsed = JSON.parse(json)
     } catch {
-      throw new Error('AI returned an invalid task format.')
+      throw unusableAnswer('The follow-up task was not valid JSON.')
     }
     const title = this.shortText(parsed.title, 140)
     const description = this.shortText(parsed.description, 2000)
@@ -417,6 +418,7 @@ export class TaskReviewService {
   }
 
   private async generate(
+    { provider, model }: AiConnection,
     project: WatchedProject,
     workItem: PlanningWorkItem,
     backward: Record<string, unknown>,
@@ -425,27 +427,11 @@ export class TaskReviewService {
   ): Promise<TaskReview> {
     const now = new Date().toISOString()
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) {
-      return this.errorReview(
-        workItem,
-        project.id,
-        now,
-        evidenceFingerprint,
-        'AI provider or API key is not configured.'
-      )
-    }
 
     const evidence = { backward, forward, generatedAt: now }
     const prompt = buildTaskReviewUserPrompt(evidence)
 
     try {
-      const provider = createProvider(
-        config.ai.provider,
-        config.ai.baseUrl || '',
-        apiKey,
-        config.ai.model || 'gpt-4o'
-      )
       let response = ''
       for await (const chunk of provider.chat(
         [
@@ -453,7 +439,7 @@ export class TaskReviewService {
           { role: 'user', content: prompt }
         ],
         {
-          model: config.ai.model || 'gpt-4o',
+          model,
           maxTokens: config.ai.maxTokens || 4096,
           temperature: 0.2,
           stream: true
@@ -498,7 +484,7 @@ export class TaskReviewService {
         projectId,
         generatedAt,
         evidenceFingerprint,
-        'AI returned an invalid review format.'
+        MODEL_ANSWER_UNUSABLE
       )
     }
     if (typeof parsed.diagnosis !== 'string') {
@@ -507,7 +493,7 @@ export class TaskReviewService {
         projectId,
         generatedAt,
         evidenceFingerprint,
-        'AI returned an incomplete review format.'
+        MODEL_ANSWER_UNUSABLE
       )
     }
 

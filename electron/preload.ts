@@ -235,8 +235,14 @@ const api: NexusAPI = {
   deleteConversation: (id) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_CONVERSATION, id),
   saveProjectStatusNote: (projectId, content) =>
     ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE, projectId, content),
-  testAIConnection: () => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION),
-  listAIModels: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_AI_MODELS),
+  testAIConnection: (draft) => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION, draft),
+  listAIModels: (draft) => ipcRenderer.invoke(IPC_CHANNELS.LIST_AI_MODELS, draft),
+  findLocalAI: (presetId) => ipcRenderer.invoke(IPC_CHANNELS.FIND_LOCAL_AI, presetId),
+  getAIPrivacy: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AI_PRIVACY),
+  getProjectAISettings: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_AI_SETTINGS, projectId),
+  updateProjectAISettings: (projectId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_AI_SETTINGS, projectId, updates),
   emergencyStopAI: () => ipcRenderer.invoke(IPC_CHANNELS.EMERGENCY_STOP_AI),
   resumeAI: () => ipcRenderer.invoke(IPC_CHANNELS.RESUME_AI),
   getAIHaltState: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AI_HALT_STATE),

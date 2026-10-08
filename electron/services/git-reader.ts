@@ -121,6 +121,17 @@ export class GitReaderService {
     }
   }
 
+  /** Read-only: whether a folder is a Git repository. False for no folder. */
+  public async isRepository(projectPath: string | null): Promise<boolean> {
+    const git = this.createGit(projectPath)
+    if (!git) return false
+    try {
+      return await git.checkIsRepo()
+    } catch {
+      return false
+    }
+  }
+
   /**
    * Starts monitoring a Git repository for new commits.
    */

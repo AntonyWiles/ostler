@@ -530,6 +530,8 @@ export function registerPlanningHandlers({
     IPC_CHANNELS.REVIEW_AI_MILESTONE,
     async (_event, projectId: string, milestoneId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
+      // The AI gate before any evidence is gathered.
+      aiPlanningService.assertAiAvailable(projectId)
       const milestone = planningService
         .listMilestones(projectId)
         .find((candidate) => candidate.id === milestoneId)
@@ -592,6 +594,8 @@ export function registerPlanningHandlers({
     IPC_CHANNELS.GENERATE_AI_NEXT_TASKS,
     async (_event, projectId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
+      // The AI gate before any evidence is gathered.
+      aiPlanningService.assertAiAvailable(projectId)
       const windowDays = 14
       const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
       const goals = planningService.listGoals(projectId).slice(0, 25)
@@ -770,6 +774,8 @@ export function registerPlanningHandlers({
     IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF,
     async (_event, projectId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
+      // The AI gate before any evidence is gathered.
+      aiPlanningService.assertAiAvailable(projectId)
       const goals = planningService.listGoals(projectId)
       const milestones = planningService.listMilestones(projectId)
       const workItems = planningService.listWorkItems(projectId)

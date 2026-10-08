@@ -41,14 +41,11 @@ import {
   NEXUS_AI_PLANNING_SYSTEM_PROMPT,
   NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
   NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
+  PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
-import {
-  chatWithImageFallback,
-  createProvider,
-  type AIContentPart,
-  type AIProviderInterface
-} from './ai-provider'
+import type { AiProfile } from '@shared/ai-profile'
+import { chatWithImageFallback, type AIContentPart, type AIProviderInterface } from './ai-provider'
 import { AIStorageService } from './ai-storage-service'
 import {
   contentWithImages,
@@ -59,7 +56,8 @@ import {
   librarySources,
   type LibraryAiReader
 } from './library-ai-parts'
-import { getRuntimeApiKey } from './runtime-credentials'
+import { requireAi } from './ai-access'
+import { unusableAnswer } from './ai-errors'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { RepositoryOutline } from './repository-outline'
 
@@ -117,7 +115,7 @@ function parseDraft(response: string, kind: string): Record<string, unknown> {
         `The AI's ${kind} was cut off before it finished. Raise "Max tokens" in AI settings and try again.`
       )
     }
-    throw new Error(`AI returned an invalid ${kind}`)
+    throw unusableAnswer(`The ${kind} was not valid JSON.`)
   }
 }
 
@@ -136,7 +134,10 @@ export class AIPlanningService {
     /** Files at the project's HEAD; the caller resolves the id to a registered watched project. */
     private readonly getRepositoryOutline: (
       projectId: string
-    ) => Promise<RepositoryOutline | null> = async () => null
+    ) => Promise<RepositoryOutline | null> = async () => null,
+    /** `projectAiProfile` for the project: whether its tasks are written for agents or people. */
+    private readonly getProjectProfile: (projectId: string) => Promise<AiProfile> = async () =>
+      'software'
   ) {
     this.storage = new AIStorageService(dataDir)
   }
@@ -205,6 +206,26 @@ export class AIPlanningService {
     }
   }
 
+  /**
+   * Plan and split writes briefings for coding agents, so it is for software
+   * projects only (P7.1); the desktop wizard is hidden for the rest.
+   */
+  private async assertSoftwareProject(projectId: string): Promise<void> {
+    if ((await this.getProjectProfile(projectId)) !== 'software') {
+      throw new Error(
+        'Plan and split writes tasks for coding agents, so it is for software projects. Use "Break down with AI" instead.'
+      )
+    }
+  }
+
+  /**
+   * The gate, for work that calls the model later (a task split runs in the
+   * background): refuses now, while the caller can still say so.
+   */
+  assertAiAvailable(projectId: string): void {
+    requireAi(this.getConfig(), projectId)
+  }
+
   /** A drafted task's attachments, kept only when they pass `draftAttachmentIds`. */
   private keepAttachments(projectId: string, contextIds: Set<string>, value: unknown): string[] {
     return draftAttachmentIds(this.getLibrary(), projectId, contextIds, value)
@@ -220,12 +241,9 @@ export class AIPlanningService {
     existingGoals: PlanningGoal[],
     selectedItemIds: string[]
   ): Promise<AILibraryGoalProposal> {
-    if (selectedItemIds.length === 0) throw new Error('Select at least one library item')
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { provider, model } = requireAi(config, projectId)
+    if (selectedItemIds.length === 0) throw new Error('Select at least one library item')
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
       projectId,
@@ -244,7 +262,7 @@ export class AIPlanningService {
     const parsed = parseDraft(response, 'goal proposal')
     const title = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 200) : ''
     const outcome = typeof parsed.outcome === 'string' ? parsed.outcome.trim().slice(0, 2000) : ''
-    if (!title) throw new Error('AI goal proposal had no title; try again')
+    if (!title) throw unusableAnswer('The goal proposal had no title.')
     const warnings = Array.isArray(parsed.warnings)
       ? parsed.warnings
           .filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
@@ -270,14 +288,7 @@ export class AIPlanningService {
     selectedItemIds: string[] = []
   ): Promise<AIPlanningDraft> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const provider = createProvider(
-      config.ai.provider,
-      config.ai.baseUrl || '',
-      apiKey,
-      config.ai.model || 'gpt-4o'
-    )
+    const { provider, model } = requireAi(config, projectId)
     const evidence = {
       projectName,
       goal: { title: goal.title, outcome: goal.outcome },
@@ -287,26 +298,20 @@ export class AIPlanningService {
         priority: item.priority
       }))
     }
-    const prompt = buildGoalBreakdownUserPrompt(evidence)
+    const prompt = buildGoalBreakdownUserPrompt(evidence, await this.getProjectProfile(projectId))
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
       NEXUS_AI_PLANNING_SYSTEM_PROMPT,
       prompt,
       {
-        model: config.ai.model || 'gpt-4o',
+        model: model,
         maxTokens: config.ai.maxTokens || 4096,
         temperature: 0.2
       },
       selectedItemIds
     )
-    const draft = this.parse(
-      projectId,
-      goal.id,
-      config.ai.provider,
-      config.ai.model || 'gpt-4o',
-      response
-    )
+    const draft = this.parse(projectId, goal.id, config.ai.provider, model, response)
     assertDestinationProjectOutput(draft.suggestions)
     for (const suggestion of draft.suggestions) {
       suggestion.attachments = this.keepAttachments(projectId, contextIds, suggestion.attachments)
@@ -333,11 +338,12 @@ export class AIPlanningService {
     selectedItemIds: string[] = []
   ): Promise<AINextTasksDraft> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
-    const prompt = buildNextTasksUserPrompt(projectName, evidence)
+    const { provider, model } = requireAi(config, projectId)
+    const prompt = buildNextTasksUserPrompt(
+      projectName,
+      evidence,
+      await this.getProjectProfile(projectId)
+    )
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
@@ -378,10 +384,7 @@ export class AIPlanningService {
     selectedItemIds: string[] = []
   ): Promise<AIMilestoneAdvisory> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { provider, model } = requireAi(config, projectId)
     const prompt = buildMilestoneAdvisoryUserPrompt(projectName, milestoneName, evidence)
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
@@ -436,13 +439,14 @@ export class AIPlanningService {
     }
   }
 
-  async regenerateKnowledge(content: string, instruction: string): Promise<string> {
+  async regenerateKnowledge(
+    projectId: string,
+    content: string,
+    instruction: string
+  ): Promise<string> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const { provider, model } = requireAi(config, projectId)
     if (!instruction.trim()) throw new Error('Tell Nexus what should change first')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     let response = ''
     for await (const chunk of provider.chat(
       [
@@ -469,10 +473,7 @@ export class AIPlanningService {
     selectedItemIds: string[] = []
   ): Promise<AIProjectBrief> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { provider, model } = requireAi(config, projectId)
     const prompt = buildProjectBriefUserPrompt(projectName, evidence)
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
@@ -488,10 +489,10 @@ export class AIPlanningService {
       parsed = JSON.parse(json) as Record<string, unknown>
     } catch {
       console.error('AI returned an invalid project brief. Raw response:', response)
-      throw new Error('AI returned an invalid project brief')
+      throw unusableAnswer('The project brief was not valid JSON.')
     }
     if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
-      throw new Error('AI returned an incomplete project brief')
+      throw unusableAnswer('The project brief had no headline or summary.')
     }
     const health =
       parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
@@ -515,7 +516,7 @@ export class AIPlanningService {
       : []
     const brief: AIProjectBrief = {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.projectBrief,
       projectId,
       generatedAt: new Date().toISOString(),
       provider: config.ai.provider,
@@ -606,15 +607,12 @@ export class AIPlanningService {
     actionId: string,
     reviewNotes: string
   ): Promise<AIProjectBrief> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
     const brief = this.getProjectBrief(projectId)
     if (!brief) throw new Error('Generate a project brief first')
     const action = brief.nextActions.find((candidate) => candidate.id === actionId)
     if (!action) throw new Error('Brief recommendation was not found')
-    const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     let response = ''
     for await (const chunk of provider.chat(
       [
@@ -643,12 +641,12 @@ export class AIPlanningService {
           .replace(/\s*```$/, '')
       ) as Record<string, unknown>
     } catch {
-      throw new Error('AI returned an invalid recommendation')
+      throw unusableAnswer('The recommendation was not valid JSON.')
     }
     const title = parsed.title
     const rationale = parsed.rationale
     if (typeof title !== 'string' || typeof rationale !== 'string')
-      throw new Error('AI returned an incomplete recommendation')
+      throw unusableAnswer('The recommendation had no title or rationale.')
     const updated = {
       ...brief,
       generatedAt: new Date().toISOString(),
@@ -677,23 +675,25 @@ export class AIPlanningService {
     selectedItemIds: string[] = []
   ): Promise<AIWorkItemImprovement> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
-    const prompt = buildWorkItemImprovementUserPrompt(projectName, {
-      workItem: {
-        title: item.title,
-        description: item.description,
-        priority: item.priority,
-        acceptanceCriteria: item.acceptanceCriteria,
-        labels: item.labels
+    const { provider, model } = requireAi(config, projectId)
+    const profile = await this.getProjectProfile(projectId)
+    const prompt = buildWorkItemImprovementUserPrompt(
+      projectName,
+      {
+        workItem: {
+          title: item.title,
+          description: item.description,
+          priority: item.priority,
+          acceptanceCriteria: item.acceptanceCriteria,
+          labels: item.labels
+        },
+        otherWorkTitles: existingItems
+          .filter((candidate) => candidate.id !== item.id)
+          .slice(0, 50)
+          .map((candidate) => candidate.title)
       },
-      otherWorkTitles: existingItems
-        .filter((candidate) => candidate.id !== item.id)
-        .slice(0, 50)
-        .map((candidate) => candidate.title)
-    })
+      profile
+    )
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
@@ -710,14 +710,14 @@ export class AIPlanningService {
     try {
       parsed = JSON.parse(json) as Record<string, unknown>
     } catch {
-      throw new Error('The AI returned a task improvement that could not be read. Try again.')
+      throw unusableAnswer('The task improvement was not valid JSON.')
     }
     if (
       typeof parsed.title !== 'string' ||
       typeof parsed.description !== 'string' ||
       typeof parsed.rationale !== 'string'
     ) {
-      throw new Error('The AI returned an incomplete task improvement. Try again.')
+      throw unusableAnswer('The task improvement had no title, description or rationale.')
     }
     const priority: PlanningPriority =
       parsed.priority === 'low' || parsed.priority === 'high' || parsed.priority === 'critical'
@@ -725,7 +725,7 @@ export class AIPlanningService {
         : 'medium'
     const draft: AIWorkItemImprovement = {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.workItemImprovement,
       projectId,
       workItemId: item.id,
       generatedAt: new Date().toISOString(),
@@ -742,7 +742,7 @@ export class AIPlanningService {
       attachments: this.keepAttachments(projectId, contextIds, parsed.attachments)
     }
     if (!draft.title || !draft.description) {
-      throw new Error('The AI returned an incomplete task improvement. Try again.')
+      throw unusableAnswer('The task improvement had no title, description or rationale.')
     }
     assertDestinationProjectOutput(draft)
     this.storage.writeWorkItemImprovement(draft)
@@ -755,10 +755,7 @@ export class AIPlanningService {
     evidence: Record<string, unknown>
   ): Promise<AIDecisionDraft> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { provider, model } = requireAi(config, projectId)
     const prompt = buildDecisionDraftUserPrompt(projectName, evidence)
     let response = ''
     for await (const chunk of provider.chat(
@@ -811,10 +808,8 @@ export class AIPlanningService {
     selectedItemIds: string[] = []
   ): Promise<AIMasterPlanDraft> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { provider, model } = requireAi(config, projectId)
+    await this.assertSoftwareProject(projectId)
     const evidence = {
       projectName,
       goal: { title: goal.title, outcome: goal.outcome },
@@ -890,10 +885,8 @@ export class AIPlanningService {
     warning?: string
   }> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
+    const { provider, model } = requireAi(config, projectId)
+    await this.assertSoftwareProject(projectId)
     const evidence = {
       projectName,
       summary: approvedSummary,
@@ -942,7 +935,7 @@ export class AIPlanningService {
     const config = this.getConfig()
     const draft: AITaskSplitDraft = {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.taskSplit,
       draftId: randomUUID(),
       projectId,
       goalId,
@@ -987,11 +980,8 @@ export class AIPlanningService {
     }[]
   ): Promise<TaskStatusReviewDraft> {
     const config = this.getConfig()
-    const apiKey = getRuntimeApiKey(config)
-    if (!config.ai.provider || !apiKey) throw new Error('AI provider or API key is not configured')
+    const { provider, model } = requireAi(config, projectId)
     if (items.length === 0) throw new Error('Choose at least one task to review.')
-    const model = config.ai.model || 'gpt-4o'
-    const provider = createProvider(config.ai.provider, config.ai.baseUrl || '', apiKey, model)
     const evidence = items.slice(0, 20).map((item) => ({
       workItemId: item.workItemId,
       title: item.title,
@@ -1044,7 +1034,7 @@ export class AIPlanningService {
       suggestions?: unknown
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
-      throw new Error('AI returned an incomplete planning draft')
+      throw unusableAnswer('The planning draft was missing required fields.')
     }
     const suggestions: AIPlanningSuggestion[] = parsed.suggestions
       .slice(0, 8)
@@ -1078,7 +1068,7 @@ export class AIPlanningService {
       .filter((item) => item.title && item.description)
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.goalBreakdown,
       projectId,
       goalId,
       generatedAt: new Date().toISOString(),
@@ -1109,7 +1099,7 @@ export class AIPlanningService {
       warnings?: unknown
     }
     if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
-      throw new Error('AI returned an incomplete milestone advisory')
+      throw unusableAnswer('The milestone advisory was missing required fields.')
     }
     const health =
       parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
@@ -1128,7 +1118,7 @@ export class AIPlanningService {
       : []
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.milestoneAdvisory,
       projectId,
       milestoneId,
       generatedAt: new Date().toISOString(),
@@ -1160,7 +1150,7 @@ export class AIPlanningService {
       suggestions?: unknown
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.suggestions)) {
-      throw new Error('AI returned an incomplete next-task draft')
+      throw unusableAnswer('The next-task draft was missing required fields.')
     }
     const suggestions: AIPlanningSuggestion[] = parsed.suggestions
       .slice(0, 6)
@@ -1191,11 +1181,11 @@ export class AIPlanningService {
           item.evidence.length > 0
       )
     if (suggestions.length !== 5 || parsed.suggestions.length !== 5) {
-      throw new Error('AI must return exactly five valid next tasks; generate the draft again')
+      throw unusableAnswer('The draft did not have exactly five complete tasks.')
     }
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.nextTasks,
       draftId,
       projectId,
       generatedAt: new Date().toISOString(),
@@ -1218,12 +1208,12 @@ export class AIPlanningService {
   ): AIDecisionDraft {
     const parsed = parseDraft(response, 'decision draft')
     if (typeof parsed.title !== 'string' || typeof parsed.decision !== 'string') {
-      throw new Error('AI returned an incomplete decision draft')
+      throw unusableAnswer('The decision draft was missing required fields.')
     }
     const title = parsed.title.trim().slice(0, 200)
     const decision = parsed.decision.trim().slice(0, 8000)
     if (!title || !decision) {
-      throw new Error('AI returned an incomplete decision draft')
+      throw unusableAnswer('The decision draft was missing required fields.')
     }
     const context = typeof parsed.context === 'string' ? parsed.context.trim().slice(0, 8000) : ''
     const alternativesConsidered =
@@ -1253,7 +1243,7 @@ export class AIPlanningService {
 
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.decisionDraft,
       draftId,
       projectId,
       generatedAt: new Date().toISOString(),
@@ -1290,7 +1280,7 @@ export class AIPlanningService {
       warnings?: unknown
     }
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.phases)) {
-      throw new Error('AI returned an incomplete master plan')
+      throw unusableAnswer('The master plan was missing required fields.')
     }
     const letters = 'ABCDEFGH'
     const phases = parsed.phases
@@ -1308,10 +1298,10 @@ export class AIPlanningService {
         ]
       })
       .filter((phase) => phase.name && phase.objective)
-    if (phases.length === 0) throw new Error('AI returned no usable phases')
+    if (phases.length === 0) throw unusableAnswer('The master plan had no usable phases.')
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.masterPlan,
       draftId,
       projectId,
       goalId,
@@ -1342,7 +1332,7 @@ export class AIPlanningService {
     const parsedPhases = responses.flatMap((response) => {
       const parsed = parseDraft(response, 'task split') as { phases?: unknown }
       if (!Array.isArray(parsed.phases)) {
-        throw new Error('AI returned an incomplete task split')
+        throw unusableAnswer('The task split was missing required fields.')
       }
       return parsed.phases
     })
@@ -1412,10 +1402,10 @@ export class AIPlanningService {
         return [{ code: approved.code, name: approved.name, tasks }]
       })
       .filter((phase) => phase.tasks.length > 0)
-    if (phases.length === 0) throw new Error('AI returned no usable tasks')
+    if (phases.length === 0) throw unusableAnswer('The task split had no usable tasks.')
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.taskSplit,
       draftId,
       projectId,
       goalId,
@@ -1437,7 +1427,7 @@ export class AIPlanningService {
   ): TaskStatusReviewDraft {
     const parsed = parseDraft(response, 'task status review') as { items?: unknown }
     if (!Array.isArray(parsed.items)) {
-      throw new Error('AI returned an incomplete task status review')
+      throw unusableAnswer('The task status review was missing required fields.')
     }
     const expected = new Set(expectedWorkItemIds)
     const verificationStatuses: PlanningVerificationStatus[] = [
@@ -1479,7 +1469,7 @@ export class AIPlanningService {
       .slice(0, 20)
     return {
       schemaVersion: 1,
-      promptVersion: 1,
+      promptVersion: PROMPT_VERSIONS.taskStatusReview,
       draftId,
       projectId,
       generatedAt: new Date().toISOString(),

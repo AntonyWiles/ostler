@@ -287,7 +287,8 @@ export type UpdatePlanningDecisionInput = Partial<
 
 export interface AIDecisionDraft {
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   draftId: string
   projectId: string
   generatedAt: string
@@ -356,7 +357,8 @@ export interface AIPlanningDraft {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   projectId: string
   goalId: string
   generatedAt: string
@@ -394,7 +396,8 @@ export interface AINextTasksDraft {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   draftId: string
   projectId: string
   generatedAt: string
@@ -438,7 +441,8 @@ export interface AIProjectBrief {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   projectId: string
   generatedAt: string
   provider: AIProvider
@@ -492,7 +496,8 @@ export interface AIMasterPlanDraft {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   draftId: string
   projectId: string
   goalId: string
@@ -549,7 +554,8 @@ export interface AITaskSplitDraft {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   draftId: string
   projectId: string
   goalId: string
@@ -629,7 +635,8 @@ export interface TaskStatusReviewItem {
 /** Output of the read-only second-AI-session auditor. Never writable beyond the four verification columns. */
 export interface TaskStatusReviewDraft {
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   draftId: string
   projectId: string
   generatedAt: string
@@ -642,7 +649,8 @@ export interface AIWorkItemImprovement {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   projectId: string
   workItemId: string
   generatedAt: string
@@ -700,7 +708,8 @@ export interface AIMilestoneAdvisory {
   /** Library items, at their revisions, that fed this draft. */
   sources?: AIDraftSource[]
   schemaVersion: 1
-  promptVersion: 1
+  /** `PROMPT_VERSIONS` for the prompt that wrote it. */
+  promptVersion: number
   projectId: string
   milestoneId: string
   generatedAt: string
