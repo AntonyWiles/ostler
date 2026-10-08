@@ -1,291 +1,228 @@
-import { TASK_STATUS_LABELS } from '@shared/task-labels'
+import { useState } from 'react'
+import { plural } from '@shared/plural'
+import { BRAND } from '@shared/brand'
+import type { PlanningDecision } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { ModalBackdrop } from '../../components/ModalBackdrop'
 import { useFeatures } from '../../navigation/features'
+import { Badge, Button, Card, Dialog, EmptyState, StatusBadge } from '../../ui'
+import { Pencil, Plus, Scale, Trash2 } from '../../ui/icons'
+import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
+import './DecisionsPanel.css'
 
+/** A decision's date in words ("8 Oct 2026"), or the stored text when it is not a date. */
+function decisionDate(value: string): string {
+  const date = new Date(`${value}T00:00:00`)
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/**
+ * The decision log: a list (title, date, linked task count) beside the
+ * selected decision's Context, Decision, Alternatives and Consequences.
+ * Create and edit happen in a Dialog; delete asks first, as it can't be undone.
+ */
 export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
   const features = useFeatures()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected =
+    ws.decisions.find((decision) => decision.id === selectedId) ?? ws.decisions[0] ?? null
+
   return (
-    <section className="nexus-planning-decisions" aria-label="Decision log">
-      <header className="nexus-planning-decisions-header">
-        <div>
-          <span className="nexus-planning-eyebrow">Architecture and direction</span>
-          <h2>Decision log</h2>
-          <p>
-            Capture lightweight decision records (ADRs) with context, alternatives considered, and
-            consequences.
-          </p>
-        </div>
-        <div className="nexus-planning-decisions-actions">
+    <section className="decisions" aria-label="Decision log">
+      <header className="decisions__header">
+        <p className="decisions__intro">
+          Record the decisions behind the project: what was chosen, why, and what else was weighed.
+        </p>
+        <div className="decisions__actions">
           {features.ai && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-ai"
-              disabled={ws.busy}
-              onClick={() => void ws.draftAIDecision()}
-            >
-              {ws.busy ? 'Working…' : 'Draft with AI…'}
-            </button>
+            <Button variant="ai" loading={ws.busy} onClick={() => void ws.draftAIDecision()}>
+              Draft with AI…
+            </Button>
           )}
-          <button
-            type="button"
-            className="btn btn-primary"
+          <Button
+            variant="primary"
+            icon={Plus}
             disabled={ws.busy}
             onClick={() => ws.openDecisionCreate()}
           >
-            + New decision…
-          </button>
+            New decision
+          </Button>
         </div>
       </header>
 
-      <div className="nexus-planning-decisions-list">
-        {ws.decisions.map((decision) => {
-          const linkedItems = decision.linkedWorkItemIds
-            .map((id) => ws.workItemsById.get(id))
-            .filter((item): item is NonNullable<typeof item> => Boolean(item))
-
-          return (
-            <article key={decision.id} className="nexus-planning-decision-card">
-              <header>
-                <div className="nexus-planning-decision-title-group">
-                  <div className="nexus-planning-decision-meta">
-                    <span className="nexus-planning-decision-date">{decision.date}</span>
-                    <span
-                      className={`nexus-planning-decision-origin ${
-                        decision.origin === 'ai-approved' ? 'ai' : 'human'
-                      }`}
-                    >
-                      {decision.origin === 'ai-approved' ? 'AI approved' : 'Human'}
+      {ws.decisions.length === 0 ? (
+        <EmptyState
+          icon={Scale}
+          title="No decisions yet"
+          description="A decision record keeps the reason behind a choice, so nobody has to guess it later."
+          action={
+            <Button variant="primary" onClick={() => ws.openDecisionCreate()}>
+              Record a decision
+            </Button>
+          }
+          secondaryAction={
+            features.ai ? (
+              <Button variant="ai" onClick={() => void ws.draftAIDecision()}>
+                Draft from notes with AI…
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="decisions__layout">
+          <ul className="decisions__list" aria-label="Decisions">
+            {ws.decisions.map((decision) => {
+              const isSelected = decision.id === selected?.id
+              return (
+                <li key={decision.id}>
+                  <button
+                    type="button"
+                    className={`decisions__row${isSelected ? ' is-selected' : ''}`}
+                    aria-current={isSelected || undefined}
+                    onClick={() => setSelectedId(decision.id)}
+                  >
+                    <span className="decisions__row-title" title={decision.title}>
+                      {decision.title}
                     </span>
-                  </div>
-                  <h3>{decision.title}</h3>
-                </div>
-                <div className="nexus-planning-decision-card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={ws.busy}
-                    onClick={() => ws.openDecisionEdit(decision)}
-                  >
-                    Edit…
+                    <span className="decisions__row-meta">
+                      {decisionDate(decision.date)} ·{' '}
+                      {plural(decision.linkedWorkItemIds.length, 'linked task')}
+                    </span>
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm text-danger"
-                    disabled={ws.busy}
-                    onClick={() => void ws.deleteDecisionRecord(decision)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </header>
-
-              <div className="nexus-planning-decision-body">
-                {decision.context && (
-                  <div className="nexus-planning-decision-field">
-                    <h4>Context & Problem</h4>
-                    <p>{decision.context}</p>
-                  </div>
-                )}
-
-                <div className="nexus-planning-decision-field decision-chosen">
-                  <h4>Decision</h4>
-                  <p>{decision.decision}</p>
-                </div>
-
-                {decision.alternativesConsidered && (
-                  <div className="nexus-planning-decision-field">
-                    <h4>Alternatives considered</h4>
-                    <p>{decision.alternativesConsidered}</p>
-                  </div>
-                )}
-
-                {decision.consequences && (
-                  <div className="nexus-planning-decision-field">
-                    <h4>Consequences</h4>
-                    <p>{decision.consequences}</p>
-                  </div>
-                )}
-
-                {linkedItems.length > 0 && (
-                  <div className="nexus-planning-decision-linked">
-                    <h4>Linked tasks</h4>
-                    <div className="nexus-planning-decision-chips">
-                      {linkedItems.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="nexus-planning-decision-chip"
-                          onClick={() => ws.openWorkItem(item)}
-                        >
-                          <span>{item.title}</span>
-                          <small>{TASK_STATUS_LABELS[item.status]}</small>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </article>
-          )
-        })}
-
-        {ws.decisions.length === 0 && (
-          <div className="nexus-planning-decisions-empty">
-            <div className="nexus-planning-empty-mark">◈</div>
-            <h3>No decisions recorded yet</h3>
-            <p>
-              Document technical and product decisions directly, or ask AI to draft a decision from
-              project notes and recent activity.
-            </p>
-            <div className="nexus-planning-decisions-empty-actions">
-              {features.ai && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-ai"
-                  disabled={ws.busy}
-                  onClick={() => void ws.draftAIDecision()}
-                >
-                  Draft decision from notes with AI…
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={ws.busy}
-                onClick={() => ws.openDecisionCreate()}
-              >
-                Create decision record…
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {ws.editingDecision && (
-        <ModalBackdrop
-          className="nexus-planning-modal-backdrop"
-          onClose={ws.closeDecisionEdit}
-          canDismiss={!ws.busy}
-        >
-          <section
-            className="nexus-planning-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="planning-edit-decision-title"
-          >
-            <header>
-              <div>
-                <span className="nexus-planning-eyebrow">Edit decision</span>
-                <h2 id="planning-edit-decision-title">Edit decision record</h2>
-              </div>
-              <button aria-label="Close" onClick={ws.closeDecisionEdit} disabled={ws.busy}>
-                ×
-              </button>
-            </header>
-            <form onSubmit={(event) => void ws.saveDecisionEdit(event)}>
-              <label>
-                Decision title
-                <input
-                  autoFocus
-                  value={ws.editDecisionTitle}
-                  onChange={(event) => ws.setEditDecisionTitle(event.target.value)}
-                  placeholder="e.g. Use SQLite for local event storage"
-                  required
-                />
-              </label>
-              <div className="nexus-planning-form-row">
-                <label>
-                  Date
-                  <input
-                    type="date"
-                    value={ws.editDecisionDate}
-                    onChange={(event) => ws.setEditDecisionDate(event.target.value)}
-                    required
-                  />
-                </label>
-              </div>
-              <label>
-                Context
-                <textarea
-                  value={ws.editDecisionContext}
-                  onChange={(event) => ws.setEditDecisionContext(event.target.value)}
-                  placeholder="What is the context, problem statement, or background for this decision?"
-                  rows={3}
-                />
-              </label>
-              <label>
-                Decision
-                <textarea
-                  value={ws.editDecisionBody}
-                  onChange={(event) => ws.setEditDecisionBody(event.target.value)}
-                  placeholder="What direction or decision was chosen?"
-                  rows={3}
-                  required
-                />
-              </label>
-              <label>
-                Alternatives considered
-                <textarea
-                  value={ws.editDecisionAlternatives}
-                  onChange={(event) => ws.setEditDecisionAlternatives(event.target.value)}
-                  placeholder="What alternative options or designs were evaluated?"
-                  rows={3}
-                />
-              </label>
-              <label>
-                Consequences
-                <textarea
-                  value={ws.editDecisionConsequences}
-                  onChange={(event) => ws.setEditDecisionConsequences(event.target.value)}
-                  placeholder="What are the expected outcomes, benefits, and tradeoffs?"
-                  rows={3}
-                />
-              </label>
-              {ws.workItems.length > 0 && (
-                <fieldset className="nexus-planning-dependencies">
-                  <legend>Linked tasks</legend>
-                  <p>Optionally connect this decision to tasks in this project.</p>
-                  <div>
-                    {ws.workItems.map((item) => (
-                      <label key={item.id}>
-                        <input
-                          type="checkbox"
-                          checked={ws.editDecisionLinkedWorkItemIds.includes(item.id)}
-                          onChange={(event) =>
-                            ws.setEditDecisionLinkedWorkItemIds((current) =>
-                              event.target.checked
-                                ? [...current, item.id]
-                                : current.filter((id) => id !== item.id)
-                            )
-                          }
-                        />
-                        <span>
-                          <strong>{item.title}</strong>
-                          <small>{TASK_STATUS_LABELS[item.status]}</small>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <footer>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={ws.closeDecisionEdit}
-                  disabled={ws.busy}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={ws.busy}>
-                  {ws.busy ? 'Saving…' : 'Save changes'}
-                </button>
-              </footer>
-            </form>
-          </section>
-        </ModalBackdrop>
+                </li>
+              )
+            })}
+          </ul>
+          {selected && <DecisionDetail ws={ws} decision={selected} />}
+        </div>
       )}
+
+      {ws.editingDecision && <EditDecisionDialog ws={ws} />}
     </section>
+  )
+}
+
+function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: PlanningDecision }) {
+  const linked = decision.linkedWorkItemIds
+    .map((id) => ws.workItemsById.get(id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+  const fields: Array<[string, string]> = [
+    ['Context', decision.context],
+    ['Decision', decision.decision],
+    ['Alternatives', decision.alternativesConsidered],
+    ['Consequences', decision.consequences]
+  ]
+  return (
+    <Card as="article" className="decisions__detail" aria-label={decision.title}>
+      <header className="decisions__detail-head">
+        <div className="decisions__detail-titles">
+          <h2>{decision.title}</h2>
+          <p className="decisions__muted">
+            {decisionDate(decision.date)}
+            {decision.origin === 'ai-approved' && (
+              <>
+                {' · '}
+                <Badge tone="accent">Drafted by {BRAND.aiName}</Badge>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="decisions__actions">
+          <Button
+            size="sm"
+            icon={Pencil}
+            disabled={ws.busy}
+            onClick={() => ws.openDecisionEdit(decision)}
+          >
+            Edit
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Trash2}
+            disabled={ws.busy}
+            onClick={() => void ws.deleteDecisionRecord(decision)}
+          >
+            Delete…
+          </Button>
+        </div>
+      </header>
+      {fields.map(([label, text]) => (
+        <section key={label} className="decisions__field">
+          <h3>{label}</h3>
+          {text ? <p>{text}</p> : <p className="decisions__muted">Not recorded.</p>}
+        </section>
+      ))}
+      <section className="decisions__field">
+        <h3>Linked tasks</h3>
+        {linked.length === 0 ? (
+          <p className="decisions__muted">No linked tasks.</p>
+        ) : (
+          <ul className="decisions__linked">
+            {linked.map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => ws.openWorkItem(item)}>
+                  <StatusBadge status={item.status} iconOnly />
+                  <span title={item.title}>{item.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </Card>
+  )
+}
+
+/** Edit a decision record in a Dialog; the form state lives in `useDecisions`. */
+function EditDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
+  const value: DecisionDraftFields = {
+    title: ws.editDecisionTitle,
+    date: ws.editDecisionDate,
+    context: ws.editDecisionContext,
+    decision: ws.editDecisionBody,
+    alternativesConsidered: ws.editDecisionAlternatives,
+    consequences: ws.editDecisionConsequences,
+    linkedWorkItemIds: ws.editDecisionLinkedWorkItemIds
+  }
+  const onChange = (patch: Partial<DecisionDraftFields>) => {
+    if (patch.title !== undefined) ws.setEditDecisionTitle(patch.title)
+    if (patch.date !== undefined) ws.setEditDecisionDate(patch.date)
+    if (patch.context !== undefined) ws.setEditDecisionContext(patch.context)
+    if (patch.decision !== undefined) ws.setEditDecisionBody(patch.decision)
+    if (patch.alternativesConsidered !== undefined)
+      ws.setEditDecisionAlternatives(patch.alternativesConsidered)
+    if (patch.consequences !== undefined) ws.setEditDecisionConsequences(patch.consequences)
+    if (patch.linkedWorkItemIds !== undefined)
+      ws.setEditDecisionLinkedWorkItemIds(patch.linkedWorkItemIds)
+  }
+  return (
+    <Dialog
+      open
+      size="lg"
+      onClose={ws.closeDecisionEdit}
+      canDismiss={!ws.busy}
+      closeOnBackdrop={false}
+      title="Edit decision"
+      footer={
+        <>
+          <Button onClick={ws.closeDecisionEdit} disabled={ws.busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" form="edit-decision-form" loading={ws.busy}>
+            Save decision
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="edit-decision-form"
+        className="dialog-form"
+        onSubmit={(event) => void ws.saveDecisionEdit(event)}
+      >
+        <DecisionFields value={value} onChange={onChange} workItems={ws.workItems} />
+      </form>
+    </Dialog>
   )
 }
