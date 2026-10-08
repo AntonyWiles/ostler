@@ -20,11 +20,14 @@ const EXPECTED_TABLES = [
   'library_search',
   'library_work_item_attachments',
   'library_work_item_sources',
+  'people',
   'planning_blockers',
   'planning_board_presets',
+  'planning_checklist_checks',
   'planning_decisions',
   'planning_dependencies',
   'planning_goals',
+  'planning_labels',
   'planning_milestones',
   'planning_status_history',
   'planning_wip_limits',
@@ -263,6 +266,63 @@ describe('migrateNexusDatabase', () => {
       }
     }
     expect(shape(dbPath)).toEqual(shape(freshPath))
+  })
+
+  it('adds the P5.1 task essentials to a pre-P5.1 database without touching its tasks', async () => {
+    // A database as the build before P5.1 left it: version 2, with a task.
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 2))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        `INSERT INTO planning_work_items (id, project_id, title, status, priority, labels,
+           acceptance_criteria, target_date, origin, created_at, updated_at)
+         VALUES ('item1', 'p1', 'Write it', 'ready', 'high', '["docs"]', '["Reviewed"]',
+           '2026-10-20', 'human', 1, 2)`
+      )
+      .run()
+    before.close()
+    expect(userVersion(dbPath)).toBe(2)
+
+    const result = await migrate()
+
+    expect(result.from).toBe(2)
+    expect(result.backupPath).not.toBeNull()
+    expect(userVersion(result.backupPath!)).toBe(2)
+    expect(userTables(dbPath)).toEqual(EXPECTED_TABLES)
+    const db = new Database(dbPath)
+    try {
+      expect(
+        db
+          .prepare(
+            'SELECT title, labels, acceptance_criteria, target_date, assignee_id, start_date, estimate FROM planning_work_items'
+          )
+          .get()
+      ).toEqual({
+        title: 'Write it',
+        labels: '["docs"]',
+        acceptance_criteria: '["Reviewed"]',
+        target_date: '2026-10-20',
+        assignee_id: null,
+        start_date: null,
+        estimate: null
+      })
+      // At most one person is Me, enforced by the schema as well as the service.
+      const insert = db.prepare(
+        "INSERT INTO people (id, name, color, is_me, created_at, updated_at) VALUES (?, ?, '#3b82f6', ?, 1, 1)"
+      )
+      insert.run('a', 'Ada', 1)
+      insert.run('b', 'Bea', 0)
+      expect(() => insert.run('c', 'Cy', 1)).toThrow(/UNIQUE/)
+      // An assignee that goes away leaves the task unassigned.
+      db.pragma('foreign_keys = ON')
+      db.prepare("UPDATE planning_work_items SET assignee_id = 'b'").run()
+      db.prepare("DELETE FROM people WHERE id = 'b'").run()
+      expect(db.prepare('SELECT assignee_id FROM planning_work_items').get()).toEqual({
+        assignee_id: null
+      })
+    } finally {
+      db.close()
+    }
   })
 
   it('refuses a file written by a newer build and leaves it untouched', async () => {

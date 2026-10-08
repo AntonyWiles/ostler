@@ -54,6 +54,13 @@ import type {
   ProjectDriftOverview
 } from './harness-types'
 import type {
+  CreatePersonInput,
+  Person,
+  PlanningLabel,
+  PlanningLabelDeletion,
+  UpdatePersonInput
+} from './people-types'
+import type {
   AIDecisionApproval,
   AIDecisionDraft,
   AIMasterPlanApproval,
@@ -243,6 +250,18 @@ export const IPC_CHANNELS = {
   UNARCHIVE_PLANNING_WORK_ITEM: 'nexus:unarchive-planning-work-item',
   RESTORE_PLANNING_WORK_ITEM: 'nexus:restore-planning-work-item',
   DELETE_PLANNING_WORK_ITEM_FOREVER: 'nexus:delete-planning-work-item-forever',
+  SET_PLANNING_CHECKLIST_ITEM_CHECKED: 'nexus:set-planning-checklist-item-checked',
+  GET_PLANNING_LABELS: 'nexus:get-planning-labels',
+  SET_PLANNING_LABEL_COLOR: 'nexus:set-planning-label-color',
+  RENAME_PLANNING_LABEL: 'nexus:rename-planning-label',
+  DELETE_PLANNING_LABEL: 'nexus:delete-planning-label',
+  RESTORE_PLANNING_LABEL: 'nexus:restore-planning-label',
+  GET_PEOPLE: 'nexus:get-people',
+  CREATE_PERSON: 'nexus:create-person',
+  UPDATE_PERSON: 'nexus:update-person',
+  ARCHIVE_PERSON: 'nexus:archive-person',
+  UNARCHIVE_PERSON: 'nexus:unarchive-person',
+  SET_ME: 'nexus:set-me',
   GET_PLANNING_DECISIONS: 'nexus:get-planning-decisions',
   CREATE_PLANNING_DECISION: 'nexus:create-planning-decision',
   UPDATE_PLANNING_DECISION: 'nexus:update-planning-decision',
@@ -696,6 +715,35 @@ export interface NexusAPI {
   /** Takes an item out of the recycle bin, back to the Board (or archive). */
   restorePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
   deletePlanningWorkItemForever(workItemId: string): Promise<Result<void>>
+  /** Ticks or unticks one checklist item; the task's status never changes with it. */
+  setPlanningChecklistItemChecked(
+    workItemId: string,
+    criterionText: string,
+    checked: boolean
+  ): Promise<Result<PlanningWorkItem>>
+  /** Every label used in the project, with its colour. */
+  getPlanningLabels(projectId: string): Promise<Result<PlanningLabel[]>>
+  setPlanningLabelColor(
+    projectId: string,
+    name: string,
+    color: string
+  ): Promise<Result<PlanningLabel>>
+  /** Renames the label on every task in the project. */
+  renamePlanningLabel(projectId: string, from: string, to: string): Promise<Result<PlanningLabel>>
+  /** Removes the label from every task; the result is what `restorePlanningLabel` puts back. */
+  deletePlanningLabel(projectId: string, name: string): Promise<Result<PlanningLabelDeletion>>
+  restorePlanningLabel(
+    projectId: string,
+    deletion: PlanningLabelDeletion
+  ): Promise<Result<PlanningLabel[]>>
+  /** People to assign work to (global). Archived people only with `includeArchived`. */
+  getPeople(options?: { includeArchived?: boolean }): Promise<Result<Person[]>>
+  createPerson(input: CreatePersonInput): Promise<Result<Person>>
+  updatePerson(personId: string, updates: UpdatePersonInput): Promise<Result<Person>>
+  archivePerson(personId: string): Promise<Result<Person>>
+  unarchivePerson(personId: string): Promise<Result<Person>>
+  /** Makes this person Me; whoever was Me before no longer is. */
+  setMe(personId: string): Promise<Result<Person>>
   getPlanningDecisions(projectId: string): Promise<Result<PlanningDecision[]>>
   createPlanningDecision(
     projectId: string,

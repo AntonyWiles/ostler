@@ -1,4 +1,5 @@
 import type { ProjectAutoDispatchConfig } from './harness-types'
+import type { EstimateUnit } from './people-types'
 
 // ─── Project Types ──────────────────────────────────────────────────────────
 
@@ -22,6 +23,8 @@ export interface WatchedProject {
   harnessCommitRules?: HarnessCommitRule[]
   /** Per-project automatic dispatcher configuration for embedded agent sessions. */
   autoDispatch?: ProjectAutoDispatchConfig
+  /** How this project's task estimates count (D22). Config migration 6 sets `'points'`. */
+  estimateUnit?: EstimateUnit
 }
 
 /**

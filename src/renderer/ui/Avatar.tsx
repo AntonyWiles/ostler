@@ -1,3 +1,4 @@
+import { initialsFromName } from '@shared/people'
 import { cx } from './cx'
 import './Avatar.css'
 
@@ -13,12 +14,7 @@ export interface AvatarProps {
 const PALETTE_SIZE = 6
 
 /** Up to two initials: "Ada Lovelace" → "AL", "nexus" → "N". */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return '?'
-  const letters = words.length === 1 ? [words[0][0]] : [words[0][0], words[words.length - 1][0]]
-  return letters.join('').toUpperCase()
-}
+export const initials = initialsFromName
 
 /** A stable palette slot for a name, so a person keeps their colour. */
 export function paletteIndex(name: string): number {

@@ -27,6 +27,8 @@ import type {
   PlanningWorkItemOrigin,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
+  PlanningLabel,
+  PlanningLabelDeletion,
   UpdatePlanningDecisionInput,
   UpdatePlanningBoardPresetInput,
   UpdatePlanningGoalInput,
@@ -34,7 +36,10 @@ import type {
   UpdatePlanningVerificationInput,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
-import { RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
+import { MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
+import { compareIsoDates, isIsoDate } from '@shared/dates'
+import { isHexColor, paletteColorFor } from '@shared/project-colors'
+import { PeopleRepository } from './database/people-repository'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
 import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
 import { PlanningWorkflowService } from './planning-workflow-service'
@@ -85,6 +90,9 @@ interface WorkItemRow {
   labels: string
   acceptance_criteria: string
   target_date: string | null
+  start_date: string | null
+  assignee_id: string | null
+  estimate: number | null
   origin: PlanningWorkItem['origin']
   linked_harness_task_id: string | null
   auto_queue: number
@@ -104,6 +112,11 @@ interface WorkItemRow {
   updated_at: number
   archived_at: number | null
   deleted_at: number | null
+}
+
+interface ChecklistCheckRow {
+  work_item_id: string
+  criterion_text: string
 }
 
 interface DependencyRow {
@@ -157,6 +170,7 @@ interface BoardPresetRow {
 export class PlanningService {
   private readonly db: Database.Database
   private readonly workflows: PlanningWorkflowService
+  private readonly people: PeopleRepository
 
   constructor(
     dbPath: string,
@@ -166,6 +180,7 @@ export class PlanningService {
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     this.workflows = new PlanningWorkflowService(this)
+    this.people = new PeopleRepository(this.db)
   }
 
   close(): void {
@@ -441,7 +456,10 @@ export class PlanningService {
       )
       .all(projectId) as WorkItemRow[]
     const dependencies = this.dependenciesForProject(projectId)
-    return rows.map((row) => this.toWorkItem(row, dependencies.get(row.id) ?? []))
+    const checks = this.checksForProject(projectId)
+    return rows.map((row) =>
+      this.toWorkItem(row, dependencies.get(row.id) ?? [], checks.get(row.id) ?? [])
+    )
   }
 
   getWorkItem(workItemId: string): PlanningWorkItem {
@@ -524,6 +542,10 @@ export class PlanningService {
       acceptanceCriteria: this.textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
       dependencyIds: this.uniqueIds(input.dependencyIds),
       targetDate: this.targetDate(input.targetDate),
+      startDate: this.calendarDate(input.startDate, 'Start date'),
+      assigneeId: this.assigneeId(input.assigneeId),
+      estimate: this.estimate(input.estimate),
+      checkedCriteria: [],
       origin,
       linkedHarnessTaskId: null,
       autoQueue: Boolean(input.autoQueue),
@@ -542,6 +564,7 @@ export class PlanningService {
       archivedAt: null,
       deletedAt: null
     }
+    this.validateDateRange(item.startDate, item.targetDate)
     this.validateDependencies(item.id, projectId, item.dependencyIds, {
       parentWorkItemId: item.parentWorkItemId,
       subtaskPhaseNumber: item.subtaskPhaseNumber
@@ -551,10 +574,11 @@ export class PlanningService {
         .prepare(
           `INSERT INTO planning_work_items
             (id, project_id, milestone_id, title, description, status, priority, labels,
-             acceptance_criteria, target_date, origin, linked_harness_task_id, auto_queue, rating, rating_note,
+             acceptance_criteria, target_date, start_date, assignee_id, estimate, origin,
+             linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -567,6 +591,9 @@ export class PlanningService {
           JSON.stringify(item.labels),
           JSON.stringify(item.acceptanceCriteria),
           item.targetDate,
+          item.startDate,
+          item.assigneeId,
+          item.estimate,
           item.origin,
           item.linkedHarnessTaskId,
           item.autoQueue ? 1 : 0,
@@ -671,16 +698,28 @@ export class PlanningService {
       dependencyIds,
       targetDate:
         updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
+      startDate:
+        updates.startDate === undefined
+          ? current.startDate
+          : this.calendarDate(updates.startDate, 'Start date'),
+      assigneeId:
+        updates.assigneeId === undefined ? current.assigneeId : this.assigneeId(updates.assigneeId),
+      estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
       updatedAt: Date.now()
     }
+    this.validateDateRange(item.startDate, item.targetDate)
+    // Ticks belong to texts: a tick whose text left the list goes with it.
+    item.checkedCriteria = item.acceptanceCriteria.filter((text) =>
+      current.checkedCriteria.includes(text)
+    )
     const update = this.db.transaction(() => {
       this.db
         .prepare(
           `UPDATE planning_work_items
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
-               acceptance_criteria = ?, target_date = ?, auto_queue = ?,
-               subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?
+               acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
+               auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?
            WHERE id = ?`
         )
         .run(
@@ -692,6 +731,9 @@ export class PlanningService {
           JSON.stringify(item.labels),
           JSON.stringify(item.acceptanceCriteria),
           item.targetDate,
+          item.startDate,
+          item.assigneeId,
+          item.estimate,
           item.autoQueue ? 1 : 0,
           item.subtaskPhaseNumber,
           item.subtaskPhaseName,
@@ -699,6 +741,8 @@ export class PlanningService {
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
+      if (updates.acceptanceCriteria !== undefined)
+        this.deleteChecksNotIn(item.id, item.acceptanceCriteria)
       if (item.status !== current.status)
         this.db
           .prepare(
@@ -1216,6 +1260,213 @@ export class PlanningService {
     this.db.prepare('DELETE FROM planning_board_presets WHERE id = ?').run(presetId)
   }
 
+  /**
+   * Ticks or unticks one checklist item (D21). The text must be one of the
+   * task's acceptance criteria. Only the tick changes: never the task's
+   * status, so unticking an item on finished work leaves it in Done.
+   */
+  setChecklistItemChecked(
+    workItemId: string,
+    criterionText: string,
+    checked: boolean
+  ): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    if (typeof checked !== 'boolean') throw new Error('checked must be true or false')
+    if (typeof criterionText !== 'string' || !current.acceptanceCriteria.includes(criterionText)) {
+      throw new Error('That item is not on this task’s checklist')
+    }
+    if (checked) {
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO planning_checklist_checks
+             (work_item_id, project_id, criterion_text, checked_at) VALUES (?, ?, ?, ?)`
+        )
+        .run(workItemId, current.projectId, criterionText, Date.now())
+    } else {
+      this.db
+        .prepare(
+          'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
+        )
+        .run(workItemId, criterionText)
+    }
+    return this.requireWorkItem(workItemId)
+  }
+
+  private deleteChecksNotIn(workItemId: string, criteria: string[]): void {
+    const keep = new Set(criteria)
+    const rows = this.db
+      .prepare('SELECT criterion_text FROM planning_checklist_checks WHERE work_item_id = ?')
+      .all(workItemId) as Pick<ChecklistCheckRow, 'criterion_text'>[]
+    const remove = this.db.prepare(
+      'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
+    )
+    for (const row of rows) {
+      if (!keep.has(row.criterion_text)) remove.run(workItemId, row.criterion_text)
+    }
+  }
+
+  private checksForProject(projectId: string): Map<string, string[]> {
+    const rows = this.db
+      .prepare(
+        'SELECT work_item_id, criterion_text FROM planning_checklist_checks WHERE project_id = ?'
+      )
+      .all(projectId) as ChecklistCheckRow[]
+    const checks = new Map<string, string[]>()
+    for (const row of rows) {
+      checks.set(row.work_item_id, [...(checks.get(row.work_item_id) ?? []), row.criterion_text])
+    }
+    return checks
+  }
+
+  /**
+   * Every label used on the project's live and archived tasks, with its
+   * colour: the stored one, or a stable default from the palette. Sorted by
+   * name.
+   */
+  listProjectLabels(projectId: string): PlanningLabel[] {
+    this.requireProject(projectId)
+    const counts = new Map<string, number>()
+    for (const item of this.listKeptWorkItems(projectId)) {
+      for (const label of item.labels) counts.set(label, (counts.get(label) ?? 0) + 1)
+    }
+    const colors = this.labelColors(projectId)
+    return [...counts.entries()]
+      .map(([name, taskCount]) => ({
+        name,
+        color: colors.get(name) ?? paletteColorFor(name),
+        hasColor: colors.has(name),
+        taskCount
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  setLabelColor(projectId: string, name: string, color: string): PlanningLabel {
+    this.requireProject(projectId)
+    const label = this.labelName(name)
+    if (!isHexColor(color)) throw new Error('A colour must look like #3b82f6')
+    this.db
+      .prepare(
+        `INSERT INTO planning_labels (project_id, name, color) VALUES (?, ?, ?)
+         ON CONFLICT (project_id, name) DO UPDATE SET color = excluded.color`
+      )
+      .run(projectId, label, color.toLowerCase())
+    return this.requireLabel(projectId, label)
+  }
+
+  /**
+   * Renames a label on every task in the project, in one transaction. A task
+   * that already had the new name keeps one copy; the colour moves with the
+   * name unless the new name has one of its own.
+   */
+  renameLabel(projectId: string, from: string, to: string): PlanningLabel {
+    this.requireProject(projectId)
+    const oldName = this.labelName(from)
+    const newName = this.labelName(to)
+    const items = this.itemsWithLabel(projectId, oldName)
+    if (items.length === 0) throw new Error(`No task has the label "${oldName}"`)
+    if (oldName === newName) return this.requireLabel(projectId, newName)
+    this.db.transaction(() => {
+      for (const item of items) {
+        const labels = [
+          ...new Set(item.labels.map((label) => (label === oldName ? newName : label)))
+        ]
+        this.writeLabels(item.id, labels)
+      }
+      const colors = this.labelColors(projectId)
+      const color = colors.get(oldName)
+      if (color && !colors.has(newName)) {
+        this.db
+          .prepare('INSERT INTO planning_labels (project_id, name, color) VALUES (?, ?, ?)')
+          .run(projectId, newName, color)
+      }
+      this.db
+        .prepare('DELETE FROM planning_labels WHERE project_id = ? AND name = ?')
+        .run(projectId, oldName)
+    })()
+    return this.requireLabel(projectId, newName)
+  }
+
+  /**
+   * Removes a label from every task in the project, in one transaction, and
+   * returns what it took so `restoreLabel` can undo it.
+   */
+  deleteLabel(projectId: string, name: string): PlanningLabelDeletion {
+    this.requireProject(projectId)
+    const label = this.labelName(name)
+    const items = this.itemsWithLabel(projectId, label)
+    const color = this.labelColors(projectId).get(label) ?? null
+    this.db.transaction(() => {
+      for (const item of items) {
+        this.writeLabels(
+          item.id,
+          item.labels.filter((existing) => existing !== label)
+        )
+      }
+      this.db
+        .prepare('DELETE FROM planning_labels WHERE project_id = ? AND name = ?')
+        .run(projectId, label)
+    })()
+    return { name: label, color, workItemIds: items.map((item) => item.id) }
+  }
+
+  /** Undoes `deleteLabel`: the label goes back on those tasks that still exist, with its colour. */
+  restoreLabel(projectId: string, deletion: PlanningLabelDeletion): PlanningLabel[] {
+    this.requireProject(projectId)
+    const label = this.labelName(deletion?.name)
+    const ids = Array.isArray(deletion.workItemIds) ? deletion.workItemIds : []
+    this.db.transaction(() => {
+      for (const id of ids) {
+        const row = this.db
+          .prepare('SELECT labels FROM planning_work_items WHERE id = ? AND project_id = ?')
+          .get(id, projectId) as { labels: string } | undefined
+        if (!row) continue
+        const labels = this.jsonStringList(row.labels)
+        if (!labels.includes(label) && labels.length < 20) this.writeLabels(id, [...labels, label])
+      }
+      if (deletion.color && isHexColor(deletion.color)) {
+        this.db
+          .prepare(
+            `INSERT INTO planning_labels (project_id, name, color) VALUES (?, ?, ?)
+             ON CONFLICT (project_id, name) DO UPDATE SET color = excluded.color`
+          )
+          .run(projectId, label, deletion.color)
+      }
+    })()
+    return this.listProjectLabels(projectId)
+  }
+
+  /** Every task in the project carrying `label`, the recycle bin included. */
+  private itemsWithLabel(projectId: string, label: string): PlanningWorkItem[] {
+    return this.selectWorkItems(projectId, '1 = 1').filter((item) => item.labels.includes(label))
+  }
+
+  /** Labels only; `updated_at` stays, so a rename does not reorder the Board. */
+  private writeLabels(workItemId: string, labels: string[]): void {
+    this.db
+      .prepare('UPDATE planning_work_items SET labels = ? WHERE id = ?')
+      .run(JSON.stringify(labels), workItemId)
+  }
+
+  private labelColors(projectId: string): Map<string, string> {
+    const rows = this.db
+      .prepare('SELECT name, color FROM planning_labels WHERE project_id = ?')
+      .all(projectId) as { name: string; color: string }[]
+    return new Map(rows.map((row) => [row.name, row.color]))
+  }
+
+  private requireLabel(projectId: string, name: string): PlanningLabel {
+    const found = this.listProjectLabels(projectId).find((label) => label.name === name)
+    if (found) return found
+    // A colour may be set before any task uses the label.
+    const color = this.labelColors(projectId).get(name)
+    return { name, color: color ?? paletteColorFor(name), hasColor: Boolean(color), taskCount: 0 }
+  }
+
+  private labelName(value: unknown): string {
+    return this.requiredText(value, 'Label', 80)
+  }
+
   /** Runs a multi-record planning workflow atomically on this service's connection. */
   runInTransaction<T>(operation: () => T): T {
     return this.db.transaction(operation)()
@@ -1281,9 +1532,13 @@ export class PlanningService {
     const dependencies = this.db
       .prepare('SELECT depends_on_id FROM planning_dependencies WHERE work_item_id = ?')
       .all(id) as Pick<DependencyRow, 'depends_on_id'>[]
+    const checks = this.db
+      .prepare('SELECT criterion_text FROM planning_checklist_checks WHERE work_item_id = ?')
+      .all(id) as Pick<ChecklistCheckRow, 'criterion_text'>[]
     return this.toWorkItem(
       row,
-      dependencies.map((dependency) => dependency.depends_on_id)
+      dependencies.map((dependency) => dependency.depends_on_id),
+      checks.map((check) => check.criterion_text)
     )
   }
 
@@ -1551,7 +1806,13 @@ export class PlanningService {
     }
   }
 
-  private toWorkItem(row: WorkItemRow, dependencyIds: string[]): PlanningWorkItem {
+  private toWorkItem(
+    row: WorkItemRow,
+    dependencyIds: string[],
+    checkedTexts: string[]
+  ): PlanningWorkItem {
+    const acceptanceCriteria = this.jsonStringList(row.acceptance_criteria)
+    const checked = new Set(checkedTexts)
     return {
       id: row.id,
       projectId: row.project_id,
@@ -1561,9 +1822,14 @@ export class PlanningService {
       status: row.status,
       priority: row.priority,
       labels: this.jsonStringList(row.labels),
-      acceptanceCriteria: this.jsonStringList(row.acceptance_criteria),
+      acceptanceCriteria,
       dependencyIds,
       targetDate: row.target_date,
+      startDate: row.start_date ?? null,
+      assigneeId: row.assignee_id ?? null,
+      estimate: row.estimate ?? null,
+      // In list order, and only texts still on the list.
+      checkedCriteria: acceptanceCriteria.filter((text) => checked.has(text)),
       origin: row.origin,
       linkedHarnessTaskId: row.linked_harness_task_id,
       autoQueue: Boolean(row.auto_queue),
@@ -1648,13 +1914,42 @@ export class PlanningService {
   }
 
   private targetDate(value: unknown): string | null {
+    return this.calendarDate(value, 'Target date')
+  }
+
+  /** A calendar day, `YYYY-MM-DD` (`@shared/dates`), or null when empty. */
+  private calendarDate(value: unknown, label: string): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      throw new Error('Target date must use YYYY-MM-DD')
+      throw new Error(`${label} must use YYYY-MM-DD`)
     }
-    const parsed = new Date(`${value}T00:00:00.000Z`)
-    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-      throw new Error('Target date is invalid')
+    if (!isIsoDate(value)) throw new Error(`${label} is invalid`)
+    return value
+  }
+
+  /** One rule for every surface: a task cannot start after it is due. */
+  private validateDateRange(startDate: string | null, dueDate: string | null): void {
+    if (startDate && dueDate && compareIsoDates(startDate, dueDate) > 0) {
+      throw new Error('The start date is after the due date')
+    }
+  }
+
+  /** An assignee must be a person who exists (archived people keep their tasks). */
+  private assigneeId(value: unknown): string | null {
+    if (value === undefined || value === null || value === '') return null
+    if (typeof value !== 'string' || !this.people.get(value)) {
+      throw new Error('That person does not exist')
+    }
+    return value
+  }
+
+  private estimate(value: unknown): number | null {
+    if (value === undefined || value === null) return null
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error('The estimate must be a number')
+    }
+    if (value < 0 || value > MAX_ESTIMATE) {
+      throw new Error(`The estimate must be from 0 to ${MAX_ESTIMATE}`)
     }
     return value
   }
