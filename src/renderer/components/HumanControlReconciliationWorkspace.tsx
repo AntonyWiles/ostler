@@ -414,7 +414,11 @@ export function HumanControlReconciliationWorkspace({ projectId, onComplete }: P
               </div>
             </>
           ) : (
-            <EmptyState icon={FileCode} title="Select a conflicting file." />
+            <EmptyState
+              icon={FileCode}
+              title="Select a conflicting file"
+              description="Choose a file in the list to compare both versions and decide which to keep."
+            />
           )}
         </div>
       </div>

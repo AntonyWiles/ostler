@@ -313,7 +313,11 @@ export function CodeWorkspace({
           onComplete={onExitReconciliation}
         />
       ) : !rootPath ? (
-        <EmptyState icon={Folder} title="No workspace selected" />
+        <EmptyState
+          icon={Folder}
+          title="No folder to show"
+          description="Files shows the folder linked to this project. Link one in the project's settings to browse and edit its files here."
+        />
       ) : (
         <>
           <div className="code-workspace__body">
@@ -381,7 +385,11 @@ export function CodeWorkspace({
                   </div>
                 </>
               ) : (
-                <EmptyState icon={FileCode} title="Select a file to edit it" />
+                <EmptyState
+                  icon={FileCode}
+                  title="Select a file to edit it"
+                  description="Choose a file in the list on the left. It opens here, and saving writes it back to your folder."
+                />
               )}
             </section>
           </div>

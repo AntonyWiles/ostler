@@ -548,7 +548,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     icon={Library}
                     headingLevel={3}
                     title="The library is empty"
-                    description="Drop files anywhere here, paste a screenshot or a link, or use Add to write a brief, guide or note."
+                    description="The Library keeps briefs, guides, references and notes next to the work. Drop files anywhere here, paste a screenshot or a link, or use Add to write one."
                   />
                 ) : (
                   <div className="nexus-library-muted nexus-library-nomatch">

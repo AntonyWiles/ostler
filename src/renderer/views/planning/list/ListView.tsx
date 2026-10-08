@@ -10,6 +10,7 @@ import {
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
+import { shortcut } from '../../../navigation/shortcuts'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { usePeople } from '../../../context/PeopleContext'
 import { useProjectEstimateUnit } from '../../../context/NexusContext'
@@ -493,7 +494,7 @@ export function ListView({
       <EmptyState
         icon={List}
         title="No tasks yet"
-        description="Tasks are the steps of your project. Add the first one, or press Ctrl+N from anywhere in the project."
+        description={`Tasks are the steps of your project. Add the first one, or press ${shortcut('new-task').keys} from anywhere in the project.`}
         action={
           <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
             New task
