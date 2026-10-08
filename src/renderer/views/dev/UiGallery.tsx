@@ -13,6 +13,10 @@ import {
   Combobox,
   ContextMenu,
   CalendarGrid,
+  TimelineGrid,
+  timelineRange,
+  type TimelineBarSpec,
+  type TimelineZoom,
   DataTable,
   sortRows,
   type DataTableColumn,
@@ -389,6 +393,10 @@ export function UiGallery() {
 
         <Specimen name="CalendarGrid (P5.4)">
           <CalendarGridSpecimen />
+        </Specimen>
+
+        <Specimen name="TimelineGrid (P5.5)">
+          <TimelineGridSpecimen />
         </Specimen>
 
         <Specimen name="Tabs">
@@ -996,6 +1004,117 @@ function CalendarGridSpecimen() {
             {event.title}
           </button>
         )}
+      />
+    </div>
+  )
+}
+
+interface GalleryPhase {
+  id: string
+  title: string
+  bar: TimelineBarSpec
+}
+
+/** Three phases with a dependency between each, one starting too early, at any zoom. */
+function TimelineGridSpecimen() {
+  const today = todayIsoDate()
+  const [zoom, setZoom] = useState<TimelineZoom>('week')
+  const [phases, setPhases] = useState<GalleryPhase[]>(() => [
+    {
+      id: 'plan',
+      title: 'Plan the day',
+      bar: {
+        id: 'plan',
+        start: shiftIsoDate(today, -3),
+        end: shiftIsoDate(today, 2),
+        editable: true
+      }
+    },
+    {
+      id: 'book',
+      title: 'Book the venue',
+      bar: {
+        id: 'book',
+        start: shiftIsoDate(today, 1),
+        end: shiftIsoDate(today, 6),
+        editable: true
+      }
+    },
+    {
+      id: 'invite',
+      title: 'Send invitations',
+      bar: {
+        id: 'invite',
+        start: shiftIsoDate(today, 8),
+        end: shiftIsoDate(today, 8),
+        editable: true
+      }
+    }
+  ])
+  const dates = phases.flatMap((phase) => [phase.bar.start, phase.bar.end])
+  return (
+    <div className="ui-gallery__timeline">
+      <SegmentedControl
+        label="Timeline zoom"
+        size="sm"
+        options={[
+          { value: 'week', label: 'Week' },
+          { value: 'month', label: 'Month' },
+          { value: 'quarter', label: 'Quarter' }
+        ]}
+        value={zoom}
+        onChange={setZoom}
+      />
+      <TimelineGrid<GalleryPhase, TimelineBarSpec>
+        label="Gallery timeline"
+        labelHeader="Phase"
+        className="ui-gallery__timeline-grid"
+        rows={phases}
+        getRowId={(phase) => phase.id}
+        renderLabel={(phase) => <span className="ui-gallery__timeline-label">{phase.title}</span>}
+        barsFor={(phase) => [phase.bar]}
+        renderBar={(_bar, box) => (
+          <rect
+            className="ui-gallery__timeline-bar"
+            y={8}
+            width={box.width}
+            height={box.height - 16}
+            rx={4}
+          />
+        )}
+        barLabel={(bar) =>
+          `${phases.find((phase) => phase.id === bar.id)?.title}, ${bar.start} to ${bar.end}`
+        }
+        arrows={[
+          {
+            id: 'plan->book',
+            from: 'plan',
+            to: 'book',
+            tone: 'warning',
+            title: 'Starts before "Plan the day" is due'
+          },
+          { id: 'book->invite', from: 'book', to: 'invite' }
+        ]}
+        range={timelineRange(dates, today, zoom)}
+        today={today}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        onBarEdit={(bar, edit, days) =>
+          setPhases((current) =>
+            current.map((phase) =>
+              phase.id !== bar.id
+                ? phase
+                : {
+                    ...phase,
+                    bar: {
+                      ...phase.bar,
+                      start: edit === 'end' ? phase.bar.start : shiftIsoDate(phase.bar.start, days),
+                      end: edit === 'start' ? phase.bar.end : shiftIsoDate(phase.bar.end, days)
+                    }
+                  }
+            )
+          )
+        }
       />
     </div>
   )

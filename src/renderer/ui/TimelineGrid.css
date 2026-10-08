@@ -1,0 +1,210 @@
+/* TimelineGrid: one scroll container holding a sticky two-row scale and the
+   rows. Each row's label is sticky on the left, so labels and bars scroll
+   together vertically and the labels stay put horizontally. Arrows, weekend
+   shading and the today line sit in one SVG behind the rows. */
+
+.ui-timeline {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.ui-timeline__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ui-timeline__canvas {
+  position: relative;
+}
+
+.ui-timeline__header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  border-bottom: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-surface-sunken);
+}
+
+.ui-timeline__corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  padding: var(--space-150) var(--space-300);
+  border-right: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-caption);
+}
+
+.ui-timeline__scale {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.ui-timeline__tier {
+  position: relative;
+  flex: 1;
+}
+
+.ui-timeline__tier--major {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.ui-timeline__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0 var(--space-100);
+  border-left: var(--border-width) solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  line-height: var(--control-height-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.ui-timeline__tier--major .ui-timeline__tick {
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--space-500) + var(--space-100));
+}
+
+.ui-timeline__tier--minor .ui-timeline__tick {
+  line-height: calc(var(--space-500) - var(--space-100));
+}
+
+.ui-timeline[data-zoom='week'] .ui-timeline__tier--minor .ui-timeline__tick {
+  padding: 0;
+  text-align: center;
+}
+
+.ui-timeline__tick.is-today {
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.ui-timeline__body {
+  position: relative;
+}
+
+.ui-timeline__backdrop {
+  position: absolute;
+  top: 0;
+}
+
+.ui-timeline__weekend {
+  fill: var(--color-surface-sunken);
+}
+
+.ui-timeline__today {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.ui-timeline__arrow {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+  pointer-events: stroke;
+}
+
+.ui-timeline__arrow--warning {
+  stroke: var(--color-warning);
+  stroke-width: 2;
+}
+
+.ui-timeline__arrowhead--default {
+  fill: var(--color-text-muted);
+}
+
+.ui-timeline__arrowhead--warning {
+  fill: var(--color-warning);
+}
+
+/* Rows let the arrows behind them take the pointer, except on labels and bars. */
+.ui-timeline__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  border-bottom: var(--border-width) solid var(--color-border);
+  pointer-events: none;
+}
+
+.ui-timeline__label {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  border-right: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-surface);
+  pointer-events: auto;
+  user-select: text;
+}
+
+.ui-timeline__bars {
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ui-timeline__bar {
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+}
+
+.ui-timeline__bar.is-editable {
+  cursor: grab;
+}
+
+.ui-timeline__bar.is-dragging {
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
+.ui-timeline__bar:focus-visible .ui-timeline__focus {
+  stroke: var(--color-focus);
+  stroke-width: var(--focus-ring-width);
+}
+
+.ui-timeline__handle {
+  fill: transparent;
+  cursor: ew-resize;
+}
+
+.ui-timeline__bar:hover .ui-timeline__handle,
+.ui-timeline__bar:focus-visible .ui-timeline__handle {
+  fill: color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+
+@media (forced-colors: active) {
+  .ui-timeline__arrow,
+  .ui-timeline__today {
+    stroke: CanvasText;
+  }
+
+  .ui-timeline__arrow--warning {
+    stroke: Highlight;
+  }
+}

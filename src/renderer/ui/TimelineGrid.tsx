@@ -1,0 +1,516 @@
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type Ref
+} from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { compareIsoDates, isoDaysBetween, shiftIsoDate } from '@shared/dates'
+import {
+  dateToX,
+  dayWidth,
+  pixelsToDays,
+  stepZoom,
+  timelineTicks,
+  weekendDays,
+  xToDate,
+  type TimelineZoom
+} from './timeline-scale'
+import { cx } from './cx'
+import './TimelineGrid.css'
+
+/** A bar on the timeline, from its first to its last day. */
+export interface TimelineBarSpec {
+  id: string
+  start: string
+  end: string
+  /**
+   * `bar` (default) from start to end; `start` a start marker with a fade;
+   * `milestone` a diamond on `start`.
+   */
+  shape?: 'bar' | 'start' | 'milestone'
+  /** Whether the bar can be dragged and its ends moved (`bar` shape only). */
+  editable?: boolean
+}
+
+/** An arrow from the end of one bar to the start of another. */
+export interface TimelineArrowSpec {
+  id: string
+  from: string
+  to: string
+  tone?: 'default' | 'warning'
+  /** The tooltip, for example why it is a warning. */
+  title?: string
+}
+
+/** Which part of a bar a drag moved. */
+export type TimelineBarEdit = 'move' | 'start' | 'end'
+
+/** Where a bar sits, for `renderBar` to draw into (pixels, in the bar's row). */
+export interface TimelineBarGeometry {
+  x: number
+  width: number
+  height: number
+}
+
+export interface TimelineGridHandle {
+  /** Scrolls so `date` sits a third of the way across the time pane. */
+  scrollToDate: (date: string) => void
+}
+
+export interface TimelineGridProps<Row, Bar extends TimelineBarSpec> {
+  /** The accessible name of the whole grid. */
+  label: string
+  rows: readonly Row[]
+  getRowId: (row: Row) => string
+  /** The row's label in the left pane: HTML, so text stays crisp and selectable. */
+  renderLabel: (row: Row) => ReactNode
+  rowClassName?: (row: Row) => string | undefined
+  barsFor: (row: Row) => readonly Bar[]
+  /** The bar's look, as SVG, inside a box of `geometry`. */
+  renderBar: (bar: Bar, geometry: TimelineBarGeometry) => ReactNode
+  /** The bar's accessible name. */
+  barLabel: (bar: Bar) => string
+  arrows?: readonly TimelineArrowSpec[]
+  /** The days the time pane covers (`timelineRange`). */
+  range: { start: string; end: string }
+  today: string
+  zoom: TimelineZoom
+  /** Ctrl with the mouse wheel asks for the next zoom. */
+  onZoomChange?: (zoom: TimelineZoom) => void
+  /** A finished drag that moved a bar, or one of its ends, by whole days. */
+  onBarEdit?: (bar: Bar, edit: TimelineBarEdit, days: number) => void
+  /** A click, Enter or Space on a bar. */
+  onBarActivate?: (bar: Bar) => void
+  /** Other keys on a focused bar (the view's own shortcuts). */
+  onBarKeyDown?: (event: KeyboardEvent<SVGGElement>, bar: Bar) => void
+  /** Something dragged in from outside (`text/plain`) and dropped on a day. */
+  onExternalDrop?: (date: string, data: string) => void
+  /** What the left pane's header says. */
+  labelHeader?: ReactNode
+  rowHeight?: number
+  labelWidth?: number
+  className?: string
+  ref?: Ref<TimelineGridHandle>
+}
+
+const HEADER_HEIGHT = 48
+const HANDLE_WIDTH = 6
+/** Pixels a pointer moves before a press becomes a drag. */
+const DRAG_THRESHOLD = 4
+
+interface DragState {
+  barId: string
+  edit: TimelineBarEdit
+  startX: number
+  days: number
+  moved: boolean
+}
+
+/**
+ * A Gantt-style timeline (P5.5), generic over rows and bars: a left pane of
+ * row labels and a time pane under a sticky two-row scale, in one scroll
+ * container so both panes scroll together vertically and only the rows in
+ * view render. Bars and arrows are SVG; labels are HTML. Week, Month and
+ * Quarter zoom, Ctrl with the wheel to change it; weekends are shaded at
+ * Week zoom and today is a line. Bars are focusable buttons that can be
+ * dragged, by their middle to move or by their ends to resize, and things
+ * dragged in from outside land on the day under the pointer.
+ */
+export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
+  label,
+  rows,
+  getRowId,
+  renderLabel,
+  rowClassName,
+  barsFor,
+  renderBar,
+  barLabel,
+  arrows = [],
+  range,
+  today,
+  zoom,
+  onZoomChange,
+  onBarEdit,
+  onBarActivate,
+  onBarKeyDown,
+  onExternalDrop,
+  labelHeader,
+  rowHeight = 36,
+  labelWidth = 260,
+  className,
+  ref
+}: TimelineGridProps<Row, Bar>) {
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const totalDays = isoDaysBetween(range.start, range.end) + 1
+  const width = totalDays * dayWidth(zoom)
+  const unit = dayWidth(zoom)
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => rowHeight,
+    overscan: 6,
+    scrollMargin: HEADER_HEIGHT
+  })
+  useEffect(() => virtualizer.measure(), [rowHeight, virtualizer])
+
+  const ticks = useMemo(() => timelineTicks(range, zoom), [range, zoom])
+  const weekends = useMemo(() => (zoom === 'week' ? weekendDays(range) : []), [range, zoom])
+
+  // Every bar's row and place, for arrows between rows that may not be rendered.
+  const places = useMemo(() => {
+    const map = new Map<string, { row: number; bar: Bar }>()
+    rows.forEach((row, index) => {
+      for (const bar of barsFor(row)) map.set(bar.id, { row: index, bar })
+    })
+    return map
+  }, [rows, barsFor])
+
+  const geometry = (bar: Bar): TimelineBarGeometry => {
+    let start = bar.start
+    let end = bar.end
+    if (drag && drag.barId === bar.id && drag.days !== 0) {
+      if (drag.edit !== 'end') start = shiftIsoDate(start, drag.days)
+      if (drag.edit !== 'start') end = shiftIsoDate(end, drag.days)
+      if (compareIsoDates(start, end) > 0) {
+        if (drag.edit === 'start') start = end
+        else end = start
+      }
+    }
+    const x = dateToX(start, range.start, zoom)
+    const span = isoDaysBetween(start, end) + 1
+    return { x, width: Math.max(span * unit, 2), height: rowHeight }
+  }
+
+  // Keep the date at the centre (or under the pointer) in place when the zoom changes.
+  const anchor = useRef<{ date: string; offset: number } | null>(null)
+  const previous = useRef({ zoom, start: range.start })
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    const before = previous.current
+    previous.current = { zoom, start: range.start }
+    if (!element || (before.zoom === zoom && before.start === range.start)) return
+    const pane = Math.max(element.clientWidth - labelWidth, 0)
+    const kept = anchor.current ?? {
+      date: xToDate(element.scrollLeft + pane / 2, before.start, before.zoom),
+      offset: pane / 2
+    }
+    anchor.current = null
+    element.scrollLeft = Math.max(dateToX(kept.date, range.start, zoom) - kept.offset, 0)
+  }, [zoom, range.start, labelWidth])
+
+  const scrollToDate = (date: string) => {
+    const element = scrollRef.current
+    if (!element) return
+    const pane = Math.max(element.clientWidth - labelWidth, 0)
+    const left = Math.max(dateToX(date, range.start, zoom) - pane / 3, 0)
+    if (typeof element.scrollTo === 'function') element.scrollTo({ left })
+    else element.scrollLeft = left
+  }
+  useImperativeHandle(ref, () => ({ scrollToDate }))
+
+  // Start at today.
+  const scrolledOnce = useRef(false)
+  useLayoutEffect(() => {
+    if (scrolledOnce.current) return
+    scrolledOnce.current = true
+    scrollToDate(today)
+  })
+
+  // Ctrl with the wheel zooms. A native listener, so the page zoom can be prevented.
+  const zoomRef = useRef({ zoom, onZoomChange, start: range.start, labelWidth })
+  zoomRef.current = { zoom, onZoomChange, start: range.start, labelWidth }
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || event.deltaY === 0) return
+      const current = zoomRef.current
+      if (!current.onZoomChange) return
+      event.preventDefault()
+      const next = stepZoom(current.zoom, event.deltaY < 0 ? -1 : 1)
+      if (next === current.zoom) return
+      const offset = event.clientX - element.getBoundingClientRect().left - current.labelWidth
+      if (offset >= 0)
+        anchor.current = {
+          date: xToDate(element.scrollLeft + offset, current.start, current.zoom),
+          offset
+        }
+      current.onZoomChange(next)
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [])
+
+  const startDrag = (event: ReactPointerEvent, bar: Bar, edit: TimelineBarEdit) => {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    const state: DragState = { barId: bar.id, edit, startX: event.clientX, days: 0, moved: false }
+    dragRef.current = state
+    setDrag(state)
+    const onMove = (move: PointerEvent) => {
+      const current = dragRef.current
+      if (!current) return
+      const dx = move.clientX - current.startX
+      const moved = current.moved || Math.abs(dx) >= DRAG_THRESHOLD
+      const days = bar.editable && moved ? pixelsToDays(dx, zoom) : 0
+      if (days !== current.days || moved !== current.moved) {
+        dragRef.current = { ...current, days, moved }
+        setDrag(dragRef.current)
+      }
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      const done = dragRef.current
+      dragRef.current = null
+      setDrag(null)
+      if (!done) return
+      if (!done.moved) onBarActivate?.(bar)
+      else if (done.days !== 0) onBarEdit?.(bar, done.edit, done.days)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  const dateAtClientX = (clientX: number): string | null => {
+    const element = scrollRef.current
+    if (!element) return null
+    const x = clientX - element.getBoundingClientRect().left + element.scrollLeft - labelWidth
+    if (!Number.isFinite(x) || x < 0 || x >= width) return null
+    return xToDate(x, range.start, zoom)
+  }
+
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!onExternalDrop || !Array.from(event.dataTransfer.types).includes('text/plain')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+  }
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!onExternalDrop) return
+    const data = event.dataTransfer.getData('text/plain')
+    const date = dateAtClientX(event.clientX)
+    if (!data || !date) return
+    event.preventDefault()
+    onExternalDrop(date, data)
+  }
+
+  const bodyHeight = rows.length * rowHeight
+  const todayX =
+    compareIsoDates(today, range.start) >= 0 && compareIsoDates(today, range.end) <= 0
+      ? dateToX(today, range.start, zoom) + unit / 2
+      : null
+
+  const arrowPaths = arrows.flatMap((arrow) => {
+    const from = places.get(arrow.from)
+    const to = places.get(arrow.to)
+    if (!from || !to) return []
+    const a = geometry(from.bar)
+    const b = geometry(to.bar)
+    const x1 = from.bar.shape === 'start' ? a.x + unit : a.x + a.width
+    const y1 = from.row * rowHeight + rowHeight / 2
+    const x2 = b.x
+    const y2 = to.row * rowHeight + rowHeight / 2
+    const bend = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 16))
+    const d =
+      x2 - 8 >= x1 + 8
+        ? `M ${x1} ${y1} H ${bend} V ${y2} H ${x2}`
+        : `M ${x1} ${y1} H ${x1 + 8} V ${(y1 + y2) / 2} H ${x2 - 8} V ${y2} H ${x2}`
+    return [{ ...arrow, d }]
+  })
+
+  const renderBarGroup = (bar: Bar) => {
+    const box = geometry(bar)
+    const shape = bar.shape ?? 'bar'
+    const resizable = bar.editable && shape === 'bar'
+    return (
+      <g
+        key={bar.id}
+        className={cx(
+          'ui-timeline__bar',
+          `ui-timeline__bar--${shape}`,
+          bar.editable && 'is-editable',
+          drag?.barId === bar.id && drag.moved && 'is-dragging'
+        )}
+        data-bar-id={bar.id}
+        role="button"
+        tabIndex={0}
+        aria-label={barLabel(bar)}
+        transform={`translate(${box.x} 0)`}
+        onPointerDown={(event) => startDrag(event, bar, 'move')}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            onBarActivate?.(bar)
+            return
+          }
+          onBarKeyDown?.(event, bar)
+        }}
+      >
+        {renderBar(bar, box)}
+        <rect
+          className="ui-timeline__focus"
+          x={-3}
+          y={2}
+          width={box.width + 6}
+          height={rowHeight - 4}
+          rx={6}
+          fill="none"
+        />
+        {resizable && (
+          <>
+            <rect
+              className="ui-timeline__handle ui-timeline__handle--start"
+              x={0}
+              y={4}
+              width={HANDLE_WIDTH}
+              height={rowHeight - 8}
+              onPointerDown={(event) => startDrag(event, bar, 'start')}
+            />
+            <rect
+              className="ui-timeline__handle ui-timeline__handle--end"
+              x={box.width - HANDLE_WIDTH}
+              y={4}
+              width={HANDLE_WIDTH}
+              height={rowHeight - 8}
+              onPointerDown={(event) => startDrag(event, bar, 'end')}
+            />
+          </>
+        )}
+      </g>
+    )
+  }
+
+  return (
+    <div className={cx('ui-timeline', className)} role="group" aria-label={label} data-zoom={zoom}>
+      <div ref={scrollRef} className="ui-timeline__scroll" onDragOver={onDragOver} onDrop={onDrop}>
+        <div
+          className="ui-timeline__canvas"
+          style={{ width: labelWidth + width, height: HEADER_HEIGHT + bodyHeight }}
+        >
+          <div className="ui-timeline__header" style={{ height: HEADER_HEIGHT }}>
+            <div className="ui-timeline__corner" style={{ width: labelWidth }}>
+              {labelHeader}
+            </div>
+            <div className="ui-timeline__scale" style={{ width }} aria-hidden="true">
+              {(['major', 'minor'] as const).map((tier) => (
+                <div key={tier} className={`ui-timeline__tier ui-timeline__tier--${tier}`}>
+                  {ticks[tier].map((tick) => (
+                    <span
+                      key={tick.date}
+                      className={cx(
+                        'ui-timeline__tick',
+                        tier === 'minor' && zoom === 'week' && tick.date === today && 'is-today'
+                      )}
+                      title={tick.title}
+                      style={{
+                        left: dateToX(tick.date, range.start, zoom),
+                        width: tick.days * unit
+                      }}
+                    >
+                      {tick.days * unit >= 16 ? tick.label : null}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="ui-timeline__body" style={{ height: bodyHeight }}>
+            <svg
+              className="ui-timeline__backdrop"
+              width={width}
+              height={bodyHeight}
+              style={{ left: labelWidth }}
+              aria-hidden="true"
+            >
+              {weekends.map((date) => (
+                <rect
+                  key={date}
+                  className="ui-timeline__weekend"
+                  x={dateToX(date, range.start, zoom)}
+                  y={0}
+                  width={unit}
+                  height={bodyHeight}
+                />
+              ))}
+              {arrowPaths.map((arrow) => (
+                <path
+                  key={arrow.id}
+                  className={cx(
+                    'ui-timeline__arrow',
+                    arrow.tone === 'warning' && 'ui-timeline__arrow--warning'
+                  )}
+                  d={arrow.d}
+                  data-arrow-id={arrow.id}
+                  markerEnd={`url(#ui-timeline-arrowhead-${arrow.tone === 'warning' ? 'warning' : 'default'})`}
+                >
+                  {arrow.title && <title>{arrow.title}</title>}
+                </path>
+              ))}
+              {todayX !== null && (
+                <line
+                  className="ui-timeline__today"
+                  x1={todayX}
+                  x2={todayX}
+                  y1={0}
+                  y2={bodyHeight}
+                />
+              )}
+              <defs>
+                {(['default', 'warning'] as const).map((tone) => (
+                  <marker
+                    key={tone}
+                    id={`ui-timeline-arrowhead-${tone}`}
+                    className={`ui-timeline__arrowhead ui-timeline__arrowhead--${tone}`}
+                    viewBox="0 0 8 8"
+                    refX={8}
+                    refY={4}
+                    markerWidth={8}
+                    markerHeight={8}
+                    orient="auto"
+                  >
+                    <path d="M 0 0 L 8 4 L 0 8 z" />
+                  </marker>
+                ))}
+              </defs>
+            </svg>
+            {virtualizer.getVirtualItems().map((virtual) => {
+              const row = rows[virtual.index]
+              const id = getRowId(row)
+              return (
+                <div
+                  key={id}
+                  className={cx('ui-timeline__row', rowClassName?.(row))}
+                  data-row-id={id}
+                  style={{
+                    height: rowHeight,
+                    transform: `translateY(${virtual.start - HEADER_HEIGHT}px)`
+                  }}
+                >
+                  <div className="ui-timeline__label" style={{ width: labelWidth }}>
+                    {renderLabel(row)}
+                  </div>
+                  <svg className="ui-timeline__bars" width={width} height={rowHeight}>
+                    {barsFor(row).map(renderBarGroup)}
+                  </svg>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

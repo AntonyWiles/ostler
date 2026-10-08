@@ -45,6 +45,8 @@ export {
   Ban,
   Bot,
   CalendarDays,
+  ChartGantt,
+  Table2,
   Check,
   ChevronLeft,
   ChevronDown,
