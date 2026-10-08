@@ -33,6 +33,15 @@ export function forwardRendererErrors(): void {
         error instanceof Error ? error.stack : `${event.filename}:${event.lineno}:${event.colno}`
     })
   })
+  // A CSP block is invisible to the user and silent outside devtools; logging
+  // it is how a too-tight policy shows up in a bug report.
+  window.addEventListener('securitypolicyviolation', (event) => {
+    reportRendererError({
+      kind: 'error',
+      message: `Content Security Policy blocked ${event.blockedURI || 'an inline resource'} (${event.effectiveDirective})`,
+      stack: event.sourceFile ? `${event.sourceFile}:${event.lineNumber}` : undefined
+    })
+  })
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason as unknown
     reportRendererError({

@@ -10,6 +10,7 @@ import {
   registerRefocusHandler
 } from './app/window'
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
+import { denyWebPermissions } from './app/security'
 import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import {
@@ -139,6 +140,7 @@ async function startApp(): Promise<void> {
     return
   }
 
+  denyWebPermissions()
   services = await createAppServices(dataDir)
   installLibraryProtocol(services.getProject, services.libraryService)
   services.registerHandlers()

@@ -390,7 +390,7 @@ export function WorkspaceBoundarySection({
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() =>
-                    void navigator.clipboard.writeText(
+                    void window.nexusAPI.copyText(
                       `${controlExport.diffCommand}
 ${controlExport.mergeCommand}`
                     )
