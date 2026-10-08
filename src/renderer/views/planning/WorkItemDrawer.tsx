@@ -35,6 +35,7 @@ import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { TaskSubtasksSection, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
+import { TaskActivitySection } from './TaskActivitySection'
 import './WorkItemDrawer.css'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
@@ -433,6 +434,7 @@ function DrawerBody({
       {features.agents && <WorkItemAttachmentsSection workItem={item} />}
       {features.agents && <TaskAgentRunSection ws={ws} item={item} />}
       {features.agents && <TaskVerificationSection ws={ws} item={item} />}
+      <TaskActivitySection item={item} />
     </>
   )
 }

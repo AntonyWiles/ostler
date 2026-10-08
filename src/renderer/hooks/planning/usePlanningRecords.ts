@@ -71,6 +71,8 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
     () => new Set()
   )
   const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
+  /** Comments per task, for the card's comment count (P5.2). */
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
   /** Chosen label colours; a label without one gets its stable default. */
   const [labelColors, setLabelColors] = useState<Map<string, string>>(() => new Map())
   const [loading, setLoading] = useState(false)
@@ -127,7 +129,8 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           boardPresetResult,
           harnessResult,
           blockerResult,
-          labelResult
+          labelResult,
+          commentCountResult
         ] = await Promise.all([
           window.nexusAPI.getPlanningGoals(projectId),
           window.nexusAPI.getPlanningMilestones(projectId),
@@ -139,6 +142,9 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
           window.nexusAPI.listOpenBlockers(projectId),
           typeof window.nexusAPI.getPlanningLabels === 'function'
             ? window.nexusAPI.getPlanningLabels(projectId)
+            : null,
+          typeof window.nexusAPI.getPlanningCommentCounts === 'function'
+            ? window.nexusAPI.getPlanningCommentCounts(projectId)
             : null
         ])
         assertResult(goalResult)
@@ -176,6 +182,7 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
             )
           )
         }
+        if (commentCountResult?.ok) setCommentCounts(commentCountResult.value)
         loadedProjectId.current = projectId
       } catch (loadError) {
         if (isCurrent()) {
@@ -288,6 +295,7 @@ export function usePlanningRecords(projectId: string, setError: (error: string |
     decisions,
     changedSourceWorkItemIds,
     attachmentCounts,
+    commentCounts,
     loading,
     loadPlanning,
     internal: {
