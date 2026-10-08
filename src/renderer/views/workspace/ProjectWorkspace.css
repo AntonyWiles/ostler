@@ -1,0 +1,131 @@
+/* The project workspace: header, view tabs and the view. Tokens only. */
+
+.nexus-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+  min-height: 100%;
+  padding: var(--space-300) var(--space-400);
+  background: var(--color-bg);
+}
+
+.nexus-workspace-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.nexus-workspace-dot {
+  width: var(--space-300);
+  height: var(--space-300);
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+}
+
+.nexus-workspace-name {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-title);
+}
+
+.nexus-workspace-name-button {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--space-100);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-workspace-name-button:hover {
+  background: var(--color-surface-hover);
+}
+
+.nexus-workspace-name-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.nexus-workspace-name-input {
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-200);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.nexus-workspace-name-error {
+  color: var(--color-danger);
+  font-size: var(--text-body-sm);
+}
+
+.nexus-workspace-folder {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-full);
+}
+
+.nexus-workspace-folder .ui-chip__text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+  color: var(--color-text-secondary);
+}
+
+.nexus-workspace-folder-path {
+  overflow: hidden;
+  max-width: 24ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-workspace-header-spacer {
+  flex: 1 1 auto;
+}
+
+.nexus-workspace-tabs .ui-tabs__list {
+  overflow-x: auto;
+}
+
+.nexus-workspace-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nexus-workspace-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+  min-width: 0;
+}
+
+.nexus-workspace-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-200);
+}
+
+.nexus-workspace-loading {
+  display: grid;
+  place-items: center;
+  min-height: var(--space-1200);
+  padding: var(--space-600);
+}

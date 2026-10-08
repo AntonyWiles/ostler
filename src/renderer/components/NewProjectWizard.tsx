@@ -20,6 +20,7 @@ import {
 } from '../ui'
 import { projectFolder } from '@shared/project-folder'
 import './NewProjectWizard.css'
+import { ProjectColorPicker } from './ProjectColorPicker'
 
 /**
  * Creating a project (D4). It starts with where the project lives: only in
@@ -37,20 +38,6 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
   { value: 'node', label: 'Node.js' },
   { value: 'python', label: 'Python' }
 ]
-
-/** Names for the project palette, so a colour swatch has an accessible name. */
-const COLOR_NAMES: Record<string, string> = {
-  '#3b82f6': 'Blue',
-  '#8b5cf6': 'Violet',
-  '#ec4899': 'Pink',
-  '#f59e0b': 'Amber',
-  '#10b981': 'Emerald',
-  '#ef4444': 'Red',
-  '#06b6d4': 'Cyan',
-  '#f97316': 'Orange',
-  '#84cc16': 'Lime',
-  '#6366f1': 'Indigo'
-}
 
 function stepsFor(place: Place): Exclude<Step, 'done'>[] {
   return place === 'new' ? ['place', 'details', 'setup', 'review'] : ['place', 'details']
@@ -360,21 +347,12 @@ export function NewProjectWizard({
               maxLength={80}
               data-autofocus
             />
-            <fieldset className="nexus-newproject-colors">
-              <legend>Colour</legend>
-              {(defaults?.colors ?? []).map((option) => (
-                <label key={option} className="nexus-newproject-color">
-                  <input
-                    type="radio"
-                    name="new-project-color"
-                    checked={color === option}
-                    onChange={() => setColor(option)}
-                    aria-label={COLOR_NAMES[option.toLowerCase()] ?? option}
-                  />
-                  <span style={{ backgroundColor: option }} aria-hidden="true" />
-                </label>
-              ))}
-            </fieldset>
+            <ProjectColorPicker
+              colors={defaults?.colors ?? []}
+              value={color}
+              onChange={setColor}
+              name="new-project-color"
+            />
             <TextArea
               label="Description"
               hint={

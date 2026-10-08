@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { projectPath } from '../../navigation/paths'
 import type { LibraryItem, PlanningWorkItem, Result, WorkItemSource } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
@@ -131,9 +132,7 @@ export function WorkItemSourcesSection({
               title="Open in Library"
               onClick={() => {
                 ws.closeWorkItem()
-                navigate(
-                  `/project/${encodeURIComponent(projectId)}?tab=library&item=${encodeURIComponent(source.item.id)}`
-                )
+                navigate(projectPath(projectId, 'library', { item: source.item.id }))
               }}
             >
               <span className="nexus-planning-decision-date">{KIND_LABEL[source.item.kind]}</span>

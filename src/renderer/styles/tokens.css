@@ -55,11 +55,9 @@
   --motion-slow: 260ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Layers. Overlays must clear the status bar: .nexus-content isolates its
-     stacking context, so the status bar (a later sibling in .nexus-layout)
-     paints over anything inside it regardless of z-index. Full-height
-     overlays stop above it with --app-statusbar-height until P3.2 rebuilds
-     the shell. */
+  /* Layers. Every overlay portals to document.body, so these z-indexes
+     compare directly with the status bar's (--z-dropdown) and overlays
+     stack above it. --app-statusbar-height keeps toasts clear of it. */
   --z-sticky: 10;
   --z-dropdown: 100;
   --z-drawer: 200;

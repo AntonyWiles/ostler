@@ -1,0 +1,89 @@
+/* Home. Tokens only. */
+
+.nexus-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-500);
+  min-width: 0;
+  padding: var(--space-500) var(--space-600);
+  background: var(--color-bg);
+}
+
+.nexus-home-header h1 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-title);
+}
+
+.nexus-home-header p {
+  margin: var(--space-100) 0 0;
+  color: var(--color-text-secondary);
+}
+
+.nexus-home-quiet {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.nexus-home-needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nexus-home-need {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-200);
+  min-height: var(--row-height);
+  padding: var(--space-150) var(--space-300);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nexus-home-need:hover {
+  background: var(--color-surface-hover);
+}
+
+.nexus-home-need-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-home-need-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  white-space: nowrap;
+}
+
+.nexus-home-dot {
+  width: var(--space-200);
+  height: var(--space-200);
+  border-radius: var(--radius-full);
+}
+
+@media (width < 1000px) {
+  .nexus-home {
+    padding: var(--space-400);
+  }
+
+  .nexus-home-need {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .nexus-home-need-meta {
+    grid-column: 2;
+  }
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { PlanningCard } from './PlanningCard'
@@ -75,7 +75,11 @@ interface Swimlane {
   items: PlanningWorkItem[]
 }
 
-export function BoardView({ ws }: { ws: PlanningWorkspace }) {
+/**
+ * The Kanban board. `toolbarEnd` holds the view's own actions at the end of
+ * its toolbar (Suggest tasks, when AI is set up).
+ */
+export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
   const confirm = useConfirm()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkAction, setBulkAction] = useState('')
@@ -540,6 +544,7 @@ export function BoardView({ ws }: { ws: PlanningWorkspace }) {
             Clear filters
           </button>
         )}
+        {toolbarEnd}
       </div>
 
       {ws.boardGroupBy === 'none' ? (

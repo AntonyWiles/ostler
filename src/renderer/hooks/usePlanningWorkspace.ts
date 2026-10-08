@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DEFAULT_PROJECT_VIEW, type ProjectViewId } from '../navigation/registry'
 import { sessionOwnsTask } from '@shared/work-item-status'
 import { usePlanningRunner } from './planning/usePlanningRunner'
 import { usePlanningRecords } from './planning/usePlanningRecords'
@@ -26,8 +27,18 @@ export function diffLineClass(line: string): string {
   return 'context'
 }
 
-export type WorkspaceView =
-  'today' | 'board' | 'milestones' | 'decisions' | 'portfolio' | 'archive' | 'bin'
+/** A project view, from the navigation registry. */
+export type WorkspaceView = ProjectViewId
+
+/**
+ * Who owns the current view. The project workspace passes the route's view
+ * and a setter that navigates, so the route is the one source of truth; tests
+ * and other callers leave it out and get local state.
+ */
+export interface WorkspaceViewControl {
+  view: WorkspaceView
+  setView: (view: WorkspaceView) => void
+}
 
 /**
  * Everything a planning view reads and does, as one object (`ws`).
@@ -38,8 +49,14 @@ export type WorkspaceView =
  * keeps the setters its siblings need under `internal`, which is left out
  * here, so views see exactly the members they always have.
  */
-export function usePlanningWorkspace(projectId: string, navigate: (path: string) => void) {
-  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('today')
+export function usePlanningWorkspace(
+  projectId: string,
+  navigate: (path: string) => void,
+  viewControl?: WorkspaceViewControl
+) {
+  const [localView, setLocalView] = useState<WorkspaceView>(DEFAULT_PROJECT_VIEW)
+  const workspaceView = viewControl?.view ?? localView
+  const setWorkspaceView = viewControl?.setView ?? setLocalView
 
   const runner = usePlanningRunner()
   const records = usePlanningRecords(projectId, runner.setError)

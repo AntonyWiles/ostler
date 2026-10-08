@@ -312,7 +312,7 @@
 
 .nexus-project-task-editor-backdrop {
   position: fixed;
-  z-index: 120;
+  z-index: var(--z-dialog);
   inset: 0;
   display: grid;
   place-items: center;
@@ -1941,7 +1941,7 @@
 .nexus-project-detail-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: var(--z-dialog);
   display: grid;
   place-items: center;
   padding: 24px;

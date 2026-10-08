@@ -93,12 +93,13 @@ test.afterEach(async () => {
   projectDir = null
 })
 
-test('opens on Planning and navigates to AI settings', async () => {
+test('opens on Home and navigates to AI settings', async () => {
   await launchApp()
-  // Planning is the home screen; with no project yet it asks for one.
+  // Home is the start page; with no project yet it asks for one.
   await expect(
-    window.getByRole('heading', { name: 'Add a project to begin planning' })
+    window.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })
   ).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Add a project to begin' })).toBeVisible()
 
   await window.getByRole('link', { name: 'Settings' }).click()
   await expect(window.getByRole('heading', { name: 'Settings' })).toBeVisible()
@@ -129,7 +130,7 @@ test('offers model presets and saves the selected model', async () => {
     .toBe('gpt-4.1-mini')
 })
 
-test('creates and moves persistent work from the Planning workspace', async () => {
+test('creates and moves persistent work in a project workspace', async () => {
   // One long end-to-end flow (create, board, drawer, queue, session, milestones).
   test.setTimeout(60_000)
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-planning-project-'))
@@ -148,15 +149,20 @@ test('creates and moves persistent work from the Planning workspace', async () =
   }
   await launchApp(project)
 
-  // Planning is the home screen, so there is no "Plan work" step. Its "Planning" page
-  // heading was removed in 8325209; the command bar now identifies the view.
-  await expect(window.getByRole('region', { name: 'Planning actions' })).toBeVisible()
-  await expect(window.getByLabel('Project', { exact: true })).toHaveValue('e2e-planning-project')
+  // The app opens on Home; a project opens its workspace on Overview, which
+  // holds what the old Planning page's Today view did.
+  await window.getByRole('link', { name: 'Planning project' }).click()
+  await expect(window.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
   await expect(window.getByRole('region', { name: 'Today coordinator view' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Needs a decision' })).toBeVisible()
   await expect(window.getByRole('heading', { name: 'Project brief' })).toBeVisible()
 
-  await window.getByRole('button', { name: '+ Goal' }).click()
+  // Goals and milestones are made in the Milestones view.
+  await window.getByRole('tab', { name: 'Milestones' }).click()
+  await window.getByRole('button', { name: 'New goal', exact: true }).click()
   let dialog = window.getByRole('dialog', { name: 'New goal' })
   await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
   await dialog.getByLabel('Outcome').fill('Project work is visible and organized')
@@ -166,13 +172,13 @@ test('creates and moves persistent work from the Planning workspace', async () =
   await window.getByRole('button', { name: 'Break down with AI…' }).click()
   await expect(window.getByRole('alert')).toContainText('API key is not configured')
 
-  await window.getByRole('button', { name: '+ Milestone' }).click()
+  await window.getByRole('button', { name: 'New milestone', exact: true }).click()
   dialog = window.getByRole('dialog', { name: 'New milestone' })
   await dialog.getByLabel('Milestone name').fill('First usable board')
   await dialog.getByLabel('Goal').selectOption({ label: 'Ship the planning workspace' })
   await dialog.getByRole('button', { name: 'Create' }).click()
 
-  await window.getByRole('button', { name: '+ Work item' }).click()
+  await window.getByRole('button', { name: 'New task' }).click()
   dialog = window.getByRole('dialog', { name: 'New work item' })
   await dialog.getByLabel('Title').fill('Render planning cards')
   await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
@@ -527,8 +533,8 @@ test('creates and moves persistent work from the Planning workspace', async () =
   // session started); the Board's Done column comes from the shared projection.
   expect(storedPlanningStatus).toBe('active')
 
-  // Goals and milestones no longer render above the Board, only on Today (0169735).
-  await window.getByRole('tab', { name: 'Today' }).click()
+  // Goals and milestones live in the Milestones view.
+  await window.getByRole('tab', { name: 'Milestones' }).click()
   await window.getByLabel('Goal status Ship the planning workspace').selectOption('achieved')
   await window.getByLabel('Milestone status First usable board').selectOption('complete')
   await expect
@@ -546,7 +552,6 @@ test('creates and moves persistent work from the Planning workspace', async () =
     )
     .toEqual({ goal: 'achieved', milestone: 'complete' })
 
-  await window.getByRole('tab', { name: 'Milestones' }).click()
   const milestonePortfolio = window.getByRole('region', { name: 'Milestone portfolio' })
   await expect(
     milestonePortfolio.getByRole('heading', { name: 'First usable board' })
@@ -574,12 +579,11 @@ test('shows agent connection details and lets a human queue a task', async () =>
   }
   await launchApp(project)
 
-  // The project Agents tab, its task card and its task editor were merged into Planning
-  // in 8c5856a: project work is created and queued from the Planning board, the
-  // execution queue lives in Planning's "Nexus Harness" dialog, and the manual
-  // connection details moved to Settings > Harness.
-  await expect(window.getByLabel('Project', { exact: true })).toHaveValue('e2e-project')
-  await window.getByRole('button', { name: '+ Work item' }).click()
+  // Work is created and queued from the project's Board; the execution queue is
+  // the project's Agents view, and the manual connection details are in
+  // Settings > Harness.
+  await window.getByRole('link', { name: 'E2E project' }).click()
+  await window.getByRole('button', { name: 'New task' }).click()
   const taskCreate = window.getByRole('dialog', { name: 'New work item' })
   await expect(taskCreate).toBeVisible()
   await taskCreate.getByLabel('Title').fill('E2E managed task')
@@ -606,8 +610,8 @@ test('shows agent connection details and lets a human queue a task', async () =>
 
   await managedCard.getByRole('button', { name: 'Queue for agent' }).click()
   await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
-  await window.locator('.nexus-planning-queue-status').click()
-  await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
+  await window.getByRole('tab', { name: /^Agents/ }).click()
+  await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
 
   const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
   await expect(executionQueue.getByRole('heading', { name: 'Task Queue' })).toBeVisible()
@@ -624,14 +628,12 @@ test('shows agent connection details and lets a human queue a task', async () =>
   })
   await expect(linkedProjectTaskButton).toBeVisible()
   await expect(executionQueue.getByText('Synced with project task')).toBeVisible()
-  // The linked task now opens the Planning work item drawer (the separate task editor
-  // was deleted in 8c5856a), which closes the queue dialog.
+  // The linked task opens the work item drawer over the Agents view.
   await linkedProjectTaskButton.click()
   const linkedTaskEditor = window.getByRole('dialog', { name: 'E2E managed task' })
   await linkedTaskEditor.getByLabel('Priority').selectOption('low')
   await linkedTaskEditor.getByRole('button', { name: 'Save changes' }).click()
   await expect(linkedTaskEditor).not.toBeVisible()
-  await window.locator('.nexus-planning-queue-status').click()
   await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
 
   await executionQueue.getByText('Queue a one-off execution task').click()
@@ -666,7 +668,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .toEqual(['Write release notes', 'E2E managed task', 'Investigate deployment alert'])
 
   await managedExecution.getByLabel('Priority for E2E managed task').selectOption('critical')
-  await expect(managedCard.locator('.nexus-planning-priority--critical')).toBeVisible()
+  await expect(managedExecution.getByLabel('Priority for E2E managed task')).toHaveValue('critical')
 
   await executionQueue.getByRole('button', { name: 'Sort queue by priority' }).click()
   await expect
@@ -683,7 +685,11 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(
     managedExecution.getByRole('button', { name: 'Returned to project planning' })
   ).toBeVisible()
+  // The Board shows the same task: critical now, and back in Ready to queue again.
+  await window.getByRole('tab', { name: 'Board' }).click()
+  await expect(managedCard.locator('.nexus-planning-priority--critical')).toBeVisible()
   await expect(managedCard.getByRole('button', { name: 'Queue for agent' })).toBeAttached()
+  await window.getByRole('tab', { name: /^Agents/ }).click()
 
   const durableQueueState = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
@@ -730,7 +736,6 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
   await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
 
-  await window.getByRole('button', { name: 'Close task queue' }).click()
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('button', { name: 'Harness', exact: true }).click()
   await window.getByText('Connect manually (advanced)').click()
@@ -741,7 +746,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 })
 
-test('keeps every Project Detail tab within the available width while resizing', async () => {
+test('keeps the project views within the available width while resizing', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-responsive-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
   fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const responsive = true\n')
@@ -765,13 +770,11 @@ test('keeps every Project Detail tab within the available width while resizing',
 
   for (const width of [1180, 820]) {
     await window.setViewportSize({ width, height: 900 })
-    // Every current Project Detail tab. Knowledge, Conversations, AI Review and Activity
-    // were removed in 9adc56c, Agents moved into Planning in 8c5856a, and Library was
-    // added in 3592c5a.
-    for (const tabName of ['Overview', 'Code', 'Library']) {
+    // The views that came from the old project page (Overview, Code as Files, Library).
+    for (const tabName of ['Overview', 'Files', 'Library']) {
       await window.getByRole('tab', { name: tabName }).click()
-      await expect(window.locator('.nexus-project-detail')).toBeVisible()
-      const dimensions = await window.locator('.nexus-project-detail').evaluate((element) => {
+      await expect(window.locator('.nexus-workspace')).toBeVisible()
+      const dimensions = await window.locator('.nexus-workspace').evaluate((element) => {
         const container = element as unknown as { clientWidth: number; scrollWidth: number }
         return { clientWidth: container.clientWidth, scrollWidth: container.scrollWidth }
       })
@@ -869,11 +872,12 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   }, project.id)
   expect(seeded.ok).toBe(true)
 
-  // The Agents tab's next-task planner moved into Planning behind "Suggest tasks…"
-  // (8c5856a), which drafts straight into the review dialog.
-  await expect(window.getByLabel('Project', { exact: true })).toHaveValue(project.id)
+  // "Suggest tasks…" sits in the Board toolbar while AI is set up (here, a
+  // keyless provider on this computer), and drafts straight into the review dialog.
+  await window.getByRole('link', { name: 'AI next project' }).click()
+  await window.getByRole('tab', { name: 'Board' }).click()
   const suggestTasks = window
-    .getByRole('region', { name: 'Planning actions' })
+    .getByRole('region', { name: 'Board' })
     .getByRole('button', { name: 'Suggest tasks…' })
 
   await suggestTasks.click()
@@ -939,14 +943,12 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   }
   await launchApp(project)
 
-  // The project Agents tab was merged into Planning (8c5856a): the Nexus Harness panel
-  // is now the task-queue dialog opened from the queue status button in Planning.
-  await expect(window.getByLabel('Project', { exact: true })).toHaveValue(project.id)
-  await window
-    .getByRole('region', { name: 'Planning actions' })
-    .getByRole('button', { name: 'Idle' })
-    .click()
-  await expect(window.getByRole('heading', { name: 'Nexus Harness' })).toBeVisible()
+  // The project's Agents view shows the queue and its live sessions.
+  await window.getByRole('link', { name: 'E2E HTTP project' }).click()
+  await window.getByRole('tab', { name: /^Agents/ }).click()
+  await expect(
+    window.getByRole('region', { name: 'Agent controls' }).getByText('Idle')
+  ).toBeVisible()
 
   const port = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
@@ -963,8 +965,8 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   expect(startRes.ok).toBe(true)
   const startBody = (await startRes.json()) as { value: { id: string } }
 
-  // Planning surfaces a live session through its "Watch agent" button, whose title
-  // lists the watchable sessions (8c5856a dropped the Agents tab's session list).
+  // The Agents view surfaces a live session through its "Watch agent" button,
+  // whose title lists the watchable sessions.
   const watchAgent = window.getByRole('button', { name: 'Watch agent' })
   await expect(watchAgent).toBeVisible()
   await expect(watchAgent).toHaveAttribute('title', /Live agent session/)
@@ -979,8 +981,8 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   )
   expect(askRes.ok).toBe(true)
 
-  // Pending questions moved from the Agents tab to Planning's Today view (8c5856a).
-  await window.getByRole('button', { name: 'Close task queue' }).click()
+  // Pending questions show on Overview (and in the Agents view).
+  await window.getByRole('tab', { name: 'Overview' }).click()
   const question = window
     .getByRole('region', { name: 'Today coordinator view' })
     .locator('.nexus-planning-question-text', { hasText: 'Should I deploy to staging first?' })
@@ -1048,9 +1050,13 @@ test('opens a working agent transcript straight from the planning board', async 
   )
   expect(claimRes.ok).toBe(true)
 
-  // The toolbar counts the run; before this it could say "1 running" and still
-  // offer no way to see what that run was doing.
-  await expect(window.getByRole('button', { name: '1 running' })).toBeVisible()
+  // The Agents view counts the run; before this it could say "1 running" and
+  // still offer no way to see what that run was doing.
+  await window.getByRole('link', { name: 'Watch project' }).click()
+  await window.getByRole('tab', { name: /^Agents/ }).click()
+  await expect(
+    window.getByRole('region', { name: 'Agent controls' }).getByText('1 running')
+  ).toBeVisible()
   await expect(window.getByRole('button', { name: /Watch agent/ })).toBeVisible()
 
   await window.getByRole('tab', { name: 'Board' }).click()
@@ -1099,9 +1105,43 @@ test('adds a selected project to the shared dashboard state', async () => {
   await done.getByRole('button', { name: 'Close' }).first().click()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
 
-  await window.getByRole('link', { name: 'Planning' }).click()
-  await expect(window.getByRole('link', { name: 'Selected project' })).toBeVisible()
+  await window.getByRole('link', { name: 'Selected project' }).click()
   await expect(window.getByRole('heading', { name: 'Selected project' })).toBeVisible()
+  // A linked folder brings the Files view, which loads the code workspace.
+  await window.getByRole('tab', { name: 'Files' }).click()
+  await expect(window.getByLabel('Code workspace root')).toBeVisible()
+})
+
+test('lands an old project link on the Library', async () => {
+  const project: WatchedProject = {
+    id: 'e2e-old-link-project',
+    name: 'Old link project',
+    path: null,
+    color: '#10b981',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'e2e-old-link-token'
+  }
+  await launchApp(project)
+  await expect(window.getByRole('heading', { name: /^Good / })).toBeVisible()
+
+  // The app opens at the internal path in its hash: here an old project page link.
+  // (The window refuses page-initiated navigation, so main reloads it.)
+  await window.evaluate(() => {
+    const page = globalThis as unknown as { location: { hash: string } }
+    page.location.hash = '#/project/e2e-old-link-project?tab=library'
+  })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.reload())
+  await window.waitForLoadState('domcontentloaded')
+  await expect(window.getByRole('tab', { name: 'Library' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(window.getByRole('heading', { name: 'Old link project' })).toBeVisible()
 })
 
 test('creates a project with no folder and adds a task to it', async () => {
@@ -1117,12 +1157,13 @@ test('creates a project with no folder and adds a task to it', async () => {
   await expect(done.getByText(/link a folder in Settings/)).toBeVisible()
   await done.getByRole('button', { name: 'Open project' }).click()
 
-  // No folder: no Code tab, and the project opens on Overview.
+  // No folder: no Files or Agents tab, and the project opens on Overview.
   await expect(window.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
     'aria-selected',
     'true'
   )
-  await expect(window.getByRole('tab', { name: 'Code' })).toHaveCount(0)
+  await expect(window.getByRole('tab', { name: 'Files' })).toHaveCount(0)
+  await expect(window.getByRole('tab', { name: /^Agents/ })).toHaveCount(0)
 
   const projectId = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
@@ -1131,9 +1172,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   })
   expect(projectId?.path).toBeNull()
 
-  await window.getByRole('link', { name: 'Planning' }).click()
-  await expect(window.getByLabel('Project', { exact: true })).toHaveValue(projectId!.id!)
-  await window.getByRole('button', { name: '+ Work item' }).click()
+  await window.getByRole('button', { name: 'New task' }).click()
   const dialog = window.getByRole('dialog', { name: 'New work item' })
   await dialog.getByLabel('Title').fill('Book the venue')
   await dialog.getByRole('button', { name: 'Create' }).click()

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { projectPath } from '../../navigation/paths'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import { formatDistanceToNow } from 'date-fns'
@@ -41,8 +42,8 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
     [projectId, load]
   )
 
-  const openLibrary = (query: string) =>
-    navigate(`/project/${encodeURIComponent(projectId)}?tab=library&${query}`)
+  const openLibrary = (params: { item?: string; new?: string }) =>
+    navigate(projectPath(projectId, 'library', params))
 
   const preview = brief ? brief.body.split('\n').slice(0, PREVIEW_LINES).join('\n') : ''
 
@@ -58,7 +59,7 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => openLibrary(`item=${encodeURIComponent(brief.id)}`)}
+              onClick={() => openLibrary({ item: brief.id })}
             >
               Open in Library
             </button>
@@ -67,7 +68,7 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => openLibrary('new=brief')}
+                onClick={() => openLibrary({ new: 'brief' })}
               >
                 Write a design brief
               </button>

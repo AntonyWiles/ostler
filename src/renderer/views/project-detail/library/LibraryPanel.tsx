@@ -7,6 +7,7 @@ import type {
   UpdateLibraryItemInput
 } from '@shared/nexus-api'
 import { useNavigate } from 'react-router-dom'
+import { projectPath, taskPath } from '../../../navigation/paths'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { isTypingTarget } from '../../../utils/dom'
 import { LibraryRail } from './LibraryRail'
@@ -604,11 +605,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               }
               onArchive={archiveActive}
               onDelete={deleteActive}
-              onOpenWorkItem={(workItemId) =>
-                navigate(
-                  `/?project=${encodeURIComponent(projectId)}&item=${encodeURIComponent(workItemId)}`
-                )
-              }
+              onOpenWorkItem={(workItemId) => navigate(taskPath(projectId, workItemId))}
             />
           ) : (
             <aside className="nexus-library-detail nexus-library-detail--empty">
@@ -641,12 +638,13 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
           onClose={() => setPlanOpen(false)}
           onReady={(goal, sourceIds) => {
             setPlanOpen(false)
-            const params = new URLSearchParams({
-              project: projectId,
-              agentPlan: goal.id,
-              sources: sourceIds.join(',')
-            })
-            navigate(`/?${params.toString()}`)
+            // The plan wizard opens over Milestones, where its goal lives.
+            navigate(
+              projectPath(projectId, 'milestones', {
+                agentPlan: goal.id,
+                sources: sourceIds.join(',')
+              })
+            )
           }}
         />
       )}

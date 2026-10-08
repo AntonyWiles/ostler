@@ -1,21 +1,21 @@
-/* App shell sidebar. Values from tokens.css; nexus-theme.css adds the
-   shared link and header look. */
+/* The app's sidebar (information-architecture.md, "Navigation model"):
+   240 px, collapsing to 56 px of icons. Tokens only. */
 
 .nexus-sidebar {
   display: flex;
   flex-direction: column;
-  width: 200px;
+  width: calc(var(--space-1200) * 5);
   flex: 0 0 auto;
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  border-right: var(--border-width) solid var(--color-border);
-  transition: width var(--motion-normal) var(--ease-standard);
-  overflow-y: auto;
   overflow-x: hidden;
+  overflow-y: auto;
+  border-right: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: width var(--motion-normal) var(--ease-standard);
 }
 
 .nexus-sidebar.collapsed {
-  width: var(--space-1200);
+  width: calc(var(--space-1200) + var(--space-200));
 }
 
 .nexus-sidebar-header {
@@ -23,7 +23,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-100);
+  min-height: var(--space-1200);
   padding: var(--space-100) var(--space-200) var(--space-100) var(--space-300);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
 .nexus-sidebar.collapsed .nexus-sidebar-header {
@@ -37,126 +39,149 @@
   align-items: center;
   gap: var(--space-200);
   min-width: 0;
+  font-size: var(--text-heading-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .logo-icon {
   color: var(--color-accent);
 }
 
-.nexus-sidebar-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
-  flex-shrink: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-text-secondary);
-}
-
-.nexus-sidebar-toggle:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+.nexus-sidebar-search {
+  padding: var(--space-200) var(--space-200) 0;
 }
 
 .nexus-sidebar-nav {
   display: flex;
   flex-direction: column;
+  gap: var(--space-100);
+  padding: var(--space-200);
+}
+
+.nexus-sidebar-nav--end {
+  margin-top: auto;
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .nexus-sidebar-link {
   display: flex;
   align-items: center;
-  text-decoration: none;
-  color: inherit;
   gap: var(--space-200);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-150) var(--space-200);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nexus-sidebar-link:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nexus-sidebar-link.active {
+  background: var(--color-surface-selected);
+  color: var(--color-text);
+}
+
+.nexus-sidebar-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
 }
 
 .nexus-sidebar.collapsed .nexus-sidebar-link {
   justify-content: center;
-  padding-left: 0;
   padding-right: 0;
+  padding-left: 0;
 }
 
-.nexus-sidebar-divider {
-  height: var(--border-width);
-  background-color: var(--color-border);
-  margin: var(--space-100) 0;
+.nexus-sidebar-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-sidebar-search-button {
+  border-color: var(--color-border);
+  background: var(--color-surface-sunken);
+  font-weight: var(--weight-regular);
+}
+
+.nexus-sidebar-count {
+  min-width: var(--space-500);
+  padding: 0 var(--space-150);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+
+.nexus-sidebar.collapsed .nexus-sidebar-count {
+  display: none;
 }
 
 .nexus-sidebar-projects {
-  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   padding: 0 var(--space-200);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.nexus-sidebar-projects-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-200) 0 var(--space-100) var(--space-200);
+}
+
+.nexus-sidebar.collapsed .nexus-sidebar-projects-header {
+  justify-content: center;
+  padding-left: 0;
 }
 
 .projects-title {
   margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .projects-list {
-  list-style: none;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
   margin: 0;
+  padding: 0 0 var(--space-200);
+  list-style: none;
 }
 
-.project-link {
-  font-size: var(--text-body);
-}
-
-.nexus-sidebar-new-project {
-  width: 100%;
-  background: none;
-  font-family: inherit;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  text-align: left;
-}
-
-.nexus-sidebar-new-project:hover {
-  color: var(--color-text);
+.projects-list li.is-dragging {
+  opacity: 0.5;
 }
 
 .project-color {
-  display: inline-block;
   width: var(--space-200);
   height: var(--space-200);
+  flex: 0 0 auto;
   border-radius: var(--radius-full);
-  flex-shrink: 0;
 }
 
 .project-name {
-  white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.nexus-sidebar-footer {
-  padding: var(--space-200) var(--space-300);
-  border-top: var(--border-width) solid var(--color-border);
-}
-
-.watcher-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-150);
-  font-size: var(--text-body-sm);
-  color: var(--color-text-secondary);
-}
-
-.nexus-sidebar.collapsed .watcher-status {
-  justify-content: center;
-}
-
-.watcher-status .status-dot {
-  width: var(--space-150);
-  height: var(--space-150);
-  border-radius: var(--radius-full);
-}
-
-.status-dot.running {
-  background-color: var(--color-success);
-}
-
-.status-dot.stopped {
-  background-color: var(--color-danger);
+  white-space: nowrap;
 }
