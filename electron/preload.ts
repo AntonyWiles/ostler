@@ -518,6 +518,7 @@ const api: NexusAPI = {
   setMenuContext: (context) => ipcRenderer.invoke(IPC_CHANNELS.SET_MENU_CONTEXT, context),
   popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
   getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
+  reportFirstScreen: () => ipcRenderer.invoke(IPC_CHANNELS.APP_FIRST_SCREEN),
 
   // --- System ---
   openInExplorer: (path) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IN_EXPLORER, path),

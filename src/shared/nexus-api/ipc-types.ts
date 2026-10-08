@@ -494,7 +494,10 @@ export const IPC_CHANNELS = {
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'nexus:set-menu-context',
   POPUP_APP_MENU: 'nexus:popup-app-menu',
-  GET_WINDOW_CHROME: 'nexus:get-window-chrome'
+  GET_WINDOW_CHROME: 'nexus:get-window-chrome',
+
+  // Performance (P9.1)
+  APP_FIRST_SCREEN: 'nexus:app-first-screen'
 } as const
 
 // ─── NexusAPI Interface (exposed via contextBridge) ─────────────────────────
@@ -1190,6 +1193,10 @@ export interface NexusAPI {
   popupAppMenu(position: { x: number; y: number }): Promise<Result<void>>
   /** Whether this window draws its own title bar (the setting applies when the window opens). */
   getWindowChrome(): Promise<Result<{ customTitleBar: boolean }>>
+
+  // --- Performance (P9.1) ---
+  /** The first screen (Home or a project view) has rendered: start-up work that waited may run. */
+  reportFirstScreen(): Promise<Result<void>>
 
   // --- System ---
   openInExplorer(path: string): Promise<Result<void>>

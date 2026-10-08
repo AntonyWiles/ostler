@@ -81,6 +81,10 @@ import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { setAiActivityListener } from '../services/ai-provider'
 import { syncHttpServers } from '../services/agents-switch'
+import { performance } from 'node:perf_hooks'
+import { PERF_MARKS } from '@shared/perf-marks'
+import { handleIpc } from '../ipc/handle-ipc'
+import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -142,6 +146,17 @@ function syncAgentWorkItemStatus(
 
 // ─── Service Initialization ─────────────────────────────────────────────────
 
+/**
+ * What waits until the first screen is on (P9.1): the backup check,
+ * housekeeping and the Git history sync. Agent-session recovery does not
+ * wait, and a pending restore was applied before the services were built.
+ */
+const deferredStartup = createDeferredStartup({
+  fallbackMs: DEFERRED_STARTUP_FALLBACK_MS,
+  onError: (name, error) => console.error(`Deferred start-up work failed (${name}):`, error),
+  onReleased: () => performance.mark(PERF_MARKS.deferredStartup)
+})
+
 function startServices(): void {
   const config = configStore.get()
 
@@ -164,12 +179,17 @@ function startServices(): void {
     console.error('Watcher error:', err)
   })
 
-  // A backup now if the newest is older than the interval, then a check every six hours.
-  backupService.start()
-
-  runHousekeeping()
+  // Never deferred: agent sessions interrupted by the last exit are recovered now.
   void recoverInterruptedSessions(config.projects)
-  housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
+
+  // A backup now if the newest is older than the interval, then a check every
+  // six hours; housekeeping now, then hourly. Both once the first screen is on.
+  void deferredStartup.run('backups', () => backupService.start())
+  void deferredStartup.run('housekeeping', () => {
+    runHousekeeping()
+    housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
+  })
+  deferredStartup.arm()
 
   // What the Inbox holds now is not news; only what arrives after is.
   inboxService.refresh()
@@ -456,6 +476,7 @@ function runHousekeeping(): void {
 }
 
 async function stopServices(): Promise<void> {
+  deferredStartup.cancel()
   if (housekeepingTimer) clearInterval(housekeepingTimer)
   housekeepingTimer = null
   if (homePushTimer) clearTimeout(homePushTimer)
@@ -482,6 +503,9 @@ async function stopServices(): Promise<void> {
 // ─── IPC Handlers ───────────────────────────────────────────────────────────
 
 function registerHandlers(): void {
+  // The window's first screen is on: the deferred start-up work may run.
+  handleIpc(IPC_CHANNELS.APP_FIRST_SCREEN, () => deferredStartup.release())
+
   registerProjectHandlers({
     configStore,
     database,
@@ -1270,7 +1294,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     startHarnessMonitoring,
     clearTrackedHarnessSessions: (projectId) => trackedHarnessSessions.delete(projectId),
     handleNewGitCommits,
-    syncProjectGitHistory,
+    // The first sync reads up to 500 commits per project: after the first screen.
+    syncProjectGitHistory: (project) =>
+      deferredStartup.run(`git history ${project.id}`, () => syncProjectGitHistory(project)),
     logError: (message, error) => console.error(message, error)
   })
 
