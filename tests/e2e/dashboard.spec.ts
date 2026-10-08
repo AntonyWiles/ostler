@@ -731,6 +731,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('button', { name: 'Harness', exact: true }).click()
   await window.getByText('Connect manually (advanced)').click()
+  // The shared token stays in main until the human asks to see it.
+  await expect(window.getByText('e2e-test-token')).toHaveCount(0)
+  await window.getByRole('button', { name: 'Reveal shared harness token' }).click()
   await expect(window.getByText('e2e-test-token')).toBeVisible()
   await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
 })
