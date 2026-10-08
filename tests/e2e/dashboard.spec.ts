@@ -1320,7 +1320,7 @@ test('lands an old project link on the Library', async () => {
 test('creates a project with no folder and adds a task to it', async () => {
   await launchApp()
 
-  await window.getByRole('button', { name: 'New project' }).click()
+  await window.getByRole('button', { name: 'New project', exact: true }).click()
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
