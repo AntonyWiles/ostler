@@ -164,8 +164,8 @@ test('cold start to Home', async () => {
       PERF_MARKS.homeRendered,
       { timeout: 60_000 }
     )
-    runs.push(Date.now() - launchedAt)
     // Where the time went: each mark as milliseconds after the launch call.
+    // The marks are timestamps, so the driver's own polling adds nothing.
     const toEpoch = (origin: number, marks: Array<{ name: string; startTime: number }>) =>
       Object.fromEntries(
         marks.map((mark) => [mark.name, Math.round(origin + mark.startTime - launchedAt)])
@@ -186,11 +186,13 @@ test('cold start to Home', async () => {
         }))
       ].map(({ name, startTime }) => ({ name, startTime }))
     }))
-    phases.push({
+    const phase = {
       'window:time-origin': Math.round(page.origin - launchedAt),
       ...toEpoch(main.origin, main.marks),
       ...toEpoch(page.origin, page.marks)
-    })
+    }
+    phases.push(phase)
+    runs.push(phase[PERF_MARKS.homeRendered])
     await app.close()
   }
   const sorted = [...runs].sort((a, b) => a - b)
