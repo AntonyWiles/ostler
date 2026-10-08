@@ -1,6 +1,7 @@
 import { Icon, Check } from '../ui/icons'
 import { VisuallyHidden } from '../ui'
 import './WizardSteps.css'
+import { t } from '@shared/i18n'
 
 /**
  * The step indicator of a stepped Dialog (design-system.md, "Dialogs"): one
@@ -10,7 +11,7 @@ import './WizardSteps.css'
  */
 export function WizardSteps({ steps, current }: { steps: readonly string[]; current: number }) {
   return (
-    <ol className="wizard-steps" aria-label="Steps">
+    <ol className="wizard-steps" aria-label={t('projects:wizardSteps.steps')}>
       {steps.map((name, index) => {
         const state = index < current ? 'done' : index === current ? 'current' : 'next'
         return (
@@ -23,7 +24,7 @@ export function WizardSteps({ steps, current }: { steps: readonly string[]; curr
               {state === 'done' ? <Icon icon={Check} /> : index + 1}
             </span>
             <span>{name}</span>
-            {state === 'done' && <VisuallyHidden>(done)</VisuallyHidden>}
+            {state === 'done' && <VisuallyHidden>{t('projects:wizardSteps.done')}</VisuallyHidden>}
           </li>
         )
       })}

@@ -27,6 +27,8 @@ import { ProjectColorPicker } from './ProjectColorPicker'
 import { TemplatePicker } from './TemplatePicker'
 import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
+import { t } from '@shared/i18n'
+import { Trans } from '../i18n/Trans'
 
 /**
  * Creating a project (D4). It starts with how to start: blank, from a
@@ -43,10 +45,30 @@ type Place = 'nexus' | 'existing' | 'new'
 type Step = 'start' | 'template' | 'place' | 'details' | 'setup' | 'review' | 'done'
 
 const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'general', label: 'General (OS files, logs, .env)' },
-  { value: 'node', label: 'Node.js' },
-  { value: 'python', label: 'Python' }
+  {
+    value: 'none',
+    get label() {
+      return t('projects:newProjectWizard.none')
+    }
+  },
+  {
+    value: 'general',
+    get label() {
+      return t('projects:newProjectWizard.generalOsFilesLogs')
+    }
+  },
+  {
+    value: 'node',
+    get label() {
+      return t('projects:newProjectWizard.nodeJs')
+    }
+  },
+  {
+    value: 'python',
+    get label() {
+      return t('projects:newProjectWizard.python')
+    }
+  }
 ]
 
 function stepsFor(start: Start, place: Place): Exclude<Step, 'done'>[] {
@@ -280,25 +302,27 @@ export function NewProjectWizard({
 
   const footer = finished ? (
     <>
-      <Button onClick={onClose}>Close</Button>
+      <Button onClick={onClose}>{t('projects:newProjectWizard.close')}</Button>
       {result && (
         <Button variant="primary" onClick={() => onOpen(result.project)}>
-          Open project
+          {t('projects:newProjectWizard.openProject')}
         </Button>
       )}
     </>
   ) : (
     <>
       <Button onClick={onClose} disabled={busy}>
-        Cancel
+        {t('projects:newProjectWizard.cancel')}
       </Button>
       {stepIndex > 0 && (
         <Button disabled={busy} onClick={() => setStep(steps[stepIndex - 1])}>
-          Back
+          {t('projects:newProjectWizard.back')}
         </Button>
       )}
       <Button variant="primary" loading={busy} disabled={busy || !stepReady} onClick={next}>
-        {isLastStep && start !== 'import' ? 'Create project' : 'Next'}
+        {isLastStep && start !== 'import'
+          ? t('projects:newProjectWizard.createProject')
+          : t('projects:newProjectWizard.next')}
       </Button>
     </>
   )
@@ -309,9 +333,19 @@ export function NewProjectWizard({
       onClose={onClose}
       canDismiss={!busy}
       closeOnBackdrop={false}
-      title={finished ? (result?.project.name ?? 'Project created') : 'New project'}
+      title={
+        finished
+          ? (result?.project.name ?? t('projects:newProjectWizard.projectCreated'))
+          : t('projects:newProjectWizard.newProject')
+      }
       description={
-        finished ? undefined : `Step ${stepIndex + 1} of ${steps.length}: ${STEP_LABELS[step]}`
+        finished
+          ? undefined
+          : t('projects:newProjectWizard.step', {
+              number: stepIndex + 1,
+              stepCount: steps.length,
+              STEP_LABELS: STEP_LABELS[step]
+            })
       }
       footer={footer}
       className="nexus-newproject-wizard"
@@ -323,34 +357,36 @@ export function NewProjectWizard({
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {step === 'start' && (
-          <RadioGroup legend="How do you want to start?">
+          <RadioGroup legend={t('projects:newProjectWizard.howDoWantStart')}>
             <Radio
               name="new-project-start"
-              label="Blank"
-              hint="An empty project to fill in yourself."
+              label={t('projects:newProjectWizard.blank')}
+              hint={t('projects:newProjectWizard.emptyProjectFillYourself')}
               checked={start === 'blank'}
               onChange={() => setStart('blank')}
               data-autofocus
             />
             <Radio
               name="new-project-start"
-              label="From a template"
-              hint="A ready-made plan, such as a product launch, an event or a study plan, with its milestones and tasks."
+              label={t('projects:newProjectWizard.template')}
+              hint={t('projects:newProjectWizard.readyMadePlanSuch')}
               checked={start === 'template'}
               disabled={templates.length === 0}
               onChange={() => setStart('template')}
             />
             <Radio
               name="new-project-start"
-              label="Sample project"
-              hint={`“${BRAND.sampleProjectName}”: a short tour whose tasks teach you ${BRAND.name} by doing. Remove it when you are done.`}
+              label={t('projects:newProjectWizard.sampleProject')}
+              hint={t('projects:newProjectWizard.shortTourWhoseTasks', {
+                sampleProjectName: BRAND.sampleProjectName
+              })}
               checked={start === 'sample'}
               onChange={() => setStart('sample')}
             />
             <Radio
               name="new-project-start"
-              label="Import into a new project"
-              hint={`From a spreadsheet (CSV), a Trello board, or a ${BRAND.name} project file.`}
+              label={t('projects:newProjectWizard.importIntoNewProject')}
+              hint={t('projects:newProjectWizard.spreadsheetCsvTrelloBoard')}
               checked={start === 'import'}
               onChange={() => setStart('import')}
             />
@@ -363,25 +399,25 @@ export function NewProjectWizard({
 
         {step === 'place' && (
           <>
-            <RadioGroup legend="Where does this project live?">
+            <RadioGroup legend={t('projects:newProjectWizard.whereDoesProjectLive')}>
               <Radio
                 name="new-project-place"
-                label="Just in Nexus"
-                hint="For most projects: plans, tasks and documents, with nothing on disk to manage. You can link a folder later."
+                label={t('projects:newProjectWizard.justNexus')}
+                hint={t('projects:newProjectWizard.mostProjectsPlansTasks')}
                 checked={place === 'nexus'}
                 onChange={() => setPlace('nexus')}
               />
               <Radio
                 name="new-project-place"
-                label="A folder on this PC"
-                hint="Pick a folder that already exists. Nexus reads it and never writes into it."
+                label={t('projects:newProjectWizard.folderPc')}
+                hint={t('projects:newProjectWizard.pickFolderAlreadyExists')}
                 checked={place === 'existing'}
                 onChange={() => setPlace('existing')}
               />
               <Radio
                 name="new-project-place"
-                label="A new folder"
-                hint="Nexus creates the folder, with a README, a .gitignore and a Git repository if you want them."
+                label={t('projects:newProjectWizard.newFolder')}
+                hint={t('projects:newProjectWizard.nexusCreatesFolderReadme')}
                 checked={place === 'new'}
                 onChange={() => setPlace('new')}
               />
@@ -390,14 +426,18 @@ export function NewProjectWizard({
             {place === 'existing' && (
               <div className="nexus-newproject-row">
                 <TextField
-                  label="Folder"
+                  label={t('projects:newProjectWizard.folder')}
                   value={existingPath}
                   onChange={(event) => setExistingPath(event.target.value)}
                   spellCheck={false}
-                  placeholder="C:\Users\you\Documents\project"
+                  placeholder={t('projects:newProjectWizard.cUsersDocumentsProject')}
                 />
-                <Button onClick={() => void browse('Choose the project folder', setExistingPath)}>
-                  Browse…
+                <Button
+                  onClick={() =>
+                    void browse(t('projects:newProjectWizard.chooseProjectFolder'), setExistingPath)
+                  }
+                >
+                  {t('projects:newProjectWizard.browse')}
                 </Button>
               </div>
             )}
@@ -406,27 +446,34 @@ export function NewProjectWizard({
               <>
                 <div className="nexus-newproject-row">
                   <TextField
-                    label="Create it in"
+                    label={t('projects:newProjectWizard.create')}
                     value={parentPath}
                     onChange={(event) => setParentPath(event.target.value)}
                     spellCheck={false}
                   />
                   <Button
-                    onClick={() => void browse('Choose where to create the project', setParentPath)}
+                    onClick={() =>
+                      void browse(
+                        t('projects:newProjectWizard.chooseWhereCreateProject'),
+                        setParentPath
+                      )
+                    }
                   >
-                    Browse…
+                    {t('projects:newProjectWizard.browse')}
                   </Button>
                 </div>
                 <TextField
-                  label="Folder name"
+                  label={t('projects:newProjectWizard.folderName')}
                   value={folderName}
                   onChange={(event) => setFolderName(event.target.value)}
                   spellCheck={false}
-                  placeholder={slugify('My new project')}
+                  placeholder={slugify(t('projects:newProjectWizard.myNewProject'))}
                   error={locationProblem ?? undefined}
                   hint={
                     check?.projectPath && !locationProblem && folderName.trim()
-                      ? `Will be created at ${check.projectPath}`
+                      ? t('projects:newProjectWizard.willCreated', {
+                          projectPath: check.projectPath
+                        })
                       : undefined
                   }
                 />
@@ -438,13 +485,13 @@ export function NewProjectWizard({
         {step === 'details' && (
           <>
             <TextField
-              label="Project name"
+              label={t('projects:newProjectWizard.projectName')}
               value={name}
               onChange={(event) => {
                 setNameTouched(true)
                 setName(event.target.value)
               }}
-              placeholder="Website relaunch"
+              placeholder={t('projects:newProjectWizard.websiteRelaunch')}
               maxLength={80}
               data-autofocus
             />
@@ -455,19 +502,19 @@ export function NewProjectWizard({
               name="new-project-color"
             />
             <TextArea
-              label="Description"
+              label={t('projects:newProjectWizard.description')}
               hint={
                 place === 'new'
-                  ? 'Optional. Saved as the project notes and written into the README.'
-                  : 'Optional. Saved as the project notes.'
+                  ? t('projects:newProjectWizard.optionalSavedProjectNotes')
+                  : t('projects:newProjectWizard.optionalSavedProjectNotes2')
               }
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={2}
             />
             <TextField
-              label="Tags"
-              hint="Optional, separated by commas."
+              label={t('projects:newProjectWizard.tags')}
+              hint={t('projects:newProjectWizard.optionalSeparatedCommas')}
               value={tagsText}
               onChange={(event) => setTagsText(event.target.value)}
             />
@@ -477,36 +524,35 @@ export function NewProjectWizard({
         {step === 'setup' && (
           <>
             <Checkbox
-              label="Initialize a Git repository"
+              label={t('projects:newProjectWizard.initializeGitRepository')}
               hint={
                 gitAvailable
-                  ? 'Agents work in their own copies of your repository, so they need one.'
-                  : 'Git was not found on this PC. Install it, then initialize the folder later.'
+                  ? t('projects:newProjectWizard.agentsWorkTheirOwn')
+                  : t('projects:newProjectWizard.gitWasNotFound')
               }
               checked={initGit}
               disabled={!gitAvailable}
               onChange={(event) => setInitGit(event.target.checked)}
             />
             <Checkbox
-              label="Make an initial commit"
-              hint="Agents start from your latest commit, so they can't start until one exists."
+              label={t('projects:newProjectWizard.makeInitialCommit')}
+              hint={t('projects:newProjectWizard.agentsStartLatestCommit')}
               checked={initGit && initialCommit}
               disabled={!initGit}
               onChange={(event) => setInitialCommit(event.target.checked)}
             />
             {initGit && identityMissing && (
               <InlineAlert tone="warning">
-                Git has no user.name or user.email set, so the initial commit will likely fail. Set
-                them with git config --global first, or commit later yourself.
+                {t('projects:newProjectWizard.gitHasNoUser')}
               </InlineAlert>
             )}
             <Checkbox
-              label="Add a README.md"
+              label={t('projects:newProjectWizard.addReadmeMd')}
               checked={addReadme}
               onChange={(event) => setAddReadme(event.target.checked)}
             />
             <Select
-              label=".gitignore"
+              label={t('projects:newProjectWizard.gitignore')}
               value={gitignore}
               options={GITIGNORE_OPTIONS}
               onChange={(event) => setGitignore(event.target.value as NewProjectGitignoreTemplate)}
@@ -516,51 +562,51 @@ export function NewProjectWizard({
 
         {step === 'review' && (
           <>
-            <p>Nexus will create this folder and add the project:</p>
+            <p>{t('projects:newProjectWizard.nexusWillCreateFolder')}</p>
             <table className="nexus-newproject-table">
               <tbody>
                 <tr>
-                  <th>Name</th>
+                  <th>{t('projects:newProjectWizard.name')}</th>
                   <td>
                     <span className="nexus-newproject-swatch" style={{ backgroundColor: color }} />
                     {trimmedName}
                   </td>
                 </tr>
                 <tr>
-                  <th>Folder</th>
+                  <th>{t('projects:newProjectWizard.folder')}</th>
                   <td>
                     <code>{check?.projectPath}</code>
                   </td>
                 </tr>
                 {tags.length > 0 && (
                   <tr>
-                    <th>Tags</th>
+                    <th>{t('projects:newProjectWizard.tags')}</th>
                     <td>{tags.join(', ')}</td>
                   </tr>
                 )}
                 <tr>
-                  <th>Git</th>
+                  <th>{t('projects:newProjectWizard.git')}</th>
                   <td>
                     {!initGit
-                      ? "Not a Git repository. Agents can't work here until you run git init."
+                      ? t('projects:newProjectWizard.notGitRepositoryAgents')
                       : initialCommit
-                        ? 'New repository with an initial commit'
-                        : 'New repository, no commits yet'}
+                        ? t('projects:newProjectWizard.newRepositoryInitialCommit')
+                        : t('projects:newProjectWizard.newRepositoryNoCommits')}
                   </td>
                 </tr>
                 <tr>
-                  <th>Files</th>
+                  <th>{t('projects:newProjectWizard.files')}</th>
                   <td>
                     {[addReadme && 'README.md', gitignore !== 'none' && '.gitignore']
                       .filter(Boolean)
-                      .join(', ') || 'None: an empty folder'}
+                      .join(', ') || t('projects:newProjectWizard.noneEmptyFolder')}
                   </td>
                 </tr>
               </tbody>
             </table>
             {initGit && !initialCommit && (
               <InlineAlert tone="warning">
-                With no commit, agents can't start in this project until you make one.
+                {t('projects:newProjectWizard.noCommitAgentsCant')}
               </InlineAlert>
             )}
           </>
@@ -569,22 +615,29 @@ export function NewProjectWizard({
         {step === 'done' && result && (
           <>
             {createdFolder === null ? (
-              <p>
-                The project lives in Nexus. To use files, Git or agents with it later, link a folder
-                in Settings › Projects.
-              </p>
+              <p>{t('projects:newProjectWizard.projectLivesNexusUse')}</p>
             ) : (
               <p>
-                Added the project with its folder <code>{createdFolder}</code>.
+                <Trans
+                  i18nKey="projects:newProjectWizard.addedWithFolder"
+                  values={{ folder: createdFolder }}
+                  components={{ code: <code /> }}
+                />
               </p>
             )}
             {(result.gitInitialized || result.committed || result.createdFiles.length > 0) && (
               <ul className="nexus-newproject-list">
-                {result.gitInitialized && <li>Git repository initialized</li>}
-                {result.committed && <li>Initial commit made</li>}
+                {result.gitInitialized && (
+                  <li>{t('projects:newProjectWizard.gitRepositoryInitialized')}</li>
+                )}
+                {result.committed && <li>{t('projects:newProjectWizard.initialCommitMade')}</li>}
                 {result.createdFiles.map((file) => (
                   <li key={file}>
-                    Wrote <code>{file}</code>
+                    <Trans
+                      i18nKey="projects:newProjectWizard.wroteFile"
+                      values={{ file }}
+                      components={{ code: <code /> }}
+                    />
                   </li>
                 ))}
               </ul>
@@ -602,11 +655,25 @@ export function NewProjectWizard({
 }
 
 const STEP_LABELS: Record<Step, string> = {
-  start: 'How to start',
-  template: 'Template',
-  place: 'Where it lives',
-  details: 'Name and colour',
-  setup: 'Folder setup',
-  review: 'Review',
-  done: 'Done'
+  get start() {
+    return t('projects:newProjectWizard.howStart')
+  },
+  get template() {
+    return t('projects:newProjectWizard.template2')
+  },
+  get place() {
+    return t('projects:newProjectWizard.whereLives')
+  },
+  get details() {
+    return t('projects:newProjectWizard.nameColour')
+  },
+  get setup() {
+    return t('projects:newProjectWizard.folderSetup')
+  },
+  get review() {
+    return t('projects:newProjectWizard.review')
+  },
+  get done() {
+    return t('projects:newProjectWizard.done')
+  }
 }

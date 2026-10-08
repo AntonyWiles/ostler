@@ -136,7 +136,7 @@ export function formatList(
   return cached('list', options, (locale) => new Intl.ListFormat(locale, options)).format(items)
 }
 
-/** A file size: "512 bytes", "3.4 kB", "12 MB". */
+/** A file size: "512 bytes", "3 kB", "12.0 MB", in the active locale's units. */
 export function formatFileSize(bytes: number): string {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
   let value = Math.max(0, bytes)
@@ -149,6 +149,8 @@ export function formatFileSize(bytes: number): string {
     style: 'unit',
     unit: units[index],
     unitDisplay: index === 0 ? 'long' : 'short',
-    maximumFractionDigits: index === 0 || value >= 10 ? 0 : 1
+    // Whole bytes and kilobytes, one decimal beyond that.
+    minimumFractionDigits: index <= 1 ? 0 : 1,
+    maximumFractionDigits: index <= 1 ? 0 : 1
   })
 }

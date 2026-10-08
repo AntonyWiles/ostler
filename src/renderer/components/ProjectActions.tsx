@@ -18,6 +18,7 @@ import {
   Settings,
   Trash2
 } from '../ui/icons'
+import { t } from '@shared/i18n'
 
 // Each opens from a menu, so each loads the first time it opens (P9.1).
 const ProjectSettingsDialog = lazyNamed(
@@ -72,12 +73,16 @@ export function useProjectActions(): {
   const archive = async (project: RendererProject) => {
     const result = await window.nexusAPI.updateProject(project.id, { enabled: false })
     if (!result.ok) {
-      toast({ title: `Couldn't archive ${project.name}`, body: result.error, tone: 'danger' })
+      toast({
+        title: t('projects:projectActions.couldntArchive', { projectName: project.name }),
+        body: result.error,
+        tone: 'danger'
+      })
       return
     }
     leaveIfOpen(project)
     await refreshProjects()
-    toastUndo(`${project.name} archived`, async () => {
+    toastUndo(t('projects:projectActions.archived', { projectName: project.name }), async () => {
       await window.nexusAPI.updateProject(project.id, { enabled: true })
       await refreshProjects()
     })
@@ -86,53 +91,65 @@ export function useProjectActions(): {
   // Every task, every column, as CSV (P6.1); the List exports its own view.
   const exportTasks = async (project: RendererProject) => {
     const result = await window.nexusAPI.exportTasksCsv(project.id, {
-      fileName: `${project.name} tasks`
+      fileName: t('projects:projectActions.tasks', { projectName: project.name })
     })
     if (!result.ok)
-      toast({ title: "Couldn't export the tasks", body: result.error, tone: 'danger' })
+      toast({
+        title: t('projects:projectActions.couldntExportTasks'),
+        body: result.error,
+        tone: 'danger'
+      })
     else if (result.value)
-      toast({ title: `Exported the tasks of ${project.name}`, body: result.value, tone: 'success' })
+      toast({
+        title: t('projects:projectActions.exportedTasks', { projectName: project.name }),
+        body: result.value,
+        tone: 'success'
+      })
   }
 
   const all: Record<ProjectAction, (project: RendererProject) => MenuItem> = {
-    rename: (project) => ({ label: 'Rename…', icon: Pencil, onSelect: () => setRenaming(project) }),
+    rename: (project) => ({
+      label: t('projects:projectActions.rename2'),
+      icon: Pencil,
+      onSelect: () => setRenaming(project)
+    }),
     colour: (project) => ({
-      label: 'Colour…',
+      label: t('projects:projectActions.colour2'),
       icon: Palette,
       onSelect: () => setColouring(project)
     }),
     settings: (project) => ({
-      label: 'Project settings…',
+      label: t('projects:projectActions.projectSettings'),
       icon: Settings,
       onSelect: () => setConfiguring(project)
     }),
     template: (project) => ({
-      label: 'Save as template…',
+      label: t('projects:projectActions.saveTemplate'),
       icon: LayoutTemplate,
       onSelect: () => setTemplating(project)
     }),
     import: (project) => ({
-      label: 'Import tasks…',
+      label: t('projects:projectActions.importTasks'),
       icon: FileInput,
       onSelect: () => importer.open({ kind: 'project', projectId: project.id })
     }),
     exportProject: (project) => ({
-      label: 'Export project…',
+      label: t('projects:projectActions.exportProject'),
       icon: FolderOutput,
       onSelect: () => setExporting(project)
     }),
     exportTasks: (project) => ({
-      label: 'Export all tasks',
+      label: t('projects:projectActions.exportAllTasks'),
       icon: Download,
       onSelect: () => void exportTasks(project)
     }),
     archive: (project) => ({
-      label: 'Archive project',
+      label: t('projects:projectActions.archiveProject'),
       icon: Archive,
       onSelect: () => void archive(project)
     }),
     remove: (project) => ({
-      label: 'Remove…',
+      label: t('projects:projectActions.remove'),
       icon: Trash2,
       tone: 'danger',
       onSelect: () => setRemoving(project)
@@ -185,8 +202,8 @@ export function useProjectActions(): {
           onClose={() => setRemoving(null)}
           onRemoved={() => {
             toast({
-              title: `Removed ${removing.name}`,
-              body: "Your project's files weren't touched.",
+              title: t('projects:projectActions.removed', { removingName: removing.name }),
+              body: t('projects:projectActions.projectsFilesWerentTouched'),
               tone: 'success'
             })
             leaveIfOpen(removing)
@@ -206,7 +223,7 @@ export async function renameProject(
   name: string
 ): Promise<string | null> {
   const trimmed = name.trim()
-  if (!trimmed) return 'Enter a name.'
+  if (!trimmed) return t('projects:projectActions.enterName')
   if (trimmed === project.name) return null
   const result = await window.nexusAPI.updateProject(project.id, { name: trimmed })
   return result.ok ? null : result.error
@@ -241,16 +258,16 @@ function RenameProjectDialog({
     <Dialog
       open
       size="sm"
-      title={`Rename ${project.name}`}
+      title={t('projects:projectActions.rename', { projectName: project.name })}
       onClose={onClose}
       canDismiss={!busy}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('projects:projectActions.cancel')}
           </Button>
           <Button variant="primary" loading={busy} onClick={() => void save()}>
-            Rename project
+            {t('projects:projectActions.renameProject')}
           </Button>
         </>
       }
@@ -262,7 +279,7 @@ function RenameProjectDialog({
         }}
       >
         <TextField
-          label="Project name"
+          label={t('projects:projectActions.projectName')}
           value={name}
           maxLength={80}
           error={error ?? undefined}
@@ -310,15 +327,15 @@ function ProjectColourDialog({
     <Dialog
       open
       size="sm"
-      title={`Colour for ${project.name}`}
+      title={t('projects:projectActions.colour', { projectName: project.name })}
       onClose={onClose}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('projects:projectActions.cancel')}
           </Button>
           <Button variant="primary" onClick={() => void save()}>
-            Save colour
+            {t('projects:projectActions.saveColour')}
           </Button>
         </>
       }

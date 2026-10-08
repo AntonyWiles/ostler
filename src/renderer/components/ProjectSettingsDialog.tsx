@@ -33,8 +33,7 @@ import {
   AGENT_PROVIDER_OPTIONS as PROVIDER_OPTIONS
 } from '../views/settings/agent-model-options'
 import './ProjectSettingsDialog.css'
-
-const CONVENTIONS_EXAMPLE = '- Run npm test before committing\n- Use tabs, not spaces'
+import { t } from '@shared/i18n'
 
 const COMMIT_RULES_EXAMPLE = `[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`
 
@@ -107,7 +106,9 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   }
 
   const linkFolder = async () => {
-    const picked = await window.nexusAPI.browseForFolder(`Choose a folder for ${current.name}`)
+    const picked = await window.nexusAPI.browseForFolder(
+      t('projects:projectSettingsDialog.chooseFolder', { currentName: current.name })
+    )
     if (!picked.ok) return setError(picked.error)
     if (!picked.value) return
     const linked = await window.nexusAPI.linkProjectFolder(current.id, picked.value)
@@ -123,11 +124,14 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     if (!unlinked.ok) return setError(unlinked.error)
     done(unlinked.value)
     if (was) {
-      toastUndo(`Unlinked the folder from ${current.name}`, async () => {
-        const relinked = await window.nexusAPI.linkProjectFolder(current.id, was)
-        if (relinked.ok) done(relinked.value)
-        else setError(relinked.error)
-      })
+      toastUndo(
+        t('projects:projectSettingsDialog.unlinkedFolder', { currentName: current.name }),
+        async () => {
+          const relinked = await window.nexusAPI.linkProjectFolder(current.id, was)
+          if (relinked.ok) done(relinked.value)
+          else setError(relinked.error)
+        }
+      )
     }
   }
 
@@ -167,19 +171,19 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     <Dialog
       open
       size="lg"
-      title={`${current.name} settings`}
+      title={t('projects:projectSettingsDialog.settings', { currentName: current.name })}
       onClose={onClose}
       footer={
         <>
           <span className="nexus-project-settings-saved" role="status">
             {saved && (
               <>
-                <Icon icon={CircleCheck} /> Saved
+                <Icon icon={CircleCheck} /> {t('projects:projectSettingsDialog.saved')}
               </>
             )}
           </span>
           <Button variant="primary" onClick={onClose}>
-            Close
+            {t('projects:projectSettingsDialog.close')}
           </Button>
         </>
       }
@@ -188,16 +192,16 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
         {error && (
           <InlineAlert
             tone="danger"
-            title="That change wasn't saved"
+            title={t('projects:projectSettingsDialog.changeWasntSaved')}
             onDismiss={() => setError(null)}
           >
             {error}
           </InlineAlert>
         )}
 
-        <Group title="Name and colour">
+        <Group title={t('projects:projectSettingsDialog.nameColour')}>
           <TextField
-            label="Project name"
+            label={t('projects:projectSettingsDialog.projectName')}
             value={name}
             maxLength={80}
             error={nameError ?? undefined}
@@ -221,32 +225,41 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
         </Group>
 
         <Group
-          title="Folder"
-          description="A folder is optional. Link one when the project has files on this computer, such as code or documents."
+          title={t('projects:projectSettingsDialog.folder')}
+          description={t('projects:projectSettingsDialog.folderOptionalLinkOne')}
         >
           {folder ? (
             <div className="nexus-project-settings-folder">
               <span className="nexus-project-settings-path" title={folder}>
                 {folder}
               </span>
-              <Button onClick={() => void unlinkFolder()}>Unlink folder</Button>
+              <Button onClick={() => void unlinkFolder()}>
+                {t('projects:projectSettingsDialog.unlinkFolder')}
+              </Button>
             </div>
           ) : (
             <div className="nexus-project-settings-folder">
-              <span className="nexus-project-settings-muted">No folder linked.</span>
-              <Button onClick={() => void linkFolder()}>Link a folder…</Button>
+              <span className="nexus-project-settings-muted">
+                {t('projects:projectSettingsDialog.noFolderLinked')}
+              </span>
+              <Button onClick={() => void linkFolder()}>
+                {t('projects:projectSettingsDialog.linkFolder')}
+              </Button>
             </div>
           )}
         </Group>
 
-        <Group title="Estimates" description="How this project's task estimates count.">
+        <Group
+          title={t('projects:projectSettingsDialog.estimates')}
+          description={t('projects:projectSettingsDialog.howProjectsTaskEstimates')}
+        >
           <SegmentedControl
-            label="Estimate in"
+            label={t('projects:projectSettingsDialog.estimate')}
             value={current.estimateUnit ?? 'points'}
             onChange={(unit) => void saveEstimateUnit(unit)}
             options={[
-              { value: 'points', label: 'Points' },
-              { value: 'hours', label: 'Hours' }
+              { value: 'points', label: t('projects:projectSettingsDialog.points') },
+              { value: 'hours', label: t('projects:projectSettingsDialog.hours') }
             ]}
           />
         </Group>
@@ -254,49 +267,51 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
         {aiSetUp && aiSettings && (
           <Group title={BRAND.aiName}>
             <Switch
-              label={`${BRAND.aiName} can read this project`}
-              hint={`When off, ${BRAND.aiName} never reads or sends anything from this project, and its AI buttons are hidden.`}
+              label={t('projects:projectSettingsDialog.canReadProject')}
+              hint={t('projects:projectSettingsDialog.whenOffNeverReads')}
               checked={aiSettings.access}
               onChange={(event) => void saveAiSettings({ access: event.target.checked })}
             />
             <SegmentedControl
-              label="Kind of project"
+              label={t('projects:projectSettingsDialog.kindProject')}
               value={aiSettings.profileSetting}
               onChange={(profileSetting) => void saveAiSettings({ profileSetting })}
               options={(
                 [
                   {
                     value: 'auto',
-                    label: `Auto (${aiSettings.profile === 'software' ? 'software' : 'general'})`
+                    label:
+                      aiSettings.profile === 'software'
+                        ? t('projects:projectSettingsDialog.autoSoftware')
+                        : t('projects:projectSettingsDialog.autoGeneral')
                   },
-                  { value: 'software', label: 'Software' },
-                  { value: 'general', label: 'General' }
+                  { value: 'software', label: t('projects:projectSettingsDialog.software') },
+                  { value: 'general', label: t('projects:projectSettingsDialog.general') }
                 ] as const
               ).map((option) => ({ ...option, disabled: !aiSettings.access }))}
             />
             <p className="nexus-project-settings-muted">
-              Auto is software when the linked folder is a Git repository. For software projects AI
-              writes tasks for coding agents; for general ones, for the person doing them.
+              {t('projects:projectSettingsDialog.autoSoftwareWhenLinked')}
             </p>
           </Group>
         )}
 
         <Group
-          title="Labels"
-          description="The labels on this project's tasks. A colour tells them apart on the Board."
+          title={t('projects:projectSettingsDialog.labels')}
+          description={t('projects:projectSettingsDialog.labelsProjectsTasksColour')}
         >
           <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
         </Group>
 
         {autoRun && (
-          <Group title="Board">
+          <Group title={t('projects:projectSettingsDialog.board')}>
             <NumberField
-              label="Archive done tasks after"
+              label={t('projects:projectSettingsDialog.archiveDoneTasksAfter')}
               unit="days"
               min={0}
               max={3650}
               value={autoRun.autoArchiveDoneAfterDays ?? 0}
-              hint="Done tasks move to the archive this many days after they're finished. 0 turns it off."
+              hint={t('projects:projectSettingsDialog.doneTasksMoveArchive')}
               onChange={(days) => {
                 if (days !== null) void saveAutoRun({ autoArchiveDoneAfterDays: Math.floor(days) })
               }}
@@ -358,9 +373,9 @@ function AgentGroup({
 
   if (!hasFolder) {
     return (
-      <Group title="Agents">
+      <Group title={t('projects:projectSettingsDialog.agents')}>
         <p className="nexus-project-settings-muted">
-          Link a folder to let agents work on this project.
+          {t('projects:projectSettingsDialog.linkFolderLetAgents')}
         </p>
       </Group>
     )
@@ -371,7 +386,7 @@ function AgentGroup({
     try {
       parsed = JSON.parse(rules)
     } catch {
-      setRulesError('Commit rules must be valid JSON, like the example below.')
+      setRulesError(t('projects:projectSettingsDialog.commitRulesMustValid'))
       return
     }
     const next = normalizeHarnessCommitRules(parsed)
@@ -387,12 +402,12 @@ function AgentGroup({
   return (
     <>
       <Group
-        title="Agents"
-        description="How agents pick up this project's tasks. Every run works on its own copy, and nothing reaches your folder until you accept it."
+        title={t('projects:projectSettingsDialog.agents')}
+        description={t('projects:projectSettingsDialog.howAgentsPickUp')}
       >
         <Switch
-          label="Run queued tasks automatically"
-          hint="Starts built-in agents on queued tasks by themselves, up to the limit below."
+          label={t('projects:projectSettingsDialog.runQueuedTasksAutomatically')}
+          hint={t('projects:projectSettingsDialog.startsBuiltAgentsQueued')}
           checked={autoRun.enabled}
           onChange={(event) => {
             const enabled = event.target.checked
@@ -405,12 +420,12 @@ function AgentGroup({
           }}
         />
         <NumberField
-          label="Agents at once"
+          label={t('projects:projectSettingsDialog.agentsOnce')}
           min={1}
           max={4}
           disabled={off}
           value={Math.max(1, autoRun.maxConcurrentEmbeddedSessions || 1)}
-          hint="Up to 4: each run needs its own workspace."
+          hint={t('projects:projectSettingsDialog.up4EachRun')}
           onChange={(value) => {
             if (value !== null && value >= 1 && value <= 4) {
               saveAutoRun({ maxConcurrentEmbeddedSessions: Math.floor(value) })
@@ -418,29 +433,29 @@ function AgentGroup({
           }}
         />
         <Switch
-          label="Queue Ready tasks automatically"
-          hint="Ready tasks join the queue by themselves, even while the tasks they depend on are open. They start once those are done."
+          label={t('projects:projectSettingsDialog.queueReadyTasksAutomatically')}
+          hint={t('projects:projectSettingsDialog.readyTasksJoinQueue')}
           checked={autoRun.autoQueueReadyWork}
           disabled={off}
           onChange={(event) => saveAutoRun({ autoQueueReadyWork: event.target.checked })}
         />
         <Switch
-          label="Close runs that needed no changes"
-          hint="A finished run that changed nothing, and whose agent reported it was done, closes without asking. Runs with changes always wait for you."
+          label={t('projects:projectSettingsDialog.closeRunsNeededNo')}
+          hint={t('projects:projectSettingsDialog.finishedRunChangedNothing')}
           checked={autoRun.autoAcceptNoChangeSessions}
           disabled={off}
           onChange={(event) => saveAutoRun({ autoAcceptNoChangeSessions: event.target.checked })}
         />
         <Switch
-          label="Use a different AI model for this project"
-          hint="Agents normally use the model chosen in Settings › Agents. Keys and addresses still come from Settings › AI."
+          label={t('projects:projectSettingsDialog.useDifferentAiModel')}
+          hint={t('projects:projectSettingsDialog.agentsNormallyUseModel')}
           checked={autoRun.aiOverrideEnabled}
           onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.checked })}
         />
         {autoRun.aiOverrideEnabled && (
           <div className="nexus-project-settings-pair">
             <Select
-              label="Provider"
+              label={t('projects:projectSettingsDialog.provider')}
               options={PROVIDER_OPTIONS}
               value={autoRun.defaultProvider || 'openai'}
               onChange={(event) => {
@@ -462,11 +477,11 @@ function AgentGroup({
       <ConventionsGroup project={project} onSaved={onSaved} setError={setError} />
 
       <Group
-        title="Commit rules"
-        description="Checked on every commit an agent makes. A rejected commit tells the agent which rule failed and what to fix."
+        title={t('projects:projectSettingsDialog.commitRules')}
+        description={t('projects:projectSettingsDialog.checkedEveryCommitAgent')}
       >
         <TextArea
-          label="Rules (JSON)"
+          label={t('projects:projectSettingsDialog.rulesJson')}
           className="nexus-project-settings-code"
           value={rules}
           rows={6}
@@ -474,8 +489,8 @@ function AgentGroup({
           error={rulesError ?? undefined}
           hint={
             <>
-              Kinds: forbid-path, require-path, forbid-content, require-content. Paths are globs and
-              content is a regular expression. Example: <code>{COMMIT_RULES_EXAMPLE}</code>
+              {t('projects:projectSettingsDialog.kindsForbidPathRequire')}{' '}
+              <code>{COMMIT_RULES_EXAMPLE}</code>
             </>
           }
           onChange={(event) => {
@@ -498,9 +513,9 @@ function ModelField({ value, onCommit }: { value: string; onCommit: (value: stri
   }
   return (
     <TextField
-      label="Model"
+      label={t('projects:projectSettingsDialog.model')}
       value={draft}
-      placeholder="For example gpt-4o"
+      placeholder={t('projects:projectSettingsDialog.exampleGptO')}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -537,21 +552,23 @@ function ConventionsGroup({
 
   return (
     <Group
-      title="Conventions"
-      description="How work is done in this project: code style, commands to run, things to avoid. Every agent gets these with each task, so you never paste them into a task again."
+      title={t('projects:projectSettingsDialog.conventions')}
+      description={t('projects:projectSettingsDialog.howWorkDoneProject')}
     >
       <TextArea
-        label="Conventions (Markdown)"
+        label={t('projects:projectSettingsDialog.conventionsMarkdown')}
         className="nexus-project-settings-code"
         value={draft}
         rows={6}
-        placeholder={CONVENTIONS_EXAMPLE}
+        placeholder={t('projects:projectSettingsDialog.conventionsExample')}
         error={
           tooLong
-            ? `Keep conventions under ${MAX_PROJECT_CONVENTIONS_LENGTH.toLocaleString()} characters.`
+            ? t('projects:projectSettingsDialog.keepConventionsUnderCharacters', {
+                localeString: MAX_PROJECT_CONVENTIONS_LENGTH.toLocaleString()
+              })
             : undefined
         }
-        hint="Saved when you leave the field. Agents read them; they don't give agents any more access."
+        hint={t('projects:projectSettingsDialog.savedWhenLeaveField')}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => void save()}
       />

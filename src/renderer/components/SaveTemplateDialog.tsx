@@ -2,14 +2,54 @@ import { useState } from 'react'
 import type { ProjectPackageInclude, RendererProject } from '@shared/nexus-api'
 import { Button, Checkbox, Dialog, InlineAlert, TextArea, TextField, useToast } from '../ui'
 import './SaveTemplateDialog.css'
+import { t } from '@shared/i18n'
 
 const INCLUDE_CHOICES: { key: keyof ProjectPackageInclude; label: string; hint?: string }[] = [
-  { key: 'tasks', label: 'Tasks', hint: 'With subtasks, checklists, dependencies and repeats.' },
-  { key: 'milestones', label: 'Goals and milestones' },
-  { key: 'labels', label: 'Labels and their colours' },
-  { key: 'people', label: 'Who tasks are assigned to', hint: 'Matched by name when it is used.' },
-  { key: 'decisions', label: 'Decisions' },
-  { key: 'library', label: 'Library briefs, guides, notes and links', hint: 'Never files.' }
+  {
+    key: 'tasks',
+    get label() {
+      return t('projects:saveTemplateDialog.tasks')
+    },
+    get hint() {
+      return t('projects:saveTemplateDialog.subtasksChecklistsDependenciesRepeats')
+    }
+  },
+  {
+    key: 'milestones',
+    get label() {
+      return t('projects:saveTemplateDialog.goalsMilestones')
+    }
+  },
+  {
+    key: 'labels',
+    get label() {
+      return t('projects:saveTemplateDialog.labelsTheirColours')
+    }
+  },
+  {
+    key: 'people',
+    get label() {
+      return t('projects:saveTemplateDialog.whoTasksAssigned')
+    },
+    get hint() {
+      return t('projects:saveTemplateDialog.matchedNameWhenUsed')
+    }
+  },
+  {
+    key: 'decisions',
+    get label() {
+      return t('projects:saveTemplateDialog.decisions')
+    }
+  },
+  {
+    key: 'library',
+    get label() {
+      return t('projects:saveTemplateDialog.libraryBriefsGuidesNotes')
+    },
+    get hint() {
+      return t('projects:saveTemplateDialog.neverFiles')
+    }
+  }
 ]
 
 /**
@@ -41,7 +81,7 @@ export function SaveTemplateDialog({
 
   const save = async () => {
     if (!name.trim()) {
-      setError('Enter a name.')
+      setError(t('projects:saveTemplateDialog.enterName'))
       return
     }
     setBusy(true)
@@ -57,8 +97,8 @@ export function SaveTemplateDialog({
       return
     }
     toast({
-      title: `Saved the template ${result.value.name}`,
-      body: 'Start a new project from it in New project › From a template.',
+      title: t('projects:saveTemplateDialog.savedTemplate', { valueName: result.value.name }),
+      body: t('projects:saveTemplateDialog.startNewProjectNew'),
       tone: 'success'
     })
     onClose()
@@ -67,17 +107,17 @@ export function SaveTemplateDialog({
   return (
     <Dialog
       open
-      title={`Save ${project.name} as a template`}
-      description="Comments, activity, agent links and finished work are left out: done tasks go back to the backlog."
+      title={t('projects:saveTemplateDialog.saveTemplate', { projectName: project.name })}
+      description={t('projects:saveTemplateDialog.commentsActivityAgentLinks')}
       onClose={onClose}
       canDismiss={!busy}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('projects:saveTemplateDialog.cancel')}
           </Button>
           <Button variant="primary" loading={busy} onClick={() => void save()}>
-            Save template
+            {t('projects:saveTemplateDialog.saveTemplate2')}
           </Button>
         </>
       }
@@ -91,7 +131,7 @@ export function SaveTemplateDialog({
       >
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
         <TextField
-          label="Template name"
+          label={t('projects:saveTemplateDialog.templateName')}
           value={name}
           maxLength={80}
           onChange={(event) => {
@@ -101,15 +141,17 @@ export function SaveTemplateDialog({
           data-autofocus
         />
         <TextArea
-          label="Description"
-          hint="Optional. One line shown in the template picker."
+          label={t('projects:saveTemplateDialog.description')}
+          hint={t('projects:saveTemplateDialog.optionalOneLineShown')}
           value={description}
           maxLength={200}
           rows={2}
           onChange={(event) => setDescription(event.target.value)}
         />
         <fieldset className="ui-radio-group ui-radio-group--vertical">
-          <legend className="ui-radio-group__legend">Include</legend>
+          <legend className="ui-radio-group__legend">
+            {t('projects:saveTemplateDialog.include')}
+          </legend>
           {INCLUDE_CHOICES.map((choice) => (
             <Checkbox
               key={choice.key}
@@ -123,8 +165,8 @@ export function SaveTemplateDialog({
           ))}
         </fieldset>
         <Checkbox
-          label="Make dates relative"
-          hint="Due dates become days from the day the template is used, so the plan starts then."
+          label={t('projects:saveTemplateDialog.makeDatesRelative')}
+          hint={t('projects:saveTemplateDialog.dueDatesBecomeDays')}
           checked={relativeDates}
           onChange={(event) => setRelativeDates(event.target.checked)}
         />

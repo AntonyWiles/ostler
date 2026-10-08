@@ -6,6 +6,7 @@ import { BranchGraphView } from './BranchGraphView'
 import { DriftOverview } from './DriftOverview'
 import { Button, Card, EmptyState, Section } from '../../ui'
 import { ChevronDown, ChevronRight, GitBranch, Icon } from '../../ui/icons'
+import { t } from '@shared/i18n'
 
 interface FolderOverviewProps {
   id: string
@@ -57,7 +58,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
       <DriftOverview projectId={id} />
 
       <Section
-        title="Git"
+        title={t('projects:folderOverview.git')}
         actions={
           isRepo ? (
             <Button
@@ -66,7 +67,9 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
               aria-pressed={showBranchGraph}
               onClick={() => setShowBranchGraph((value) => !value)}
             >
-              {showBranchGraph ? 'Hide branch graph' : 'Show branch graph'}
+              {showBranchGraph
+                ? t('projects:folderOverview.hideBranchGraph')
+                : t('projects:folderOverview.showBranchGraph')}
             </Button>
           ) : undefined
         }
@@ -75,7 +78,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
           <Card className="overview-git">
             <p className="overview-git__branch">
               <Icon icon={GitBranch} />
-              {gitState.currentBranch || 'No branch'}
+              {gitState.currentBranch || t('projects:folderOverview.noBranch')}
             </p>
             {showBranchGraph && <BranchGraphView projectId={id} />}
             <dl className="overview-git__counts">
@@ -91,7 +94,9 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
             </dl>
             {recentCommits.length > 0 && (
               <div>
-                <h3 className="overview-summary__label">Recent commits</h3>
+                <h3 className="overview-summary__label">
+                  {t('projects:folderOverview.recentCommits')}
+                </h3>
                 <ul className="overview-commits">
                   {recentCommits.map((commit) => {
                     const open = expandedCommit === commit.hash
@@ -117,7 +122,9 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
                         {open && (
                           <ul className="overview-commit__files">
                             {!commit.changedFiles || commit.changedFiles.length === 0 ? (
-                              <li className="overview-muted">No file list available.</li>
+                              <li className="overview-muted">
+                                {t('projects:folderOverview.noFileListAvailable')}
+                              </li>
                             ) : (
                               commit.changedFiles.map((file) => (
                                 <li key={file}>
@@ -144,8 +151,8 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
           <EmptyState
             headingLevel={3}
             icon={GitBranch}
-            title="No Git repository"
-            description="This folder is not a Git repository, so there is no branch or commit history to show."
+            title={t('projects:folderOverview.noGitRepository')}
+            description={t('projects:folderOverview.folderNotGitRepository')}
           />
         )}
       </Section>
