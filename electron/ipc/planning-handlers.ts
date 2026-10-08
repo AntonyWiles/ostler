@@ -13,6 +13,7 @@ import type {
   CreatePlanningWorkItemInput,
   HarnessTask,
   PlanningHarnessHandoff,
+  PlanningLabelDeletion,
   PlanningWorkItem,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
@@ -226,6 +227,28 @@ export function registerPlanningHandlers({
   })
   const workItemProject = (workItemId: string) =>
     getProject(planningService.getWorkItem(workItemId).projectId)
+  handleIpc(
+    IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_CHECKED,
+    async (_event, workItemId: string, criterionText: string, checked: boolean) => {
+      workItemProject(workItemId)
+      return planningService.setChecklistItemChecked(workItemId, criterionText, checked)
+    }
+  )
+  projectIpc(IPC_CHANNELS.GET_PLANNING_LABELS, (project) =>
+    planningService.listProjectLabels(project.id)
+  )
+  projectIpc(IPC_CHANNELS.SET_PLANNING_LABEL_COLOR, (project, name: string, color: string) =>
+    planningService.setLabelColor(project.id, name, color)
+  )
+  projectIpc(IPC_CHANNELS.RENAME_PLANNING_LABEL, (project, from: string, to: string) =>
+    planningService.renameLabel(project.id, from, to)
+  )
+  projectIpc(IPC_CHANNELS.DELETE_PLANNING_LABEL, (project, name: string) =>
+    planningService.deleteLabel(project.id, name)
+  )
+  projectIpc(IPC_CHANNELS.RESTORE_PLANNING_LABEL, (project, deletion: PlanningLabelDeletion) =>
+    planningService.restoreLabel(project.id, deletion)
+  )
   handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>
     archiveWorkItem(planningService, harnessService, workItemProject(workItemId), workItemId)
   )

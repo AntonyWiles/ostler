@@ -264,6 +264,29 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, workItemId),
   deletePlanningWorkItemForever: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, workItemId),
+  setPlanningChecklistItemChecked: (workItemId, criterionText, checked) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_CHECKED,
+      workItemId,
+      criterionText,
+      checked
+    ),
+  getPlanningLabels: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_LABELS, projectId),
+  setPlanningLabelColor: (projectId, name, color) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_LABEL_COLOR, projectId, name, color),
+  renamePlanningLabel: (projectId, from, to) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RENAME_PLANNING_LABEL, projectId, from, to),
+  deletePlanningLabel: (projectId, name) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_LABEL, projectId, name),
+  restorePlanningLabel: (projectId, deletion) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_LABEL, projectId, deletion),
+  getPeople: (options) => ipcRenderer.invoke(IPC_CHANNELS.GET_PEOPLE, options),
+  createPerson: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PERSON, input),
+  updatePerson: (personId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PERSON, personId, updates),
+  archivePerson: (personId) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PERSON, personId),
+  unarchivePerson: (personId) => ipcRenderer.invoke(IPC_CHANNELS.UNARCHIVE_PERSON, personId),
+  setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getPlanningDecisions: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_DECISIONS, projectId),
   createPlanningDecision: (projectId, input) =>

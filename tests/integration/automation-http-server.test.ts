@@ -7,6 +7,7 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { HarnessService } from '../../electron/services/harness-service'
 import { PlanningService } from '../../electron/services/planning-service'
+import { PeopleService } from '../../electron/services/people-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
@@ -1040,5 +1041,241 @@ describe('automation-http-server.ts task queue routes', () => {
       await call('GET', `/automation/${project.id}/help`, undefined, '')
     )
     expect(help.value.instructions).toContain('HTTP 409')
+  })
+})
+
+describe('automation-http-server.ts people, task fields, checklist and label routes', () => {
+  const ESSENTIALS_PORT = 18936
+  let root: string
+  let project: WatchedProject
+  let planning: PlanningService
+  let people: PeopleService
+  let server: AutomationHttpServer
+  let peopleNotified: number
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-essentials-'))
+    project = {
+      id: 'essentials-project',
+      name: 'Essentials',
+      path: null,
+      color: '#3b82f6',
+      enabled: true,
+      customIgnorePatterns: [],
+      notes: '',
+      tags: [],
+      addedAt: Date.now(),
+      lastActivity: null,
+      harnessToken: 'harness-token',
+      automationToken: 'automation-token',
+      estimateUnit: 'points'
+    }
+    const databasePath = await createMigratedDatabase(root)
+    planning = new PlanningService(databasePath, () => [project.id])
+    people = new PeopleService(databasePath)
+    peopleNotified = 0
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { service: people, notify: () => peopleNotified++ }
+    )
+    server.start(ESSENTIALS_PORT)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    people?.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  async function call<T = unknown>(
+    method: string,
+    route: string,
+    body?: unknown
+  ): Promise<{ status: number; ok: boolean; value: T; error?: string }> {
+    const response = await fetch(
+      `http://127.0.0.1:${ESSENTIALS_PORT}/automation/${project.id}${route}`,
+      {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${project.automationToken}`
+        },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      }
+    )
+    const json = (await response.json()) as { ok: boolean; value: T; error?: string }
+    return { status: response.status, ...json }
+  }
+
+  it('lists the new routes in /help', async () => {
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    for (const [method, route] of [
+      ['GET', '/people'],
+      ['POST', '/people'],
+      ['PATCH', '/people/:personId'],
+      ['POST', '/work-items/:workItemId/checklist'],
+      ['GET', '/labels'],
+      ['PATCH', '/labels/:name'],
+      ['DELETE', '/labels/:name'],
+      ['POST', '/labels/restore']
+    ]) {
+      expect(
+        help.value.routes.some(
+          (candidate) => candidate.method === method && candidate.path === route
+        )
+      ).toBe(true)
+    }
+  })
+
+  it('adds, renames, archives and chooses Me through /people', async () => {
+    const created = await call<{ id: string; name: string; initials: string }>('POST', '/people', {
+      name: 'Alex Chen'
+    })
+    expect(created).toMatchObject({ status: 200, ok: true })
+    expect(created.value).toMatchObject({ name: 'Alex Chen', initials: 'AC' })
+    const id = created.value.id
+
+    const renamed = await call<{ name: string }>('PATCH', `/people/${id}`, { name: 'Alex Kim' })
+    expect(renamed.value.name).toBe('Alex Kim')
+    const me = await call<{ isMe: boolean }>('PATCH', `/people/${id}`, { isMe: true })
+    expect(me.value.isMe).toBe(true)
+    const listed = await call<Array<{ id: string }>>('GET', '/people')
+    expect(listed.value.map((person) => person.id)).toEqual([id])
+
+    const other = await call<{ id: string }>('POST', '/people', { name: 'Sam' })
+    await call('PATCH', `/people/${other.value.id}`, { archived: true })
+    expect((await call<unknown[]>('GET', '/people')).value).toHaveLength(1)
+    expect((await call<unknown[]>('GET', '/people?includeArchived=true')).value).toHaveLength(2)
+    expect(peopleNotified).toBe(5)
+
+    expect(await call('POST', '/people', { name: '' })).toMatchObject({
+      status: 400,
+      error: 'A person needs a name'
+    })
+    expect(await call('PATCH', '/people/nobody', { name: 'X' })).toMatchObject({
+      status: 400,
+      error: 'Person not found'
+    })
+    expect(await call('PATCH', `/people/${id}`, {})).toMatchObject({ status: 400 })
+  })
+
+  it('creates, reads and updates assignee, start date and estimate, with the same refusals as the app', async () => {
+    const person = await call<{ id: string }>('POST', '/people', { name: 'Ada' })
+    const created = await call<{ id: string; assigneeId: string; estimate: number }>(
+      'POST',
+      '/work-items',
+      {
+        title: 'Plan the launch',
+        assigneeId: person.value.id,
+        startDate: '2026-10-12',
+        targetDate: '2026-10-20',
+        estimate: 3
+      }
+    )
+    expect(created.value).toMatchObject({
+      assigneeId: person.value.id,
+      startDate: '2026-10-12',
+      targetDate: '2026-10-20',
+      estimate: 3,
+      checkedCriteria: []
+    })
+    const id = created.value.id
+
+    const listed = await call<Array<{ id: string; estimate: number }>>('GET', '/work-items')
+    expect(listed.value.find((item) => item.id === id)?.estimate).toBe(3)
+
+    expect(await call('PATCH', `/work-items/${id}`, { startDate: '2026-10-21' })).toMatchObject({
+      status: 400,
+      error: 'The start date is after the due date'
+    })
+    expect(await call('PATCH', `/work-items/${id}`, { estimate: 5000 })).toMatchObject({
+      status: 400,
+      error: 'The estimate must be from 0 to 1000'
+    })
+    expect(await call('PATCH', `/work-items/${id}`, { assigneeId: 'nobody' })).toMatchObject({
+      status: 400,
+      error: 'That person does not exist'
+    })
+    const cleared = await call<{ assigneeId: string | null }>('PATCH', `/work-items/${id}`, {
+      assigneeId: null
+    })
+    expect(cleared.value.assigneeId).toBeNull()
+  })
+
+  it('ticks a checklist item by its text', async () => {
+    const created = await call<{ id: string }>('POST', '/work-items', {
+      title: 'Ship',
+      status: 'done',
+      acceptanceCriteria: ['Docs', 'Tests']
+    })
+    const id = created.value.id
+    const ticked = await call<{ checkedCriteria: string[]; status: string }>(
+      'POST',
+      `/work-items/${id}/checklist`,
+      { text: 'Tests', checked: true }
+    )
+    expect(ticked.value).toMatchObject({ checkedCriteria: ['Tests'], status: 'done' })
+    const unticked = await call<{ checkedCriteria: string[]; status: string }>(
+      'POST',
+      `/work-items/${id}/checklist`,
+      { text: 'Tests', checked: false }
+    )
+    expect(unticked.value).toMatchObject({ checkedCriteria: [], status: 'done' })
+    expect(
+      await call('POST', `/work-items/${id}/checklist`, { text: 'Nope', checked: true })
+    ).toMatchObject({ status: 400, error: expect.stringContaining('not on this task') })
+    expect(
+      await call('POST', `/work-items/${id}/checklist`, { text: 'Docs', checked: 'yes' })
+    ).toMatchObject({ status: 400, error: 'checked must be true or false' })
+  })
+
+  it('lists, recolours, renames, deletes and restores labels across the project', async () => {
+    const a = await call<{ id: string }>('POST', '/work-items', {
+      title: 'A',
+      labels: ['ux design', 'web']
+    })
+    await call('POST', '/work-items', { title: 'B', labels: ['ux design'] })
+
+    const labels = await call<Array<{ name: string; taskCount: number }>>('GET', '/labels')
+    expect(labels.value.map((label) => [label.name, label.taskCount])).toEqual([
+      ['ux design', 2],
+      ['web', 1]
+    ])
+
+    const recoloured = await call('PATCH', `/labels/${encodeURIComponent('ux design')}`, {
+      name: 'design',
+      color: '#ec4899'
+    })
+    expect(recoloured.value).toMatchObject({ name: 'design', color: '#ec4899', taskCount: 2 })
+    expect(await call('PATCH', '/labels/design', { color: 'pink' })).toMatchObject({
+      status: 400,
+      error: 'A colour must look like #3b82f6'
+    })
+
+    const deleted = await call<{ name: string; workItemIds: string[] }>('DELETE', '/labels/design')
+    expect(deleted.value.workItemIds).toHaveLength(2)
+    expect((await call<unknown[]>('GET', '/labels')).value).toHaveLength(1)
+
+    await call('POST', '/labels/restore', deleted.value)
+    const items = await call<Array<{ id: string; labels: string[] }>>('GET', '/work-items')
+    expect(items.value.find((candidate) => candidate.id === a.value.id)?.labels).toEqual([
+      'web',
+      'design'
+    ])
   })
 })

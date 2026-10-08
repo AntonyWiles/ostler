@@ -1,5 +1,6 @@
 import { app, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
+import { userInfo } from 'os'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AIDraftSource,
@@ -27,6 +28,7 @@ import {
 import { DispatcherService } from '../services/dispatcher-service'
 import { AutomationHttpServer } from '../services/automation-http-server'
 import { PlanningService } from '../services/planning-service'
+import { PeopleService } from '../services/people-service'
 import { AIPlanningService } from '../services/ai-planning-service'
 import { TaskSplitJobService } from '../services/task-split-job-service'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
@@ -49,6 +51,7 @@ import { registerAiHandlers } from '../ipc/ai-handlers'
 import { registerPlanningHandlers } from '../ipc/planning-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
+import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
@@ -77,6 +80,7 @@ let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
 let automationHttpServer!: AutomationHttpServer
 let planningService!: PlanningService
+let peopleService!: PeopleService
 let aiPlanningService!: AIPlanningService
 let libraryService!: LibraryService
 let taskSplitJobService!: TaskSplitJobService
@@ -197,6 +201,24 @@ function notifyAiActivity(activeRequests: number): void {
   })
 }
 
+/** The Windows user name, for the first Me. */
+function osUserName(): string {
+  try {
+    return userInfo().username
+  } catch {
+    return process.env.USERNAME ?? ''
+  }
+}
+
+/** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
+function notifyPeopleChanged(): void {
+  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'people',
+    data: null
+  })
+}
+
 /** The project list or a project's config changed: the renderer re-reads its projects. */
 function notifyProjectsChanged(projectId: string): void {
   mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -247,6 +269,7 @@ async function stopServices(): Promise<void> {
   harnessHttpServer.stop()
   automationHttpServer.stop()
   planningService.close()
+  peopleService.close()
   libraryService.close()
   database.close()
 }
@@ -323,6 +346,8 @@ function registerHandlers(): void {
     recordWorkItemSources,
     recordWorkItemAttachments
   })
+
+  registerPeopleHandlers({ peopleService, notifyPeopleChanged })
 
   registerLibraryHandlers({
     libraryService,
@@ -613,6 +638,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   planningService = new PlanningService(databasePath, () =>
     configStore.getProjects().map((project) => project.id)
   )
+  peopleService = new PeopleService(databasePath)
+  // Someone is always Me, so "Assign to me" works from the first run (P8.1
+  // asks for a name instead).
+  try {
+    peopleService.ensureMe(osUserName())
+  } catch (error) {
+    console.error('Could not create the Me person:', error)
+  }
   aiPlanningService = new AIPlanningService(
     dataDir,
     () => configStore.get(),
@@ -838,7 +871,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         projectId: project.id,
         field: 'planning',
         data: null
-      })
+      }),
+    { service: peopleService, notify: notifyPeopleChanged }
   )
 
   projectRuntimeController = new ProjectRuntimeController({

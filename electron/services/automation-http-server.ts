@@ -11,7 +11,9 @@ import type {
   UpdateLibraryItemInput,
   WorkItemAttachment,
   WorkItemSource,
+  CreatePersonInput,
   CreatePlanningMilestoneInput,
+  PlanningLabelDeletion,
   CreatePlanningWorkItemInput,
   PlanningPriority,
   PlanningReadinessReport,
@@ -29,6 +31,7 @@ import type {
 } from '@shared/nexus-api'
 import { LIBRARY_MAX_FILE_BYTES, LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
 import type { PlanningService } from './planning-service'
+import type { PeopleService } from './people-service'
 import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
@@ -398,7 +401,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      'JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, autoQueue? }.',
+      "JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue? }. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -414,7 +417,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'PATCH',
     path: '/work-items/:workItemId',
     description:
-      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, target date, or autoQueue. Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, assignee, estimate, or autoQueue. Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
     request: 'JSON body with any fields accepted by POST /work-items.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
@@ -425,6 +428,70 @@ const HELP_ROUTES: HelpRoute[] = [
     description:
       'Move a work item to the recycle bin (restorable for 30 days, then purged). Refused while linked agent work is queued, running, or awaiting review (cancel, stop, merge, reject or discard it first). Add ?permanent=true to delete an item that is already in the bin for good. Same rules as the desktop app.',
     response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/checklist',
+    description:
+      "Tick or untick one item of a work item's checklist (its acceptance criteria), by its exact text. Only the tick changes: the item's status does not, and agents still receive every item as an acceptance criterion.",
+    request: 'JSON body: { text: string, checked: boolean }.',
+    response: '{ ok: true, value: PlanningWorkItem }',
+    exampleBody: { text: 'Checklist is reviewed by the crew', checked: true }
+  },
+  {
+    method: 'GET',
+    path: '/labels',
+    description:
+      'List every label used on the live and archived work items in this project, with its colour (a chosen one, or a stable default when hasColor is false) and how many tasks carry it.',
+    response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
+  },
+  {
+    method: 'PATCH',
+    path: '/labels/:name',
+    description:
+      'Rename a label on every task in the project at once (name), set its colour (color, #rrggbb), or both. URL-encode the name.',
+    request: 'JSON body: { name?: string, color?: string }.',
+    response: '{ ok: true, value: { name, color, hasColor, taskCount } }',
+    exampleBody: { name: 'design', color: '#ec4899' }
+  },
+  {
+    method: 'DELETE',
+    path: '/labels/:name',
+    description:
+      'Remove a label from every task in the project. The response says what was removed; POST it to /labels/restore to undo.',
+    response: '{ ok: true, value: { name, color, workItemIds } }'
+  },
+  {
+    method: 'POST',
+    path: '/labels/restore',
+    description: 'Undo a label delete: put the label back on those tasks, with its colour.',
+    request: 'JSON body: the value DELETE /labels/:name returned.',
+    response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
+  },
+  {
+    method: 'GET',
+    path: '/people',
+    description:
+      'List the people work can be assigned to. People are shared by every project; isMe marks the person Nexus treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true.',
+    response: '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/people',
+    description:
+      'Add a person. Initials follow the name and the colour comes from the project palette unless you set them.',
+    request: 'JSON body: { name: string, initials?: string (up to 3 letters), color?: "#rrggbb" }.',
+    response: '{ ok: true, value: Person }',
+    exampleBody: { name: 'Alex Chen' }
+  },
+  {
+    method: 'PATCH',
+    path: '/people/:personId',
+    description:
+      'Rename or recolour a person, archive or unarchive them (archived: true or false), or make them you (isMe: true; whoever was you before no longer is). initials: "" goes back to initials from the name.',
+    request: 'JSON body: { name?, initials?, color?, archived?: boolean, isMe?: true }.',
+    response: '{ ok: true, value: Person }',
+    exampleBody: { archived: true }
   },
   {
     method: 'POST',
@@ -635,7 +702,12 @@ export class AutomationHttpServer {
       notify(project: WatchedProject): void
     },
     /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning' after a planning change. */
-    private readonly onPlanningChange?: (project: WatchedProject) => void
+    private readonly onPlanningChange?: (project: WatchedProject) => void,
+    private readonly people?: {
+      service: PeopleService
+      /** Pushes ON_PROJECT_STATE_CHANGE with field 'people'. */
+      notify(): void
+    }
   ) {}
 
   start(port: number): void {
@@ -732,6 +804,9 @@ export class AutomationHttpServer {
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value })
         }
+      }
+      if (resource === 'people') {
+        return await this.handlePeople(req, res, project, parts, body)
       }
       if (req.method === 'GET' && resource === 'status' && !id && !action) {
         return respondJson(res, 200, { ok: true, value: await this.getStatus(project) })
@@ -943,6 +1018,11 @@ export class AutomationHttpServer {
           )
         })
       }
+      if (req.method === 'GET' && resource === 'labels' && !id)
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.listProjectLabels(project.id)
+        })
       if (req.method === 'GET' && resource === 'blockers')
         return respondJson(res, 200, {
           ok: true,
@@ -1022,6 +1102,33 @@ export class AutomationHttpServer {
               ? this.planning.unarchiveWorkItem(id)
               : this.planning.restoreWorkItem(id)
         }
+      } else if (
+        req.method === 'POST' &&
+        resource === 'work-items' &&
+        id &&
+        action === 'checklist' &&
+        parts.length === 5
+      ) {
+        if (this.planning.getWorkItem(id).projectId !== project.id)
+          throw new Error('Planning work item belongs to another project')
+        if (typeof body.text !== 'string') throw new Error('text is required')
+        if (typeof body.checked !== 'boolean') throw new Error('checked must be true or false')
+        value = this.planning.setChecklistItemChecked(id, body.text, body.checked)
+      } else if (req.method === 'POST' && resource === 'labels' && id === 'restore' && !action) {
+        value = this.planning.restoreLabel(project.id, body as unknown as PlanningLabelDeletion)
+      } else if (req.method === 'PATCH' && resource === 'labels' && id && !action) {
+        const name = decodeURIComponent(id)
+        if (body.name === undefined && body.color === undefined)
+          throw new Error('Send name to rename the label, color to recolour it, or both')
+        let label =
+          body.name === undefined
+            ? null
+            : this.planning.renameLabel(project.id, name, body.name as string)
+        if (body.color !== undefined)
+          label = this.planning.setLabelColor(project.id, label?.name ?? name, body.color as string)
+        value = label
+      } else if (req.method === 'DELETE' && resource === 'labels' && id && !action) {
+        value = this.planning.deleteLabel(project.id, decodeURIComponent(id))
       } else if (req.method === 'POST' && resource === 'blockers' && !id) {
         const workItemId = body.workItemId as string
         const current = this.planning.getWorkItem(workItemId)
@@ -1063,6 +1170,60 @@ export class AutomationHttpServer {
         error: error instanceof Error ? error.message : 'Invalid request'
       })
     }
+  }
+
+  /**
+   * People (P5.1): global records you assign work to, shared by every
+   * project. Any project's token may read and change them, since the token
+   * acts for the human, who owns them all.
+   */
+  private async handlePeople(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): Promise<void> {
+    if (!this.people) throw new Error('People API unavailable')
+    const people = this.people.service
+    const [, , , id, action] = parts
+    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (req.method === 'GET' && !id) {
+      const includeArchived =
+        new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('includeArchived') === 'true'
+      return respondJson(res, 200, { ok: true, value: people.list({ includeArchived }) })
+    }
+    let value: unknown
+    if (req.method === 'POST' && !id) {
+      value = people.create(body as unknown as CreatePersonInput)
+    } else if (req.method === 'PATCH' && id) {
+      const { name, initials, color, archived, isMe } = body
+      if ([name, initials, color, archived, isMe].every((field) => field === undefined))
+        throw new Error('Send at least one of: name, initials, color, archived, isMe')
+      if (archived !== undefined && typeof archived !== 'boolean')
+        throw new Error('archived must be true or false')
+      if (isMe !== undefined && isMe !== true)
+        throw new Error('isMe can only be true: make someone else you to change it')
+      people.get(id)
+      if (name !== undefined || initials !== undefined || color !== undefined)
+        value = people.update(id, {
+          name: name as string | undefined,
+          initials: initials as string | undefined,
+          color: color as string | undefined
+        })
+      if (archived === true) value = people.archive(id)
+      if (archived === false) value = people.unarchive(id)
+      if (isMe === true) value = people.setMe(id)
+    } else {
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    }
+    this.recordMutation(
+      project,
+      `/${parts.slice(2).join('/')}`,
+      `automation-api ${(req.method ?? '').toLowerCase()} people`
+    )
+    this.people.notify()
+    return respondJson(res, 200, { ok: true, value })
   }
 
   /** A work item's agent-visible attachments for its task text; queueing reports any bad id itself. */
