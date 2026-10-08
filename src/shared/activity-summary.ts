@@ -8,6 +8,7 @@ import type {
 import { BRAND } from './brand'
 import { parseIsoDate } from './dates'
 import { plural } from './plural'
+import { describeRecurrence, type RecurrenceRule } from './recurrence'
 import { taskPriorityLabel, taskStatusLabel } from './task-labels'
 
 /** What an agent run did, as the activity feed tells it (P5.2). */
@@ -199,6 +200,16 @@ function changeSummary(
       return `${who} moved the task to the recycle bin`
     case 'restored':
       return `${who} restored the task from the recycle bin`
+    case 'repeat': {
+      if (!to) return `${who} stopped the task repeating`
+      const text = describeRecurrence(to as RecurrenceRule)
+      return `${who} set the task to repeat: ${text[0].toLowerCase()}${text.slice(1)}`
+    }
+    case 'repeated': {
+      const next = (to ?? {}) as { title?: unknown; dueDate?: unknown }
+      const due = typeof next.dueDate === 'string' ? formatActivityDate(next.dueDate) : ''
+      return `Repeated as ${quoted(String(next.title ?? ''))}, due ${due}`
+    }
   }
 }
 

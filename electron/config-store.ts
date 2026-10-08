@@ -27,6 +27,7 @@ import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
 import { PROJECT_COLORS } from '@shared/project-colors'
+import { normalizeNotificationSettings } from '@shared/reminder-settings'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
 /**
@@ -152,6 +153,32 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.estimateUnit = 'points'
         }
       }
+    }
+  },
+  {
+    // Reminders, quiet hours and per-source notifications (P5.6). Everyone
+    // gets due-date reminders at 09:00, quiet hours off, and every source on.
+    version: 7,
+    name: 'reminders',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      const defaults = DEFAULT_CONFIG.notifications as unknown as Record<string, unknown>
+      for (const key of [
+        'dueReminders',
+        'reminderTime',
+        'quietHoursEnabled',
+        'quietHoursStart',
+        'quietHoursEnd',
+        'onReminder',
+        'onAgentQuestion',
+        'onReviewWaiting',
+        'onBlocker'
+      ]) {
+        if (typeof notifications[key] !== typeof defaults[key]) notifications[key] = defaults[key]
+      }
+      config.notifications = notifications
     }
   }
 ]
@@ -410,6 +437,7 @@ export class ConfigStore {
     const nextConfig = deepMerge<NexusConfig>(this.config, updates)
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
+    nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     this.save(nextConfig)
     this.config = nextConfig
     try {

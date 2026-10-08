@@ -300,7 +300,7 @@ export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddR
       continue
     }
     if (sigil === '@' && rest) {
-      const person = assigneeId === null ? findPerson(rest, context.people) : null
+      const person: QuickAddPerson | null = assigneeId === null ? findPerson(rest, context.people) : null
       if (person) {
         assigneeId = person.id
         take(index, 1, { kind: 'person', value: person.id, display: person.name })
@@ -308,7 +308,7 @@ export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddR
       continue
     }
     if (sigil === '+' && rest) {
-      const project = projectId === null ? findProject(rest, context.projects) : null
+      const project: QuickAddProject | null = projectId === null ? findProject(rest, context.projects) : null
       if (project) {
         projectId = project.id
         take(index, 1, { kind: 'project', value: project.id, display: project.name })

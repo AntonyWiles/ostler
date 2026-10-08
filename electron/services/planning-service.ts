@@ -38,16 +38,26 @@ import type {
   ActivityPage,
   ActivityQuery,
   PlanningActor,
-  PlanningComment
+  PlanningComment,
+  PlanningRecurrence,
+  PlanningRecurrenceInput,
+  PlanningReminder
 } from '@shared/nexus-api'
-import { MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
-import { compareIsoDates, isIsoDate } from '@shared/dates'
+import { DEFAULT_CONFIG, MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
+import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
+import {
+  advanceRecurrence,
+  nextOccurrenceDate,
+  normalizeRecurrence,
+  type RecurrenceSettings
+} from '@shared/recurrence'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
 import { aggregateMetrics, metricsForItem } from './planning-metrics'
 import type { PlanningAggregateMetrics, PlanningWorkItemMetrics } from '@shared/nexus-api'
 import { PlanningWorkflowService } from './planning-workflow-service'
 import { PlanningActivity, type HarnessActivityResolver } from './planning-activity'
+import { PlanningReminders, type ReminderSettings } from './planning-reminders'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -117,6 +127,15 @@ interface WorkItemRow {
   updated_at: number
   archived_at: number | null
   deleted_at: number | null
+  recurred_to_id?: string | null
+}
+
+interface RecurrenceRow {
+  work_item_id: string
+  project_id: string
+  rule: string
+  ends_on: string | null
+  remaining: number | null
 }
 
 interface ChecklistCheckRow {
@@ -177,10 +196,12 @@ export class PlanningService {
   private readonly workflows: PlanningWorkflowService
   private readonly people: PeopleRepository
   private readonly activity: PlanningActivity
+  readonly reminders: PlanningReminders
 
   constructor(
     dbPath: string,
-    private readonly getProjectIds: () => string[]
+    private readonly getProjectIds: () => string[],
+    getReminderSettings: () => ReminderSettings = () => DEFAULT_CONFIG.notifications
   ) {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
@@ -188,6 +209,32 @@ export class PlanningService {
     this.workflows = new PlanningWorkflowService(this)
     this.people = new PeopleRepository(this.db)
     this.activity = new PlanningActivity(this.db, this.people)
+    this.reminders = new PlanningReminders(this.db, getReminderSettings)
+  }
+
+  /** The open database, for the read-only cross-project queries (Home, Inbox). */
+  get database(): Database.Database {
+    return this.db
+  }
+
+  private changedListener: ((projectId: string) => void) | null = null
+
+  /**
+   * Called after anything Home, the Inbox or the reminder timer reads may
+   * have changed: a task written, archived, deleted or restored, a blocker,
+   * a repeat or a reminder. From every surface, since this is the one write
+   * path.
+   */
+  setChangedListener(listener: ((projectId: string) => void) | null): void {
+    this.changedListener = listener
+  }
+
+  private changed(projectId: string): void {
+    try {
+      this.changedListener?.(projectId)
+    } catch (error) {
+      console.error('Planning change listener failed:', error)
+    }
   }
 
   /** The desktop app's actor: a human, and that human is Me (P5.2). */
@@ -686,8 +733,10 @@ export class PlanningService {
       this.replaceDependencies(item.id, item.dependencyIds)
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
+      this.reminders.syncTask(item, item.createdAt)
     })
     insert()
+    this.changed(projectId)
     return item
   }
 
@@ -829,8 +878,24 @@ export class PlanningService {
         this.activity.recordStatus(item.id, current.status, item.status, who, item.updatedAt)
         this.startMilestoneIfPlanned(item)
       }
+      this.reminders.syncTask(item, item.updatedAt)
+      // Reaching Done makes a recurring task's next occurrence, in this same
+      // transaction but in its own savepoint: if that fails, the status
+      // change still stands and nothing half-made is left.
+      if (item.status === 'done' && current.status !== 'done') {
+        try {
+          const next = this.db.transaction(() => this.repeatTask(item, who))()
+          if (next) item.repeatedAs = next.id
+        } catch (error) {
+          console.error(`Could not repeat task ${item.id}:`, error)
+          item.repeatError = `The task is done, but its next occurrence couldn't be created: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        }
+      }
     })
     update()
+    this.changed(item.projectId)
     if (this.workItemChangedListener) {
       try {
         this.workItemChangedListener(item)
@@ -877,6 +942,7 @@ export class PlanningService {
       throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
     this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
+    this.changed(current.projectId)
   }
 
   /**
@@ -897,7 +963,9 @@ export class PlanningService {
         .run(now, workItemId)
       if (!current.archivedAt)
         this.activity.recordChange(current, 'archived', undefined, undefined, who, now)
+      this.reminders.syncTask(this.requireWorkItem(workItemId), now)
     })()
+    this.changed(current.projectId)
     return this.requireWorkItem(workItemId)
   }
 
@@ -911,7 +979,9 @@ export class PlanningService {
         .run(workItemId)
       if (current.archivedAt)
         this.activity.recordChange(current, 'unarchived', undefined, undefined, who, Date.now())
+      this.reminders.syncTask(this.requireWorkItem(workItemId), Date.now())
     })()
+    this.changed(current.projectId)
     return this.requireWorkItem(workItemId)
   }
 
@@ -928,7 +998,9 @@ export class PlanningService {
         .run(now, workItemId)
       if (!current.deletedAt)
         this.activity.recordChange(current, 'deleted', undefined, undefined, who, now)
+      this.reminders.syncTask(this.requireWorkItem(workItemId), now)
     })()
+    this.changed(current.projectId)
     return this.requireWorkItem(workItemId)
   }
 
@@ -943,7 +1015,9 @@ export class PlanningService {
         .prepare('UPDATE planning_work_items SET deleted_at = NULL WHERE id = ?')
         .run(workItemId)
       this.activity.recordChange(current, 'restored', undefined, undefined, who, Date.now())
+      this.reminders.syncTask(this.requireWorkItem(workItemId), Date.now())
     })()
+    this.changed(current.projectId)
     return this.requireWorkItem(workItemId)
   }
 
@@ -1082,6 +1156,7 @@ export class PlanningService {
         blocker.resolvedAt,
         blocker.resolvedBy
       )
+    this.changed(item.projectId)
     return blocker
   }
 
@@ -1106,6 +1181,7 @@ export class PlanningService {
          WHERE id = ?`
       )
       .run(resolutionChoice, resolutionNote, resolvedAt, resolvedBy.trim().slice(0, 200), blockerId)
+    this.changed(this.requireWorkItem(current.workItemId).projectId)
     return {
       ...current,
       status: 'resolved',
@@ -1616,6 +1692,171 @@ export class PlanningService {
   }
 
   /** Runs a multi-record planning workflow atomically on this service's connection. */
+  // ─── Repeat and reminders (P5.6) ──────────────────────────────────────────
+
+  getRecurrence(workItemId: string): PlanningRecurrence | null {
+    const item = this.getWorkItem(workItemId)
+    const row = this.db
+      .prepare('SELECT * FROM planning_recurrences WHERE work_item_id = ?')
+      .get(item.id) as RecurrenceRow | undefined
+    return row ? this.toRecurrence(row) : null
+  }
+
+  /** Sets or (with null) removes a task's repeat. */
+  setRecurrence(
+    workItemId: string,
+    input: PlanningRecurrenceInput | null,
+    actor: PlanningActor
+  ): PlanningRecurrence | null {
+    const item = this.getWorkItem(workItemId)
+    const who = this.activity.requireActor(actor)
+    const before = this.getRecurrence(workItemId)
+    const settings = input === null ? null : normalizeRecurrence(input)
+    this.db.transaction(() => {
+      if (settings) this.writeRecurrence(item, settings)
+      else this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(item.id)
+      if (before || settings)
+        this.activity.recordChange(
+          item,
+          'repeat',
+          before?.rule ?? null,
+          settings?.rule ?? null,
+          who,
+          Date.now()
+        )
+    })()
+    this.changed(item.projectId)
+    return this.getRecurrence(workItemId)
+  }
+
+  private writeRecurrence(
+    item: Pick<PlanningWorkItem, 'id' | 'projectId'>,
+    settings: RecurrenceSettings
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO planning_recurrences (work_item_id, project_id, rule, ends_on, remaining)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(work_item_id) DO UPDATE SET
+           rule = excluded.rule, ends_on = excluded.ends_on, remaining = excluded.remaining`
+      )
+      .run(item.id, item.projectId, JSON.stringify(settings.rule), settings.endsOn, settings.remaining)
+  }
+
+  private toRecurrence(row: RecurrenceRow): PlanningRecurrence {
+    return {
+      workItemId: row.work_item_id,
+      projectId: row.project_id,
+      ...normalizeRecurrence({
+        rule: JSON.parse(row.rule) as unknown,
+        endsOn: row.ends_on,
+        remaining: row.remaining
+      })
+    }
+  }
+
+  /**
+   * A recurring task just reached Done: make its next occurrence, once. Runs
+   * inside `updateWorkItem`'s transaction. `recurred_to_id` on the done task
+   * is the guard, so Done, Ready, Done does not make a second one.
+   *
+   * Copied: title, description, priority, labels, assignee, estimate, the
+   * checklist (unticked) and the milestone unless it is complete. Not
+   * copied: dependencies, agent links, subtasks, comments, attachments.
+   */
+  private repeatTask(done: PlanningWorkItem, actor: PlanningActor): PlanningWorkItem | null {
+    const row = this.db
+      .prepare('SELECT recurred_to_id FROM planning_work_items WHERE id = ?')
+      .get(done.id) as { recurred_to_id: string | null }
+    if (row.recurred_to_id) return null
+    const recurrence = this.db
+      .prepare('SELECT * FROM planning_recurrences WHERE work_item_id = ?')
+      .get(done.id) as RecurrenceRow | undefined
+    if (!recurrence) return null
+    const settings = this.toRecurrence(recurrence)
+    const today = todayIsoDate()
+    const dueDate = nextOccurrenceDate(settings, done.targetDate, today)
+    if (!dueDate) {
+      // The repeat has run its course.
+      this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(done.id)
+      return null
+    }
+    const shift = isoDaysBetween(done.targetDate ?? today, dueDate)
+    const milestone = done.milestoneId
+      ? (this.db
+          .prepare('SELECT status FROM planning_milestones WHERE id = ?')
+          .get(done.milestoneId) as { status: PlanningMilestoneStatus } | undefined)
+      : undefined
+    const next = this.createWorkItem(
+      done.projectId,
+      {
+        title: done.title,
+        description: done.description,
+        priority: done.priority,
+        labels: done.labels,
+        acceptanceCriteria: done.acceptanceCriteria,
+        assigneeId: done.assigneeId,
+        estimate: done.estimate,
+        milestoneId: milestone && milestone.status !== 'complete' ? done.milestoneId : null,
+        targetDate: dueDate,
+        startDate: done.startDate ? shiftIsoDate(done.startDate, shift) : null,
+        status: 'backlog'
+      },
+      actor,
+      done.origin
+    )
+    this.writeRecurrence(next, advanceRecurrence(settings))
+    this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(done.id)
+    this.db
+      .prepare('UPDATE planning_work_items SET recurred_to_id = ? WHERE id = ?')
+      .run(next.id, done.id)
+    const link = { id: next.id, title: next.title, dueDate }
+    const at = Date.now()
+    this.activity.recordChange(done, 'repeated', { id: done.id }, link, actor, at)
+    this.activity.recordChange(next, 'repeated', { id: done.id }, link, actor, at)
+    return next
+  }
+
+  /** A task's reminders still to come. */
+  listReminders(workItemId: string): PlanningReminder[] {
+    return this.reminders.pendingForTask(this.getWorkItem(workItemId).id)
+  }
+
+  /** "Remind me…" at a chosen instant (ms). */
+  addReminder(workItemId: string, remindAt: number): PlanningReminder {
+    const item = this.getWorkItem(workItemId)
+    const reminder = this.reminders.addCustom(item, remindAt, Date.now())
+    this.changed(item.projectId)
+    return reminder
+  }
+
+  deleteReminder(workItemId: string, reminderId: string): void {
+    const item = this.getWorkItem(workItemId)
+    const reminder = this.reminders.get(reminderId)
+    if (!reminder || reminder.workItemId !== item.id) throw new Error('Reminder not found')
+    this.reminders.delete(reminderId)
+    this.changed(item.projectId)
+  }
+
+  /**
+   * Plans every open task's due reminders again: after the reminder setting
+   * or time changes, or the time zone does (a reminder time is wall-clock).
+   */
+  replanDueReminders(now = Date.now()): void {
+    const projectIds = this.getProjectIds()
+    if (projectIds.length === 0) return
+    const ids = this.db
+      .prepare(
+        `SELECT id FROM planning_work_items
+         WHERE project_id IN (${projectIds.map(() => '?').join(', ')})
+           AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'`
+      )
+      .all(...projectIds) as { id: string }[]
+    this.db.transaction(() => {
+      for (const { id } of ids) this.reminders.syncTask(this.requireWorkItem(id), now)
+    })()
+  }
+
   runInTransaction<T>(operation: () => T): T {
     return this.db.transaction(operation)()
   }

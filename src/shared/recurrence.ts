@@ -209,3 +209,46 @@ export function advanceRecurrence(settings: RecurrenceSettings): RecurrenceSetti
     remaining: settings.remaining === null ? null : Math.max(0, settings.remaining - 1)
   }
 }
+
+function weekdayName(day: number, locale?: string): string {
+  // 2026-10-04 was a Sunday.
+  return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2026, 9, 4 + day))
+}
+
+function ordinalDay(day: number): string {
+  const tens = day % 100
+  const suffix =
+    tens >= 11 && tens <= 13 ? 'th' : day % 10 === 1 ? 'st' : day % 10 === 2 ? 'nd' : day % 10 === 3 ? 'rd' : 'th'
+  return `${day}${suffix}`
+}
+
+const UNIT_NAMES: Record<RecurrenceUnit, [string, string]> = {
+  day: ['day', 'days'],
+  week: ['week', 'weeks'],
+  month: ['month', 'months'],
+  year: ['year', 'years']
+}
+
+const SIMPLE: Record<RecurrenceUnit, string> = {
+  day: 'Daily',
+  week: 'Weekly',
+  month: 'Monthly',
+  year: 'Yearly'
+}
+
+/** "Weekly on Mon and Thu", "Every 2 weeks on Mon", "Monthly on the 31st", "Every 3 days". */
+export function describeRecurrence(rule: RecurrenceRule, locale?: string): string {
+  const head =
+    rule.interval === 1
+      ? SIMPLE[rule.every]
+      : `Every ${rule.interval} ${UNIT_NAMES[rule.every][1]}`
+  if (rule.every === 'week' && rule.weekdays?.length) {
+    if (rule.interval === 1 && rule.weekdays.join(',') === '1,2,3,4,5') return 'Every weekday'
+    const names = rule.weekdays.map((day) => weekdayName(day, locale))
+    const list =
+      names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    return `${head} on ${list}`
+  }
+  if (rule.every === 'month' && rule.monthDay) return `${head} on the ${ordinalDay(rule.monthDay)}`
+  return head
+}
