@@ -1262,3 +1262,81 @@ test('preserves the API key while changing another AI setting', async () => {
   await window.getByLabel('Address', { exact: true }).fill('https://example.test/v1')
   await expect.poll(readApiKey).toEqual(saved)
 })
+
+test('assigns a task to me, sets its due date and ticks its checklist, and the card shows it', async () => {
+  await launchApp({
+    id: 'essentials-project',
+    name: 'Essentials',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'harness-token',
+    estimateUnit: 'points'
+  })
+  // A task with a two-item checklist, written the way any surface writes one.
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const created = await api.createPlanningWorkItem('essentials-project', {
+      title: 'Send the invitations',
+      status: 'ready',
+      acceptanceCriteria: ['Guest list agreed', 'Cards printed']
+    })
+    if (!created.ok) throw new Error(created.error)
+  })
+  const me = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const people = await api.getPeople()
+    return people.ok ? people.value.find((person) => person.isMe) : undefined
+  })
+  // Nexus made Me from the Windows user name at start-up.
+  expect(me?.name).toBeTruthy()
+
+  await window.getByRole('link', { name: 'Essentials' }).first().click()
+  await window.getByRole('tab', { name: 'Board' }).click()
+  const card = window.locator('.task-card', { hasText: 'Send the invitations' })
+  await expect(card).toBeVisible()
+  await expect(card.getByTitle('Checklist: 0 of 2 done')).toBeVisible()
+  await card.click()
+
+  const drawer = window.locator('.task-drawer')
+  await drawer.getByRole('button', { name: 'Assign to me' }).click()
+  await expect(drawer.getByRole('combobox', { name: 'Assignee' })).toHaveValue(`${me!.name} (you)`)
+  await drawer.getByLabel('Due date').fill('2030-01-15')
+  // The tick is saved at once, so the box follows the stored state.
+  const tick = drawer.getByRole('checkbox', { name: 'Done: Guest list agreed' })
+  await tick.click()
+  await expect(tick).toBeChecked()
+  await expect(drawer.getByText('1 of 2 done')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Save changes' }).click()
+  await expect(drawer).toBeHidden()
+
+  // The card shows who is doing it, its checklist progress and its due date.
+  await expect(card.getByTitle(`Assigned to ${me!.name}`)).toBeVisible()
+  await expect(card.getByTitle('Checklist: 1 of 2 done')).toHaveText(/1\/2/)
+  await expect(card.locator('.task-card__due')).toHaveAttribute(
+    'title',
+    /January 15, 2030|15 January 2030/
+  )
+
+  // And it survives a reload: the tick and the fields were saved.
+  const saved = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('essentials-project')
+    return items.ok ? items.value[0] : null
+  })
+  expect(saved).toMatchObject({
+    assigneeId: me!.id,
+    targetDate: '2030-01-15',
+    checkedCriteria: ['Guest list agreed'],
+    status: 'ready'
+  })
+
+  // "Assigned to me" filters the Board in one click.
+  await window.getByRole('button', { name: 'Assigned to me' }).click()
+  await expect(window.getByText('1 of 1 tasks')).toBeVisible()
+})
