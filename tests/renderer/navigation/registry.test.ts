@@ -18,42 +18,62 @@ describe('navigation registry', () => {
   const cases: Array<[ViewContext, string[], string[]]> = [
     [
       { hasFolder: false, agents: false, ai: false },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
       ['home', 'settings']
     ],
     [
       { hasFolder: false, agents: false, ai: true },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
       ['home', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: false },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
       ['home', 'agents', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: true },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions'],
+      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions'],
       ['home', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: false },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions', 'files'],
+      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions', 'files'],
       ['home', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: true },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions', 'files'],
+      ['overview', 'board', 'list', 'calendar', 'milestones', 'library', 'decisions', 'files'],
       ['home', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: false },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions', 'files', 'agents'],
+      [
+        'overview',
+        'board',
+        'list',
+        'calendar',
+        'milestones',
+        'library',
+        'decisions',
+        'files',
+        'agents'
+      ],
       ['home', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: true },
-      ['overview', 'board', 'list', 'milestones', 'library', 'decisions', 'files', 'agents'],
+      [
+        'overview',
+        'board',
+        'list',
+        'calendar',
+        'milestones',
+        'library',
+        'decisions',
+        'files',
+        'agents'
+      ],
       ['home', 'agents', 'settings']
     ]
   ]

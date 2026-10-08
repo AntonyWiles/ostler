@@ -1477,3 +1477,51 @@ test('groups the List by status, changes a due date in place, and assigns two ta
     'Plan the menu': [null, null]
   })
 })
+
+test('drags a task to the next day on the Calendar and the drawer shows its new due date', async () => {
+  await launchApp({
+    id: 'calendar-project',
+    name: 'Party planner',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    harnessToken: 'harness-token',
+    estimateUnit: 'points'
+  })
+  // The 10th and 11th of this month: both always on the month's grid.
+  const { due, next } = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const now = new Date()
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const created = await api.createPlanningWorkItem('calendar-project', {
+      title: 'Book the venue',
+      status: 'ready',
+      targetDate: `${month}-10`
+    })
+    if (!created.ok) throw new Error(created.error)
+    return { due: `${month}-10`, next: `${month}-11` }
+  })
+
+  await window.getByRole('link', { name: 'Party planner' }).first().click()
+  await window.getByRole('tab', { name: 'Calendar' }).click()
+  const grid = window.getByRole('grid', { name: 'Calendar' })
+  await expect(grid).toBeVisible()
+  const chip = grid.locator(`[data-date="${due}"] [data-item-id]`)
+  await expect(chip).toContainText('Book the venue')
+
+  await chip.dragTo(grid.locator(`[data-date="${next}"]`))
+  await expect(grid.locator(`[data-date="${next}"]`)).toContainText('Book the venue')
+  await expect(window.getByText(/"Book the venue" is now due/)).toBeVisible()
+
+  await grid
+    .locator(`[data-date="${next}"]`)
+    .getByRole('button', { name: /^Book the venue,/ })
+    .click()
+  const drawer = window.locator('.task-drawer')
+  await expect(drawer.getByLabel('Due date')).toHaveValue(next)
+})

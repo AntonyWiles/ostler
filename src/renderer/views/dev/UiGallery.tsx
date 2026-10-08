@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { TASK_PRIORITIES, TASK_STATUSES } from '@shared/task-labels'
+import { isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
 import {
   Avatar,
   AvatarGroup,
@@ -11,6 +12,7 @@ import {
   Chip,
   Combobox,
   ContextMenu,
+  CalendarGrid,
   DataTable,
   sortRows,
   type DataTableColumn,
@@ -383,6 +385,10 @@ export function UiGallery() {
 
         <Specimen name="DataTable (P5.3)">
           <DataTableSpecimen />
+        </Specimen>
+
+        <Specimen name="CalendarGrid (P5.4)">
+          <CalendarGridSpecimen />
         </Specimen>
 
         <Specimen name="Tabs">
@@ -921,6 +927,75 @@ function DataTableSpecimen() {
             return next
           })
         }
+      />
+    </div>
+  )
+}
+
+interface GalleryEvent {
+  id: string
+  start: string
+  end: string
+  title: string
+}
+
+/** A month with single days, a bar across a week boundary and a crowded day. */
+function CalendarGridSpecimen() {
+  const today = todayIsoDate()
+  const [focused, setFocused] = useState(today)
+  const [mode, setMode] = useState<'month' | 'week'>('month')
+  const [events, setEvents] = useState<GalleryEvent[]>(() => [
+    {
+      id: 'trip',
+      start: shiftIsoDate(today, -2),
+      end: shiftIsoDate(today, 4),
+      title: 'Site visit'
+    },
+    { id: 'a', start: today, end: today, title: 'Call the venue' },
+    { id: 'b', start: today, end: today, title: 'Order badges' },
+    { id: 'c', start: today, end: today, title: 'Draft agenda' },
+    { id: 'd', start: today, end: today, title: 'Book caterer' },
+    { id: 'e', start: shiftIsoDate(today, 9), end: shiftIsoDate(today, 9), title: 'Rehearsal' }
+  ])
+  return (
+    <div className="ui-gallery__calendar">
+      <SegmentedControl
+        label="Calendar period"
+        size="sm"
+        options={[
+          { value: 'month', label: 'Month' },
+          { value: 'week', label: 'Week' }
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      <CalendarGrid<GalleryEvent>
+        label="Gallery calendar"
+        mode={mode}
+        focusedDate={focused}
+        onFocusedDateChange={setFocused}
+        today={today}
+        items={events}
+        canDrag={() => true}
+        onDrop={(date, drop) =>
+          setEvents((current) =>
+            current.map((event) => {
+              if (event.id !== drop.itemId) return event
+              const from = drop.grabbedDate ?? event.end
+              const days = isoDaysBetween(from, date)
+              return {
+                ...event,
+                start: shiftIsoDate(event.start, days),
+                end: shiftIsoDate(event.end, days)
+              }
+            })
+          )
+        }
+        renderItem={(event, place) => (
+          <button type="button" className="ui-gallery__event" tabIndex={place.tabbable ? 0 : -1}>
+            {event.title}
+          </button>
+        )}
       />
     </div>
   )

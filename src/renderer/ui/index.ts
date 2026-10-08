@@ -78,3 +78,20 @@ export { Section, type SectionProps } from './Section'
 export { VisuallyHidden } from './VisuallyHidden'
 export { Portal, type PortalProps } from './Portal'
 export { Icon, type IconProps, type LucideIcon } from './icons'
+export {
+  CalendarGrid,
+  type CalendarGridProps,
+  type CalendarItemPlace,
+  type CalendarDrop
+} from './CalendarGrid'
+export {
+  calendarWeeks,
+  layoutWeek,
+  localeWeekStart,
+  shiftPeriod,
+  startOfWeek,
+  type CalendarMode,
+  type CalendarSegment,
+  type CalendarSpan,
+  type Weekday
+} from './calendar-layout'

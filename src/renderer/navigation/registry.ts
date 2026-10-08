@@ -2,6 +2,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import {
   Archive,
   Bot,
+  CalendarDays,
   FolderCode,
   House,
   Inbox,
@@ -157,6 +158,20 @@ export const PROJECT_VIEWS = [
     keywords: ['table', 'tasks', 'rows', 'spreadsheet'],
     isAvailable: always,
     element: lazyView<ProjectViewProps>(() => import('../views/workspace/ListTab'), 'ListTab')
+  },
+  {
+    id: 'calendar',
+    scope: 'project',
+    label: 'Calendar',
+    icon: CalendarDays,
+    order: 4,
+    placement: 'tab',
+    keywords: ['dates', 'due', 'month', 'week', 'schedule'],
+    isAvailable: always,
+    element: lazyView<ProjectViewProps>(
+      () => import('../views/workspace/CalendarTab'),
+      'CalendarTab'
+    )
   },
   {
     id: 'milestones',

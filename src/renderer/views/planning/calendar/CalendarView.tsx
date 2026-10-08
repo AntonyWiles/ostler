@@ -1,0 +1,503 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import { compareIsoDates, parseIsoDate, shiftIsoDate, todayIsoDate } from '@shared/dates'
+import { dropTaskOnDate, shiftTaskDates, taskCalendarRange } from '@shared/planning/calendar'
+import { taskStatusLabel } from '@shared/task-labels'
+import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
+import { applyTaskFilters, useTaskFilters } from '../../../hooks/useTaskFilters'
+import { useShortcuts } from '../../../navigation/shortcuts'
+import { usePeople } from '../../../context/PeopleContext'
+import {
+  Button,
+  CalendarGrid,
+  Checkbox,
+  EmptyState,
+  Icon,
+  IconButton,
+  InlineAlert,
+  Popover,
+  SegmentedControl,
+  Skeleton,
+  StatusBadge,
+  TextField,
+  Toolbar,
+  localeWeekStart,
+  shiftPeriod,
+  startOfWeek,
+  type CalendarItemPlace,
+  type CalendarMode
+} from '../../../ui'
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Flag,
+  PanelRightOpen,
+  Plus,
+  RefreshCw
+} from '../../../ui/icons'
+import { PersonAvatar } from '../AssigneeField'
+import { TaskFilterFields } from '../TaskFilterFields'
+import {
+  readCalendarSettings,
+  writeCalendarSettings,
+  type CalendarViewSettings
+} from './calendar-settings'
+import '../TaskToolbar.css'
+import './CalendarView.css'
+
+/** What the grid holds: a task over its days, or a milestone on its target date. */
+type CalendarEntry =
+  | { kind: 'task'; id: string; start: string; end: string; item: PlanningWorkItem }
+  | { kind: 'milestone'; id: string; start: string; end: string; milestone: PlanningMilestone }
+
+const MODES = [
+  { value: 'month', label: 'Month' },
+  { value: 'week', label: 'Week' }
+] as const
+
+function longDate(date: string): string {
+  return (
+    parseIsoDate(date)?.toLocaleDateString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }) ?? date
+  )
+}
+
+/** "October 2026", or "5 – 11 October 2026" for a week. */
+function periodTitle(focused: string, mode: CalendarMode): string {
+  const date = parseIsoDate(focused)
+  if (!date) return focused
+  if (mode === 'month')
+    return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  const first = parseIsoDate(startOfWeek(focused, localeWeekStart()))!
+  const last = parseIsoDate(shiftIsoDate(startOfWeek(focused, localeWeekStart()), 6))!
+  const format = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })
+  return format.formatRange(first, last)
+}
+
+/** Alt with an arrow key: how many days it moves a task. */
+const KEY_MOVES: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7
+}
+
+/**
+ * The Calendar view (P5.4): a project's tasks on their due dates, spanning
+ * from the start date when they have one, and its milestones as flags on
+ * their target dates. Drag a task to another day, or press Alt with an arrow
+ * key on it, to move its dates; drag one from the Unscheduled panel to give
+ * it a due date. Every move is the normal update, with undo. Month or week
+ * and the panel are remembered per project.
+ */
+export function CalendarView({
+  ws,
+  toolbarEnd
+}: {
+  ws: PlanningWorkspace
+  toolbarEnd?: ReactNode
+}) {
+  const people = usePeople()
+  const filters = useTaskFilters(ws.projectId, 'calendar')
+  const [settings, setSettings] = useState(() => readCalendarSettings(ws.projectId))
+  const today = todayIsoDate()
+  const [focusedDate, setFocusedDate] = useState(today)
+  const [showDone, setShowDone] = useState(false)
+  const [adding, setAdding] = useState<string | null>(null)
+  const [refocusId, setRefocusId] = useState<string | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const addRefs = useRef(new Map<string, HTMLElement | null>())
+
+  const update = (next: Partial<CalendarViewSettings>) =>
+    setSettings((current) => {
+      const merged = { ...current, ...next }
+      writeCalendarSettings(ws.projectId, merged)
+      return merged
+    })
+
+  const goToday = () => {
+    setFocusedDate(today)
+    requestAnimationFrame(() =>
+      rootRef.current?.querySelector<HTMLElement>(`[data-date="${today}"]`)?.focus()
+    )
+  }
+  useShortcuts({ 'calendar-today': goToday })
+
+  const filtered = applyTaskFilters(
+    ws.workItems,
+    { ...filters, hideDone: !showDone },
+    ws.projectedStatus,
+    ws.goalIdForItem
+  )
+  const unscheduled = filtered.filter((item) => taskCalendarRange(item) === null)
+  const dated = filtered.filter((item) => taskCalendarRange(item) !== null)
+
+  const entries = useMemo<CalendarEntry[]>(() => {
+    const flags: CalendarEntry[] = ws.milestones
+      .filter((milestone) => milestone.targetDate && parseIsoDate(milestone.targetDate))
+      .map((milestone) => ({
+        kind: 'milestone',
+        id: `milestone:${milestone.id}`,
+        start: milestone.targetDate!,
+        end: milestone.targetDate!,
+        milestone
+      }))
+    const tasks: CalendarEntry[] = dated
+      .map((item) => ({ kind: 'task' as const, id: item.id, ...taskCalendarRange(item)!, item }))
+      .sort(
+        (a, b) =>
+          compareIsoDates(a.start, b.start) ||
+          compareIsoDates(a.end, b.end) ||
+          a.item.title.localeCompare(b.item.title)
+      )
+    return [...flags, ...tasks]
+  }, [ws.milestones, dated])
+
+  // After a keyboard move, focus goes back to the task where it now sits.
+  useEffect(() => {
+    if (!refocusId) return
+    const chip = rootRef.current?.querySelector<HTMLElement>(
+      `[data-item-id="${CSS.escape(refocusId)}"] .calendar-chip`
+    )
+    if (chip) {
+      chip.focus()
+      setRefocusId(null)
+    }
+  }, [refocusId, entries, focusedDate])
+
+  const moveByKeys = (item: PlanningWorkItem, days: number) => {
+    const patch = shiftTaskDates(item, days)
+    if (!patch) return
+    setFocusedDate(patch.targetDate)
+    setRefocusId(item.id)
+    void ws.rescheduleWorkItem(item, patch)
+  }
+
+  const onDrop = (date: string, drop: { itemId: string; grabbedDate: string | null }) => {
+    const item = ws.workItems.find((candidate) => candidate.id === drop.itemId)
+    if (!item) return
+    const patch = dropTaskOnDate(item, date, drop.grabbedDate)
+    if (patch) void ws.rescheduleWorkItem(item, patch)
+  }
+
+  const renderEntry = (entry: CalendarEntry, place: CalendarItemPlace<CalendarEntry>) => {
+    if (entry.kind === 'milestone') {
+      const label = `Milestone: ${entry.milestone.name}, ${longDate(entry.start)}`
+      return (
+        <span className="calendar-flag" role="img" aria-label={label} title={label}>
+          <Icon icon={Flag} />
+          <span className="calendar-flag__name">{entry.milestone.name}</span>
+        </span>
+      )
+    }
+    const item = entry.item
+    const status = ws.projectedStatus(item)
+    const done = status === 'done'
+    const overdue = !done && compareIsoDates(entry.end, today) < 0
+    const person = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
+    const range =
+      entry.start === entry.end
+        ? `due ${longDate(entry.end)}`
+        : `${longDate(entry.start)} to ${longDate(entry.end)}`
+    const name = [
+      item.title,
+      taskStatusLabel(status),
+      range,
+      overdue ? 'overdue' : null,
+      person ? `assigned to ${person.name}` : null
+    ]
+      .filter(Boolean)
+      .join(', ')
+    return (
+      <button
+        type="button"
+        tabIndex={place.tabbable ? 0 : -1}
+        className={[
+          'calendar-chip',
+          `calendar-chip--${status}`,
+          done && 'is-done',
+          overdue && 'is-overdue',
+          ws.selectedWorkItemId === item.id && 'is-active',
+          place.segment?.continuesBefore && 'continues-before',
+          place.segment?.continuesAfter && 'continues-after'
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        aria-label={name}
+        title={name}
+        onClick={() => ws.openWorkItem(item)}
+        onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+          const days = KEY_MOVES[event.key]
+          if (event.altKey && !event.ctrlKey && !event.metaKey && days !== undefined) {
+            event.preventDefault()
+            event.stopPropagation()
+            moveByKeys(item, days)
+          }
+        }}
+      >
+        <StatusBadge status={status} iconOnly className="calendar-chip__status" />
+        <span className="calendar-chip__title">{item.title}</span>
+        {overdue && <Icon icon={CircleAlert} className="calendar-chip__overdue" />}
+        {person && <PersonAvatar person={person} />}
+      </button>
+    )
+  }
+
+  const quickAddAnchor = adding
+    ? (addRefs.current.get(adding) ??
+      rootRef.current?.querySelector<HTMLElement>(`[data-date="${adding}"]`) ??
+      null)
+    : null
+
+  const nav = (
+    <div className="calendar-view__nav">
+      <Button size="sm" onClick={goToday} title="Go to today (T)">
+        Today
+      </Button>
+      <IconButton
+        size="sm"
+        icon={ChevronLeft}
+        label={settings.mode === 'month' ? 'Previous month' : 'Previous week'}
+        onClick={() => setFocusedDate((date) => shiftPeriod(date, settings.mode, -1))}
+      />
+      <IconButton
+        size="sm"
+        icon={ChevronRight}
+        label={settings.mode === 'month' ? 'Next month' : 'Next week'}
+        onClick={() => setFocusedDate((date) => shiftPeriod(date, settings.mode, 1))}
+      />
+      <h2 className="calendar-view__title" aria-live="polite">
+        {periodTitle(focusedDate, settings.mode)}
+      </h2>
+      <SegmentedControl
+        label="Calendar period"
+        size="sm"
+        options={MODES}
+        value={settings.mode}
+        onChange={(mode) => update({ mode })}
+        className="calendar-view__modes"
+      />
+    </div>
+  )
+
+  const toolbar = (
+    <Toolbar
+      label="Calendar filters"
+      className="task-toolbar"
+      end={
+        <>
+          <Checkbox
+            label="Show done"
+            checked={showDone}
+            onChange={(event) => setShowDone(event.target.checked)}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={PanelRightOpen}
+            aria-pressed={settings.unscheduledOpen}
+            onClick={() => update({ unscheduledOpen: !settings.unscheduledOpen })}
+          >
+            Unscheduled ({unscheduled.length})
+          </Button>
+          {toolbarEnd}
+        </>
+      }
+    >
+      <TaskFilterFields filters={filters} ws={ws} workItems={ws.workItems} />
+    </Toolbar>
+  )
+
+  let body: ReactNode
+  if (ws.loading && ws.workItems.length === 0) {
+    body = (
+      <div className="calendar-view__loading" aria-busy="true" aria-label="Loading tasks">
+        <Skeleton lines={8} />
+      </div>
+    )
+  } else if (ws.error && ws.workItems.length === 0) {
+    body = (
+      <EmptyState
+        icon={CalendarDays}
+        title="Couldn't load the calendar"
+        description="Nexus couldn't read this project's tasks. Try again in a moment."
+        action={
+          <Button icon={RefreshCw} onClick={() => void ws.loadPlanning()}>
+            Try again
+          </Button>
+        }
+      />
+    )
+  } else {
+    body = (
+      <div className="calendar-view__main">
+        <div className="calendar-view__grid-area">
+          {dated.length === 0 && (
+            <InlineAlert
+              tone="info"
+              title="No dated tasks here yet"
+              action={
+                settings.unscheduledOpen || unscheduled.length === 0
+                  ? undefined
+                  : { label: 'Show unscheduled', onClick: () => update({ unscheduledOpen: true }) }
+              }
+            >
+              Tasks show on their due dates. Drag tasks from the Unscheduled panel onto a day, or
+              use + on a day to add one.
+            </InlineAlert>
+          )}
+          <CalendarGrid<CalendarEntry>
+            label="Calendar"
+            className="calendar-view__grid"
+            mode={settings.mode}
+            focusedDate={focusedDate}
+            onFocusedDateChange={setFocusedDate}
+            today={today}
+            items={entries}
+            renderItem={renderEntry}
+            canDrag={(entry) => entry.kind === 'task'}
+            onDrop={onDrop}
+            onDayActivate={(date) => {
+              if (!entries.some((entry) => entry.start <= date && entry.end >= date))
+                setAdding(date)
+            }}
+            renderDayAction={(date, tabbable) => (
+              <IconButton
+                ref={(node) => {
+                  addRefs.current.set(date, node)
+                }}
+                size="sm"
+                icon={Plus}
+                tabIndex={tabbable ? 0 : -1}
+                label={`Add task on ${longDate(date)}`}
+                className="calendar-view__add"
+                onClick={() => setAdding(date)}
+              />
+            )}
+          />
+        </div>
+        {settings.unscheduledOpen && (
+          <aside className="calendar-unscheduled" aria-label="Unscheduled tasks">
+            <h3 className="calendar-unscheduled__title">Unscheduled</h3>
+            <p className="calendar-unscheduled__hint">
+              Tasks without a due date. Drag one onto a day to schedule it.
+            </p>
+            {unscheduled.length === 0 ? (
+              <p className="calendar-unscheduled__empty">Every task here has a due date.</p>
+            ) : (
+              <ul className="calendar-unscheduled__list">
+                {unscheduled.map((item) => {
+                  const status = ws.projectedStatus(item)
+                  return (
+                    <li
+                      key={item.id}
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move'
+                        event.dataTransfer.setData('text/plain', item.id)
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className={`calendar-chip calendar-chip--${status}${status === 'done' ? ' is-done' : ''}`}
+                        title={item.title}
+                        onClick={() => ws.openWorkItem(item)}
+                      >
+                        <StatusBadge status={status} iconOnly className="calendar-chip__status" />
+                        <span className="calendar-chip__title">{item.title}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </aside>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div ref={rootRef} className="calendar-view" aria-busy={ws.loading}>
+      {nav}
+      {toolbar}
+      {body}
+      {adding && quickAddAnchor && (
+        <QuickAddPopover
+          date={adding}
+          anchor={quickAddAnchor}
+          onClose={() => setAdding(null)}
+          onAdd={async (title) =>
+            (await ws.quickAddWorkItem({ title, targetDate: adding })) !== null
+          }
+        />
+      )}
+    </div>
+  )
+}
+
+/** Quick add on a day: a title, then Enter, makes a task due that day. */
+function QuickAddPopover({
+  date,
+  anchor,
+  onClose,
+  onAdd
+}: {
+  date: string
+  anchor: HTMLElement
+  onClose: () => void
+  onAdd: (title: string) => Promise<boolean>
+}) {
+  const [title, setTitle] = useState('')
+  const [saving, setSaving] = useState(false)
+  const submit = async () => {
+    const text = title.trim()
+    if (!text || saving) return
+    setSaving(true)
+    const added = await onAdd(text)
+    setSaving(false)
+    if (added) onClose()
+  }
+  return (
+    <Popover
+      open
+      onClose={onClose}
+      anchorRef={{ current: anchor }}
+      label={`Add task on ${longDate(date)}`}
+      className="calendar-quick-add"
+    >
+      <TextField
+        label={`New task due ${longDate(date)}`}
+        placeholder="Task title, then Enter"
+        value={title}
+        maxLength={200}
+        disabled={saving}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            void submit()
+          }
+        }}
+      />
+      <div className="calendar-quick-add__actions">
+        <Button size="sm" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button size="sm" variant="primary" loading={saving} onClick={() => void submit()}>
+          Add task
+        </Button>
+      </div>
+    </Popover>
+  )
+}

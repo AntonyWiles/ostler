@@ -41,6 +41,12 @@ export const SHORTCUTS = [
   { id: 'select-task', keys: 'X', label: 'Select or deselect the focused task' },
   { id: 'edit-title', keys: 'E', label: 'Edit the title inline' },
   { id: 'delete-task', keys: 'Delete', label: 'Move to the recycle bin' },
+  { id: 'calendar-today', keys: 'T', label: 'Go to today (Calendar)' },
+  {
+    id: 'move-task-date',
+    keys: 'Alt+Arrow keys',
+    label: 'Move the focused task a day (Left, Right) or a week (Up, Down) (Calendar)'
+  },
   { id: 'undo', keys: 'Ctrl+Z', label: 'Undo the last action, while its toast is shown' },
   { id: 'escape', keys: 'Esc', label: 'Close the top layer, then clear the selection' },
   { id: 'zoom-in', keys: 'Ctrl+=', label: 'Zoom in', since: 'P9.2' },
