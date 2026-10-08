@@ -6,6 +6,7 @@ import { AppShell } from './shell/AppShell'
 import { SettingsView } from './views/SettingsView'
 import { HomeView } from './views/home/HomeView'
 import { InboxView } from './views/inbox/InboxView'
+import { SearchView } from './views/search/SearchView'
 import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
@@ -51,6 +52,7 @@ export function App() {
                         {/* Paths from information-architecture.md, "Routes". */}
                         <Route path="home" element={<HomeView />} />
                         <Route path="inbox" element={<InboxView />} />
+                        <Route path="search" element={<SearchView />} />
                         <Route path="projects/:projectId/*" element={<ProjectWorkspace />} />
                         <Route path="settings" element={<SettingsIndex />} />
                         <Route path="settings/:section" element={<SettingsView />} />

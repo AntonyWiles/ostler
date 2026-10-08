@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject, SavedView, SearchResult } from '@shared/nexus-api'
 import { CommandPalette, Highlight } from '@renderer/components/CommandPalette'
 import { installNexusApi } from '../fixtures/nexus-api'
 
@@ -30,10 +30,62 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>
 }
 
+const FOUND: SearchResult[] = [
+  {
+    type: 'comment',
+    id: 'c1',
+    projectId: 'alpha',
+    title: 'Homepage',
+    snippet: [
+      { text: 'Where did we decide the ', match: false },
+      { text: 'colour', match: true },
+      { text: ' scheme?', match: false }
+    ],
+    workItemId: 't1',
+    score: -2
+  },
+  {
+    type: 'decision',
+    id: 'd1',
+    projectId: 'alpha',
+    title: 'Brand',
+    snippet: [{ text: 'colour', match: true }],
+    workItemId: null,
+    score: -1
+  },
+  {
+    type: 'library',
+    id: 'l1',
+    projectId: 'alpha',
+    title: 'Style guide',
+    snippet: [{ text: 'colour', match: true }],
+    workItemId: null,
+    score: -1
+  }
+]
+
+const VIEWS: SavedView[] = [
+  {
+    id: 'v1',
+    projectId: 'alpha',
+    name: 'Overdue',
+    viewType: 'list',
+    config: { filter: { match: 'all', conditions: [] }, query: '', options: {} },
+    position: 0,
+    isDefault: false,
+    createdAt: 1,
+    updatedAt: 1
+  }
+]
+
 function renderPalette(onOpenChange = vi.fn()) {
+  const search = vi.fn(async (query: string) => ({
+    ok: true as const,
+    value: query.startsWith('col') ? FOUND : []
+  }))
   installNexusApi({
-    getPlanningWorkItems: async () => ({ ok: true, value: [] }),
-    listLibraryItems: async () => ({ ok: true, value: [] })
+    search,
+    listSavedViews: async () => ({ ok: true, value: VIEWS })
   })
   render(
     <MemoryRouter initialEntries={['/home']}>
@@ -93,6 +145,46 @@ describe('CommandPalette', () => {
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     expect(screen.getAllByRole('option')[1].getAttribute('aria-selected')).toBe('true')
     expect(search.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[1].id)
+  })
+
+  it('finds content by its words, grouped by type with the matches marked, and opens it in place', async () => {
+    const onOpenChange = renderPalette()
+    const search = screen.getByRole('combobox', { name: 'Command palette search' })
+    fireEvent.change(search, { target: { value: 'colour' } })
+    const comment = await screen.findByRole('option', { name: /Comment on Homepage/ })
+    const list = screen.getByRole('listbox', { name: 'Results' })
+    for (const group of ['Comments', 'Decisions', 'Library', 'Search'])
+      expect(within(list).getByText(group)).toBeTruthy()
+    expect(comment.querySelector('.palette__snippet mark')?.textContent).toBe('colour')
+    expect(within(list).getByRole('option', { name: /See all results for/ })).toBeTruthy()
+
+    // From the keyboard: down to the comment, Enter opens its task's drawer.
+    const options = screen.getAllByRole('option')
+    const index = options.indexOf(comment)
+    for (let step = 0; step < index; step++) fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(comment.getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(screen.getByTestId('where').textContent).toBe('/projects/alpha/tasks/t1')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('opens the search page with "See all results"', async () => {
+    renderPalette()
+    const search = screen.getByRole('combobox', { name: 'Command palette search' })
+    fireEvent.change(search, { target: { value: 'colour' } })
+    fireEvent.click(await screen.findByRole('option', { name: /See all results for/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/search')
+  })
+
+  it('offers saved views as "Open view: name · project"', async () => {
+    renderPalette()
+    const search = screen.getByRole('combobox', { name: 'Command palette search' })
+    fireEvent.change(search, { target: { value: 'open view' } })
+    const option = await screen.findByRole('option', { name: /Open view.*Overdue · Alpha launch/ })
+    fireEvent.click(option)
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe('/projects/alpha/list')
+    )
   })
 })
 

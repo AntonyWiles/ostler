@@ -115,3 +115,31 @@
   align-items: center;
   gap: var(--space-100);
 }
+
+/* A content result (P5.7): its title, and the snippet with the matching words. */
+.palette__found {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-100) 0;
+}
+
+.palette__found .palette__label {
+  flex: none;
+}
+
+.palette__snippet {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette__snippet mark {
+  border-radius: var(--radius-control);
+  background: var(--color-warning-subtle);
+  color: inherit;
+  font-weight: var(--weight-semibold);
+}

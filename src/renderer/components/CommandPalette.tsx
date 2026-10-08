@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
-import { taskStatusLabel } from '@shared/task-labels'
+import type { SavedView, SearchResult, SearchSnippetPart } from '@shared/nexus-api'
+import { SAVED_VIEW_TYPE_LABELS } from '@shared/saved-views'
 import { useNexus } from '../context/NexusContext'
 import { projectFolder } from '@shared/project-folder'
 import { useFeatures, viewContext } from '../navigation/features'
@@ -17,22 +17,15 @@ import {
   inboxPath,
   parseAppPath,
   projectPath,
-  settingsPath,
-  taskPath
+  searchPath,
+  settingsPath
 } from '../navigation/paths'
+import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
 import { useQuickAdd } from './quick-add/QuickAddProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Dialog, Kbd, SearchField } from '../ui'
-import {
-  FileText,
-  FolderKanban,
-  Icon,
-  ListChecks,
-  Plus,
-  Settings,
-  type LucideIcon
-} from '../ui/icons'
+import { FolderKanban, Icon, Layers, Plus, Search, Settings, type LucideIcon } from '../ui/icons'
 import './CommandPalette.css'
 
 interface Command {
@@ -49,8 +42,15 @@ interface Command {
   keywords?: readonly string[]
   /** Shown only when the search has text (records, and every project's views). */
   searchOnly?: boolean
+  /** A content search result: shown whatever its label says, with its snippet. */
+  snippet?: SearchSnippetPart[]
   run: () => void
 }
+
+/** How long typing settles before the content search runs. */
+const SEARCH_DELAY_MS = 120
+/** Content results the palette shows; "See all results" has the rest. */
+const CONTENT_LIMIT = 15
 
 interface CommandPaletteProps {
   open: boolean
@@ -60,12 +60,11 @@ interface CommandPaletteProps {
 }
 
 /**
- * Ctrl+K: jump to any view, project, setting, task or Library item, or start
- * a new task or project. Its entries come from the navigation registry; the
- * only lists it holds are the records it searches.
- *
- * Tasks are the reason this exists: reaching one used to mean picking its
- * project, picking a view, then finding it in a column.
+ * Ctrl+K: jump to any view, project, setting or saved view, find any task,
+ * comment, decision, milestone, goal or Library item by its words (P5.7), or
+ * start a new task or project. Its entries come from the navigation
+ * registry; content results come from the search index, grouped by type with
+ * the matching words marked, and "See all results" opens the search page.
  */
 export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
   const { projects } = useNexus()
@@ -77,41 +76,46 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const setOpen = onOpenChange
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const [workItems, setWorkItems] = useState<Array<{ item: PlanningWorkItem; project: string }>>([])
-  const [libraryItems, setLibraryItems] = useState<Array<{ item: LibraryItem; project: string }>>(
-    []
-  )
+  const [savedViews, setSavedViews] = useState<SavedView[]>([])
+  const [found, setFound] = useState<{ query: string; results: SearchResult[] }>({
+    query: '',
+    results: []
+  })
   const inputRef = useRef<HTMLInputElement>(null)
   const activeRef = useRef<HTMLLIElement>(null)
   const listId = useId()
 
-  // Records are fetched when the palette opens rather than kept in sync: the
-  // palette is short-lived, and a stale list is worse than a 20ms query.
+  // Saved views are fetched when the palette opens rather than kept in sync:
+  // the palette is short-lived, and a stale list is worse than a quick query.
   useEffect(() => {
     if (!open) return
     setQuery('')
     setActiveIndex(0)
+    setFound({ query: '', results: [] })
     let cancelled = false
-    void Promise.all(
-      projects.map(async (project) => {
-        const result = await window.nexusAPI.getPlanningWorkItems(project.id)
-        return result.ok ? result.value.map((item) => ({ item, project: project.name })) : []
-      })
-    ).then((batches) => {
-      if (!cancelled) setWorkItems(batches.flat())
-    })
-    void Promise.all(
-      projects.map(async (project) => {
-        const result = await window.nexusAPI.listLibraryItems(project.id, {})
-        return result.ok ? result.value.map((item) => ({ item, project: project.name })) : []
-      })
-    ).then((batches) => {
-      if (!cancelled) setLibraryItems(batches.flat())
+    void window.nexusAPI.listSavedViews().then((result) => {
+      if (!cancelled) setSavedViews(result.ok ? result.value : [])
     })
     return () => {
       cancelled = true
     }
   }, [open, projects])
+
+  // Content search, once typing settles.
+  const trimmed = query.trim()
+  useEffect(() => {
+    if (!open || !trimmed) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      void window.nexusAPI.search(trimmed, { limit: CONTENT_LIMIT }).then((result) => {
+        if (!cancelled) setFound({ query: trimmed, results: result.ok ? result.value : [] })
+      })
+    }, SEARCH_DELAY_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [open, trimmed])
 
   const close = () => setOpen(false)
 
@@ -174,7 +178,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }
     })
 
-    for (const view of globalViews(viewContext(features))) {
+    for (const view of globalViews(viewContext(features), 'all')) {
       const to =
         view.id === 'home'
           ? homePath()
@@ -182,7 +186,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
             ? inboxPath()
             : view.id === 'settings'
               ? settingsPath()
-              : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+              : view.id === 'search'
+                ? searchPath()
+                : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,
@@ -262,45 +268,72 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       })
     }
 
-    for (const { item, project } of workItems) {
+    for (const view of savedViews) {
+      const project = projects.find((candidate) => candidate.id === view.projectId)
+      if (!project) continue
       list.push({
-        id: `item:${item.id}`,
-        group: 'Tasks',
-        label: item.title,
-        icon: ListChecks,
-        hint: `${project} · ${taskStatusLabel(item.status)}`,
+        id: `saved-view:${view.id}`,
+        group: 'Saved views',
+        label: `Open view: ${view.name} · ${project.name}`,
+        icon: Layers,
+        hint: SAVED_VIEW_TYPE_LABELS[view.viewType],
+        keywords: ['saved view', 'filter'],
         searchOnly: true,
-        run: go(taskPath(item.projectId, item.id))
-      })
-    }
-    for (const { item, project } of libraryItems) {
-      list.push({
-        id: `library-item:${item.id}`,
-        group: 'Library items',
-        label: item.title,
-        icon: FileText,
-        hint: `${project} · ${item.kind}${item.summary ? ` · ${item.summary}` : ''}`,
-        searchOnly: true,
-        run: go(projectPath(item.projectId, 'library', { item: item.id }))
+        run: go(projectPath(project.id, view.viewType, { view: view.id }))
       })
     }
     return list
-  }, [projects, workItems, libraryItems, navigate, features, currentProject, activity.byProject])
+  }, [projects, savedViews, navigate, features, currentProject, activity.byProject])
+
+  /** Content results, grouped by type in the order search ranks the types' best. */
+  const contentCommands = useMemo<Command[]>(() => {
+    if (!trimmed || found.query !== trimmed) return []
+    const groups = new Map<string, Command[]>()
+    for (const result of found.results) {
+      const kind = SEARCH_TYPES[result.type]
+      const project = projects.find((candidate) => candidate.id === result.projectId)
+      const entry: Command = {
+        id: `found:${result.type}:${result.id}`,
+        group: kind.group,
+        label: result.type === 'comment' ? `Comment on ${result.title}` : result.title,
+        icon: kind.icon,
+        hint: project?.name,
+        snippet: result.snippet,
+        run: () => {
+          navigate(searchResultPath(result))
+          setOpen(false)
+        }
+      }
+      groups.set(kind.group, [...(groups.get(kind.group) ?? []), entry])
+    }
+    return [
+      ...[...groups.values()].flat(),
+      {
+        id: 'see-all',
+        group: 'Search',
+        label: `See all results for "${trimmed}"`,
+        icon: Search,
+        run: () => {
+          navigate(searchPath(trimmed))
+          setOpen(false)
+        }
+      }
+    ]
+  }, [trimmed, found, projects, navigate, setOpen])
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase()
     // No query: navigation only; records and every project's views would
     // otherwise bury it.
     if (!needle) return commands.filter((command) => !command.searchOnly).slice(0, 40)
-    return commands
-      .filter((command) =>
-        [command.label, command.hint ?? '', ...(command.keywords ?? [])]
-          .join(' ')
-          .toLowerCase()
-          .includes(needle)
-      )
-      .slice(0, 40)
-  }, [commands, query])
+    const matches = commands.filter((command) =>
+      [command.label, command.hint ?? '', ...(command.keywords ?? [])]
+        .join(' ')
+        .toLowerCase()
+        .includes(needle)
+    )
+    return [...matches.slice(0, 25), ...contentCommands]
+  }, [commands, contentCommands, query])
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' })
@@ -349,7 +382,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       <SearchField
         ref={inputRef}
         label="Command palette search"
-        placeholder="Go to a project, view, setting, task or Library item…"
+        placeholder="Go to a project, view or setting, or search everything…"
         value={query}
         role="combobox"
         aria-expanded
@@ -387,9 +420,22 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
                 onClick={command.run}
               >
                 <Icon icon={command.icon} className="palette__icon" />
-                <span className="palette__label">
-                  <Highlight text={command.label} needle={needle} />
-                </span>
+                {command.snippet ? (
+                  <span className="palette__found">
+                    <span className="palette__label">
+                      <Highlight text={command.label} needle={needle} />
+                    </span>
+                    {command.snippet.length > 0 && (
+                      <span className="palette__snippet">
+                        <Snippet parts={command.snippet} />
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="palette__label">
+                    <Highlight text={command.label} needle={needle} />
+                  </span>
+                )}
                 {command.hint && <span className="palette__hint">{command.hint}</span>}
                 {command.keys && <Kbd shortcut={command.keys} className="palette__kbd" />}
               </li>
