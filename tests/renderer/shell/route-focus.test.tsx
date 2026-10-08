@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Suspense, lazy, type ReactElement } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { AnnouncerProvider } from '@renderer/ui'
 import { MAIN_CONTENT_ID, useRouteFocus } from '@renderer/shell/route-focus'
@@ -29,6 +29,7 @@ function Shell() {
       </nav>
       <main id={MAIN_CONTENT_ID} tabIndex={-1}>
         <Routes>
+          <Route path="/" element={<Navigate to="/home" replace />} />
           <Route path="/home" element={<h1>Good morning</h1>} />
           <Route path="/inbox" element={<h1>Inbox</h1>} />
           <Route
@@ -80,9 +81,10 @@ function renderShell(start = '/home') {
 const announcement = () => document.querySelector('[data-announcer]')?.textContent?.trim() ?? ''
 
 describe('focus after navigation', () => {
-  it('leaves focus alone on the first page', () => {
-    renderShell()
+  it('leaves focus alone on the first page, and on `/` redirecting to it', () => {
+    renderShell('/')
     expect(document.body).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Good morning' })).not.toHaveFocus()
   })
 
   it("moves focus to the new page's heading and says the page", () => {
