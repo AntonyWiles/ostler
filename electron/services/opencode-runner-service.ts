@@ -2632,7 +2632,7 @@ ${serverLog}`,
 
     const outcomeNote =
       outcome === 'no-response'
-        ? ' The AI never responded in this session: no assistant output and no tool calls were received, so nothing ran. This is a broken connection to the model, not a finished task — check Settings → AI and the session transcript.'
+        ? ' The AI never responded in this session: no assistant output and no tool calls were received, so nothing ran. This is a broken connection to the model, not a finished task — check Settings › AI and the session transcript.'
         : outcome === 'reported'
           ? ''
           : outcome === 'blocked'

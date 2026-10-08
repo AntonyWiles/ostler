@@ -33,3 +33,11 @@ describe('project chat: agent work and the checkout', () => {
     expect(prompt).not.toContain("Agent work and the owner's checkout")
   })
 })
+
+describe('project chat: the words it uses', () => {
+  it('calls work items tasks when it writes to the owner, and keeps the block type', () => {
+    const prompt = buildProjectChatAddendum({ projectName: 'Traffic', planning })
+    expect(prompt).toContain('call work items "tasks"')
+    expect(prompt).toContain('{"type":"work_item"')
+  })
+})
