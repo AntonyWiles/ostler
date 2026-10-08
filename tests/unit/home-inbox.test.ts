@@ -1,0 +1,239 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+
+const shown: { title: string; body: string }[] = []
+vi.mock('electron', () => ({
+  Notification: class {
+    static isSupported = () => true
+    constructor(private readonly options: { title: string; body: string }) {}
+    on() {}
+    show() {
+      shown.push(this.options)
+    }
+  },
+  BrowserWindow: class {}
+}))
+
+const { PlanningService } = await import('../../electron/services/planning-service')
+const { PeopleService } = await import('../../electron/services/people-service')
+const { HomeService } = await import('../../electron/services/home-service')
+const { InboxService } = await import('../../electron/services/inbox-service')
+const { agentSources, blockerSource, reminderSource } = await import(
+  '../../electron/services/inbox-sources'
+)
+const { NotificationService } = await import('../../electron/services/notification-service')
+const { snoozeUntil } = await import('../../electron/ipc/home-handlers')
+const { createMigratedDatabase } = await import('../helpers/database')
+
+const human = { kind: 'human' as const }
+
+function project(id: string, name: string, enabled = true): WatchedProject {
+  return { id, name, color: '#3b82f6', enabled } as WatchedProject
+}
+
+describe('Home and the Inbox (P5.6)', () => {
+  let tempDir: string
+  let planning: InstanceType<typeof PlanningService>
+  let people: InstanceType<typeof PeopleService>
+  let projects: WatchedProject[]
+  let agentsOn: boolean
+  let meId: string
+  let bobId: string
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-home-'))
+    const databasePath = await createMigratedDatabase(tempDir)
+    projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Taxes')]
+    agentsOn = false
+    planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
+    people = new PeopleService(databasePath)
+    meId = people.ensureMe('Jordan').id
+    bobId = people.create({ name: 'Bob' }).id
+  })
+
+  afterEach(() => {
+    planning.close()
+    people.close()
+    vi.useRealTimers()
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  const home = () =>
+    new HomeService({
+      db: planning.database,
+      getProjects: () => projects,
+      getMeId: () => meId,
+      agentsOn: () => agentsOn,
+      agentAttention: (entry) =>
+        entry.id === 'p2'
+          ? {
+              questions: [{ id: 'q1', text: 'Which colour?', at: 5, taskId: null }],
+              reviews: [{ id: 's1', title: 'Fix the gate', at: 6, taskId: null }]
+            }
+          : null
+    })
+
+  it('getMyWork lists Today and Upcoming across three projects, for a fixed today', () => {
+    const add = (projectId: string, title: string, extra: object) =>
+      planning.createWorkItem(projectId, { title, ...extra }, human)
+    add('p1', 'Overdue mine', { targetDate: '2026-10-01', assigneeId: meId })
+    add('p2', 'Due today, nobody', { targetDate: '2026-10-07' })
+    add('p3', 'In progress mine', { status: 'active', assigneeId: meId })
+    add('p3', 'In progress, Bob', { status: 'active', assigneeId: bobId })
+    add('p1', 'Tomorrow mine', { targetDate: '2026-10-08', assigneeId: meId })
+    add('p2', 'Tomorrow nobody', { targetDate: '2026-10-08' })
+    add('p3', 'In a week mine', { targetDate: '2026-10-14', assigneeId: meId })
+    add('p1', 'Too far mine', { targetDate: '2026-10-15', assigneeId: meId })
+    add('p2', 'Done today', { targetDate: '2026-10-07', status: 'done' })
+    const archived = add('p3', 'Archived today', { targetDate: '2026-10-07' })
+    planning.archiveWorkItem(archived.id, human)
+
+    const work = home().getMyWork({ today: '2026-10-07' })
+    expect(work.today.map((task) => [task.title, task.reason, task.projectName])).toEqual([
+      ['Overdue mine', 'overdue', 'Website'],
+      ['Due today, nobody', 'today', 'Garden'],
+      ['In progress mine', 'in-progress', 'Taxes']
+    ])
+    // Unassigned tasks count as mine only in Today.
+    expect(work.upcoming).toEqual([
+      { date: '2026-10-08', tasks: [expect.objectContaining({ title: 'Tomorrow mine' })] },
+      { date: '2026-10-14', tasks: [expect.objectContaining({ title: 'In a week mine' })] }
+    ])
+
+    projects = [project('p1', 'Website'), project('p2', 'Garden', false), project('p3', 'Taxes')]
+    expect(home().getMyWork({ today: '2026-10-07' }).today.map((task) => task.title)).not.toContain(
+      'Due today, nobody'
+    )
+  })
+
+  it('getNeedsYou lists blocked tasks, and agent questions and reviews only while agents are on', () => {
+    planning.createWorkItem('p1', { title: 'Stuck', status: 'blocked' }, human)
+    expect(home().getNeedsYou().map((entry) => entry.kind)).toEqual(['blocked'])
+    agentsOn = true
+    expect(home().getNeedsYou().map((entry) => [entry.kind, entry.title])).toEqual([
+      ['blocked', 'Stuck'],
+      ['question', 'Which colour?'],
+      ['review', 'Fix the gate']
+    ])
+  })
+
+  const inbox = () => {
+    const service = new InboxService(planning.database)
+    service.registerSource('reminders', reminderSource(planning.database, () => projects))
+    service.registerSource('blockers', blockerSource(planning.database, () => projects))
+    const agents = agentSources(
+      () => projects,
+      () => agentsOn,
+      (entry) =>
+        entry.id === 'p2'
+          ? {
+              questions: [{ id: 'q1', text: 'Which colour?', at: 50, taskId: null }],
+              reviews: []
+            }
+          : null
+    )
+    service.registerSource('questions', agents.questions)
+    return service
+  }
+
+  it('derives items from its sources, newest first, with read and archived state stored', () => {
+    const task = planning.createWorkItem('p1', { title: 'Pay invoice', targetDate: '2026-10-07' }, human)
+    const blocked = planning.createWorkItem('p3', { title: 'Lodge return' }, human)
+    planning.reportBlocker(blocked.id, 'Need the PAYE summary', 'human')
+    vi.setSystemTime(new Date(2026, 9, 7, 9, 0))
+    const [reminder] = planning.reminders.dueBy(Date.now(), ['p1'])
+    planning.reminders.markDelivered([reminder.id], Date.now())
+    agentsOn = true
+
+    const service = inbox()
+    let list = service.list()
+    expect(list.items.map((item) => [item.kind, item.title, item.body])).toEqual([
+      ['reminder', 'Pay invoice', 'Due today · Website'],
+      ['blocker', 'Lodge return', 'Need the PAYE summary'],
+      ['question', 'An agent has a question · Garden', 'Which colour?']
+    ])
+    expect(list.items[0]).toMatchObject({ taskId: task.id, projectId: 'p1', readAt: null })
+    expect(list.unreadCount).toBe(3)
+
+    service.setRead([`reminder:${reminder.id}`], true)
+    expect(service.list().unreadCount).toBe(2)
+    service.setRead([`reminder:${reminder.id}`], false)
+    expect(service.list().unreadCount).toBe(3)
+
+    service.archive(['question:p2:q1'])
+    list = service.list()
+    expect(list.items.map((item) => item.kind)).toEqual(['reminder', 'blocker'])
+    expect(list.unreadCount).toBe(2)
+    service.unarchive(['question:p2:q1'])
+    expect(service.list().items).toHaveLength(3)
+
+    service.markAllRead()
+    expect(service.list().unreadCount).toBe(0)
+
+    // Agents off: their items leave; a disabled project's items leave with it.
+    agentsOn = false
+    projects = [project('p1', 'Website', false), project('p2', 'Garden'), project('p3', 'Taxes')]
+    expect(service.list().items.map((item) => item.kind)).toEqual(['blocker'])
+    expect(() => service.setRead(['not a key'], true)).toThrow('not an Inbox item')
+  })
+
+  it('reports only items that arrived since it last looked', () => {
+    const service = inbox()
+    const blocked = planning.createWorkItem('p3', { title: 'Lodge return' }, human)
+    planning.reportBlocker(blocked.id, 'Waiting on IRD', 'human')
+    expect(service.refresh()).toEqual([])
+    agentsOn = true
+    expect(service.refresh().map((item) => item.key)).toEqual(['question:p2:q1'])
+    expect(service.refresh()).toEqual([])
+  })
+
+  it('snoozes for an hour or until tomorrow at 09:00', () => {
+    const now = new Date(2026, 9, 7, 16, 30)
+    expect(snoozeUntil('hour', now)).toBe(new Date(2026, 9, 7, 17, 30).getTime())
+    expect(snoozeUntil('tomorrow', now)).toBe(new Date(2026, 9, 8, 9, 0).getTime())
+  })
+})
+
+describe('the notification gate', () => {
+  const config = (notifications: Partial<NexusConfig['notifications']>): NexusConfig =>
+    ({
+      ...DEFAULT_CONFIG,
+      projects: [project('p1', 'Website'), project('p2', 'Garden', false)],
+      notifications: { ...DEFAULT_CONFIG.notifications, ...notifications }
+    }) as NexusConfig
+
+  const gate = (notifications: Partial<NexusConfig['notifications']>, hour = 12) =>
+    new NotificationService(
+      () => config(notifications),
+      {} as never,
+      () => new Date(2026, 9, 7, hour, 0)
+    )
+
+  it('respects the switch, each source, quiet hours and disabled projects', () => {
+    expect(gate({}).shouldNotify('reminder', 'p1')).toBe(true)
+    expect(gate({ enabled: false }).shouldNotify('reminder', 'p1')).toBe(false)
+    expect(gate({ onReminder: false }).shouldNotify('reminder', 'p1')).toBe(false)
+    expect(gate({ onAgentQuestion: false }).shouldNotify('agent_question', 'p1')).toBe(false)
+    expect(gate({ onBlocker: false }).shouldNotify('blocker', 'p1')).toBe(false)
+    expect(gate({ onReviewWaiting: false }).shouldNotify('review_waiting', 'p1')).toBe(false)
+    expect(gate({}).shouldNotify('reminder', 'p2')).toBe(false)
+    expect(gate({ quietHoursEnabled: true }, 23).shouldNotify('reminder', 'p1')).toBe(false)
+    expect(gate({ quietHoursEnabled: true }, 12).shouldNotify('reminder', null)).toBe(true)
+  })
+
+  it('shows reminders back to back, without the rate limit', () => {
+    shown.length = 0
+    const service = new NotificationService(
+      () => config({}),
+      { isDestroyed: () => false, webContents: { send: () => {} } } as never
+    )
+    service.notify('reminder', 'Due today · Website', 'One', 'p1')
+    service.notify('reminder', 'Due today · Website', 'Two', 'p1')
+    expect(shown.map((entry) => entry.body)).toEqual(['One', 'Two'])
+  })
+})

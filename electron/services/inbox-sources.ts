@@ -1,0 +1,145 @@
+import type Database from 'better-sqlite3'
+import type { InboxItem, WatchedProject } from '@shared/nexus-api'
+import { shiftIsoDate, toIsoDate } from '@shared/dates'
+import type { AgentAttention } from './home-service'
+import type { InboxSource } from './inbox-service'
+
+/**
+ * The Inbox's sources in this package (P5.6). Each reads only enabled
+ * projects, so a disabled project's items leave the Inbox with it.
+ */
+
+function placeholders(values: unknown[]): string {
+  return values.map(() => '?').join(', ')
+}
+
+/** "Due today · Website", "Due tomorrow · Website", "Reminder · Website". */
+export function reminderText(
+  dueDate: string | null,
+  firedAt: number,
+  projectName: string
+): string {
+  const day = toIsoDate(new Date(firedAt))
+  if (dueDate === day) return `Due today · ${projectName}`
+  if (dueDate === shiftIsoDate(day, 1)) return `Due tomorrow · ${projectName}`
+  if (dueDate !== null && dueDate < day) return `Overdue · ${projectName}`
+  return `Reminder · ${projectName}`
+}
+
+export function reminderSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[]
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT reminder.id, reminder.project_id, reminder.work_item_id, reminder.delivered_at,
+                item.title, item.target_date
+         FROM reminders reminder
+         JOIN planning_work_items item ON item.id = reminder.work_item_id
+         WHERE reminder.delivered_at IS NOT NULL AND reminder.dismissed_at IS NULL
+           AND reminder.project_id IN (${placeholders(projects)})`
+      )
+      .all(...projects.map((project) => project.id)) as {
+      id: string
+      project_id: string
+      work_item_id: string
+      delivered_at: number
+      title: string
+      target_date: string | null
+    }[]
+    return rows.map(
+      (row): InboxItem => ({
+        key: `reminder:${row.id}`,
+        kind: 'reminder',
+        title: row.title,
+        body: reminderText(row.target_date, row.delivered_at, names.get(row.project_id) ?? ''),
+        projectId: row.project_id,
+        taskId: row.work_item_id,
+        createdAt: row.delivered_at
+      })
+    )
+  }
+}
+
+export function blockerSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[]
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const rows = db
+      .prepare(
+        `SELECT blocker.id, blocker.description, blocker.reported_at, item.id AS work_item_id,
+                item.project_id, item.title
+         FROM planning_blockers blocker
+         JOIN planning_work_items item ON item.id = blocker.work_item_id
+         WHERE blocker.status = 'open' AND item.deleted_at IS NULL
+           AND item.project_id IN (${placeholders(projects)})`
+      )
+      .all(...projects.map((project) => project.id)) as {
+      id: string
+      description: string
+      reported_at: number
+      work_item_id: string
+      project_id: string
+      title: string
+    }[]
+    return rows.map(
+      (row): InboxItem => ({
+        key: `blocker:${row.id}`,
+        kind: 'blocker',
+        title: row.title,
+        body: row.description,
+        projectId: row.project_id,
+        taskId: row.work_item_id,
+        createdAt: row.reported_at
+      })
+    )
+  }
+}
+
+/** Agent questions and sessions waiting for review: only while agents are on. */
+export function agentSources(
+  getProjects: () => WatchedProject[],
+  agentsOn: () => boolean,
+  attention: (project: WatchedProject) => AgentAttention | null
+): { questions: InboxSource; reviews: InboxSource } {
+  const each = (map: (project: WatchedProject, found: AgentAttention) => InboxItem[]) => () => {
+    if (!agentsOn()) return []
+    return getProjects()
+      .filter((project) => project.enabled)
+      .flatMap((project) => {
+        const found = attention(project)
+        return found ? map(project, found) : []
+      })
+  }
+  return {
+    questions: each((project, found) =>
+      found.questions.map((question) => ({
+        key: `question:${project.id}:${question.id}`,
+        kind: 'question',
+        title: `An agent has a question · ${project.name}`,
+        body: question.text,
+        projectId: project.id,
+        taskId: question.taskId,
+        createdAt: question.at
+      }))
+    ),
+    reviews: each((project, found) =>
+      found.reviews.map((review) => ({
+        key: `review:${project.id}:${review.id}`,
+        kind: 'review',
+        title: review.title,
+        body: `Waiting for your review · ${project.name}`,
+        projectId: project.id,
+        taskId: review.taskId,
+        createdAt: review.at
+      }))
+    )
+  }
+}

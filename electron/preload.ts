@@ -8,6 +8,7 @@ import {
   NexusNotification,
   CodeCommandOutputEvent,
   TaskSplitJob,
+  NavigateRequest,
   parseAppearanceArgument
 } from '@shared/nexus-api'
 
@@ -301,6 +302,25 @@ const api: NexusAPI = {
   archivePerson: (personId) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PERSON, personId),
   unarchivePerson: (personId) => ipcRenderer.invoke(IPC_CHANNELS.UNARCHIVE_PERSON, personId),
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
+  getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
+  getNeedsYou: () => ipcRenderer.invoke(IPC_CHANNELS.GET_NEEDS_YOU),
+  getInbox: () => ipcRenderer.invoke(IPC_CHANNELS.GET_INBOX),
+  setInboxRead: (keys, read) => ipcRenderer.invoke(IPC_CHANNELS.SET_INBOX_READ, keys, read),
+  archiveInboxItems: (keys) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_INBOX_ITEMS, keys),
+  unarchiveInboxItems: (keys) => ipcRenderer.invoke(IPC_CHANNELS.UNARCHIVE_INBOX_ITEMS, keys),
+  markAllInboxRead: () => ipcRenderer.invoke(IPC_CHANNELS.MARK_ALL_INBOX_READ),
+  snoozeInboxReminder: (key, until) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SNOOZE_INBOX_REMINDER, key, until),
+  getPlanningRecurrence: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_RECURRENCE, workItemId),
+  setPlanningRecurrence: (workItemId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_RECURRENCE, workItemId, input),
+  getPlanningReminders: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_REMINDERS, workItemId),
+  addPlanningReminder: (workItemId, remindAt) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_PLANNING_REMINDER, workItemId, remindAt),
+  deletePlanningReminder: (workItemId, reminderId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_REMINDER, workItemId, reminderId),
   getPlanningDecisions: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_DECISIONS, projectId),
   createPlanningDecision: (projectId, input) =>
@@ -536,6 +556,7 @@ const api: NexusAPI = {
     subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
+  onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
 
   // --- Values ---
   // Main passes it through webPreferences.additionalArguments (window.ts).

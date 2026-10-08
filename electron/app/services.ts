@@ -1,10 +1,12 @@
-import { app, type BrowserWindow } from 'electron'
+import { app, powerMonitor, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
 import { userInfo } from 'os'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AIDraftSource,
   GitCommit,
+  InboxItemKind,
+  NotificationType,
   PlanningReadinessReport,
   PlanningWorkItem,
   PlanningWorkItemStatus,
@@ -53,6 +55,11 @@ import { registerPlanningHandlers } from '../ipc/planning-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
+import { registerHomeHandlers } from '../ipc/home-handlers'
+import { HomeService, type AgentAttention } from '../services/home-service'
+import { InboxService } from '../services/inbox-service'
+import { agentSources, blockerSource, reminderSource } from '../services/inbox-sources'
+import { ReminderService } from '../services/reminder-service'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
@@ -87,6 +94,9 @@ let libraryService!: LibraryService
 let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
+let homeService!: HomeService
+let inboxService!: InboxService
+let reminderService!: ReminderService
 
 /**
  * Keeps a planning work item in step with the agent task it was handed off to.
@@ -138,6 +148,113 @@ function startServices(): void {
   runHousekeeping()
   void recoverInterruptedSessions(config.projects)
   housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
+
+  // What the Inbox holds now is not news; only what arrives after is.
+  inboxService.refresh()
+  reminderService.start()
+  // Waking from sleep may have skipped the timer, or crossed a time zone.
+  powerMonitor.on('resume', onSystemResume)
+}
+
+function onSystemResume(): void {
+  reminderService.systemTimeChanged()
+}
+
+const HOME_PUSH_DELAY_MS = 250
+let homePushTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * Something Home, the Inbox or the reminder timer reads may have changed:
+ * re-plan the reminder timer, turn new Inbox items into desktop
+ * notifications, and push one 'home' refresh to the renderer. Debounced, so
+ * a burst of writes makes one push.
+ */
+function notifyHomeChanged(): void {
+  if (homePushTimer) return
+  homePushTimer = setTimeout(() => {
+    homePushTimer = null
+    try {
+      reminderService?.plan()
+      notifyNewInboxItems()
+    } catch (error) {
+      console.error('Refreshing Home and the Inbox failed:', error)
+    }
+    mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId: '',
+      field: 'home',
+      data: null
+    })
+  }, HOME_PUSH_DELAY_MS)
+}
+
+const INBOX_NOTIFICATION_TYPES: Partial<Record<InboxItemKind, NotificationType>> = {
+  question: 'agent_question',
+  review: 'review_waiting',
+  blocker: 'blocker'
+}
+
+/** New questions, reviews and blockers as desktop notifications. Reminders notify as they fire. */
+function notifyNewInboxItems(): void {
+  for (const item of inboxService.refresh()) {
+    const type = INBOX_NOTIFICATION_TYPES[item.kind]
+    if (!type) continue
+    notificationService?.notify(
+      type,
+      item.title,
+      item.body,
+      item.projectId,
+      item.projectId && item.taskId
+        ? { kind: 'task', projectId: item.projectId, taskId: item.taskId }
+        : { kind: 'inbox' }
+    )
+  }
+}
+
+/** The harness's questions and reviews for one project, with the task each is about. */
+function agentAttention(project: WatchedProject): AgentAttention | null {
+  if (!projectFolder(project)) return null
+  try {
+    const state = harnessService.getState(project)
+    const sessions = [...state.activeSessions, ...state.reviewSessions]
+    const taskOf = (sessionId: string): string | null => {
+      const session = sessions.find((entry) => entry.id === sessionId)
+      const task = state.taskQueue.find((entry) =>
+        session?.taskId ? entry.id === session.taskId : entry.claimedBy === sessionId
+      )
+      return task?.planningWorkItemId ?? null
+    }
+    return {
+      questions: state.questions
+        .filter((question) => question.status === 'pending')
+        .map((question) => ({
+          id: question.id,
+          text: question.question,
+          at: Date.parse(question.askedAt) || 0,
+          taskId: taskOf(question.sessionId)
+        })),
+      reviews: state.reviewSessions.map((session) => ({
+        id: session.id,
+        title: session.title,
+        at: Date.parse(session.lastUpdate) || 0,
+        taskId: taskOf(session.id)
+      }))
+    }
+  } catch {
+    return null
+  }
+}
+
+const attentionSeen = new Map<string, string>()
+
+/** Harness state is pushed on every poll; Home hears only when what it shows changed. */
+function notifyHomeIfAttentionChanged(project: WatchedProject): void {
+  const attention = agentAttention(project)
+  const signature = attention
+    ? [...attention.questions.map((q) => q.id), '|', ...attention.reviews.map((r) => r.id)].join(',')
+    : ''
+  if (attentionSeen.get(project.id) === signature) return
+  attentionSeen.set(project.id, signature)
+  notifyHomeChanged()
 }
 
 /** Ends embedded sessions a crash or force-quit left marked active (see OpenCodeRunnerService). */
@@ -186,7 +303,17 @@ function notifyConfigChanged(): void {
     field: 'config',
     data: null
   })
+  // Reminder settings re-plan due reminders; agents on or off changes Needs you.
+  const { dueReminders, reminderTime } = configStore.get().notifications
+  const reminderKey = `${dueReminders}|${reminderTime}`
+  if (reminderKey !== lastReminderSettings) {
+    lastReminderSettings = reminderKey
+    reminderService?.settingsChanged()
+  }
+  notifyHomeChanged()
 }
+
+let lastReminderSettings = ''
 
 /** Model requests started or finished: the status bar's "AI busy". */
 function notifyAiActivity(activeRequests: number): void {
@@ -213,6 +340,8 @@ function notifyPeopleChanged(): void {
     field: 'people',
     data: null
   })
+  // Who Me is decides what Home lists.
+  notifyHomeChanged()
 }
 
 /** The project list or a project's config changed: the renderer re-reads its projects. */
@@ -222,6 +351,8 @@ function notifyProjectsChanged(projectId: string): void {
     field: 'projects',
     data: null
   })
+  // Enabling, disabling or removing a project changes Home, the Inbox and which reminders fire.
+  notifyHomeChanged()
 }
 
 const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000
@@ -253,6 +384,10 @@ function runHousekeeping(): void {
 async function stopServices(): Promise<void> {
   if (housekeepingTimer) clearInterval(housekeepingTimer)
   housekeepingTimer = null
+  if (homePushTimer) clearTimeout(homePushTimer)
+  homePushTimer = null
+  powerMonitor.removeListener('resume', onSystemResume)
+  reminderService?.stop()
   if (watcherStatusTimer) clearTimeout(watcherStatusTimer)
   watcherStatusTimer = null
   backupService?.stop()
@@ -350,6 +485,13 @@ function registerHandlers(): void {
   })
 
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
+  registerHomeHandlers({
+    homeService,
+    inboxService,
+    planningService,
+    getProject,
+    notifyHomeChanged
+  })
 
   registerLibraryHandlers({
     libraryService,
@@ -408,6 +550,7 @@ function startHarnessMonitoring(project: WatchedProject): void {
     harnessConfig.pollIntervalMs,
     (projectId, state) => {
       notifyHarnessSessionChanges(project, state.activeSessions)
+      notifyHomeIfAttentionChanged(project)
       mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,
         field: 'harness',
@@ -506,6 +649,7 @@ function recordWorkItemSources(
 
 function notifyHarnessState(project: WatchedProject): void {
   harnessService.refreshReport(project)
+  notifyHomeIfAttentionChanged(project)
   mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: project.id,
     field: 'harness',
@@ -637,9 +781,54 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   configStore.setConfigChangedListener(notifyConfigChanged)
   setAiActivityListener(notifyAiActivity)
   database = new EventDatabase(databasePath)
-  planningService = new PlanningService(databasePath, () =>
-    configStore.getProjects().map((project) => project.id)
+  planningService = new PlanningService(
+    databasePath,
+    () => configStore.getProjects().map((project) => project.id),
+    () => configStore.get().notifications
   )
+  // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
+  planningService.setChangedListener(() => notifyHomeChanged())
+  const { dueReminders, reminderTime } = configStore.get().notifications
+  lastReminderSettings = `${dueReminders}|${reminderTime}`
+  homeService = new HomeService({
+    db: planningService.database,
+    getProjects: () => configStore.getProjects(),
+    getMeId: () => planningService.humanActor().personId ?? null,
+    agentsOn: () => configStore.get().harness.enabled,
+    agentAttention
+  })
+  inboxService = new InboxService(planningService.database)
+  const agentInbox = agentSources(
+    () => configStore.getProjects(),
+    () => configStore.get().harness.enabled,
+    agentAttention
+  )
+  inboxService.registerSource(
+    'reminders',
+    reminderSource(planningService.database, () => configStore.getProjects())
+  )
+  inboxService.registerSource('questions', agentInbox.questions)
+  inboxService.registerSource('reviews', agentInbox.reviews)
+  inboxService.registerSource(
+    'blockers',
+    blockerSource(planningService.database, () => configStore.getProjects())
+  )
+  reminderService = new ReminderService({
+    reminders: planningService.reminders,
+    getProjects: () => configStore.getProjects(),
+    getTask: (workItemId) => {
+      try {
+        const item = planningService.getWorkItem(workItemId)
+        return { title: item.title, targetDate: item.targetDate }
+      } catch {
+        return null
+      }
+    },
+    replanDueReminders: () => planningService.replanDueReminders(),
+    notify: (type, title, body, projectId, target) =>
+      notificationService?.notify(type, title, body, projectId, target),
+    onDelivered: () => notifyHomeChanged()
+  })
   peopleService = new PeopleService(databasePath)
   // Someone is always Me, so "Assign to me" works from the first run (P8.1
   // asks for a name instead).

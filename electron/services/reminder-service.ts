@@ -1,0 +1,158 @@
+import type { NavigateRequest, NotificationType, WatchedProject } from '@shared/nexus-api'
+import { BRAND } from '@shared/brand'
+import { plural } from '@shared/plural'
+import type { PlanningReminders } from './planning-reminders'
+import { reminderText } from './inbox-sources'
+
+/** The timer never waits longer than this, and the hourly check runs this often. */
+export const REMINDER_CHECK_MS = 60 * 60 * 1000
+
+export interface ReminderServiceDependencies {
+  reminders: PlanningReminders
+  getProjects(): WatchedProject[]
+  /** The task's title and due date, or null when it is gone. */
+  getTask(workItemId: string): { title: string; targetDate: string | null } | null
+  /** Plans every open task's due reminders again (`PlanningService.replanDueReminders`). */
+  replanDueReminders(): void
+  notify(
+    type: NotificationType,
+    title: string,
+    body: string,
+    projectId: string | null,
+    target: NavigateRequest
+  ): void
+  /** Reminders were delivered: Home and the Inbox reload. */
+  onDelivered(): void
+  now?: () => number
+  /** The system time zone, to notice a change (a reminder time is wall-clock). */
+  timeZone?: () => string
+}
+
+/**
+ * Fires reminders while Nexus runs (P5.6). One timer is set for the next
+ * pending reminder and planned again whenever reminders change; an hourly
+ * check backs it up and notices a time zone change. Reminders that came due
+ * while Nexus was closed are delivered at start as one summary notification.
+ *
+ * Delivering a reminder marks it delivered, which makes it an Inbox item;
+ * the desktop notification is shown only if the settings allow it (the gate
+ * is `NotificationService.shouldNotify`: on, this source on, not quiet hours,
+ * the project enabled). Reminders fire only while Nexus is running (P8.2
+ * adds background mode).
+ */
+export class ReminderService {
+  private timer: ReturnType<typeof setTimeout> | null = null
+  private hourly: ReturnType<typeof setInterval> | null = null
+  private zone = ''
+  private readonly now: () => number
+  private readonly timeZone: () => string
+
+  constructor(private readonly deps: ReminderServiceDependencies) {
+    this.now = deps.now ?? Date.now
+    this.timeZone =
+      deps.timeZone ??
+      (() => `${Intl.DateTimeFormat().resolvedOptions().timeZone}|${new Date().getTimezoneOffset()}`)
+  }
+
+  start(): void {
+    this.zone = this.timeZone()
+    this.deliverMissed()
+    this.plan()
+    this.hourly = setInterval(() => this.check(), REMINDER_CHECK_MS)
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer)
+    if (this.hourly) clearInterval(this.hourly)
+    this.timer = null
+    this.hourly = null
+  }
+
+  private enabledIds(): string[] {
+    return this.deps
+      .getProjects()
+      .filter((project) => project.enabled)
+      .map((project) => project.id)
+  }
+
+  /** Sets the timer for the next pending reminder. Call after anything changes. */
+  plan(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    const next = this.deps.reminders.nextAt(this.enabledIds())
+    if (next === null) return
+    const delay = Math.min(Math.max(0, next - this.now()), REMINDER_CHECK_MS)
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.fire()
+      this.plan()
+    }, delay)
+  }
+
+  /** The hourly check: a time zone change re-plans due reminders, then anything due fires. */
+  check(): void {
+    const zone = this.timeZone()
+    if (zone !== this.zone) {
+      this.zone = zone
+      this.deps.replanDueReminders()
+    }
+    this.fire()
+    this.plan()
+  }
+
+  /** The system clock or zone may have moved (resume from sleep, a zone change). */
+  systemTimeChanged(): void {
+    this.check()
+  }
+
+  /** The reminder setting or time changed: due reminders are planned again. */
+  settingsChanged(): void {
+    this.deps.replanDueReminders()
+    this.plan()
+  }
+
+  /** Delivers everything due now, one notification each. */
+  fire(): number {
+    const due = this.deps.reminders.dueBy(this.now(), this.enabledIds())
+    if (due.length === 0) return 0
+    this.deps.reminders.markDelivered(
+      due.map((reminder) => reminder.id),
+      this.now()
+    )
+    for (const reminder of due) {
+      const task = this.deps.getTask(reminder.workItemId)
+      if (!task) continue
+      const project = this.deps.getProjects().find((entry) => entry.id === reminder.projectId)
+      this.deps.notify(
+        'reminder',
+        reminderText(task.targetDate, this.now(), project?.name ?? ''),
+        task.title,
+        reminder.projectId,
+        { kind: 'task', projectId: reminder.projectId, taskId: reminder.workItemId }
+      )
+    }
+    this.deps.onDelivered()
+    return due.length
+  }
+
+  /** At start: reminders missed while Nexus was closed, as one summary notification. */
+  deliverMissed(): number {
+    const due = this.deps.reminders.dueBy(this.now(), this.enabledIds())
+    if (due.length === 0) return 0
+    this.deps.reminders.markDelivered(
+      due.map((reminder) => reminder.id),
+      this.now()
+    )
+    const [first] = due
+    const task = due.length === 1 ? this.deps.getTask(first.workItemId) : null
+    this.deps.notify(
+      'reminder',
+      `${plural(due.length, 'reminder')} while ${BRAND.name} was closed`,
+      task ? task.title : 'Open the Inbox to see them.',
+      task ? first.projectId : null,
+      task ? { kind: 'task', projectId: first.projectId, taskId: first.workItemId } : { kind: 'inbox' }
+    )
+    this.deps.onDelivered()
+    return due.length
+  }
+}

@@ -299,4 +299,45 @@ describe('config migrations', () => {
       ).toThrow('Estimates count in points or hours')
     })
   })
+
+  describe('reminders (version 7)', () => {
+    it('gives every config due-date reminders at 09:00, quiet hours off and every source on', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ configVersion: 6, notifications: { enabled: false, onBuildFailure: false } })
+      )
+
+      const store = new ConfigStore(configPath)
+
+      expect(store.get().notifications).toMatchObject({
+        enabled: false,
+        onBuildFailure: false,
+        dueReminders: 'dueDate',
+        reminderTime: '09:00',
+        quietHoursEnabled: false,
+        onReminder: true,
+        onAgentQuestion: true,
+        onReviewWaiting: true,
+        onBlocker: true
+      })
+      expect(onDisk().notifications.reminderTime).toBe('09:00')
+    })
+
+    it('keeps reminder settings a config already has, and refuses a bad time', () => {
+      const raw: Record<string, unknown> = {
+        notifications: { dueReminders: 'both', reminderTime: '07:30' }
+      }
+      CONFIG_MIGRATIONS.find((migration) => migration.version === 7)!.up(raw, {
+        newInstall: false
+      })
+      expect(raw.notifications).toMatchObject({ dueReminders: 'both', reminderTime: '07:30' })
+
+      const store = new ConfigStore(configPath)
+      store.update({ notifications: { reminderTime: '25:00', dueReminders: 'often' as never } })
+      expect(store.get().notifications).toMatchObject({
+        reminderTime: '09:00',
+        dueReminders: 'dueDate'
+      })
+    })
+  })
 })

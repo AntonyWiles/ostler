@@ -22,7 +22,9 @@ export interface ProjectStateUpdate {
    * and purge); `watcher` means the file watcher's status; `config` means a
    * settings change (projectId is empty); `ai` carries `{ activeRequests }`,
    * the model requests waiting for a response (projectId is empty); `people`
-   * means the people list changed (projectId is empty: people are global).
+   * means the people list changed (projectId is empty: people are global);
+   * `home` means something Home or the Inbox shows may have changed, from
+   * any project (projectId is empty; P5.6).
    * Listeners reload only what the field names.
    */
   field:
@@ -38,6 +40,7 @@ export interface ProjectStateUpdate {
     | 'taskReview'
     | 'library'
     | 'people'
+    | 'home'
   data: unknown
 }
 
