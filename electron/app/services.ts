@@ -92,20 +92,15 @@ import { handleIpc } from '../ipc/handle-ipc'
 import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 import { t } from '@shared/i18n'
+import { sendToWindow } from '../services/send-to-window'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
 let mainWindow: BrowserWindow | null = null
 
-/**
- * Sends to the renderer, if there still is one. Services keep emitting while
- * the app quits (stopping the file watcher reports its status), after the
- * window is gone; sending to a destroyed window throws.
- */
-function sendToRenderer(channel: string, payload: unknown): void {
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return
-  mainWindow.webContents.send(channel, payload)
-}
+const sendToRenderer = (channel: string, payload: unknown): void =>
+  sendToWindow(mainWindow, channel, payload)
+
 let notificationService: NotificationService
 let pendingNotificationShell: NotificationShell | null = null
 // Tracks each project's currently-active harness sessions (id -> title) so the

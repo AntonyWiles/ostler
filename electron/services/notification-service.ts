@@ -8,6 +8,7 @@ import type {
 import { v4 as uuidv4 } from 'uuid'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { inQuietHours } from '@shared/reminder-settings'
+import { sendToWindow } from './send-to-window'
 
 /** Reminders and Inbox items are each worth seeing; the rest are rate-limited. */
 const UNLIMITED: readonly NotificationType[] = [
@@ -76,7 +77,7 @@ export class NotificationService {
         if (!this.mainWindow || this.mainWindow.isDestroyed()) return
         if (this.mainWindow.isMinimized()) this.mainWindow.restore()
         this.mainWindow.focus()
-        if (opens) this.mainWindow.webContents.send(IPC_CHANNELS.ON_NAVIGATE, opens)
+        if (opens) sendToWindow(this.mainWindow, IPC_CHANNELS.ON_NAVIGATE, opens)
       })
       notification.show()
     }
@@ -91,9 +92,7 @@ export class NotificationService {
       timestamp: Date.now()
     }
 
-    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-      this.mainWindow.webContents.send(IPC_CHANNELS.ON_NOTIFICATION, payload)
-    }
+    sendToWindow(this.mainWindow, IPC_CHANNELS.ON_NOTIFICATION, payload)
   }
 
   /** The one gate every desktop notification passes. */

@@ -249,7 +249,7 @@ describe('the notification gate', () => {
     shown.length = 0
     const service = new NotificationService(() => config({}), {
       isDestroyed: () => false,
-      webContents: { send: () => {} }
+      webContents: { isDestroyed: () => false, send: () => {} }
     } as never)
     service.notify('reminder', 'Due today · Website', 'One', 'p1')
     service.notify('reminder', 'Due today · Website', 'Two', 'p1')

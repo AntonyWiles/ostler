@@ -37,6 +37,7 @@ import {
 } from './library-ai-parts'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
+import { sendToWindow } from './send-to-window'
 import { t } from '@shared/i18n'
 
 /**
@@ -243,23 +244,19 @@ export class AIService {
           content: chunk,
           done: false
         }
-        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-          this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, streamChunk)
-        }
+        sendToWindow(this.mainWindow, IPC_CHANNELS.ON_AI_STREAM_CHUNK, streamChunk)
       }
 
       conv.messages.push(assistantMessage)
       this.database.updateConversationMessages(conversationId, conv.messages)
 
-      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-        const doneChunk: AIStreamChunk = {
-          conversationId,
-          content: '',
-          done: true,
-          ...(visionWarning ? { warning: visionWarning } : {})
-        }
-        this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, doneChunk)
+      const doneChunk: AIStreamChunk = {
+        conversationId,
+        content: '',
+        done: true,
+        ...(visionWarning ? { warning: visionWarning } : {})
       }
+      sendToWindow(this.mainWindow, IPC_CHANNELS.ON_AI_STREAM_CHUNK, doneChunk)
     } catch (error) {
       console.error('AI Error:', error)
       // The chat shows the advice; the provider's own words stay in the log
@@ -279,13 +276,11 @@ export class AIService {
           console.error('Failed to save the partial AI reply:', saveError)
         }
       }
-      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-        this.mainWindow.webContents.send(IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
-          conversationId,
-          content: `\n\n**Error:** ${errMessage}`,
-          done: true
-        })
-      }
+      sendToWindow(this.mainWindow, IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
+        conversationId,
+        content: `\n\n**Error:** ${errMessage}`,
+        done: true
+      })
       throw error
     }
   }
