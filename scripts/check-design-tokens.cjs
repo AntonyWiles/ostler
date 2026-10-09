@@ -1,6 +1,6 @@
 /*
- * Keeps raw colours and pixel type sizes out of the renderer (design-system.md,
- * "Tokens"). Colours, type sizes and the rest come only from tokens.css, so
+ * Keeps raw colours and pixel type sizes out of the renderer. Colours, type
+ * sizes and the rest come only from tokens.css, so
  * `npm run lint` fails on:
  *   - hex, rgb()/rgba() and hsl()/hsla() colours, and pixel font-size, in any
  *     .css under src/renderer other than tokens.css;

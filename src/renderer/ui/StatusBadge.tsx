@@ -13,7 +13,7 @@ import {
 import { cx } from './cx'
 import './StatusBadge.css'
 
-/** Status icons (design-system.md, "Status, priority and project colours"). */
+/** Status icons. */
 export const STATUS_ICONS: Record<PlanningWorkItemStatus, LucideIcon> = {
   backlog: CircleDashed,
   ready: Circle,

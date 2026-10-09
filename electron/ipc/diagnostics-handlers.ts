@@ -103,10 +103,12 @@ export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerD
   })
   handleIpc(IPC_CHANNELS.GET_APP_VERSION, () => app.getVersion())
   // The installer ships the notices beside the app (extraResources); a
-  // development run reads the committed copy in the repository.
+  // development run reads the copy `npm run dev` or `npm run build` wrote to out/.
   handleIpc(IPC_CHANNELS.GET_THIRD_PARTY_NOTICES, () =>
     readFile(
-      join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'THIRD_PARTY_NOTICES.md'),
+      app.isPackaged
+        ? join(process.resourcesPath, 'THIRD_PARTY_NOTICES.md')
+        : join(app.getAppPath(), 'out', 'THIRD_PARTY_NOTICES.md'),
       'utf8'
     )
   )

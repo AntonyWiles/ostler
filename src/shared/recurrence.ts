@@ -3,7 +3,7 @@ import { formatList } from './format'
 import { formatLocale, t } from './i18n'
 
 /**
- * Recurring tasks (P5.6, data-model.md). A rule says how often a task comes
+ * Recurring tasks (P5.6). A rule says how often a task comes
  * back; the dates it lands on are computed here, in main and the renderer
  * alike, on `YYYY-MM-DD` strings only, so no time zone can move a day.
  *

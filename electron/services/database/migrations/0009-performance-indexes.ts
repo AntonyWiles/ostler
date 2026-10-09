@@ -1,7 +1,7 @@
 import type { Migration } from './types'
 
 /**
- * P9.1, performance (data-model.md, "Planned changes"): two indexes that
+ * P9.1, performance: two indexes that
  * `EXPLAIN QUERY PLAN` on the scale dataset showed missing.
  *
  * - Every task list (the Board, List, Calendar and Timeline's load, reports,

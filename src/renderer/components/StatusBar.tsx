@@ -6,8 +6,7 @@ import './StatusBar.css'
 import { t } from '@shared/i18n'
 
 /**
- * The app's footer: background activity only (information-architecture.md,
- * "Navigation model"). Agents running, Nexus AI busy, and Stop all AI while
+ * The app's footer: background activity only. Agents running, Nexus AI busy, and Stop all AI while
  * AI or agents are on. The watcher, database size and AI setup live in
  * Settings.
  */

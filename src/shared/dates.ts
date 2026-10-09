@@ -1,6 +1,6 @@
 /**
- * Calendar dates (`YYYY-MM-DD`): a due date is a day, not an instant
- * (data-model.md, rule 5). The one place they are parsed and compared, in
+ * Calendar dates (`YYYY-MM-DD`): a due date is a day, not an instant. The one
+ * place they are parsed and compared, in
  * main and the renderer alike. A date string never goes through
  * `new Date(value)`, which reads it as UTC midnight and shifts the day east
  * or west of Greenwich; it is built from its parts in local time instead, or

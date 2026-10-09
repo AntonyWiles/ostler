@@ -41,7 +41,7 @@ import { cardDue } from '../card-due'
 import type { ListColumnId } from './list-settings'
 import { t } from '@shared/i18n'
 
-/** The most an estimate may be (data-model.md). */
+/** The most an estimate may be. */
 const MAX_ESTIMATE = 1000
 
 /** The cell being edited: its task and column. */

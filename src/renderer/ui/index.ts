@@ -1,5 +1,5 @@
 /*
- * The component library (design-system.md, "Components"). Import from here:
+ * The component library. Import from here:
  * `import { Button, useConfirm } from '../ui'`.
  */
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button'

@@ -1,9 +1,8 @@
 /*
  * Design tokens: the only place a raw colour or pixel size may appear.
  *
- * The values come from docs/plans/product-roadmap-reference/design-system.md,
- * and tests/unit/design-tokens.test.ts checks every text/background pair it
- * lists against WCAG AA. Change a value there and here together.
+ * tests/unit/design-tokens.test.ts checks every text/background pair against
+ * WCAG AA.
  *
  * <html> carries data-theme="light|dark" and data-density="comfortable|compact"
  * (src/renderer/ui/theme/). Light is also the fallback before either is set.

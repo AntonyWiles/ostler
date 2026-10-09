@@ -14,8 +14,8 @@ const FULL_DATE: Intl.DateTimeFormatOptions = {
 export type DueTone = 'overdue' | 'soon' | 'plain'
 
 /**
- * A due date as a card shows it, in one short token (design-system.md,
- * "Numbers"): "Today", "Tomorrow", a weekday within the week, the date
+ * A due date as a card shows it, in one short token: "Today", "Tomorrow", a
+ * weekday within the week, the date
  * beyond it. Finished work is never overdue or soon. `title` carries the
  * full date and how far off it is.
  */

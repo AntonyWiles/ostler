@@ -98,7 +98,7 @@ interface Swimlane {
 }
 
 /**
- * The Kanban board (design-system.md, "Task card" and "Page anatomy"): one
+ * The Kanban board: one
  * toolbar row, replaced by the bulk bar while tasks are selected, then the
  * columns or the swimlanes. `toolbarEnd` holds the view's own action at the
  * end of the toolbar (Suggest tasks, when AI is set up).

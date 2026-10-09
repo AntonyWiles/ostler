@@ -65,9 +65,13 @@ describe('package.json build', () => {
   it('ships the licence and the third-party notices beside the app (P10.2)', () => {
     const shipped = build.extraResources.map((entry: { from: string; to: string }) => entry.to)
     expect(shipped).toEqual(expect.arrayContaining(['THIRD_PARTY_NOTICES.md', 'LICENSE']))
-    for (const file of ['THIRD_PARTY_NOTICES.md', 'LICENSE']) {
-      expect(existsSync(join(root, file))).toBe(true)
-    }
+    expect(existsSync(join(root, 'LICENSE'))).toBe(true)
+    // The notices are generated into out/ by `npm run build`, which packaging runs first.
+    const notices = build.extraResources.find(
+      (entry: { from: string; to: string }) => entry.to === 'THIRD_PARTY_NOTICES.md'
+    )
+    expect(notices.from).toBe('out/THIRD_PARTY_NOTICES.md')
+    expect(packageJson.scripts.build).toContain('generate-third-party-notices.cjs')
   })
 
   it('adds the uninstaller’s data checkbox and the optional desktop shortcut', () => {

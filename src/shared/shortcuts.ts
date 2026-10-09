@@ -1,5 +1,5 @@
 /**
- * The shortcut table (information-architecture.md, "Keyboard shortcuts") as
+ * The shortcut table as
  * plain data, with no imports, so `scripts/generate-shortcuts-doc.cjs` can
  * read it to write the user guide's shortcuts page. The renderer's handlers,
  * the `?` overlay and tooltips read it through

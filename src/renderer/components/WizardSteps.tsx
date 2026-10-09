@@ -4,7 +4,7 @@ import './WizardSteps.css'
 import { t } from '@shared/i18n'
 
 /**
- * The step indicator of a stepped Dialog (design-system.md, "Dialogs"): one
+ * The step indicator of a stepped Dialog: one
  * numbered step per stage, the current one marked `aria-current="step"`, done
  * ones ticked. The plan wizard, the new-project wizard and project removal
  * share it.

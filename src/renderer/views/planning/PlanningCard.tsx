@@ -68,7 +68,7 @@ const MAX_LABELS = 3
 const INTERACTIVE = 'button, a, input, select, textarea, label, [role="menuitem"]'
 
 /**
- * A task on the Board (design-system.md, "Task card"): a two-line title, one
+ * A task on the Board: a two-line title, one
  * meta row, up to three labels and, while agents are on, an agent pill. Its
  * actions (Open, More) and the selection box appear on hover or focus, so a
  * card at rest shows at most one button: the contextual one when a human

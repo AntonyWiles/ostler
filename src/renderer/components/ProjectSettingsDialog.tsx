@@ -46,8 +46,7 @@ interface ProjectSettingsDialogProps {
 }
 
 /**
- * One project's settings (information-architecture.md, "Per-project
- * settings"): name and colour, the folder, the board's tidy-up, and, while
+ * One project's settings: name and colour, the folder, the board's tidy-up, and, while
  * agents are on, how agents run here. Changes save as they are made.
  */
 export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSettingsDialogProps) {

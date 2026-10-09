@@ -203,7 +203,7 @@ export interface NexusNotification {
 
 export const DEFAULT_CONFIG: NexusConfig = {
   // Stamped by the config migrations on load; never edit defaults here alone
-  // when existing users must keep their behaviour (see data-model.md).
+  // when existing users must keep their behaviour.
   configVersion: 0,
   projects: [],
   ai: {

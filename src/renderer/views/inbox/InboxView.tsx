@@ -77,10 +77,11 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
 }
 
 /**
- * The Inbox (P5.6, information-architecture.md "Home and Inbox"): what
+ * The Inbox (P5.6): what
  * happened that wants attention, newest first, across every project.
  * Reminders that fired, agent questions, reviews waiting and blockers
- * reported, imports (P6.1) and a downloaded update (P10.1). Items can be opened, marked read or unread,
+ * reported, imports (P6.1) and a downloaded update (P10.1). Items can be opened,
+ * marked read or unread,
  * archived (with undo); reminders can be snoozed and imports undone.
  */
 export function InboxView() {

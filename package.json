@@ -11,7 +11,7 @@
     "dev:scratch": "node scripts/dev-scratch.cjs",
     "scratch:project": "node scripts/scratch-project.cjs",
     "seed:scale": "node scripts/seed-scale.cjs",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node scripts/generate-third-party-notices.cjs",
     "build:analyze": "node scripts/build-analyze.cjs",
     "rebuild:native": "electron-rebuild --force --only better-sqlite3",
     "rebuild:test": "node scripts/rebuild-test.cjs && npm rebuild better-sqlite3",
@@ -130,7 +130,7 @@
         ]
       },
       {
-        "from": "THIRD_PARTY_NOTICES.md",
+        "from": "out/THIRD_PARTY_NOTICES.md",
         "to": "THIRD_PARTY_NOTICES.md"
       },
       {

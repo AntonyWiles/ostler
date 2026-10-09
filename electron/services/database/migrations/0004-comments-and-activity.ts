@@ -1,7 +1,7 @@
 import type { Migration } from './types'
 
 /**
- * P5.2, comments and activity (data-model.md, "Planned changes"): comments on
+ * P5.2, comments and activity: comments on
  * a task, one row per changed field, and who changed a task's status.
  */
 export const commentsAndActivity: Migration = {

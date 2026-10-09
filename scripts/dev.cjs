@@ -85,6 +85,15 @@ async function main() {
     return
   }
 
+  // Settings › About › Open source licences reads out/THIRD_PARTY_NOTICES.md.
+  const notices = runNpm(['run', 'notices'])
+  const noticesResult = await waitForExit(notices)
+  if (noticesResult.code !== 0) {
+    header(
+      `third-party notices failed (exit ${noticesResult.code ?? noticesResult.signal ?? 'unknown'})`
+    )
+  }
+
   const devServer = runNpm(['exec', 'electron-vite', '--', 'dev'])
   const forwardSignal = (signal) => {
     if (!devServer.killed) devServer.kill(signal)

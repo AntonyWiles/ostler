@@ -71,7 +71,7 @@ export function App() {
                           <FirstRunGate>
                             <Routes>
                               <Route path="/" element={<AppShell />}>
-                                {/* Paths from information-architecture.md, "Routes". */}
+                                {/* Paths from navigation/paths.ts. */}
                                 <Route path="home" element={<HomeView />} />
                                 <Route
                                   path="inbox"

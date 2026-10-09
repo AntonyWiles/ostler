@@ -1,5 +1,5 @@
 import { t } from '../i18n' /**
- * Milestone and project health (design-system.md, "Milestone health"): one
+ * Milestone and project health: one
  * deterministic rule for every surface that shows it, so the Overview, the
  * Milestones view and Home never disagree. On track is success, at risk is
  * warning, blocked is danger. "On track" is never orange.

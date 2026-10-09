@@ -1,5 +1,5 @@
 /**
- * Sorting for `DataTable` (design-system.md, "Components"): what a header
+ * Sorting for `DataTable`: what a header
  * click does to the sort keys, and rows in that order. Pure, so the table and
  * its callers share one rule and tests can check it without a DOM.
  */

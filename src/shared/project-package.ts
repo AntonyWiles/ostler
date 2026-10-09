@@ -12,7 +12,7 @@ import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
 
 /**
- * The project package (data-model.md, "Project package format"): one
+ * The project package: one
  * versioned JSON format for templates, the sample project, and P6.1's export
  * and import, so there is one serializer (`ProjectPackageService`) and one
  * parser (here). References (`ref`, `*Ref`) are local to the file and become

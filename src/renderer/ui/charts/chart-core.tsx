@@ -17,7 +17,7 @@ import { joinSentences, t } from '@shared/i18n'
 export interface ChartSeries {
   id: string
   label: string
-  /** 1 to 6: the chart token `--chart-<n>` (design-system.md, "Chart colours"). */
+  /** 1 to 6: the chart token `--chart-<n>`. */
   color: number
   values: ReadonlyArray<number | null>
 }

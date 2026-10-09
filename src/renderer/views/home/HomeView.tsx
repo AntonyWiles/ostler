@@ -33,7 +33,7 @@ import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
 
 /**
- * Home, the start page (information-architecture.md, "Home and Inbox"): a
+ * Home, the start page: a
  * greeting with Me's name and the date, quick add, Today (overdue, due
  * today and in progress), Upcoming (the next seven days, by day), what needs
  * you and the projects, across every project. Main answers each list in one

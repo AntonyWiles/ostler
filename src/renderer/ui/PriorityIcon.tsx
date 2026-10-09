@@ -5,7 +5,7 @@ import { cx } from './cx'
 import './PriorityIcon.css'
 import { t } from '@shared/i18n'
 
-/** Priority icons (design-system.md, "Status, priority and project colours"). */
+/** Priority icons. */
 export const PRIORITY_ICONS: Record<PlanningPriority, LucideIcon> = {
   low: ArrowDown,
   medium: Minus,

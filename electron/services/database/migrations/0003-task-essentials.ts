@@ -1,7 +1,7 @@
 import type { Migration } from './types'
 
 /**
- * P5.1, task essentials (data-model.md, "Planned changes"): people, a task's
+ * P5.1, task essentials: people, a task's
  * assignee, start date and estimate, the checklist's ticks and label colours.
  */
 export const taskEssentials: Migration = {

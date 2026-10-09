@@ -40,7 +40,7 @@ const SECTION_CONTENT: Record<SettingsSectionId, () => ReactNode> = {
 /** How long "Saved" stays in the header after a change. */
 const SAVED_MS = 2000
 
-/** Settings at `/settings/:section`, one section at a time (information-architecture.md). */
+/** Settings at `/settings/:section`, one section at a time. */
 export function SettingsView() {
   const { section } = useParams<{ section?: string }>()
   const navigate = useNavigate()

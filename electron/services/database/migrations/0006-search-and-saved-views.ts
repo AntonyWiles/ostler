@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type { Migration } from './types'
 
 /**
- * P5.7, search and saved views (data-model.md, "Planned changes"):
+ * P5.7, search and saved views:
  *
  * - `search_index`, an FTS5 table of tasks, goals, milestones, decisions and
  *   comments, kept by `SearchService` at each entity's write point. Like

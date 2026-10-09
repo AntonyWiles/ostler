@@ -6,8 +6,7 @@ import {
 } from './registry'
 
 /**
- * Typed builders for the app's internal paths (information-architecture.md,
- * "Routes"), and their parser. Every link and `navigate`
+ * Typed builders for the app's internal paths, and their parser. Every link and `navigate`
  * builds its path here, so a route changes in one place.
  */
 

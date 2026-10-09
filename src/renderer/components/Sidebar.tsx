@@ -52,7 +52,7 @@ interface SidebarProps {
 }
 
 /**
- * The app's sidebar (information-architecture.md, "Navigation model"): Home
+ * The app's sidebar: Home
  * and Inbox, the Projects list, then Agents and Settings, all from the view
  * registry. Projects reorder by dragging or Alt+↑/↓, saved as the order of
  * `config.projects`; right-click (or Shift+F10) opens their actions.

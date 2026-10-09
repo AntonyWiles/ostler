@@ -10,8 +10,7 @@ import { Trans } from '../../../i18n/Trans'
 
 /**
  * Settings › Advanced: file activity (the watcher), Git polling, ports and
- * developer notes. Technical words are allowed here and nowhere else
- * (information-architecture.md, "Glossary").
+ * developer notes. Technical words are allowed here and nowhere else.
  */
 export function AdvancedSection() {
   const { config, saveConfig } = useSettings()

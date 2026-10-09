@@ -1,7 +1,7 @@
 import type { Migration } from './types'
 
 /**
- * P6.1, import and export (data-model.md, "Planned changes"):
+ * P6.1, import and export:
  *
  * - `import_batches`: one row per import (CSV, Trello or a project
  *   package), so an import can be undone in one step. `undone_at` is set

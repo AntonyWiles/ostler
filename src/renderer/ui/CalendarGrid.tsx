@@ -85,7 +85,7 @@ function weekdayName(date: string, width: 'short' | 'long'): string {
 }
 
 /**
- * A month or week of days with items on them (design-system.md, "Components").
+ * A month or week of days with items on them.
  * It knows days and items, not tasks. An ARIA grid: the arrow keys move the
  * focused day, Page Up and Page Down change the period, Home and End go to
  * the week's first and last day, Enter activates the day, and Tab goes into

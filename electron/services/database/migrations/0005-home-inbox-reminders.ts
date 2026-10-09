@@ -1,8 +1,8 @@
 import type { Migration } from './types'
 
 /**
- * P5.6, Home, Inbox, reminders and recurring tasks (data-model.md, "Planned
- * changes"): a task's repeat rule, its reminders, and the read and archived
+ * P5.6, Home, Inbox, reminders and recurring tasks: a task's repeat rule, its
+ * reminders, and the read and archived
  * state of Inbox items. The Inbox items themselves are derived.
  */
 export const homeInboxReminders: Migration = {

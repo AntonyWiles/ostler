@@ -2,7 +2,7 @@
 //
 // The Library holds a project's briefs, guides, references, documents, links
 // and notes. Nexus's own AI reads it; coding agents do not, except for items
-// explicitly attached to their work item. See docs/plans/project-library.md.
+// explicitly attached to their work item.
 
 export type LibraryItemKind = 'brief' | 'guide' | 'note' | 'document' | 'image' | 'link'
 

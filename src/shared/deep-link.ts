@@ -6,13 +6,13 @@ import type { NavigateRequest } from './nexus-api'
  * Notifications, the jump list and links from other apps all use them.
  *
  * A link is untrusted input from any process on the machine, so the parser
- * accepts exactly these four shapes and nothing else: ids must be ids (UUIDs,
- * data-model.md), a view must be one the registry knows, and there is no
+ * accepts exactly these four shapes and nothing else: ids must be ids (UUIDs), a
+ * view must be one the registry knows, and there is no
  * query, fragment, path or extra segment. A link only ever navigates or opens
  * Quick add; it never changes anything.
  */
 
-/** Data-model ids are UUID `TEXT` (data-model.md, "Ids"). */
+/** Data-model ids are UUID `TEXT`. */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Longer than any link Nexus makes; anything longer is not one of ours. */

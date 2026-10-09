@@ -5,10 +5,9 @@ import { TITLE_BAR_OVERLAY, WINDOW_BACKGROUND } from '../../src/shared/nexus-api
 import { contrastRatio } from '../../src/renderer/ui/theme/accent'
 
 /**
- * Proves the colour tokens meet WCAG AA in both themes (design-system.md,
- * "Colour tokens"): 4.5:1 for text, 3:1 for icons, focus rings and fills that
- * carry meaning. If a pair fails, change the value in tokens.css and in
- * design-system.md together.
+ * Proves the colour tokens meet WCAG AA in both themes: 4.5:1 for text, 3:1 for
+ * icons, focus rings and fills that
+ * carry meaning. If a pair fails, change the value in tokens.css.
  */
 
 const css = fs.readFileSync(path.join(__dirname, '../../src/renderer/styles/tokens.css'), 'utf-8')

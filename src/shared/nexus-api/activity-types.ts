@@ -46,7 +46,7 @@ export type PlanningChangeField =
   | 'repeat'
   | 'repeated'
 
-/** Who wrote a comment (data-model.md). Nothing writes `agent` yet: agents cannot comment (P5.2). */
+/** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation'
 
 export interface PlanningComment {

@@ -731,7 +731,7 @@ const HELP_ROUTES: HelpRoute[] = [
     description:
       'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created). ?format=package returns the project as a project package (kind export: tasks, milestones, goals, labels, people, decisions, Library text items and, unless ?comments=false, comments); Library files travel only in the app’s Export project… folder.',
     response:
-      'format=csv: text/csv. format=package: { ok: true, value: ProjectPackage } (data-model.md, "Project package format")'
+      'format=csv: text/csv. format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts)'
   },
   {
     method: 'GET',

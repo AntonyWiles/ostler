@@ -1,19 +1,19 @@
 /*
- * Writes THIRD_PARTY_NOTICES.md from the production dependency tree
+ * Writes out/THIRD_PARTY_NOTICES.md from the production dependency tree
  * (`npm ls --omit=dev --all --json --long`): name, version, licence and licence
  * text for every package the installer ships, the vendored opencode-ai included.
  *
  * It refuses (exit 1) when a production dependency is GPL or AGPL licensed, has
- * no licence, or has one this policy does not know (D24). `npm run notices`
- * writes the file; `npm run lint` runs this with --check, which also fails when
- * the committed file is out of date, so a new dependency cannot slip in.
+ * no licence, or has one this policy does not know (D24). `npm run build` and
+ * `npm run dev` write the file, which is never committed; `npm run lint` runs
+ * this with --check, which applies the policy without writing anything.
  */
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync, execSync } = require('node:child_process')
 
 const projectRoot = path.resolve(__dirname, '..')
-const OUTPUT = path.join(projectRoot, 'THIRD_PARTY_NOTICES.md')
+const OUTPUT = path.join(projectRoot, 'out', 'THIRD_PARTY_NOTICES.md')
 
 /** Licences a production dependency may carry. Anything else is refused. */
 const ALLOWED = new Set([
@@ -161,21 +161,10 @@ function main() {
     process.exitCode = 1
     return
   }
-  const content = renderNotices(entries)
-  if (check) {
-    const current = fs.existsSync(OUTPUT)
-      ? fs.readFileSync(OUTPUT, 'utf8').replace(/\r\n/g, '\n')
-      : ''
-    if (current !== content) {
-      process.stderr.write(
-        'THIRD_PARTY_NOTICES.md is out of date with the production dependencies; run `npm run notices`.\n'
-      )
-      process.exitCode = 1
-    }
-    return
-  }
-  fs.writeFileSync(OUTPUT, content)
-  process.stdout.write(`Wrote THIRD_PARTY_NOTICES.md (${entries.length} packages)\n`)
+  if (check) return
+  fs.mkdirSync(path.dirname(OUTPUT), { recursive: true })
+  fs.writeFileSync(OUTPUT, renderNotices(entries))
+  process.stdout.write(`Wrote out/THIRD_PARTY_NOTICES.md (${entries.length} packages)\n`)
 }
 
 if (require.main === module) main()

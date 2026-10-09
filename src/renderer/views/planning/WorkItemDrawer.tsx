@@ -52,7 +52,7 @@ const stampDate = (at: number) =>
   formatDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' })
 
 /**
- * The task drawer (design-system.md, "Drawers"): the task as a document you
+ * The task drawer: the task as a document you
  * can edit. The header holds its status and title, the fields grid the short
  * facts, the body the description, checklist, subtasks, dependencies and
  * Library links, and, while agents are on, the agent run and verification.

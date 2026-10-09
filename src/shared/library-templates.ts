@@ -1,8 +1,7 @@
 import { t } from './i18n'
 
 /**
- * Starting text for new Library briefs and guides. Section lists come from
- * docs/plans/project-library.md.
+ * Starting text for new Library briefs and guides.
  */
 
 function template(sections: string[]): string {

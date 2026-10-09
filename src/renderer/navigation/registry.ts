@@ -23,8 +23,7 @@ import { keywordList, t } from '@shared/i18n'
 import type { ProjectViewProps } from './view-props'
 
 /**
- * The single list of views (roadmap rule 8, information-architecture.md "One
- * registry"). The sidebar, the project tabs and More menu, the command
+ * The single list of views (one registry). The sidebar, the project tabs and More menu, the command
  * palette, the Ctrl+1–9 shortcuts, the paths and the "last view" memory all
  * read it. Nothing else may hold a list of views or settings sections.
  */
@@ -381,7 +380,7 @@ export const PROJECT_VIEWS = [
 ] as const satisfies readonly ViewDefinition<ProjectViewProps>[]
 
 /**
- * Settings sections (information-architecture.md, "Settings"). SettingsView
+ * Settings sections. SettingsView
  * renders each section's content; this list decides which exist and in what
  * order.
  */

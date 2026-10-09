@@ -5,7 +5,6 @@ import './icons.css'
 /**
  * The one import point for icons (D9: lucide-react only). Add an icon here
  * before using it, so the set the app uses stays visible in one place.
- * Meanings follow design-system.md ("Icons").
  */
 export {
   Menu as AppMenu,
