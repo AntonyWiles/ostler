@@ -73,6 +73,8 @@ const GATED: Partial<Record<ChannelKey, unknown[]>> = {
 const NOT_GATED: Partial<Record<ChannelKey, string>> = {
   TEST_AI_CONNECTION: 'tests the settings with "hello"; reads no project',
   LIST_AI_MODELS: 'lists models; reads no project',
+  GET_AI_MODEL_EFFORT_SUPPORT:
+    'asks the provider which effort levels a model takes; reads no project',
   FIND_LOCAL_AI: 'asks a local address which models it has; reads no project',
   GET_AI_PRIVACY: 'describes what is sent; no model call',
   OPEN_AI_PROVIDER_PAGE: "opens a provider's web page",

@@ -10,6 +10,7 @@ import {
   DEFAULT_CONFIG,
   DEFAULT_BACKUP_SETTINGS,
   AI_VISION_SETTINGS,
+  isAIEffortLevel,
   normalizeBackupSettings,
   normalizeHarnessCommitRules,
   normalizeDesktopSettings,
@@ -394,6 +395,7 @@ export class ConfigStore {
       // Configs saved before the vision setting, or holding an unknown value,
       // fall back to 'auto'.
       if (!AI_VISION_SETTINGS.includes(merged.ai.vision)) merged.ai.vision = 'auto'
+      if (merged.ai.effort !== '' && !isAIEffortLevel(merged.ai.effort)) merged.ai.effort = ''
       merged.backups = normalizeBackupSettings(merged.backups)
       merged.desktop = normalizeDesktopSettings(merged.desktop)
       merged.updates = normalizeUpdateSettings(merged.updates)
@@ -568,6 +570,8 @@ export class ConfigStore {
   public update(updates: NexusConfigUpdate): NexusConfig {
     const nextConfig = deepMerge<NexusConfig>(this.config, updates)
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
+    if (nextConfig.ai.effort !== '' && !isAIEffortLevel(nextConfig.ai.effort))
+      nextConfig.ai.effort = ''
     nextConfig.backups = normalizeBackupSettings(nextConfig.backups)
     nextConfig.desktop = normalizeDesktopSettings(nextConfig.desktop)
     nextConfig.updates = normalizeUpdateSettings(nextConfig.updates)

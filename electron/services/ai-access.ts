@@ -4,6 +4,8 @@ import { aiProjectRefused, projectAiAccess } from '@shared/ai-profile'
 import type {
   AIConnectionDraft,
   AIConnectionTest,
+  AIEffortLevel,
+  AIModelEffortSupport,
   AIModelInfo,
   AIProvider,
   NexusConfig,
@@ -11,6 +13,7 @@ import type {
 } from '@shared/nexus-api'
 import {
   createProvider,
+  getModelEffortSupport,
   listProviderModels,
   type AIChatMessage,
   type AIProviderInterface
@@ -68,36 +71,41 @@ export function requireAi(
 ): AiConnection {
   if (projectId !== null) assertProjectAiAccess(config, projectId)
   const apiKey = getRuntimeApiKey(config)
-  const { provider, baseUrl, model } = config.ai
+  const { provider, baseUrl, model, effort } = config.ai
   if (!isAiConfigured({ provider, baseUrl, model, hasApiKey: apiKey.length > 0 })) {
     throw new Error(aiNotSetUp())
   }
   return {
     provider: friendlyProvider(
       createProvider(provider, baseUrl || '', apiKey, model, options.sessionId),
-      { provider, baseUrl }
+      { provider, baseUrl },
+      effort || undefined
     ),
     providerId: provider,
     model
   }
 }
 
-/** A provider whose failures read as advice. */
+/**
+ * A provider whose failures read as advice. `effort` is Settings › AI
+ * "Effort", added here so every request the gate hands out carries it.
+ */
 function friendlyProvider(
   inner: AIProviderInterface,
-  context: AiErrorContext
+  context: AiErrorContext,
+  effort?: AIEffortLevel
 ): AIProviderInterface {
   return {
     async *chat(messages: AIChatMessage[], options) {
       try {
-        yield* inner.chat(messages, options)
+        yield* inner.chat(messages, effort ? { ...options, effort } : options)
       } catch (error) {
         throw toFriendlyAiError(error, context)
       }
     },
-    async testConnection(model: string) {
+    async testConnection(model: string, testEffort?: AIEffortLevel) {
       try {
-        return await inner.testConnection(model)
+        return await inner.testConnection(model, testEffort)
       } catch (error) {
         throw toFriendlyAiError(error, context)
       }
@@ -178,6 +186,25 @@ export async function listAiModels(
   }
 }
 
+/** Which effort levels the chosen model takes, as its provider reports them. */
+export async function aiModelEffortSupport(
+  config: NexusConfig,
+  draft?: AIConnectionDraft
+): Promise<AIModelEffortSupport> {
+  const connection = settingsConnection(config, draft)
+  if (!connection.model) throw new Error(t('errors:aiAccess.chooseModelFirst'))
+  try {
+    return await getModelEffortSupport(
+      connection.provider,
+      connection.baseUrl,
+      connection.apiKey,
+      connection.model
+    )
+  } catch (error) {
+    throw toFriendlyAiError(error, connection)
+  }
+}
+
 /** One tiny request, to prove the settings work. */
 export async function testAiConnection(
   config: NexusConfig,
@@ -189,5 +216,9 @@ export async function testAiConnection(
     createProvider(connection.provider, connection.baseUrl, connection.apiKey, connection.model),
     connection
   )
-  return provider.testConnection(connection.model)
+  // The saved settings are tested as chat uses them, effort included.
+  return provider.testConnection(
+    connection.model,
+    draft ? undefined : config.ai.effort || undefined
+  )
 }

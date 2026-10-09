@@ -8,6 +8,7 @@ import type {
   AIStreamChunk,
   AIConnectionDraft,
   AIConnectionTest,
+  AIModelEffortSupport,
   AIModelInfo
 } from '@shared/nexus-api'
 import type { AiProfile } from '@shared/ai-profile'
@@ -21,7 +22,13 @@ import {
 } from '@shared/nexus-api'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { chatWithImageFallback, type AIChatMessage } from './ai-provider'
-import { aiReadableProjects, listAiModels, requireAi, testAiConnection } from './ai-access'
+import {
+  aiModelEffortSupport,
+  aiReadableProjects,
+  listAiModels,
+  requireAi,
+  testAiConnection
+} from './ai-access'
 import {
   contentWithImages,
   libraryContextHasContent,
@@ -290,6 +297,10 @@ export class AIService {
 
   async listModels(draft?: AIConnectionDraft): Promise<AIModelInfo[]> {
     return listAiModels(this.getConfig(), draft)
+  }
+
+  async modelEffortSupport(draft?: AIConnectionDraft): Promise<AIModelEffortSupport> {
+    return aiModelEffortSupport(this.getConfig(), draft)
   }
 
   async createConversation(

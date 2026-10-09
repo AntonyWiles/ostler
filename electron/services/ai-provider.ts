@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-import { imagesAsDescriptionsWarning, type AIProvider } from '@shared/nexus-api'
+import {
+  AI_EFFORT_LEVELS,
+  imagesAsDescriptionsWarning,
+  type AIEffortLevel,
+  type AIModelEffortSupport,
+  type AIProvider
+} from '@shared/nexus-api'
 import { logAiCall } from './ai-call-logger'
 import { t } from '@shared/i18n'
 
@@ -13,6 +19,15 @@ import { t } from '@shared/i18n'
 export type AIContentPart =
   | { type: 'text'; text: string }
   | { type: 'image'; mimeType: string; base64: string; description?: string }
+
+/** What every chat request carries. `effort` is left out unless one is set. */
+export interface AIRequestOptions {
+  model: string
+  maxTokens: number
+  temperature: number
+  stream: boolean
+  effort?: AIEffortLevel
+}
 
 export interface AIChatMessage {
   role: string
@@ -112,7 +127,7 @@ const IMAGE_REJECTION =
 export async function* chatWithImageFallback(
   provider: AIProviderInterface,
   messages: AIChatMessage[],
-  options: { model: string; maxTokens: number; temperature: number; stream: boolean },
+  options: AIRequestOptions,
   { vision, onWarning }: { vision: boolean; onWarning?: (warning: string) => void }
 ): AsyncGenerator<string, void, unknown> {
   if (!hasImageParts(messages)) {
@@ -142,11 +157,12 @@ export async function* chatWithImageFallback(
 }
 
 export interface AIProviderInterface {
-  chat(
-    messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean }
-  ): AsyncGenerator<string, void, unknown>
-  testConnection(model: string): Promise<{ model: string; responseMs: number }>
+  chat(messages: AIChatMessage[], options: AIRequestOptions): AsyncGenerator<string, void, unknown>
+  /** A one-word request; with `effort`, the same request at that level. */
+  testConnection(
+    model: string,
+    effort?: AIEffortLevel
+  ): Promise<{ model: string; responseMs: number }>
 }
 
 /**
@@ -551,7 +567,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
 
   async *chat(
     messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean }
+    options: AIRequestOptions
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
     const requestBody = {
@@ -559,6 +575,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
       model: requestModel,
       max_tokens: options.maxTokens,
       temperature: options.temperature,
+      ...chatCompletionsEffort(this.baseUrl, options.effort),
       stream: options.stream
     }
     const started = Date.now()
@@ -670,7 +687,10 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
     }
   }
 
-  async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
+  async testConnection(
+    model: string,
+    effort?: AIEffortLevel
+  ): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
     const requestBody = {
@@ -678,6 +698,7 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
       model: requestModel,
       max_tokens: 10,
       temperature: 0,
+      ...chatCompletionsEffort(this.baseUrl, effort),
       stream: false
     }
     try {
@@ -751,7 +772,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
 
   async *chat(
     messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean }
+    options: AIRequestOptions
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
     const requestBody = {
@@ -759,13 +780,14 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       input: this.inputFromMessages(messages),
       max_output_tokens: options.maxTokens,
       temperature: options.temperature,
+      ...(options.effort ? { reasoning: { effort: options.effort } } : {}),
       stream: options.stream
     }
     const started = Date.now()
     let accumulated = ''
     const watchdog = startStreamWatchdog()
     try {
-      for await (const chunk of this.chatInner(messages, options, requestModel, watchdog)) {
+      for await (const chunk of this.chatInner(requestBody, requestModel, watchdog)) {
         accumulated += chunk
         yield chunk
       }
@@ -799,8 +821,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
   }
 
   private async *chatInner(
-    messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean },
+    requestBody: Record<string, unknown>,
     requestModel: string,
     watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
@@ -811,13 +832,7 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
         ...bearerHeader(this.apiKey),
         ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
-      body: JSON.stringify({
-        model: requestModel,
-        input: this.inputFromMessages(messages),
-        max_output_tokens: options.maxTokens,
-        temperature: options.temperature,
-        stream: options.stream
-      }),
+      body: JSON.stringify(requestBody),
       signal: watchdog.signal
     })
     watchdog.keepAlive()
@@ -893,11 +908,15 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
     }
   }
 
-  async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
+  async testConnection(
+    model: string,
+    effort?: AIEffortLevel
+  ): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
     const requestBody = {
       model: requestModel,
+      ...(effort ? { reasoning: { effort } } : {}),
       input: [
         {
           role: 'user',
@@ -977,7 +996,7 @@ export function anthropicAcceptsTemperature(model: string): boolean {
 /** The Anthropic Messages request body, with `temperature` only where the model takes it. */
 export function anthropicMessagesBody(
   messages: AIChatMessage[],
-  options: { model: string; maxTokens: number; temperature: number; stream: boolean }
+  options: AIRequestOptions
 ): Record<string, unknown> {
   const system = messageText(messages.find((m) => m.role === 'system')?.content ?? '')
   return {
@@ -986,6 +1005,7 @@ export function anthropicMessagesBody(
     model: options.model,
     max_tokens: options.maxTokens,
     ...(anthropicAcceptsTemperature(options.model) ? { temperature: options.temperature } : {}),
+    ...(options.effort ? { output_config: { effort: options.effort } } : {}),
     stream: options.stream
   }
 }
@@ -1000,7 +1020,7 @@ export class AnthropicProvider implements AIProviderInterface {
 
   async *chat(
     messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean }
+    options: AIRequestOptions
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
     const requestBody = anthropicMessagesBody(messages, { ...options, model: requestModel })
@@ -1091,14 +1111,18 @@ export class AnthropicProvider implements AIProviderInterface {
     }
   }
 
-  async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
+  async testConnection(
+    model: string,
+    effort?: AIEffortLevel
+  ): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
     const requestBody = anthropicMessagesBody([{ role: 'user', content: 'hello' }], {
       model: requestModel,
       maxTokens: 10,
       temperature: 0,
-      stream: false
+      stream: false,
+      effort
     })
     try {
       const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
@@ -1149,7 +1173,7 @@ export class GoogleProvider implements AIProviderInterface {
 
   async *chat(
     messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean }
+    options: AIRequestOptions
   ): AsyncGenerator<string, void, unknown> {
     const contents = messages.map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
@@ -1159,7 +1183,8 @@ export class GoogleProvider implements AIProviderInterface {
       contents,
       generationConfig: {
         maxOutputTokens: options.maxTokens,
-        temperature: options.temperature
+        temperature: options.temperature,
+        ...googleThinkingConfig(options.effort)
       }
     }
     const started = Date.now()
@@ -1257,10 +1282,14 @@ export class GoogleProvider implements AIProviderInterface {
     if (buffer.startsWith('data: ')) yield* emit(buffer.slice(6).trim())
   }
 
-  async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
+  async testConnection(
+    model: string,
+    effort?: AIEffortLevel
+  ): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestBody = {
-      contents: [{ role: 'user', parts: [{ text: 'hello' }] }]
+      contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+      ...(effort ? { generationConfig: googleThinkingConfig(effort) } : {})
     }
     try {
       const res = await aiFetch(
@@ -1297,6 +1326,116 @@ export class GoogleProvider implements AIProviderInterface {
       throw error
     }
   }
+}
+
+function isOpenRouterBaseUrl(baseUrl: string): boolean {
+  return normalizeProviderBaseUrl(baseUrl).toLowerCase() === 'https://openrouter.ai/api/v1'
+}
+
+/**
+ * The effort field of a chat/completions request: OpenRouter's own
+ * `reasoning.effort`, and OpenAI's `reasoning_effort` everywhere else.
+ */
+function chatCompletionsEffort(baseUrl: string, effort?: AIEffortLevel): Record<string, unknown> {
+  if (!effort) return {}
+  return isOpenRouterBaseUrl(baseUrl) ? { reasoning: { effort } } : { reasoning_effort: effort }
+}
+
+/** Gemini's `generationConfig.thinkingConfig.thinkingLevel`. */
+function googleThinkingConfig(effort?: AIEffortLevel): Record<string, unknown> {
+  return effort ? { thinkingConfig: { thinkingLevel: effort } } : {}
+}
+
+/**
+ * Which effort levels a model takes, from the provider and nowhere else.
+ *
+ * Anthropic (`capabilities.effort`) and OpenRouter (`reasoning.supported_efforts`)
+ * list them per model, so those listings are used as they are. Google's model
+ * record says only whether a model thinks at all, and OpenAI's says nothing,
+ * so for those (and any other server) each level is sent in a one-word
+ * request: a level stays only when the provider accepts it. The same request
+ * without an effort is sent first, so a level is never counted out for a
+ * failure that has nothing to do with it; if that one fails, so does this.
+ */
+export async function getModelEffortSupport(
+  provider: AIProvider,
+  baseUrl: string,
+  apiKey: string,
+  model: string
+): Promise<AIModelEffortSupport> {
+  const id = model.trim()
+  if (!id) throw new Error(t('errors:aiAccess.chooseModelFirst'))
+  const signal = AbortSignal.timeout(REQUEST_START_TIMEOUT_MS)
+
+  if (provider === 'anthropic') {
+    const base = normalizeProviderBaseUrl(baseUrl || 'https://api.anthropic.com/v1')
+    const res = await aiFetch(`${base}/models/${encodeURIComponent(id)}`, {
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      signal
+    })
+    if (!res.ok) await throwProviderError(res, 'Anthropic')
+    const body = (await res.json()) as {
+      capabilities?: {
+        effort?: { supported?: boolean } & Partial<Record<string, { supported?: boolean } | null>>
+      } | null
+    }
+    const effort = body.capabilities?.effort
+    if (effort) {
+      const levels = effort.supported
+        ? AI_EFFORT_LEVELS.filter((level) => {
+            const entry = effort[level]
+            return typeof entry === 'object' && entry?.supported === true
+          })
+        : []
+      return { model: id, levels, source: 'listing' }
+    }
+  } else if (provider === 'custom' && isOpenRouterBaseUrl(baseUrl)) {
+    const res = await aiFetch(`${normalizeProviderBaseUrl(baseUrl)}/models`, {
+      headers: bearerHeader(apiKey),
+      signal
+    })
+    if (!res.ok) await throwProviderError(res, 'OpenRouter')
+    const body = (await res.json()) as {
+      data?: { id?: string; reasoning?: { supported_efforts?: string[] | null } }[]
+    }
+    const entry = body.data?.find((candidate) => candidate.id === id)
+    if (entry) {
+      // No `reasoning` object: the model has no effort setting. A null list:
+      // every level OpenRouter itself takes is accepted.
+      const listed = entry.reasoning?.supported_efforts
+      const levels = !entry.reasoning
+        ? []
+        : listed == null
+          ? [...AI_EFFORT_LEVELS]
+          : AI_EFFORT_LEVELS.filter((level) => listed.includes(level))
+      return { model: id, levels, source: 'listing' }
+    }
+  } else if (provider === 'google') {
+    const base = normalizeBaseUrl(baseUrl || 'https://generativelanguage.googleapis.com/v1beta')
+    const res = await aiFetch(`${base}/models/${encodeURIComponent(id)}`, {
+      headers: { 'x-goog-api-key': apiKey },
+      signal
+    })
+    if (!res.ok) await throwProviderError(res, 'Google')
+    const body = (await res.json()) as { thinking?: boolean }
+    if (body.thinking === false) return { model: id, levels: [], source: 'listing' }
+  }
+
+  const client = createProvider(provider, baseUrl, apiKey, id)
+  await client.testConnection(id)
+  const levels: AIEffortLevel[] = []
+  for (const level of AI_EFFORT_LEVELS) {
+    try {
+      await client.testConnection(id, level)
+      levels.push(level)
+    } catch (error) {
+      // A 4xx refusal (other than rate limits and auth, which the plain
+      // request already passed) is the provider saying no to this level.
+      const message = error instanceof Error ? error.message : String(error)
+      if (!/API error: 4(?!01|03|29)\d\d/.test(message)) throw error
+    }
+  }
+  return { model: id, levels, source: 'test' }
 }
 
 export function createProvider(

@@ -73,6 +73,33 @@ export interface AIModelInfo {
   label: string
 }
 
+/**
+ * Every effort (reasoning) level any provider takes, lowest first. Which of
+ * them a model accepts is never assumed: `getModelEffortSupport` asks the
+ * provider, and Settings offers only what it said.
+ */
+export const AI_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export type AIEffortLevel = (typeof AI_EFFORT_LEVELS)[number]
+/** Settings › AI "Effort": '' leaves it to the provider's own default. */
+export type AIEffortSetting = AIEffortLevel | ''
+
+export function isAIEffortLevel(value: unknown): value is AIEffortLevel {
+  return typeof value === 'string' && (AI_EFFORT_LEVELS as readonly string[]).includes(value)
+}
+
+/** What a provider said about one model's effort levels. */
+export interface AIModelEffortSupport {
+  model: string
+  /** The levels the model accepts, lowest first; empty when it takes none. */
+  levels: AIEffortLevel[]
+  /**
+   * 'listing': the provider's models endpoint says so (Anthropic, OpenRouter).
+   * 'test': the provider published nothing per level, so each level was sent
+   * in a one-word request and kept only when the provider accepted it.
+   */
+  source: 'listing' | 'test'
+}
+
 /** A bounded transcript entry voluntarily supplied by an external harness agent. */
 export interface SessionTranscriptEntry {
   role: 'user' | 'assistant' | 'tool' | 'system'

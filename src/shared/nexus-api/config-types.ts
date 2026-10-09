@@ -1,4 +1,4 @@
-import type { AIProvider, AIVisionSetting } from './ai-types'
+import type { AIEffortSetting, AIProvider, AIVisionSetting } from './ai-types'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { RendererProject, WatchedProject } from './project-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
@@ -38,6 +38,12 @@ export interface NexusConfig {
     model: string
     maxTokens: number
     temperature: number
+    /**
+     * How hard the model reasons. '' sends nothing, so the provider's own
+     * default applies; a level is offered only when the provider said the
+     * model takes it (`AIModelEffortSupport`).
+     */
+    effort: AIEffortSetting
     systemPrompt: string
     /**
      * Whether to send images. 'auto' and 'on' send them and fall back to text
@@ -202,6 +208,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     model: 'gpt-4o',
     maxTokens: 4096,
     temperature: 0.7,
+    effort: '',
     vision: 'auto',
     // Off by default: this is the only scheduler that sends anything to an
     // AI provider without the user asking for it, so it is opt-in.

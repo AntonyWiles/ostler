@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { AIPrivacyStatement, RendererConfig } from '@shared/nexus-api'
-import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
+import type {
+  AIEffortLevel,
+  AIEffortSetting,
+  AIModelEffortSupport,
+  AIPrivacyStatement,
+  RendererConfig
+} from '@shared/nexus-api'
+import { AI_EFFORT_LEVELS, DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
 import { presetForSettings } from '@shared/ai-presets'
 import { useFeatures } from '../../../navigation/features'
 import { Button, InlineAlert, Select, Switch, TextArea } from '../../../ui'
@@ -271,6 +277,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
       </SettingsGroup>
 
       <SettingsGroup title={t('ai:aiSection.response')}>
+        <EffortField config={config} />
         <CommittedNumberField
           label={t('ai:aiSection.creativityTemperature')}
           min={0}
@@ -291,5 +298,107 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         />
       </SettingsGroup>
     </>
+  )
+}
+
+function effortLabel(level: AIEffortLevel): string {
+  switch (level) {
+    case 'minimal':
+      return t('ai:aiSection.effortLevel_minimal')
+    case 'low':
+      return t('ai:aiSection.effortLevel_low')
+    case 'medium':
+      return t('ai:aiSection.effortLevel_medium')
+    case 'high':
+      return t('ai:aiSection.effortLevel_high')
+    case 'xhigh':
+      return t('ai:aiSection.effortLevel_xhigh')
+    case 'max':
+      return t('ai:aiSection.effortLevel_max')
+  }
+}
+
+/**
+ * What each provider said about a model's effort levels, kept for the session
+ * so reopening Settings does not ask again (a check can send test requests).
+ */
+const effortSupportCache = new Map<string, AIModelEffortSupport>()
+
+/**
+ * Settings › AI "Effort". The levels come from the model's provider
+ * (`getAIModelEffortSupport`); a level it did not name is greyed out, and the
+ * whole field is when the model has none.
+ */
+export function EffortField({ config }: { config: RendererConfig }) {
+  const { saveConfig } = useSettings()
+  const { provider, baseUrl, model, effort } = config.ai
+  const key = `${provider} ${baseUrl} ${model}`
+  const [support, setSupport] = useState<AIModelEffortSupport | null>(
+    () => effortSupportCache.get(key) ?? null
+  )
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const cached = attempt === 0 ? effortSupportCache.get(key) : undefined
+    setSupport(cached ?? null)
+    setError(null)
+    if (cached || !model.trim()) return
+    let cancelled = false
+    void window.nexusAPI.getAIModelEffortSupport().then((result) => {
+      if (cancelled) return
+      if (result.ok) {
+        effortSupportCache.set(key, result.value)
+        setSupport(result.value)
+      } else setError(result.error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [key, model, attempt])
+
+  // A saved level the model does not take is cleared, never sent.
+  useEffect(() => {
+    if (support && effort && !support.levels.includes(effort)) {
+      void saveConfig({ ai: { effort: '' } })
+    }
+  }, [support, effort, saveConfig])
+
+  const levels = support?.levels ?? []
+  const hint = error
+    ? t('ai:aiSection.effortCouldNotCheck', { model, error })
+    : !support
+      ? t('ai:aiSection.effortChecking', { model })
+      : levels.length === 0
+        ? t('ai:aiSection.effortNotSupported', { model })
+        : support.source === 'listing'
+          ? t('ai:aiSection.effortFromListing', { model })
+          : t('ai:aiSection.effortFromTest', { model })
+
+  return (
+    <div>
+      <Select
+        label={t('ai:aiSection.effort')}
+        value={levels.includes(effort as never) ? effort : ''}
+        disabled={levels.length === 0}
+        options={[
+          { value: '', label: t('ai:aiSection.effortDefault') },
+          ...AI_EFFORT_LEVELS.map((level) => ({
+            value: level,
+            label: effortLabel(level),
+            disabled: !levels.includes(level)
+          }))
+        ]}
+        hint={hint}
+        onChange={(event) =>
+          void saveConfig({ ai: { effort: event.target.value as AIEffortSetting } })
+        }
+      />
+      {error && (
+        <Button size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>
+          {t('ai:aiSection.effortCheckAgain')}
+        </Button>
+      )}
+    </div>
   )
 }

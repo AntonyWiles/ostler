@@ -247,6 +247,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE, projectId, content),
   testAIConnection: (draft) => ipcRenderer.invoke(IPC_CHANNELS.TEST_AI_CONNECTION, draft),
   listAIModels: (draft) => ipcRenderer.invoke(IPC_CHANNELS.LIST_AI_MODELS, draft),
+  getAIModelEffortSupport: (draft) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_AI_MODEL_EFFORT_SUPPORT, draft),
   findLocalAI: (presetId) => ipcRenderer.invoke(IPC_CHANNELS.FIND_LOCAL_AI, presetId),
   openAIProviderPage: (presetId) =>
     ipcRenderer.invoke(IPC_CHANNELS.OPEN_AI_PROVIDER_PAGE, presetId),

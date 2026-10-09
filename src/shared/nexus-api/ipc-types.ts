@@ -1,6 +1,7 @@
 import type {
   AIConnectionDraft,
   AIConnectionTest,
+  AIModelEffortSupport,
   AIModelInfo,
   AIPrivacyStatement,
   LocalAiDetection,
@@ -291,6 +292,7 @@ export const IPC_CHANNELS = {
   SAVE_PROJECT_STATUS_NOTE: 'nexus:save-project-status-note',
   TEST_AI_CONNECTION: 'nexus:test-ai-connection',
   LIST_AI_MODELS: 'nexus:list-ai-models',
+  GET_AI_MODEL_EFFORT_SUPPORT: 'nexus:get-ai-model-effort-support',
   EMERGENCY_STOP_AI: 'nexus:emergency-stop-ai',
   RESUME_AI: 'nexus:resume-ai',
   GET_AI_HALT_STATE: 'nexus:get-ai-halt-state',
@@ -838,6 +840,8 @@ export interface NexusAPI {
   testAIConnection(draft?: AIConnectionDraft): Promise<Result<AIConnectionTest>>
   /** Asks the provider which models the key can use: the saved settings, or `draft`. */
   listAIModels(draft?: AIConnectionDraft): Promise<Result<AIModelInfo[]>>
+  /** The effort levels the model takes, from its provider; may send one-word test requests. */
+  getAIModelEffortSupport(draft?: AIConnectionDraft): Promise<Result<AIModelEffortSupport>>
   /**
    * "Find it": asks a local provider (Ollama, LM Studio) at its one default
    * address which models it has. Only on this call; nothing scans by itself.

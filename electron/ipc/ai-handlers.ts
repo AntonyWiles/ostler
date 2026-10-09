@@ -195,6 +195,10 @@ export function registerAiHandlers({
     const aiService = await getAiService()
     return aiService.listModels(normalizeConnectionDraft(draft))
   })
+  handleIpc(IPC_CHANNELS.GET_AI_MODEL_EFFORT_SUPPORT, async (_event, draft?: unknown) => {
+    const aiService = await getAiService()
+    return aiService.modelEffortSupport(normalizeConnectionDraft(draft))
+  })
   // --- AI Task Review ---
   handleIpc(IPC_CHANNELS.TASK_REVIEW_GET, async (_event, workItemId: string) => {
     const item = planningService.getWorkItem(workItemId)
