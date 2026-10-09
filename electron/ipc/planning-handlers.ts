@@ -3,6 +3,7 @@ import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import type {
+  AIDecisionApproval,
   AIDraftSource,
   AINextTaskApproval,
   AIPlanningSuggestionApproval,
@@ -598,6 +599,78 @@ export function registerPlanningHandlers({
   )
   projectIpc(IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY, (project, milestoneId: string) =>
     aiPlanningService.getMilestoneAdvisory(project.id, milestoneId)
+  )
+  handleIpc(
+    IPC_CHANNELS.DRAFT_AI_DECISION,
+    async (_event, projectId: string, workItemId?: string) => {
+      const project = getProject(projectId)
+      aiPlanningService.assertAiAvailable(projectId)
+      const windowDays = 14
+      const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
+      const targetWorkItem = workItemId ? planningService.getWorkItem(workItemId) : null
+      if (targetWorkItem && targetWorkItem.projectId !== projectId) {
+        throw new Error('Planning work item belongs to another project')
+      }
+      const gitCommits = database
+        .getGitEvents(projectId, 30)
+        .filter((commit) => Date.parse(commit.date) >= since)
+        .slice(0, 15)
+      const evidence = {
+        projectName: project.name,
+        projectNotes: project.notes || '',
+        targetWorkItem: targetWorkItem
+          ? {
+              id: targetWorkItem.id,
+              title: targetWorkItem.title,
+              description: targetWorkItem.description,
+              status: targetWorkItem.status,
+              priority: targetWorkItem.priority,
+              acceptanceCriteria: targetWorkItem.acceptanceCriteria
+            }
+          : null,
+        existingDecisions: planningService
+          .listDecisions(projectId)
+          .slice(0, 20)
+          .map(({ id, title, decision, date }) => ({ id, title, decision, date })),
+        planningSummary: {
+          goals: planningService
+            .listGoals(projectId)
+            .slice(0, 15)
+            .map(({ id, title, outcome }) => ({ id, title, outcome })),
+          milestones: planningService
+            .listMilestones(projectId)
+            .slice(0, 15)
+            .map(({ id, name, outcome }) => ({ id, name, outcome })),
+          recentWorkItems: planningService
+            .listWorkItems(projectId)
+            .slice(0, 50)
+            .map(({ id, title, status, priority }) => ({ id, title, status, priority }))
+        },
+        recentActivity: {
+          fileChanges: database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
+            .totalEvents,
+          recentCommits: gitCommits.map((c) => ({ hash: c.abbreviatedHash, message: c.message }))
+        }
+      }
+      return await aiPlanningService.draftDecision(projectId, project.name, evidence)
+    }
+  )
+  mutatingIpc(
+    IPC_CHANNELS.APPROVE_AI_DECISION,
+    (project, draftId: string, approval: AIDecisionApproval) => {
+      const draft = aiPlanningService.getDecisionDraft(project.id, draftId)
+      if (draft.projectId !== project.id) {
+        throw new Error('AI decision draft belongs to another project')
+      }
+      assertDestinationProjectOutput({
+        title: approval.title,
+        context: approval.context,
+        decision: approval.decision,
+        alternativesConsidered: approval.alternativesConsidered,
+        consequences: approval.consequences
+      })
+      return planningService.createDecision(project.id, approval, 'ai-approved')
+    }
   )
   handleIpc(
     IPC_CHANNELS.GENERATE_AI_NEXT_TASKS,
