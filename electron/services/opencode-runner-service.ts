@@ -22,6 +22,7 @@ import {
   rmSync
 } from 'fs'
 import type {
+  AIEffortLevel,
   HarnessQuestion,
   HarnessSession,
   HarnessTask,
@@ -130,7 +131,13 @@ export function embeddedFailureNote(error: unknown): string {
 export function resolveOpenCodeTarget(
   config: NexusConfig,
   project: WatchedProject
-): { providerID: string; modelID: string; provider: NexusConfig['ai']['provider'] } {
+): {
+  providerID: string
+  modelID: string
+  provider: NexusConfig['ai']['provider']
+  /** The agent's effort: its own when it has its own model, else Nexus AI's; none for a project override. */
+  effort?: AIEffortLevel
+} {
   // A project's own override wins; then the built-in agent's choice in
   // Settings › Agents; then Nexus AI's ("Same as Nexus AI").
   const override = project.autoDispatch
@@ -145,20 +152,25 @@ export function resolveOpenCodeTarget(
     override?.aiOverrideEnabled && override.defaultModel
       ? override.defaultModel
       : agent.agentModel || config.ai.model
+  // A project override's model was never checked for effort, so it gets none.
+  const effort = override?.aiOverrideEnabled
+    ? undefined
+    : (agent.agentModel ? agent.agentEffort : config.ai.effort) || undefined
 
   switch (provider) {
     case 'openai':
-      return { providerID: 'openai', modelID: model, provider }
+      return { providerID: 'openai', modelID: model, provider, effort }
     case 'anthropic':
-      return { providerID: 'anthropic', modelID: model, provider }
+      return { providerID: 'anthropic', modelID: model, provider, effort }
     case 'google':
-      return { providerID: 'google', modelID: model, provider }
+      return { providerID: 'google', modelID: model, provider, effort }
     default: {
       if (config.ai.baseUrl && model) {
         return {
           providerID: CUSTOM_PROVIDER_ID,
           modelID: resolveCustomProviderModelId(config.ai.baseUrl, model),
-          provider
+          provider,
+          effort
         }
       }
       // No custom endpoint configured at all: fall back to opencode's own
@@ -188,7 +200,11 @@ function customProviderNpmPackage(style: CustomProviderEndpointStyle): string {
  * through the process environment only -- per H0, it is never written to
  * disk here either.
  */
-function buildCustomProviderConfig(baseUrl: string, modelID: string): Record<string, unknown> {
+function buildCustomProviderConfig(
+  baseUrl: string,
+  modelID: string,
+  modelOptions?: Record<string, unknown>
+): Record<string, unknown> {
   const style = resolveCustomProviderEndpointStyle(baseUrl, modelID)
   return {
     [CUSTOM_PROVIDER_ID]: {
@@ -199,10 +215,49 @@ function buildCustomProviderConfig(baseUrl: string, modelID: string): Record<str
         apiKey: `{env:${CUSTOM_PROVIDER_API_KEY_ENV}}`
       },
       models: {
-        [modelID]: {}
+        [modelID]: modelOptions ? { options: modelOptions } : {}
       }
     }
   }
+}
+
+/**
+ * The effort as the AI SDK package opencode uses for the target takes it, as
+ * a model's `options` in opencode.json: `effort` for @ai-sdk/anthropic (sent
+ * as `output_config.effort`), `thinkingConfig.thinkingLevel` for
+ * @ai-sdk/google, and `reasoningEffort` for @ai-sdk/openai and
+ * @ai-sdk/openai-compatible (sent as `reasoning_effort`).
+ */
+export function openCodeEffortOptions(
+  target: { provider: NexusConfig['ai']['provider']; modelID: string; effort?: AIEffortLevel },
+  baseUrl: string
+): Record<string, unknown> | undefined {
+  const { effort } = target
+  if (!effort) return undefined
+  if (target.provider === 'google') return { thinkingConfig: { thinkingLevel: effort } }
+  const anthropicStyle =
+    target.provider === 'anthropic' ||
+    (target.provider === 'custom' &&
+      resolveCustomProviderEndpointStyle(baseUrl, target.modelID) === 'messages')
+  return anthropicStyle ? { effort } : { reasoningEffort: effort }
+}
+
+/** opencode.json's `provider` block for the target, or none when nothing needs saying. */
+export function openCodeProviderConfig(
+  target: {
+    providerID: string
+    provider: NexusConfig['ai']['provider']
+    modelID: string
+    effort?: AIEffortLevel
+  },
+  baseUrl: string
+): Record<string, unknown> | undefined {
+  const options = openCodeEffortOptions(target, baseUrl)
+  if (target.providerID === CUSTOM_PROVIDER_ID && baseUrl) {
+    return buildCustomProviderConfig(baseUrl, target.modelID, options)
+  }
+  if (!options || target.providerID === 'opencode-go') return undefined
+  return { [target.providerID]: { models: { [target.modelID]: { options } } } }
 }
 
 export interface OpenCodeLaunchHandle {
@@ -1640,9 +1695,8 @@ export class OpenCodeRunnerService {
         instructions,
         permission: slotPermissions(taskAttachmentsDir(runtimeHome))
       }
-      if (target.providerID === CUSTOM_PROVIDER_ID && config.ai.baseUrl) {
-        opencodeConfig.provider = buildCustomProviderConfig(config.ai.baseUrl, target.modelID)
-      }
+      const providerConfig = openCodeProviderConfig(target, config.ai.baseUrl)
+      if (providerConfig) opencodeConfig.provider = providerConfig
       writeFileSync(
         path.join(configDir, 'opencode.json'),
         JSON.stringify(opencodeConfig, null, 2),

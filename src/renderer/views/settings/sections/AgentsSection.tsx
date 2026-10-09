@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
+  AIConnectionDraft,
+  AIProvider,
   HarnessProjectState,
   HarnessReport,
   ProjectTokenKind,
+  RendererConfig,
   RendererProject
 } from '@shared/nexus-api'
 import { presetForSettings } from '@shared/ai-presets'
@@ -23,6 +26,7 @@ import {
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { AgentSetupDialog } from '../AgentSetupDialog'
 import { AiSetupDialog } from '../AiSetupDialog'
+import { EffortField } from '../EffortField'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
 import { t } from '@shared/i18n'
 import { formatRelativeTime } from '@shared/format'
@@ -106,6 +110,27 @@ function AiSetupStep({ onDone }: { onDone: () => void }) {
   )
 }
 
+/**
+ * The connection the built-in agent's own model runs on: its provider with
+ * Nexus AI's key, and Nexus AI's address only for a custom provider, as
+ * `resolveOpenCodeTarget` does when it starts a session.
+ */
+function agentEffortDraft(config: RendererConfig): AIConnectionDraft {
+  const provider = (config.harness.agentProvider || config.ai.provider) as AIProvider
+  return {
+    provider,
+    model: config.harness.agentModel,
+    ...(provider === 'custom' || provider === config.ai.provider
+      ? { baseUrl: config.ai.baseUrl }
+      : {})
+  }
+}
+
+function agentEffortCacheKey(config: RendererConfig): string {
+  const draft = agentEffortDraft(config)
+  return `${draft.provider} ${draft.baseUrl ?? ''}`
+}
+
 /** Which model the built-in agent uses, and how agents run where a project has not chosen. */
 function BuiltInAgentGroup() {
   const { config, saveConfig } = useSettings()
@@ -161,6 +186,15 @@ function BuiltInAgentGroup() {
             onCommit={(agentModel) => void saveConfig({ harness: { agentModel } })}
           />
         </div>
+      )}
+      {ownModel && (
+        <EffortField
+          model={harness.agentModel}
+          cacheKey={agentEffortCacheKey(config)}
+          draft={agentEffortDraft(config)}
+          effort={harness.agentEffort}
+          onChange={(agentEffort) => void saveConfig({ harness: { agentEffort } })}
+        />
       )}
       <CommittedNumberField
         label={t('agents:agentsSection.agentsOnce')}

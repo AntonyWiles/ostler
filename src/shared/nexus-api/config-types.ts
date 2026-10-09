@@ -126,6 +126,11 @@ export interface NexusConfig {
     agentProvider: string
     /** The built-in agent's model; '' is "Same as Nexus AI" (P7.2). */
     agentModel: string
+    /**
+     * The built-in agent's effort when it has its own model ('' is the
+     * provider's default). On "Same as Nexus AI" it uses `ai.effort`.
+     */
+    agentEffort: AIEffortSetting
     /** How many built-in agents may run at once in a project that has not chosen its own (1 to 4). */
     maxConcurrentAgents: number
     /** Whether queued tasks start by themselves in a project that has not chosen for itself. */
@@ -290,6 +295,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
     maxToolCallsPerMinute: 50,
     agentProvider: '',
     agentModel: '',
+    agentEffort: '',
     maxConcurrentAgents: 1,
     autoRunQueued: false
   },

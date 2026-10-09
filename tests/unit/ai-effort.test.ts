@@ -8,7 +8,7 @@ import {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, statusText: status === 200 ? 'OK' : 'Bad Request' })
 
-function sentBody(fetchMock: ReturnType<typeof vi.spyOn>, call = 0): Record<string, unknown> {
+function sentBody(fetchMock: { mock: { calls: unknown[][] } }, call = 0): Record<string, unknown> {
   return JSON.parse(String((fetchMock.mock.calls[call][1] as RequestInit).body))
 }
 

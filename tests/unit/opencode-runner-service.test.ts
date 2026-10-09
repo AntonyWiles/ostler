@@ -8,6 +8,8 @@ import { HarnessService } from '../../electron/services/harness-service'
 import {
   DEFAULT_OPENCODE_RUNNER_DEPS,
   OpenCodeRunnerService,
+  CUSTOM_PROVIDER_ID,
+  openCodeProviderConfig,
   resolveOpenCodeTarget,
   slotPermissions,
   type OpenCodeRunnerDeps
@@ -168,6 +170,59 @@ describe('opencode-runner-service.ts', () => {
     expect(resolveOpenCodeTarget(config, project)).toMatchObject({
       providerID: 'anthropic',
       modelID: 'claude-project'
+    })
+  })
+
+  it("takes the agent's own effort with its own model, Nexus AI's otherwise, none on an override", () => {
+    config.ai = { ...config.ai, provider: 'openai', model: 'gpt-global', effort: 'low' }
+    config.harness = { ...config.harness, agentProvider: '', agentModel: '', agentEffort: 'max' }
+    expect(resolveOpenCodeTarget(config, project).effort).toBe('low')
+
+    config.harness = { ...config.harness, agentProvider: 'anthropic', agentModel: 'claude-x' }
+    expect(resolveOpenCodeTarget(config, project).effort).toBe('max')
+
+    config.harness = { ...config.harness, agentEffort: '' }
+    expect(resolveOpenCodeTarget(config, project).effort).toBeUndefined()
+
+    project.autoDispatch = {
+      projectId: project.id,
+      enabled: true,
+      maxConcurrentEmbeddedSessions: 1,
+      aiOverrideEnabled: true,
+      defaultProvider: 'openai',
+      defaultModel: 'gpt-project',
+      autoQueueReadyWork: false,
+      autoAcceptNoChangeSessions: false,
+      autoArchiveDoneAfterDays: 0
+    }
+    config.harness = { ...config.harness, agentEffort: 'high' }
+    expect(resolveOpenCodeTarget(config, project).effort).toBeUndefined()
+  })
+
+  it("writes the effort as each AI SDK package's own model option in opencode.json", () => {
+    const at = (provider: 'openai' | 'anthropic' | 'google', modelID: string) =>
+      openCodeProviderConfig({ providerID: provider, provider, modelID, effort: 'high' }, '')
+    expect(at('openai', 'gpt-5')).toEqual({
+      openai: { models: { 'gpt-5': { options: { reasoningEffort: 'high' } } } }
+    })
+    expect(at('anthropic', 'claude-opus-5-5')).toEqual({
+      anthropic: { models: { 'claude-opus-5-5': { options: { effort: 'high' } } } }
+    })
+    expect(at('google', 'gemini-3.5-flash')).toEqual({
+      google: {
+        models: { 'gemini-3.5-flash': { options: { thinkingConfig: { thinkingLevel: 'high' } } } }
+      }
+    })
+    expect(
+      openCodeProviderConfig({ providerID: 'openai', provider: 'openai', modelID: 'gpt-5' }, '')
+    ).toBeUndefined()
+
+    const custom = openCodeProviderConfig(
+      { providerID: CUSTOM_PROVIDER_ID, provider: 'custom', modelID: 'x/y', effort: 'low' },
+      'https://openrouter.ai/api/v1'
+    ) as Record<string, { models: Record<string, unknown> }>
+    expect(custom[CUSTOM_PROVIDER_ID].models['x/y']).toEqual({
+      options: { reasoningEffort: 'low' }
     })
   })
 

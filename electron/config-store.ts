@@ -323,6 +323,7 @@ function normalizeAgentSettings(harness: NexusConfig['harness']): NexusConfig['h
     ...harness,
     agentProvider: typeof harness.agentProvider === 'string' ? harness.agentProvider.trim() : '',
     agentModel: typeof harness.agentModel === 'string' ? harness.agentModel.trim() : '',
+    agentEffort: isAIEffortLevel(harness.agentEffort) ? harness.agentEffort : '',
     maxConcurrentAgents: Number.isFinite(concurrency) ? Math.min(4, Math.max(1, concurrency)) : 1,
     autoRunQueued: harness.autoRunQueued === true
   }

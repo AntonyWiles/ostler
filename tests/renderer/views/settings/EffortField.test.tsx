@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AIModelEffortSupport, RendererConfig } from '@shared/nexus-api'
-import { EffortField } from '@renderer/views/settings/sections/AiSection'
-import { SettingsProvider } from '@renderer/views/settings/settings-form'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import type { AIConnectionDraft, AIEffortSetting, AIModelEffortSupport } from '@shared/nexus-api'
+import { EffortField } from '@renderer/views/settings/EffortField'
+import { installNexusApi } from '../../fixtures/nexus-api'
 
-let saveConfig: ReturnType<typeof vi.fn>
+let onChange: ReturnType<typeof vi.fn>
 
-function renderField(config: RendererConfig, support: AIModelEffortSupport | string) {
+function renderField(
+  model: string,
+  support: AIModelEffortSupport | string,
+  { effort = '', draft }: { effort?: AIEffortSetting; draft?: AIConnectionDraft } = {}
+) {
   const getAIModelEffortSupport = vi.fn(async () =>
     typeof support === 'string'
       ? { ok: false as const, error: support }
@@ -16,17 +19,13 @@ function renderField(config: RendererConfig, support: AIModelEffortSupport | str
   )
   installNexusApi({ getAIModelEffortSupport })
   render(
-    <SettingsProvider
-      value={{
-        config,
-        saveConfig,
-        setConfig: () => undefined,
-        markSaved: () => undefined,
-        setError: () => undefined
-      }}
-    >
-      <EffortField config={config} />
-    </SettingsProvider>
+    <EffortField
+      model={model}
+      cacheKey="test"
+      draft={draft}
+      effort={effort}
+      onChange={onChange as (effort: AIEffortSetting) => void}
+    />
   )
   return getAIModelEffortSupport
 }
@@ -34,15 +33,16 @@ function renderField(config: RendererConfig, support: AIModelEffortSupport | str
 const option = (name: string) => screen.getByRole('option', { name }) as HTMLOptionElement
 
 describe('EffortField', () => {
-  let config: RendererConfig
   beforeEach(() => {
-    config = structuredClone(RENDERER_DEFAULT_CONFIG)
-    saveConfig = vi.fn(async () => undefined)
+    onChange = vi.fn()
   })
 
   it('offers only the levels the provider named and greys out the rest', async () => {
-    config.ai.model = 'model-a'
-    renderField(config, { model: 'model-a', levels: ['low', 'medium', 'high'], source: 'listing' })
+    renderField('model-a', {
+      model: 'model-a',
+      levels: ['low', 'medium', 'high'],
+      source: 'listing'
+    })
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Effort' })).toBeEnabled())
     expect(option('Low').disabled).toBe(false)
     expect(option('High').disabled).toBe(false)
@@ -51,8 +51,7 @@ describe('EffortField', () => {
   })
 
   it('greys the whole field out for a model with no effort setting', async () => {
-    config.ai.model = 'model-b'
-    renderField(config, { model: 'model-b', levels: [], source: 'listing' })
+    renderField('model-b', { model: 'model-b', levels: [], source: 'listing' })
     expect(
       await screen.findByText('model-b has no effort setting, according to its provider.')
     ).toBeInTheDocument()
@@ -60,15 +59,22 @@ describe('EffortField', () => {
   })
 
   it('clears a saved level the new model does not take', async () => {
-    config.ai.model = 'model-c'
-    config.ai.effort = 'max'
-    renderField(config, { model: 'model-c', levels: ['low'], source: 'test' })
-    await waitFor(() => expect(saveConfig).toHaveBeenCalledWith({ ai: { effort: '' } }))
+    renderField('model-c', { model: 'model-c', levels: ['low'], source: 'test' }, { effort: 'max' })
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(''))
+  })
+
+  it('asks about the connection it is given', async () => {
+    const draft: AIConnectionDraft = { provider: 'anthropic', model: 'model-e' }
+    const check = renderField(
+      'model-e',
+      { model: 'model-e', levels: ['low'], source: 'listing' },
+      { draft }
+    )
+    await waitFor(() => expect(check).toHaveBeenCalledWith(draft))
   })
 
   it('stays greyed out and says why when the check fails', async () => {
-    config.ai.model = 'model-d'
-    renderField(config, 'bad key')
+    renderField('model-d', 'bad key')
     expect(
       await screen.findByText(/Couldn't check which levels model-d takes: bad key/)
     ).toBeInTheDocument()
