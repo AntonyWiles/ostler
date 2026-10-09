@@ -24,6 +24,16 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
   const features = useFeatures()
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Reload when main says a task changed anywhere, as the rest of Home does
+  // (useHomeFeed); otherwise the counts stay at whatever they were on first load.
+  const [version, setVersion] = useState(0)
+  useEffect(
+    () =>
+      window.nexusAPI.onProjectStateChange((update) => {
+        if (update.field === 'home' || update.field === 'planning') setVersion((v) => v + 1)
+      }),
+    []
+  )
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -81,7 +91,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
     return () => {
       cancelled = true
     }
-  }, [projects])
+  }, [projects, version])
   if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
   if (!summary) return <Skeleton lines={3} />
   const colorOf = new Map(projects.map((project) => [project.id, project.color]))
