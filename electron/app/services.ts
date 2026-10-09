@@ -96,6 +96,16 @@ import { t } from '@shared/i18n'
 // ─── State ──────────────────────────────────────────────────────────────────
 
 let mainWindow: BrowserWindow | null = null
+
+/**
+ * Sends to the renderer, if there still is one. Services keep emitting while
+ * the app quits (stopping the file watcher reports its status), after the
+ * window is gone; sending to a destroyed window throws.
+ */
+function sendToRenderer(channel: string, payload: unknown): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return
+  mainWindow.webContents.send(channel, payload)
+}
 let notificationService: NotificationService
 let pendingNotificationShell: NotificationShell | null = null
 // Tracks each project's currently-active harness sessions (id -> title) so the
@@ -180,7 +190,7 @@ function startServices(): void {
   // Forward file watcher events to renderer and database
   fileWatcher.on('watch-event', (event) => {
     database.insertWatchEvent(event)
-    mainWindow?.webContents.send(IPC_CHANNELS.ON_WATCH_EVENT, event)
+    sendToRenderer(IPC_CHANNELS.ON_WATCH_EVENT, event)
     notifyWatcherStatus(event.projectId, { throttle: true })
   })
   fileWatcher.on('status-changed', (projectId: string) => notifyWatcherStatus(projectId))
@@ -253,7 +263,7 @@ function notifyHomeChanged(): void {
     } catch (error) {
       console.error('Refreshing Home and the Inbox failed:', error)
     }
-    mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
       projectId: '',
       field: 'home',
       data: null
@@ -373,7 +383,7 @@ let watcherStatusTimer: ReturnType<typeof setTimeout> | null = null
  */
 function notifyWatcherStatus(projectId: string, { throttle = false } = {}): void {
   const send = () =>
-    mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
       projectId,
       field: 'watcher',
       data: null
@@ -391,7 +401,7 @@ function notifyWatcherStatus(projectId: string, { throttle = false } = {}): void
 
 /** A settings change: the renderer re-reads the feature switches (agents, AI). */
 function notifyConfigChanged(): void {
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
     field: 'config',
     data: null
@@ -414,7 +424,7 @@ let lastReminderSettings = ''
 
 /** Model requests started or finished: the status bar's "AI busy". */
 function notifyAiActivity(activeRequests: number): void {
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
     field: 'ai',
     data: { activeRequests }
@@ -432,7 +442,7 @@ function osUserName(): string {
 
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
 function notifyPeopleChanged(): void {
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
     field: 'people',
     data: null
@@ -443,7 +453,7 @@ function notifyPeopleChanged(): void {
 
 /** The project list or a project's config changed: the renderer re-reads its projects. */
 function notifyProjectsChanged(projectId: string): void {
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId,
     field: 'projects',
     data: null
@@ -462,7 +472,7 @@ function stopAllAi(): Promise<import('@shared/nexus-api').AIHaltState> {
     stopRunners: (reason) => openCodeRunnerService.stopAll(reason),
     afterStop: () => {
       for (const project of configStore.getProjects()) notifyHarnessState(project)
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId: '',
         field: 'ai',
         data: { activeRequests: 0, halted: true }
@@ -493,7 +503,7 @@ function runHousekeeping(): void {
         configStore.getProjectAutoDispatchConfig(project.id)
       )
       if (archived + purged > 0) {
-        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
           projectId: project.id,
           field: 'planning',
           data: { archived, purged }
@@ -595,7 +605,7 @@ function registerHandlers(): void {
     formatPlanningAgentHandoff,
     notifyHarnessState,
     notifyPlanningChanged: (project) =>
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId: project.id,
         field: 'planning',
         data: null
@@ -636,7 +646,7 @@ function registerHandlers(): void {
     getMainWindow: () => mainWindow,
     getProject,
     notifyPlanningChanged: (projectId) => {
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,
         field: 'planning',
         data: null
@@ -661,7 +671,7 @@ function registerHandlers(): void {
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
     sendCommandOutput: (output) => {
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, output)
+      sendToRenderer(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, output)
     },
     notifyCommandFailure: (projectId, command, exitCode) => {
       const project = configStore.getProjects().find((item) => item.id === projectId)
@@ -709,7 +719,7 @@ function startHarnessMonitoring(project: WatchedProject): void {
     (projectId, state) => {
       notifyHarnessSessionChanges(project, state.activeSessions)
       notifyHomeIfAttentionChanged(project)
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,
         field: 'harness',
         data: state
@@ -758,7 +768,7 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
     }
   }
 
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: project.id,
     field: 'git',
     data: null
@@ -805,7 +815,7 @@ function recordWorkItemSources(
 ): void {
   if (!sources || sources.length === 0 || workItemIds.length === 0) return
   libraryService.recordDraftSources(projectId, workItemIds, sources)
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId,
     field: 'library',
     data: null
@@ -815,7 +825,7 @@ function recordWorkItemSources(
 function notifyHarnessState(project: WatchedProject): void {
   harnessService.refreshReport(project)
   notifyHomeIfAttentionChanged(project)
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: project.id,
     field: 'harness',
     data: harnessService.getState(project)
@@ -874,7 +884,7 @@ function recordWorkItemAttachments(
 ): void {
   if (!entries.some((entry) => entry.itemIds && entry.itemIds.length > 0)) return
   libraryService.recordDraftAttachments(projectId, entries)
-  mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId,
     field: 'library',
     data: null
@@ -1019,7 +1029,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     agentsRunning: countWorkingAgents,
     beforeInstall: () => beforeUpdateInstall(),
     onChange: (state) => {
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_UPDATE_STATE, state)
+      sendToRenderer(IPC_CHANNELS.ON_UPDATE_STATE, state)
       notifyHomeChanged()
     },
     log: (message, error) => appLog.error(message, error)
@@ -1074,7 +1084,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   taskSplitJobService = new TaskSplitJobService({
     aiPlanningService,
     emitProgress: (job) => {
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, job)
+      sendToRenderer(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, job)
       desktopHooks?.progress('task-split', taskSplitProgress(job))
     },
     // The split runs for minutes with the wizard closed, so each finished phase
@@ -1205,7 +1215,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     harnessService,
     () => configStore.get(),
     (projectId) => {
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,
         field: 'taskReview',
         data: null
@@ -1307,14 +1317,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     {
       service: libraryService,
       notify: (project) =>
-        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
           projectId: project.id,
           field: 'library',
           data: null
         })
     },
     (project) =>
-      mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId: project.id,
         field: 'planning',
         data: null
@@ -1327,7 +1337,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     {
       service: importService,
       changed: (project) => {
-        mainWindow?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
           projectId: project.id,
           field: 'planning',
           data: null
