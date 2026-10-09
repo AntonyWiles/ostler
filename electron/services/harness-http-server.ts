@@ -512,12 +512,14 @@ export class HarnessHttpServer {
       // discard. Finish both atomically so completed work always enters the
       // review flow (unless the same session explicitly auto-continues).
       if (action === 'complete') {
-        await this.requireWorkEvidence(project, sessionId, parseTaskReport(body.report))
+        const report = parseTaskReport(body.report)
+        await this.requireWorkEvidence(project, sessionId, report)
         const completed = service.completeSessionWithAutoContinuation(
           project,
           sessionId,
           str(body.note) || 'Task marked complete by agent',
-          taskId
+          taskId,
+          report
         )
         const task = service.getState(project).taskQueue.find((item) => item.id === taskId)
         if (!task) throw new Error('Completed harness task was not found')

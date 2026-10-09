@@ -389,7 +389,8 @@ describe('harness-http-server.ts', () => {
     const state = harnessService.getState(project)
     expect(state.taskQueue.find((item) => item.id === task.id)).toMatchObject({
       status: 'complete',
-      claimedBy: session.id
+      claimedBy: session.id,
+      report: { filesChanged: ['README.md'], summary: 'Rewrote the README heading.' }
     })
     expect(state.reviewSessions).toMatchObject([{ id: session.id, status: 'done' }])
     expect(state.reviewSessions[0].workspace).not.toBeNull()
