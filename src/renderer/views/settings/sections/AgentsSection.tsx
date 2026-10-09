@@ -559,6 +559,34 @@ function ProjectAgentTools({
 
       <section className="nexus-settings-subsection" aria-labelledby={`presence-${id}`}>
         <h4 id={`presence-${id}`}>{t('agents:agentsSection.filesAgentsUsing')}</h4>
+        {state && state.filePresence.length > 1 && (
+          <div className="nexus-settings-inline-actions">
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={busy}
+              onClick={async () => {
+                const paths = state.filePresence.map((file) => file.path)
+                const ok = await confirm({
+                  title: t('agents:agentsSection.releaseAllTitle', { count: paths.length }),
+                  body: t('agents:agentsSection.onlyDoIfAgents'),
+                  confirmLabel: t('agents:agentsSection.releaseFiles'),
+                  tone: 'danger'
+                })
+                if (!ok) return
+                void run(async () => {
+                  for (const path of paths) {
+                    const result = await window.nexusAPI.forceClearHarnessFile(id, path)
+                    if (!result.ok) return result
+                  }
+                  return { ok: true }
+                })
+              }}
+            >
+              {t('agents:agentsSection.releaseAll')}
+            </Button>
+          </div>
+        )}
         {state && state.filePresence.length > 0 ? (
           <ul className="nexus-settings-list">
             {state.filePresence.map((file) => (
