@@ -4,6 +4,7 @@ import {
   createProvider,
   setAiActivityListener,
   AnthropicProvider,
+  anthropicAcceptsTemperature,
   OpenAICompatibleProvider,
   OpenAIResponsesProvider
 } from '../../electron/services/ai-provider'
@@ -273,5 +274,66 @@ describe('ai-provider.ts', () => {
     await expect(provider.testConnection('gpt-4o')).rejects.toThrow(
       'OpenAI API error: 500 Internal Server Error — Internal server error [endpoint: chat/completions; model: gpt-4o]'
     )
+  })
+
+  describe('temperature on Anthropic requests', () => {
+    const okStream = () =>
+      new Response('event: message_stop\ndata: {}\n\n', { status: 200, statusText: 'OK' })
+
+    async function sentBody(
+      model: string,
+      provider = 'anthropic',
+      baseUrl = 'https://api.anthropic.com/v1'
+    ) {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => okStream())
+      const p = createProvider(provider as 'anthropic', baseUrl, 'test-key', model)
+      const chunks: string[] = []
+      for await (const chunk of p.chat([{ role: 'user', content: 'hi' }], {
+        model,
+        maxTokens: 100,
+        temperature: 0.2,
+        stream: true
+      })) {
+        chunks.push(chunk)
+      }
+      await p.testConnection(model)
+      return fetchMock.mock.calls.map((call) => JSON.parse(String(call[1]?.body)))
+    }
+
+    it('leaves temperature out for Anthropic models that reject it, on chat and the test', async () => {
+      const bodies = await sentBody('claude-haiku-5-5')
+      expect(bodies).toHaveLength(2)
+      for (const body of bodies) {
+        expect(body).not.toHaveProperty('temperature')
+        expect(body.model).toBe('claude-haiku-5-5')
+      }
+    })
+
+    it('still sends temperature to older Anthropic models that accept it', async () => {
+      const [chat, test] = await sentBody('claude-sonnet-4-5-20250929')
+      expect(chat.temperature).toBe(0.2)
+      expect(test.temperature).toBe(0)
+    })
+
+    it('still sends temperature to other providers', async () => {
+      const [chat] = await sentBody('llama3', 'custom', 'http://localhost:11434/v1')
+      expect(chat.temperature).toBe(0.2)
+    })
+
+    it('knows which Claude models take temperature', () => {
+      for (const id of [
+        'claude-3-haiku-20240307',
+        'claude-3-5-sonnet-latest',
+        'claude-sonnet-4-20250514',
+        'claude-opus-4-1',
+        'claude-haiku-4-5',
+        'claude-opus-4-6'
+      ]) {
+        expect(anthropicAcceptsTemperature(id), id).toBe(true)
+      }
+      for (const id of ['claude-opus-4-7', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-fable']) {
+        expect(anthropicAcceptsTemperature(id), id).toBe(false)
+      }
+    })
   })
 })

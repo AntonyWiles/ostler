@@ -184,6 +184,7 @@
     "nothingUnderstandsTheseRequests": "Nothing at {{url}} understands these requests. Check the address in Settings › AI.",
     "providerLimitingRequestsRight": "The provider is limiting requests right now, or the account is out of credit. Wait a minute and try again, or check your plan with the provider.",
     "providerHadProblemSide": "The provider had a problem on its side. Try again in a few minutes.",
+    "modelRefusedSetting": "This model doesn't accept a setting {{brand}} sent with the request. Choose another model in Settings › AI.",
     "nothingAnsweringRunning": "Nothing is answering at {{url}}. Is {{presetLabel}} running?",
     "nothingAnsweringServerRunning": "Nothing is answering at {{url}}. Is the server running?",
     "nothingAnsweringCheckAddress": "Nothing is answering at {{url}}. Check the address and your internet connection.",

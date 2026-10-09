@@ -64,6 +64,14 @@ export function friendlyAiMessage(error: unknown, context: AiErrorContext): stri
       ? t('errors:aiErrors.modelIsntAvailableChoose')
       : t('errors:aiErrors.nothingUnderstandsTheseRequests', { url })
   }
+  if (
+    status === '400' &&
+    /deprecated|not supported|unsupported (parameter|value)|unknown parameter|extra inputs are not permitted/i.test(
+      text
+    )
+  ) {
+    return t('errors:aiErrors.modelRefusedSetting')
+  }
   if (status === '429') {
     return t('errors:aiErrors.providerLimitingRequestsRight')
   }
