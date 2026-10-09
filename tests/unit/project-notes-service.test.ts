@@ -36,7 +36,10 @@ describe('ProjectNotesService', () => {
       '## Current status\nOn track.'
     )
 
-    expect(result).toBe(join(dataDir, 'ai', 'project-notes', 'muse-project', 'status.md'))
+    // The service resolves the real path; on a runner os.tmpdir() can be an 8.3 short name.
+    expect(result).toBe(
+      join(fs.realpathSync.native(dataDir), 'ai', 'project-notes', 'muse-project', 'status.md')
+    )
     expect(fs.readFileSync(result, 'utf8')).toContain('On track.')
     expect(fs.existsSync(join('C:/projects/muse', 'status.md'))).toBe(false)
   })

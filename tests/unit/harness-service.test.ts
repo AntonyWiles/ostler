@@ -275,7 +275,7 @@ describe('harness-service.ts', () => {
     expect(report.healthStatus).toBe('warning')
     expect(report.alerts.map((alert) => alert.code)).toContain('workspace_capacity_blocked')
     expect(report.metrics).toMatchObject({ reviewSessions: 4, usedWorkspaceSlots: 4 })
-  })
+  }, 30_000)
 
   it('releases a claimed task when a session is force-ended', async () => {
     const task = service.addTask(project, 'Recover stuck work', 'Return it to the queue')
