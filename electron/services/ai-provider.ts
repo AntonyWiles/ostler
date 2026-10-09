@@ -953,6 +953,43 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
   }
 }
 
+/**
+ * Whether an Anthropic model still takes a `temperature`. The one place that
+ * decides it for every Anthropic request (chat, planning, reviews and the
+ * Settings test alike): Claude models from the 4.7 generation on reject it
+ * with "`temperature` is deprecated for this model", so it is sent only to the
+ * older models known to accept it. Leaving it out is always safe; Anthropic
+ * then uses its own default.
+ */
+export function anthropicAcceptsTemperature(model: string): boolean {
+  const id = model.toLowerCase().replace(/^.*\//, '')
+  if (/^claude-(instant|2)/.test(id)) return true
+  // claude-3-5-sonnet-… (version first) or claude-sonnet-4-5-… (family first).
+  const version =
+    /^claude-(\d+)(?:-(\d)(?!\d))?-[a-z]/.exec(id) ??
+    /^claude-[a-z]+-(\d+)(?:-(\d)(?!\d))?/.exec(id)
+  if (!version) return false
+  const major = Number(version[1])
+  const minor = Number(version[2] ?? 0)
+  return major < 4 || (major === 4 && minor <= 6)
+}
+
+/** The Anthropic Messages request body, with `temperature` only where the model takes it. */
+export function anthropicMessagesBody(
+  messages: AIChatMessage[],
+  options: { model: string; maxTokens: number; temperature: number; stream: boolean }
+): Record<string, unknown> {
+  const system = messageText(messages.find((m) => m.role === 'system')?.content ?? '')
+  return {
+    messages: messages.filter((m) => m.role !== 'system').map(toAnthropicMessage),
+    ...(system ? { system } : {}),
+    model: options.model,
+    max_tokens: options.maxTokens,
+    ...(anthropicAcceptsTemperature(options.model) ? { temperature: options.temperature } : {}),
+    stream: options.stream
+  }
+}
+
 export class AnthropicProvider implements AIProviderInterface {
   constructor(
     private baseUrl: string,
@@ -966,19 +1003,12 @@ export class AnthropicProvider implements AIProviderInterface {
     options: { model: string; maxTokens: number; temperature: number; stream: boolean }
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
-    const requestBody = {
-      messages: messages.filter((m) => m.role !== 'system').map(toAnthropicMessage),
-      system: messageText(messages.find((m) => m.role === 'system')?.content ?? ''),
-      model: requestModel,
-      max_tokens: options.maxTokens,
-      temperature: options.temperature,
-      stream: options.stream
-    }
+    const requestBody = anthropicMessagesBody(messages, { ...options, model: requestModel })
     const started = Date.now()
     let accumulated = ''
     const watchdog = startStreamWatchdog()
     try {
-      for await (const chunk of this.chatInner(messages, options, requestModel, watchdog)) {
+      for await (const chunk of this.chatInner(requestBody, watchdog)) {
         accumulated += chunk
         yield chunk
       }
@@ -1012,14 +1042,9 @@ export class AnthropicProvider implements AIProviderInterface {
   }
 
   private async *chatInner(
-    messages: AIChatMessage[],
-    options: { model: string; maxTokens: number; temperature: number; stream: boolean },
-    requestModel: string,
+    requestBody: Record<string, unknown>,
     watchdog: StreamWatchdog
   ): AsyncGenerator<string, void, unknown> {
-    const systemMessage = messageText(messages.find((m) => m.role === 'system')?.content ?? '')
-    const nonSystemMessages = messages.filter((m) => m.role !== 'system').map(toAnthropicMessage)
-
     const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
       method: 'POST',
       headers: {
@@ -1028,14 +1053,7 @@ export class AnthropicProvider implements AIProviderInterface {
         'anthropic-version': '2023-06-01',
         ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
-      body: JSON.stringify({
-        messages: nonSystemMessages,
-        system: systemMessage,
-        model: requestModel,
-        max_tokens: options.maxTokens,
-        temperature: options.temperature,
-        stream: options.stream
-      }),
+      body: JSON.stringify(requestBody),
       signal: watchdog.signal
     })
     watchdog.keepAlive()
@@ -1076,13 +1094,12 @@ export class AnthropicProvider implements AIProviderInterface {
   async testConnection(model: string): Promise<{ model: string; responseMs: number }> {
     const start = Date.now()
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, model)
-    const requestBody = {
-      messages: [{ role: 'user', content: 'hello' }],
+    const requestBody = anthropicMessagesBody([{ role: 'user', content: 'hello' }], {
       model: requestModel,
-      max_tokens: 10,
+      maxTokens: 10,
       temperature: 0,
       stream: false
-    }
+    })
     try {
       const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
         method: 'POST',

@@ -35,6 +35,18 @@ describe('friendly AI errors', () => {
     )
   })
 
+  it('says plainly when a model refuses a request setting', () => {
+    const raw = 'Anthropic API error: 400 Bad Request — `temperature` is deprecated for this model.'
+    const { message, details } = advice(new Error(raw), {
+      provider: 'anthropic',
+      baseUrl: 'https://api.anthropic.com/v1'
+    })
+    expect(message).toBe(
+      "This model doesn't accept a setting Nexus sent with the request. Choose another model in Settings › AI."
+    )
+    expect(details).toBe(raw)
+  })
+
   it('says a missing model is not available', () => {
     const { message } = advice(
       new Error("Custom OpenAI-compatible API error: 404 Not Found — model 'llama9' not found"),
