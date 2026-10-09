@@ -196,10 +196,14 @@ export function registerPlanningHandlers({
   projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>
     planningService.getProjectMetrics(project.id)
   )
+  // Quick add and other surfaces create tasks outside the Board, so tell it.
   projectIpc(
     IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
-    (project, input: CreatePlanningWorkItemInput) =>
-      planningService.createWorkItem(project.id, input, human())
+    (project, input: CreatePlanningWorkItemInput) => {
+      const workItem = planningService.createWorkItem(project.id, input, human())
+      notifyPlanningChanged(project)
+      return workItem
+    }
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
