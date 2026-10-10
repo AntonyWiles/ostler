@@ -93,7 +93,8 @@ async function startElectron() {
   delete electronEnvironment.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    args: [root],
+    // Linux containers and CI run as root, where Chromium's sandbox will not start.
+    args: process.platform === 'linux' ? ['--no-sandbox', root] : [root],
     env: {
       ...electronEnvironment,
       NODE_ENV: 'production',

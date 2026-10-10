@@ -23,6 +23,13 @@ import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 
+// The Low-IL launcher is faked below, so the Windows-only platform gate is the
+// only thing stopping these tests running on Linux and macOS.
+vi.mock('../../electron/services/sandbox-service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../electron/services/sandbox-service')>()),
+  isSandboxSupported: true
+}))
+
 /** What the tool-call bridge answers an embedded agent's tool call with. */
 type ToolCallReply = { ok?: boolean; blocked?: boolean; warn?: string; error?: string }
 
@@ -134,7 +141,8 @@ describe('opencode-runner-service.ts', () => {
       expect(() => assertPathWithinSlot(slot, 'src/file.ts', 'write')).not.toThrow()
     })
 
-    it('blocks paths escaping the slot directory', () => {
+    // Backslash paths only separate directories on Windows; elsewhere they are one filename.
+    it.runIf(process.platform === 'win32')('blocks paths escaping the slot directory', () => {
       const slot = 'C:\\nexus\\slots\\slot-1'
       expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-2\\file.ts')).toBe(false)
       expect(isPathWithinSlot(slot, 'C:\\Windows\\System32\\calc.exe')).toBe(false)
@@ -144,6 +152,21 @@ describe('opencode-runner-service.ts', () => {
         /Nexus defense-in-depth: write execution outside workspace slot is blocked/
       )
     })
+
+    it.skipIf(process.platform === 'win32')(
+      'blocks POSIX paths escaping the slot directory',
+      () => {
+        const slot = '/nexus/slots/slot-1'
+        expect(isPathWithinSlot(slot, '/nexus/slots/slot-1/src/file.ts')).toBe(true)
+        expect(isPathWithinSlot(slot, '/nexus/slots/slot-2/file.ts')).toBe(false)
+        expect(isPathWithinSlot(slot, '/nexus/slots/slot-10/file.ts')).toBe(false)
+        expect(isPathWithinSlot(slot, '/etc/passwd')).toBe(false)
+        expect(isPathWithinSlot(slot, '../../secret.txt')).toBe(false)
+        expect(() => assertPathWithinSlot(slot, '../../secret.txt', 'write')).toThrow(
+          /Nexus defense-in-depth: write execution outside workspace slot is blocked/
+        )
+      }
+    )
   })
 
   it('uses a project provider/model only when its explicit override is enabled', () => {

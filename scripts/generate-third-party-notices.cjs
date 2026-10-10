@@ -37,7 +37,12 @@ const ALLOWED = new Set([
  */
 const OVERRIDES = {
   'opencode-windows-x64': { license: 'MIT', textFrom: 'opencode-ai' },
-  'opencode-windows-x64-baseline': { license: 'MIT', textFrom: 'opencode-ai' }
+  'opencode-windows-x64-baseline': { license: 'MIT', textFrom: 'opencode-ai' },
+  // npm installs these instead of the Windows binaries on Linux (development and CI only).
+  'opencode-linux-x64': { license: 'MIT', textFrom: 'opencode-ai' },
+  'opencode-linux-x64-baseline': { license: 'MIT', textFrom: 'opencode-ai' },
+  'opencode-linux-x64-baseline-musl': { license: 'MIT', textFrom: 'opencode-ai' },
+  'opencode-linux-x64-musl': { license: 'MIT', textFrom: 'opencode-ai' }
 }
 
 const LICENCE_FILE = /^(licen[cs]e|copying|notice)(\.(md|txt|markdown))?$|^licen[cs]e[-_.]/i

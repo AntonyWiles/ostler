@@ -92,6 +92,26 @@ function run(
   )
 }
 
+/**
+ * Whether a process is still running. A killed process whose parent is gone
+ * stays a zombie until PID 1 reaps it, and some container inits never do, so
+ * on Linux a zombie counts as gone.
+ */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+  } catch {
+    return false
+  }
+  if (process.platform !== 'linux') return true
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2)[0] !== 'Z'
+  } catch {
+    return false
+  }
+}
+
 const nodeScript = (script: string) => `node -e "${script}"`
 
 beforeEach(() => {
@@ -166,7 +186,7 @@ describe('runWorkspaceSetup', () => {
     expect(record.status).toBe('failed')
     expect(record.failure).toMatch(/timed out/)
     const pid = Number(fs.readFileSync(pidFile, 'utf8'))
-    expect(() => process.kill(pid, 0)).toThrow()
+    expect(isAlive(pid)).toBe(false)
   }, 30_000)
 
   it('is cancelled by its abort signal and leaves no process running', async () => {
@@ -181,7 +201,7 @@ describe('runWorkspaceSetup', () => {
     const record = await pending
     expect(record.status).toBe('cancelled')
     const pid = Number(fs.readFileSync(pidFile, 'utf8'))
-    expect(() => process.kill(pid, 0)).toThrow()
+    expect(isAlive(pid)).toBe(false)
   }, 30_000)
 
   it('runs with CI=1, the slot temp folder, and no embedded-server password', async () => {
@@ -270,7 +290,7 @@ describe('ending a session while its setup runs', () => {
     expect(state.sessions[0].status).toBe('done')
     expect(ctx.workspaceSetups.has(SESSION)).toBe(false)
     const pid = Number(fs.readFileSync(pidFile, 'utf8'))
-    expect(() => process.kill(pid, 0)).toThrow()
+    expect(isAlive(pid)).toBe(false)
   }, 30_000)
 
   it('reads an interrupted setup as cancelled once no setup is in flight', () => {
