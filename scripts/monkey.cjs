@@ -41,7 +41,8 @@ Options
   --viewport 1440x900         window size
   --build                     run npm run build and rebuild:native first
 
-Runs live in C:\\temp\\nexus-roadmap\\monkey\\<run>, never in your real Nexus data folder.`
+Runs live in C:\\temp\\nexus-roadmap\\monkey\\<run> (on Linux, $TMPDIR/nexus-roadmap/monkey/<run>),
+never in your real Nexus data folder.`
 
 const FLAGS = {
   '--ai': 'MONKEY_AI',
