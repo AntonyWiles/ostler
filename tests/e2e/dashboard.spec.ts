@@ -93,8 +93,13 @@ async function startElectron() {
   delete electronEnvironment.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    // Linux containers and CI run as root, where Chromium's sandbox will not start.
-    args: process.platform === 'linux' ? ['--no-sandbox', root] : [root],
+    // Linux CI runs as root, where Chromium's sandbox will not start. The keyring
+    // is named because a headless session has no desktop to pick it from; run
+    // `npm run test:e2e:linux` so one is running and unlocked.
+    args:
+      process.platform === 'linux'
+        ? ['--no-sandbox', '--password-store=gnome-libsecret', root]
+        : [root],
     env: {
       ...electronEnvironment,
       NODE_ENV: 'production',
@@ -1373,7 +1378,7 @@ test('creates a project with no folder and adds a task to it', async () => {
 test('creates a project from the Event planning template and finds its first milestone', async () => {
   await launchApp()
 
-  await window.getByRole('button', { name: 'New project' }).click()
+  await window.getByRole('button', { name: 'New project', exact: true }).click()
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await wizard.getByRole('radio', { name: 'From a template' }).check()
   await wizard.getByRole('button', { name: 'Next' }).click()
@@ -1935,7 +1940,7 @@ test('imports a small CSV into a new project, then undoes the import from the In
     })) as unknown as typeof dialog.showOpenDialog
   }, csvPath)
 
-  await window.getByRole('button', { name: 'New project' }).click()
+  await window.getByRole('button', { name: 'New project', exact: true }).click()
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
   await wizard.getByRole('button', { name: 'Next' }).click()

@@ -97,8 +97,13 @@ export async function startApp(
   delete env.ELECTRON_RUN_AS_NODE
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    // Linux containers and CI run as root, where Chromium's sandbox will not start.
-    args: process.platform === 'linux' ? ['--no-sandbox', root] : [root],
+    // Linux CI runs as root, where Chromium's sandbox will not start. The keyring
+    // is named because a headless session has no desktop to pick it from; run
+    // `npm run test:e2e:linux` so one is running and unlocked.
+    args:
+      process.platform === 'linux'
+        ? ['--no-sandbox', '--password-store=gnome-libsecret', root]
+        : [root],
     env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
   })
   const page = await app.firstWindow()

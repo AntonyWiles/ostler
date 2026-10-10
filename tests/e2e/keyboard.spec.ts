@@ -111,11 +111,13 @@ async function tabTo(page: Page, locator: Locator, options: { back?: boolean; ma
 
 /**
  * Types an ISO date into a native date field, in the segment order Windows'
- * regional format gives it.
+ * regional format gives it. Elsewhere Chromium orders it by the UI locale.
  */
 async function typeDate(page: Page, iso: string) {
   const [year, month, day] = iso.split('-')
-  const locale = await target!.app.evaluate(({ app }) => app.getSystemLocale())
+  const locale = await target!.app.evaluate(({ app }) =>
+    process.platform === 'win32' ? app.getSystemLocale() : app.getLocale()
+  )
   const order = new Intl.DateTimeFormat(locale)
     .formatToParts(new Date(2026, 10, 2))
     .map((part) => part.type)
