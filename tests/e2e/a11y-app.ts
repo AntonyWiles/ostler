@@ -13,6 +13,7 @@ import {
   type ThemeSetting,
   type WatchedProject
 } from '../../src/shared/nexus-api'
+import { electronArgs } from './electron-args'
 
 /**
  * Launching Nexus for the accessibility suite (P9.2): a throwaway data folder,
@@ -97,13 +98,7 @@ export async function startApp(
   delete env.ELECTRON_RUN_AS_NODE
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    // Linux CI runs as root, where Chromium's sandbox will not start. The keyring
-    // is named because a headless session has no desktop to pick it from; run
-    // `npm run test:e2e:linux` so one is running and unlocked.
-    args:
-      process.platform === 'linux'
-        ? ['--no-sandbox', '--password-store=gnome-libsecret', root]
-        : [root],
+    args: electronArgs(root),
     env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
   })
   const page = await app.firstWindow()

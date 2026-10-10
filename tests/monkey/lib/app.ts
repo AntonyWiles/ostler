@@ -6,6 +6,7 @@ import { createRequire } from 'module'
 import type { MonkeyOptions } from './options'
 import type { Recorder } from './recorder'
 import { PAGE_PROBE_SCRIPT } from './page-probe'
+import { electronArgs } from '../../e2e/electron-args'
 
 /**
  * Starting, restarting and stopping Nexus for a monkey run: always on the
@@ -121,7 +122,7 @@ export async function launchApp(
   delete environment.NEXUS_AI_API_KEY
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    args: [REPO_ROOT],
+    args: electronArgs(REPO_ROOT),
     env: {
       ...environment,
       NODE_ENV: 'production',
@@ -201,7 +202,8 @@ async function installNativeStubs(app: ElectronApplication, options: MonkeyOptio
       replace(dialog, 'showSaveDialog', async (...args: unknown[]) => {
         const request = describe(args) as { defaultPath?: string } | undefined
         const suggested = (request?.defaultPath ?? 'nexus-export').split(/[\\/]/).pop()
-        const filePath = `${directory}\\${Date.now()}-${suggested}`
+        const separator = process.platform === 'win32' ? '\\' : '/'
+        const filePath = `${directory}${separator}${Date.now()}-${suggested}`
         record('save-dialog', { request, answered: filePath })
         return { canceled: false, filePath }
       })

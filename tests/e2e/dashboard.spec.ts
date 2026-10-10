@@ -12,6 +12,7 @@ import {
   type NexusConfig,
   type WatchedProject
 } from '../../src/shared/nexus-api'
+import { electronArgs } from './electron-args'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
@@ -93,13 +94,7 @@ async function startElectron() {
   delete electronEnvironment.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    // Linux CI runs as root, where Chromium's sandbox will not start. The keyring
-    // is named because a headless session has no desktop to pick it from; run
-    // `npm run test:e2e:linux` so one is running and unlocked.
-    args:
-      process.platform === 'linux'
-        ? ['--no-sandbox', '--password-store=gnome-libsecret', root]
-        : [root],
+    args: electronArgs(root),
     env: {
       ...electronEnvironment,
       NODE_ENV: 'production',

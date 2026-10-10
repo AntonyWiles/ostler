@@ -7,9 +7,13 @@ import { execFileSync } from 'child_process'
 import * as net from 'node:net'
 import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { electronArgs } from './electron-args'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
+const APP_VERSION = (
+  JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
+).version
 const shots = path.join(root, 'ui-audit-shots')
 
 let app: ElectronApplication
@@ -79,9 +83,12 @@ test('capture ui', async () => {
     JSON.stringify(
       {
         ...DEFAULT_CONFIG,
+        // Past the first-run welcome and What's new, which otherwise cover the shell.
+        ui: { ...DEFAULT_CONFIG.ui, firstRunCompleted: true, lastSeenVersion: APP_VERSION },
         projects: [project, project2],
-        harness: { ...DEFAULT_CONFIG.harness, port: harnessPort },
-        automationApi: { ...DEFAULT_CONFIG.automationApi, port: automationPort }
+        // Agents are off for new installs (D10); the audit captures their screens too.
+        harness: { ...DEFAULT_CONFIG.harness, enabled: true, port: harnessPort },
+        automationApi: { ...DEFAULT_CONFIG.automationApi, enabled: true, port: automationPort }
       },
       null,
       2
@@ -91,7 +98,7 @@ test('capture ui', async () => {
   delete env.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
-    args: [root],
+    args: electronArgs(root),
     env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
   })
   win = await app.firstWindow()
@@ -192,7 +199,7 @@ test('capture ui', async () => {
   console.log('STATUS BAR:', JSON.stringify(statusbar))
 
   await shot('01-home')
-  await win.getByRole('link', { name: /Nexus Dashboard/ }).click()
+  await win.getByRole('link', { name: 'Nexus Dashboard', exact: true }).click()
   await win.waitForTimeout(1500)
   const header = await win.locator('.nexus-workspace-header').innerText()
   console.log('PROJECT HEADER:', JSON.stringify(header))

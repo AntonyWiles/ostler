@@ -29,7 +29,7 @@
     "test:integration": "npm run rebuild:test && vitest run tests/integration/automation-http-server.test.ts tests/integration/harness-workflow.test.ts tests/integration/harness-http-server.test.ts tests/integration/reports.test.ts tests/integration/ai-settings.test.ts",
     "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
     "test:e2e": "playwright test",
-    "test:e2e:linux": "sh scripts/e2e-linux.sh",
+    "test:e2e:linux": "sh scripts/linux-headless.sh npx playwright test",
     "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
     "monkey": "node scripts/monkey.cjs",
     "perf": "node scripts/perf.cjs",
