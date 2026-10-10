@@ -417,9 +417,21 @@ const TOOL_CALL_RATE_WINDOW_MS = 60_000
  * answered every call with errors like `fatal: '$GIT_DIR' too big` and the
  * agent's snapshots silently failed. Git's own environment is per-repository
  * state, not inheritable configuration; a fresh worktree must discover its own.
+ *
+ * Provider base URLs go too. Nexus's settings choose the endpoint, but the AI
+ * SDK packages opencode loads read `ANTHROPIC_BASE_URL` and friends on their
+ * own and expect them to end in `/v1`. Launched from a shell that set
+ * `ANTHROPIC_BASE_URL=https://api.anthropic.com` (Claude Code does), every
+ * request went to `/messages` instead of `/v1/messages` and failed 404.
  */
+const PROVIDER_BASE_URL_ENV = /^(ANTHROPIC|OPENAI|GOOGLE_GENERATIVE_AI)_BASE_URL$/
+
 function inheritableEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith('GIT_') && !PROVIDER_BASE_URL_ENV.test(key)
+    )
+  )
 }
 
 /** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
