@@ -123,9 +123,13 @@ export function insertLibraryTextItem(
     updatedAt: now,
     archivedAt: null
   }
+  // A project's first design brief is its brief: the Overview shows it, and
+  // nobody has to find a checkbox first. Only an explicit false keeps it out.
+  const primary =
+    item.kind === 'brief' && (input.isPrimaryBrief ?? !repository.hasPrimaryBrief(projectId))
   repository.insertItem(item)
   repository.insertRevision(item)
-  if (input.isPrimaryBrief && item.kind === 'brief') {
+  if (primary) {
     repository.clearPrimaryBrief(projectId)
     repository.setPrimaryBriefFlag(item.id)
     item.isPrimaryBrief = true

@@ -208,6 +208,17 @@ export class LibraryRepository {
     this.db.prepare('UPDATE library_items SET is_primary_brief = 1 WHERE id = ?').run(itemId)
   }
 
+  /** Whether the project has a primary brief that is not archived. */
+  hasPrimaryBrief(projectId: string): boolean {
+    return (
+      this.db
+        .prepare(
+          'SELECT 1 FROM library_items WHERE project_id = ? AND is_primary_brief = 1 AND archived_at IS NULL LIMIT 1'
+        )
+        .get(projectId) !== undefined
+    )
+  }
+
   deleteItem(itemId: string): void {
     this.db.prepare('DELETE FROM library_items WHERE id = ?').run(itemId)
   }
