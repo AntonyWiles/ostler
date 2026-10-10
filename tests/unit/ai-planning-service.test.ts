@@ -414,9 +414,12 @@ describe('AIPlanningService', () => {
     )
     const service = createService()
 
-    const draft = await service.draftDecision('project-one', 'Project One', {
-      targetWorkItem: existingItem
-    })
+    const draft = await service.draftDecision(
+      'project-one',
+      'Project One',
+      { targetWorkItem: existingItem },
+      [existingItem.id]
+    )
 
     expect(draft).toMatchObject({
       projectId: 'project-one',
@@ -439,6 +442,31 @@ describe('AIPlanningService', () => {
 
     const loaded = service.getDecisionDraft('project-one', draft.draftId)
     expect(loaded).toEqual(draft)
+  })
+
+  it('links a drafted decision only to tasks the model was shown', async () => {
+    // A goal's id, an invented id and a duplicate: none can be ticked in the
+    // review, and saving with any of them failed with "Linked planning work
+    // item not found" (found by the GUI monkey).
+    chat.mockReturnValue(
+      response(
+        JSON.stringify({
+          title: 'Use WinForms',
+          decision: 'Build the window with WinForms.',
+          linkedWorkItemIds: [goal.id, existingItem.id, 'made-up-id', existingItem.id]
+        })
+      )
+    )
+    const service = createService()
+
+    const draft = await service.draftDecision(
+      'project-one',
+      'Project One',
+      { planningSummary: { goals: [goal], recentWorkItems: [existingItem] } },
+      [existingItem.id]
+    )
+
+    expect(draft.linkedWorkItemIds).toEqual([existingItem.id])
   })
 
   it('rejects invalid or malformed AI decision drafts', async () => {

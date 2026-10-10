@@ -818,10 +818,17 @@ export class AIPlanningService {
     return draft
   }
 
+  /**
+   * Drafts a decision record. `shownWorkItemIds` are the tasks the evidence
+   * showed the model: the only ones the draft may link, because a link the
+   * person cannot see in the review (a goal's or milestone's id, or a made-up
+   * one) would make Save fail with no way to untick it.
+   */
   async draftDecision(
     projectId: string,
     projectName: string,
-    evidence: Record<string, unknown>
+    evidence: Record<string, unknown>,
+    shownWorkItemIds: string[] = []
   ): Promise<AIDecisionDraft> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
@@ -846,7 +853,8 @@ export class AIPlanningService {
       projectId,
       config.ai.provider,
       model,
-      response
+      response,
+      new Set(shownWorkItemIds)
     )
     assertDestinationProjectOutput({
       title: draft.title,
@@ -1291,7 +1299,8 @@ export class AIPlanningService {
     projectId: string,
     provider: NexusConfig['ai']['provider'],
     model: string,
-    response: string
+    response: string,
+    shownWorkItemIds: Set<string>
   ): AIDecisionDraft {
     const parsed = parseDraft(response, 'decisionDraft')
     if (typeof parsed.title !== 'string' || typeof parsed.decision !== 'string') {
@@ -1320,10 +1329,14 @@ export class AIPlanningService {
         ? parsed.date
         : new Date().toISOString().slice(0, 10)
     const linkedWorkItemIds = Array.isArray(parsed.linkedWorkItemIds)
-      ? parsed.linkedWorkItemIds
-          .filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
-          .map((id) => id.trim())
-          .slice(0, 50)
+      ? [
+          ...new Set(
+            parsed.linkedWorkItemIds
+              .filter((id): id is string => typeof id === 'string')
+              .map((id) => id.trim())
+              .filter((id) => shownWorkItemIds.has(id))
+          )
+        ].slice(0, 50)
       : []
     const rationale =
       typeof parsed.rationale === 'string' ? parsed.rationale.trim().slice(0, 1500) : ''

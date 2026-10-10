@@ -633,6 +633,7 @@ export function registerPlanningHandlers({
         .getGitEvents(projectId, 30)
         .filter((commit) => Date.parse(commit.date) >= since)
         .slice(0, 15)
+      const recentWorkItems = planningService.listWorkItems(projectId).slice(0, 50)
       const evidence = {
         projectName: project.name,
         projectNotes: project.notes || '',
@@ -659,10 +660,12 @@ export function registerPlanningHandlers({
             .listMilestones(projectId)
             .slice(0, 15)
             .map(({ id, name, outcome }) => ({ id, name, outcome })),
-          recentWorkItems: planningService
-            .listWorkItems(projectId)
-            .slice(0, 50)
-            .map(({ id, title, status, priority }) => ({ id, title, status, priority }))
+          recentWorkItems: recentWorkItems.map(({ id, title, status, priority }) => ({
+            id,
+            title,
+            status,
+            priority
+          }))
         },
         recentActivity: {
           fileChanges: database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
@@ -670,7 +673,17 @@ export function registerPlanningHandlers({
           recentCommits: gitCommits.map((c) => ({ hash: c.abbreviatedHash, message: c.message }))
         }
       }
-      return await aiPlanningService.draftDecision(projectId, project.name, evidence)
+      // The draft may link only the tasks the model was shown.
+      const shownWorkItemIds = [
+        ...(targetWorkItem ? [targetWorkItem.id] : []),
+        ...recentWorkItems.map((item) => item.id)
+      ]
+      return await aiPlanningService.draftDecision(
+        projectId,
+        project.name,
+        evidence,
+        shownWorkItemIds
+      )
     }
   )
   mutatingIpc(
