@@ -32,6 +32,6 @@ export const AGENT_PROVIDER_OPTIONS = [
 
 export const AGENT_DEFAULT_MODELS: Record<string, string> = {
   openai: 'gpt-4o',
-  anthropic: 'claude-3-5-sonnet-20240620',
+  anthropic: 'claude-sonnet-5-5',
   google: 'gemini-2.0-flash'
 }

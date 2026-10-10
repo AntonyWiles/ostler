@@ -88,33 +88,27 @@ const OPENAI_MODEL_OPTIONS: ModelOption[] = [
 
 const ANTHROPIC_MODEL_OPTIONS: ModelOption[] = [
   {
-    value: 'claude-3-5-sonnet-20240620',
+    value: 'claude-sonnet-5-5',
     get label() {
-      return t('ai:modelOptions.claude35Sonnet')
+      return t('ai:modelOptions.claudeSonnet55')
     }
   },
   {
-    value: 'claude-3-5-haiku-20241022',
+    value: 'claude-haiku-5-5',
     get label() {
-      return t('ai:modelOptions.claude35Haiku')
+      return t('ai:modelOptions.claudeHaiku55')
     }
   },
   {
-    value: 'claude-3-7-sonnet-20250219',
+    value: 'claude-opus-5-5',
     get label() {
-      return t('ai:modelOptions.claude37Sonnet')
+      return t('ai:modelOptions.claudeOpus55')
     }
   },
   {
-    value: 'claude-sonnet-4-20250514',
+    value: 'claude-fable-5-1',
     get label() {
-      return t('ai:modelOptions.claudeSonnet4')
-    }
-  },
-  {
-    value: 'claude-opus-4-20250514',
-    get label() {
-      return t('ai:modelOptions.claudeOpus4')
+      return t('ai:modelOptions.claudeFable51')
     }
   }
 ]

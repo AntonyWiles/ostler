@@ -103,7 +103,7 @@ export const AI_PRESETS: readonly AiPreset[] = [
     defaultBaseUrl: 'https://api.anthropic.com/v1',
     needsKey: true,
     docsUrl: 'https://console.anthropic.com/settings/keys',
-    recommendedModel: 'claude-sonnet-4-20250514',
+    recommendedModel: 'claude-sonnet-5-5',
     get description() {
       return t('ai:aiPresets.needsAnthropicAccountKey')
     }
