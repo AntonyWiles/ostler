@@ -6,6 +6,7 @@ import { HealthBadge } from './HealthBadge'
 import { MilestoneDue } from './MilestoneDue'
 import { milestoneProgress } from './milestone-progress'
 import { t } from '@shared/i18n'
+import { HEALTH_TONE } from '@shared/planning/health'
 
 /** Open milestones (active first), each with its progress, due date and health. */
 export function MilestonesGlance({
@@ -64,7 +65,7 @@ export function MilestonesGlance({
                       doneCount: progress.byStatus.done.length,
                       linkedCount: progress.linked.length
                     })}
-                    tone={progress.health.health === 'on-track' ? 'success' : 'accent'}
+                    tone={HEALTH_TONE[progress.health.health] === 'success' ? 'success' : 'accent'}
                   />
                   <div className="overview-milestone__meta">
                     <span>

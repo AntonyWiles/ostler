@@ -184,3 +184,20 @@
 .milestone-card__disclosure[open] .milestone-card__chevron {
   transform: rotate(90deg);
 }
+
+.milestone-card__list-head {
+  margin: var(--space-200) 0 0;
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.milestone-card__action {
+  margin-top: var(--space-100);
+}
+
+.milestone-card__action .ui-button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}

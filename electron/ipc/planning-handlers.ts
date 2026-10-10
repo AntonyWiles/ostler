@@ -2,6 +2,8 @@ import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
+import { clipForModel, perRecordBudget } from '@shared/ai-evidence'
+import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 import type {
   AIDecisionApproval,
   AIDraftSource,
@@ -555,16 +557,31 @@ export function registerPlanningHandlers({
         : undefined
       // Bounded, milestone-scoped evidence only: the advisory is about this
       // milestone, and a wider dump would invite comment on the whole project.
+      // Descriptions share one budget, so a milestone with one task sends that
+      // task whole rather than a fixed slice of it.
+      const descriptionLimit = perRecordBudget(linkedItems.length, 24000, 800, 6000)
+      const today = new Date().toISOString().slice(0, 10)
+      const doneCount = linkedItems.filter((item) => item.status === 'done').length
+      // The same rule as the card's badge, so the review never contradicts it.
+      const health = milestoneHealth({
+        linkedCount: linkedItems.length,
+        blockedCount: linkedItems.filter((item) => item.status === 'blocked').length,
+        overdue: milestoneOverdue(milestone, today),
+        doneCount,
+        open: milestone.status !== 'complete' && milestone.status !== 'archived'
+      }).health
       const evidence = {
         milestone: {
           name: milestone.name,
-          outcome: milestone.outcome.slice(0, 1200),
+          outcome: clipForModel(milestone.outcome, 1200),
           status: milestone.status,
           targetDate: milestone.targetDate,
           successCriteria: milestone.successCriteria.slice(0, 10)
         },
-        goal: goal ? { title: goal.title, outcome: goal.outcome.slice(0, 1200) } : null,
-        today: new Date().toISOString().slice(0, 10),
+        goal: goal ? { title: goal.title, outcome: clipForModel(goal.outcome, 1200) } : null,
+        today,
+        linkedWorkDone: `${doneCount} of ${linkedItems.length}`,
+        readyToClose: health === 'ready-to-close',
         linkedWorkItems: linkedItems.map(
           ({
             id,
@@ -578,7 +595,7 @@ export function registerPlanningHandlers({
           }) => ({
             id,
             title,
-            description: description.slice(0, 1200),
+            description: clipForModel(description, descriptionLimit),
             status,
             priority,
             acceptanceCriteria: acceptanceCriteria.slice(0, 10),
@@ -593,7 +610,8 @@ export function registerPlanningHandlers({
         milestoneId,
         milestone.name,
         evidence,
-        libraryItemIds(selectedItemIds)
+        libraryItemIds(selectedItemIds),
+        health === 'ready-to-close'
       )
     }
   )
@@ -711,14 +729,14 @@ export function registerPlanningHandlers({
           planningGoals: goals.map(({ id, title, outcome, status }) => ({
             id,
             title,
-            outcome: outcome.slice(0, 1200),
+            outcome: clipForModel(outcome, 1200),
             status
           })),
           planningMilestones: milestones.map(
             ({ id, name, outcome, status, targetDate, successCriteria }) => ({
               id,
               name,
-              outcome: outcome.slice(0, 1200),
+              outcome: clipForModel(outcome, 1200),
               status,
               targetDate,
               successCriteria: successCriteria.slice(0, 10)
@@ -738,7 +756,7 @@ export function registerPlanningHandlers({
             }) => ({
               id,
               title,
-              description: description.slice(0, 800),
+              description: clipForModel(description, 800),
               status,
               priority,
               labels: labels.slice(0, 10),

@@ -4,6 +4,7 @@ import type {
   AIDecisionDraft,
   AILibraryGoalProposal,
   AIMasterPlanDraft,
+  AIMilestoneAction,
   AIMilestoneAdvisory,
   AIMilestoneRecommendation,
   AINextTasksDraft,
@@ -78,6 +79,46 @@ function extractJsonObject(response: string): string {
  * Stable hash of the evidence an advisory was built from, so a card can tell
  * "reviewed and nothing has changed" from "reviewed, but the work has moved on".
  */
+/**
+ * The one-click edit a milestone recommendation offers, or none. Every id must
+ * be one the model was shown: a linked task for a criterion, a listed library
+ * item for "include". Anything else is dropped rather than shown as a button
+ * that would fail or touch the wrong record.
+ */
+export function milestoneAction(
+  value: unknown,
+  known: { workItemIds: Set<string>; libraryItems: Map<string, string> }
+): AIMilestoneAction | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Record<string, unknown>
+  const text = (field: unknown, max: number) =>
+    typeof field === 'string' ? field.trim().slice(0, max) : ''
+  switch (raw.kind) {
+    case 'add-task': {
+      const title = text(raw.title, 200)
+      return title ? { kind: 'add-task', title, description: text(raw.description, 4000) } : null
+    }
+    case 'add-success-criterion': {
+      const criterion = text(raw.text, 500)
+      return criterion ? { kind: 'add-success-criterion', text: criterion } : null
+    }
+    case 'add-acceptance-criterion': {
+      const criterion = text(raw.text, 500)
+      const workItemId = text(raw.workItemId, 200)
+      return criterion && known.workItemIds.has(workItemId)
+        ? { kind: 'add-acceptance-criterion', workItemId, text: criterion }
+        : null
+    }
+    case 'include-library-item': {
+      const itemId = text(raw.itemId, 200)
+      const title = known.libraryItems.get(itemId)
+      return title !== undefined ? { kind: 'include-library-item', itemId, title } : null
+    }
+    default:
+      return null
+  }
+}
+
 export function milestoneEvidenceFingerprint(evidence: unknown): string {
   return createHash('sha256').update(JSON.stringify(evidence)).digest('hex').slice(0, 32)
 }
@@ -170,6 +211,8 @@ export class AIPlanningService {
     warning: string | null
     /** Ids the context showed the model; the only ids a draft may attach. */
     contextIds: Set<string>
+    /** Items the context named without their content, by id, with their titles. */
+    listed: Map<string, string>
   }> {
     const config = this.getConfig()
     const library = this.getLibrary()
@@ -201,7 +244,13 @@ export class AIPlanningService {
     )) {
       response += chunk
     }
-    return { response, sources, warning, contextIds: libraryContextItemIds(context) }
+    return {
+      response,
+      sources,
+      warning,
+      contextIds: libraryContextItemIds(context),
+      listed: new Map((context?.listed ?? []).map((entry) => [entry.id, entry.title]))
+    }
   }
 
   /** The repository outline as evidence, or nothing when it cannot be read. */
@@ -390,12 +439,13 @@ export class AIPlanningService {
     milestoneId: string,
     milestoneName: string,
     evidence: Record<string, unknown>,
-    selectedItemIds: string[] = []
+    selectedItemIds: string[] = [],
+    readyToClose = false
   ): Promise<AIMilestoneAdvisory> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
     const prompt = buildMilestoneAdvisoryUserPrompt(projectName, milestoneName, evidence)
-    const { response, sources, warning } = await this.chatWithLibrary(
+    const { response, sources, warning, listed } = await this.chatWithLibrary(
       provider,
       projectId,
       NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
@@ -403,13 +453,22 @@ export class AIPlanningService {
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
       selectedItemIds
     )
+    const linked = Array.isArray(evidence.linkedWorkItems)
+      ? (evidence.linkedWorkItems as { id: string }[]).map((item) => item.id)
+      : []
     const advisory = this.parseMilestoneAdvisory(
       projectId,
       milestoneId,
       config.ai.provider,
       model,
       response,
-      milestoneEvidenceFingerprint(evidence)
+      milestoneEvidenceFingerprint(evidence),
+      {
+        readyToClose,
+        workItemIds: new Set(linked),
+        // Only items the context listed without their content are worth a click.
+        libraryItems: listed
+      }
     )
     advisory.sources = sources
     if (warning) advisory.warnings = [warning, ...advisory.warnings]
@@ -1097,7 +1156,12 @@ export class AIPlanningService {
     provider: NexusConfig['ai']['provider'],
     model: string,
     response: string,
-    evidenceFingerprint: string
+    evidenceFingerprint: string,
+    known: {
+      readyToClose: boolean
+      workItemIds: Set<string>
+      libraryItems: Map<string, string>
+    } = { readyToClose: false, workItemIds: new Set(), libraryItems: new Map() }
   ): AIMilestoneAdvisory {
     const parsed = parseDraft(response, 'milestoneAdvisory') as {
       health?: unknown
@@ -1111,8 +1175,13 @@ export class AIPlanningService {
     if (typeof parsed.headline !== 'string' || typeof parsed.summary !== 'string') {
       throw unusableAnswer(t('errors:aiPlanningService.milestoneAdvisoryWasMissing'))
     }
-    const health =
-      parsed.health === 'blocked' || parsed.health === 'at-risk' ? parsed.health : 'on-track'
+    // Every linked task done is a fact, not the model's judgement: the verdict
+    // follows the card's rule, and the model's doubts stay in its list.
+    const health = known.readyToClose
+      ? 'ready-to-close'
+      : parsed.health === 'blocked' || parsed.health === 'at-risk'
+        ? parsed.health
+        : 'on-track'
     // An empty list is a legitimate verdict here, unlike the next-task draft
     // which must always return five. Nothing is padded to fill the card.
     const recommendations: AIMilestoneRecommendation[] = Array.isArray(parsed.recommendations)
@@ -1123,7 +1192,15 @@ export class AIPlanningService {
           const title = item.title.trim().slice(0, 200)
           const rationale = item.rationale.trim().slice(0, 2000)
           if (!title || !rationale) return []
-          return [{ title, rationale, evidence: this.stringList(item.evidence, 10) }]
+          const action = milestoneAction(item.action, known)
+          return [
+            {
+              title,
+              rationale,
+              evidence: this.stringList(item.evidence, 10),
+              ...(action ? { action } : {})
+            }
+          ]
         })
       : []
     return {
@@ -1138,7 +1215,7 @@ export class AIPlanningService {
       headline: parsed.headline.trim().slice(0, 300),
       summary: parsed.summary.trim().slice(0, 4000),
       recommendations,
-      risks: this.stringList(parsed.risks, 5),
+      risks: this.stringList(parsed.risks, 3),
       assumptions: this.stringList(parsed.assumptions, 10),
       warnings: this.stringList(parsed.warnings, 10),
       evidenceFingerprint

@@ -39,7 +39,9 @@ export function milestoneProgress(
     health: milestoneHealth({
       linkedCount: linked.length,
       blockedCount: byStatus.blocked.length,
-      overdue
+      overdue,
+      doneCount: byStatus.done.length,
+      open: milestone.status !== 'complete' && milestone.status !== 'archived'
     })
   }
 }

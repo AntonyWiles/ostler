@@ -1,13 +1,21 @@
 import { HEALTH_LABEL, HEALTH_TONE, type HealthVerdict } from '@shared/planning/health'
 import { Badge } from '../../ui'
-import { Ban, CircleCheck, CircleDashed, TriangleAlert, type LucideIcon } from '../../ui/icons'
+import {
+  Ban,
+  CircleCheck,
+  CircleDashed,
+  Flag,
+  TriangleAlert,
+  type LucideIcon
+} from '../../ui/icons'
 import type { Health } from '@shared/planning/health'
 
 const HEALTH_ICON: Record<Health, LucideIcon> = {
   'on-track': CircleCheck,
   'at-risk': TriangleAlert,
   blocked: Ban,
-  'no-work': CircleDashed
+  'no-work': CircleDashed,
+  'ready-to-close': Flag
 }
 
 /** A milestone's or project's health: icon, word and tone from one rule (health.ts). */

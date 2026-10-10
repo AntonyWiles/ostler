@@ -65,6 +65,13 @@ describe('milestone and project health', () => {
     )
   })
 
+  it('asks to close an open milestone whose linked work is all done, even past its date', () => {
+    const done = { linkedCount: 2, blockedCount: 0, overdue: true, doneCount: 2 }
+    expect(milestoneHealth({ ...done, open: true }).health).toBe('ready-to-close')
+    expect(milestoneHealth({ ...done, open: false }).health).toBe('at-risk')
+    expect(milestoneHealth({ ...done, doneCount: 1, open: true }).health).toBe('at-risk')
+  })
+
   it('counts only open milestones as overdue', () => {
     const due = { targetDate: '2026-01-01' }
     expect(milestoneOverdue({ ...due, status: 'active' }, '2026-02-01')).toBe(true)

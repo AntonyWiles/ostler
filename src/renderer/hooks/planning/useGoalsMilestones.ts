@@ -106,7 +106,21 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
     })
   }
 
+  /** Appends one success criterion, skipping it when the milestone already has it. */
+  const addMilestoneSuccessCriterion = async (milestone: PlanningMilestone, criterion: string) => {
+    const text = criterion.trim()
+    if (!text || milestone.successCriteria.includes(text)) return
+    await runBusy(t('tasks:useGoalsMilestones.couldntUpdateMilestoneTry'), async () => {
+      const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+        successCriteria: [...milestone.successCriteria, text]
+      })
+      assertResult(result)
+      replaceMilestone(result.value)
+    })
+  }
+
   return {
+    addMilestoneSuccessCriterion,
     setGoalStatus,
     editGoalDetails,
     deleteGoal,

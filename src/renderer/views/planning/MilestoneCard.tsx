@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type {
+  AIMilestoneAction,
   AIMilestoneAdvisory,
   PlanningMilestone,
   PlanningMilestoneStatus,
@@ -36,6 +38,7 @@ import type { MilestoneProgress } from './milestone-progress'
 import './MilestoneCard.css'
 import { t } from '@shared/i18n'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
+import { HEALTH_TONE } from '@shared/planning/health'
 
 export const MILESTONE_STATUS_OPTIONS: { value: PlanningMilestoneStatus; label: string }[] = [
   {
@@ -222,7 +225,7 @@ export function MilestoneCard({
   advisory: AIMilestoneAdvisory | null
   reviewing: boolean
   reviewDisabled: boolean
-  onReview: () => void
+  onReview: (selectedItemIds?: string[]) => void
   onEdit: () => void
   onStatusChange: (status: PlanningMilestoneStatus) => void
   onDelete: () => void
@@ -286,7 +289,7 @@ export function MilestoneCard({
         value={done}
         max={Math.max(progress.linked.length, 1)}
         valueText={t('tasks:milestoneCard.tasksDone', { count: progress.linked.length, done })}
-        tone={progress.health.health === 'on-track' ? 'success' : 'accent'}
+        tone={HEALTH_TONE[progress.health.health] === 'success' ? 'success' : 'accent'}
       />
 
       <div className="milestone-card__meta">
@@ -368,7 +371,7 @@ export function MilestoneCard({
               variant="ai"
               loading={reviewing}
               disabled={reviewDisabled}
-              onClick={onReview}
+              onClick={() => onReview()}
             >
               {advisory ? t('tasks:milestoneCard.reviewAgain') : t('tasks:milestoneCard.reviewAi')}
             </Button>
@@ -390,20 +393,36 @@ export function MilestoneCard({
               </div>
               <p>{advisory.summary}</p>
               {advisory.recommendations.length > 0 && (
-                <ul className="milestone-card__list">
-                  {advisory.recommendations.map((recommendation) => (
-                    <li key={recommendation.title}>
-                      <strong>{recommendation.title}.</strong> {recommendation.rationale}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <h5 className="milestone-card__list-head">{t('tasks:milestoneCard.toDecide')}</h5>
+                  <ul className="milestone-card__list">
+                    {advisory.recommendations.map((recommendation) => (
+                      <li key={recommendation.title}>
+                        <strong>{recommendation.title}.</strong> {recommendation.rationale}
+                        {recommendation.action && (
+                          <AdvisoryActionButton
+                            ws={ws}
+                            milestone={milestone}
+                            linked={progress.linked}
+                            action={recommendation.action}
+                            disabled={ws.busy || reviewing || reviewDisabled}
+                            onReview={onReview}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
               {advisory.risks.length > 0 && (
-                <ul className="milestone-card__list">
-                  {advisory.risks.map((risk) => (
-                    <li key={risk}>{risk}</li>
-                  ))}
-                </ul>
+                <>
+                  <h5 className="milestone-card__list-head">{t('tasks:milestoneCard.risks')}</h5>
+                  <ul className="milestone-card__list">
+                    {advisory.risks.map((risk) => (
+                      <li key={risk}>{risk}</li>
+                    ))}
+                  </ul>
+                </>
               )}
               <AiWarnings warnings={advisory.warnings} />
               <p
@@ -423,5 +442,89 @@ export function MilestoneCard({
         </section>
       )}
     </Card>
+  )
+}
+
+/**
+ * The one edit a recommendation proposes, applied only when the owner clicks.
+ * Once applied the button says so, so a second click cannot add it twice.
+ */
+function AdvisoryActionButton({
+  ws,
+  milestone,
+  linked,
+  action,
+  disabled,
+  onReview
+}: {
+  ws: PlanningWorkspace
+  milestone: PlanningMilestone
+  linked: MilestoneProgress['linked']
+  action: AIMilestoneAction
+  disabled: boolean
+  onReview: (selectedItemIds?: string[]) => void
+}) {
+  const [applied, setApplied] = useState(false)
+  const task =
+    action.kind === 'add-acceptance-criterion'
+      ? linked.find((item) => item.id === action.workItemId)
+      : undefined
+  const already =
+    applied ||
+    (action.kind === 'add-success-criterion' && milestone.successCriteria.includes(action.text)) ||
+    (action.kind === 'add-acceptance-criterion' &&
+      task?.acceptanceCriteria.includes(action.text) === true)
+  if (action.kind === 'add-acceptance-criterion' && !task) return null
+
+  const run = async () => {
+    switch (action.kind) {
+      case 'add-task':
+        ws.openWorkItemCreate('backlog', milestone.id)
+        ws.setItemTitle(action.title)
+        ws.setItemDescription(action.description)
+        return
+      case 'add-success-criterion':
+        await ws.addMilestoneSuccessCriterion(milestone, action.text)
+        setApplied(true)
+        return
+      case 'add-acceptance-criterion':
+        if (
+          task &&
+          (await ws.updateWorkItemInline(task, {
+            acceptanceCriteria: [...task.acceptanceCriteria, action.text]
+          }))
+        )
+          setApplied(true)
+        return
+      case 'include-library-item':
+        onReview([action.itemId])
+        return
+    }
+  }
+
+  const label =
+    action.kind === 'add-task'
+      ? t('tasks:milestoneCard.actionAddTask', { title: action.title })
+      : action.kind === 'add-success-criterion'
+        ? t('tasks:milestoneCard.actionAddSuccessCriterion', { text: action.text })
+        : action.kind === 'add-acceptance-criterion'
+          ? t('tasks:milestoneCard.actionAddAcceptanceCriterion', {
+              text: action.text,
+              title: task?.title ?? ''
+            })
+          : t('tasks:milestoneCard.actionIncludeAndReview', { title: action.title })
+
+  return (
+    <div className="milestone-card__action">
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={already ? CircleCheck : undefined}
+        disabled={disabled || already}
+        onClick={() => void run()}
+      >
+        {already ? t('tasks:milestoneCard.actionApplied') : label}
+      </Button>
+    </div>
   )
 }

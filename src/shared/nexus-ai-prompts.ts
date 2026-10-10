@@ -21,7 +21,8 @@ export const PROMPT_VERSIONS = {
   nextTasks: 2,
   workItemImprovement: 2,
   projectBrief: 1,
-  milestoneAdvisory: 1,
+  // 2: one point once, dates as given, a closing question when all work is done, actions.
+  milestoneAdvisory: 2,
   decisionDraft: 1,
   masterPlan: 1,
   taskSplit: 1,
@@ -262,9 +263,13 @@ export function buildMilestoneAdvisoryUserPrompt(
     'Nexus already computes the mechanical next step (start an item, unblock work, mark complete). Do not repeat that. Cover only judgement the rules cannot reach: overlapping or duplicated scope, work that cannot finish without a decision nobody has made, a target date the remaining work no longer supports, and gaps the linked items do not cover.',
     'Use only the supplied bounded records. Nexus is the reporting tool and is never the subject of the work; never propose changes to Nexus itself.',
     'You are assessing, not instructing: never claim work has been queued, started, or completed.',
+    "When readyToClose is true, every linked item is done and the owner's question is whether to close the milestone. Say whether the evidence supports closing it, and raise only what would have to be added first.",
+    'Make each point once. A recommendation is a decision or gap the owner must act on; a risk is something that could go wrong that no recommendation already covers. Never restate a recommendation as a risk, and never write a risk that only says something cannot be assessed. Keep the summary to two sentences that do not repeat the list.',
+    'Quote dates exactly as the records give them; do not convert them to relative days.',
+    `Each recommendation may carry one "action": the single edit that resolves it, which the owner can apply with a click. Use {"kind":"add-task","title":"string","description":"string"} for missing work, {"kind":"add-success-criterion","text":"string"} for a milestone criterion, {"kind":"add-acceptance-criterion","workItemId":"id from linkedWorkItems","text":"string"} for a linked item's criterion, or {"kind":"include-library-item","itemId":"id from the library list"} when a library item not included above would change the assessment. Omit "action" when the recommendation is a judgement no single edit settles.`,
     'Return JSON only with this exact shape:',
-    '{"health":"on-track|at-risk|blocked","headline":"string","summary":"string","recommendations":[{"title":"string","rationale":"string","evidence":["specific Nexus record reference"]}],"risks":["string"],"assumptions":["string"],"warnings":["string"]}',
-    'Return at most three recommendations and five risks. Return an empty recommendations array when the evidence genuinely shows nothing worth raising; do not invent concerns to fill it.',
+    '{"health":"on-track|at-risk|blocked","headline":"string","summary":"string","recommendations":[{"title":"string","rationale":"string","evidence":["specific Nexus record reference"],"action":{"kind":"string"}}],"risks":["string"],"assumptions":["string"],"warnings":["string"]}',
+    'Return at most three recommendations and three risks. Return empty arrays when the evidence genuinely shows nothing worth raising; do not invent concerns to fill them.',
     `Nexus milestone evidence:\n${JSON.stringify(evidence)}`
   ].join('\n\n')
 }

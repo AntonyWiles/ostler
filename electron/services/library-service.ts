@@ -922,7 +922,7 @@ export class LibraryService {
       parts.push(
         [
           '## Also in the library',
-          'Not included above. Suggest any the request needs so the owner can select them.',
+          'Not included above. Name one by its id only when the request needs it, so the owner can include it; otherwise leave this list out of your answer, and never report items as missing from what you were given.',
           ...listed.map(
             (entry) =>
               `- [${entry.kind}] ${entry.title} (id ${entry.id})${

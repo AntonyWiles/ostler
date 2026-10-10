@@ -126,12 +126,16 @@ function useMilestoneAdvisories(ws: PlanningWorkspace) {
     // milestoneIds stands in for the milestones: reload when the set changes.
   }, [ws.projectId, milestoneIds])
 
-  const review = async (milestone: PlanningMilestone) => {
+  const review = async (milestone: PlanningMilestone, selectedItemIds?: string[]) => {
     if (!ws.projectId) return
     setReviewingId(milestone.id)
     setReviewError(null)
     try {
-      const result = await window.nexusAPI.reviewAIMilestone(ws.projectId, milestone.id)
+      const result = await window.nexusAPI.reviewAIMilestone(
+        ws.projectId,
+        milestone.id,
+        selectedItemIds
+      )
       if (!result.ok) throw new Error(result.error)
       setAdvisories((current) => ({ ...current, [milestone.id]: result.value }))
     } catch (error) {
@@ -275,7 +279,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           advisory={advisories[milestone.id] ?? null}
           reviewing={reviewingId === milestone.id}
           reviewDisabled={reviewingId !== null && reviewingId !== milestone.id}
-          onReview={() => void review(milestone)}
+          onReview={(selectedItemIds) => void review(milestone, selectedItemIds)}
           onEdit={() => setEditing({ kind: 'milestone', record: milestone })}
           onStatusChange={(status) => void changeMilestoneStatus(milestone, status)}
           onDelete={() => void removeMilestone(milestone)}

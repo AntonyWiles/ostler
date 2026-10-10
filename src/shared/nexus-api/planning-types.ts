@@ -715,7 +715,11 @@ export interface AIMilestoneAdvisory {
   generatedAt: string
   provider: AIProvider
   model: string
-  health: 'on-track' | 'at-risk' | 'blocked'
+  /**
+   * `ready-to-close` is never the model's to choose: Nexus sets it when every
+   * linked task is done, by the same rule as the card's badge.
+   */
+  health: 'on-track' | 'at-risk' | 'blocked' | 'ready-to-close'
   headline: string
   summary: string
   recommendations: AIMilestoneRecommendation[]
@@ -734,4 +738,16 @@ export interface AIMilestoneRecommendation {
   title: string
   rationale: string
   evidence: string[]
+  /**
+   * One concrete edit the owner can make with a click. Advice for a human, not
+   * a queued action: nothing changes until they press the button, and every id
+   * in it was checked against the evidence the model was shown.
+   */
+  action?: AIMilestoneAction
 }
+
+export type AIMilestoneAction =
+  | { kind: 'add-task'; title: string; description: string }
+  | { kind: 'add-success-criterion'; text: string }
+  | { kind: 'add-acceptance-criterion'; workItemId: string; text: string }
+  | { kind: 'include-library-item'; itemId: string; title: string }
