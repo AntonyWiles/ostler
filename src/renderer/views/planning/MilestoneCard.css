@@ -188,7 +188,7 @@
 .milestone-card__list-head {
   margin: var(--space-200) 0 0;
   font-size: var(--text-body-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-muted);
 }
 
@@ -203,5 +203,5 @@
 .milestone-card__proposed {
   margin: 0;
   padding-inline-start: var(--space-200);
-  border-inline-start: 2px solid var(--color-border);
+  border-inline-start: var(--border-width) solid var(--color-border);
 }

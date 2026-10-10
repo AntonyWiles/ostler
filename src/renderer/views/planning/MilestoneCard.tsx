@@ -105,12 +105,7 @@ export function nextStepFor(
       }
     }
 
-  if (overdue)
-    return {
-      label: t('tasks:milestoneCard.pastDueDate'),
-      detail: t('tasks:milestoneCard.moveDateCutScope')
-    }
-
+  // All done beats a due date, as in the health rule: nothing is left to be late.
   if (byStatus.done.length === linked.length && milestone.status !== 'complete')
     return {
       label: t('tasks:milestoneCard.everyLinkedTaskDone'),
@@ -119,6 +114,12 @@ export function nextStepFor(
         label: t('tasks:milestoneCard.markComplete'),
         run: () => void ws.setMilestoneStatus(milestone, 'complete')
       }
+    }
+
+  if (overdue)
+    return {
+      label: t('tasks:milestoneCard.pastDueDate'),
+      detail: t('tasks:milestoneCard.moveDateCutScope')
     }
 
   if (byStatus.done.length === linked.length)

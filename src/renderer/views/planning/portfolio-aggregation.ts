@@ -6,6 +6,7 @@ import type {
   PlanningWorkItem
 } from '@shared/nexus-api'
 import { t } from '@shared/i18n'
+import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 
 export interface PortfolioProjectInput {
   projectId: string
@@ -61,13 +62,22 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
       evidence: t('tasks:portfolioAggregation.thereUnfinishedTasksBut')
     })
   }
-  const overdue = input.milestones.filter(
-    (milestone) =>
-      milestone.targetDate !== null &&
-      milestone.targetDate < new Date(now).toISOString().slice(0, 10) &&
-      milestone.status !== 'complete' &&
-      milestone.status !== 'archived'
-  )
+  // The milestone health rule: one whose linked work is all done is waiting to
+  // be closed, not late, so it is not counted as overdue here either.
+  const today = new Date(now).toISOString().slice(0, 10)
+  const overdue = input.milestones.filter((milestone) => {
+    if (!milestoneOverdue(milestone, today)) return false
+    const linked = input.workItems.filter((item) => item.milestoneId === milestone.id)
+    return (
+      milestoneHealth({
+        linkedCount: linked.length,
+        blockedCount: linked.filter((item) => item.status === 'blocked').length,
+        overdue: true,
+        doneCount: linked.filter((item) => item.status === 'done').length,
+        open: true
+      }).health !== 'ready-to-close'
+    )
+  })
   if (overdue.length)
     risks.push({
       code: 'overdue-milestones',
