@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs a command that launches Electron (Playwright e2e, the monkey, the
-# screenshot tools) on a headless Linux machine, such as CI or a container.
+# screenshot tools) on a headless Linux machine, such as a cloud session or a container.
 # Electron needs a display, and safeStorage needs an unlocked Secret Service
 # keyring, or Nexus rightly refuses to save API keys. This gives the command a
 # private session bus, a throwaway keyring in a temporary folder (never the

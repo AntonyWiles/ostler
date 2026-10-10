@@ -1,6 +1,6 @@
 #!/bin/sh
-# Prepares a fresh Linux machine (Ubuntu/Debian: a cloud session, a container,
-# CI) to build and test Nexus: the system packages Electron and the headless
+# Prepares a fresh Linux machine (Ubuntu/Debian: a cloud session or a
+# container) to build and test Nexus: the system packages Electron and the headless
 # runner need, the npm dependencies, the Electron binary, and a build.
 # Safe to run again; it skips what is already done.
 #
